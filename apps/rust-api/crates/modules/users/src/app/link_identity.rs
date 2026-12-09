@@ -1,9 +1,9 @@
-//! The shared step of the three link use cases: one identity per provider (ACC-20); already linked
+//! The shared step of the link use cases: one identity per provider (ACC-20); already linked
 //! to this member is returned as is; linked to another member, or the member has another of the
 //! provider: `IDENTITY_IN_USE`; on the ban list: `ACCOUNT_BANNED` (ACC-72).
 
 use oxb_kernel_core::AppError;
-use oxb_kernel_core::enums::{AuthProvider, FacebookTokenKind};
+use oxb_kernel_core::enums::AuthProvider;
 use oxb_kernel_core::ids;
 use oxb_mod_auth_port::{BanListQuery, UserIdentity, VerifiedIdentity};
 
@@ -11,41 +11,6 @@ use super::{MemberIdentity, UseCases};
 use crate::domain::{account_banned, canonical_email, not_found, provider_subject};
 
 impl UseCases {
-    /// Links an Apple identity; the code is exchanged as on sign-in (ACC-17, ACC-21).
-    pub async fn link_apple_identity(
-        &self,
-        user_id: &str,
-        identity_token: &str,
-        raw_nonce: &str,
-        authorization_code: &str,
-    ) -> Result<MemberIdentity, AppError> {
-        let accounts = &self.consumers.accounts;
-        let v = accounts.verify_apple(identity_token, raw_nonce).await?;
-        let identity = self.link(user_id, AuthProvider::Apple, &v).await?;
-        if !authorization_code.is_empty() && !v.audience.is_empty() {
-            accounts
-                .store_apple_grant(&v.subject, authorization_code, &v.audience)
-                .await;
-        }
-        Ok(identity)
-    }
-
-    /// Links a Facebook identity (ACC-176).
-    pub async fn link_facebook_identity(
-        &self,
-        user_id: &str,
-        token: &str,
-        kind: FacebookTokenKind,
-        nonce: &str,
-    ) -> Result<MemberIdentity, AppError> {
-        let v = self
-            .consumers
-            .accounts
-            .verify_facebook(token, kind, nonce)
-            .await?;
-        self.link(user_id, AuthProvider::Facebook, &v).await
-    }
-
     /// Links a Google identity (ACC-21).
     pub async fn link_google_identity(
         &self,
@@ -66,7 +31,6 @@ impl UseCases {
         let q = BanListQuery {
             subject: provider_subject(provider.as_str(), &v.subject),
             email: v.email.as_deref().map(canonical_email).unwrap_or_default(),
-            ..Default::default()
         };
         if accounts.is_banned(&q).await? {
             return Err(account_banned());
@@ -110,13 +74,12 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     use crate::app::testing::*;
-    fn verified(subject: &str, audience: &str) -> oxb_mod_auth_port::VerifiedIdentity {
+    fn verified(subject: &str) -> oxb_mod_auth_port::VerifiedIdentity {
         oxb_mod_auth_port::VerifiedIdentity {
             subject: subject.into(),
             email: Some("a@example.test".into()),
             email_verified: true,
             name: None,
-            audience: audience.into(),
         }
     }
 
@@ -125,7 +88,7 @@ mod tests {
         use crate::domain::provider_subject;
         use oxb_kernel_core::codes;
         let h = Harness::new();
-        *h.accounts.verified.lock().unwrap() = Some(verified("g-1", ""));
+        *h.accounts.verified.lock().unwrap() = Some(verified("g-1"));
 
         // new: created and answered
         let id = h.cases.link_google_identity("u1", "tok").await.unwrap();
@@ -142,7 +105,7 @@ mod tests {
         let e = h.cases.link_google_identity("u2", "tok").await.unwrap_err();
         assert_eq!((e.status(), e.code()), (409, codes::IDENTITY_IN_USE));
         // ban list
-        *h.accounts.verified.lock().unwrap() = Some(verified("g-bad", ""));
+        *h.accounts.verified.lock().unwrap() = Some(verified("g-bad"));
         h.accounts
             .banned_subjects
             .lock()
@@ -151,43 +114,5 @@ mod tests {
         let e = h.cases.link_google_identity("u1", "tok").await.unwrap_err();
         assert_eq!((e.status(), e.code()), (403, codes::ACCOUNT_BANNED));
         assert_eq!(h.accounts.identities.lock().unwrap().len(), 1);
-    }
-
-    #[tokio::test]
-    async fn link_apple_stores_the_grant_only_with_code_and_audience() {
-        let h = Harness::new();
-        *h.accounts.verified.lock().unwrap() = Some(verified("a-1", "com.example.app"));
-        h.cases
-            .link_apple_identity("u1", "tok", "nonce", "")
-            .await
-            .unwrap();
-        assert!(
-            h.accounts.apple_grants_stored.lock().unwrap().is_empty(),
-            "no code"
-        );
-        h.cases
-            .link_apple_identity("u1", "tok", "nonce", "code-1")
-            .await
-            .unwrap();
-        assert_eq!(
-            h.accounts.apple_grants_stored.lock().unwrap().as_slice(),
-            [(
-                "a-1".to_owned(),
-                "code-1".to_owned(),
-                "com.example.app".to_owned()
-            )]
-        );
-        *h.accounts.verified.lock().unwrap() = Some(verified("a-2", ""));
-        h.cases
-            .link_apple_identity("u1", "tok", "nonce", "code-2")
-            .await
-            .unwrap();
-        // the second Apple subject is a new row for the same provider; the fake does not enforce
-        // ACC-20 (one identity per provider), so only the missing audience is asserted here
-        assert_eq!(
-            h.accounts.apple_grants_stored.lock().unwrap().len(),
-            1,
-            "no audience"
-        );
     }
 }

@@ -3,6 +3,7 @@
 //! in its own crate and `oxb_app` adapts the provider of `oxb_mod_users` to it in
 //! `adapters/<consumer>_users.rs`.
 
+#![deny(missing_docs)]
 use chrono::{DateTime, Utc};
 use oxb_kernel_core::AppError;
 use serde::{Deserialize, Serialize};
@@ -20,23 +21,36 @@ pub const ONBOARDED: &str = "users.onboarded";
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Onboarded {
+    /// User id.
     pub user_id: String,
 }
 
 /// The users row as sign-in reads and creates it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AuthMember {
+    /// Id.
     pub id: String,
+    /// Email.
     pub email: String,
+    /// Phone.
     pub phone: Option<String>,
+    /// Name.
     pub name: Option<String>,
+    /// Status.
     pub status: String,
+    /// Suspended until.
     pub suspended_until: Option<DateTime<Utc>>,
+    /// Deleted at.
     pub deleted_at: Option<DateTime<Utc>>,
+    /// Purge after.
     pub purge_after: Option<DateTime<Utc>>,
+    /// Purged at.
     pub purged_at: Option<DateTime<Utc>>,
+    /// Onboarding completed at.
     pub onboarding_completed_at: Option<DateTime<Utc>>,
+    /// Created at.
     pub created_at: DateTime<Utc>,
+    /// Updated at.
     pub updated_at: DateTime<Utc>,
 }
 
@@ -66,6 +80,7 @@ pub const DELETED: &str = "users.deleted";
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Deleted {
+    /// User id.
     pub user_id: String,
 }
 
@@ -76,6 +91,7 @@ pub const RESTORED: &str = "users.restored";
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Restored {
+    /// User id.
     pub user_id: String,
 }
 
@@ -87,5 +103,6 @@ pub const PURGED: &str = "users.purged";
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Purged {
+    /// User id.
     pub user_id: String,
 }

@@ -2,6 +2,7 @@
 name = "oxb_infra_signer"
 version = "0.0.0"
 edition = "2024"
+rust-version.workspace = true
 publish = false
 
 # Drivers behind features (ENG-587). `contract` is the shared driver suite. No driver reads a

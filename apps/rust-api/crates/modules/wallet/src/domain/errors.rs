@@ -2,10 +2,6 @@
 
 use oxb_kernel_core::{AppError, codes};
 
-/// `IDEMPOTENCY_CONFLICT` (LED-20): the ledger plan (OXB-3.4) adds it to `codes`; the wallet
-/// names it here until that lands so the two never define it twice.
-pub const IDEMPOTENCY_CONFLICT: &str = "IDEMPOTENCY_CONFLICT";
-
 /// 403 `STEP_UP_REQUIRED`: no verified step-up code within the last 5 minutes (SEC-9).
 pub fn step_up_required() -> AppError {
     AppError::forbidden(codes::STEP_UP_REQUIRED, "a fresh email step-up is required")
@@ -71,7 +67,7 @@ pub fn address_not_whitelisted() -> AppError {
 /// 409 `IDEMPOTENCY_CONFLICT`: the key was used for a different request (LED-20, WAL-25).
 pub fn idempotency_conflict() -> AppError {
     AppError::conflict(
-        IDEMPOTENCY_CONFLICT,
+        codes::IDEMPOTENCY_CONFLICT,
         "idempotency key used with another request",
     )
 }

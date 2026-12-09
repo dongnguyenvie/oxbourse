@@ -2,6 +2,7 @@
 name = "oxb_infra_chain"
 version = "0.0.0"
 edition = "2024"
+rust-version.workspace = true
 publish = false
 
 # `mainnet` is never enabled by default (WAL-1): without it the client refuses any chain id but

@@ -26,6 +26,7 @@ pub struct MemoryStore {
 }
 
 impl MemoryStore {
+    /// Creates a new instance.
     pub fn new() -> Self {
         Self::default()
     }
@@ -38,10 +39,12 @@ impl MemoryStore {
             .insert(key.to_owned(), (data, content_type.to_owned()));
     }
 
+    /// Whether the key is stored.
     pub fn contains(&self, key: &str) -> bool {
         self.objects.lock().unwrap().contains_key(key)
     }
 
+    /// The stored keys.
     pub fn keys(&self) -> Vec<String> {
         let mut k: Vec<String> = self.objects.lock().unwrap().keys().cloned().collect();
         k.sort();
@@ -124,15 +127,22 @@ impl ObjectStore for MemoryStore {
 #[derive(Default)]
 pub struct FakePush {
     sent: Mutex<Vec<PushMessage>>,
+    /// Calls.
     pub calls: AtomicUsize,
+    /// Receipt calls.
     pub receipt_calls: AtomicUsize,
+    /// Fail.
     pub fail: AtomicBool,
+    /// Fail receipts.
     pub fail_receipts: AtomicBool,
+    /// Dead.
     pub dead: Mutex<HashSet<String>>,
+    /// Bad receipts.
     pub bad_receipts: Mutex<HashSet<String>>,
 }
 
 impl FakePush {
+    /// Creates a new instance.
     pub fn new() -> Self {
         Self::default()
     }
@@ -213,14 +223,17 @@ impl Sender for FakePush {
 #[derive(Default)]
 pub struct CaptureMailer {
     sent: Mutex<Vec<MailMessage>>,
+    /// Fail.
     pub fail: AtomicBool,
 }
 
 impl CaptureMailer {
+    /// Creates a new instance.
     pub fn new() -> Self {
         Self::default()
     }
 
+    /// The messages sent so far.
     pub fn sent(&self) -> Vec<MailMessage> {
         self.sent.lock().unwrap().clone()
     }

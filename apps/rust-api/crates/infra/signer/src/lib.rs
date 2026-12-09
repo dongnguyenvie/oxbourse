@@ -5,6 +5,8 @@
 //! reads a private key or mnemonic from the repo, an env file or the database. Modules see the
 //! trait only, through `Deps`.
 
+#![deny(missing_docs)]
+
 use async_trait::async_trait;
 
 #[cfg(feature = "contract")]
@@ -40,6 +42,7 @@ pub enum SignerError {
     RefusedInProduction(&'static str),
 }
 
+/// The result of a signer call.
 pub type Result<T> = std::result::Result<T, SignerError>;
 
 /// Holds (or reaches) the wallet keys and signs transactions with them. The wallet never sees key

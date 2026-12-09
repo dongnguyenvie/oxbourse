@@ -32,19 +32,6 @@ pub fn invalid_email() -> AppError {
     AppError::bad_request(codes::INVALID_EMAIL, "invalid email")
 }
 
-/// 400 `INVALID_PHONE`.
-pub fn invalid_phone() -> AppError {
-    AppError::bad_request(codes::INVALID_PHONE, "invalid phone number")
-}
-
-/// 400 `PHONE_COUNTRY_NOT_ALLOWED`.
-pub fn phone_country_not_allowed() -> AppError {
-    AppError::bad_request(
-        codes::PHONE_COUNTRY_NOT_ALLOWED,
-        "phone country not allowed",
-    )
-}
-
 /// 400 `OTP_EXPIRED`: unknown, expired, used or of the other kind.
 pub fn otp_expired() -> AppError {
     AppError::bad_request(codes::OTP_EXPIRED, "code expired")

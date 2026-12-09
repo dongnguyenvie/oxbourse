@@ -42,8 +42,6 @@ export const ROUTES = {
     consent: page('/sign-in/consent'),
     /** Restore an account pending deletion (ACC-62, WEB-30). */
     restore: page('/sign-in/restore'),
-    /** Banned / suspended sign-in: reason and appeal form (MOD-89). */
-    appeal: page('/appeal'),
   },
   /** First-run profile setup; members in status ONBOARDING only. */
   onboarding: {
@@ -51,19 +49,11 @@ export const ROUTES = {
   },
   /** The web version of the member app — needs a session. */
   app: {
-    /** Where sign-in lands: welcome and links to the demo screens. */
+    /** Where sign-in lands. */
     home: page('/app/home'),
-    /** My photos and the members list (photos module). */
-    gallery: page('/app/gallery'),
-    galleryMember: pageWith('/app/gallery/:id()'),
-    chats: page('/app/chats'),
-    chatDetail: pageWith('/app/chats/:id()'),
     settings: page('/app/settings'),
     /** Download my data; the export-ready email links here (ACC-142). */
     settingsData: page('/app/settings/data'),
-    /** Safety center: block and report, guidelines. */
-    safety: page('/app/safety'),
-    members: page('/app/members'),
   },
   /** Admin console — needs a session with an admin role. */
   admin: {
@@ -72,19 +62,10 @@ export const ROUTES = {
     /** The signed-in admin's own password; forced while `mustChangePassword`. */
     account: page('/admin/account'),
     dashboard: page('/admin'),
-    reports: page('/admin/reports'),
-    reportDetail: pageWith('/admin/reports/:id()'),
-    /** Ban and suspension appeals (MOD-84). */
-    appeals: page('/admin/appeals'),
-    flags: page('/admin/flags'),
     users: page('/admin/users'),
     userDetail: pageWith('/admin/users/:id()'),
-    banList: page('/admin/ban-list'),
     audit: page('/admin/audit'),
     metrics: page('/admin/metrics'),
-    /** Marketing email campaigns (ADM-34); `new` opens an empty draft. */
-    campaigns: page('/admin/campaigns'),
-    campaignDetail: pageWith('/admin/campaigns/:id()'),
     support: page('/admin/support'),
     /** Versions, store URLs, maintenance (ADM-30). */
     settings: page('/admin/settings'),
@@ -120,9 +101,6 @@ export const PUBLIC_FOOTER_LINKS = [
  */
 export const APP_NAV = [
   { labelKey: 'nav.app.home', to: ROUTES.app.home, icon: 'House' },
-  { labelKey: 'nav.app.members', to: ROUTES.app.members, icon: 'Users' },
-  { labelKey: 'nav.app.chats', to: ROUTES.app.chats, icon: 'MessageCircle' },
-  { labelKey: 'nav.app.gallery', to: ROUTES.app.gallery, icon: 'Images' },
   { labelKey: 'nav.app.settings', to: ROUTES.app.settings, icon: 'Settings' },
 ] as const;
 
@@ -134,30 +112,6 @@ export const APP_NAV = [
 export const ADMIN_NAV = [
   { labelKey: 'nav.admin.dashboard', to: ROUTES.admin.dashboard, icon: 'LayoutDashboard', permission: null },
   { labelKey: 'nav.admin.users', to: ROUTES.admin.users, icon: 'Users', permission: PermissionKey.USER_READ },
-  {
-    labelKey: 'nav.admin.reports',
-    to: ROUTES.admin.reports,
-    icon: 'Flag',
-    permission: PermissionKey.REPORT_READ,
-  },
-  {
-    labelKey: 'nav.admin.appeals',
-    to: ROUTES.admin.appeals,
-    icon: 'Gavel',
-    permission: PermissionKey.REPORT_READ,
-  },
-  {
-    labelKey: 'nav.admin.flags',
-    to: ROUTES.admin.flags,
-    icon: 'ShieldAlert',
-    permission: PermissionKey.FLAG_REVIEW,
-  },
-  {
-    labelKey: 'nav.admin.banList',
-    to: ROUTES.admin.banList,
-    icon: 'Ban',
-    permission: PermissionKey.BAN_LIST_READ,
-  },
   {
     labelKey: 'nav.admin.support',
     to: ROUTES.admin.support,
@@ -175,12 +129,6 @@ export const ADMIN_NAV = [
     to: ROUTES.admin.audit,
     icon: 'ScrollText',
     permission: PermissionKey.AUDIT_READ,
-  },
-  {
-    labelKey: 'nav.admin.campaigns',
-    to: ROUTES.admin.campaigns,
-    icon: 'Mail',
-    permission: PermissionKey.CAMPAIGN_WRITE,
   },
   {
     labelKey: 'nav.admin.settings',

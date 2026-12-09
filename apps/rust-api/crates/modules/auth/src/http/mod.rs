@@ -4,20 +4,15 @@
 
 mod accept_consent;
 mod my_sessions;
-mod phone_countries;
 mod refresh_session;
 mod request_email_otp;
-mod request_phone_otp;
 mod request_step_up_otp;
 mod revoke_session;
 mod schemas;
-mod sign_in_with_apple;
-mod sign_in_with_facebook;
 mod sign_in_with_google;
 mod sign_out;
 mod sign_out_everywhere;
 mod verify_email_otp;
-mod verify_phone_otp;
 mod verify_step_up_otp;
 
 use std::sync::Arc;
@@ -37,12 +32,7 @@ pub fn router(cases: Arc<UseCases>) -> ModuleRouter {
         .routes(routes!(accept_consent::accept_consent))
         .routes(routes!(request_email_otp::request_email_otp))
         .routes(routes!(verify_email_otp::verify_email_otp))
-        .routes(routes!(phone_countries::phone_countries))
-        .routes(routes!(request_phone_otp::request_phone_otp))
-        .routes(routes!(verify_phone_otp::verify_phone_otp))
         .routes(routes!(sign_in_with_google::sign_in_with_google))
-        .routes(routes!(sign_in_with_apple::sign_in_with_apple))
-        .routes(routes!(sign_in_with_facebook::sign_in_with_facebook))
         .routes(routes!(request_step_up_otp::request_step_up_otp))
         .routes(routes!(verify_step_up_otp::verify_step_up_otp))
         // gen:operations
