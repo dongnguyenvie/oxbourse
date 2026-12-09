@@ -3214,6 +3214,7 @@ name = "oxb_infra_events"
 version = "0.0.0"
 dependencies = [
  "chrono",
+ "oxb_infra_eventlog",
  "oxb_infra_queue",
  "oxb_kernel_core",
  "oxb_kernel_db",
