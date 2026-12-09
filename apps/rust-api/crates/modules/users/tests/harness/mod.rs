@@ -30,8 +30,8 @@ use oxb_mod_users_port::AuthMember;
 use oxb_mod_users_port::notifications::{MailAudienceMember, MailAudienceQuery, MailMember};
 use serde_json::Value;
 
-use super::*;
-use crate::domain::User;
+use oxb_mod_users::app::*;
+use oxb_mod_users::domain::User;
 
 /// An ACTIVE, named, onboarded member; tests change the fields they care about.
 pub fn user(id: &str) -> User {
@@ -623,8 +623,8 @@ impl Harness {
             Arc<dyn oxb_infra_events::Publisher>,
         ) = match &pg {
             Some(db) => (
-                Arc::new(crate::infra::PgStore),
-                Arc::new(crate::infra::PgDataExports),
+                Arc::new(oxb_mod_users::infra::PgStore),
+                Arc::new(oxb_mod_users::infra::PgDataExports),
                 Arc::new(oxb_infra_events::PostgresOutbox::new(
                     db.clone(),
                     queue.clone(),

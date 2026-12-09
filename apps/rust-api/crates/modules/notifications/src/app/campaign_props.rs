@@ -8,7 +8,7 @@ use super::Marketing;
 use crate::domain::campaign::Campaign;
 
 /// Percent-encodes a query value (space as `+`).
-pub(super) fn query_escape(s: &str) -> String {
+pub fn query_escape(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for b in s.bytes() {
         match b {
@@ -23,7 +23,7 @@ pub(super) fn query_escape(s: &str) -> String {
 }
 
 /// The data of the `marketing-campaign` template.
-pub(super) fn campaign_props(
+pub fn campaign_props(
     cfg: &Marketing,
     c: &Campaign,
     locale: &str,

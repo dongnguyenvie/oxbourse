@@ -74,6 +74,7 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     use crate::app::testing::*;
+
     #[tokio::test]
     async fn complete_onboarding_refusals() {
         let h = Harness::new();
@@ -110,37 +111,5 @@ mod tests {
                 .onboarding
                 .completed
         );
-    }
-
-    #[tokio::test]
-    async fn complete_onboarding_publishes() {
-        use oxb_mod_users_port::ONBOARDED;
-        let Some((h, db)) = Harness::pg() else { return };
-        let id = oxb_kernel_testkit::seed_user_with(
-            &db,
-            &oxb_kernel_testkit::email("onb"),
-            "ONBOARDING",
-        )
-        .await;
-        oxb_kernel_testkit::exec(
-            &db,
-            "UPDATE users SET first_name = 'Lan' WHERE id = $1::uuid",
-            &[(&id).into()],
-        )
-        .await;
-        let me = h.cases.complete_onboarding(&id).await.unwrap();
-        assert!(me.onboarding.completed);
-        let row = crate::infra::PgStore;
-        let u = crate::app::Repository::find_user(&row, db.conn(), &id)
-            .await
-            .unwrap()
-            .unwrap();
-        assert_eq!(u.status, "ACTIVE");
-        assert!(u.onboarding_completed_at.is_some());
-        assert_eq!(outbox_count(&db, ONBOARDED, &id).await, 1);
-
-        // Once: a second call answers as is and publishes nothing.
-        h.cases.complete_onboarding(&id).await.unwrap();
-        assert_eq!(outbox_count(&db, ONBOARDED, &id).await, 1);
     }
 }
