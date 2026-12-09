@@ -3430,6 +3430,7 @@ dependencies = [
  "oxb_infra_security",
  "oxb_kernel_core",
  "oxb_kernel_db",
+ "oxb_kernel_testkit",
  "serde_json",
  "sqlx",
  "thiserror",

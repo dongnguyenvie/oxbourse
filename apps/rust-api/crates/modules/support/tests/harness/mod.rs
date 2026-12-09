@@ -16,15 +16,15 @@ use oxb_infra_cache::CacheError;
 use oxb_infra_mailer::{Renderer, TemplatedMailer};
 use oxb_infra_ratelimit::{Limiter, Outcome, Rule};
 use oxb_kernel_core::enums::{FileFeatureType, FileStatus, PermissionKey, SupportCategory};
-use oxb_kernel_core::{AppError, ids};
+use oxb_kernel_core::{AppError, Clock, ids};
 use oxb_kernel_db::{Conn, Db, DbError, DbOptions};
 use oxb_kernel_http::Guards;
 use oxb_kernel_testkit::{CaptureMailer, FixedClock, RecordingQueue};
 use oxb_mod_files_port::{FileRef, PresignRequest, UploadRef};
 use oxb_mod_users_port::support::SupportMember;
 
-use super::*;
-use crate::domain::{GROUP_SAFETY, ListFilter, Request};
+use oxb_mod_support::app::*;
+use oxb_mod_support::domain::{GROUP_SAFETY, ListFilter, Request};
 
 /// `support_requests` in memory: ids are time-ordered, so id order is age order.
 #[derive(Default)]

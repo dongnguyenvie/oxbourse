@@ -7,6 +7,7 @@ mod confirm_file_upload;
 mod create_presigned_upload;
 mod provider;
 #[cfg(test)]
+#[path = "../../tests/harness/mod.rs"]
 pub(crate) mod testing;
 
 pub use confirm_file_upload::ConfirmFileUpload;
@@ -135,7 +136,7 @@ impl UseCases {
     }
 
     /// The file when `user_id` owns it, else 404.
-    async fn owned(&self, id: &str, user_id: &str) -> Result<File, AppError> {
+    pub async fn owned(&self, id: &str, user_id: &str) -> Result<File, AppError> {
         if !oxb_kernel_core::ids::valid(id) || !oxb_kernel_core::ids::valid(user_id) {
             return Err(file_not_found());
         }
@@ -154,6 +155,6 @@ impl GuardState for UseCases {
 }
 
 /// Whether a status counts as confirmed.
-fn is_confirmed(s: FileStatus) -> bool {
+pub fn is_confirmed(s: FileStatus) -> bool {
     matches!(s, FileStatus::Uploaded | FileStatus::Attached)
 }

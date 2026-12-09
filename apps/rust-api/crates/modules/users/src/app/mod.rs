@@ -9,7 +9,7 @@ mod build_data_export;
 mod complete_onboarding;
 mod confirm_email_change;
 mod consent;
-mod contact_change;
+pub mod contact_change;
 mod delete_account;
 mod download_data_export;
 mod export_expiry;
@@ -36,6 +36,7 @@ mod update_locale;
 mod update_onboarding;
 
 #[cfg(test)]
+#[path = "../../tests/harness/mod.rs"]
 pub(crate) mod testing;
 
 use std::sync::Arc;

@@ -19,4 +19,5 @@ thiserror.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+oxb_kernel_testkit = { path = "../../kernel/testkit" }
 tokio.workspace = true

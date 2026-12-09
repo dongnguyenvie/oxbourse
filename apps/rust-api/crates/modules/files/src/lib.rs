@@ -10,6 +10,10 @@
 //! `FilesModule::new` only wires structs: no query, no dial (the offline build of
 //! `oxb_bin_cli openapi` calls it).
 
+// the test harness (`tests/harness`) names the crate as the integration tests do
+#[cfg(test)]
+extern crate self as oxb_mod_files;
+
 pub mod app;
 pub mod domain;
 pub mod http;

@@ -8,12 +8,13 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use chrono::{TimeZone, Utc};
+use oxb_kernel_core::Clock;
 use oxb_kernel_db::Db;
 use oxb_kernel_http::Guards;
 use oxb_kernel_testkit::{FixedClock, MemoryStore, db};
 
-use super::*;
-use crate::infra::PgFiles;
+use oxb_mod_files::app::*;
+use oxb_mod_files::infra::PgFiles;
 
 /// The use cases and the fakes a test reads back.
 pub struct Harness {
@@ -89,7 +90,7 @@ impl Harness {
         );
     }
 
-    pub async fn repo_find(&self, id: &str) -> Option<crate::domain::File> {
+    pub async fn repo_find(&self, id: &str) -> Option<oxb_mod_files::domain::File> {
         self.repo.find_by_id(self.db.conn(), id).await.unwrap()
     }
 }

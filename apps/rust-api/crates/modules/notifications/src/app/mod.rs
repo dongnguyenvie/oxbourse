@@ -2,16 +2,16 @@
 //! each use case is one method in its own file; the traits they need are declared in [`ports`], so
 //! a use case never sees sqlx.
 
-mod audience;
+pub mod audience;
 mod audience_size;
-mod campaign;
+pub mod campaign;
 mod campaign_finish;
-mod campaign_props;
+pub mod campaign_props;
 mod cancel_campaign;
 mod create_campaign;
 mod dispatch_campaign;
 mod get_campaign;
-mod get_consent;
+pub mod get_consent;
 mod list_campaigns;
 mod listeners;
 pub mod ports;
@@ -21,15 +21,16 @@ mod purge_stale_tokens;
 mod register_push_token;
 mod schedule_campaign;
 mod send_campaign;
-mod set_consent;
+pub mod set_consent;
 mod sns_events;
 mod test_send_campaign;
 mod unregister_push_token;
-mod unsubscribe;
+pub mod unsubscribe;
 mod update_campaign;
 mod verify_sns;
 
 #[cfg(test)]
+#[path = "../../tests/harness/mod.rs"]
 pub(crate) mod testing;
 
 use std::sync::Arc;
@@ -135,6 +136,6 @@ impl GuardState for UseCases {
 }
 
 /// A failure the queue retries.
-fn retry(e: impl Into<AppError>) -> JobError {
+pub fn retry(e: impl Into<AppError>) -> JobError {
     JobError::retry(e.into().to_string())
 }
