@@ -7,8 +7,8 @@ use std::sync::Arc;
 use oxb_kernel_core::{AppError, Clock, codes, ids};
 use oxb_kernel_db::{Conn, Tx};
 use oxb_mod_ledger_port::{
-    AccountKey, Balance, EntryKind, Hold, HoldStatus, NewEntry, NewHold, NewPosting, Owner,
-    PostedEntry, Side, SubBalance, Uuid,
+    AccountKey, AssetRef, Balance, Book, EntryKind, Hold, HoldStatus, MemberBalance, NewEntry,
+    NewHold, NewPosting, Owner, PostedEntry, Side, SubBalance, Uuid,
 };
 
 use crate::domain::{self, LedgerError, sql};
@@ -284,4 +284,34 @@ fn replayed(first: &KeyUse, fingerprint: &str) -> Result<PostedEntry, AppError> 
         created_at_unix_ms: first.entry_created_at.timestamp_millis(),
         replayed: true,
     })
+}
+
+impl Ledger {
+    /// The enabled asset with this code (WAL-2).
+    ///
+    /// # Errors
+    /// A database error.
+    pub async fn asset_by_code(
+        &self,
+        conn: Conn<'_>,
+        code: &str,
+    ) -> Result<Option<AssetRef>, AppError> {
+        Ok(infra::asset_by_code(conn, code).await?)
+    }
+
+    /// The accounts of a member for an asset in a book with their cached balances (LED-5); with
+    /// `lock` (inside a transaction) the balance rows stay locked until it ends.
+    ///
+    /// # Errors
+    /// A database error.
+    pub async fn member_balances(
+        &self,
+        conn: Conn<'_>,
+        member_id: Uuid,
+        asset_id: Uuid,
+        book: Book,
+        lock: bool,
+    ) -> Result<Vec<MemberBalance>, AppError> {
+        Ok(infra::member_balances(conn, member_id, asset_id, book, lock).await?)
+    }
 }

@@ -213,3 +213,20 @@ pub struct ReconciliationDrifted {
     /// The reconciliation run that recorded drift.
     pub run_id: Uuid,
 }
+
+/// An asset of the registry (WAL-2) as the ledger reads it: its id and ledger scale.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AssetRef {
+    pub id: Uuid,
+    pub code: String,
+    pub scale: i16,
+}
+
+/// One account of a member with its cached balance (LED-1, LED-5).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MemberBalance {
+    pub account_id: Uuid,
+    pub wallet_type: WalletType,
+    pub sub_balance: SubBalance,
+    pub balance: Amount,
+}
