@@ -5,6 +5,8 @@ use chrono::{DateTime, Utc};
 use oxb_kernel_db::{Conn, DbError, Tx};
 use uuid::Uuid;
 
+pub mod compat;
+
 // ---- Markets (FUT-1, FUT-11).
 
 /// One `futures_markets` row.
@@ -89,7 +91,7 @@ pub struct OrderRow {
     pub updated_at: DateTime<Utc>,
 }
 
-const ORDER_COLUMNS: &str = "id, member_id, symbol, side, type, time_in_force, \
+pub(crate) const ORDER_COLUMNS: &str = "id, member_id, symbol, side, type, time_in_force, \
      price::text AS price, quantity::text AS quantity, reduce_only, leverage, margin_price_ticks, \
      client_order_id, idempotency_key, status, reject_reason, \
      executed_quantity::text AS executed_quantity, \
@@ -529,7 +531,7 @@ pub struct PositionRow {
     pub updated_at: DateTime<Utc>,
 }
 
-const POSITION_COLUMNS: &str = "member_id, symbol, size_lots, entry_value::text AS entry_value, \
+pub(crate) const POSITION_COLUMNS: &str = "member_id, symbol, size_lots, entry_value::text AS entry_value, \
      margin::text AS margin, leverage, realized_pnl::text AS realized_pnl, updated_at";
 
 /// The member's position on `symbol`, if it was ever touched.
