@@ -79,7 +79,7 @@ export function coreEnum(plan, [name], flags) {
     addRustMirror(plan, name, values, area, description);
   }
 
-  plan.next('pnpm --filter @repo/core build   (web and mobile read core from dist)');
+  plan.next('pnpm --filter @repo/core build   (web reads core from dist)');
   plan.next(
     `type the field with the Rust ${name} (kernel core enums.rs), so the OpenAPI document lists its values (ENG-127)`,
   );

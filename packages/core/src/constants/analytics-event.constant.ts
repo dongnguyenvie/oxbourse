@@ -1,6 +1,6 @@
 import type { PaywallEntry } from './subscription.constant';
 
-/** Analytics event names (ENG-13): snake_case, shared by api, web and mobile so they can't drift. */
+/** Analytics event names (ENG-13): snake_case, shared by api and web so they can't drift. */
 export const AnalyticsEvent = {
   // Client events
   APP_OPENED: 'app_opened',

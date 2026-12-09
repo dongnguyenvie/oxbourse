@@ -125,7 +125,7 @@ pub(crate) fn panic_response(panic: Box<dyn Any + Send + 'static>) -> Response {
     problem_response(&AppError::internal(format!("panic: {msg}")))
 }
 
-/// The request headers a browser or mobile client may send.
+/// The request headers a browser client may send.
 const ALLOWED_REQUEST_HEADERS: [&str; 8] = [
     "authorization",
     "content-type",

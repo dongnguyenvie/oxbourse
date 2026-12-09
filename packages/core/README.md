@@ -1,6 +1,6 @@
 # @repo/core
 
-Enums, constants and small pure helpers shared by `apps/web`, `apps/mobile` and
+Enums, constants and small pure helpers shared by `apps/web` and
 `packages/email`; the Rust API (`apps/rust-api`) mirrors the enums and error codes it uses in
 `crates/kernel/core` (`enums.rs`, `codes.rs`) with the same strings (`pnpm --filter rust-api
 check:enums`, ENG-574). One vocabulary, one place: a value stored in the database or sent
