@@ -34,6 +34,12 @@ for where they run it (README).
 | BIN-16 | `binaryRounds`, `myBinaryOrders` (paged, ENG-58..66) and realtime `binary.round` (open/lock/settle with prices) and `binary.order` (member's own results). |
 | BIN-17 | Tests: settlement table test covering win/lose/tie/void, rounding (EXC-11), replay of a recorded index file produces the same results (EXC-22), and a ledger property test that the pool + members sum is unchanged by a round. |
 
+## Data
+
+| ID | Rule |
+|---|---|
+| BIN-18 | Tables `binary_symbols`, `binary_rounds` (status `scheduled`, `open`, `locked`, `settling`, `settled`, `void`; one round per symbol and `opens_at`; the payout rate is copied at open so a staff edit never changes a live round) and `binary_orders` (status `open`, `won`, `lost`, `tie`, `void`; unique per member and `idempotencyKey`; its `book` is `real` or `paper`, LED-1). Stakes and payouts are integer minor units of the quote asset (EXC-11). Migrations seed `BTC-USDT-1M`, `BTC-USDT-5M`, `ETH-USDT-1M`, `ETH-USDT-5M` at payout 0.85, stake 1–1 000 USDT, exposure 10 000 USDT. |
+
 ## Parity notes
 
 Mainstream exchanges have no Up/Down round product of this shape; binary options follow the owner's earlier

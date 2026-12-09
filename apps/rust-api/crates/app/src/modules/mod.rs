@@ -17,6 +17,7 @@ use crate::AppRunError;
 mod admin;
 mod appconfig;
 mod auth;
+mod binary;
 mod files;
 mod ledger;
 mod notifications;
@@ -41,6 +42,7 @@ pub fn build(deps: &Deps) -> Result<Vec<Box<dyn Module>>, AppRunError> {
         notifications::module(deps),
         ledger::module(deps),
         paper::module(deps),
+        binary::module(deps),
     ])
 }
 

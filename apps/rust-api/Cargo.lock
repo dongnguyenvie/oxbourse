@@ -3032,6 +3032,7 @@ dependencies = [
  "oxb_mod_admin",
  "oxb_mod_appconfig",
  "oxb_mod_auth",
+ "oxb_mod_binary",
  "oxb_mod_files",
  "oxb_mod_ledger",
  "oxb_mod_notifications",
@@ -3574,6 +3575,22 @@ version = "0.0.0"
 dependencies = [
  "chrono",
  "serde",
+ "utoipa",
+]
+
+[[package]]
+name = "oxb_mod_binary"
+version = "0.0.0"
+dependencies = [
+ "axum",
+ "oxb_infra_events",
+ "oxb_infra_queue",
+ "oxb_kernel_core",
+ "oxb_kernel_db",
+ "oxb_kernel_http",
+ "oxb_kernel_platform",
+ "serde",
+ "serde_json",
  "utoipa",
 ]
 
