@@ -1,0 +1,5 @@
+{"id":"btcusdt","status":"ok","subbed":"market.btcusdt.trade.detail","ts":1700000000000}
+{"ping":1700000005000}
+{"ch":"market.btcusdt.trade.detail","ts":1700000000100,"tick":{"id":100001,"ts":1700000000090,"data":[{"id":1000010000001,"ts":1700000000090,"tradeId":500001,"amount":0.001,"price":64000.10,"direction":"buy"}]}}
+{"ch":"market.ethusdt.trade.detail","ts":1700000000200,"tick":{"id":100002,"ts":1700000000190,"data":[{"id":1000020000001,"ts":1700000000185,"tradeId":600001,"amount":0.5,"price":3200.55,"direction":"sell"},{"id":1000020000002,"ts":1700000000190,"tradeId":600002,"amount":0.1,"price":3200.60,"direction":"buy"}]}}
+{"rep":"market.btcusdt.kline.1min","status":"ok","ts":1700000000300}

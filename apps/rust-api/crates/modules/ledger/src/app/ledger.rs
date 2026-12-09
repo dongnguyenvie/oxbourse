@@ -7,8 +7,8 @@ use std::sync::Arc;
 use oxb_kernel_core::{AppError, Clock, codes, ids};
 use oxb_kernel_db::{Conn, Tx};
 use oxb_mod_ledger_port::{
-    AccountKey, Amount, Balance, EntryKind, Hold, HoldCapture, HoldStatus, NewEntry, NewHold,
-    NewPosting, Owner, PostedEntry, Side, SubBalance, Uuid,
+    AccountKey, Amount, AssetRef, Balance, Book, EntryKind, Hold, HoldCapture, HoldStatus,
+    MemberBalance, NewEntry, NewHold, NewPosting, Owner, PostedEntry, Side, SubBalance, Uuid,
 };
 
 use crate::domain::{self, LedgerError, sql};
@@ -44,6 +44,17 @@ impl Ledger {
         accounts: &[Uuid],
     ) -> Result<Vec<Balance>, AppError> {
         Ok(infra::balances(conn, accounts).await?)
+    }
+
+    /// What the exchange owes in an asset on the real book (WAL-27): Σ the cached balances of its
+    /// credit-normal accounts (members' available and locked, system liabilities), minor units.
+    ///
+    /// # Errors
+    /// A database error.
+    pub async fn liabilities(&self, conn: Conn<'_>, asset_id: Uuid) -> Result<Amount, AppError> {
+        let sum = infra::real_liabilities(conn, asset_id).await?;
+        sum.parse::<Amount>()
+            .map_err(|_| AppError::internal("liabilities out of range"))
     }
 
     /// Posts one entry: checks conservation (LED-3), locks the balance rows in account-id order
@@ -357,4 +368,34 @@ fn replayed(first: &KeyUse, fingerprint: &str) -> Result<PostedEntry, AppError> 
         created_at_unix_ms: first.entry_created_at.timestamp_millis(),
         replayed: true,
     })
+}
+
+impl Ledger {
+    /// The enabled asset with this code (WAL-2).
+    ///
+    /// # Errors
+    /// A database error.
+    pub async fn asset_by_code(
+        &self,
+        conn: Conn<'_>,
+        code: &str,
+    ) -> Result<Option<AssetRef>, AppError> {
+        Ok(infra::asset_by_code(conn, code).await?)
+    }
+
+    /// The accounts of a member for an asset in a book with their cached balances (LED-5); with
+    /// `lock` (inside a transaction) the balance rows stay locked until it ends.
+    ///
+    /// # Errors
+    /// A database error.
+    pub async fn member_balances(
+        &self,
+        conn: Conn<'_>,
+        member_id: Uuid,
+        asset_id: Uuid,
+        book: Book,
+        lock: bool,
+    ) -> Result<Vec<MemberBalance>, AppError> {
+        Ok(infra::member_balances(conn, member_id, asset_id, book, lock).await?)
+    }
 }

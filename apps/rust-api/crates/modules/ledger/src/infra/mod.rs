@@ -11,7 +11,9 @@ pub use partitions::{PartitionReport, ensure_partitions};
 
 use chrono::{DateTime, Utc};
 use oxb_kernel_db::{Conn, DbError, Tx};
-use oxb_mod_ledger_port::{AccountKey, Amount, Balance, Book, Hold, Owner, Uuid, WalletType};
+use oxb_mod_ledger_port::{
+    AccountKey, Amount, AssetRef, Balance, Book, Hold, MemberBalance, Owner, Uuid, WalletType,
+};
 
 use crate::domain::{AccountInfo, sql};
 
@@ -157,6 +159,23 @@ pub async fn balances(conn: Conn<'_>, ids: &[Uuid]) -> Result<Vec<Balance>, DbEr
     .await
     .map_err(DbError::from_sqlx)?;
     rows.into_iter().map(Balance::try_from).collect()
+}
+
+/// Σ cached balances of the real book's credit-normal accounts of `asset_id` (member wallets, locked
+/// holds and system liabilities such as `fees`): what the exchange owes in the asset (WAL-27), in
+/// minor units. Without a lock; a transient mismatch with the chain is the reconciler's tolerance.
+pub async fn real_liabilities(conn: Conn<'_>, asset_id: Uuid) -> Result<String, DbError> {
+    let mut guard = conn.acquire().await?;
+    let (sum,): (String,) = sqlx::query_as(
+        "SELECT COALESCE(SUM(b.balance), 0)::text FROM ledger_accounts a \
+         JOIN ledger_balances b ON b.account_id = a.id \
+         WHERE a.asset_id = $1 AND a.book = 'real' AND a.normal_side = 'credit'",
+    )
+    .bind(asset_id)
+    .fetch_one(&mut *guard)
+    .await
+    .map_err(DbError::from_sqlx)?;
+    Ok(sum)
 }
 
 /// One row to write: the entry.
@@ -495,4 +514,71 @@ pub async fn set_writer_cursor(
     .await
     .map_err(DbError::from_sqlx)?;
     Ok(())
+}
+
+#[derive(sqlx::FromRow)]
+struct AssetRow {
+    id: Uuid,
+    code: String,
+    scale: i16,
+}
+
+/// The enabled asset with this code (WAL-2).
+pub async fn asset_by_code(conn: Conn<'_>, code: &str) -> Result<Option<AssetRef>, DbError> {
+    let mut guard = conn.acquire().await?;
+    let row: Option<AssetRow> =
+        sqlx::query_as("SELECT id, code, scale FROM assets WHERE code = $1 AND enabled")
+            .bind(code)
+            .fetch_optional(&mut *guard)
+            .await
+            .map_err(DbError::from_sqlx)?;
+    Ok(row.map(|r| AssetRef {
+        id: r.id,
+        code: r.code,
+        scale: r.scale,
+    }))
+}
+
+#[derive(sqlx::FromRow)]
+struct MemberBalanceRow {
+    account_id: Uuid,
+    wallet_type: String,
+    sub_balance: String,
+    balance: String,
+}
+
+/// The accounts a member has for `asset_id` in `book`, with their cached balances; locks the
+/// balance rows when `lock` (the caller is in a transaction).
+pub async fn member_balances(
+    conn: Conn<'_>,
+    member_id: Uuid,
+    asset_id: Uuid,
+    book: Book,
+    lock: bool,
+) -> Result<Vec<MemberBalance>, DbError> {
+    let mut guard = conn.acquire().await?;
+    let rows: Vec<MemberBalanceRow> = sqlx::query_as(&format!(
+        "SELECT a.id AS account_id, a.wallet_type::text AS wallet_type, \
+         a.sub_balance::text AS sub_balance, b.balance::text AS balance \
+         FROM ledger_accounts a JOIN ledger_balances b ON b.account_id = a.id \
+         WHERE a.owner_user_id = $1 AND a.asset_id = $2 AND a.book = $3::ledger_book \
+         ORDER BY a.id{}",
+        if lock { " FOR UPDATE OF b" } else { "" }
+    ))
+    .bind(member_id)
+    .bind(asset_id)
+    .bind(sql::book(book))
+    .fetch_all(&mut *guard)
+    .await
+    .map_err(DbError::from_sqlx)?;
+    rows.into_iter()
+        .map(|r| {
+            Ok(MemberBalance {
+                account_id: r.account_id,
+                wallet_type: sql::parse_wallet_type(&r.wallet_type),
+                sub_balance: sql::parse_sub_balance(&r.sub_balance),
+                balance: amount(&r.balance)?,
+            })
+        })
+        .collect()
 }
