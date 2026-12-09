@@ -20,7 +20,7 @@ impl Check {
     /// Every check, in the order a run makes them.
     pub const ALL: [Check; 3] = [Check::BookNet, Check::BalanceCache, Check::LockedHolds];
 
-    /// The `ledger_reconciliation_check` label, also the `check` label of the metric.
+    /// The `ledger_reconciliation_drifts.check` label, also the `check` label of the metric.
     #[must_use]
     pub fn label(self) -> &'static str {
         match self {

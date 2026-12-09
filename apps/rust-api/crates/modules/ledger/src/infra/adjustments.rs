@@ -76,7 +76,7 @@ pub async fn insert(tx: &mut Tx<'_>, a: &Adjustment) -> Result<(), DbError> {
         "INSERT INTO ledger_adjustments \
          (id, owner_user_id, asset_id, book, wallet_type, side, amount, reason, status, \
           requested_by, created_at) \
-         VALUES ($1, $2, $3, $4::ledger_book, $5::ledger_wallet_type, $6::ledger_side, \
+         VALUES ($1, $2, $3, $4::text, $5::text, $6::text, \
           $7::numeric, $8, 'pending', $9, $10)",
     )
     .bind(a.id)
@@ -151,7 +151,7 @@ pub async fn list(
 /// Closes a pending adjustment as approved (with its entry) or rejected.
 pub async fn decide(tx: &mut Tx<'_>, a: &Adjustment) -> Result<(), DbError> {
     sqlx::query(
-        "UPDATE ledger_adjustments SET status = $2::ledger_adjustment_status, decided_by = $3, \
+        "UPDATE ledger_adjustments SET status = $2::text, decided_by = $3, \
          decision_note = $4, entry_id = $5, decided_at = $6 WHERE id = $1 AND status = 'pending'",
     )
     .bind(a.id)
