@@ -3,7 +3,7 @@ title: "OXB-2.3 Check script: GitHub workflows use workflow_dispatch only"
 id: OXB-2.3
 kind: phase
 plan: OXB-2
-status: todo
+status: cancelled
 area: infra
 model: haiku
 brainstorm: no
@@ -13,7 +13,7 @@ branch:
 blocked_by: []
 specs: [SEC-7]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-09"
 order: 3
 ---
 
@@ -53,3 +53,5 @@ SEC-7; rules not yet specified are written into the spec in the same commit (ENG
 ## Notes
 
 ## Log
+
+- 2026-12-09 todo → cancelled: Owner: no workflow tasks for now; CI is a later owner-triggered item (SEC-7).
