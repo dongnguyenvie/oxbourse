@@ -1,0 +1,13 @@
+[package]
+name = "oxb_mod_marketdata_port"
+version = "0.0.0"
+edition = "2024"
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+# What other modules may use of marketdata: the depth snapshot of a book (ENG-583). No storage, no HTTP.
+[dependencies]
+oxb_kernel_core = { path = "../../kernel/core" }

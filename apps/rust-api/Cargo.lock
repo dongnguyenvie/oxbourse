@@ -3269,6 +3269,7 @@ dependencies = [
  "oxb_mod_ledger",
  "oxb_mod_ledger_port",
  "oxb_mod_marketdata",
+ "oxb_mod_marketdata_port",
  "oxb_mod_notifications",
  "oxb_mod_paper",
  "oxb_mod_realtime",
@@ -4161,14 +4162,33 @@ version = "0.0.0"
 dependencies = [
  "async-trait",
  "axum",
+ "oxb_engine_matching",
+ "oxb_infra_eventlog",
+ "oxb_infra_feeds",
+ "oxb_infra_index",
+ "oxb_infra_observability",
+ "oxb_infra_realtime",
+ "oxb_kernel_config",
  "oxb_kernel_core",
  "oxb_kernel_db",
  "oxb_kernel_http",
  "oxb_kernel_platform",
+ "oxb_mod_marketdata_port",
+ "rust_decimal",
  "serde",
  "serde_json",
  "sqlx",
+ "thiserror",
+ "tokio",
+ "tracing",
  "utoipa",
+]
+
+[[package]]
+name = "oxb_mod_marketdata_port"
+version = "0.0.0"
+dependencies = [
+ "oxb_kernel_core",
 ]
 
 [[package]]

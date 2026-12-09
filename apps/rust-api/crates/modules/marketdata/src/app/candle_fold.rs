@@ -10,10 +10,11 @@ use std::sync::{Arc, Mutex, PoisonError};
 use async_trait::async_trait;
 use oxb_engine_matching::{Side, Symbol};
 use oxb_infra_realtime::StreamSender;
-use oxb_mod_marketdata::{TradeSample, UseCases as CandleWriter};
 use rust_decimal::Decimal;
 
-use super::{FeedError, PublicTrade};
+use super::feed::FeedError;
+use super::view::PublicTrade;
+use super::{TradeSample, UseCases as CandleWriter};
 
 /// The units of a spot market: one tick is `tick_size` quote per base unit, one lot `step_size`
 /// base units.
