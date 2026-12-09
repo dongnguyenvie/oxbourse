@@ -3183,6 +3183,7 @@ dependencies = [
  "oxb_mod_auth",
  "oxb_mod_files",
  "oxb_mod_ledger",
+ "oxb_mod_ledger_port",
  "oxb_mod_notifications",
  "oxb_mod_realtime",
  "oxb_mod_support",
@@ -3199,6 +3200,7 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "utoipa",
+ "uuid",
 ]
 
 [[package]]

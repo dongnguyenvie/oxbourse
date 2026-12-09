@@ -31,7 +31,10 @@
 //!   [`Isolated::add_margin`], [`Isolated::remove_margin`] (RSK-10, RSK-11), [`free_collateral`]
 //!   (RSK-12), the [`MarginRatio`] (RSK-3) and the liquidation and bankruptcy prices (RSK-13).
 //!
-//! Liquidation and funding build on these types in later phases (RSK-20, RSK-30).
+//! - Funding ([`PremiumSampler`], RSK-30, RSK-31, RSK-33): the premium sampled each minute, the 8 h
+//!   rate with its interest and clamps, and [`funding_payments`] between longs and shorts.
+//!
+//! Liquidation builds on these types in a later phase (RSK-20).
 //! Ideas from lfest-rs (MIT/Apache, OSS-3); no code copied.
 //!
 //! [`Trade`]: oxb_engine_matching::Trade
@@ -40,19 +43,25 @@
 #![deny(missing_docs)]
 
 mod book;
+mod funding;
 mod margin;
 mod mark;
 mod position;
 
 pub use book::{PositionBook, PositionChange};
-pub use mark::{
-    BasisSource, EMA_SCALE, MARK_BASIS_CAP_BPS, MARK_EMA_WINDOW_MS, MARK_TICK_MS, MarkConfig,
-    MarkError, MarkInput, MarkPrice, MarkPricer,
+pub use funding::{
+    FUNDING_INTEREST, FUNDING_INTEREST_CLAMP, FUNDING_INTERVAL_MS, FUNDING_RATE_CAP,
+    FUNDING_SAMPLE_MS, FundingConfig, FundingError, FundingPayment, FundingRate, IntervalRate,
+    PremiumSampler, RATE_SCALE, funding_payments, funding_residual, premium,
 };
 pub use margin::{
     Bracket, DEFAULT_MAX_LEVERAGE, DEFAULT_MMR_BPS, Isolated, Leverage, LeverageChange,
     MarginRatio, MarginTiers, OrderMargin, OrderRequest, check_order, fee_on, free_collateral,
     initial_margin, opening_lots, order_margin,
+};
+pub use mark::{
+    BasisSource, EMA_SCALE, MARK_BASIS_CAP_BPS, MARK_EMA_WINDOW_MS, MARK_TICK_MS, MarkConfig,
+    MarkError, MarkInput, MarkPrice, MarkPricer,
 };
 pub use oxb_engine_matching::{Lots, MemberId, Side, Ticks};
 pub use oxb_kernel_money::Amount;
