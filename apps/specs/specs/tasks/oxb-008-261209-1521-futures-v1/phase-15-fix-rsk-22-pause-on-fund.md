@@ -3,7 +3,7 @@ title: "OXB-8.15 Fix: RSK-22 pause on fund shortfalls outside liquidation"
 id: OXB-8.15
 kind: phase
 plan: OXB-8
-status: in-progress
+status: done
 area: rust
 model: opus
 brainstorm: no
@@ -17,7 +17,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 15
 started: "2026-12-09"
-started_at: "2026-12-09T13:46:30.765Z"
+finished: "2026-12-09"
+minutes: 0
 ---
 
 # OXB-8.15 Fix: RSK-22 pause on fund shortfalls outside liquidation
@@ -32,7 +33,7 @@ Plan: [OXB-8](./plan) · found by [OXB-8.12](./phase-12-test-pnl-margin-liquidat
 
 ## Files owned
 
-- Modify: <!-- the implementation files the fix touches; not the tests -->
+- Modify: `apps/rust-api/crates/modules/futures/src/app/projector.rs`, `.../app/risk_loop.rs`, `.../domain/position.rs`, `.../domain/mod.rs`, `apps/specs/specs/oxbourse/futures.md` (RSK-22, FUT-13)
 
 ## Steps
 
@@ -43,10 +44,14 @@ Plan: [OXB-8](./plan) · found by [OXB-8.12](./phase-12-test-pnl-margin-liquidat
 
 ## Gates
 
-- [ ] <!-- fast checks only (`pnpm gates:rust`); OXB-8.12 reruns the tests -->
+- [x] `pnpm gates:rust`, `pnpm lint:spec` 0 duplicates, `pnpm format:check`
+- [x] futures_flows 8/8 and oxb_engine_risk on Postgres (Docker)
 
 ## Notes
+
+- The fund still goes below zero by the cover (RSK-26, the test expects it); the shortfall is the cover less what the fund held. Funding shortfalls (RSK-31) pause too. The alert logs on every shortfall, the status changes only from `trading`. Merged origin/task/oxb-8-14 (8.14, 8.16) and the flows harness reads `pnl_account`.
 
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 0m: A member fill's loss or fee cover and a funding payment the fund does not hold now pause the symbol to reduce-only and log alert=insurance_shortfall in the same transaction (one shared helper with liquidation); RSK-22 and FUT-13 specced; futures_flows target test passes
