@@ -245,3 +245,5 @@ pub const COPY_PORTFOLIO_FULL: &str = "COPY_PORTFOLIO_FULL";
 pub const COPY_AMOUNT_TOO_LOW: &str = "COPY_AMOUNT_TOO_LOW";
 /// `COPY_NOT_ACTIVE`: the copy wallet no longer copies, so its controls do not change.
 pub const COPY_NOT_ACTIVE: &str = "COPY_NOT_ACTIVE";
+/// `LEAD_APPLICATION_DECIDED`: staff already approved or rejected the application (CPY-50).
+pub const LEAD_APPLICATION_DECIDED: &str = "LEAD_APPLICATION_DECIDED";

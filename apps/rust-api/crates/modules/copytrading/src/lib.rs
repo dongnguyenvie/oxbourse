@@ -21,7 +21,7 @@ use std::sync::Arc;
 
 use oxb_kernel_platform::{Deps, Module, ModuleRouter};
 
-use crate::app::{CopyAccounts, LeadEligibility, UseCases};
+use crate::app::{Audit, CopyAccounts, LeadEligibility, UseCases};
 
 /// The module name: the tag of its operations and its job lane.
 pub const NAME: &str = "copytrading";
@@ -37,6 +37,7 @@ impl CopytradingModule {
         deps: &Deps,
         eligibility: Arc<dyn LeadEligibility>,
         accounts: Arc<dyn CopyAccounts>,
+        audit: Arc<dyn Audit>,
     ) -> Self {
         Self {
             cases: Arc::new(UseCases::new(
@@ -45,6 +46,7 @@ impl CopytradingModule {
                 eligibility,
                 accounts,
                 deps.guards.clone(),
+                audit,
             )),
         }
     }
