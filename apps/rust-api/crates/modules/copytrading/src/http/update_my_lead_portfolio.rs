@@ -47,6 +47,11 @@ pub struct UpdateMyLeadPortfolioInputBody {
     #[serde(default)]
     #[schema(nullable = false, max_items = 200)]
     allowed_symbols: Option<Vec<String>>,
+    /// Slippage cap of mirrored orders in basis points from the lead's fill price; 0 returns to
+    /// the exchange default (CPY-74)
+    #[serde(default)]
+    #[schema(nullable = false, minimum = 0, maximum = 1000)]
+    max_slippage_bps: Option<i32>,
 }
 
 #[utoipa::path(
@@ -84,6 +89,7 @@ pub(super) async fn update_my_lead_portfolio(
             min_copy_amount,
             profit_share_bps: body.profit_share_bps,
             allowed_symbols: body.allowed_symbols,
+            max_slippage_bps: body.max_slippage_bps,
         })
         .await?;
     Ok(Json(out.into()))

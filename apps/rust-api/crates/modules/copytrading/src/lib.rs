@@ -21,7 +21,7 @@ use std::sync::Arc;
 
 use oxb_kernel_platform::{BackgroundTask, Deps, Module, ModuleRouter};
 
-use crate::app::{CopyAccounts, LeadEligibility, MirrorEngine, MirrorVenue, UseCases};
+use crate::app::{CopyAccounts, LeadDesk, LeadEligibility, MirrorEngine, MirrorVenue, UseCases};
 
 /// The module name: the tag of its operations and its job lane.
 pub const NAME: &str = "copytrading";
@@ -40,12 +40,14 @@ impl CopytradingModule {
         eligibility: Arc<dyn LeadEligibility>,
         accounts: Arc<dyn CopyAccounts>,
         venue: Arc<dyn MirrorVenue>,
+        desk: Arc<dyn LeadDesk>,
     ) -> Self {
         let cases = Arc::new(UseCases::new(
             deps.db.clone(),
             deps.clock.clone(),
             eligibility,
             accounts,
+            desk,
             deps.guards.clone(),
         ));
         let mirror = Arc::new(MirrorEngine::new(
@@ -53,6 +55,7 @@ impl CopytradingModule {
             deps.clock.clone(),
             cases.clone(),
             venue,
+            deps.config.engine.copy_max_slippage_bps,
         ));
         Self { cases, mirror }
     }

@@ -2,6 +2,7 @@ use oxb_kernel_core::{AppError, FieldError, codes};
 use uuid::Uuid;
 
 use super::{Portfolio, UseCases, member_lock};
+use crate::domain::mirror::{MAX_SLIPPAGE_BPS, MIN_SLIPPAGE_BPS};
 use crate::domain::{self, MAX_PROFIT_SHARE_BPS, SYMBOLS_MAX, Visibility};
 use crate::infra::{self, PortfolioUpdate};
 
@@ -21,6 +22,9 @@ pub struct UpdateMyLeadPortfolioInput {
     pub min_copy_amount: Option<i64>,
     pub profit_share_bps: Option<i32>,
     pub allowed_symbols: Option<Vec<String>>,
+    /// The slippage cap of mirrored orders, bps, 1 to 1 000; 0 returns to the config's
+    /// `COPY_MAX_SLIPPAGE_BPS` (CPY-74).
+    pub max_slippage_bps: Option<i32>,
 }
 
 impl UseCases {
@@ -82,6 +86,23 @@ impl UseCases {
                 "expected 0 to 2000 (20 %)",
             ));
         }
+        let max_slippage_bps = match input.max_slippage_bps {
+            None => current.max_slippage_bps,
+            Some(0) => None,
+            Some(b)
+                if (MIN_SLIPPAGE_BPS..=MAX_SLIPPAGE_BPS)
+                    .contains(&u32::try_from(b).unwrap_or(0)) =>
+            {
+                Some(b)
+            }
+            Some(_) => {
+                bad.push(FieldError::new(
+                    "body.maxSlippageBps",
+                    "expected 0 (the default) or 1 to 1000",
+                ));
+                None
+            }
+        };
         let mut symbols: Vec<String> = Vec::new();
         match &input.allowed_symbols {
             Some(list) => {
@@ -151,6 +172,7 @@ impl UseCases {
                 min_copy_amount,
                 profit_share_bps,
                 allowed_symbols: &symbols,
+                max_slippage_bps,
                 updated_at: self.clock.now(),
             },
         )

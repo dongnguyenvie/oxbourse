@@ -124,6 +124,9 @@ pub struct PortfolioBody {
     profit_share_bps: i32,
     /// Empty: every symbol
     allowed_symbols: Vec<String>,
+    /// Slippage cap of mirrored orders in basis points; null: the exchange default (CPY-74)
+    #[schema(nullable = true)]
+    max_slippage_bps: Option<i32>,
     status: PortfolioStatus,
     created_at: DateTime<Utc>,
     updated_at: DateTime<Utc>,
@@ -143,6 +146,7 @@ impl From<Portfolio> for PortfolioBody {
             min_copy_amount: p.min_copy_amount.to_string(),
             profit_share_bps: p.profit_share_bps,
             allowed_symbols: p.allowed_symbols,
+            max_slippage_bps: p.max_slippage_bps,
             status: if p.status == "suspended" {
                 PortfolioStatus::Suspended
             } else {
