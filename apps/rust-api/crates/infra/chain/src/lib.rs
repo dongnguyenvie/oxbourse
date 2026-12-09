@@ -11,7 +11,7 @@ mod types;
 
 pub use client::{ChainClient, ChainConfig, SEPOLIA_CHAIN_ID, check_chain_id};
 pub use transport::{HttpTransport, RpcTransport};
-pub use types::{Address, Block, Hash, LogFilter, TransferLog};
+pub use types::{Address, Block, Hash, LogFilter, NativeTransfer, TransferLog};
 
 /// Errors of the chain client.
 #[derive(Debug, thiserror::Error)]

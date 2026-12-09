@@ -19,7 +19,7 @@ Every write is in the audit log.
 | XAD-20 | Binary symbols: payout, limits, exposure, enable; round browser with prices and settlement status. |
 | XAD-21 | Markets: create spot and perp symbols (assets, tick, lot, fees, leverage, tiers), halt / resume / reduce-only. |
 | XAD-22 | Market-maker bot: status, inventory, start/stop (kill switch). |
-| XAD-30 | Withdrawals queue: approve / reject above threshold (WAL-21), with member history; approval needs a second staff member when amount > `WITHDRAW_DUAL_THRESHOLD` (four-eyes). |
+| XAD-30 | Withdrawals queue (`adminWithdrawals`, filter by state, oldest first): approve / reject above threshold (WAL-21), with member history; approval needs a second staff member when amount ≥ the asset's `withdraw_dual_threshold` (four-eyes, WAL-28). Permission `exchange.wallet.approve` (XAD-1); until that key exists the operations need `admin:write`. |
 | XAD-31 | Ledger: member balances and entries (read), reconciliation runs and drift (LED-50), manual `adjustment` entries with reason, four-eyes. |
 | XAD-32 | Risk: positions near liquidation, liquidations, funding history, insurance fund flows. |
 | XAD-33 | Ledger read and reconciliation (XAD-31): `exchange:ledger_read` reads a member's balances and postings (by member id, real or paper book), the reconciliation runs newest first and the drift rows of one run; `exchange:ledger_adjust` also queues a run now (`trigger = staff`, audit `ledger.reconciliation.run`). A run only records drift (LED-50). Both permissions belong to the `admin` role. |
