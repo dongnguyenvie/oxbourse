@@ -1,19 +1,24 @@
 //! The hub: per-member socket sets on this process, routed through pub/sub.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard, RwLock};
 use std::time::Duration;
 
 use async_trait::async_trait;
 use axum::extract::ws::{CloseFrame, Message, WebSocket};
 use oxb_infra_pubsub::{PubSub, Subscription};
-use tokio::sync::{mpsc, watch};
+use serde_json::json;
+use tokio::sync::watch;
 use tokio::task::JoinHandle;
 use tokio::time::{Instant, interval_at, timeout};
 
+use crate::outbox::Outbox;
+use crate::streams::{self, Registry, StreamSender};
 use crate::{
-    CloseRequest, Closer, DEFAULT_MAX_SOCKETS_PER_MEMBER, Envelope, Frame, Result, Sender,
-    SessionCheck, close_code,
+    ClientOp, ClientRequest, CloseRequest, Closer, DEFAULT_CLIENT_QUEUE,
+    DEFAULT_MAX_SOCKETS_PER_MEMBER, DEFAULT_SLOW_AFTER, Envelope, Frame, MAX_STREAMS_PER_SOCKET,
+    Result, STREAM_ERROR_EVENT, SUBSCRIBED_EVENT, Sender, SessionCheck, UNSUBSCRIBED_EVENT,
+    close_code, stream_class, stream_error,
 };
 
 const USER_TOPIC: &str = "realtime:user:";
@@ -24,8 +29,6 @@ pub const DEFAULT_PING_EVERY: Duration = Duration::from_secs(30);
 const WRITE_TIMEOUT: Duration = Duration::from_secs(10);
 /// How long a close waits for the client's close frame.
 const CLOSE_WAIT: Duration = Duration::from_secs(5);
-/// Outgoing frames buffered per socket; one more closes it with 4008 (slow reader).
-const SEND_BUFFER: usize = 64;
 /// Reason of the 1001 close frame on shutdown.
 const GOING_AWAY_REASON: &str = "server shutting down";
 
@@ -38,6 +41,11 @@ pub struct HubConfig {
     pub allowed_origins: Vec<String>,
     /// Server ping period (and session re-check); zero = [`DEFAULT_PING_EVERY`].
     pub ping_every: Duration,
+    /// Bound of a socket's send queue in frames (`WS_CLIENT_QUEUE`, MKD-21); 0 = default.
+    pub client_queue: usize,
+    /// How long a send queue may stay full before the socket closes with 4008 (`WS_SLOW_MS`);
+    /// zero = [`DEFAULT_SLOW_AFTER`].
+    pub slow_after: Duration,
 }
 
 impl Default for HubConfig {
@@ -46,6 +54,8 @@ impl Default for HubConfig {
             max_sockets_per_member: DEFAULT_MAX_SOCKETS_PER_MEMBER,
             allowed_origins: Vec::new(),
             ping_every: DEFAULT_PING_EVERY,
+            client_queue: DEFAULT_CLIENT_QUEUE,
+            slow_after: DEFAULT_SLOW_AFTER,
         }
     }
 }
@@ -62,7 +72,7 @@ pub struct Member {
 
 /// What a socket's serve loop is asked to do; it only moves forward (Run → Kick | Away → Cut).
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum Signal {
+pub(crate) enum Signal {
     Run,
     /// Close with this code (session ended, too slow); the first one wins.
     Kick(CloseRequest),
@@ -72,9 +82,9 @@ enum Signal {
     Cut,
 }
 
-type Ctl = Arc<watch::Sender<Signal>>;
+pub(crate) type Ctl = Arc<watch::Sender<Signal>>;
 
-fn kick(ctl: &Ctl, req: CloseRequest) {
+pub(crate) fn kick(ctl: &Ctl, req: CloseRequest) {
     ctl.send_if_modified(|s| {
         if *s == Signal::Run {
             *s = Signal::Kick(req);
@@ -106,6 +116,10 @@ pub struct Hub {
     pub(crate) origin_hosts: Vec<String>,
     max_per_member: usize,
     ping_every: Duration,
+    client_queue: usize,
+    slow_after: Duration,
+    /// Public streams this process subscribed to (MKD-20).
+    streams: Registry,
     check: RwLock<Option<Arc<dyn SessionCheck>>>,
     state: Mutex<State>,
     /// Open sockets, for [`Hub::close`].
@@ -138,6 +152,17 @@ impl Hub {
             } else {
                 cfg.ping_every
             },
+            client_queue: if cfg.client_queue == 0 {
+                DEFAULT_CLIENT_QUEUE
+            } else {
+                cfg.client_queue
+            },
+            slow_after: if cfg.slow_after.is_zero() {
+                DEFAULT_SLOW_AFTER
+            } else {
+                cfg.slow_after
+            },
+            streams: Registry::default(),
             check: RwLock::new(None),
             state: Mutex::new(State::default()),
             live: watch::channel(0).0,
@@ -289,44 +314,58 @@ impl Hub {
                 return;
             }
         };
-        let (out, mut out_rx) = mpsc::channel::<String>(SEND_BUFFER);
+        let outbox = Arc::new(Outbox::new(ctl.clone(), self.client_queue, self.slow_after));
         let conn = Arc::new(Conn {
             ps: self.ps.clone(),
             session_id: member.session_id.clone(),
             ctl,
-            out,
+            out: outbox.clone(),
             rooms: Mutex::new(HashMap::new()),
         });
         let user_pump = tokio::spawn(user_pump(conn.clone(), sub));
+        let mut subscribed: HashSet<String> = HashSet::new();
 
         let mut ping = interval_at(Instant::now() + self.ping_every, self.ping_every);
         // A ping without a pong by the next tick means the peer is gone.
         let mut awaiting_pong = false;
         loop {
-            tokio::select! {
-                _ = ctl_rx.changed() => {
-                    let signal = ctl_rx.borrow_and_update().clone();
-                    match signal {
-                        Signal::Run => {}
-                        Signal::Kick(req) => {
-                            close_socket(&mut socket, req.code, &req.reason, Some(&mut ctl_rx)).await;
-                            break;
-                        }
-                        Signal::Away => {
-                            let (code, reason) = (close_code::GOING_AWAY, GOING_AWAY_REASON);
-                            close_socket(&mut socket, code, reason, Some(&mut ctl_rx)).await;
-                            break;
-                        }
-                        Signal::Cut => break,
-                    }
+            // A kick, shutdown or cut, seen here even when it arrived during a write.
+            let signal = ctl_rx.borrow_and_update().clone();
+            match signal {
+                Signal::Run => {}
+                Signal::Kick(req) => {
+                    close_socket(&mut socket, req.code, &req.reason, Some(&mut ctl_rx)).await;
+                    break;
                 }
+                Signal::Away => {
+                    let (code, reason) = (close_code::GOING_AWAY, GOING_AWAY_REASON);
+                    close_socket(&mut socket, code, reason, Some(&mut ctl_rx)).await;
+                    break;
+                }
+                Signal::Cut => break,
+            }
+            tokio::select! {
+                _ = ctl_rx.changed() => {}
                 incoming = socket.recv() => match incoming {
                     Some(Ok(Message::Close(_))) | None => break,
                     Some(Ok(Message::Pong(_))) => awaiting_pong = false,
                     Some(Ok(Message::Ping(_))) => {}
-                    // No client-to-server messages: a data frame is refused (1003).
-                    Some(Ok(Message::Text(_) | Message::Binary(_))) => {
-                        let (code, reason) = (close_code::UNSUPPORTED_DATA, "no client messages");
+                    // A subscribe / unsubscribe request; any other data frame is refused (1003).
+                    Some(Ok(Message::Text(text))) => {
+                        let Ok(req) = serde_json::from_str::<ClientRequest>(text.as_str()) else {
+                            let (code, reason) = (close_code::UNSUPPORTED_DATA, "unsupported message");
+                            close_socket(&mut socket, code, reason, Some(&mut ctl_rx)).await;
+                            break;
+                        };
+                        if let Err(e) = self.request(id, &outbox, &mut subscribed, req).await {
+                            tracing::warn!(error = %e, "realtime: stream subscribe failed");
+                            let reason = "subscribe failed";
+                            close_socket(&mut socket, close_code::INTERNAL, reason, Some(&mut ctl_rx)).await;
+                            break;
+                        }
+                    }
+                    Some(Ok(Message::Binary(_))) => {
+                        let (code, reason) = (close_code::UNSUPPORTED_DATA, "unsupported message");
                         close_socket(&mut socket, code, reason, Some(&mut ctl_rx)).await;
                         break;
                     }
@@ -338,9 +377,14 @@ impl Hub {
                     }
                     Some(Err(_)) => break,
                 },
-                Some(text) = out_rx.recv() => {
-                    if !send(&mut socket, Message::Text(text.into())).await {
-                        break;
+                text = outbox.next() => {
+                    // A write blocked on a slow client yields to a kick (MKD-21: 4008 after
+                    // WS_SLOW_MS, not after WRITE_TIMEOUT); the loop then closes the socket.
+                    tokio::select! {
+                        sent = send(&mut socket, Message::Text(text)) => if !sent {
+                            break;
+                        },
+                        _ = ctl_rx.changed() => {}
                     }
                 }
                 _ = ping.tick() => {
@@ -360,7 +404,63 @@ impl Hub {
             }
         }
         user_pump.abort();
+        outbox.close();
         conn.leave_all();
+        for stream in subscribed {
+            self.streams.unsubscribe(&stream, id).await;
+        }
+    }
+
+    /// Runs a subscribe / unsubscribe request and queues its reply; `Err` when the pub/sub
+    /// refused a subscription (the socket closes with 1011). A request with an unknown name or
+    /// above [`MAX_STREAMS_PER_SOCKET`] changes nothing and answers `streamError`.
+    async fn request(
+        &self,
+        id: u64,
+        outbox: &Arc<Outbox>,
+        subscribed: &mut HashSet<String>,
+        req: ClientRequest,
+    ) -> Result<()> {
+        let mut names: Vec<String> = Vec::new();
+        for s in req.streams {
+            if !names.contains(&s) {
+                names.push(s);
+            }
+        }
+        let unknown: Vec<&String> = names.iter().filter(|s| stream_class(s).is_none()).collect();
+        let error = |code: &str, streams: &[&String]| json!({ "type": STREAM_ERROR_EVENT, "data": { "id": req.id, "code": code, "streams": streams } });
+        let reply = if !unknown.is_empty() {
+            error(stream_error::STREAM_UNKNOWN, &unknown)
+        } else {
+            match req.op {
+                ClientOp::Subscribe => {
+                    let new: Vec<&String> =
+                        names.iter().filter(|s| !subscribed.contains(*s)).collect();
+                    if subscribed.len() + new.len() > MAX_STREAMS_PER_SOCKET {
+                        error(stream_error::TOO_MANY_STREAMS, &new)
+                    } else {
+                        for s in new {
+                            let class = stream_class(s).unwrap_or(streams::StreamClass::Conflated);
+                            self.streams
+                                .subscribe(&self.ps, s, class, id, outbox.clone())
+                                .await?;
+                            subscribed.insert(s.clone());
+                        }
+                        json!({ "type": SUBSCRIBED_EVENT, "data": { "id": req.id, "streams": names } })
+                    }
+                }
+                ClientOp::Unsubscribe => {
+                    for s in &names {
+                        if subscribed.remove(s) {
+                            self.streams.unsubscribe(s, id).await;
+                        }
+                    }
+                    json!({ "type": UNSUBSCRIBED_EVENT, "data": { "id": req.id, "streams": names } })
+                }
+            }
+        };
+        outbox.push_event(reply.to_string().into());
+        Ok(())
     }
 }
 
@@ -434,7 +534,7 @@ struct Conn {
     ps: Arc<dyn PubSub>,
     session_id: String,
     ctl: Ctl,
-    out: mpsc::Sender<String>,
+    out: Arc<Outbox>,
     rooms: Mutex<HashMap<String, JoinHandle<()>>>,
 }
 
@@ -443,27 +543,13 @@ impl Conn {
         self.rooms.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// Queues an envelope; a full buffer means the client missed an event: close with 4008.
-    /// `false` once the socket is gone.
+    /// Queues an envelope; a full queue means the client would miss it: close with 4008
+    /// (MKD-21). `false` once the socket is gone.
     fn deliver(&self, envelope: &Envelope) -> bool {
         let Ok(text) = serde_json::to_string(envelope) else {
             return true;
         };
-        match self.out.try_send(text) {
-            Ok(()) => true,
-            Err(mpsc::error::TrySendError::Full(_)) => {
-                let reason = "too slow".to_owned();
-                kick(
-                    &self.ctl,
-                    CloseRequest {
-                        code: close_code::TOO_SLOW,
-                        reason,
-                    },
-                );
-                true
-            }
-            Err(mpsc::error::TrySendError::Closed(_)) => false,
-        }
+        self.out.push_event(text.into())
     }
 
     async fn join(self: &Arc<Self>, room: String) {
@@ -587,6 +673,13 @@ impl Sender for Hub {
 }
 
 #[async_trait]
+impl StreamSender for Hub {
+    async fn send_to_stream(&self, stream: &str, data: &serde_json::Value) -> Result<()> {
+        streams::publish(self.ps.as_ref(), stream, data).await
+    }
+}
+
+#[async_trait]
 impl Closer for Hub {
     async fn close_user(&self, user_id: &str, code: u16, reason: &str) -> Result<()> {
         let frame = Frame {
@@ -628,7 +721,7 @@ mod tests {
     use futures_util::{SinkExt, StreamExt};
     use tokio_tungstenite::tungstenite::Message;
 
-    use super::{SEND_BUFFER, Signal};
+    use super::Signal;
     use crate::testutil::*;
     use crate::{
         Closer, Envelope, MAX_INBOUND_MESSAGE, RealtimeError, Sender, SessionCheck, close_code,
@@ -655,6 +748,59 @@ mod tests {
             assert_eq!(e, envelope("hello", 1));
         }
         assert!(silent(&mut u2_a, 200).await, "another member gets nothing");
+    }
+
+    #[tokio::test]
+    async fn public_stream_subscribes_once_per_process() {
+        use crate::StreamSender;
+        let ps = pubsub();
+        let (a, b) = (hub(&ps, 0), hub(&ps, 0));
+        let addr = serve(&a).await;
+        let mut c1 = connect(addr, "user=u1").await;
+        let mut c2 = connect(addr, "user=u2").await;
+        wait_sockets(&a, 2).await;
+        let sub = r#"{"op":"subscribe","streams":["trades.BTCUSDT"],"id":7}"#;
+        for ws in [&mut c1, &mut c2] {
+            ws.send(Message::Text(sub.into())).await.unwrap();
+            let e = next_envelope(ws).await;
+            assert_eq!(e.kind, "subscribed");
+            assert_eq!(e.data["id"], 7);
+        }
+        assert_eq!(a.streams.len().await, 1, "one subscription for two sockets");
+
+        // Published by another process: both sockets get the frame.
+        b.send_to_stream("trades.BTCUSDT", &serde_json::json!({ "p": "1" }))
+            .await
+            .unwrap();
+        for ws in [&mut c1, &mut c2] {
+            let e = next_envelope(ws).await;
+            assert_eq!(e.kind, "trades.BTCUSDT");
+            assert_eq!(e.data["p"], "1");
+        }
+
+        let bad = r#"{"op":"subscribe","streams":["orders.BTCUSDT"]}"#;
+        c1.send(Message::Text(bad.into())).await.unwrap();
+        let e = next_envelope(&mut c1).await;
+        assert_eq!(e.kind, "streamError");
+        assert_eq!(e.data["code"], "STREAM_UNKNOWN");
+        assert!(
+            b.send_to_stream("orders.X", &serde_json::json!(1))
+                .await
+                .is_err()
+        );
+
+        let unsub = r#"{"op":"unsubscribe","streams":["trades.BTCUSDT"]}"#;
+        c1.send(Message::Text(unsub.into())).await.unwrap();
+        assert_eq!(next_envelope(&mut c1).await.kind, "unsubscribed");
+        assert_eq!(a.streams.len().await, 1);
+        drop(c2);
+        wait_sockets(&a, 1).await;
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert_eq!(
+            a.streams.len().await,
+            0,
+            "the last socket drops the subscription"
+        );
     }
 
     #[tokio::test]
@@ -735,7 +881,7 @@ mod tests {
         tokio::time::sleep(Duration::from_millis(100)).await;
 
         // Big envelopes the client does not read: kernel buffers fill, the socket's queue of
-        // SEND_BUFFER envelopes fills, the next one kicks it. Stop as soon as it is kicked, so
+        // TEST_CLIENT_QUEUE envelopes fills, the next one kicks it. Stop as soon as it is kicked, so
         // the server's blocked write never outlasts WRITE_TIMEOUT on a loaded machine.
         let kicked = || {
             h.lock()
@@ -745,7 +891,7 @@ mod tests {
         };
         let big = "x".repeat(256 * 1024);
         let e = Envelope::new("big", &big).unwrap();
-        for _ in 0..(SEND_BUFFER * 16) {
+        for _ in 0..(TEST_CLIENT_QUEUE * 16) {
             if kicked() {
                 break;
             }
