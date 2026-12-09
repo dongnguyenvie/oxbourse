@@ -3,18 +3,21 @@ title: "OXB-12.4 Feed driver: Crypto.com public trades"
 id: OXB-12.4
 kind: phase
 plan: OXB-12
-status: todo
+status: done
 area: rust
 model: sonnet
 brainstorm: no
 priority: P1
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-12-4
 blocked_by: []
 specs: [MKD-1, MKD-7, MKD-27]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-09"
 order: 4
+started: "2026-12-09"
+finished: "2026-12-09"
+minutes: 0
 ---
 
 # OXB-12.4 Feed driver: Crypto.com public trades
@@ -83,3 +86,6 @@ MKD-1, MKD-7, MKD-27; the source row of the feed-adapter table.
 ## Notes
 
 ## Log
+
+- 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 0m: cryptocom driver, fixture and contract test (oxb_infra_feeds --all-features green); unsupported (non-USDT) symbols are skipped with a warning
