@@ -10,14 +10,15 @@ brainstorm: no
 priority: P2
 owner: Dong Nguyen
 branch: task/oxb-14-29
-blocked_by: [OXB-14.25, OXB-14.26]
+blocked_by: [OXB-14.25, OXB-14.26, OXB-14.47]
 specs: [ENG-440, ENG-442, ENG-443]
 created: 2026-12-09
 updated: "2026-12-10"
 order: 29
 started: "2026-12-10"
-finished: "2026-12-10"
 minutes: 24
+rerun: yes
+finished: "2026-12-10"
 ---
 
 # OXB-14.29 Test layout: shared fakes, DB tests in tests/, redundant lint allows
@@ -76,3 +77,5 @@ One fake per concept in `oxb_kernel_testkit`; DB tests moved; allows removed or 
 
 - 2026-12-10 todo → in-progress (Dong Nguyen)
 - 2026-12-10 in-progress → done (Dong Nguyen) in 24m: one clock and queue fake in the testkit; admin, auth, appconfig DB tests in tests/; redundant allows removed
+- 2026-12-10 done → blocked (Dong Nguyen): waiting for OXB-14.47
+- 2026-12-10 blocked → done (Dong Nguyen): remaining DB tests moved by OXB-14.47

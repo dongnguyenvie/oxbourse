@@ -16,14 +16,15 @@ use oxb_infra_cache::memory::MemoryCache;
 use oxb_infra_mailer::{Renderer, TemplatedMailer};
 use oxb_infra_ratelimit::{Limiter, Outcome, Rule};
 use oxb_kernel_core::AppError;
+use oxb_kernel_core::Clock as _;
 use oxb_kernel_db::Db;
 use oxb_kernel_http::Guards;
 use oxb_kernel_testkit::{CaptureMailer, FakePush, FixedClock, RecordingQueue};
 use oxb_mod_users_port::notifications::{MailAudienceMember, MailAudienceQuery, MailMember};
 
-use super::*;
-use crate::domain::campaign::{Campaign, Delivery};
-use crate::infra::PgStore;
+use oxb_mod_notifications::app::*;
+use oxb_mod_notifications::domain::campaign::{Campaign, Delivery};
+use oxb_mod_notifications::infra::PgStore;
 
 /// Lets every call through.
 pub struct OpenLimiter;
