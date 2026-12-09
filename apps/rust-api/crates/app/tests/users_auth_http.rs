@@ -474,6 +474,35 @@ async fn me_onboarding_locale_and_identities() {
     refused(&r, 404, "NOT_FOUND");
 }
 
+/// ACC-27, ACC-92: without the current consent, every operation answers CONSENT_REQUIRED except the
+/// ACC-27 list: a member can still pass the step-up (SEC-9) and sign out everywhere.
+#[tokio::test]
+async fn stale_consent_still_allows_step_up_and_sign_out_everywhere() {
+    let Some(app) = app().await else { return };
+    let m = app.sign_in("stale-consent").await;
+    let t = Some(m.access.as_str());
+    let pool = sqlx::PgPool::connect(&std::env::var("TEST_DATABASE_URL").unwrap())
+        .await
+        .unwrap();
+    sqlx::query("DELETE FROM consents WHERE user_id = $1::uuid")
+        .bind(&m.id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let key = format!("auth-consent:{}:1:1", m.id);
+    app.rt.deps.cache.delete(&[key.as_str()]).await.unwrap();
+    refused(
+        &app.call("GET", "/v1/me", t, None).await,
+        403,
+        "CONSENT_REQUIRED",
+    );
+    app.step_up(&m).await;
+    let r = app
+        .call("POST", "/v1/auth/sign-out-everywhere", t, Some(json!({})))
+        .await;
+    assert!(r.status < 300, "signOutEverywhere {:?}", r.body);
+}
+
 #[tokio::test]
 async fn consent_is_accepted_only_at_the_current_versions() {
     let Some(app) = app().await else { return };

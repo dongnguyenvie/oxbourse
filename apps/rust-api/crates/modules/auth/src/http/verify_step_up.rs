@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use axum::extract::State;
 use chrono::{DateTime, Utc};
-use oxb_kernel_http::{HttpResult, Json, MemberAuth};
+use oxb_kernel_http::{HttpResult, Json, MemberAuthSkipConsent};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -40,7 +40,7 @@ pub struct VerifyStepUpOutputBody {
 )]
 pub(super) async fn verify_step_up(
     State(cases): State<Arc<UseCases>>,
-    MemberAuth(me): MemberAuth,
+    MemberAuthSkipConsent(me): MemberAuthSkipConsent,
     Json(body): Json<VerifyStepUpInput>,
 ) -> HttpResult<Json<VerifyStepUpOutputBody>> {
     check_uuid("body.challengeId", &body.challenge_id)?;

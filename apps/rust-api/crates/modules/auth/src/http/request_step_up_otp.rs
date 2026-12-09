@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use axum::extract::State;
-use oxb_kernel_http::{HttpResult, Json, MemberAuth};
+use oxb_kernel_http::{HttpResult, Json, MemberAuthSkipConsent};
 use serde::Deserialize;
 use utoipa::ToSchema;
 
@@ -31,7 +31,7 @@ pub struct RequestStepUpOtpInput {
 )]
 pub(super) async fn request_step_up_otp(
     State(cases): State<Arc<UseCases>>,
-    MemberAuth(me): MemberAuth,
+    MemberAuthSkipConsent(me): MemberAuthSkipConsent,
     Json(body): Json<RequestStepUpOtpInput>,
 ) -> HttpResult<Json<RequestOtpOutputBody>> {
     let c = cases

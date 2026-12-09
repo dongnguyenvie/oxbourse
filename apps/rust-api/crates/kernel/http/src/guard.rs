@@ -227,7 +227,8 @@ fn authorization(parts: &Parts) -> Option<&str> {
 
 /// The signed-in member holding the current consent; refuses the request otherwise: the token and
 /// session first, then 403 `CONSENT_REQUIRED` (ACC-27, ACC-92). Only the ACC-27 operations
-/// (`acceptConsent`, `signOut`, `deleteAccount`) take [`MemberAuthSkipConsent`] instead.
+/// (`acceptConsent`, `signOut`, `signOutEverywhere`, `deleteAccount`, `requestStepUpOtp`,
+/// `verifyStepUp`) take [`MemberAuthSkipConsent`] instead.
 #[derive(Debug, Clone)]
 pub struct MemberAuth(pub MemberPrincipal);
 
