@@ -1,0 +1,4 @@
+{"event":"subscribe","arg":{"channel":"trades","instId":"BTC-USDT"},"connId":"c1"}
+{"arg":{"channel":"trades","instId":"BTC-USDT"},"data":[{"instId":"BTC-USDT","tradeId":"1","px":"64000.1","sz":"0.001","side":"buy","ts":"1000","count":"1"}]}
+pong
+{"arg":{"channel":"trades","instId":"ETH-USDT"},"data":[{"instId":"ETH-USDT","tradeId":"2","px":"3200.55","sz":"0.5","side":"sell","ts":"1020"},{"instId":"ETH-USDT","tradeId":"3","px":"3200.60","sz":"0.1","side":"buy","ts":"1021"}]}

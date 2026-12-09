@@ -1,0 +1,491 @@
+//! The drivers of the [`Aggregator`]: [`run`] live on the wall clock, [`Replayer`] (and
+//! [`replay`], [`replay_feed`]) on the timestamps of recorded ticks (MKD-5).
+//!
+//! Both step the same 250 ms grid: at each grid time `t` the index of every symbol is computed
+//! from the ticks received before it, and a tick is published unless no fresh source is left. A
+//! replay of the same ticks therefore yields the same index ticks, ids included (EXC-22).
+
+use std::future::Future;
+use std::sync::Arc;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use oxb_infra_feeds::{PriceFeed, Tick};
+use tokio::sync::{broadcast, mpsc};
+
+use crate::{Aggregator, IndexConfig, IndexLog, IndexMetrics, IndexTick};
+
+/// The latest feed timestamp accepted, ms since the Unix epoch (the end of year 9999). A tick
+/// outside `0..=MAX_TS_MS` is dropped, so stepping the grid to it is bounded (MKD-27).
+pub const MAX_TS_MS: i64 = 253_402_300_799_999;
+
+/// Whether a feed timestamp is inside the accepted range (MKD-27).
+#[must_use]
+pub fn ts_in_range(ts_ms: i64) -> bool {
+    (0..=MAX_TS_MS).contains(&ts_ms)
+}
+
+/// The first grid time at or after `ms`; where that would pass `i64::MAX` it is the last grid
+/// time at or before it, never a panic or a wrap (MKD-27).
+#[must_use]
+pub fn grid_ceil(ms: i64, tick_ms: i64) -> i64 {
+    let step = tick_ms.max(1);
+    let floor = grid_floor(ms, step);
+    if floor == ms {
+        return floor;
+    }
+    floor.checked_add(step).unwrap_or(floor)
+}
+
+/// The last grid time at or before `ms`.
+#[must_use]
+pub fn grid_floor(ms: i64, tick_ms: i64) -> i64 {
+    let step = tick_ms.max(1);
+    ms.div_euclid(step).saturating_mul(step)
+}
+
+/// Wall clock, ms since the Unix epoch.
+fn now_ms() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
+        .unwrap_or(0)
+}
+
+/// Where the live service sends what it computes.
+pub struct Outputs {
+    /// The index log the ticks are appended to (MKD-4).
+    pub log: Arc<dyn IndexLog>,
+    /// The index series, when the service has a registry.
+    pub metrics: Option<IndexMetrics>,
+    /// Each published tick, for the `index.<symbol>` public stream (MKD-20); a send without
+    /// receivers is not an error.
+    pub fanout: Option<broadcast::Sender<IndexTick>>,
+}
+
+impl Outputs {
+    async fn step(&self, agg: &Aggregator, at_ms: i64) {
+        for c in agg.compute_all(at_ms) {
+            if let Some(m) = &self.metrics {
+                m.record(&c);
+            }
+            let Some(tick) = c.tick else {
+                tracing::debug!(symbol = %c.symbol, at_ms, "index: no fresh source");
+                continue;
+            };
+            if let Err(e) = self.log.append(&tick).await {
+                tracing::warn!(symbol = %tick.symbol, at_ms, error = %e, "index: append failed");
+                continue;
+            }
+            if let Some(tx) = &self.fanout {
+                let _ = tx.send(tick);
+            }
+        }
+    }
+}
+
+/// Runs the index service until `stop` resolves: applies each tick of `ticks` (the merged output
+/// of the feed drivers, `oxb_infra_feeds::run`) and, at every grid time of the wall clock,
+/// publishes the index of every symbol to `out`. Grid times missed while the process was busy
+/// are skipped (the next step is the latest grid time passed). When every feed sender is
+/// dropped the grid keeps running, so the index goes `degraded` and then stops as the prices
+/// age (MKD-2).
+pub async fn run(
+    mut ticks: mpsc::Receiver<Tick>,
+    cfg: IndexConfig,
+    out: Outputs,
+    stop: impl Future<Output = ()>,
+) {
+    let mut agg = Aggregator::new(cfg);
+    let mut next = grid_ceil(now_ms().saturating_add(1), cfg.tick_ms);
+    let mut open = true;
+    tokio::pin!(stop);
+    loop {
+        let wait = u64::try_from(next.saturating_sub(now_ms())).unwrap_or(0);
+        tokio::select! {
+            biased;
+            () = &mut stop => return,
+            t = ticks.recv(), if open => match t {
+                Some(t) => {
+                    if ts_in_range(t.ts_ms) {
+                        agg.apply(&t);
+                    } else {
+                        tracing::warn!(ts_ms = t.ts_ms, "index: tick timestamp out of range, dropped");
+                    }
+                }
+                None => {
+                    tracing::warn!("index: every feed stopped");
+                    open = false;
+                }
+            },
+            () = tokio::time::sleep(Duration::from_millis(wait)) => {
+                let at = grid_floor(now_ms(), cfg.tick_ms).max(next);
+                out.step(&agg, at).await;
+                next = at.saturating_add(cfg.tick_ms);
+            }
+        }
+    }
+}
+
+/// The deterministic driver: ticks in, index ticks out, time taken from the ticks.
+#[derive(Debug, Clone)]
+pub struct Replayer {
+    agg: Aggregator,
+    next: Option<i64>,
+    last_ts: i64,
+}
+
+impl Replayer {
+    /// A replayer with no ticks yet.
+    #[must_use]
+    pub fn new(cfg: IndexConfig) -> Self {
+        Self {
+            agg: Aggregator::new(cfg),
+            next: None,
+            last_ts: i64::MIN,
+        }
+    }
+
+    /// Feeds one recorded tick: first steps every grid time before its timestamp, then applies
+    /// it. Returns the index ticks of those steps.
+    pub fn push(&mut self, tick: &Tick, metrics: Option<&IndexMetrics>) -> Vec<IndexTick> {
+        if !ts_in_range(tick.ts_ms) {
+            return Vec::new();
+        }
+        let tick_ms = self.agg.config().tick_ms;
+        let next = self
+            .next
+            .get_or_insert_with(|| grid_ceil(tick.ts_ms, tick_ms));
+        let mut out = Vec::new();
+        while *next < tick.ts_ms {
+            step(&self.agg, *next, metrics, &mut out);
+            *next = next.saturating_add(tick_ms);
+        }
+        self.agg.apply(tick);
+        self.last_ts = self.last_ts.max(tick.ts_ms);
+        out
+    }
+
+    /// Steps the grid times up to the last tick's timestamp, after the last tick.
+    pub fn finish(&mut self, metrics: Option<&IndexMetrics>) -> Vec<IndexTick> {
+        let tick_ms = self.agg.config().tick_ms;
+        let mut out = Vec::new();
+        if let Some(next) = self.next.as_mut() {
+            while *next <= self.last_ts {
+                step(&self.agg, *next, metrics, &mut out);
+                *next = next.saturating_add(tick_ms);
+            }
+        }
+        out
+    }
+}
+
+fn step(agg: &Aggregator, at_ms: i64, metrics: Option<&IndexMetrics>, out: &mut Vec<IndexTick>) {
+    for c in agg.compute_all(at_ms) {
+        if let Some(m) = metrics {
+            m.record(&c);
+        }
+        out.extend(c.tick);
+    }
+}
+
+/// The index ticks of recorded `ticks`, in grid order then symbol order (MKD-5).
+pub fn replay(
+    cfg: IndexConfig,
+    ticks: impl IntoIterator<Item = Tick>,
+    metrics: Option<&IndexMetrics>,
+) -> Vec<IndexTick> {
+    let mut r = Replayer::new(cfg);
+    let mut out: Vec<IndexTick> = ticks
+        .into_iter()
+        .flat_map(|t| r.push(&t, metrics))
+        .collect();
+    out.extend(r.finish(metrics));
+    out
+}
+
+/// [`replay`] over a feed that ends, such as the `replay` driver of `oxb_infra_feeds` at
+/// `Pace::Instant`.
+///
+/// # Errors
+/// The feed's connection or protocol failure; a replay is not reconnected.
+pub async fn replay_feed<F: PriceFeed>(
+    feed: &mut F,
+    cfg: IndexConfig,
+    metrics: Option<&IndexMetrics>,
+) -> oxb_infra_feeds::Result<Vec<IndexTick>> {
+    feed.connect().await?;
+    let mut r = Replayer::new(cfg);
+    let mut out = Vec::new();
+    while let Some(t) = feed.next_tick().await? {
+        out.extend(r.push(&t, metrics));
+    }
+    out.extend(r.finish(metrics));
+    Ok(out)
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+mod tests {
+    use std::str::FromStr;
+
+    use oxb_infra_eventlog::memory::MemoryEventLog;
+    use oxb_infra_feeds::replay::{Pace, ReplayFeed};
+    use rust_decimal::Decimal;
+
+    use super::*;
+    use crate::eventlog::EventLogIndex;
+    use crate::{INDEX_STALE_MS, SourceStatus};
+
+    const FIXTURE: &str = include_str!("../../feeds/fixtures/btcusdt.jsonl");
+
+    fn fixture_ticks() -> Vec<Tick> {
+        FIXTURE
+            .lines()
+            .map(|l| serde_json::from_str(l).unwrap())
+            .collect()
+    }
+
+    /// A seeded stream of ticks from four sources over three symbols, with jitter, gaps, one
+    /// source that goes silent, one that is sometimes far off, and a late (older) tick now and
+    /// then. xorshift: fixed seed, fixed stream.
+    fn synthetic(n: usize, seed: u64) -> Vec<Tick> {
+        synthetic_with(n, seed, true)
+    }
+
+    fn synthetic_with(n: usize, seed: u64, with_late: bool) -> Vec<Tick> {
+        let mut x = seed | 1;
+        let mut next = move || {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            x
+        };
+        let sources = ["alpha", "beta", "gamma", "delta"];
+        let symbols = [
+            ("BTCUSDT", 6_400_000i64),
+            ("ETHUSDT", 320_000),
+            ("SOLUSDT", 15_000),
+        ];
+        let mut ts = 1_700_000_000_000i64;
+        let mut out = Vec::with_capacity(n);
+        for i in 0..n {
+            ts += i64::try_from(next() % 120).unwrap();
+            let (symbol, base) = symbols[usize::try_from(next() % 3).unwrap()];
+            let si = usize::try_from(next() % 4).unwrap();
+            if si == 3 && (i / 500) % 2 == 1 {
+                continue; // `delta` is silent in every other block of 500
+            }
+            let drift = i64::try_from(next() % 200).unwrap() - 100;
+            let mut cents = base + drift * base / 100_000;
+            if si == 2 && next() % 50 == 0 {
+                cents = cents * 105 / 100; // a 5 % spike on `gamma`
+            }
+            let late = if next() % 40 == 0 && with_late {
+                400
+            } else {
+                0
+            };
+            out.push(Tick {
+                source: sources[si].to_owned(),
+                symbol: symbol.to_owned(),
+                price: Decimal::new(cents, 2),
+                ts_ms: ts - late,
+            });
+        }
+        out
+    }
+
+    fn json(ticks: &[IndexTick]) -> String {
+        ticks
+            .iter()
+            .map(|t| serde_json::to_string(t).unwrap())
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    #[test]
+    fn grid_ceil_does_not_overflow() {
+        assert_eq!(grid_ceil(i64::MAX, 250) % 250, 0);
+    }
+
+    #[test]
+    fn grid_extremes_are_defined() {
+        assert_eq!(grid_floor(i64::MIN, 250), i64::MIN, "saturates");
+        assert_eq!(grid_ceil(i64::MIN, 250), i64::MIN);
+        assert!(!ts_in_range(i64::MAX));
+        assert!(!ts_in_range(-1));
+        assert!(ts_in_range(MAX_TS_MS));
+    }
+
+    #[test]
+    fn grid_helpers() {
+        assert_eq!(grid_ceil(1000, 250), 1000);
+        assert_eq!(grid_ceil(1001, 250), 1250);
+        assert_eq!(grid_ceil(-1, 250), 0);
+        assert_eq!(grid_floor(1249, 250), 1000);
+        assert_eq!(grid_floor(-1, 250), -250);
+        assert_eq!(grid_ceil(5, 0), 5, "a zero step is one");
+    }
+
+    #[test]
+    fn replay_fixture_is_exact() {
+        let out = replay(IndexConfig::default(), fixture_ticks(), None);
+        // 1000: only `alpha` has spoken (degraded). 1250: the three latest prices; the ticks of
+        // 1270 and 1290 are after the step and wait for a grid time that never comes.
+        assert_eq!(out.len(), 2, "{out:?}");
+        assert_eq!(out[0].id, "index.BTCUSDT.1000");
+        assert_eq!(out[0].price, Decimal::from_str("64000.1").unwrap());
+        assert!(out[0].degraded);
+        assert_eq!(out[1].id, "index.BTCUSDT.1250");
+        assert_eq!(out[1].price, Decimal::from_str("64001.5").unwrap());
+        assert!(!out[1].degraded);
+        assert_eq!(out[1].sources.len(), 3);
+    }
+
+    #[test]
+    fn replay_is_deterministic() {
+        let ticks = synthetic(6000, 0x00C0_FFEE);
+        let first = replay(IndexConfig::default(), ticks.clone(), None);
+        assert!(
+            first.len() > 1000,
+            "enough ticks to mean something: {}",
+            first.len()
+        );
+        for _ in 0..3 {
+            assert_eq!(
+                json(&replay(IndexConfig::default(), ticks.clone(), None)),
+                json(&first)
+            );
+        }
+        // A different seed is a different stream, so the equality above is not vacuous.
+        let other = replay(IndexConfig::default(), synthetic(6000, 7), None);
+        assert_ne!(json(&other), json(&first));
+    }
+
+    #[test]
+    fn replay_output_is_grid_ordered_with_unique_ids() {
+        let out = replay(IndexConfig::default(), synthetic(4000, 42), None);
+        let mut seen = std::collections::BTreeSet::new();
+        let mut last: std::collections::BTreeMap<String, i64> = std::collections::BTreeMap::new();
+        for t in &out {
+            assert_eq!(t.at_ms % 250, 0, "{}", t.id);
+            assert_eq!(t.id, IndexTick::event_id(&t.symbol, t.at_ms));
+            assert!(seen.insert(t.id.clone()), "duplicate id {}", t.id);
+            let prev = last.insert(t.symbol.clone(), t.at_ms);
+            assert!(
+                prev.is_none_or(|p| t.at_ms > p),
+                "{} not after {prev:?}",
+                t.id
+            );
+            assert!(t.price > Decimal::ZERO);
+            assert!(!t.sources.is_empty());
+            // No source in the median is stale at the step.
+            for s in &t.sources {
+                let fresh = t.at_ms - s.ts_ms <= INDEX_STALE_MS;
+                assert_eq!(
+                    s.status != SourceStatus::Stale,
+                    fresh,
+                    "{} {}",
+                    t.id,
+                    s.source
+                );
+            }
+        }
+        // The whole output is also in non-decreasing grid order across symbols.
+        assert!(out.windows(2).all(|w| w[0].at_ms <= w[1].at_ms));
+    }
+
+    #[test]
+    fn incremental_push_equals_batch_replay() {
+        let ticks = synthetic(3000, 99);
+        let batch = replay(IndexConfig::default(), ticks.clone(), None);
+        let mut r = Replayer::new(IndexConfig::default());
+        let mut inc: Vec<IndexTick> = Vec::new();
+        for t in &ticks {
+            inc.extend(r.push(t, None));
+        }
+        inc.extend(r.finish(None));
+        assert_eq!(json(&inc), json(&batch));
+        // `finish` twice adds nothing.
+        assert!(r.finish(None).is_empty());
+    }
+
+    #[tokio::test]
+    async fn replay_feed_equals_replay_of_the_same_ticks() {
+        let ticks = synthetic(2000, 5);
+        let jsonl: String = ticks
+            .iter()
+            .map(|t| serde_json::to_string(t).unwrap() + "\n")
+            .collect();
+        let mut feed = ReplayFeed::from_jsonl(&jsonl, Pace::Instant).unwrap();
+        let from_feed = replay_feed(&mut feed, IndexConfig::default(), None)
+            .await
+            .unwrap();
+        // Replaying the same feed again (connect rewinds) gives the same ticks too.
+        let again = replay_feed(&mut feed, IndexConfig::default(), None)
+            .await
+            .unwrap();
+        let direct = replay(IndexConfig::default(), ticks, None);
+        assert_eq!(json(&from_feed), json(&direct));
+        assert_eq!(json(&again), json(&direct));
+    }
+
+    #[tokio::test]
+    async fn replayed_into_the_log_twice_stores_once() {
+        let ticks = replay(IndexConfig::default(), synthetic(3000, 11), None);
+        let log = Arc::new(MemoryEventLog::new());
+        let idx = EventLogIndex::new(log.clone());
+        for _ in 0..2 {
+            for t in &ticks {
+                idx.append(t).await.unwrap();
+            }
+        }
+        // The log holds each tick once: reading by time returns what a replay produced.
+        for sym in ["BTCUSDT", "ETHUSDT", "SOLUSDT"] {
+            let want: Vec<&IndexTick> = ticks.iter().filter(|t| t.symbol == sym).collect();
+            let subject = crate::eventlog::subject(sym).unwrap();
+            let seq = oxb_infra_eventlog::EventLog::last_seq(log.as_ref(), &subject)
+                .await
+                .unwrap();
+            assert_eq!(seq, want.len() as u64, "{sym}");
+            let latest = idx.latest(sym).await.unwrap().unwrap();
+            assert_eq!(&latest, *want.last().unwrap());
+            let mid = want[want.len() / 2];
+            assert_eq!(
+                &idx.first_at_or_after(sym, mid.at_ms)
+                    .await
+                    .unwrap()
+                    .unwrap(),
+                mid
+            );
+        }
+    }
+
+    #[test]
+    fn replay_from_disk_order_independence_of_symbols() {
+        // Interleaving of symbols in the file does not change any one symbol's series.
+        // No late ticks: a timestamp behind the file order is seen by whichever step comes next
+        // in the file, which depends on the other symbols.
+        let ticks = synthetic_with(3000, 21, false);
+        let all = replay(IndexConfig::default(), ticks.clone(), None);
+        let only: Vec<Tick> = ticks
+            .iter()
+            .filter(|t| t.symbol == "ETHUSDT")
+            .cloned()
+            .collect();
+        let eth_alone = replay(IndexConfig::default(), only, None);
+        let eth_in_all: Vec<&IndexTick> = all.iter().filter(|t| t.symbol == "ETHUSDT").collect();
+        // The grid starts at the first tick of the file, so the alone run may start later or end
+        // earlier; the ticks of the overlap must be equal.
+        let by_id: std::collections::BTreeMap<&str, &&IndexTick> =
+            eth_in_all.iter().map(|t| (t.id.as_str(), t)).collect();
+        let mut compared = 0;
+        for t in &eth_alone {
+            if let Some(o) = by_id.get(t.id.as_str()) {
+                assert_eq!(t, **o, "{}", t.id);
+                compared += 1;
+            }
+        }
+        assert!(compared > 100, "{compared}");
+    }
+}

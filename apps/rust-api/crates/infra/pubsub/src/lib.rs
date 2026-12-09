@@ -5,6 +5,9 @@
 //! features: `memory` (tokio broadcast, default) and `redis`.
 
 #![deny(missing_docs)]
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use async_trait::async_trait;
 
 #[cfg(feature = "contract")]
@@ -40,6 +43,16 @@ pub struct Message {
     pub payload: Vec<u8>,
 }
 
+/// What [`Subscription::recv_delivery`] yields: a message, or how many messages this subscriber missed
+/// since the last delivery (its buffer was full), so a consumer can report the loss (MKD-28).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Delivery {
+    /// The next message.
+    Message(Message),
+    /// This many messages were dropped for this subscriber before the next one.
+    Lagged(u64),
+}
+
 /// Receives the messages of one topic until dropped or the pub/sub is closed.
 ///
 /// Dropping it (or [`Subscription::close`]) releases everything the driver holds for it at once:
@@ -51,20 +64,23 @@ pub struct Subscription {
 }
 
 enum Inner {
-    Mpsc(tokio::sync::mpsc::Receiver<Message>),
+    /// Fed by a forwarder that counts in `dropped` what a full buffer refused.
+    Mpsc(tokio::sync::mpsc::Receiver<Message>, Arc<AtomicU64>),
     #[cfg(feature = "memory")]
     Broadcast(Option<tokio::sync::broadcast::Receiver<Message>>),
 }
 
 impl Subscription {
-    /// A subscription fed through `rx`; `guard` is dropped when the subscription ends.
+    /// A subscription fed through `rx`; the forwarder adds to `dropped` each message it could
+    /// not queue; `guard` is dropped when the subscription ends.
     #[cfg_attr(not(feature = "redis"), allow(dead_code))]
     pub(crate) fn new(
         rx: tokio::sync::mpsc::Receiver<Message>,
+        dropped: Arc<AtomicU64>,
         guard: impl Send + Sync + 'static,
     ) -> Self {
         Self {
-            inner: Inner::Mpsc(rx),
+            inner: Inner::Mpsc(rx, dropped),
             guard: Some(Box::new(guard)),
         }
     }
@@ -82,18 +98,34 @@ impl Subscription {
     }
 
     /// The next message; `None` once the subscription ended. A lagging subscriber skips what it
-    /// missed (at most once).
+    /// missed (at most once); [`Subscription::recv_delivery`] reports it instead.
     pub async fn recv(&mut self) -> Option<Message> {
+        loop {
+            match self.recv_delivery().await? {
+                Delivery::Message(m) => return Some(m),
+                Delivery::Lagged(_) => {}
+            }
+        }
+    }
+
+    /// The next message, or [`Delivery::Lagged`] with the count of messages this subscriber
+    /// missed before it (MKD-28); `None` once the subscription ended.
+    pub async fn recv_delivery(&mut self) -> Option<Delivery> {
         match &mut self.inner {
-            Inner::Mpsc(rx) => rx.recv().await,
-            #[cfg(feature = "memory")]
-            Inner::Broadcast(rx) => loop {
-                let r = rx.as_mut()?;
-                match r.recv().await {
-                    Ok(m) => return Some(m),
-                    Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
-                    Err(tokio::sync::broadcast::error::RecvError::Closed) => return None,
+            Inner::Mpsc(rx, dropped) => {
+                let lost = dropped.swap(0, Ordering::Relaxed);
+                if lost > 0 {
+                    return Some(Delivery::Lagged(lost));
                 }
+                rx.recv().await.map(Delivery::Message)
+            }
+            #[cfg(feature = "memory")]
+            Inner::Broadcast(rx) => match rx.as_mut()?.recv().await {
+                Ok(m) => Some(Delivery::Message(m)),
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(n)) => {
+                    Some(Delivery::Lagged(n))
+                }
+                Err(tokio::sync::broadcast::error::RecvError::Closed) => None,
             },
         }
     }
@@ -102,7 +134,7 @@ impl Subscription {
     /// was already buffered, then `None`.
     pub fn close(&mut self) {
         match &mut self.inner {
-            Inner::Mpsc(rx) => rx.close(),
+            Inner::Mpsc(rx, _) => rx.close(),
             #[cfg(feature = "memory")]
             Inner::Broadcast(rx) => *rx = None,
         }
@@ -113,7 +145,7 @@ impl Subscription {
 impl Drop for Subscription {
     fn drop(&mut self) {
         // The receiver goes first, so the guard sees it gone (memory: `receiver_count`).
-        if let Inner::Mpsc(rx) = &mut self.inner {
+        if let Inner::Mpsc(rx, _) = &mut self.inner {
             rx.close();
         }
         #[cfg(feature = "memory")]

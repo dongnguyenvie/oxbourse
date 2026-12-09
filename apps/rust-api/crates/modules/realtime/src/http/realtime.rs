@@ -9,7 +9,7 @@ use axum::http::{HeaderMap, header};
 use axum::response::{IntoResponse, Response};
 use oxb_infra_realtime::Member;
 use oxb_infra_realtime::upgrade::{bearer_token, move_protocol_token};
-use oxb_kernel_http::HttpResult;
+use oxb_kernel_http::{HttpResult, RequestContext};
 use oxb_mod_realtime_port::{Event, Schemas};
 use utoipa::openapi::path::Operation;
 use utoipa::openapi::schema::OneOfBuilder;
@@ -23,15 +23,16 @@ use crate::app::UseCases;
     operation_id = "realtime",
     tag = "realtime",
     summary = "Realtime events (WebSocket)",
-    description = "Upgrades to a WebSocket that pushes the member's events. Authenticate with the `Authorization: Bearer <access token>` header or, from a browser, by offering the subprotocols `oxb.realtime.v1` and `bearer.<access token>` (`Sec-WebSocket-Protocol`); the server selects `oxb.realtime.v1`. The token is never read from the query string. The server pings every 30 s. Every frame is a JSON envelope `{ type, data }` (the oneOf of the 101 response); events go to the member's own connections, other devices included. The session is re-checked on every ping. Close codes: `1001` the server is shutting down (reconnect); `4001` the session ended (sign-out, revocation, ban, suspension or an expired token: refresh the token or sign out, never reconnect blindly); `4008` the client was too slow and missed events (reconnect and refetch); `4029` the member has too many open sockets (default 10); `1011` the server lost the socket's channel (reconnect with backoff and refetch). Clients send no messages: a data frame closes with `1003`, a frame above 4 KiB with `1009`.",
-    security(("memberBearer" = [])),
+    description = "Upgrades to a WebSocket that pushes the member's events. Without credentials the socket is anonymous: it may subscribe to the public market streams only (no member events), is counted per client IP (default 4 per IP and 10000 in all per process, `REALTIME_ANON_MAX_PER_IP` / `REALTIME_ANON_MAX_TOTAL`) and the next one closes with `4029`; an invalid token is still `401`, never an anonymous socket. Authenticate with the `Authorization: Bearer <access token>` header or, from a browser, by offering the subprotocols `oxb.realtime.v1` and `bearer.<access token>` (`Sec-WebSocket-Protocol`); the server selects `oxb.realtime.v1`. The token is never read from the query string. The server pings every 30 s. Every frame is a JSON envelope `{ type, data }` (the oneOf of the 101 response); events go to the member's own connections, other devices included. The session is re-checked on every ping. Close codes: `1001` the server is shutting down (reconnect); `4001` the session ended (sign-out, revocation, ban, suspension or an expired token: refresh the token or sign out, never reconnect blindly); `4008` the client was too slow (reconnect and refetch); `4029` the member has too many open sockets (default 10); `1011` the server lost the socket's subscription (reconnect with backoff and refetch). Public market streams (`trades.<symbol>`, `depth.<symbol>`, `ticker.<symbol>`, `candles.<symbol>.<interval>`, `index.<symbol>`, `mark.<symbol>`): send `{ op: \"subscribe\" | \"unsubscribe\", streams, id? }` as a text frame; the reply is `subscribed` / `unsubscribed` `{ id, streams }` or `streamError` `{ id, code: STREAM_UNKNOWN | TOO_MANY_STREAMS, streams }` (at most 64 streams per socket), then each stream frame is `{ type: <stream>, data }`. Each socket has a bounded send queue (1024 frames): depth, ticker, candles, index and mark keep only their newest pending frame; trades drop oldest-first and a `gap` frame `{ stream, dropped }` tells the client to refetch; a queue full for 5 s, or a member event that finds it full, closes with `4008`. Any other text frame and any binary frame close with `1003`, a frame above 4 KiB with `1009`.",
+    security(("memberBearer" = []), ()),
     responses(
         (status = 101, description = "Switching protocols; then one of these frames at a time"),
-        (status = 401, description = "Unauthenticated", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        (status = 401, description = "Credentials offered but invalid", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
     )
 )]
 pub(super) async fn realtime(
     State(cases): State<Arc<UseCases>>,
+    ctx: RequestContext,
     mut headers: HeaderMap,
     ws: Result<WebSocketUpgrade, WebSocketUpgradeRejection>,
 ) -> HttpResult<Response> {
@@ -41,6 +42,15 @@ pub(super) async fn realtime(
     let authorization = headers
         .get(header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok());
+    // No credentials: an anonymous socket that reads public streams only (XAP-20). A bad token is
+    // still a 401, never a silent downgrade.
+    if authorization.is_none() {
+        let ws = match ws {
+            Ok(ws) => ws,
+            Err(rejection) => return Ok(rejection.into_response()),
+        };
+        return Ok(cases.hub.upgrade_anonymous(ws, &headers, ctx.client.ip));
+    }
     let me = cases.guards.member(authorization).await?;
     let ws = match ws {
         Ok(ws) => ws,

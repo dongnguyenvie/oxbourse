@@ -12,8 +12,8 @@ mod vars;
 
 pub use error::{ConfigError, ConfigErrors};
 pub use groups::{
-    App, Auth, Chain, Db, DeployMode, Driver, Drivers, Http, Limits, Mail, Observability, Push,
-    Realtime, Redis, Signer, SignerDriver, Storage,
+    App, Auth, Chain, Db, DeployMode, Driver, Drivers, Engine, EventLogDriver, Http, Limits, Mail,
+    Observability, Push, Realtime, Redis, Signer, SignerDriver, Storage,
 };
 pub use secret::Secret;
 pub use vars::{Reader, Vars};
@@ -43,6 +43,8 @@ pub struct Config {
     pub push: Push,
     /// Storage.
     pub storage: Storage,
+    /// Engines.
+    pub engine: Engine,
     /// Observability.
     pub observability: Observability,
     /// Realtime.
@@ -73,6 +75,7 @@ impl Config {
             chain: Chain::read(&mut r),
             push: Push::read(&mut r),
             storage: Storage::read(&mut r),
+            engine: Engine::read(&mut r),
             observability: Observability::read(&mut r),
             realtime: Realtime::read(&mut r),
             limits: Limits::read(&mut r),
