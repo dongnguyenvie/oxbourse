@@ -3,7 +3,7 @@ title: OXB-9.12 Lead portfolio trading and funding
 id: OXB-9.12
 kind: phase
 plan: OXB-9
-status: in-progress
+status: done
 area: rust
 model: opus
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 12
 started: "2026-12-09"
-started_at: "2026-12-09T15:58:42.270Z"
+finished: "2026-12-09"
+minutes: 2
 ---
 
 # OXB-9.12 Lead portfolio trading and funding
@@ -90,3 +91,4 @@ commit (ENG-531).
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 2m: Lead desk ops on the portfolio futures account; COPY_MAX_SLIPPAGE_BPS config with per-portfolio maxSlippageBps
