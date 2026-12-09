@@ -3,7 +3,7 @@ title: "OXB-5.10 Test: settlement table tests, replay, pool conservation"
 id: OXB-5.10
 kind: phase
 plan: OXB-5
-status: blocked
+status: done
 area: test
 model: opus
 brainstorm: no
@@ -18,6 +18,7 @@ order: 10
 started: "2026-12-09"
 rerun: yes
 minutes: 14
+finished: "2026-12-09"
 ---
 
 # OXB-5.10 Test: settlement table tests, replay, pool conservation
@@ -78,3 +79,4 @@ BIN-17; rules not yet specified are written into the spec in the same commit (EN
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
 - 2026-12-09 in-progress → blocked (Dong Nguyen): waiting for OXB-5.11
+- 2026-12-09 blocked → done (Dong Nguyen): suites pass after OXB-5.11
