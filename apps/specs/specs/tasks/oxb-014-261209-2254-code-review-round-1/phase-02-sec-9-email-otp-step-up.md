@@ -3,7 +3,7 @@ title: OXB-14.2 SEC-9 email OTP step-up for API keys and security settings (API)
 id: OXB-14.2
 kind: phase
 plan: OXB-14
-status: in-progress
+status: done
 area: rust
 model: opus
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 2
 started: "2026-12-09"
-started_at: "2026-12-09T16:17:03.686Z"
+finished: "2026-12-09"
+minutes: 2
 ---
 
 # OXB-14.2 SEC-9 email OTP step-up for API keys and security settings (API)
@@ -66,3 +67,4 @@ SEC-9 (security.md:21): an operation (e.g. `requestStepUpOtp` / `verifyStepUp`) 
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 2m: requestStepUpOtp/verifyStepUp (5 min proof per session, own OTP kind and cooldown), Guards::require_step_up bound by auth; createApiKey, requestEmailChange, unlinkIdentity answer 403 STEP_UP_REQUIRED without it; unit + http + flow tests

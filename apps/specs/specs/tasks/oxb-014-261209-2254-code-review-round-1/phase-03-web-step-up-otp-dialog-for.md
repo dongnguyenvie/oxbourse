@@ -3,7 +3,7 @@ title: "OXB-14.3 Web: step-up OTP dialog for email change and identity unlink"
 id: OXB-14.3
 kind: phase
 plan: OXB-14
-status: in-progress
+status: done
 area: web
 model: sonnet
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 3
 started: "2026-12-09"
-started_at: "2026-12-09T16:17:03.967Z"
+finished: "2026-12-09"
+minutes: 2
 ---
 
 # OXB-14.3 Web: step-up OTP dialog for email change and identity unlink
@@ -64,3 +65,4 @@ A shared step-up dialog (feature `auth`), used by `use-email-change.ts` and the 
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 2m: AuthStepUpDialog + useStepUp().withStepUp retry, wired into email change and identity unlink on the settings page; EN/VI keys
