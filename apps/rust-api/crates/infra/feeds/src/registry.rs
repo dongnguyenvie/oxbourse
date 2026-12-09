@@ -25,6 +25,12 @@ pub fn names() -> Vec<&'static str> {
         "htx",
         #[cfg(feature = "kucoin")]
         "kucoin",
+        #[cfg(feature = "kucoin")]
+        "kucoin",
+        #[cfg(feature = "cryptocom")]
+        "cryptocom",
+        #[cfg(feature = "htx")]
+        "htx",
     ]
     .to_vec()
 }
@@ -73,6 +79,22 @@ pub fn spawn(
         #[cfg(feature = "kucoin")]
         "kucoin" => {
             tasks.spawn(drive(crate::kucoin::KucoinFeed::new(symbols), out));
+        }
+        #[cfg(feature = "gate")]
+        "gate" => {
+            tasks.spawn(drive(crate::gate::GateFeed::new(symbols), out));
+        }
+        #[cfg(feature = "kucoin")]
+        "kucoin" => {
+            tasks.spawn(drive(crate::kucoin::KucoinFeed::new(symbols), out));
+        }
+        #[cfg(feature = "cryptocom")]
+        "cryptocom" => {
+            tasks.spawn(drive(crate::cryptocom::CryptocomFeed::new(symbols), out));
+        }
+        #[cfg(feature = "htx")]
+        "htx" => {
+            tasks.spawn(drive(crate::htx::HtxFeed::new(symbols), out));
         }
         _ => return false,
     }
