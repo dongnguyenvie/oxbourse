@@ -434,7 +434,7 @@ pub struct FuturesTradeBody {
     /// The trade id, as digits
     id: String,
     symbol: String,
-    /// The member's order, as digits
+    /// The member's order, as digits (`0` for an ADL reduction, RSK-52)
     order_id: String,
     #[schema(inline)]
     side: SideChoice,
@@ -447,6 +447,9 @@ pub struct FuturesTradeBody {
     /// The realized PnL of the fill, settle asset
     realized_pnl: String,
     created_at: DateTime<Utc>,
+    /// The position the fill settled on (RSK-53)
+    #[schema(inline)]
+    position_side: PositionSideChoice,
 }
 
 impl From<FuturesTrade> for FuturesTradeBody {
@@ -463,6 +466,7 @@ impl From<FuturesTrade> for FuturesTradeBody {
             fee: t.fee,
             realized_pnl: t.realized_pnl,
             created_at: t.created_at,
+            position_side: t.position_side.into(),
         }
     }
 }

@@ -12,6 +12,7 @@ mod cancel_all_futures_orders;
 mod cancel_futures_order;
 pub mod compat;
 mod get_futures_depth;
+mod get_futures_margin_type;
 mod get_futures_order;
 mod get_futures_position_mode;
 mod list_futures_funding_rates;
@@ -75,6 +76,7 @@ pub fn router(cases: Arc<UseCases>) -> ModuleRouter {
         .routes(routes!(
             set_futures_position_mode::set_futures_position_mode
         ))
+        .routes(routes!(get_futures_margin_type::get_futures_margin_type))
         // gen:operations
         .with_state(cases)
 }

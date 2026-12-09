@@ -44,7 +44,8 @@ impl HedgeLiquidators {
     }
 
     /// Evaluates the hedge positions at a mark tick (RSK-20, RSK-24), the long side first; a
-    /// cross side follows its account's verdict (RSK-51). Each liquidation with its side.
+    /// cross side follows its account's verdict (RSK-51); a liquidation cancels the member's
+    /// triggers of its side in `triggers`. Each liquidation with its side.
     ///
     /// # Errors
     /// As [`Liquidator::on_mark`].
@@ -55,6 +56,7 @@ impl HedgeLiquidators {
         units: ContractUnits,
         positions: &HedgePositions,
         cross: &CrossVerdicts,
+        triggers: &mut SideBooks,
     ) -> Result<Vec<(PositionSide, Liquidation)>, AppError> {
         let long = self
             .long
@@ -64,7 +66,7 @@ impl HedgeLiquidators {
                 units,
                 &positions.long,
                 &cross.long,
-                &mut TriggerBook::new(),
+                &mut triggers.long,
             )
             .map_err(AppError::internal)?;
         let short = self
@@ -75,7 +77,7 @@ impl HedgeLiquidators {
                 units,
                 &positions.short,
                 &cross.short,
-                &mut TriggerBook::new(),
+                &mut triggers.short,
             )
             .map_err(AppError::internal)?;
         Ok(long
@@ -97,6 +99,27 @@ impl HedgeLiquidators {
     /// A liquidation order ended (RSK-24); false when neither side holds it.
     pub(super) fn on_order_ended(&mut self, id: OrderId) -> bool {
         self.long.on_order_ended(id) || self.short.on_order_ended(id)
+    }
+}
+
+/// The trigger books of a symbol, one per position side (FUT-7, RSK-53): a member's conditional
+/// orders of a side fire against its position of that side, so each book is evaluated against
+/// the positions of its side alone.
+#[derive(Default)]
+pub(super) struct SideBooks {
+    pub(super) both: TriggerBook,
+    pub(super) long: TriggerBook,
+    pub(super) short: TriggerBook,
+}
+
+impl SideBooks {
+    /// The book of `side`.
+    pub(super) fn of(&mut self, side: PositionSide) -> &mut TriggerBook {
+        match side {
+            PositionSide::Both => &mut self.both,
+            PositionSide::Long => &mut self.long,
+            PositionSide::Short => &mut self.short,
+        }
     }
 }
 

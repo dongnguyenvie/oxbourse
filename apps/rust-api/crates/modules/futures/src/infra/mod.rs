@@ -452,6 +452,8 @@ pub struct TradeRow {
     pub fee: String,
     pub realized_pnl: String,
     pub created_at: DateTime<Utc>,
+    /// `both`, `long` or `short` (RSK-53).
+    pub position_side: String,
 }
 
 /// The member's fills, newest first, strictly before trade `after`.
@@ -472,7 +474,9 @@ pub async fn trades(
          quote_quantity::text AS quote_quantity, \
          (CASE WHEN maker_member_id = $1 THEN maker_fee ELSE taker_fee END)::text AS fee, \
          (CASE WHEN maker_member_id = $1 THEN maker_realized_pnl ELSE taker_realized_pnl END)::text \
-           AS realized_pnl, created_at \
+           AS realized_pnl, created_at, \
+         CASE WHEN maker_member_id = $1 THEN maker_position_side ELSE taker_position_side END \
+           AS position_side \
          FROM futures_trades WHERE (maker_member_id = $1 OR taker_member_id = $1) \
          AND ($2::text IS NULL OR symbol = $2) AND ($3::bigint IS NULL OR id < $3) \
          ORDER BY id DESC LIMIT $4",
@@ -505,6 +509,9 @@ pub struct NewTrade<'a> {
     pub taker_fee: String,
     pub maker_realized_pnl: String,
     pub taker_realized_pnl: String,
+    /// The position side each side settled on (RSK-53).
+    pub maker_position_side: &'a str,
+    pub taker_position_side: &'a str,
     pub now: DateTime<Utc>,
 }
 
@@ -514,9 +521,10 @@ pub async fn insert_trade(tx: &mut Tx<'_>, t: &NewTrade<'_>) -> Result<Option<i6
     let id: Option<i64> = sqlx::query_scalar(
         "INSERT INTO futures_trades (shard, seq, event_index, symbol, maker_order_id, \
          taker_order_id, maker_member_id, taker_member_id, taker_side, price, quantity, \
-         quote_quantity, maker_fee, taker_fee, maker_realized_pnl, taker_realized_pnl, created_at) \
+         quote_quantity, maker_fee, taker_fee, maker_realized_pnl, taker_realized_pnl, created_at, \
+         maker_position_side, taker_position_side) \
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::numeric, $11::numeric, $12::numeric, \
-         $13::numeric, $14::numeric, $15::numeric, $16::numeric, $17) \
+         $13::numeric, $14::numeric, $15::numeric, $16::numeric, $17, $18, $19) \
          ON CONFLICT (shard, seq, event_index) DO NOTHING RETURNING id",
     )
     .bind(t.shard)
@@ -536,6 +544,8 @@ pub async fn insert_trade(tx: &mut Tx<'_>, t: &NewTrade<'_>) -> Result<Option<i6
     .bind(&t.maker_realized_pnl)
     .bind(&t.taker_realized_pnl)
     .bind(t.now)
+    .bind(t.maker_position_side)
+    .bind(t.taker_position_side)
     .fetch_optional(tx.executor())
     .await
     .map_err(DbError::from_sqlx)?;
@@ -551,6 +561,60 @@ pub async fn insert_trade(tx: &mut Tx<'_>, t: &NewTrade<'_>) -> Result<Option<i6
         .map_err(DbError::from_sqlx)?;
     }
     Ok(id)
+}
+
+/// One ADL reduction to record as a fill (RSK-52): the reduced position is the maker side, the
+/// bankrupt one the taker side; no fee, no order (ids 0), no engine event.
+#[derive(Debug, Clone)]
+pub struct NewAdlTrade<'a> {
+    /// `<adl id>:<member>:<side>` of the reduced position.
+    pub key: String,
+    pub symbol: &'a str,
+    pub reduced_member: Uuid,
+    pub reduced_side: &'a str,
+    pub bankrupt_member: Uuid,
+    pub bankrupt_side: &'a str,
+    /// The side the bankrupt position's close trades.
+    pub bankrupt_trades: &'a str,
+    pub price: String,
+    pub quantity: String,
+    pub quote_quantity: String,
+    pub reduced_realized_pnl: String,
+    pub bankrupt_realized_pnl: String,
+    pub now: DateTime<Utc>,
+}
+
+/// Records an ADL reduction once (its key), leaving the market's last price as it is; returns the
+/// trade id, `None` when it was recorded before.
+pub async fn insert_adl_trade(
+    tx: &mut Tx<'_>,
+    t: &NewAdlTrade<'_>,
+) -> Result<Option<i64>, DbError> {
+    sqlx::query_scalar(
+        "INSERT INTO futures_trades (adl_key, symbol, maker_order_id, taker_order_id, \
+         maker_member_id, taker_member_id, taker_side, price, quantity, quote_quantity, maker_fee, \
+         taker_fee, maker_realized_pnl, taker_realized_pnl, created_at, maker_position_side, \
+         taker_position_side) \
+         VALUES ($1, $2, 0, 0, $3, $4, $5, $6::numeric, $7::numeric, $8::numeric, 0, 0, \
+         $9::numeric, $10::numeric, $11, $12, $13) \
+         ON CONFLICT (adl_key) WHERE adl_key IS NOT NULL DO NOTHING RETURNING id",
+    )
+    .bind(&t.key)
+    .bind(t.symbol)
+    .bind(t.reduced_member)
+    .bind(t.bankrupt_member)
+    .bind(t.bankrupt_trades)
+    .bind(&t.price)
+    .bind(&t.quantity)
+    .bind(&t.quote_quantity)
+    .bind(&t.reduced_realized_pnl)
+    .bind(&t.bankrupt_realized_pnl)
+    .bind(t.now)
+    .bind(t.reduced_side)
+    .bind(t.bankrupt_side)
+    .fetch_optional(tx.executor())
+    .await
+    .map_err(DbError::from_sqlx)
 }
 
 // ---- Positions (FUT-2, FUT-15, FUT-16).
@@ -1082,54 +1146,67 @@ pub async fn untriggered_children(tx: &mut Tx<'_>, parent: i64) -> Result<Vec<i6
     .map_err(DbError::from_sqlx)
 }
 
-/// The member's armed untriggered take-profit and stop-loss orders on `symbol`, by id, locked
-/// (FUT-8).
-pub async fn armed_tp_sl(tx: &mut Tx<'_>, member: Uuid, symbol: &str) -> Result<Vec<i64>, DbError> {
+/// The member's armed untriggered take-profit and stop-loss orders on `symbol` of a position side,
+/// by id, locked (FUT-8, RSK-53).
+pub async fn armed_tp_sl(
+    tx: &mut Tx<'_>,
+    member: Uuid,
+    symbol: &str,
+    position_side: &str,
+) -> Result<Vec<i64>, DbError> {
     sqlx::query_scalar(
         "SELECT o.id FROM futures_orders o WHERE o.member_id = $1 AND o.symbol = $2 \
          AND o.status = 'untriggered' AND o.type IN ('take_profit', 'stop_loss') \
+         AND o.position_side = $3 \
          AND (o.parent_order_id IS NULL OR EXISTS (SELECT 1 FROM futures_orders p \
          WHERE p.id = o.parent_order_id AND p.executed_quantity > 0)) ORDER BY o.id FOR UPDATE OF o",
     )
     .bind(member)
     .bind(symbol)
+    .bind(position_side)
     .fetch_all(tx.executor())
     .await
     .map_err(DbError::from_sqlx)
 }
 
-/// The member's untriggered orders on `symbol`, by id, locked.
+/// The member's untriggered orders on `symbol` (of one position side when given), by id, locked.
 pub async fn untriggered_of_member(
     tx: &mut Tx<'_>,
     member: Uuid,
     symbol: &str,
+    position_side: Option<&str>,
 ) -> Result<Vec<i64>, DbError> {
     sqlx::query_scalar(
         "SELECT id FROM futures_orders WHERE member_id = $1 AND symbol = $2 \
-         AND status = 'untriggered' ORDER BY id FOR UPDATE",
+         AND status = 'untriggered' AND ($3::text IS NULL OR position_side = $3) \
+         ORDER BY id FOR UPDATE",
     )
     .bind(member)
     .bind(symbol)
+    .bind(position_side)
     .fetch_all(tx.executor())
     .await
     .map_err(DbError::from_sqlx)
 }
 
-/// Whether the member holds an untriggered TP/SL of `order_type` on the position (attached to no
-/// order) on `symbol` (FUT-8: one of each per group).
+/// Whether the member holds an untriggered TP/SL of `order_type` on the position of a side
+/// (attached to no order) on `symbol` (FUT-8: one of each per group, RSK-53).
 pub async fn has_position_tp_sl(
     tx: &mut Tx<'_>,
     member: Uuid,
     symbol: &str,
     order_type: &str,
+    position_side: &str,
 ) -> Result<bool, DbError> {
     sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM futures_orders WHERE member_id = $1 AND symbol = $2 \
-         AND status = 'untriggered' AND type = $3 AND parent_order_id IS NULL)",
+         AND status = 'untriggered' AND type = $3 AND parent_order_id IS NULL \
+         AND position_side = $4)",
     )
     .bind(member)
     .bind(symbol)
     .bind(order_type)
+    .bind(position_side)
     .fetch_one(tx.executor())
     .await
     .map_err(DbError::from_sqlx)

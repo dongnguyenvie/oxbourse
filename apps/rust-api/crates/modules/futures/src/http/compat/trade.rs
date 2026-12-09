@@ -17,10 +17,11 @@ use super::shape::{self, fixed, ms};
 use super::{Call, Compat, Reply};
 use crate::app::data::{self, OrderScope};
 use crate::app::{
-    FuturesOrder, PlaceFuturesOrderInput, SetFuturesLeverageInput, SetFuturesPositionModeInput,
+    FuturesOrder, PlaceFuturesOrderInput, SetFuturesLeverageInput, SetFuturesMarginTypeInput,
+    SetFuturesPositionModeInput,
 };
 use crate::domain::{
-    Market, OrderRequest, OrderType, PositionSide, Side, TimeInForce, WorkingType,
+    MarginType, Market, OrderRequest, OrderType, PositionSide, Side, TimeInForce, WorkingType,
     order_side_for_mode,
 };
 
@@ -278,7 +279,7 @@ pub async fn all_orders(State(c): State<Arc<Compat>>, ctx: RequestContext, req: 
 }
 
 /// `GET /fapi/v1/userTrades`: the member's fills of `symbol`, oldest first, with the realized
-/// profit of each.
+/// profit and the position side of each (RSK-53; ADL reductions included, RSK-52).
 pub async fn user_trades(State(c): State<Arc<Compat>>, ctx: RequestContext, req: Request) -> Reply {
     let call = c
         .signed(&ctx, req, RateClass::Other, ApiKeyScope::Read)
@@ -310,7 +311,7 @@ pub async fn user_trades(State(c): State<Arc<Compat>>, ctx: RequestContext, req:
                 "commission": fixed(&t.fee),
                 "commissionAsset": market.settle_code,
                 "time": ms(t.created_at),
-                "positionSide": "BOTH",
+                "positionSide": t.position_side.as_compat(),
                 "buyer": t.side == "buy",
                 "maker": t.is_maker,
             })
@@ -319,7 +320,9 @@ pub async fn user_trades(State(c): State<Arc<Compat>>, ctx: RequestContext, req:
     Ok(Json(Value::Array(out)))
 }
 
-/// `GET /fapi/v1/positionRisk`: the member's positions at the mark, of one `symbol` or of all.
+/// `GET /fapi/v1/positionRisk`: the member's positions at the mark, of one `symbol` or of all,
+/// with the margin type (RSK-51: a cross position has no isolated margin) and the ADL queue
+/// quintile as `adlQuantile` (RSK-52).
 pub async fn position_risk(
     State(c): State<Arc<Compat>>,
     ctx: RequestContext,
@@ -340,6 +343,8 @@ pub async fn position_risk(
             );
             let sign = if p.direction == "short" { "-" } else { "" };
             let signed = |v: &str| format!("{sign}{}", fixed(v));
+            let cross = p.margin_type == MarginType::Cross.as_api();
+            let isolated = if cross { fixed("0") } else { fixed(&p.margin) };
             json!({
                 "symbol": p.symbol,
                 "positionAmt": signed(&p.quantity),
@@ -350,12 +355,13 @@ pub async fn position_risk(
                 "liquidationPrice": fixed(p.liquidation_price.as_deref().unwrap_or("0")),
                 "leverage": p.leverage.to_string(),
                 "maxNotionalValue": max_notional,
-                "marginType": "isolated",
-                "isolatedMargin": fixed(&p.margin),
+                "marginType": if cross { "cross" } else { "isolated" },
+                "isolatedMargin": isolated,
                 "isAutoAddMargin": "false",
                 "positionSide": p.position_side.as_compat(),
                 "notional": signed(p.notional.as_deref().unwrap_or("0")),
-                "isolatedWallet": fixed(&p.margin),
+                "isolatedWallet": isolated,
+                "adlQuantile": p.adl_quintile,
                 "updateTime": ms(p.updated_at),
             })
         })
@@ -395,23 +401,27 @@ pub async fn set_leverage(
     })))
 }
 
-/// `POST /fapi/v1/marginType`: positions are isolated (FUT-2); `ISOLATED` is accepted as a no-op,
-/// `CROSSED` is refused.
+/// `POST /fapi/v1/marginType`: sets the member's margin type on `symbol` (RSK-51): `ISOLATED` or
+/// `CROSSED`; the type the member has answers the same, a change with a position or an open order
+/// on the symbol is `-4048` (`MARGIN_TYPE_LOCKED`).
 pub async fn margin_type(State(c): State<Arc<Compat>>, ctx: RequestContext, req: Request) -> Reply {
     let call = c
         .signed(&ctx, req, RateClass::Order, ApiKeyScope::Trade)
         .await?;
     let symbol = symbol_of(&call)?;
-    data::market(&c.cases, &symbol).await?;
-    match call.params.req("marginType")?.to_ascii_uppercase().as_str() {
-        "ISOLATED" => Ok(Json(success())),
-        "CROSSED" | "CROSS" => Err(Fail::new(
-            400,
-            -4046,
-            "Only isolated margin is supported in v1.",
-        )),
-        _ => Err(Fail::illegal("marginType")),
-    }
+    let margin_type = match call.params.req("marginType")?.to_ascii_uppercase().as_str() {
+        "ISOLATED" => MarginType::Isolated,
+        "CROSSED" | "CROSS" => MarginType::Cross,
+        _ => return Err(Fail::illegal("marginType")),
+    };
+    c.cases
+        .set_futures_margin_type(SetFuturesMarginTypeInput {
+            member_id: call.member()?,
+            symbol,
+            margin_type,
+        })
+        .await?;
+    Ok(Json(success()))
 }
 
 /// `GET /fapi/v1/positionSide/dual`: the member's position mode (RSK-53).

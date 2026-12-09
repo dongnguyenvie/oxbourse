@@ -80,6 +80,8 @@ fn id_of(order: u64) -> Result<i64, AppError> {
 struct SideSettled {
     fee: i128,
     pnl: i128,
+    /// The position side the fill settled on (RSK-53), stored with the trade.
+    position_side: PositionSide,
 }
 
 /// One leg of a member order's fill side on one position (RSK-53): all of the fill, or for a
@@ -385,6 +387,14 @@ impl Projector {
                 taker_fee: taker.as_ref().map_or(0, |s| s.fee).to_string(),
                 maker_realized_pnl: maker.as_ref().map_or(0, |s| s.pnl).to_string(),
                 taker_realized_pnl: taker.as_ref().map_or(0, |s| s.pnl).to_string(),
+                maker_position_side: maker
+                    .as_ref()
+                    .map_or(PositionSide::Both, |s| s.position_side)
+                    .as_str(),
+                taker_position_side: taker
+                    .as_ref()
+                    .map_or(PositionSide::Both, |s| s.position_side)
+                    .as_str(),
                 now,
             },
         )
@@ -465,10 +475,16 @@ impl Projector {
             {
                 cancels.push((market.symbol.clone(), id, member));
             }
-            if position.size == 0 && !position_side.is_hedge() {
+            if position.size == 0 {
                 let now = self.clock.now();
-                expire_armed_tp_sl(self.funds.as_ref(), tx, outbox, member, &market.symbol, now)
-                    .await?;
+                expire_armed_tp_sl(
+                    self.funds.as_ref(),
+                    tx,
+                    outbox,
+                    (member, &market.symbol, position_side),
+                    now,
+                )
+                .await?;
             }
         }
         Ok(Some(settled))
@@ -598,14 +614,21 @@ impl Projector {
                     .with_margin_type(MarginType::of(cross)),
             )
             .await?;
-        if after.size == 0 && !position_side.is_hedge() {
-            expire_armed_tp_sl(self.funds.as_ref(), tx, outbox, member, &market.symbol, now)
-                .await?;
+        if after.size == 0 {
+            expire_armed_tp_sl(
+                self.funds.as_ref(),
+                tx,
+                outbox,
+                (member, &market.symbol, position_side),
+                now,
+            )
+            .await?;
         }
         insurance_shortfall(&market.symbol, s.shortfall);
         Ok(Some(SideSettled {
             fee: trading_fee,
             pnl: s.realized_pnl,
+            position_side,
         }))
     }
 
@@ -665,7 +688,11 @@ impl Projector {
                 .ok_or_else(overflow)?;
             i128::try_from(v).map_err(AppError::internal)
         };
-        let mut total = SideSettled { fee, pnl: 0 };
+        let mut total = SideSettled {
+            fee,
+            pnl: 0,
+            position_side,
+        };
         let mut fee_left = fee;
         for (leg_side, lots, leg_key) in [
             (position_side, close, key.clone()),
