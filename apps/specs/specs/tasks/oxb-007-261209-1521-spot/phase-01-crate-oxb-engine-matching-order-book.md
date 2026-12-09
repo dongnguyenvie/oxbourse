@@ -3,7 +3,7 @@ title: "OXB-7.1 Crate oxb_engine_matching: order book, price levels, O(1) cancel
 id: OXB-7.1
 kind: phase
 plan: OXB-7
-status: in-progress
+status: done
 area: rust
 model: opus
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 1
 started: "2026-12-09"
-started_at: "2026-12-09T09:34:31.619Z"
+finished: "2026-12-09"
+minutes: 4
 ---
 
 # OXB-7.1 Crate oxb_engine_matching: order book, price levels, O(1) cancel
@@ -61,3 +62,4 @@ SPT-1; rules not yet specified are written into the spec in the same commit (ENG
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 4m: crate oxb_engine_matching (crates/engines/matching): OrderBook with BTreeMap levels, arena FIFO, O(1) cancel, reduce, depth; engines group in check:structure
