@@ -313,7 +313,7 @@ fn psql(db: &str, sql: &str) -> String {
 
 /// The six digits of the last mail to `to` in the log.
 /// The code of the next message to `to` not read yet. A code mail goes out from the
-/// `auth.otp-mail` job (ACC-12), so it may land a moment after the response: wait for it.
+/// `auth.otp-mail` job (ACC-11a), so it may land a moment after the response: wait for it.
 async fn code_for(logs: &Logs, to: &str) -> String {
     static READ: Mutex<Vec<(String, usize)>> = Mutex::new(Vec::new());
     let matches = |text: &str| -> Vec<String> {

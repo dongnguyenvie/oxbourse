@@ -1,5 +1,5 @@
 //! Redis driver (apalis-redis): jobs persist in Redis, so any number of processes enqueue and any
-//! number of worker processes run them (ENG-488). Keys live under `REDIS_KEY_PREFIX`.
+//! number of worker processes run them (ENG-584). Keys live under `REDIS_KEY_PREFIX`.
 //!
 //! apalis-redis keeps the jobs (namespace `<prefix>queue:jobs`); the wrapper keeps three kinds of
 //! keys with the workspace `redis` client:

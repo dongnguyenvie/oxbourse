@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 /// Topic `assets.changed`.
 pub const CHANGED: &str = "assets.changed";
 
-/// The payload of `assets.changed`: ids, not entities (ENG-483). Delivery is at least once.
+/// The payload of `assets.changed`: ids, not entities (ENG-588). Delivery is at least once.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Changed {

@@ -17,7 +17,7 @@ import { Separator } from '~/shared/ui/separator';
 const { t } = useI18n();
 useHead({ title: () => t('auth.signInTitle') });
 
-/** Email first, then the code sent to it (ACC-122). */
+/** Email first, then the code sent to it (WEB-24). */
 const challenge = ref<CodeChallenge | null>(null);
 const lastEmail = ref('');
 /** The "or" divider only separates two things: the Google button and the email form. */

@@ -29,7 +29,7 @@ pub type ModuleRouter = OpenApiRouter;
 /// Default body limit: 1 MiB.
 pub const DEFAULT_BODY_LIMIT: usize = 1024 * 1024;
 
-/// The routes without the request deadline (ENG-575): the realtime socket and the provider
+/// The routes without the request deadline (ENG-599): the realtime socket and the provider
 /// webhooks.
 pub fn no_deadline_paths() -> Vec<String> {
     let mut paths: Vec<String> = ["/realtime", "/webhooks", "/email/events"]

@@ -174,7 +174,7 @@ pub struct MetricsReport {
     pub metrics: Vec<MetricResult>,
 }
 
-/// Aggregation of each metric's daily values into a KPI tile (ADM-44).
+/// Aggregation of each metric's daily values into a KPI tile (admin.md metrics table, ADM-47).
 pub fn aggregation_of(m: AdminMetric) -> MetricAggregation {
     match m {
         AdminMetric::Dau => MetricAggregation::Average,

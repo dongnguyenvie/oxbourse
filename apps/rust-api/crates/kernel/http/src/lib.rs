@@ -1,4 +1,4 @@
-//! `oxb_kernel_http`: the axum layer every module and binary shares (ENG-585, ENG-599, ENG-575,
+//! `oxb_kernel_http`: the axum layer every module and binary shares (ENG-585, ENG-599,
 //! RB-1 Design). Same headers, CORS, deadlines and problem body on every route.
 //!
 //! - [`error`]: [`HttpError`] (an [`AppError`](oxb_kernel_core::AppError) as an
@@ -12,7 +12,7 @@
 //! - [`health`]: `/healthz` (in the contract) and `/readyz` ([`Readiness`], outside it).
 //! - [`openapi`]: the base document (info, security schemes, `Problem`) and its assembly.
 //! - [`router`]: [`build`] (module routers under `/v1` plus the probes and the middleware stack).
-//! - [`server`]: [`serve`] with the HTTP steps of the ENG-575 shutdown, and [`shutdown_signal`].
+//! - [`server`]: [`serve`] with the HTTP steps of the ENG-599 shutdown, and [`shutdown_signal`].
 
 #![deny(missing_docs)]
 pub mod ack;

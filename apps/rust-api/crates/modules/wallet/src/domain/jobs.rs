@@ -1,4 +1,4 @@
-//! Job names of the wallet module (`<module>.<job-kebab>`, ENG-102) and their payloads (ENG-483).
+//! Job names of the wallet module (`<module>.<job-kebab>`, ENG-588) and their payloads (ENG-588).
 
 /// `wallet.chain-watch` (WAL-11, WAL-12): one watcher tick, no payload. Scheduled every 15
 /// seconds ([`CHAIN_WATCH_CRON`]); ticks never overlap (the chain's cursor row is locked) and a

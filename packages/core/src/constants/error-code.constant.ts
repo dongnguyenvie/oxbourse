@@ -6,7 +6,7 @@
  * Existing wire values are kept as they are, since clients already map them.
  */
 export const ErrorCode = {
-  // Transport: produced by the HTTP layer itself (ENG-51, ENG-52).
+  // Transport: produced by the HTTP layer itself (ENG-585, ENG-52).
   INTERNAL: 'INTERNAL',
   INVALID_REQUEST: 'INVALID_REQUEST',
   VALIDATION_FAILED: 'VALIDATION_FAILED',

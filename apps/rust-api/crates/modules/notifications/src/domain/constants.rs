@@ -1,6 +1,6 @@
 //! Limits of the module (notifications.md).
 
-/// The queue lane of the module's jobs and listeners (ENG-476).
+/// The queue lane of the module's jobs and listeners (ENG-588).
 pub const LANE: &str = "notifications";
 
 /// NTF-10: tokens not seen for this many days are purged.

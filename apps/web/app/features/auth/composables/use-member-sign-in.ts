@@ -12,7 +12,7 @@ import { ref } from 'vue';
 import { navigateTo, useRoute } from '#imports';
 
 /**
- * One sign-in, whatever the method: sends the current consent (ACC-120: the
+ * One sign-in, whatever the method: sends the current consent (WEB-24: the
  * small print on the sign-in screen is the acceptance; the API ignores it for
  * an existing account), then routes on to consent, onboarding or the
  * requested page. `run` resolves the failure, `null` once signed in (ENG-302).

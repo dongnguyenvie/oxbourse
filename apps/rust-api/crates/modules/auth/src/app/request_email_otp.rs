@@ -21,7 +21,7 @@ pub(crate) fn otp_locale(l: Locale) -> Locale {
 
 impl UseCases {
     /// Mails a sign-in code (ACC-1..11): 30 per client address and hour, 10 per address and day,
-    /// then the job `auth.otp-mail` sends the template `otp-code` (ACC-12): the request never
+    /// then the job `auth.otp-mail` sends the template `otp-code` (ACC-11a): the request never
     /// waits on SMTP, and a mail server that is down delays the code instead of failing sign-in.
     pub async fn request_email_otp(
         &self,
@@ -48,7 +48,7 @@ impl UseCases {
         .await
     }
 
-    /// Seals a challenge's code in the cache and enqueues `auth.otp-mail` for it (ACC-11a, ACC-12).
+    /// Seals a challenge's code in the cache and enqueues `auth.otp-mail` for it (ACC-11a).
     pub(crate) async fn queue_otp_mail(
         &self,
         id: String,

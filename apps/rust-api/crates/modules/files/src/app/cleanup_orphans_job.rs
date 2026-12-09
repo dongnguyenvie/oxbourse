@@ -8,7 +8,7 @@ const CLEANUP_BATCH: i64 = 100;
 
 impl UseCases {
     /// The run of `files.cleanup-orphans`: retires files left `PENDING` / `UPLOADED` / `DELETED`
-    /// for over 24 hours and deletes their objects. Idempotent: a tick can run twice (ENG-486).
+    /// for over 24 hours and deletes their objects. Idempotent: a tick can run twice (ENG-588).
     pub async fn run_cleanup_orphans(&self) -> JobResult {
         self.cleanup_orphans()
             .await

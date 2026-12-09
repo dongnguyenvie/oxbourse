@@ -49,7 +49,7 @@ and the spec is the one to fix.
   tables that need a rule cite a rule row instead of carrying the ID in a later
   column.
 - **Numbering.** Older files reserve a block of 10 per section (`ACC-30..39`
-  sessions, `ACC-120..` mobile auth screens); others number straight through. A new
+  sessions, `ACC-80..` staff sign-in); others number straight through. A new
   rule takes the next free number in its section's block, or opens a new block
   after the highest ID in the file. A suffix letter (`WEB-12f`) is allowed only for
   an insert that must sit next to an existing rule, in alphabetical order after it.

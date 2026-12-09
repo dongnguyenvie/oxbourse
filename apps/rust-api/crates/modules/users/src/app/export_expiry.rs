@@ -8,7 +8,7 @@ const EXPIRY_LIMIT: i64 = 200;
 
 impl UseCases {
     /// The run of `users.export-expiry`, hourly (ACC-144): expired files are deleted from storage;
-    /// the row stays. Idempotent: a tick can run twice (ENG-486).
+    /// the row stays. Idempotent: a tick can run twice (ENG-588).
     pub async fn run_export_expiry(&self) -> JobResult {
         let fail = |e: &dyn std::fmt::Display| JobError::retry(e.to_string());
         let due = self

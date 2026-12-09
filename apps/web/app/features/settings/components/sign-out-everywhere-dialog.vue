@@ -10,7 +10,7 @@ import {
 } from '~/shared/ui/dialog';
 
 /**
- * ACC-130: "Sign out everywhere" ends every session, this one included,
+ * ACC-38: "Sign out everywhere" ends every session, this one included,
  * so it asks first; it sits right under "Sign out" and is easy to hit.
  */
 defineProps<{ pending: boolean }>();

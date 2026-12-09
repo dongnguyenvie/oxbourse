@@ -1,4 +1,4 @@
-//! `oxb_kernel_db`: the database kernel of the Rust API (ENG-586, ENG-489).
+//! `oxb_kernel_db`: the database kernel of the Rust API (ENG-586).
 //!
 //! - [`Db`]: the sqlx Postgres pool, built lazily from [`DbOptions`] so a process that never
 //!   queries (`/healthz`, `oxb_bin_cli openapi`) needs no database.

@@ -11,7 +11,7 @@ priority: P1
 owner: Dong Nguyen
 branch: task/oxb-14-10
 blocked_by: []
-specs: [ACC-190, ENG-581, ENG-567]
+specs: [ENG-581, ENG-567]
 created: 2026-12-09
 updated: "2026-12-10"
 order: 10
@@ -30,7 +30,7 @@ The withdrawn directory operations are gone, and `users` no longer reads tables 
 
 ## Spec
 
-ACC-190, ENG-581, ENG-567; behaviour the spec does not describe is written into it in the same commit (ENG-531).
+ACC-190 (now withdrawn), ENG-581, ENG-567; behaviour the spec does not describe is written into it in the same commit (ENG-531).
 
 ## Findings
 

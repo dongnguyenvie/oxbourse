@@ -1,6 +1,6 @@
 //! `oxb_kernel_config`: the whole environment read once into typed structs, one per group, with the
-//! variable names and defaults of `apps/rust-api/.env.example` (RB-1 Design, ENG-73..78, ENG-405,
-//! ENG-488, ENG-569, ENG-576). There is no global: `Config::load()` returns the value and the
+//! variable names and defaults of `apps/rust-api/.env.example` (RB-1 Design, ENG-75..78, ENG-591, ENG-405,
+//! ENG-584, ENG-587, ENG-576). There is no global: `Config::load()` returns the value and the
 //! caller passes it down.
 
 #![deny(missing_docs)]
@@ -129,13 +129,13 @@ impl Config {
         self.drivers.deploy_mode == DeployMode::Cluster
     }
 
-    /// Boot logs the one-replica warning: DEPLOY_MODE=single in production (ENG-488).
+    /// Boot logs the one-replica warning: DEPLOY_MODE=single in production (ENG-584).
     pub fn warn_single_replica(&self) -> bool {
         self.drivers.deploy_mode == DeployMode::Single && self.is_production()
     }
 
     /// Refuses workers off with the memory queue, whatever the mode: nothing would run the jobs
-    /// (ENG-488). `workers` is the process's final choice (`--worker` over JOBS_WORKERS).
+    /// (ENG-584). `workers` is the process's final choice (`--worker` over JOBS_WORKERS).
     pub fn check_workers(&self, workers: bool) -> Result<(), ConfigError> {
         if !workers && self.drivers.queue == Driver::Memory {
             return Err(ConfigError::Refused {
@@ -231,7 +231,7 @@ mod tests {
 
     #[test]
     fn env_example_lists_every_config_var() {
-        // ENG-73 (OXB-14.9): `LOG_FORMAT` was read but missing from the example.
+        // ENG-591 (OXB-14.9): `LOG_FORMAT` was read but missing from the example.
         let listed: std::collections::BTreeSet<&str> = EXAMPLE
             .lines()
             .map(|l| l.trim().trim_start_matches('#').trim())

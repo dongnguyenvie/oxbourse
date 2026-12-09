@@ -3,7 +3,7 @@
 /// A boot or run failure of the wiring; the binaries print it and exit 1.
 #[derive(Debug, thiserror::Error)]
 pub enum AppRunError {
-    /// A refusal of ENG-488 (deploy mode, workers, drivers).
+    /// A refusal of ENG-584 (deploy mode, workers, drivers).
     #[error("{0}")]
     Refused(#[from] oxb_kernel_config::ConfigError),
     /// A component could not be built from its config.

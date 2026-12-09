@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 /// Topic `auth.signedUp`: a first sign-in that created the account (analytics `signed_up`).
 pub const SIGNED_UP: &str = "auth.signedUp";
 
-/// The payload of `auth.signedUp`: ids, not entities (ENG-483). Delivery is at least once.
+/// The payload of `auth.signedUp`: ids, not entities (ENG-588). Delivery is at least once.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SignedUp {

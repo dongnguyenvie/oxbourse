@@ -18,7 +18,7 @@ const MODULES = `${CRATES}/modules`;
 const INFRA = `${CRATES}/infra`;
 const APP = `${CRATES}/app`;
 const MIGRATIONS = `${RUST}/migrations`;
-/** A module folder: lowercase letters and digits, as the Go packages (the tag, the job lane, ENG-102). */
+/** A module folder: lowercase letters and digits, as the Go packages (the tag, the job lane, ENG-588). */
 const MOD_NAME = /^[a-z][a-z0-9]*$/;
 const SNAKE = /^[a-z][a-z0-9]*(_[a-z0-9]+)*$/;
 const CAMEL_NAME = /^[a-z][a-zA-Z0-9]*$/;
@@ -231,7 +231,7 @@ function addUseStmt(text, line) {
 }
 
 /**
- * `rust:job <module> <job-name> [--cron "<5-field spec>"]`: `<module>.<job-name>` (ENG-482..486):
+ * `rust:job <module> <job-name> [--cron "<5-field spec>"]`: `<module>.<job-name>` (ENG-588):
  * the name (and payload) in domain/jobs.rs, app/<job_name>_job.rs (enqueue with a dedupe id and
  * the run) and the handler bound at the `// gen:jobs` marker; --cron schedules it (UTC) instead.
  */
@@ -270,13 +270,13 @@ export function rustJob(plan, [m, job], flags) {
   ];
   registerJob(plan, m, templates.jobRegistration(spec), imports, false);
   plan.next(`write run_${s} in app/${s}_job.rs; call enqueue_${s} from the use case that triggers it`);
-  plan.next('the job name and its payload (ids, not entities, ENG-483) go in the module spec (ENG-531)');
+  plan.next('the job name and its payload (ids, not entities, ENG-588) go in the module spec (ENG-531)');
 }
 
 // ------------------------------------------------------------------- event
 
 /**
- * `rust:event <module> <pastTenseCamel> [--listen <module>]`: a domain event (ENG-91): the topic
+ * `rust:event <module> <pastTenseCamel> [--listen <module>]`: a domain event (ENG-589): the topic
  * `<module>.<name>` and its payload in `oxb_mod_<module>_port` (created with the first event),
  * `publish_<name>` on the use cases (the outbox, in the caller's transaction, ENG-589). --listen
  * adds `on_<name>` to the listener module and registers it with `listen` at `// gen:jobs`.
@@ -320,7 +320,7 @@ export function rustEvent(plan, [m, name], flags) {
     `call publish_${s} inside the transaction that causes the event (ENG-589); the payload is ids, not entities`,
   );
   plan.next(
-    `the listener must be idempotent: delivery is at least once (ENG-91); document ${spec.topic} in the module spec (ENG-531)`,
+    `the listener must be idempotent: delivery is at least once (ENG-589); document ${spec.topic} in the module spec (ENG-531)`,
   );
   plan.next('cargo check (updates Cargo.lock; commit it)');
 }

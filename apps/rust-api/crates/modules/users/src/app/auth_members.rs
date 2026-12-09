@@ -71,7 +71,7 @@ impl AuthMembersProvider {
             .await?)
     }
 
-    /// Stamps `last_active_at` unless it was stamped within the throttle already (ENG-575), so
+    /// Stamps `last_active_at` unless it was stamped within the throttle already (ENG-599), so
     /// replicas without a shared cache still write at most once per window.
     pub async fn touch_last_active(
         &self,

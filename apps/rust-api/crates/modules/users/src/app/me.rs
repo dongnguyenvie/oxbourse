@@ -61,7 +61,7 @@ mod tests {
         a.phone = Some("+84912345678".into());
         h.repo.put(a);
         let me = h.cases.me("a1").await.unwrap();
-        assert_eq!(me.email, None, "a placeholder email is hidden (ACC-152)");
+        assert_eq!(me.email, None, "a placeholder email is hidden (ACC-23)");
         assert_eq!(me.phone.as_deref(), Some("+84912345678"));
         h.repo.put(user("b1"));
         assert_eq!(

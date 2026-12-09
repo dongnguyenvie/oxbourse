@@ -7,9 +7,9 @@
 //! - [`modules`]: the module list in dependency order, one registration file per module
 //!   (`modules/<m>.rs`) and one line per module in the list (ENG-537).
 //! - [`adapters`]: the adapters from a provider module's port to a consumer's trait (ENG-583).
-//! - [`deploy`]: the process role (`--worker`, `DEPLOY_MODE`) and the refusals of ENG-488.
+//! - [`deploy`]: the process role (`--worker`, `DEPLOY_MODE`) and the refusals of ENG-584.
 //! - [`run()`]: HTTP, the queue workers, the events relay and the schedules under one shutdown in
-//!   the steps of ENG-575.
+//!   the steps of ENG-599.
 //! - [`service`]: the engine services of EXC-20 and [`run_service`], one per binary; `marketdata`
 //!   runs the feeds, the index, the index candles and the public `index.<symbol>` stream.
 //! - [`single`]: [`run_single`], every service as a task of one process (`DEPLOY_MODE=single`).

@@ -1,4 +1,4 @@
-//! Job names of the copytrading module (`<module>.<job-kebab>`, ENG-102) and their payloads (ENG-483).
+//! Job names of the copytrading module (`<module>.<job-kebab>`, ENG-588) and their payloads (ENG-588).
 
 /// `copytrading.settle-profit-shares` (CPY-31): scheduled daily at 00:00 UTC
 /// ([`SETTLE_PROFIT_SHARES_CRON`]), no payload; settles the UTC day that just ended.

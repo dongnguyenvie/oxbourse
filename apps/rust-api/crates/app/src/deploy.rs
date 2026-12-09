@@ -1,4 +1,4 @@
-//! The process role and the deploy refusals (ENG-488, ENG-584).
+//! The process role and the deploy refusals (ENG-584).
 //!
 //! - `DEPLOY_MODE=single`: one `oxb_bin_api` process with the workers on (the default).
 //! - `DEPLOY_MODE=cluster`: any number of `oxb_bin_api --worker=false` plus `oxb_bin_worker`
@@ -68,7 +68,7 @@ pub fn worker_flag(
     Ok(worker)
 }
 
-/// The refusals and warnings of ENG-488 for a process whose workers are `workers`.
+/// The refusals and warnings of ENG-584 for a process whose workers are `workers`.
 pub fn check_deploy(cfg: &Config, workers: bool) -> Result<(), AppRunError> {
     cfg.check_workers(workers)?;
     if cfg.warn_single_replica() {

@@ -66,7 +66,7 @@ impl Module for AssetsModule {
     }
 
     /// The listener that drops the cached registry (WAL-4); the event runs once per deployment
-    /// (ENG-474) and the cache TTL bounds a missed one.
+    /// (ENG-589) and the cache TTL bounds a missed one.
     fn jobs(&self, jobs: &mut JobRegistry, outbox: &dyn EventRouter) -> Result<(), QueueError> {
         let cases = self.cases.clone();
         listen(

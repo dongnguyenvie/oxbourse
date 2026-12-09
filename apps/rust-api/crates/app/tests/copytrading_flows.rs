@@ -1012,7 +1012,7 @@ async fn stats_come_from_the_portfolio_account() {
     assert_eq!(equity, 1_000 * USDT);
 }
 
-/// ENG-575: the process stops by aborting the engine's background tasks and then closing the
+/// ENG-599: the process stops by aborting the engine's background tasks and then closing the
 /// database pool, which waits for every connection in use. The batch tasks of the dispatcher
 /// belong to the dispatcher (a `JoinSet`), so aborting it cancels the batches in flight: none is
 /// left holding a connection, and the shutdown does not wait on a slow futures engine.

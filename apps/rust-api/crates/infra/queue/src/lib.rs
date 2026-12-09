@@ -4,14 +4,14 @@
 //! [`JobError`], [`HandlerOptions`] and [`EnqueueOptions`]; no apalis type is public, so a
 //! library swap touches this crate only (ENG-597).
 //!
-//! - Jobs are named `<lane>.<job-kebab>` (ENG-102) and carry a JSON payload (ENG-483).
-//! - An enqueue takes a delay, a dedupe id and max attempts (ENG-484).
+//! - Jobs are named `<lane>.<job-kebab>` (ENG-588) and carry a JSON payload (ENG-588).
+//! - An enqueue takes a delay, a dedupe id and max attempts (ENG-588).
 //! - A handler answers `Ok`, [`JobError::Retry`] (exponential backoff until the attempts are
-//!   spent) or [`JobError::Permanent`] (no retry); the last failure is logged at ERROR (ENG-485).
-//! - Schedules are 5-field cron specs in UTC that fire once per tick across processes (ENG-486).
+//!   spent) or [`JobError::Permanent`] (no retry); the last failure is logged at ERROR (ENG-588).
+//! - Schedules are 5-field cron specs in UTC that fire once per tick across processes (ENG-588).
 //! - [`QueueService::start`] runs the workers (concurrency from [`WorkerConfig`]) and the
 //!   schedules; [`Workers::shutdown`] stops taking jobs and waits for running ones within the
-//!   budget (ENG-575).
+//!   budget (ENG-599).
 //!
 //! Drivers (`QUEUE_DRIVER`): `postgres` (apalis-sql, feature `postgres`), `redis` (apalis-redis,
 //! feature `redis`) and `memory` (in-process, for tests and single-process dev).

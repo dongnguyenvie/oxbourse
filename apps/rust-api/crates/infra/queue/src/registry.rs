@@ -1,5 +1,5 @@
 //! `JobRegistry`: the handlers and schedules modules register in `jobs(&mut JobRegistry)`
-//! (ENG-485, ENG-486, ENG-588).
+//! (ENG-588).
 
 use std::collections::BTreeMap;
 use std::future::Future;
@@ -117,7 +117,7 @@ impl JobRegistry {
         self
     }
 
-    /// Adds a cron schedule (ENG-486). `id` names it and dedupes its ticks across processes;
+    /// Adds a cron schedule (ENG-588). `id` names it and dedupes its ticks across processes;
     /// `spec` is a 5-field cron (`min hour dom month dow`) in UTC, or 6 fields with seconds first;
     /// each tick enqueues `job` with `payload`.
     pub fn schedule<P: Serialize>(

@@ -94,7 +94,7 @@ impl Db {
         &self.pool
     }
 
-    /// Closes every connection; the shutdown of ENG-575 calls it last.
+    /// Closes every connection; the shutdown of ENG-599 calls it last.
     pub async fn close(&self) {
         self.pool.close().await;
     }

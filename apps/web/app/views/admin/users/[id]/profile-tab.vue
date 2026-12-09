@@ -3,7 +3,7 @@ import { useAdminFormat } from '~/features/admin';
 import type { AdminUserDetail } from '~/features/admin-users';
 import { Card, CardContent, CardHeader, CardTitle } from '~/shared/ui/card';
 
-/** Account, profile and activity counts of one member (ADM-17). */
+/** Account, profile and activity counts of one member (admin.md Screens). */
 defineProps<{ user: AdminUserDetail }>();
 
 const { formatDate, formatDateTime, formatEnum, formatLanguage } = useAdminFormat();

@@ -588,7 +588,7 @@ impl Harness {
         Some(Self::build_with(idp, oxb_kernel_testkit::db()?, true, true))
     }
 
-    /// Code mails stay in [`Harness::jobs`] until the test runs them (ACC-12).
+    /// Code mails stay in [`Harness::jobs`] until the test runs them (ACC-11a).
     pub fn queued() -> Self {
         Self::build_with(IdpSettings::default(), unreachable_db(), false, true)
     }

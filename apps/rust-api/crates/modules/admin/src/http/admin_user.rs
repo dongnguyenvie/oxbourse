@@ -1,4 +1,4 @@
-//! `adminUser`: `GET /v1/admin/users/{id}`, the member detail of the console (ADM-9..12).
+//! `adminUser`: `GET /v1/admin/users/{id}`, the member detail of the console (ADM-9, ADM-10).
 
 use std::collections::BTreeMap;
 use std::sync::Arc;

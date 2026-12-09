@@ -28,7 +28,7 @@ fn retry(e: &DbError) -> JobError {
 
 impl UseCases {
     /// The run of `ledger.reconcile`. Idempotent: a replayed staff job finds its run finished and
-    /// does nothing; a replayed hourly tick records one more read-only run (ENG-486).
+    /// does nothing; a replayed hourly tick records one more read-only run (ENG-588).
     pub async fn run_reconcile(&self, payload: ReconcilePayload) -> JobResult {
         let id = if let Some(id) = payload.run_id {
             id
