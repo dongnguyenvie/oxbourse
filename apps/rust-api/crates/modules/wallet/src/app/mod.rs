@@ -274,6 +274,8 @@ pub struct Components {
     /// The chain reconciliation's tables (`wallet_reconciliation_alerts`, WAL-27, WAL-35).
     pub recon_store: Arc<dyn ReconStore>,
     pub recon: ReconSettings,
+    /// `DEMO_FAUCET_ENABLED`: every withdrawal request is refused (FCT-12).
+    pub demo_faucet: bool,
     /// The transaction signer of `Deps` (WAL-30).
     pub signer: Arc<dyn Signer>,
     pub db: Db,
@@ -298,6 +300,7 @@ pub struct UseCases {
     sweep_store: Arc<dyn SweepStore>,
     recon_store: Arc<dyn ReconStore>,
     recon: ReconSettings,
+    demo_faucet: bool,
     signer: Arc<dyn Signer>,
     db: Db,
     clock: Arc<dyn Clock>,
@@ -329,6 +332,7 @@ impl UseCases {
             sweep_store: c.sweep_store,
             recon_store: c.recon_store,
             recon: c.recon,
+            demo_faucet: c.demo_faucet,
             signer: c.signer,
             db: c.db,
             clock: c.clock,

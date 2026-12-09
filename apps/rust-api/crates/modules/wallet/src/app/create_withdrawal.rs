@@ -6,7 +6,8 @@ use super::{UseCases, member_uuid};
 use crate::domain::{
     RiskInputs, Withdrawal, address_not_whitelisted, amounts, asset_not_found, day_start,
     dual_required, idempotency_conflict, invalid_address, parse_address, review_required,
-    risk_flags, withdraw_disabled, withdraw_limit_exceeded, within_daily_limit,
+    risk_flags, withdraw_disabled, withdraw_limit_exceeded, withdrawals_disabled_demo,
+    within_daily_limit,
 };
 
 /// What `createWithdrawal` takes (WAL-20).
@@ -22,7 +23,7 @@ pub struct CreateWithdrawalInput {
 }
 
 impl UseCases {
-    /// Requests a withdrawal (WAL-20, WAL-21, WAL-26, WAL-28, WAL-29, SEC-9): a repeat of an
+    /// Requests a withdrawal (FCT-12 first: refused while the demo faucet is on; WAL-20, WAL-21, WAL-26, WAL-28, WAL-29, SEC-9): a repeat of an
     /// idempotency key returns the first request (a different request → `IDEMPOTENCY_CONFLICT`);
     /// otherwise the member's fresh step-up, the EIP-55 address, the asset and network enabled,
     /// the amount's precision and min / max, the whitelist, the daily limit, then a hold of
@@ -34,6 +35,10 @@ impl UseCases {
         user_id: &str,
         input: CreateWithdrawalInput,
     ) -> Result<Withdrawal, AppError> {
+        // FCT-12: a demo faucet deploy refuses every request first, so faucet money never leaves.
+        if self.demo_faucet {
+            return Err(withdrawals_disabled_demo());
+        }
         let member = member_uuid(user_id)?;
         let address = parse_address(input.address.trim()).ok_or_else(invalid_address)?;
         let net = self
