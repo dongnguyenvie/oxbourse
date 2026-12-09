@@ -28,7 +28,6 @@ use oxb_app::Runtime;
 use oxb_app::adapters::{
     FuturesAudit, FuturesBook, FuturesDepth, FuturesLedger, FuturesMatching, FuturesRisk,
 };
-use oxb_app::matching::{MemorySnapshotStore, ShardSettings, run_shard};
 use oxb_infra_eventlog::Subject;
 use oxb_kernel_config::{Config, Vars};
 use oxb_kernel_core::AppError;
@@ -44,6 +43,7 @@ use oxb_mod_futures::domain::{
 };
 use oxb_mod_ledger::Ledger;
 use oxb_mod_ledger_port::{AccountKey, Book, Owner, SubBalance, WalletType};
+use oxb_mod_spot::app::matching_service::{MemorySnapshotStore, ShardSettings, run_shard};
 use rust_decimal::Decimal;
 use uuid::Uuid;
 

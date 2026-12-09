@@ -4120,6 +4120,7 @@ dependencies = [
 name = "oxb_mod_ledger_port"
 version = "0.0.0"
 dependencies = [
+ "oxb_kernel_core",
  "oxb_kernel_money",
  "serde",
  "uuid",
@@ -4247,8 +4248,11 @@ dependencies = [
  "async-trait",
  "axum",
  "chrono",
+ "oxb_engine_matching",
+ "oxb_infra_eventlog",
  "oxb_infra_events",
  "oxb_infra_queue",
+ "oxb_infra_storage",
  "oxb_kernel_core",
  "oxb_kernel_db",
  "oxb_kernel_http",

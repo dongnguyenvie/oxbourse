@@ -13,14 +13,14 @@
 //!
 //! The books themselves are the pure `oxb_engine_matching` crate; this module is its IO.
 
-pub mod ledger;
-mod shard;
-mod store;
+pub use super::matching_ledger as ledger;
+pub use super::matching_shard::{MatchingError, ShardReport, engine_busy, run_shard};
 
 use std::collections::{BTreeMap, BTreeSet};
 
-pub use shard::{MatchingError, ShardReport, engine_busy, run_shard};
-pub use store::{MemorySnapshotStore, ObjectSnapshotStore, SnapshotStore, SnapshotStoreError};
+pub use super::matching_store::{
+    MemorySnapshotStore, ObjectSnapshotStore, SnapshotStore, SnapshotStoreError,
+};
 
 use oxb_engine_matching::Symbol;
 

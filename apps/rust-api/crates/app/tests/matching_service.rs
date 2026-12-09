@@ -15,16 +15,16 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use common::{Gen, LiveSet, Rng};
-use oxb_app::matching::{
-    MatchingError, MemorySnapshotStore, ShardSettings, SnapshotStore, SnapshotStoreError,
-    engine_busy, run_shard,
-};
 use oxb_engine_matching::codec::{
     decode_command, decode_snapshot, encode_batch, encode_command, encode_snapshot,
 };
 use oxb_engine_matching::{Outcome, Shard, ShardCommand, Snapshot, Symbol, SymbolSpec};
 use oxb_infra_eventlog::memory::MemoryEventLog;
 use oxb_infra_eventlog::{EventLog, Subject};
+use oxb_mod_spot::app::matching_service::{
+    MatchingError, MemorySnapshotStore, ShardSettings, SnapshotStore, SnapshotStoreError,
+    engine_busy, run_shard,
+};
 
 const ENGINE: &str = "spot";
 const SYMBOLS: [&str; 3] = ["BTCUSDT", "ETHUSDT", "SOLUSDT"];
@@ -142,7 +142,7 @@ async fn run_until(
     store: &Arc<Store>,
     s: ShardSettings,
     until: u64,
-) -> Result<oxb_app::matching::ShardReport, MatchingError> {
+) -> Result<oxb_mod_spot::app::matching_service::ShardReport, MatchingError> {
     let probe = Arc::clone(log);
     let stop = async move {
         let evt = Subject::evt(ENGINE, 0).unwrap();
@@ -162,7 +162,7 @@ async fn run_for(
     log: &Arc<MemoryEventLog>,
     store: &Arc<Store>,
     s: ShardSettings,
-) -> Result<oxb_app::matching::ShardReport, MatchingError> {
+) -> Result<oxb_mod_spot::app::matching_service::ShardReport, MatchingError> {
     let log: Arc<dyn EventLog> = log.clone();
     let store: Arc<dyn SnapshotStore> = store.clone();
     run_shard(log, store, s, tokio::time::sleep(Duration::from_secs(60))).await

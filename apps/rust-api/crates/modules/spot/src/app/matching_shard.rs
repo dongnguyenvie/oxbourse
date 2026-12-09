@@ -27,7 +27,8 @@ use oxb_engine_matching::{
 use oxb_infra_eventlog::{Appended, EventLog, EventLogError, Reader, Subject};
 use tokio::sync::{mpsc, oneshot};
 
-use super::{ShardSettings, SnapshotStore, SnapshotStoreError};
+use super::matching_service::ShardSettings;
+use super::matching_store::{SnapshotStore, SnapshotStoreError};
 
 /// Why a shard stopped with an error.
 #[derive(Debug, thiserror::Error)]
