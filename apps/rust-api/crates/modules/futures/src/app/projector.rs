@@ -1,0 +1,480 @@
+//! [`Projector`]: the order, trade and position tables and the ledger from the perp engine events
+//! of one shard (FUT-13). It reads `evt.perp.<shard>` ([`Matching::answers`]) after its stored
+//! cursor and applies each record in one transaction that moves the cursor, under the cursor's
+//! row lock: any number of processes may run it, each record is applied once, in order. Each
+//! fill side settles its position (RSK-4, RSK-5) and posts one balanced `trade` entry keyed
+//! `perp:<shard>:<seq>:<event>:<maker|taker>` (LED-20); an order that ends releases what its hold
+//! has left. The member's `orders`, `trades` and `positions` frames go out after the commit.
+
+use std::collections::BTreeSet;
+use std::sync::Arc;
+use std::time::Duration;
+
+use oxb_infra_realtime::Sender;
+use oxb_kernel_core::{AppError, Clock};
+use oxb_kernel_db::{Db, Tx};
+use uuid::Uuid;
+
+use super::gateway::{market_of, minor, position_of, risk_spec};
+use super::streams::{Outbox, TradeUpdate};
+use super::{
+    EntryKind, Funds, FundsAccount, FundsEntry, FundsPosting, FuturesOrder, FuturesPosition,
+    LedgerSide, Matching, Risk,
+};
+use crate::domain::position::fee_on;
+use crate::domain::{
+    Answer, EngineEvent, FEES_ACCOUNT, Fill, Market, Outcome, PositionState, Settlement, Side,
+    hold_reference, initial_margin, insurance_account, pnl_account, settle_fill,
+};
+use crate::infra::{self, NewTrade, OrderRow};
+
+/// Wait before reading again after an error or the end of a reader.
+const RETRY: Duration = Duration::from_secs(1);
+
+/// The projector of one shard.
+pub struct Projector {
+    db: Db,
+    clock: Arc<dyn Clock>,
+    matching: Arc<dyn Matching>,
+    funds: Arc<dyn Funds>,
+    risk: Arc<dyn Risk>,
+    realtime: Arc<dyn Sender>,
+    shard: u32,
+}
+
+/// What one record asks for, after the cursor check.
+enum Step {
+    Applied,
+    /// Another process applied it already.
+    Skipped,
+    /// The cursor is not right before the record: read again from the cursor.
+    Behind,
+}
+
+fn id_of(order: u64) -> Result<i64, AppError> {
+    i64::try_from(order).map_err(AppError::internal)
+}
+
+/// One side of a fill as it settled.
+struct SideSettled {
+    fee: i128,
+    pnl: i128,
+}
+
+impl Projector {
+    /// The projector of `shard`.
+    pub fn new(
+        db: Db,
+        clock: Arc<dyn Clock>,
+        matching: Arc<dyn Matching>,
+        funds: Arc<dyn Funds>,
+        risk: Arc<dyn Risk>,
+        realtime: Arc<dyn Sender>,
+        shard: u32,
+    ) -> Self {
+        Self {
+            db,
+            clock,
+            matching,
+            funds,
+            risk,
+            realtime,
+            shard,
+        }
+    }
+
+    /// Runs until the task is aborted; an error is logged and the read starts again from the
+    /// stored cursor.
+    pub async fn run(self) {
+        loop {
+            if let Err(e) = self.pass().await {
+                tracing::warn!(shard = self.shard, err = %e, "futures projector: retrying");
+            }
+            tokio::time::sleep(RETRY).await;
+        }
+    }
+
+    async fn pass(&self) -> Result<(), AppError> {
+        let shard = i32::try_from(self.shard).map_err(AppError::internal)?;
+        let from = infra::cursor(self.db.conn(), shard).await?;
+        let from = u64::try_from(from).map_err(AppError::internal)? + 1;
+        let mut answers = self.matching.answers(self.shard, from).await?;
+        while let Some(answer) = answers.next().await {
+            match self.apply(shard, &answer?).await? {
+                Step::Applied | Step::Skipped => {}
+                Step::Behind => return Ok(()),
+            }
+        }
+        Ok(())
+    }
+
+    async fn apply(&self, shard: i32, answer: &Answer) -> Result<Step, AppError> {
+        let seq = i64::try_from(answer.seq).map_err(AppError::internal)?;
+        let mut tx = self.db.begin().await?;
+        let last = infra::lock_cursor(&mut tx, shard).await?;
+        if last >= seq {
+            return Ok(Step::Skipped);
+        }
+        if last != seq - 1 {
+            return Ok(Step::Behind);
+        }
+        let mut outbox = Outbox::default();
+        self.project(&mut tx, &mut outbox, shard, seq, answer)
+            .await?;
+        infra::set_cursor(&mut tx, shard, seq, self.clock.now()).await?;
+        tx.commit().await?;
+        outbox.send(&self.realtime).await;
+        Ok(Step::Applied)
+    }
+
+    async fn release(
+        &self,
+        tx: &mut Tx<'_>,
+        id: i64,
+        hold: Option<Option<Uuid>>,
+    ) -> Result<(), AppError> {
+        if let Some(Some(hold)) = hold {
+            self.funds
+                .release(tx, hold, &format!("futures:order:{id}:release"))
+                .await?;
+        }
+        Ok(())
+    }
+
+    async fn project(
+        &self,
+        tx: &mut Tx<'_>,
+        outbox: &mut Outbox,
+        shard: i32,
+        seq: i64,
+        answer: &Answer,
+    ) -> Result<(), AppError> {
+        let now = self.clock.now();
+        let events = match &answer.outcome {
+            Outcome::Events(events) => events,
+            Outcome::UnknownSymbol | Outcome::Malformed => {
+                // a place command that reached no book: no engine event closes its hold
+                if let Some(id) = infra::pending_by_command(tx, shard, seq).await? {
+                    let hold = infra::reject_pending(tx, id, "unknown_symbol", now).await?;
+                    self.release(tx, id, hold).await?;
+                    self.queue_order(tx, outbox, id).await?;
+                }
+                return Ok(());
+            }
+            Outcome::Open => return Ok(()),
+        };
+        let Some(symbol) = answer.symbol.as_deref() else {
+            return Ok(());
+        };
+        let Some(row) = infra::market(tx.conn(), symbol).await? else {
+            return Err(AppError::internal(format!(
+                "futures projector: no market {symbol}"
+            )));
+        };
+        let market = market_of(&row)?;
+        let mut touched = BTreeSet::new();
+        for (index, event) in events.iter().enumerate() {
+            match *event {
+                EngineEvent::Accepted { order } => {
+                    infra::accept(tx, id_of(order)?, shard, seq, now).await?;
+                    touched.insert(id_of(order)?);
+                }
+                EngineEvent::Rejected { order, reason } => {
+                    let id = id_of(order)?;
+                    let hold = infra::close(tx, id, "rejected", Some(reason), now).await?;
+                    self.release(tx, id, hold).await?;
+                    touched.insert(id);
+                }
+                EngineEvent::Fill(f) => {
+                    self.fill(tx, outbox, &market, shard, seq, index, &f)
+                        .await?;
+                    touched.insert(id_of(f.maker_order)?);
+                    touched.insert(id_of(f.taker_order)?);
+                }
+                EngineEvent::Rested { order } => {
+                    infra::rest(tx, id_of(order)?, now).await?;
+                    touched.insert(id_of(order)?);
+                }
+                EngineEvent::Cancelled { order, status, .. } => {
+                    let id = id_of(order)?;
+                    let hold = infra::close(tx, id, status.as_str(), None, now).await?;
+                    self.release(tx, id, hold).await?;
+                    touched.insert(id);
+                }
+                EngineEvent::Done { order } => {
+                    let id = id_of(order)?;
+                    let hold = infra::close(tx, id, "filled", None, now).await?;
+                    self.release(tx, id, hold).await?;
+                    touched.insert(id);
+                }
+                EngineEvent::CancelRejected { .. } => {}
+            }
+        }
+        for id in touched {
+            self.queue_order(tx, outbox, id).await?;
+        }
+        Ok(())
+    }
+
+    /// Queues the `orders` frame of a member order (none for an id the module did not place).
+    async fn queue_order(
+        &self,
+        tx: &mut Tx<'_>,
+        outbox: &mut Outbox,
+        id: i64,
+    ) -> Result<(), AppError> {
+        if let Some(row) = infra::order_for_update(tx, id).await? {
+            outbox.order(tx, &FuturesOrder::from(row)).await?;
+        }
+        Ok(())
+    }
+
+    /// Records a fill and settles both of its sides (FUT-13).
+    #[allow(clippy::too_many_arguments)]
+    async fn fill(
+        &self,
+        tx: &mut Tx<'_>,
+        outbox: &mut Outbox,
+        market: &Market,
+        shard: i32,
+        seq: i64,
+        index: usize,
+        f: &Fill,
+    ) -> Result<(), AppError> {
+        let now = self.clock.now();
+        let maker = self
+            .settle_side(
+                tx,
+                outbox,
+                market,
+                f,
+                f.maker_order,
+                f.maker_member,
+                f.taker_side.opposite(),
+                true,
+                (shard, seq, index),
+            )
+            .await?;
+        let taker = self
+            .settle_side(
+                tx,
+                outbox,
+                market,
+                f,
+                f.taker_order,
+                f.taker_member,
+                f.taker_side,
+                false,
+                (shard, seq, index),
+            )
+            .await?;
+        let quote = market.amount(i128::try_from(f.quote).map_err(AppError::internal)?);
+        let trade_id = infra::insert_trade(
+            tx,
+            &NewTrade {
+                shard,
+                seq,
+                event_index: i32::try_from(index).map_err(AppError::internal)?,
+                symbol: &market.symbol,
+                maker_order_id: id_of(f.maker_order)?,
+                taker_order_id: id_of(f.taker_order)?,
+                maker_member_id: f.maker_member,
+                taker_member_id: f.taker_member,
+                taker_side: f.taker_side.as_str(),
+                price: market.price(f.ticks).to_string(),
+                quantity: market.quantity(f.lots).to_string(),
+                quote_quantity: quote.to_string(),
+                maker_fee: maker.as_ref().map_or(0, |s| s.fee).to_string(),
+                taker_fee: taker.as_ref().map_or(0, |s| s.fee).to_string(),
+                maker_realized_pnl: maker.as_ref().map_or(0, |s| s.pnl).to_string(),
+                taker_realized_pnl: taker.as_ref().map_or(0, |s| s.pnl).to_string(),
+                now,
+            },
+        )
+        .await?;
+        let Some(trade_id) = trade_id else {
+            return Ok(());
+        };
+        for (settled, order, member, side, is_maker) in [
+            (
+                &maker,
+                f.maker_order,
+                f.maker_member,
+                f.taker_side.opposite(),
+                true,
+            ),
+            (&taker, f.taker_order, f.taker_member, f.taker_side, false),
+        ] {
+            let Some(s) = settled else { continue };
+            outbox
+                .trade(
+                    tx,
+                    member,
+                    TradeUpdate {
+                        seq: 0,
+                        product: "futures",
+                        trade_id: trade_id.to_string(),
+                        symbol: market.symbol.clone(),
+                        order_id: order.to_string(),
+                        side: side.as_str().to_owned(),
+                        is_maker,
+                        price: market.price(f.ticks).to_string(),
+                        quantity: market.quantity(f.lots).to_string(),
+                        fee: market.amount(s.fee).to_string(),
+                        realized_pnl: market.amount(s.pnl).to_string(),
+                    },
+                )
+                .await?;
+        }
+        Ok(())
+    }
+
+    /// Settles one side of a fill: the position, the order's fill and hold, and the ledger entry.
+    /// `None` for an order the module did not place (a liquidation order, RSK-24: its settlement
+    /// is the risk service's, RSK-25).
+    #[allow(clippy::too_many_arguments)]
+    async fn settle_side(
+        &self,
+        tx: &mut Tx<'_>,
+        outbox: &mut Outbox,
+        market: &Market,
+        f: &Fill,
+        order_id: u64,
+        member: Uuid,
+        side: Side,
+        is_maker: bool,
+        (shard, seq, index): (i32, i64, usize),
+    ) -> Result<Option<SideSettled>, AppError> {
+        let Some(order) = infra::order_for_update(tx, id_of(order_id)?).await? else {
+            tracing::warn!(order_id, symbol = %market.symbol, "futures projector: fill of an order not placed by the gateway");
+            return Ok(None);
+        };
+        let spec = risk_spec(market)?;
+        let row = infra::lock_position(tx, member, &market.symbol, order.leverage).await?;
+        let before = position_of(&row)?;
+        let effect = self.risk.fill(&spec, &before, side, f.ticks, f.lots)?;
+        let leverage = u32::try_from(order.leverage).map_err(AppError::internal)?;
+        let overflow = || AppError::internal("futures settlement overflow");
+        // the position margin of the opening lots is their initial margin at the fill price
+        let im_open = initial_margin(spec.quote_per_tick_lot, f.ticks, effect.opened, leverage)
+            .ok_or_else(overflow)?;
+        let bps = if is_maker {
+            market.maker_fee_bps
+        } else {
+            market.taker_fee_bps
+        };
+        let fee = fee_on(f.quote, bps).ok_or_else(overflow)?;
+        let hold_left =
+            minor(&order.hold_amount, "hold_amount")? - minor(&order.hold_taken, "hold_taken")?;
+        let settled = settle_fill(&before, &effect, im_open, fee, hold_left);
+        let role = if is_maker { "maker" } else { "taker" };
+        self.post(
+            tx,
+            market,
+            &order,
+            &settled,
+            format!("perp:{shard}:{seq}:{index}:{role}"),
+        )
+        .await?;
+        infra::add_fill(
+            tx,
+            order.id,
+            &market.quantity(f.lots).to_string(),
+            &market
+                .amount(i128::try_from(f.quote).map_err(AppError::internal)?)
+                .to_string(),
+            &settled.take.to_string(),
+            self.clock.now(),
+        )
+        .await?;
+        let after = PositionState {
+            size: effect.size,
+            entry_value: effect.entry_value,
+            margin: settled.margin_after,
+            leverage: before.leverage,
+            realized_pnl: before.realized_pnl + effect.realized_pnl,
+        };
+        let now = self.clock.now();
+        infra::set_position(
+            tx,
+            member,
+            &market.symbol,
+            after.size,
+            &after.entry_value.to_string(),
+            &after.margin.to_string(),
+            i32::try_from(after.leverage).map_err(AppError::internal)?,
+            &after.realized_pnl.to_string(),
+            now,
+        )
+        .await?;
+        outbox
+            .position(
+                tx,
+                member,
+                &FuturesPosition::of(market, &after, None, None, now),
+            )
+            .await?;
+        Ok(Some(SideSettled {
+            fee,
+            pnl: effect.realized_pnl,
+        }))
+    }
+
+    /// The `trade` entry of one fill side (FUT-13).
+    async fn post(
+        &self,
+        tx: &mut Tx<'_>,
+        market: &Market,
+        order: &OrderRow,
+        s: &Settlement,
+        idempotency_key: String,
+    ) -> Result<(), AppError> {
+        let member = order.member_id;
+        let available = FundsAccount::Available(member);
+        let locked = FundsAccount::Locked(member);
+        let pnl = FundsAccount::System(pnl_account(&market.symbol));
+        let fees = FundsAccount::System(FEES_ACCOUNT.to_owned());
+        let fund = FundsAccount::System(insurance_account(&market.settle_code));
+        let mut postings = Vec::new();
+        let mut pair = |from: &FundsAccount, to: &FundsAccount, amount: i128| {
+            if amount > 0 {
+                postings.push(FundsPosting {
+                    account: from.clone(),
+                    side: LedgerSide::Debit,
+                    amount,
+                });
+                postings.push(FundsPosting {
+                    account: to.clone(),
+                    side: LedgerSide::Credit,
+                    amount,
+                });
+            }
+        };
+        if let Some(hold) = order.hold_id {
+            pair(&FundsAccount::Hold { member, hold }, &locked, s.take);
+        }
+        pair(&locked, &fees, s.fee_paid);
+        pair(&fund, &fees, s.fee_cover);
+        pair(&locked, &available, s.release);
+        pair(&pnl, &available, s.profit);
+        pair(&available, &pnl, s.loss_from_release);
+        pair(&locked, &pnl, s.loss_from_margin);
+        pair(&fund, &pnl, s.loss_cover);
+        if postings.is_empty() {
+            return Ok(());
+        }
+        let order_id = u64::try_from(order.id).map_err(AppError::internal)?;
+        self.funds
+            .post(
+                tx,
+                &FundsEntry {
+                    idempotency_key,
+                    kind: EntryKind::Trade,
+                    reference: Some(hold_reference(order_id)),
+                    asset_id: market.settle_asset_id,
+                    postings,
+                },
+            )
+            .await
+    }
+}

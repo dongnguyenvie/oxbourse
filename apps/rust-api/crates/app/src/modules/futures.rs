@@ -1,0 +1,20 @@
+//! Registration of `oxb_mod_futures` (ENG-584).
+
+use std::sync::Arc;
+
+use oxb_kernel_platform::{Deps, Module};
+use oxb_mod_futures::{FuturesModule, Providers};
+
+use crate::adapters::{FuturesFeeds, FuturesLedger, FuturesMatching, FuturesRisk};
+
+pub(super) fn module(deps: &Deps) -> Box<dyn Module> {
+    Box::new(FuturesModule::new(
+        deps,
+        Providers {
+            funds: Arc::new(FuturesLedger::new(deps)),
+            matching: Arc::new(FuturesMatching::new(deps)),
+            risk: Arc::new(FuturesRisk),
+            feeds: Arc::new(FuturesFeeds::new(deps)),
+        },
+    ))
+}

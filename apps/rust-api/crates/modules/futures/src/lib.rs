@@ -1,0 +1,104 @@
+//! `oxb_mod_futures`: the native USDT-M perpetual futures operations and the member's perp orders,
+//! trades and isolated positions (futures.md FUT-1..5, FUT-11..17, RSK-10, RSK-11, RSK-32;
+//! trading-api.md XAP-2, XAP-5, XAP-20, XAP-21): the market filters and margin admission, the
+//! commands to the perp matching shards (`oxb_app::matching`, engine `perp`), the projection and
+//! settlement of their events into positions and the ledger, leverage and margin changes, and the
+//! private `orders`, `trades` and `positions` streams.
+//!
+//! Layout every module follows (RB-1 Design):
+//! - [`domain`]: entities and rules, no IO.
+//! - [`app`]: one use case per file on [`app::UseCases`].
+//! - [`infra`]: the sqlx repository.
+//! - [`http`]: one file per operation (handler, query / path / body DTOs), plus the router.
+//!
+//! `FuturesModule::new` only wires structs: no query, no dial (the offline build of
+//! `oxb_bin_cli openapi` calls it).
+
+pub mod app;
+pub mod domain;
+pub mod http;
+pub mod infra;
+
+use std::sync::Arc;
+
+use oxb_kernel_platform::{BackgroundTask, Deps, Module, ModuleRouter};
+use oxb_mod_realtime_port::{Event, Source};
+
+use crate::app::{Engine, Feeds, Funds, Matching, Risk, UseCases};
+
+/// What the module consumes of other modules, engines and services (ENG-583).
+pub struct Providers {
+    /// The ledger: holds, entries and free collateral of the futures wallet (LED-10..13).
+    pub funds: Arc<dyn Funds>,
+    /// The perp matching shards, over the event log (FUT-6, SPT-23).
+    pub matching: Arc<dyn Matching>,
+    /// The position and margin math of `oxb_engine_risk`.
+    pub risk: Arc<dyn Risk>,
+    /// The mark and funding logs of the risk service (RSK-8, RSK-32).
+    pub feeds: Arc<dyn Feeds>,
+}
+
+/// The module name: the tag of its operations and its job lane.
+pub const NAME: &str = "futures";
+
+/// The futures module, built once at boot by `oxb_app::modules::futures`.
+pub struct FuturesModule {
+    cases: Arc<UseCases>,
+}
+
+impl FuturesModule {
+    /// Wires the use cases on the shared components.
+    pub fn new(deps: &Deps, providers: Providers) -> Self {
+        Self {
+            cases: Arc::new(UseCases::new(
+                deps.db.clone(),
+                deps.clock.clone(),
+                providers.funds,
+                Engine {
+                    matching: providers.matching,
+                    shards: deps.config.engine.shards.clone(),
+                    max_inflight: deps.config.engine.max_inflight,
+                },
+                providers.risk,
+                providers.feeds,
+                deps.realtime.clone(),
+                deps.guards.clone(),
+            )),
+        }
+    }
+}
+
+impl Module for FuturesModule {
+    fn name(&self) -> &'static str {
+        NAME
+    }
+
+    fn router(&self) -> ModuleRouter {
+        http::router(self.cases.clone())
+    }
+
+    /// One projector per perp shard (FUT-13).
+    fn background(&self) -> Vec<BackgroundTask> {
+        self.cases
+            .projectors()
+            .into_iter()
+            .map(|p| Box::pin(p.run()) as BackgroundTask)
+            .collect()
+    }
+}
+
+/// The private stream events the module pushes (XAP-20, FUT-17), for the realtime catalog.
+pub struct FuturesEvents;
+
+impl Source for FuturesEvents {
+    fn realtime_events(&self) -> Vec<Event> {
+        http::streams::events()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    #[ignore = "test ticket: router exposes the operations of the module under tag futures"]
+    fn router_operations() {}
+}
