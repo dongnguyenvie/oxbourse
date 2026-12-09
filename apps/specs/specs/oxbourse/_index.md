@@ -8,7 +8,7 @@ order: 10
 
 ## Product
 
-Oxbourse is an open-source (Apache-2.0), self-hostable crypto exchange in Rust + TypeScript:
+Oxbourse is an open-source (MIT), self-hostable crypto exchange in Rust + TypeScript:
 binary options (Up/Down rounds, MVP), a spot order book and USDT-M perpetual futures on one
 double-entry ledger, with on-chain deposits and withdrawals on EVM Sepolia only, paper trading and
 a market-maker bot. Behaviour and API shapes follow mainstream exchange conventions. It is for
@@ -169,7 +169,7 @@ When a value changes, change the core export and this table in the same commit.
 
 | Value | Default | Core export | Rule |
 |---|---|---|---|
-| Photos per member | 2–9 (BP-1.9 may trim) | `PHOTO_LIMITS` | — |
+| Photos per member | 2–9 | `PHOTO_LIMITS` | — |
 | OTP code length (email and SMS) | 6 digits | `OTP.codeLength` | ACC-3 |
 | OTP lifetime | 10 min | `OTP.ttlMinutes` | ACC-4 |
 | OTP wrong attempts | 5 | `OTP.maxAttempts` | ACC-6 |

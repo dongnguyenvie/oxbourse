@@ -1,6 +1,6 @@
 //! `updateNotificationPreferences` (NTF-13): changes the toggles that are set and returns them all.
 
-use rb_kernel_core::AppError;
+use oxb_kernel_core::AppError;
 
 use super::UseCases;
 use crate::domain::Preferences;
@@ -22,7 +22,7 @@ impl UseCases {
 mod tests {
     use crate::app::testing::Harness;
     use chrono::Duration;
-    use rb_kernel_core::ids;
+    use oxb_kernel_core::ids;
 
     #[tokio::test]
     async fn update_preferences_repo() {

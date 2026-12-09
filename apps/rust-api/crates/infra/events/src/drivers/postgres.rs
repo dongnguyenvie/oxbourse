@@ -9,8 +9,8 @@ use chrono::{DateTime, Utc};
 use tokio::sync::Notify;
 use uuid::Uuid;
 
-use rb_infra_queue::{BoxFuture, Queue};
-use rb_kernel_db::{Db, DbError, Tx};
+use oxb_infra_queue::{BoxFuture, Queue};
+use oxb_kernel_db::{Db, DbError, Tx};
 
 use crate::{BATCH_SIZE, Event, EventsError, Outbox, Publisher, Router, Routes, check_topic};
 
@@ -67,7 +67,7 @@ impl Publisher for PostgresOutbox {
             sqlx::query(
                 "INSERT INTO outbox_events (id, topic, payload, created_at) VALUES ($1, $2, $3, $4)",
             )
-            .bind(rb_kernel_core::ids::new())
+            .bind(oxb_kernel_core::ids::new())
             .bind(topic)
             .bind(payload)
             .bind(Utc::now())
@@ -177,7 +177,7 @@ mod tests {
 
     use std::time::Duration;
 
-    use rb_kernel_db::{DbOptions, in_tx};
+    use oxb_kernel_db::{DbOptions, in_tx};
 
     use super::*;
     use crate::testutil::{Mode, RecQueue};
@@ -203,7 +203,7 @@ mod tests {
         sqlx::query("DELETE FROM outbox_events")
             .execute(db.pool())
             .await
-            .expect("outbox_events exists: run `rb_bin_cli migrate`");
+            .expect("outbox_events exists: run `oxb_bin_cli migrate`");
         Some(Rig { db, _guard: guard })
     }
 
@@ -507,13 +507,13 @@ mod tests {
     async fn publish_relay_listen_end_to_end() {
         let Some(rig) = rig().await else { return };
         use std::sync::Mutex;
-        let queue = rb_infra_queue::QueueService::memory();
+        let queue = oxb_infra_queue::QueueService::memory();
         let out = Arc::new(PostgresOutbox::new(
             rig.db.clone(),
             Arc::new(queue.clone()) as Arc<dyn Queue>,
         ));
         let got = Arc::new(Mutex::new(Vec::new()));
-        let mut reg = rb_infra_queue::JobRegistry::new();
+        let mut reg = oxb_infra_queue::JobRegistry::new();
         let g = Arc::clone(&got);
         listen(
             &mut reg,
@@ -532,7 +532,7 @@ mod tests {
         )
         .unwrap();
         let workers = queue
-            .start(reg, rb_infra_queue::WorkerConfig::default())
+            .start(reg, oxb_infra_queue::WorkerConfig::default())
             .unwrap();
         let relay = Relay::new(out.clone() as Arc<dyn Outbox>, Duration::from_secs(30)).start();
 

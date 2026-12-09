@@ -16,15 +16,7 @@
  * template, a structure gate or a rule a template follows (ENG-516).
  */
 import { spawnSync } from 'node:child_process';
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,9 +30,6 @@ const SAMPLES = [
   ['web:feature', 'samples'],
   ['web:page', 'app/samples', '--layout', 'app', '--feature', 'samples'],
   ['web:admin-page', 'samples', '--permission', 'SUPPORT_READ', '--icon', 'FileText'],
-  ['mobile:feature', 'samples'],
-  ['mobile:screen', 'samples'],
-  ['mobile:screen', 'samples/[sampleId]'],
 ];
 /**
  * Rust targets (RB-1.18): a module with every kind of operation, both kinds of job, an event heard in
@@ -70,12 +59,9 @@ const RUST_REFUSED = [
 /**
  * Hooks and composables over the sample operations (need `apps/rust-api/openapi.yaml` with the `rsamples` operations): read,
  * one-shot read, page, write, none; the admin console's page and read. They add the `rsamples` /
- * `admin-rsamples` tags to both `orval.config.ts`.
+ * `admin-rsamples` tags to `orval.config.ts`.
  */
 const HOOK_SAMPLES = [
-  ['mobile:hook', 'samples', 'use-sample-detail', '--operation', 'rsample'],
-  ['mobile:hook', 'samples', 'use-create-sample', '--operation', 'createRsample'],
-  ['mobile:hook', 'samples', 'use-sample-draft'],
   ['web:composable', 'samples', 'use-sample', '--operation', 'rsample'],
   ['web:composable', 'samples', 'use-sample-lookup', '--operation', 'rsample', '--get'],
   ['web:composable', 'samples', 'use-sample-settings', '--operation', 'rsampleSettings'],
@@ -83,16 +69,10 @@ const HOOK_SAMPLES = [
   ['web:composable', 'samples', 'use-sample-draft'],
   ['web:composable', 'admin-samples', 'use-admin-sample', '--operation', 'adminRsample'],
 ];
-/** Dry runs whose plan must name a file: what cannot be written without failing a gate. */
-const DRY_SAMPLES = [
-  // A mobile barrel entry: knip would fail on it, since only another feature may import it.
-  [['mobile:hook', 'samples', 'use-sample-export', '--export'], /modified \(dry run\): .*samples\/index\.ts/],
-];
 /** Refusals: a staff operation in a member feature, a member operation in the admin console. */
 const REFUSED = [
   [['web:composable', 'samples', 'use-wrong', '--operation', 'adminRsample'], /staff operation/],
   [['web:composable', 'admin-samples', 'use-wrong', '--operation', 'rsample'], /member operation/],
-  [['mobile:hook', 'samples', 'use-wrong', '--operation', 'adminRsample'], /staff operation/],
 ];
 /** Files the samples must have written (beyond what the gates already compile). */
 const EXPECTED_FILES = [
@@ -102,29 +82,14 @@ const EXPECTED_FILES = [
   'apps/rust-api/crates/infra/rsamplesearch/src/contract.rs',
   'apps/rust-api/crates/infra/rsamplesearch/src/redis.rs',
 ];
-/** The mobile hooks a screen calls, so knip (`lint:unused`) sees them used, as an author would. */
-const MOBILE_HOOK_USE = {
-  file: 'apps/mobile/src/features/samples/screens/samples-screen.tsx',
-  imports: [
-    "import { useCreateSample } from '../hooks/use-create-sample';",
-    "import { useSampleDetail } from '../hooks/use-sample-detail';",
-    "import { useSampleDraft } from '../hooks/use-sample-draft';",
-  ],
-  calls: ["  void [useSampleDetail('sample'), useCreateSample(), useSampleDraft()];"],
-};
-
 const RUST = ['pnpm', '--filter', 'rust-api'];
 const GATES = [
   ['names', 'pnpm', 'lint:names'],
   ['format', 'pnpm', 'format:check'],
   ['web structure', 'pnpm', 'check:web-structure'],
   ['web api layer', 'pnpm', 'check:api:web'],
-  ['mobile api layer', 'pnpm', '--filter', 'mobile', 'check:api'],
-  ['i18n (web + mobile)', 'pnpm', 'check:i18n'],
+  ['i18n', 'pnpm', 'check:i18n'],
   ['web typecheck', 'pnpm', '--filter', 'web', 'check-types'],
-  ['mobile structure', 'pnpm', '--filter', 'mobile', 'check:structure'],
-  ['mobile unused', 'pnpm', '--filter', 'mobile', 'lint:unused'],
-  ['mobile typecheck', 'pnpm', '--filter', 'mobile', 'typecheck'],
   ['rust format', ...RUST, 'format:check'],
   ['rust typecheck', ...RUST, 'typecheck'],
   ['rust lint', ...RUST, 'lint'],
@@ -262,13 +227,6 @@ try {
     console.log(`  ${ok ? '✓' : '✗'} refused gen ${args.join(' ')}`);
     if (!ok) console.log(`${res.stdout}${res.stderr}`.trim().replace(/^/gm, '      '));
   }
-  for (const [args, expected] of DRY_SAMPLES) {
-    const res = sh(dir, 'node', ['scripts/gen/index.mjs', ...args, '--dry']);
-    const ok = res.status === 0 && expected.test(res.stdout);
-    results.push({ label: `dry: gen ${args.join(' ')}`, ok });
-    console.log(`  ${ok ? '✓' : '✗'} dry gen ${args.join(' ')}`);
-    if (!ok) console.log(`${res.stdout}${res.stderr}`.trim().replace(/^/gm, '      '));
-  }
   for (const [args, expected] of REFUSED) {
     const res = sh(dir, 'node', ['scripts/gen/index.mjs', ...args]);
     const ok = res.status === 1 && expected.test(res.stderr);
@@ -282,24 +240,6 @@ try {
     if (!ok) console.log(`  ✗ ${rel} was not written`);
   }
   step('web api:generate (samples, admin-samples tags)', dir, 'pnpm', ['--filter', 'web', 'api:generate']);
-  step('mobile api:generate (samples tag)', dir, 'pnpm', ['--filter', 'mobile', 'api:generate']);
-
-  // The author's next step: a screen calls the hooks (knip fails on an unused file or export).
-  const screen = join(dir, MOBILE_HOOK_USE.file);
-  const text = readFileSync(screen, 'utf8');
-  const lastImport = text.lastIndexOf('\nimport ');
-  const importEnd = text.indexOf('\n', lastImport + 1);
-  const withImports = `${text.slice(0, importEnd + 1)}${MOBILE_HOOK_USE.imports.join('\n')}\n${text.slice(importEnd + 1)}`;
-  const anchor = '  const { t } = useTranslation();\n';
-  if (!withImports.includes(anchor)) throw new Error(`no "${anchor.trim()}" in ${MOBILE_HOOK_USE.file}`);
-  writeFileSync(screen, withImports.replace(anchor, `${anchor}${MOBILE_HOOK_USE.calls.join('\n')}\n`));
-  step('use the sample hooks in SamplesScreen', dir, process.execPath, [
-    join(dir, 'node_modules', 'prettier', 'bin', 'prettier.cjs'),
-    '--write',
-    '--log-level',
-    'warn',
-    MOBILE_HOOK_USE.file,
-  ]);
 
   console.log('\ngates');
   for (const [label, cmd, ...args] of GATES) step(label, dir, cmd, args);

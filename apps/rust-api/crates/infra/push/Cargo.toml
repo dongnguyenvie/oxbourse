@@ -1,5 +1,5 @@
 [package]
-name = "rb_infra_push"
+name = "oxb_infra_push"
 version = "0.0.0"
 edition = "2024"
 publish = false

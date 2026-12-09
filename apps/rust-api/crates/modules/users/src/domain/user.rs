@@ -1,7 +1,7 @@
 //! The member row and what is derived from it.
 
 use chrono::{DateTime, Utc};
-use rb_kernel_core::enums::OnboardingStep;
+use oxb_kernel_core::enums::OnboardingStep;
 
 /// The `users` row (every column the storage reads).
 #[derive(Debug, Clone, PartialEq, Eq)]

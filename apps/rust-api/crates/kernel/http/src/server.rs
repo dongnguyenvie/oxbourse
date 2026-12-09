@@ -1,6 +1,6 @@
 //! [`serve`]: the HTTP server and the HTTP steps of the ENG-575 shutdown. On the signal `/readyz`
 //! turns 503, the server keeps serving for `SHUTDOWN_DRAIN_MS`, then the graceful shutdown gets 40
-//! % of what is left of `SHUTDOWN_TIMEOUT_MS`. The deadline is returned so `rb_app` runs the later
+//! % of what is left of `SHUTDOWN_TIMEOUT_MS`. The deadline is returned so `oxb_app` runs the later
 //! steps (hub, queue, the other components) inside the same budget.
 
 use std::future::Future;
@@ -36,7 +36,7 @@ pub struct ShutdownBudget {
 
 impl ShutdownBudget {
     /// The budget of `cfg`.
-    pub fn from_config(cfg: &rb_kernel_config::Config) -> Self {
+    pub fn from_config(cfg: &oxb_kernel_config::Config) -> Self {
         Self {
             timeout: cfg.limits.shutdown_timeout,
             drain: cfg.limits.shutdown_drain,

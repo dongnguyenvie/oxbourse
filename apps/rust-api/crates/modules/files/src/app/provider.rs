@@ -1,11 +1,11 @@
-//! The provider other modules consume through `rb_mod_files_port`; `rb_app` adapts it to each
+//! The provider other modules consume through `oxb_mod_files_port`; `oxb_app` adapts it to each
 //! consumer's own trait (ENG-583).
 
 use std::sync::Arc;
 use std::time::Duration;
 
-use rb_kernel_core::AppError;
-use rb_mod_files_port::{FileRef, PresignRequest, UploadRef};
+use oxb_kernel_core::AppError;
+use oxb_mod_files_port::{FileRef, PresignRequest, UploadRef};
 
 use super::{PresignInput, UseCases};
 use crate::domain::File;
@@ -70,7 +70,7 @@ impl FilesProvider {
 
     /// Claims an `UPLOADED` file for its owner (`UPLOADED` to `ATTACHED`); whether it won.
     pub async fn attach(&self, id: &str, user_id: &str) -> Result<bool, AppError> {
-        if !rb_kernel_core::ids::valid(id) || !rb_kernel_core::ids::valid(user_id) {
+        if !oxb_kernel_core::ids::valid(id) || !oxb_kernel_core::ids::valid(user_id) {
             return Ok(false);
         }
         Ok(self
@@ -82,7 +82,7 @@ impl FilesProvider {
 
     /// Retires an `ATTACHED` file (`ATTACHED` to `DELETED`); the cleanup removes the object.
     pub async fn release(&self, id: &str) -> Result<(), AppError> {
-        if !rb_kernel_core::ids::valid(id) {
+        if !oxb_kernel_core::ids::valid(id) {
             return Ok(());
         }
         Ok(self
@@ -94,7 +94,7 @@ impl FilesProvider {
 
     /// The public URL of a public file, else a presigned GET; `None` for an unknown file.
     pub async fn read_url(&self, id: &str, ttl: Duration) -> Result<Option<String>, AppError> {
-        if !rb_kernel_core::ids::valid(id) {
+        if !oxb_kernel_core::ids::valid(id) {
             return Ok(None);
         }
         let Some(f) = self.cases.repo.find_by_id(self.cases.db.conn(), id).await? else {

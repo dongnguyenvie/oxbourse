@@ -1,6 +1,6 @@
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::Locale;
-use rb_mod_auth_port::{OtpChallenge, ParsedPhone};
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::Locale;
+use oxb_mod_auth_port::{OtpChallenge, ParsedPhone};
 
 use super::UseCases;
 use super::otp::{
@@ -73,8 +73,8 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     use crate::app::testing::Harness;
-    use rb_kernel_core::enums::Locale;
-    use rb_mod_auth_port::ParsedPhone;
+    use oxb_kernel_core::enums::Locale;
+    use oxb_mod_auth_port::ParsedPhone;
     use std::sync::atomic::Ordering;
 
     fn phone(e164: &str) -> ParsedPhone {

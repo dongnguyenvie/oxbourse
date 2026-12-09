@@ -1,6 +1,6 @@
-use rb_kernel_core::enums::{AdminStatus, RoleName};
-use rb_kernel_core::{AppError, ids, validate};
-use rb_kernel_db::map_constraint;
+use oxb_kernel_core::enums::{AdminStatus, RoleName};
+use oxb_kernel_core::{AppError, ids, validate};
+use oxb_kernel_db::map_constraint;
 use serde_json::json;
 
 use super::UseCases;

@@ -2,7 +2,7 @@
 
 use std::sync::LazyLock;
 
-use rb_kernel_core::{AppError, codes};
+use oxb_kernel_core::{AppError, codes};
 use regex::Regex;
 use unicode_normalization::UnicodeNormalization;
 

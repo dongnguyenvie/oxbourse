@@ -1,4 +1,4 @@
-//! `rb_mod_auth`: sessions (issue, refresh, list, revoke, sign out), consent to the legal
+//! `oxb_mod_auth`: sessions (issue, refresh, list, revoke, sign out), consent to the legal
 //! documents, the member token validator every `MemberAuth` runs, and the auth events (RB-3.3,
 //! ACC-25..27, ACC-30.., ACC-90..96), email and phone OTP sign-in (RB-3.4, ACC-1..11, ACC-70..74,
 //! ACC-150..160); the provider sign-ins come with RB-3.5.
@@ -10,7 +10,7 @@
 //! - [`http`]: one file per operation (handler, query / path / body DTOs), plus the router.
 //!
 //! `AuthModule::new` only wires structs: no query, no dial (the offline build of
-//! `rb_bin_cli openapi` calls it).
+//! `oxb_bin_cli openapi` calls it).
 
 pub mod app;
 pub mod domain;
@@ -19,8 +19,8 @@ pub mod infra;
 
 use std::sync::Arc;
 
-use rb_kernel_http::AlreadyBound;
-use rb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
+use oxb_kernel_http::AlreadyBound;
+use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
 
 pub use crate::app::{
     AccountsProvider, BanListChecker, ConsentProvider, Consumers, Legal, LegalVersions,
@@ -35,10 +35,10 @@ pub fn platform_reads(deps: &Deps) -> Arc<PlatformReadsProvider> {
     Arc::new(PlatformReadsProvider::new(deps.db.clone()))
 }
 
-/// The DTOs and topics of the module, for `rb_app` adapters.
-pub use rb_mod_auth_port as port;
+/// The DTOs and topics of the module, for `oxb_app` adapters.
+pub use oxb_mod_auth_port as port;
 /// The member shape of [`Members`], from the users port.
-pub use rb_mod_users_port::{AuthMember, CreateAuthMemberError};
+pub use oxb_mod_users_port::{AuthMember, CreateAuthMemberError};
 
 /// The module name: the tag of its operations and its job lane.
 pub const NAME: &str = "auth";
@@ -59,7 +59,7 @@ fn idp(deps: &Deps) -> app::Idp {
     use app::{IdpSettings, non_empty_ids};
     use infra::idp::{AppleKey, AppleSignIn, IdpEndpoints, Verifier};
     let a = &deps.config.auth;
-    let secret = |s: &Option<rb_kernel_config::Secret<String>>| {
+    let secret = |s: &Option<oxb_kernel_config::Secret<String>>| {
         s.as_ref().map(|v| v.expose().clone()).unwrap_or_default()
     };
     let d = IdpEndpoints::default();
@@ -138,7 +138,7 @@ pub fn accounts_provider(deps: &Deps, consumers: Consumers) -> Arc<AccountsProvi
     Arc::new(AccountsProvider::new(build_cases(deps, consumers)))
 }
 
-/// The auth module, built once at boot by `rb_app::modules::auth`.
+/// The auth module, built once at boot by `oxb_app::modules::auth`.
 pub struct AuthModule {
     cases: Arc<UseCases>,
 }

@@ -12,8 +12,8 @@ use std::process::Command;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use rb_app::{Role, run};
-use rb_kernel_config::{Config, Vars};
+use oxb_app::{Role, run};
+use oxb_kernel_config::{Config, Vars};
 use serde_json::{Value, json};
 
 #[derive(Clone, Default)]
@@ -232,7 +232,7 @@ fn config_with(port: u16, db: &str, idp: bool) -> Config {
         ("AUTH_OTP_SECRET", "rb-3-11-otp-secret-0123456789abcdef"),
         ("SMTP_HOST", ""),
         ("TRUST_PROXY_HOPS", "1"),
-        ("S3_BUCKET", "rb-test"),
+        ("S3_BUCKET", "oxb-test"),
         ("S3_ACCESS_KEY_ID", "test"),
         ("S3_SECRET_ACCESS_KEY", "test-secret"),
         ("S3_ENDPOINT", fake_s3().url.as_str()),
@@ -641,16 +641,16 @@ async fn sign_out_flows(port: u16, db: &str, logs: &Logs) {
 
 /// A second runtime on the same database, its own memory queue: jobs are enqueued without delay.
 struct JobRig {
-    queue: rb_infra_queue::QueueService,
-    _workers: rb_infra_queue::Workers,
-    relay: rb_infra_events::RelayHandle,
+    queue: oxb_infra_queue::QueueService,
+    _workers: oxb_infra_queue::Workers,
+    relay: oxb_infra_events::RelayHandle,
 }
 
 async fn job_rig(cfg: Config) -> JobRig {
     use std::sync::Arc;
-    let rt = rb_app::Runtime::build(cfg).await.unwrap();
-    let mods = rb_app::modules::build(&rt.deps).unwrap();
-    let mut registry = rb_infra_queue::JobRegistry::new();
+    let rt = oxb_app::Runtime::build(cfg).await.unwrap();
+    let mods = oxb_app::modules::build(&rt.deps).unwrap();
+    let mut registry = oxb_infra_queue::JobRegistry::new();
     for m in &mods {
         m.jobs(&mut registry, &*rt.outbox).unwrap();
     }
@@ -658,14 +658,14 @@ async fn job_rig(cfg: Config) -> JobRig {
         .queue
         .start(
             registry,
-            rb_infra_queue::WorkerConfig {
+            oxb_infra_queue::WorkerConfig {
                 concurrency: 2,
                 shutdown_timeout: Duration::from_secs(2),
             },
         )
         .unwrap();
     let relay =
-        rb_infra_events::Relay::new(Arc::clone(&rt.outbox), Duration::from_millis(200)).start();
+        oxb_infra_events::Relay::new(Arc::clone(&rt.outbox), Duration::from_millis(200)).start();
     std::mem::forget(mods);
     JobRig {
         queue: rt.queue.clone(),
@@ -696,7 +696,7 @@ fn outbox(db: &str, topic: &str, user_id: &str) -> Vec<Value> {
 }
 
 async fn lifecycle_events_and_jobs(port: u16, db: &str, logs: &Logs, cfg: &Config) {
-    use rb_infra_queue::{EnqueueOptions, QueueExt};
+    use oxb_infra_queue::{EnqueueOptions, QueueExt};
     let _ = cfg;
     let rig = job_rig(config(free_port(), db)).await;
     let email = format!("life-{}@example.com", &uuid()[..8]);
@@ -1045,7 +1045,7 @@ async fn lifecycle_events_and_jobs(port: u16, db: &str, logs: &Logs, cfg: &Confi
 /// without touching the email; the last identity stays (LAST_IDENTITY); an Apple identity holding
 /// a grant leaves and the `users.revoke-apple-grant` job (Apple is not configured: a no-op) ends.
 async fn identity_unlink_and_apple_revoke(port: u16, db: &str, logs: &Logs) {
-    use rb_infra_queue::{EnqueueOptions, QueueExt};
+    use oxb_infra_queue::{EnqueueOptions, QueueExt};
     let email = format!("ids-{}@example.com", &uuid()[..8]);
     let s = sign_up(port, logs, &email, &uuid()).await;
     let user_id = s["user"]["id"].as_str().unwrap().to_owned();

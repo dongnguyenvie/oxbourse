@@ -1,21 +1,21 @@
-//! `rb_mod_users` consumes the consent check and the accounts provider from the auth module
+//! `oxb_mod_users` consumes the consent check and the accounts provider from the auth module
 //! (ENG-583).
 
 use std::sync::{Arc, OnceLock};
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::{FacebookTokenKind, Locale};
-use rb_kernel_db::Conn;
-use rb_kernel_platform::Deps;
-use rb_mod_auth::port::{BanListQuery, OtpChallenge, ParsedPhone, UserIdentity, VerifiedIdentity};
-use rb_mod_auth::{AccountsProvider, ConsentProvider};
-use rb_mod_users::{
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::{FacebookTokenKind, Locale};
+use oxb_kernel_db::Conn;
+use oxb_kernel_platform::Deps;
+use oxb_mod_auth::port::{BanListQuery, OtpChallenge, ParsedPhone, UserIdentity, VerifiedIdentity};
+use oxb_mod_auth::{AccountsProvider, ConsentProvider};
+use oxb_mod_users::{
     Accounts, AppleGrant, AuthPayload, ClientMeta, ConsentCheck, DeviceInput, UserSession,
 };
 
-use super::{AuthAppConfig, AuthModeration, AuthUsers};
+use super::{AuthAppConfig, AuthUsers, NoSanctions};
 
 /// The auth module as the users module consumes it. The consent check is built eagerly on its own
 /// (no members, no guards); the accounts provider needs a whole auth module, which needs a users
@@ -31,20 +31,20 @@ impl UsersAuth {
     pub fn new(deps: &Deps) -> Self {
         Self {
             deps: deps.clone(),
-            consents: rb_mod_auth::consent_provider(deps, Arc::new(AuthAppConfig::new(deps))),
+            consents: oxb_mod_auth::consent_provider(deps, Arc::new(AuthAppConfig::new(deps))),
             accounts: OnceLock::new(),
         }
     }
 
     fn accounts(&self) -> &Arc<AccountsProvider> {
         self.accounts.get_or_init(|| {
-            rb_mod_auth::accounts_provider(
+            oxb_mod_auth::accounts_provider(
                 &self.deps,
-                rb_mod_auth::Consumers {
+                oxb_mod_auth::Consumers {
                     members: Arc::new(AuthUsers::new(&self.deps)),
                     legal: Arc::new(AuthAppConfig::new(&self.deps)),
-                    ban_list: Arc::new(AuthModeration::new(&self.deps)),
-                    appeals: Arc::new(AuthModeration::new(&self.deps)),
+                    ban_list: Arc::new(NoSanctions),
+                    appeals: Arc::new(NoSanctions),
                 },
             )
         })

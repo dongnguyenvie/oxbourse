@@ -1,10 +1,10 @@
 //! Job `marketing.send` (MKT-8, MKT-10, MKT-14, MKT-16): one email to one member, after every check
 //! is run again at send time.
 
-use rb_infra_mailer::Message;
-use rb_infra_queue::{Job, JobError};
-use rb_kernel_core::ids;
-use rb_mod_users_port::notifications::MailMember;
+use oxb_infra_mailer::Message;
+use oxb_infra_queue::{Job, JobError};
+use oxb_kernel_core::ids;
+use oxb_mod_users_port::notifications::MailMember;
 
 use super::UseCases;
 use super::campaign_props::{campaign_props, query_escape};
@@ -164,7 +164,7 @@ mod tests {
     use crate::domain::campaign::Campaign;
     use crate::infra::PgStore;
     use chrono::{Duration, Utc};
-    use rb_kernel_core::enums::CampaignStatus;
+    use oxb_kernel_core::enums::CampaignStatus;
     use std::sync::atomic::Ordering;
 
     fn job(attempt: u32) -> Job {
@@ -230,7 +230,7 @@ mod tests {
             .set_marketing_consent(
                 &uid,
                 false,
-                rb_kernel_core::enums::MarketingConsentSource::Settings,
+                oxb_kernel_core::enums::MarketingConsentSource::Settings,
                 &crate::app::Meta::default(),
             )
             .await

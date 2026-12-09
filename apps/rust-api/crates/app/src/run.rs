@@ -17,15 +17,18 @@
 
 use std::sync::Arc;
 
-use rb_infra_events::{RELAY_INTERVAL, Relay, register_sweep};
-use rb_infra_queue::{JobRegistry, WorkerConfig};
-use rb_kernel_config::Config;
-use rb_kernel_http::server::HTTP_SHARE;
-use rb_kernel_http::{HttpSettings, Readiness, ReadyCheck, ShutdownBudget, serve, shutdown_signal};
+use oxb_infra_events::{RELAY_INTERVAL, Relay, register_sweep};
+use oxb_infra_queue::{JobRegistry, WorkerConfig};
+use oxb_kernel_config::Config;
+use oxb_kernel_http::server::HTTP_SHARE;
+use oxb_kernel_http::{
+    HttpSettings, Readiness, ReadyCheck, ShutdownBudget, serve, shutdown_signal,
+};
 use tokio::sync::watch;
 use tokio::time::Instant;
 
 use crate::drivers::step;
+use crate::metrics::MetricsSet;
 use crate::ready::{CacheCheck, DbCheck};
 use crate::{AppRunError, Role, Runtime, check_deploy, modules};
 
@@ -51,7 +54,20 @@ pub fn block_on<T>(fut: impl std::future::Future<Output = T>) -> std::io::Result
 }
 
 /// Runs the process in `role` until SIGTERM / Ctrl-C, then shuts it down in the steps above.
+/// The HTTP role serves the `api` service's `GET /metrics` (OBS-3).
 pub async fn run(cfg: Config, role: Role) -> Result<(), AppRunError> {
+    let metrics = MetricsSet::new(&[if role.http { "api" } else { "worker" }])?;
+    run_until(cfg, role, metrics, shutdown_signal()).await
+}
+
+/// [`run`] stopped by `stop` instead of the process signals, with `metrics` on `GET /metrics`:
+/// the `single` supervisor drives it beside the engine services (EXC-20).
+pub async fn run_until(
+    cfg: Config,
+    role: Role,
+    metrics: MetricsSet,
+    stop: impl std::future::Future<Output = ()> + Send + 'static,
+) -> Result<(), AppRunError> {
     check_deploy(&cfg, role.worker)?;
     let budget = ShutdownBudget::from_config(&cfg);
     let rt = Runtime::build(cfg).await?;
@@ -92,7 +108,7 @@ pub async fn run(cfg: Config, role: Role) -> Result<(), AppRunError> {
 
     let (stop_tx, stop_rx) = watch::channel(false);
     tokio::spawn(async move {
-        shutdown_signal().await;
+        stop.await;
         let _ = stop_tx.send(true);
     });
 
@@ -126,7 +142,8 @@ pub async fn run(cfg: Config, role: Role) -> Result<(), AppRunError> {
         ];
         let readiness = Readiness::new(checks);
         let routers = mods.iter().map(|m| m.router()).collect();
-        let (app, _doc) = rb_kernel_http::build(&settings, routers, &readiness);
+        let (app, _doc) = oxb_kernel_http::build(&settings, routers, &readiness);
+        let app = app.merge(metrics.router());
         tracing::info!(port, "listening");
         // The hub closes alongside HTTP once the drain ends, within the same share.
         let hub_rx = stop_rx.clone();
@@ -184,7 +201,7 @@ pub async fn run(cfg: Config, role: Role) -> Result<(), AppRunError> {
 }
 
 /// Resolves once the shutdown signal fired.
-async fn stopped(mut rx: watch::Receiver<bool>) {
+pub(crate) async fn stopped(mut rx: watch::Receiver<bool>) {
     let _ = rx.wait_for(|stop| *stop).await;
 }
 

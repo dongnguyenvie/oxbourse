@@ -1,4 +1,4 @@
-//! `rb_bin_cli`: the tooling subcommands (ENG-584).
+//! `oxb_bin_cli`: the tooling subcommands (ENG-584).
 //!
 //! - `openapi`: prints the OpenAPI 3.1 document of every module as YAML. The app is built on the
 //!   offline runtime (memory drivers, lazy pool): no database, no network (`pnpm --filter rust-api
@@ -16,7 +16,7 @@ use std::io::Write;
 
 use anyhow::Context;
 
-const USAGE: &str = "usage: rb_bin_cli <command>\n\ncommands:\n  openapi                      print the OpenAPI document (YAML)\n  migrate up                   run every pending migration\n  migrate status               list every migration and its state\n  migrate new <module>_<what>  write migrations/<UTC timestamp>_<module>_<what>.sql\n  seed                         write the reference data, run every module's seeder";
+const USAGE: &str = "usage: oxb_bin_cli <command>\n\ncommands:\n  openapi                      print the OpenAPI document (YAML)\n  migrate up                   run every pending migration\n  migrate status               list every migration and its state\n  migrate new <module>_<what>  write migrations/<UTC timestamp>_<module>_<what>.sql\n  seed                         write the reference data, run every module's seeder";
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -35,22 +35,22 @@ async fn main() -> anyhow::Result<()> {
     }
 }
 
-fn config() -> anyhow::Result<rb_kernel_config::Config> {
-    rb_kernel_config::Config::load().context("config")
+fn config() -> anyhow::Result<oxb_kernel_config::Config> {
+    oxb_kernel_config::Config::load().context("config")
 }
 
 fn openapi() -> anyhow::Result<()> {
-    let doc = rb_app::document()?;
+    let doc = oxb_app::document()?;
     let yaml =
-        rb_kernel_http::openapi::to_yaml(&doc).map_err(|e| anyhow::anyhow!("openapi: {e}"))?;
+        oxb_kernel_http::openapi::to_yaml(&doc).map_err(|e| anyhow::anyhow!("openapi: {e}"))?;
     std::io::stdout().lock().write_all(yaml.as_bytes())?;
     Ok(())
 }
 
 async fn seed() -> anyhow::Result<()> {
     let cfg = config()?;
-    let _guard = rb_app::init_observability(&cfg)?;
+    let _guard = oxb_app::init_observability(&cfg, "cli")?;
     seed::reference(&cfg).await?;
-    rb_app::seed(cfg).await?;
+    oxb_app::seed(cfg).await?;
     Ok(())
 }

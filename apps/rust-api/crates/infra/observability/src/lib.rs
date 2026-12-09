@@ -1,20 +1,26 @@
-//! `rb_infra_observability`: logs, error tracking and product analytics (RB-1
-//! Design, *Libraries*).
+//! `oxb_infra_observability`: logs, traces, metrics, error tracking and product analytics.
 //!
-//! - [`logging`]: `tracing-subscriber`, JSON in production and pretty elsewhere, level from
-//!   `LOG_LEVEL` (`RUST_LOG` directives win when set).
+//! - [`logging`]: `tracing-subscriber`, JSON when `LOG_FORMAT=json` (OBS-1), level from
+//!   `LOG_LEVEL` (`RUST_LOG` directives win when set); [`request_span`] carries `request_id`,
+//!   `member_id`, `symbol`, `order_id`.
+//! - [`otel`]: OTLP trace export when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, and trace context in
+//!   message headers (OBS-2).
+//! - [`metrics`]: Prometheus registry and `GET /metrics` router (OBS-3).
+//! - [`redact`]: scrubbing of secrets, OTPs, keys and addresses from log text (OBS-5).
 //! - [`sentry_setup`]: Sentry, off without a DSN, with the `sentry-tower` layers for HTTP.
 //! - [`analytics`]: the [`Analytics`] trait, a no-op driver and PostHog over `reqwest`.
-//!
-//! Not ported: OpenTelemetry/OTLP export (`OTEL_EXPORTER_OTLP_ENDPOINT`). No OTel crate is pinned
-//! in the RB-1 plan; spans exist through `tracing` and reach Sentry only.
 
 pub mod analytics;
 pub mod logging;
+pub mod metrics;
+pub mod otel;
+pub mod redact;
 pub mod sentry_setup;
 
 pub use analytics::{Analytics, NoopAnalytics, PostHog, PostHogOptions};
-pub use logging::{LogFormat, LogOptions, init_logging};
+pub use logging::{LogFormat, LogOptions, init_logging, init_telemetry, request_span};
+pub use metrics::Metrics;
+pub use otel::OtelGuard;
 pub use sentry_setup::{
     NewSentryLayer, SentryGuard, SentryHttpLayer, SentryOptions, capture_error, init_sentry,
 };

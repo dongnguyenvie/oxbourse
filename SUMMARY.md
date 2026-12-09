@@ -1,6 +1,6 @@
 # Oxbourse
 
-An open-source (Apache-2.0), self-hostable crypto exchange in Rust + TypeScript: binary options
+An open-source (MIT), self-hostable crypto exchange in Rust + TypeScript: binary options
 (MVP), spot and USDT-M perpetual futures on one double-entry ledger, with copy trading, paper
 trading and a market-maker bot. Being stripped to the foundation by plan OXB-1, then built plan by
 plan (OXB-2..10).

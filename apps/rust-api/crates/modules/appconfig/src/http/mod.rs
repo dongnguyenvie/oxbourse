@@ -1,5 +1,5 @@
 //! The HTTP layer: one file per operation, named after its `operationId` in snake_case, each with
-//! its handler and its query / path / response DTOs. `router` lists them; `rb_app` nests the
+//! its handler and its query / path / response DTOs. `router` lists them; `oxb_app` nests the
 //! result under `/v1`. Shapes are checked by `pnpm check:rust-contract`.
 
 mod admin_app_config;
@@ -13,7 +13,7 @@ mod schemas;
 
 use std::sync::Arc;
 
-use rb_kernel_http::{ModuleRouter, OpenApiRouter, routes};
+use oxb_kernel_http::{ModuleRouter, OpenApiRouter, routes};
 
 use crate::app::UseCases;
 

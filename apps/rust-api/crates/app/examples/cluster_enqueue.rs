@@ -1,15 +1,15 @@
 //! Enqueues one job from outside the worker, for the cluster smoke test (RB-1.34,
-//! `scripts/cluster-smoke.sh`): the same config and redis queue as `rb_bin_api --worker=false`.
+//! `scripts/cluster-smoke.sh`): the same config and redis queue as `oxb_bin_api --worker=false`.
 //!
 //! Enqueues `housekeeping.events-outbox-sweep`, the events sweep every worker registers (no
 //! payload), and prints the job id. The worker logs `events: outbox sweep` when it runs it.
 //!
-//! `cargo run -q -p rb_app --example cluster_enqueue` with the cluster environment set.
+//! `cargo run -q -p oxb_app --example cluster_enqueue` with the cluster environment set.
 
-use rb_app::Runtime;
-use rb_infra_events::JOB_SWEEP;
-use rb_infra_queue::{EnqueueOptions, QueueExt};
-use rb_kernel_config::Config;
+use oxb_app::Runtime;
+use oxb_infra_events::JOB_SWEEP;
+use oxb_infra_queue::{EnqueueOptions, QueueExt};
+use oxb_kernel_config::Config;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {

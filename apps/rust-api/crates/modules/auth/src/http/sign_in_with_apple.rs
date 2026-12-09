@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use axum::extract::State;
 use axum::response::{IntoResponse, Response};
-use rb_kernel_core::AppError;
-use rb_kernel_http::{HttpError, Json, RequestContext};
+use oxb_kernel_core::AppError;
+use oxb_kernel_http::{HttpError, Json, RequestContext};
 use serde::Deserialize;
 use utoipa::ToSchema;
 

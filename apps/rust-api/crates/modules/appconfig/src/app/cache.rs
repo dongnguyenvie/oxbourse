@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use rb_infra_cache::Cache;
+use oxb_infra_cache::Cache;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 

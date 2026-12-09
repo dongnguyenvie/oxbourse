@@ -58,7 +58,7 @@ pub struct HttpSettings {
 
 impl HttpSettings {
     /// The settings of `cfg`.
-    pub fn from_config(cfg: &rb_kernel_config::Config) -> Self {
+    pub fn from_config(cfg: &oxb_kernel_config::Config) -> Self {
         Self {
             cors_allowed_origins: cfg.http.cors_allowed_origins.clone(),
             trust_proxy_hops: cfg.http.trust_proxy_hops,
@@ -71,7 +71,7 @@ impl HttpSettings {
 }
 
 /// The contract alone: the base document, `/healthz` and every module under `/v1`, with the
-/// default problem responses. No database, no network (`rb_bin_cli openapi`).
+/// default problem responses. No database, no network (`oxb_bin_cli openapi`).
 pub fn document(modules: Vec<ModuleRouter>) -> OpenApi {
     let (_, doc) = assemble(modules).split_for_parts();
     finish(doc)

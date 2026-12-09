@@ -1,8 +1,8 @@
 //! The token checks of each provider (ACC-13..16, ACC-170..178).
 
 use async_trait::async_trait;
-use rb_infra_security::sha256_hex;
-use rb_mod_auth_port::VerifiedIdentity;
+use oxb_infra_security::sha256_hex;
+use oxb_mod_auth_port::VerifiedIdentity;
 use serde::Deserialize;
 use serde_json::Value;
 

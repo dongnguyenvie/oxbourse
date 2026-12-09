@@ -3,8 +3,8 @@
 use std::collections::HashMap;
 
 use async_trait::async_trait;
-use rb_kernel_core::ids;
-use rb_kernel_db::{Conn, DbError};
+use oxb_kernel_core::ids;
+use oxb_kernel_db::{Conn, DbError};
 
 use super::PgStore;
 use crate::app::StaffReads;

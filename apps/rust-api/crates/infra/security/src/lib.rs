@@ -1,4 +1,4 @@
-//! `rb_infra_security`: tokens, password hashing and field encryption (RB-1 Design).
+//! `oxb_infra_security`: tokens, password hashing and field encryption (RB-1 Design).
 //!
 //! The byte formats are fixed by fixtures (`tests/fixtures/go-security.json`), so a token, hash or
 //! ciphertext stored or issued earlier still verifies / decrypts.

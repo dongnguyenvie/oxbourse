@@ -4,9 +4,9 @@
 
 use std::sync::Arc;
 
-use rb_infra_security::AUDIENCE_MEMBER;
-use rb_kernel_core::AppError;
-use rb_kernel_http::{MemberPrincipal, MemberValidator, ValidateFuture};
+use oxb_infra_security::AUDIENCE_MEMBER;
+use oxb_kernel_core::AppError;
+use oxb_kernel_http::{MemberPrincipal, MemberValidator, ValidateFuture};
 use serde::{Deserialize, Serialize};
 
 use super::UseCases;
@@ -117,8 +117,8 @@ impl UseCases {
 mod tests {
     use crate::app::testing::{Harness, member, session_row};
     use chrono::TimeDelta;
-    use rb_infra_security::{Claims, TokenProvider};
-    use rb_kernel_core::enums::MemberStatus;
+    use oxb_infra_security::{Claims, TokenProvider};
+    use oxb_kernel_core::enums::MemberStatus;
     use std::sync::atomic::Ordering;
 
     fn ready(h: &Harness, status: &str) {
@@ -127,7 +127,7 @@ mod tests {
         h.repo.sessions.lock().unwrap().push(s);
     }
 
-    fn unauthenticated(e: rb_kernel_core::AppError) {
+    fn unauthenticated(e: oxb_kernel_core::AppError) {
         assert_eq!((e.status(), e.code()), (401, "UNAUTHENTICATED"));
     }
 

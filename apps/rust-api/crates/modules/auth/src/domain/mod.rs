@@ -5,10 +5,10 @@ use std::time::Duration;
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
-use rb_kernel_core::enums::MemberStatus;
-use rb_kernel_core::{AppError, codes};
-use rb_mod_auth_port::AuthUser;
-use rb_mod_users_port::AuthMember;
+use oxb_kernel_core::enums::MemberStatus;
+use oxb_kernel_core::{AppError, codes};
+use oxb_mod_auth_port::AuthUser;
+use oxb_mod_users_port::AuthMember;
 
 mod errors;
 pub mod jobs;
@@ -88,7 +88,7 @@ pub fn last_active_key(user_id: &str) -> String {
 pub fn restore_key(token: &str) -> String {
     format!(
         "account-restore:{}",
-        rb_infra_security::sha256_hex(token.as_bytes())
+        oxb_infra_security::sha256_hex(token.as_bytes())
     )
 }
 
@@ -96,13 +96,13 @@ pub fn restore_key(token: &str) -> String {
 pub fn restore_burn_key(token: &str) -> String {
     format!(
         "account-restore-burn:{}",
-        rb_infra_security::sha256_hex(token.as_bytes())
+        oxb_infra_security::sha256_hex(token.as_bytes())
     )
 }
 
 /// The hash a refresh token is stored as.
 pub fn hash_token(token: &str) -> String {
-    rb_infra_security::sha256_hex(token.as_bytes())
+    oxb_infra_security::sha256_hex(token.as_bytes())
 }
 
 /// 32 random bytes, base64 URL without padding.

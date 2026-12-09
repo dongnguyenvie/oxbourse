@@ -1,7 +1,7 @@
 //! The `files` row and its limits (ENG-342).
 
 use chrono::{DateTime, Duration, Utc};
-use rb_kernel_core::enums::{FileFeatureType, FileStatus};
+use oxb_kernel_core::enums::{FileFeatureType, FileStatus};
 
 /// Cap of a gallery or chat photo.
 pub const PHOTO_MAX_BYTES: i64 = 10 * 1024 * 1024;

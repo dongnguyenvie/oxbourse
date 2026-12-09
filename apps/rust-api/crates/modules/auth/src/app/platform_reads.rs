@@ -1,11 +1,11 @@
-//! The session platforms the users metrics split by (ADM-40..42); `rb_app` adapts it for the admin
+//! The session platforms the users metrics split by (ADM-40..42); `oxb_app` adapts it for the admin
 //! dashboard.
 
 use std::collections::HashMap;
 
 use chrono::{DateTime, Utc};
-use rb_kernel_core::AppError;
-use rb_kernel_db::Db;
+use oxb_kernel_core::AppError;
+use oxb_kernel_db::Db;
 
 use crate::infra::platforms;
 

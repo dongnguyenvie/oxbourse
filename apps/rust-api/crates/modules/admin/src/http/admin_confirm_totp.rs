@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use axum::extract::State;
 use axum::response::{IntoResponse, Response};
-use rb_kernel_http::{HttpError, Json, RequestContext};
+use oxb_kernel_http::{HttpError, Json, RequestContext};
 use serde::Deserialize;
 use utoipa::ToSchema;
 
@@ -26,7 +26,7 @@ pub struct CodeBody {
 
 impl CodeBody {
     /// The field checks of the body.
-    pub(super) fn check(&self) -> Result<(), rb_kernel_core::AppError> {
+    pub(super) fn check(&self) -> Result<(), oxb_kernel_core::AppError> {
         check_len("body.challengeId", &self.challenge_id, 1, None)?;
         check_len("body.code", &self.code, 6, Some(16))
     }

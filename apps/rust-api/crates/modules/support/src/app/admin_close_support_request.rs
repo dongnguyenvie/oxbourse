@@ -1,6 +1,6 @@
-use rb_infra_audit::AuditEvent;
-use rb_kernel_core::enums::SupportRequestStatus;
-use rb_kernel_core::{AppError, codes};
+use oxb_infra_audit::AuditEvent;
+use oxb_kernel_core::enums::SupportRequestStatus;
+use oxb_kernel_core::{AppError, codes};
 use serde_json::json;
 use uuid::Uuid;
 
@@ -34,7 +34,7 @@ impl UseCases {
         input: AdminCloseSupportRequestInput,
         meta: Meta,
     ) -> Result<Row, AppError> {
-        if !rb_kernel_core::ids::valid(&input.id) {
+        if !oxb_kernel_core::ids::valid(&input.id) {
             return Err(not_found());
         }
         let existing = self
@@ -131,9 +131,9 @@ impl UseCases {
 
 #[cfg(test)]
 mod tests {
-    use rb_kernel_core::codes;
-    use rb_kernel_core::enums::{SupportCategory, SupportRequestStatus};
-    use rb_mod_users_port::support::SupportMember;
+    use oxb_kernel_core::codes;
+    use oxb_kernel_core::enums::{SupportCategory, SupportRequestStatus};
+    use oxb_mod_users_port::support::SupportMember;
 
     use super::{AdminCloseSupportRequestInput, Meta};
     use crate::app::testing::Harness;
@@ -151,7 +151,7 @@ mod tests {
         // the audit opens a transaction: needs the test database
         let Some(h) = Harness::with_db() else { return };
         let c = &h.cases;
-        let admin = rb_kernel_core::ids::new_string();
+        let admin = oxb_kernel_core::ids::new_string();
 
         // unknown / malformed id is 404
         assert_eq!(
@@ -164,7 +164,7 @@ mod tests {
         assert_eq!(
             c.admin_close_support_request(
                 &admin,
-                input(&rb_kernel_core::ids::new_string(), "", false),
+                input(&oxb_kernel_core::ids::new_string(), "", false),
                 Meta::default()
             )
             .await
@@ -254,7 +254,7 @@ mod tests {
         assert_eq!(mails[0]["data"]["locale"], "vi");
 
         // a signed-in request without an email replies to the account address
-        let uid = rb_kernel_core::ids::new_string();
+        let uid = oxb_kernel_core::ids::new_string();
         h.members.0.lock().unwrap().insert(
             uid.clone(),
             SupportMember {

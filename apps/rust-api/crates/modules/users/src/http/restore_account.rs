@@ -5,10 +5,10 @@ use std::sync::Arc;
 
 use axum::extract::State;
 use axum::response::{IntoResponse, Response};
-use rb_kernel_core::{AppError, FieldError, ids};
-use rb_kernel_http::{HttpError, Json, RequestContext};
-use rb_mod_auth_port as port;
-use rb_mod_auth_port::schemas::{AuthPayloadBody, DeviceInputBody};
+use oxb_kernel_core::{AppError, FieldError, ids};
+use oxb_kernel_http::{HttpError, Json, RequestContext};
+use oxb_mod_auth_port as port;
+use oxb_mod_auth_port::schemas::{AuthPayloadBody, DeviceInputBody};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
