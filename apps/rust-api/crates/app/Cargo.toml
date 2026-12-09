@@ -17,7 +17,6 @@ oxb_kernel_platform = { path = "../kernel/platform" }
 oxb_infra_audit = { path = "../infra/audit" }
 oxb_infra_cache = { path = "../infra/cache", features = ["memory", "redis"] }
 oxb_infra_events = { path = "../infra/events", features = ["postgres"] }
-oxb_infra_imageproc = { path = "../infra/imageproc" }
 oxb_infra_mailer = { path = "../infra/mailer", features = ["smtp"] }
 oxb_infra_observability = { path = "../infra/observability" }
 oxb_infra_pubsub = { path = "../infra/pubsub", features = ["memory", "redis"] }
@@ -35,13 +34,7 @@ oxb_mod_admin = { path = "../modules/admin" }
 oxb_mod_realtime = { path = "../modules/realtime" }
 oxb_mod_files = { path = "../modules/files" }
 oxb_mod_support = { path = "../modules/support" }
-oxb_mod_photos = { path = "../modules/photos" }
 oxb_mod_notifications = { path = "../modules/notifications" }
-oxb_mod_safety = { path = "../modules/safety" }
-oxb_mod_chats = { path = "../modules/chats" }
-oxb_mod_subscriptions = { path = "../modules/subscriptions" }
-oxb_infra_storeverify = { path = "../infra/storeverify", default-features = false, features = ["appstore", "googleplay"] }
-oxb_mod_moderation = { path = "../modules/moderation" }
 async-trait.workspace = true
 serde_json.workspace = true
 chrono.workspace = true
@@ -66,5 +59,3 @@ tokio-tungstenite = "=0.29.0"
 futures-util.workspace = true
 jsonwebtoken.workspace = true
 base64.workspace = true
-# The in-memory store drivers of the subscriptions flows (RB-7.10).
-oxb_infra_storeverify = { path = "../infra/storeverify", features = ["fake"] }

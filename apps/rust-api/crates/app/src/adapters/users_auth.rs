@@ -15,7 +15,7 @@ use oxb_mod_users::{
     Accounts, AppleGrant, AuthPayload, ClientMeta, ConsentCheck, DeviceInput, UserSession,
 };
 
-use super::{AuthAppConfig, AuthModeration, AuthUsers};
+use super::{AuthAppConfig, AuthUsers, NoSanctions};
 
 /// The auth module as the users module consumes it. The consent check is built eagerly on its own
 /// (no members, no guards); the accounts provider needs a whole auth module, which needs a users
@@ -43,8 +43,8 @@ impl UsersAuth {
                 oxb_mod_auth::Consumers {
                     members: Arc::new(AuthUsers::new(&self.deps)),
                     legal: Arc::new(AuthAppConfig::new(&self.deps)),
-                    ban_list: Arc::new(AuthModeration::new(&self.deps)),
-                    appeals: Arc::new(AuthModeration::new(&self.deps)),
+                    ban_list: Arc::new(NoSanctions),
+                    appeals: Arc::new(NoSanctions),
                 },
             )
         })
