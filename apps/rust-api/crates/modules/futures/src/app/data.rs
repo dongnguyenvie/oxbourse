@@ -135,7 +135,11 @@ pub async fn positions_changed(
     for row in q::positions_changed(c.db.conn(), member, after).await? {
         let market = c.market(&row.symbol).await?;
         let state = position_of(&row)?;
-        out.push(c.position_view(&market, &state, row.updated_at).await?);
+        out.push(
+            c.position_view(&market, &state, row.updated_at)
+                .await?
+                .on_side(super::hedge::order_side(&row.position_side)?),
+        );
     }
     Ok(out)
 }

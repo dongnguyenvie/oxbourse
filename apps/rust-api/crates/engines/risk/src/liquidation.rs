@@ -248,23 +248,8 @@ impl Liquidator {
             if episode.is_some_and(|e| e.in_flight.is_some()) {
                 continue;
             }
-            let (liquidatable, ratio_bps, backed) = match cross.get(member) {
-                Some(v) => (
-                    v.liquidatable,
-                    v.ratio_bps,
-                    Isolated {
-                        margin: isolated
-                            .margin
-                            .checked_add(v.backing)
-                            .map_err(|_| RiskError::Overflow)?,
-                        ..*isolated
-                    },
-                ),
-                None => {
-                    let ratio = isolated.margin_ratio(tiers, units, tick.price)?;
-                    (ratio.is_liquidatable(), ratio.bps(), *isolated)
-                }
-            };
+            let (liquidatable, ratio_bps, backed) =
+                standing(isolated, cross.get(member), tiers, units, tick.price)?;
             if liquidatable {
                 let stage = self.next_stage(episode.map(|e| e.stage), isolated.position.size())?;
                 let lots = self.stage_lots(stage, isolated.position.size())?;
@@ -372,6 +357,30 @@ impl Liquidator {
             .map(Lots)
             .map_err(|_| RiskError::Overflow)
     }
+}
+
+/// Whether `isolated` is due at `price`, its ratio in bps for the order of the tick, and the
+/// position its bankruptcy price is taken from: its own, or for a cross position (RSK-51) the
+/// account's verdict and its margin plus the rest of the account behind it.
+fn standing(
+    isolated: &Isolated,
+    cross: Option<&CrossVerdict>,
+    tiers: &MarginTiers,
+    units: ContractUnits,
+    price: Ticks,
+) -> Result<(bool, Option<i128>, Isolated), RiskError> {
+    if let Some(v) = cross {
+        let backed = Isolated {
+            margin: isolated
+                .margin
+                .checked_add(v.backing)
+                .map_err(|_| RiskError::Overflow)?,
+            ..*isolated
+        };
+        return Ok((v.liquidatable, v.ratio_bps, backed));
+    }
+    let ratio = isolated.margin_ratio(tiers, units, price)?;
+    Ok((ratio.is_liquidatable(), ratio.bps(), *isolated))
 }
 
 /// An account a liquidation fill moves money between (RSK-25). The risk service maps them to

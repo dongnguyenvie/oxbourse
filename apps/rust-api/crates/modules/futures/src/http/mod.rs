@@ -13,6 +13,7 @@ mod cancel_futures_order;
 pub mod compat;
 mod get_futures_depth;
 mod get_futures_order;
+mod get_futures_position_mode;
 mod list_futures_funding_rates;
 mod list_futures_markets;
 mod list_futures_my_trades;
@@ -23,6 +24,7 @@ mod place_futures_order;
 mod schemas;
 mod set_futures_leverage;
 mod set_futures_margin_type;
+mod set_futures_position_mode;
 pub mod streams;
 
 use std::sync::Arc;
@@ -67,6 +69,12 @@ pub fn router(cases: Arc<UseCases>) -> ModuleRouter {
         ))
         .routes(routes!(get_futures_depth::get_futures_depth))
         .routes(routes!(set_futures_margin_type::set_futures_margin_type))
+        .routes(routes!(
+            get_futures_position_mode::get_futures_position_mode
+        ))
+        .routes(routes!(
+            set_futures_position_mode::set_futures_position_mode
+        ))
         // gen:operations
         .with_state(cases)
 }

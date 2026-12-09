@@ -9,16 +9,17 @@ use uuid::Uuid;
 
 use super::UseCases;
 use super::gateway::position_of;
-use crate::domain::PositionState;
+use crate::domain::{PositionSide, PositionState};
 use crate::infra;
 
 /// One member's cross account as stored now (RSK-51): the wallet's `available` in the settle
-/// asset and the open cross positions by symbol.
+/// asset and the open cross positions by symbol and side (one-way `Both`, or hedge `Long` /
+/// `Short`, RSK-53).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CrossHolder {
     pub member: Uuid,
     pub available: i128,
-    pub positions: BTreeMap<String, PositionState>,
+    pub positions: BTreeMap<(String, PositionSide), PositionState>,
 }
 
 impl UseCases {
@@ -31,17 +32,21 @@ impl UseCases {
     pub async fn cross_accounts(&self, symbol: &str) -> Result<Vec<CrossHolder>, AppError> {
         let market = self.market(symbol).await?;
         let rows = infra::margin_type::cross_positions_around(self.db.conn(), symbol).await?;
-        let mut accounts: BTreeMap<Uuid, BTreeMap<String, PositionState>> = BTreeMap::new();
+        let mut accounts: BTreeMap<Uuid, BTreeMap<(String, PositionSide), PositionState>> =
+            BTreeMap::new();
         for row in &rows {
             if row.symbol != symbol
                 && self.market(&row.symbol).await?.settle_asset_id != market.settle_asset_id
             {
                 continue;
             }
-            accounts
-                .entry(row.member_id)
-                .or_default()
-                .insert(row.symbol.clone(), position_of(row)?);
+            accounts.entry(row.member_id).or_default().insert(
+                (
+                    row.symbol.clone(),
+                    super::hedge::order_side(&row.position_side)?,
+                ),
+                position_of(row)?,
+            );
         }
         if accounts.is_empty() {
             return Ok(Vec::new());

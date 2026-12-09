@@ -3,6 +3,7 @@
 
 pub mod cross;
 pub mod engine;
+pub mod hedge;
 pub mod market;
 pub mod order;
 pub mod position;
@@ -13,6 +14,7 @@ pub use cross::{MarginType, WalletCover, cross_funding_effect, wallet_cover};
 pub use engine::{
     Answer, BPS_DENOM, EngineEvent, EngineOrder, Fill, MarketSpec, OrderKind, Outcome,
 };
+pub use hedge::{PositionSide, hedge_split, order_side_for_mode};
 pub use market::{Market, MarketBracket, MarketStatus, Tier, UnitError};
 pub use order::{
     Checked, OrderRequest, OrderStatus, OrderType, PlaceResult, Side, TimeInForce, WorkingType,

@@ -82,6 +82,12 @@ RSK-51; rules not yet specified are written into the spec in the same commit (EN
   also clears a cross position's liquidation price); the projector's `post` takes a
   `WalletCover`. Margin type lives in its own table, so `futures_positions` is unchanged; with
   hedge mode one type covers both sides of a symbol.
+- Merged OXB-10.3 (hedge mode) on this branch and reconciled: a cross account holds its
+  positions by (symbol, side), each side of a symbol a leg of its own; the risk service gives one
+  verdict per side (`CrossVerdicts { both, long, short }`) and the hedge liquidators take theirs
+  through `on_mark_with`; `setFuturesMarginType` locks the open rows of every side
+  (`lock_open_positions`); member fills, liquidation fills and funding on a hedge side post the
+  wallet's part as on a one-way position.
 - Account equity counts `available` and the cross positions only (order holds and isolated
   margins do not), so every amount it counts is one settlement can reach.
 - The other symbols' marks are the newest tick the risk service has run for each (in memory): a

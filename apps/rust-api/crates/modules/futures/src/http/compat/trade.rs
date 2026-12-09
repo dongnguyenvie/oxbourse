@@ -16,8 +16,13 @@ use super::error::Fail;
 use super::shape::{self, fixed, ms};
 use super::{Call, Compat, Reply};
 use crate::app::data::{self, OrderScope};
-use crate::app::{FuturesOrder, PlaceFuturesOrderInput, SetFuturesLeverageInput};
-use crate::domain::{Market, OrderRequest, OrderType, Side, TimeInForce, WorkingType};
+use crate::app::{
+    FuturesOrder, PlaceFuturesOrderInput, SetFuturesLeverageInput, SetFuturesPositionModeInput,
+};
+use crate::domain::{
+    Market, OrderRequest, OrderType, PositionSide, Side, TimeInForce, WorkingType,
+    order_side_for_mode,
+};
 
 /// The notional cap the answers carry for an unbounded bracket (RSK-6).
 const NOTIONAL_CAP: i64 = 9_007_199_254_740_991;
@@ -43,21 +48,37 @@ fn side_of(text: &str) -> Result<Side, Fail> {
     }
 }
 
-/// One-way mode only (FUT-2): `positionSide` is absent or `BOTH`.
-fn one_way(call: &Call) -> Result<(), Fail> {
-    match call
+/// The `positionSide` of an order in the member's mode (RSK-53): absent or `BOTH` in one-way
+/// mode, `LONG` or `SHORT` in hedge mode (`-4061` otherwise); `reduceOnly` is not sent in hedge
+/// mode (`-1106`).
+fn position_side(call: &Call, dual_side: bool) -> Result<Option<PositionSide>, Fail> {
+    let asked = match call
         .params
         .get("positionSide")
         .map(str::to_ascii_uppercase)
         .as_deref()
     {
-        None | Some("BOTH") => Ok(()),
-        Some(_) => Err(Fail::new(
+        None => None,
+        Some("BOTH") => Some(PositionSide::Both),
+        Some("LONG") => Some(PositionSide::Long),
+        Some("SHORT") => Some(PositionSide::Short),
+        Some(_) => return Err(Fail::illegal("positionSide")),
+    };
+    if order_side_for_mode(dual_side, asked).is_none() {
+        return Err(Fail::new(
             400,
             -4061,
             "Order's position side does not match user's setting.",
-        )),
+        ));
     }
+    if dual_side && call.params.get("reduceOnly").is_some() {
+        return Err(Fail::new(
+            400,
+            -1106,
+            "Parameter 'reduceOnly' sent when not required.",
+        ));
+    }
+    Ok(asked)
 }
 
 fn success() -> Value {
@@ -91,13 +112,19 @@ fn time_in_force(call: &Call) -> Result<TimeInForce, Fail> {
 /// `POST /fapi/v1/order` (XAP-37): `LIMIT` (`GTC`, `IOC`, `FOK`, `GTX` post-only), `MARKET`,
 /// `STOP` (stop-limit), `STOP_MARKET` (with `closePosition=true`: a stop-loss on the position,
 /// FUT-8) and `TAKE_PROFIT_MARKET`, with `stopPrice` and `workingType` (`MARK_PRICE`, default
-/// `CONTRACT_PRICE` = the last price); one-way, optionally `reduceOnly`. `TAKE_PROFIT` (a limit
-/// take-profit) is not taken: TP/SL fire as market orders (FUT-8).
+/// `CONTRACT_PRICE` = the last price); one-way, optionally `reduceOnly`, or in hedge mode with
+/// `positionSide` `LONG` / `SHORT` (RSK-53). `TAKE_PROFIT` (a limit take-profit) is not taken:
+/// TP/SL fire as market orders (FUT-8).
 pub async fn new_order(State(c): State<Arc<Compat>>, ctx: RequestContext, req: Request) -> Reply {
     let call = c
         .signed(&ctx, req, RateClass::Order, ApiKeyScope::Trade)
         .await?;
-    one_way(&call)?;
+    let dual_side = c
+        .cases
+        .get_futures_position_mode(call.member()?)
+        .await?
+        .dual_side_position;
+    let asked_side = position_side(&call, dual_side)?;
     let p = &call.params;
     let symbol = symbol_of(&call)?;
     let side = side_of(p.req("side")?)?;
@@ -131,27 +158,30 @@ pub async fn new_order(State(c): State<Arc<Compat>>, ctx: RequestContext, req: R
     }
     let out = c
         .cases
-        .place_futures_order(PlaceFuturesOrderInput {
-            member_id: call.member()?,
-            symbol,
-            request: OrderRequest {
-                side,
-                order_type,
-                time_in_force,
-                price,
-                quantity: if close_position { None } else { quantity },
-                reduce_only: flag(&call, "reduceOnly")?,
-                stop_price,
-                working_type,
-                close_position,
-                take_profit_price: None,
-                stop_loss_price: None,
+        .place_futures_order_on(
+            PlaceFuturesOrderInput {
+                member_id: call.member()?,
+                symbol,
+                request: OrderRequest {
+                    side,
+                    order_type,
+                    time_in_force,
+                    price,
+                    quantity: if close_position { None } else { quantity },
+                    reduce_only: flag(&call, "reduceOnly")?,
+                    stop_price,
+                    working_type,
+                    close_position,
+                    take_profit_price: None,
+                    stop_loss_price: None,
+                },
+                client_order_id: p.get("newClientOrderId").map(str::to_owned),
+                // each compat call is its own request; a repeated open `newClientOrderId` is
+                // refused by the open-order index
+                idempotency_key: format!("compat:{}", Uuid::now_v7()),
             },
-            client_order_id: p.get("newClientOrderId").map(str::to_owned),
-            // each compat call is its own request; a repeated open `newClientOrderId` is refused
-            // by the open-order index
-            idempotency_key: format!("compat:{}", Uuid::now_v7()),
-        })
+            asked_side,
+        )
         .await?;
     Ok(Json(shape::order(&out.order)))
 }
@@ -323,7 +353,7 @@ pub async fn position_risk(
                 "marginType": "isolated",
                 "isolatedMargin": fixed(&p.margin),
                 "isAutoAddMargin": "false",
-                "positionSide": "BOTH",
+                "positionSide": p.position_side.as_compat(),
                 "notional": signed(p.notional.as_deref().unwrap_or("0")),
                 "isolatedWallet": fixed(&p.margin),
                 "updateTime": ms(p.updated_at),
@@ -384,18 +414,21 @@ pub async fn margin_type(State(c): State<Arc<Compat>>, ctx: RequestContext, req:
     }
 }
 
-/// `GET /fapi/v1/positionSide/dual`: always one-way (FUT-2).
+/// `GET /fapi/v1/positionSide/dual`: the member's position mode (RSK-53).
 pub async fn position_mode(
     State(c): State<Arc<Compat>>,
     ctx: RequestContext,
     req: Request,
 ) -> Reply {
-    c.signed(&ctx, req, RateClass::Other, ApiKeyScope::Read)
+    let call = c
+        .signed(&ctx, req, RateClass::Other, ApiKeyScope::Read)
         .await?;
-    Ok(Json(json!({ "dualSidePosition": false })))
+    let mode = c.cases.get_futures_position_mode(call.member()?).await?;
+    Ok(Json(json!({ "dualSidePosition": mode.dual_side_position })))
 }
 
-/// `POST /fapi/v1/positionSide/dual`: `false` is accepted as a no-op, hedge mode is refused.
+/// `POST /fapi/v1/positionSide/dual`: sets the member's position mode (RSK-53); the mode the
+/// member is in is a no-op, a change with an open position or order is refused with `-4068`.
 pub async fn set_position_mode(
     State(c): State<Arc<Compat>>,
     ctx: RequestContext,
@@ -404,20 +437,34 @@ pub async fn set_position_mode(
     let call = c
         .signed(&ctx, req, RateClass::Order, ApiKeyScope::Trade)
         .await?;
-    match call
+    let dual_side_position = match call
         .params
         .req("dualSidePosition")?
         .to_ascii_lowercase()
         .as_str()
     {
-        "false" => Ok(Json(success())),
-        "true" => Err(Fail::new(
-            400,
-            -4059,
-            "Only one-way position mode is supported in v1.",
-        )),
-        _ => Err(Fail::illegal("dualSidePosition")),
-    }
+        "false" => false,
+        "true" => true,
+        _ => return Err(Fail::illegal("dualSidePosition")),
+    };
+    c.cases
+        .set_futures_position_mode(SetFuturesPositionModeInput {
+            member_id: call.member()?,
+            dual_side_position,
+        })
+        .await
+        .map_err(|e| {
+            if e.status() == 422 || e.code() == oxb_kernel_core::codes::VALIDATION_FAILED {
+                Fail::new(
+                    400,
+                    -4068,
+                    "Position side cannot be changed if there exists position or open order.",
+                )
+            } else {
+                e.into()
+            }
+        })?;
+    Ok(Json(success()))
 }
 
 /// `GET /fapi/v1/leverageBracket`: the tier table of each market (RSK-6, RSK-50), of one
