@@ -72,6 +72,10 @@ pub struct Deps {
     pub realtime_closer: Arc<dyn oxb_infra_realtime::Closer>,
     /// The hub itself: only the realtime module (the `/v1/realtime` upgrade) uses it.
     pub hub: Arc<oxb_infra_realtime::Hub>,
+    /// The wallet's transaction signer (WAL-30): `mock` (public Anvil test keys, refused in
+    /// production, WAL-31) or `remote` (an external signer or KMS), per `SIGNER`. It holds or
+    /// reaches the keys; the wallet only asks it for addresses and signatures.
+    pub signer: Arc<dyn oxb_infra_signer::Signer>,
     /// The member and staff validators of the `MemberAuth` / `AdminAuth` extractors, bound late:
     /// auth binds the member one, admin the staff one.
     pub guards: Arc<oxb_kernel_http::Guards>,

@@ -1,45 +1,8 @@
 //! Values of the signer API: addresses, key references, the transaction and its audit fields.
 
 use std::fmt;
-use std::str::FromStr;
 
-use crate::SignerError;
-
-/// A 20-byte EVM address. Displays as lowercase `0x` hex.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
-pub struct Address(pub [u8; 20]);
-
-impl Address {
-    /// The 20 raw bytes.
-    pub fn as_bytes(&self) -> &[u8; 20] {
-        &self.0
-    }
-}
-
-impl fmt::Display for Address {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&to_hex(&self.0))
-    }
-}
-
-impl fmt::Debug for Address {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        fmt::Display::fmt(self, f)
-    }
-}
-
-impl FromStr for Address {
-    type Err = SignerError;
-
-    /// Parses `0x` + 40 hex digits, any case (the EIP-55 checksum is not checked).
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let bytes = from_hex(s).map_err(|e| SignerError::Backend(format!("address: {e}")))?;
-        let arr: [u8; 20] = bytes
-            .try_into()
-            .map_err(|_| SignerError::Backend(format!("address: `{s}` is not 20 bytes")))?;
-        Ok(Self(arr))
-    }
-}
+pub use oxb_infra_chain::Address;
 
 /// Which wallet key signs. Mock derivation paths (BIP-44, coin 60): the hot wallet is
 /// `m/44'/60'/0'/0/0` (Anvil account 0), deposit address `i` is `m/44'/60'/1'/0/i`, so a deposit

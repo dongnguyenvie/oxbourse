@@ -27,6 +27,8 @@ oxb_infra_ratelimit = { path = "../infra/ratelimit", default-features = false }
 oxb_infra_realtime = { path = "../infra/realtime" }
 oxb_infra_security = { path = "../infra/security" }
 oxb_infra_storage = { path = "../infra/storage", features = ["s3"] }
+# The wallet signer and its drivers (WAL-30, WAL-31).
+oxb_infra_signer = { path = "../infra/signer", features = ["mock", "remote"] }
 oxb_mod_appconfig = { path = "../modules/appconfig" }
 oxb_mod_users = { path = "../modules/users" }
 oxb_mod_auth = { path = "../modules/auth" }

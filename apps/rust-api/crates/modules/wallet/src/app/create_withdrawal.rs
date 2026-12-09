@@ -148,6 +148,7 @@ impl UseCases {
             rejected_by: None,
             reject_reason: None,
             failure_reason: None,
+            tx_hash: None,
             closed_at: None,
             created_at: now,
             updated_at: now,

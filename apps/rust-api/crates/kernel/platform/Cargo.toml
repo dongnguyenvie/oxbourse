@@ -27,6 +27,8 @@ oxb_infra_ratelimit = { path = "../../infra/ratelimit", default-features = false
 oxb_infra_realtime = { path = "../../infra/realtime" }
 oxb_infra_security = { path = "../../infra/security" }
 oxb_infra_storage = { path = "../../infra/storage", default-features = false }
+# The wallet signer trait (WAL-30); drivers are chosen by `oxb_app`.
+oxb_infra_signer = { path = "../../infra/signer", default-features = false }
 utoipa.workspace = true
 
 [dev-dependencies]

@@ -1,5 +1,5 @@
-//! `oxb_mod_wallet` holds withdrawal funds and credits deposits through the ledger (LED-10,
-//! LED-11, WAL-11, ENG-583).
+//! `oxb_mod_wallet` holds withdrawal funds, captures them when a withdrawal confirms and credits
+//! deposits through the ledger (LED-10, LED-11, WAL-11, WAL-21, ENG-583).
 
 use std::sync::Arc;
 
@@ -9,10 +9,10 @@ use oxb_kernel_db::Tx;
 use oxb_kernel_platform::Deps;
 use oxb_mod_ledger::Ledger;
 use oxb_mod_wallet::ledger_port::{
-    AccountKey, Book, EntryKind, NewEntry, NewHold, NewPosting, Owner, Side, SubBalance, Uuid,
-    WalletType,
+    AccountKey, Book, EntryKind, HoldStatus, NewEntry, NewHold, NewPosting, Owner, Side,
+    SubBalance, Uuid, WalletType,
 };
-use oxb_mod_wallet::{DepositCredit, Funds};
+use oxb_mod_wallet::{DepositCredit, Funds, WithdrawalCapture};
 
 /// The ledger's [`Ledger`] as the wallet module's [`Funds`].
 pub struct WalletLedger {
@@ -89,5 +89,74 @@ impl Funds for WalletLedger {
             ],
         };
         Ok(self.ledger.post(tx, &entry).await?.id)
+    }
+
+    async fn capture_withdrawal(
+        &self,
+        tx: &mut Tx<'_>,
+        capture: &WithdrawalCapture,
+    ) -> Result<Uuid, AppError> {
+        let key = |owner: Owner| AccountKey {
+            owner,
+            asset_id: capture.asset_id,
+            book: Book::Real,
+            wallet_type: WalletType::Funding,
+            sub_balance: SubBalance::Available,
+        };
+        let hot = self
+            .ledger
+            .account(
+                tx,
+                &key(Owner::System(format!("hot_wallet:{}", capture.asset_code))),
+            )
+            .await?;
+        // amount + fee leave the member's locked balance; the hot wallet (debit-normal) is
+        // credited with all of it, then the fee moves on to `fees`: the hot wallet ends down by
+        // the amount that left on chain.
+        let hold = self
+            .ledger
+            .capture_hold(
+                tx,
+                capture.hold_id,
+                hot,
+                EntryKind::Withdrawal,
+                &format!("withdrawal:{}:capture", capture.withdrawal_id),
+            )
+            .await?
+            .ok_or_else(|| AppError::internal("withdrawal hold not found"))?;
+        let entry = hold
+            .close_entry_id
+            .filter(|_| hold.status == HoldStatus::Captured)
+            .ok_or_else(|| AppError::internal("withdrawal hold was released, not captured"))?;
+        if capture.fee.minor() > 0 {
+            let fees = self
+                .ledger
+                .account(tx, &key(Owner::System("fees".to_owned())))
+                .await?;
+            self.ledger
+                .post(
+                    tx,
+                    &NewEntry {
+                        idempotency_key: format!("withdrawal:{}:fee", capture.withdrawal_id),
+                        kind: EntryKind::Fee,
+                        reference: Some(format!("withdrawal:{}", capture.withdrawal_id)),
+                        reverses_entry_id: None,
+                        postings: vec![
+                            NewPosting {
+                                account_id: hot,
+                                side: Side::Debit,
+                                amount: capture.fee,
+                            },
+                            NewPosting {
+                                account_id: fees,
+                                side: Side::Credit,
+                                amount: capture.fee,
+                            },
+                        ],
+                    },
+                )
+                .await?;
+        }
+        Ok(entry)
     }
 }

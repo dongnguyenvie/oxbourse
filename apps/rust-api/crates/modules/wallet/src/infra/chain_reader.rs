@@ -29,7 +29,15 @@ impl EvmChain {
         }
     }
 
-    async fn client(&self) -> Result<&ChainClient, AppError> {
+    /// The verified chain id; `None` without `CHAIN_RPC_URL`.
+    pub(super) async fn verified_chain_id(&self) -> Result<Option<u64>, AppError> {
+        if self.config.is_none() {
+            return Ok(None);
+        }
+        Ok(Some(self.client().await?.chain_id()))
+    }
+
+    pub(super) async fn client(&self) -> Result<&ChainClient, AppError> {
         let config = self
             .config
             .as_ref()
@@ -40,17 +48,14 @@ impl EvmChain {
     }
 }
 
-fn chain_err(e: ChainError) -> AppError {
+pub(super) fn chain_err(e: ChainError) -> AppError {
     AppError::internal(e)
 }
 
 #[async_trait]
 impl ChainReader for EvmChain {
     async fn chain_id(&self) -> Result<Option<u64>, AppError> {
-        if self.config.is_none() {
-            return Ok(None);
-        }
-        Ok(Some(self.client().await?.chain_id()))
+        self.verified_chain_id().await
     }
 
     async fn head(&self) -> Result<u64, AppError> {

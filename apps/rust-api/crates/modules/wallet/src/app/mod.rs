@@ -15,6 +15,7 @@ mod publish_deposit_reorged;
 mod remove_withdraw_address;
 mod set_withdraw_whitelist;
 mod withdraw_addresses;
+mod withdrawal_send_job;
 
 pub use add_withdraw_address::AddWithdrawAddressInput;
 pub use admin_approve_withdrawal::Meta;
@@ -22,6 +23,7 @@ pub use admin_withdrawals::AdminWithdrawalsInput;
 pub use chain_watch_job::{ChainReader, ChainWatchStore, DepositCredit};
 pub use create_withdrawal::CreateWithdrawalInput;
 pub use deposit_address::{DepositAddress, DepositRepository};
+pub use withdrawal_send_job::{ChainWriter, SendOutcome, SendStore, TxReceipt, WithdrawalCapture};
 
 use std::sync::Arc;
 
@@ -30,6 +32,7 @@ use chrono::{DateTime, Utc};
 use oxb_infra_audit::AuditWriter;
 use oxb_infra_events::Publisher;
 use oxb_infra_queue::Queue;
+use oxb_infra_signer::Signer;
 use oxb_kernel_core::enums::{PermissionKey, WithdrawalStatus};
 use oxb_kernel_core::{AppError, Clock, codes};
 use oxb_kernel_db::{Conn, Db, DbError, Tx};
@@ -167,6 +170,15 @@ pub trait Funds: Send + Sync {
         tx: &mut Tx<'_>,
         credit: &DepositCredit,
     ) -> Result<Uuid, AppError>;
+    /// Captures the hold of a confirmed withdrawal (WAL-21, LED-11): the amount to
+    /// `hot_wallet:<asset>` (coins that left the hot wallet) in a `withdrawal` entry, then the fee
+    /// from there to the `fees` system account in a `fee` entry; returns the capturing entry id.
+    /// Idempotent on keys derived from the withdrawal id (LED-20).
+    async fn capture_withdrawal(
+        &self,
+        tx: &mut Tx<'_>,
+        capture: &WithdrawalCapture,
+    ) -> Result<Uuid, AppError>;
 }
 
 /// What the module asks of the auth module: the step-up mark of SEC-9.
@@ -231,6 +243,12 @@ pub struct Components {
     /// The node the watcher reads (WAL-1).
     pub chain: Arc<dyn ChainReader>,
     pub watch: WatchSettings,
+    /// The node the signing path sends to (WAL-22).
+    pub writer: Arc<dyn ChainWriter>,
+    /// The signing path's tables (`wallet_nonces`, the signed transaction, WAL-25).
+    pub send_store: Arc<dyn SendStore>,
+    /// The transaction signer of `Deps` (WAL-30).
+    pub signer: Arc<dyn Signer>,
     pub db: Db,
     pub clock: Arc<dyn Clock>,
     pub jobs: Arc<dyn Queue>,
@@ -248,6 +266,9 @@ pub struct UseCases {
     watch_store: Arc<dyn ChainWatchStore>,
     chain: Arc<dyn ChainReader>,
     watch: WatchSettings,
+    writer: Arc<dyn ChainWriter>,
+    send_store: Arc<dyn SendStore>,
+    signer: Arc<dyn Signer>,
     db: Db,
     clock: Arc<dyn Clock>,
     // The signing path (OXB-6.6) enqueues through it.
@@ -273,6 +294,9 @@ impl UseCases {
             watch_store: c.watch_store,
             chain: c.chain,
             watch: c.watch,
+            writer: c.writer,
+            send_store: c.send_store,
+            signer: c.signer,
             db: c.db,
             clock: c.clock,
             jobs: c.jobs,

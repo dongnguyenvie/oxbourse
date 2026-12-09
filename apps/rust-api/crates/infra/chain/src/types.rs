@@ -1,13 +1,17 @@
 //! Chain values the wallet reads.
 
+use std::fmt;
+use std::str::FromStr;
+
 use crate::{ChainError, hex};
 
-/// 20-byte EVM address.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+/// 20-byte EVM address, the one type the chain client and the signer (`oxb_infra_signer`) share.
+/// Displays (and debugs) as lowercase `0x` hex; the EIP-55 checksum is the wallet's concern.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub struct Address(pub [u8; 20]);
 
 impl Address {
-    /// Parses `0x` + 40 hex digits (any case).
+    /// Parses `0x` + 40 hex digits (any case; the EIP-55 checksum is not checked).
     pub fn parse(s: &str) -> Result<Self, ChainError> {
         hex::decode_fixed::<20>(s).map(Self)
     }
@@ -15,6 +19,31 @@ impl Address {
     /// Lowercase `0x` form.
     pub fn to_hex(&self) -> String {
         hex::encode(&self.0)
+    }
+
+    /// The 20 raw bytes.
+    pub fn as_bytes(&self) -> &[u8; 20] {
+        &self.0
+    }
+}
+
+impl fmt::Display for Address {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.to_hex())
+    }
+}
+
+impl fmt::Debug for Address {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(self, f)
+    }
+}
+
+impl FromStr for Address {
+    type Err = ChainError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Self::parse(s)
     }
 }
 
@@ -99,4 +128,28 @@ pub struct NativeTransfer {
     pub block_hash: Hash,
     /// Transaction hash; with the chain id, the deposit idempotency key of a native transfer.
     pub tx_hash: Hash,
+}
+
+/// A mined transaction's receipt: where it landed and whether it succeeded.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Receipt {
+    /// Transaction hash.
+    pub tx_hash: Hash,
+    /// Block height it was mined in.
+    pub block_number: u64,
+    /// Hash of that block.
+    pub block_hash: Hash,
+    /// Receipt `status` 1; a reverted transaction still used its nonce and gas.
+    pub success: bool,
+    /// Gas used.
+    pub gas_used: u64,
+}
+
+/// The fee market at the head (EIP-1559), wei per gas.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct FeeQuote {
+    /// The head block's base fee.
+    pub base_fee_per_gas: u128,
+    /// The node's suggested tip.
+    pub max_priority_fee_per_gas: u128,
 }

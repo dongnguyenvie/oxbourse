@@ -106,6 +106,9 @@ pub struct Withdrawal {
     review_required: bool,
     #[schema(required = true)]
     reject_reason: Option<String>,
+    /// The on-chain transaction hash, once signed (WAL-25)
+    #[schema(required = true)]
+    tx_hash: Option<String>,
     created_at: DateTime<Utc>,
     updated_at: DateTime<Utc>,
 }
@@ -123,6 +126,7 @@ impl From<domain::Withdrawal> for Withdrawal {
             status: w.status.into(),
             review_required: w.review_required,
             reject_reason: w.reject_reason,
+            tx_hash: w.tx_hash,
             created_at: w.created_at,
             updated_at: w.updated_at,
         }
@@ -164,6 +168,9 @@ pub struct AdminWithdrawal {
     reject_reason: Option<String>,
     #[schema(required = true)]
     failure_reason: Option<String>,
+    /// The on-chain transaction hash, once signed (WAL-25)
+    #[schema(required = true)]
+    tx_hash: Option<String>,
     created_at: DateTime<Utc>,
     updated_at: DateTime<Utc>,
 }
@@ -190,6 +197,7 @@ impl From<domain::Withdrawal> for AdminWithdrawal {
             rejected_by: w.rejected_by,
             reject_reason: w.reject_reason,
             failure_reason: w.failure_reason,
+            tx_hash: w.tx_hash,
             created_at: w.created_at,
             updated_at: w.updated_at,
         }

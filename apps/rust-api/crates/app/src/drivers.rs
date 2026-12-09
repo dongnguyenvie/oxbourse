@@ -13,7 +13,7 @@ use oxb_infra_events::{MemoryOutbox, Outbox, PostgresOutbox};
 use oxb_infra_queue::{PostgresOptions, Queue, QueueDriver, QueueService, RedisOptions};
 use oxb_infra_realtime::{Hub, HubConfig};
 use oxb_infra_security::{Claims, Token, TokenError, TokenProvider};
-use oxb_kernel_config::{Config, Driver, Secret};
+use oxb_kernel_config::{Config, Driver, Secret, SignerDriver};
 use oxb_kernel_core::{Clock, SystemClock};
 use oxb_kernel_db::{Db, DbOptions};
 use oxb_kernel_platform::Deps;
@@ -181,7 +181,9 @@ impl Runtime {
                 max_wait: cfg.limits.password_hash_max_wait,
             },
         ));
+        let signer = signer(&cfg)?;
         let deps = Deps {
+            signer,
             tokens: tokens(&cfg)?,
             config: Arc::new(cfg),
             db,
@@ -266,6 +268,25 @@ fn lazy_db(cfg: &Config) -> Result<Db, AppRunError> {
     o.statement_timeout = Some(cfg.db.statement_timeout).filter(|d| !d.is_zero());
     o.acquire_timeout = Duration::from_secs(5);
     Db::connect_lazy(&o).map_err(|e| AppRunError::component("db", e))
+}
+
+/// The wallet signer of `SIGNER` (WAL-30). Production refuses `mock` (WAL-31; the config check
+/// refuses it first); `remote` builds its HTTP client without dialling.
+fn signer(cfg: &Config) -> Result<Arc<dyn oxb_infra_signer::Signer>, AppRunError> {
+    let fail = |e: oxb_infra_signer::SignerError| AppRunError::component("signer", e);
+    let signer: Arc<dyn oxb_infra_signer::Signer> = match cfg.signer.driver {
+        SignerDriver::Mock => Arc::new(oxb_infra_signer::mock::MockSigner::new().map_err(fail)?),
+        SignerDriver::Remote => Arc::new(
+            oxb_infra_signer::remote::RemoteSigner::new(oxb_infra_signer::remote::RemoteOptions {
+                url: cfg.signer.remote_url.clone().unwrap_or_default(),
+                secret: secret(&cfg.signer.remote_secret).as_bytes().to_vec(),
+                timeout: cfg.signer.remote_timeout,
+            })
+            .map_err(fail)?,
+        ),
+    };
+    oxb_infra_signer::ensure_allowed(signer.driver(), cfg.is_production()).map_err(fail)?;
+    Ok(signer)
 }
 
 fn secret(s: &Option<Secret<String>>) -> &str {

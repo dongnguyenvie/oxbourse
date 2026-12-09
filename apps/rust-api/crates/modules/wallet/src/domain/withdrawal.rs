@@ -248,6 +248,9 @@ pub struct Withdrawal {
     pub rejected_by: Option<String>,
     pub reject_reason: Option<String>,
     pub failure_reason: Option<String>,
+    /// The hash of the signed transaction, stored before it is broadcast (WAL-25); `None` until
+    /// the withdrawal is signed.
+    pub tx_hash: Option<String>,
     pub closed_at: Option<DateTime<Utc>>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,

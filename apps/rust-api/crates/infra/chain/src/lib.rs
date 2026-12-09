@@ -1,6 +1,7 @@
-//! `oxb_infra_chain`: read-only EVM JSON-RPC client for the wallet (WAL-1, WAL-11). It reads blocks,
-//! ERC-20 `Transfer` logs and balances, and refuses any chain id but Sepolia (WAL-1). It signs and
-//! sends nothing: transactions go through the signer interface (WAL-30).
+//! `oxb_infra_chain`: EVM JSON-RPC client for the wallet (WAL-1, WAL-11, WAL-22). It reads blocks,
+//! ERC-20 `Transfer` logs, balances, receipts, nonces and fees, sends transactions already signed
+//! elsewhere, and refuses any chain id but Sepolia (WAL-1). It holds no key and signs nothing:
+//! transactions are signed through the signer interface (WAL-30).
 
 #![deny(missing_docs)]
 
@@ -11,7 +12,7 @@ mod types;
 
 pub use client::{ChainClient, ChainConfig, SEPOLIA_CHAIN_ID, check_chain_id};
 pub use transport::{HttpTransport, RpcTransport};
-pub use types::{Address, Block, Hash, LogFilter, NativeTransfer, TransferLog};
+pub use types::{Address, Block, FeeQuote, Hash, LogFilter, NativeTransfer, Receipt, TransferLog};
 
 /// Errors of the chain client.
 #[derive(Debug, thiserror::Error)]
@@ -41,4 +42,27 @@ pub enum ChainError {
     /// Mainnet was asked for without both the opt-in flag and the `mainnet` build feature (WAL-1).
     #[error("mainnet needs WALLET_ALLOW_MAINNET=true and the `mainnet` build feature (WAL-1)")]
     MainnetNotAllowed,
+}
+
+impl ChainError {
+    /// Whether the node refused a raw transaction because it already holds it (in its pool or
+    /// mined): sending the same signed bytes again is not a failure (WAL-25).
+    pub fn is_known_transaction(&self) -> bool {
+        self.rpc_message_has(&["already known", "known transaction", "already imported"])
+    }
+
+    /// Whether the node refused a raw transaction because its nonce is already used.
+    pub fn is_nonce_too_low(&self) -> bool {
+        self.rpc_message_has(&["nonce too low", "nonce is too low"])
+    }
+
+    fn rpc_message_has(&self, needles: &[&str]) -> bool {
+        match self {
+            Self::Rpc { message, .. } => {
+                let m = message.to_ascii_lowercase();
+                needles.iter().any(|n| m.contains(n))
+            }
+            _ => false,
+        }
+    }
 }
