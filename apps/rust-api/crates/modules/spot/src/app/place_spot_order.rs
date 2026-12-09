@@ -1,3 +1,4 @@
+use chrono::{DateTime, Utc};
 use oxb_kernel_core::{AppError, FieldError, codes};
 use oxb_kernel_db::{ConstraintKind, DbError};
 use oxb_mod_ledger_port::{Amount, Book, EntryKind, NewHold, WalletType};
@@ -89,8 +90,9 @@ impl UseCases {
             Amount::from_minor(i128::try_from(checked.hold_amount).map_err(|_| {
                 AppError::bad_request(codes::INVALID_LOT, "the order is too large")
             })?);
+        let deadline = self.place_deadline()?;
         let id = match self
-            .insert_with_hold(&input, &market, shard, hold_asset_id, hold_amount)
+            .insert_with_hold(&input, &market, shard, hold_asset_id, hold_amount, deadline)
             .await
         {
             Ok(id) => id,
@@ -104,6 +106,7 @@ impl UseCases {
             member: input.member_id,
             side: input.request.side,
             kind: checked.kind,
+            deadline_ms: u64::try_from(deadline.timestamp_millis()).map_err(AppError::internal)?,
         };
         let pending = |stored: SpotOrder| PlaceSpotOrder {
             order: stored,
@@ -200,6 +203,7 @@ impl UseCases {
         shard: u32,
         hold_asset_id: Uuid,
         hold_amount: Amount,
+        place_deadline: DateTime<Utc>,
     ) -> Result<i64, Insert> {
         let mut tx = self.db.begin().await.map_err(AppError::from)?;
         let id = infra::next_order_id(&mut tx)
@@ -232,6 +236,7 @@ impl UseCases {
                 hold_amount: hold_amount.minor().to_string(),
                 shard: i32::try_from(shard).map_err(AppError::internal)?,
                 now: self.clock.now(),
+                place_deadline,
             },
         )
         .await
@@ -275,6 +280,15 @@ impl UseCases {
             "body.clientOrderId",
             "already used by an open order",
         )]))
+    }
+
+    /// The deadline of a place command written now (SPT-14): now plus `SPOT_PLACE_TTL_S`, to the
+    /// millisecond the command carries, so the order row and the command hold the same instant.
+    fn place_deadline(&self) -> Result<DateTime<Utc>, AppError> {
+        let ttl = chrono::Duration::from_std(self.engine.place_ttl).map_err(AppError::internal)?;
+        let at = (self.clock.now() + ttl).timestamp_millis();
+        DateTime::from_timestamp_millis(at)
+            .ok_or_else(|| AppError::internal("place deadline out of range"))
     }
 
     /// Rejects an order whose command reached no book and releases its hold (SPT-14).

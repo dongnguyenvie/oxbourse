@@ -175,6 +175,8 @@ pub struct NewOrderRow<'a> {
     pub hold_amount: String,
     pub shard: i32,
     pub now: DateTime<Utc>,
+    /// The deadline its place command carries (SPT-14).
+    pub place_deadline: DateTime<Utc>,
 }
 
 /// The next engine order id.
@@ -190,9 +192,9 @@ pub async fn insert_order(tx: &mut Tx<'_>, o: &NewOrderRow<'_>) -> Result<(), Db
     sqlx::query(
         "INSERT INTO spot_orders (id, member_id, symbol, side, type, time_in_force, price, \
          quantity, quote_quantity, client_order_id, idempotency_key, hold_asset_id, hold_amount, \
-         shard, created_at, updated_at) \
+         shard, created_at, updated_at, place_deadline) \
          VALUES ($1, $2, $3, $4, $5, $6, $7::numeric, $8::numeric, $9::numeric, $10, $11, $12, \
-         $13::numeric, $14, $15, $15)",
+         $13::numeric, $14, $15, $15, $16)",
     )
     .bind(o.id)
     .bind(o.member_id)
@@ -209,6 +211,7 @@ pub async fn insert_order(tx: &mut Tx<'_>, o: &NewOrderRow<'_>) -> Result<(), Db
     .bind(&o.hold_amount)
     .bind(o.shard)
     .bind(o.now)
+    .bind(o.place_deadline)
     .execute(tx.executor())
     .await
     .map(|_| ())
@@ -326,8 +329,8 @@ pub async fn pending_by_command(
     .map_err(DbError::from_sqlx)
 }
 
-/// The `pending` orders of `shard` created before `before`, oldest first, at most `limit`: id and
-/// the stored place command sequence (SPT-14, the sweep).
+/// The `pending` orders of `shard` whose place deadline is before `before`, oldest first, at most
+/// `limit`: id and the stored place command sequence (SPT-14, the sweep).
 pub async fn stale_pending(
     conn: Conn<'_>,
     shard: i32,
@@ -337,7 +340,7 @@ pub async fn stale_pending(
     let mut guard = conn.acquire().await?;
     sqlx::query_as(
         "SELECT id, command_seq FROM spot_orders \
-         WHERE shard = $1 AND status = 'pending' AND created_at < $2 ORDER BY id LIMIT $3",
+         WHERE shard = $1 AND status = 'pending' AND place_deadline < $2 ORDER BY id LIMIT $3",
     )
     .bind(shard)
     .bind(before)

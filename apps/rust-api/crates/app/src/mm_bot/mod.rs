@@ -100,6 +100,7 @@ pub async fn run(
             matching: Arc::new(SpotMatching::new(deps)),
             shards: cfg.engine.shards.clone(),
             max_inflight: cfg.engine.max_inflight,
+            place_ttl: cfg.engine.spot_place_ttl,
             depth: Arc::new(SpotDepth::new(deps)),
         },
         deps.guards.clone(),

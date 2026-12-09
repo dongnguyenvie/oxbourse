@@ -1,5 +1,6 @@
 //! The `memory` driver: the in-process log of `single` mode (EXC-21). Records live in memory
-//! for the life of the process; message ids are kept forever (no window).
+//! for the life of the process; message ids are kept forever (no window). A record's time is the
+//! log's [`Stamp`] at append (the system clock unless a test gives another).
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -21,17 +22,43 @@ struct Shared {
     last: watch::Sender<u64>,
 }
 
+/// The time a record is stored at, ms since the Unix epoch.
+pub type Stamp = Arc<dyn Fn() -> u64 + Send + Sync>;
+
+/// Now on the system clock, ms since the Unix epoch.
+fn system_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
+        .unwrap_or(0)
+}
+
 /// In-process event log: one vector of records per subject.
-#[derive(Default)]
 pub struct MemoryEventLog {
     subjects: Mutex<HashMap<String, Arc<Shared>>>,
+    stamp: Stamp,
+}
+
+impl Default for MemoryEventLog {
+    fn default() -> Self {
+        Self::with_stamp(Arc::new(system_ms))
+    }
 }
 
 impl MemoryEventLog {
-    /// An empty log.
+    /// An empty log on the system clock.
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// An empty log whose records are stored at the times `stamp` gives (tests).
+    #[must_use]
+    pub fn with_stamp(stamp: Stamp) -> Self {
+        Self {
+            subjects: Mutex::new(HashMap::new()),
+            stamp,
+        }
     }
 
     fn shared(&self, subject: &Subject) -> Arc<Shared> {
@@ -79,6 +106,7 @@ impl EventLog for MemoryEventLog {
                 seq,
                 msg_id: msg_id.to_owned(),
                 payload: payload.to_vec(),
+                at_ms: (self.stamp)(),
             });
             log.ids.insert(msg_id.to_owned(), seq);
             seq
