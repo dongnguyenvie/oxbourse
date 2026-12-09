@@ -18,10 +18,16 @@ pub mod infra;
 
 use std::sync::Arc;
 
-use oxb_kernel_platform::{BackgroundTask, Deps, Module, ModuleRouter};
+use oxb_infra_queue::HandlerOptions;
+use oxb_kernel_platform::{
+    BackgroundTask, Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError,
+};
 
 use crate::app::{
     Assets, Audit, Depth, Engine, Funds, Matching, MmControl, Notify, Signer, UseCases, Wallet,
+};
+use crate::domain::jobs::{
+    SWEEP_PENDING_ORDERS, SWEEP_PENDING_ORDERS_CRON, SWEEP_PENDING_ORDERS_SCHEDULE,
 };
 use crate::http::compat::Compat;
 
@@ -103,6 +109,28 @@ impl Module for SpotModule {
     /// The compat API: `/api/v3` and `/ws/<listenKey>` (XAP-30, XAP-31).
     fn extra_router(&self) -> Option<axum::Router> {
         Some(http::compat::router(self.compat.clone()))
+    }
+
+    fn jobs(&self, jobs: &mut JobRegistry, _outbox: &dyn EventRouter) -> Result<(), QueueError> {
+        {
+            let cases = self.cases.clone();
+            jobs.register_typed(
+                SWEEP_PENDING_ORDERS,
+                HandlerOptions::default(),
+                move |_payload: serde_json::Value, _job| {
+                    let cases = cases.clone();
+                    async move { cases.run_sweep_pending_orders().await }
+                },
+            )?;
+            jobs.schedule(
+                SWEEP_PENDING_ORDERS_SCHEDULE,
+                SWEEP_PENDING_ORDERS_CRON,
+                SWEEP_PENDING_ORDERS,
+                &serde_json::json!({}),
+            )?;
+        }
+        // gen:jobs
+        Ok(())
     }
 
     /// One projector (SPT-13) and one public market-data feed (MKD-13) per spot shard.

@@ -4,10 +4,11 @@ use oxb_mod_ledger_port::{Amount, Book, EntryKind, NewHold, WalletType};
 use rust_decimal::Decimal;
 use uuid::Uuid;
 
+use super::projector::reject_and_release;
 use super::{SpotOrder, UseCases};
 use crate::domain::{
     ANSWER_TIMEOUT, EngineOrder, HoldAsset, Market, OrderRequest, OrderStatus, OrderType, Outcome,
-    PlaceResult, hold_reference, place_result,
+    PlaceResult, bookless_reason, hold_reference, place_result,
 };
 use crate::infra::{self, NewOrderRow, OrderRow};
 
@@ -55,13 +56,14 @@ impl UseCases {
     /// Places a member order (SPT-3, SPT-11, SPT-14, XAP-2, XAP-5): the filters, then in one
     /// transaction the `pending` order row and its worst-case hold, then the place command on the
     /// symbol's shard, then the wait for its event record. The engine's answer is the result
-    /// (status `rejected` for an engine reject, with its reason); none within the timeout → the
-    /// `pending` order with `answered = false`. A repeated key returns the order as it is now.
+    /// (status `rejected` for an engine reject, with its reason); none within the timeout, or an
+    /// append whose outcome is unknown → the `pending` order with `answered = false`, its hold kept
+    /// (the projector or the sweep ends it). A repeated key returns the order as it is now.
     ///
     /// # Errors
     /// `UNKNOWN_SYMBOL`, `MARKET_HALTED`, `VALIDATION_FAILED`, `INVALID_TICK`, `INVALID_LOT`,
     /// `MIN_NOTIONAL`, `PRICE_BAND`, `INSUFFICIENT_FUNDS`, `IDEMPOTENCY_CONFLICT`, `ENGINE_BUSY`,
-    /// `ENGINE_UNAVAILABLE`, a database error.
+    /// `ENGINE_UNAVAILABLE` (before the order is written), a database error.
     pub async fn place_spot_order(
         &self,
         input: PlaceSpotOrderInput,
@@ -103,6 +105,10 @@ impl UseCases {
             side: input.request.side,
             kind: checked.kind,
         };
+        let pending = |stored: SpotOrder| PlaceSpotOrder {
+            order: stored,
+            answered: false,
+        };
         let seq = match self
             .engine
             .matching
@@ -111,40 +117,45 @@ impl UseCases {
         {
             Ok(seq) => seq,
             Err(e) => {
-                // never on the log: nobody else will release the hold
-                self.reject_unsent(id, "engine_unavailable").await?;
-                return Err(e);
+                // SPT-14: the outcome of a failed append is unknown (a lost ack may follow a stored
+                // command), so the hold stays and the order stays `pending`: the projector ends it
+                // if the command is on the log, the sweep of stale pending orders if it is not.
+                tracing::warn!(order = id, err = %e, "spot: place append outcome unknown");
+                return Ok(pending(self.stored(input.member_id, id).await?));
             }
         };
-        infra::set_command_seq(
+        // The projector stores it too (`OrderAccepted`); the sweep ends a `pending` order whose
+        // bookless record came before this write (SPT-14).
+        if let Err(e) = infra::set_command_seq(
             self.db.conn(),
             id,
             i64::try_from(seq).map_err(AppError::internal)?,
         )
-        .await?;
+        .await
+        {
+            tracing::warn!(order = id, err = %e, "spot: command sequence not stored");
+        }
 
-        let stored: SpotOrder = infra::order(self.db.conn(), input.member_id, id)
-            .await?
-            .ok_or_else(|| AppError::internal("placed order vanished"))?
-            .into();
-        let Some(batch) = self
+        let stored = self.stored(input.member_id, id).await?;
+        let batch = match self
             .engine
             .matching
             .answer(shard, seq, ANSWER_TIMEOUT)
-            .await?
-        else {
-            return Ok(PlaceSpotOrder {
-                order: stored,
-                answered: false,
-            });
+            .await
+        {
+            Ok(Some(batch)) => batch,
+            Ok(None) => return Ok(pending(stored)),
+            Err(e) => {
+                tracing::warn!(order = id, err = %e, "spot: answer not read");
+                return Ok(pending(stored));
+            }
         };
-        let result = match &batch.outcome {
-            Outcome::Events(events) => place_result(order_id, events),
-            other => {
-                let reason = match other {
-                    Outcome::UnknownSymbol => "unknown_symbol",
-                    _ => "malformed",
-                };
+        let result = match bookless_reason(&batch.outcome) {
+            None => match &batch.outcome {
+                Outcome::Events(events) => place_result(order_id, events),
+                _ => return Ok(pending(stored)),
+            },
+            Some(reason) => {
                 self.reject_unsent(id, reason).await?;
                 PlaceResult {
                     status: OrderStatus::Rejected,
@@ -266,18 +277,20 @@ impl UseCases {
         )]))
     }
 
-    /// Rejects an order whose command never reached a book and releases its hold.
+    /// Rejects an order whose command reached no book and releases its hold (SPT-14).
     async fn reject_unsent(&self, id: i64, reason: &str) -> Result<(), AppError> {
         let mut tx = self.db.begin().await?;
-        if let Some(Some(hold_id)) =
-            infra::reject_pending(&mut tx, id, reason, self.clock.now()).await?
-        {
-            self.funds
-                .release(&mut tx, hold_id, &format!("spot:order:{id}:release"))
-                .await?;
-        }
+        reject_and_release(&*self.funds, &mut tx, id, reason, self.clock.now()).await?;
         tx.commit().await?;
         Ok(())
+    }
+
+    /// The stored order `id` of `member`.
+    async fn stored(&self, member: Uuid, id: i64) -> Result<SpotOrder, AppError> {
+        Ok(infra::order(self.db.conn(), member, id)
+            .await?
+            .ok_or_else(|| AppError::internal("placed order vanished"))?
+            .into())
     }
 }
 
