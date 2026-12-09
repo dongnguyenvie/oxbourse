@@ -53,6 +53,7 @@ Spec: `apps/specs/specs/oxbourse/` — MKD-1, MKD-2, MKD-21 and the rules each p
 | [OXB-4.7](./phase-07-realtime-fan-out-public-streams-per) | Realtime fan-out: public streams, per-client bounded queues, conflation, slow-client close | rust | opus | no | OXB-2.10 |
 | [OXB-4.8](./phase-08-web-chart-component-on-lightweight-charts) | Web: chart component on lightweight-charts with realtime candles | web | sonnet | no | OXB-4.6, OXB-4.7 |
 | [OXB-4.9](./phase-09-test-index-replay-determinism-and-fan) | Test: index replay determinism and fan-out load test | test | sonnet | no | OXB-4.2, OXB-4.3, OXB-4.4, OXB-4.5, OXB-4.6, OXB-4.7, OXB-4.8 |
+| [OXB-4.10](./phase-10-anonymous-public-stream-sockets-on-v1) | Anonymous public-stream sockets on /v1/realtime (XAP-20) with per-IP connection caps | rust | sonnet | no | OXB-4.7 |
 <!-- phases:end -->
 
 ## Success criteria
