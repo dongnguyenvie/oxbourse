@@ -19,3 +19,9 @@ axum.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 utoipa.workspace = true
+oxb_kernel_money = { path = "../../kernel/money" }
+async-trait.workspace = true
+chrono.workspace = true
+sqlx.workspace = true
+tracing.workspace = true
+uuid.workspace = true

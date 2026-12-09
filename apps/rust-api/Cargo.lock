@@ -3582,16 +3582,22 @@ dependencies = [
 name = "oxb_mod_binary"
 version = "0.0.0"
 dependencies = [
+ "async-trait",
  "axum",
+ "chrono",
  "oxb_infra_events",
  "oxb_infra_queue",
  "oxb_kernel_core",
  "oxb_kernel_db",
  "oxb_kernel_http",
+ "oxb_kernel_money",
  "oxb_kernel_platform",
  "serde",
  "serde_json",
+ "sqlx",
+ "tracing",
  "utoipa",
+ "uuid",
 ]
 
 [[package]]
