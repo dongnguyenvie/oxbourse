@@ -1,6 +1,8 @@
 //! The sqlx repository (runtime queries, `FromRow`, no `query!` macros, ENG-582). Amounts cross the
 //! wire as text (`numeric` ↔ `i128`), enums as their labels.
 
+mod deposits;
+
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use oxb_kernel_core::enums::WithdrawalStatus;

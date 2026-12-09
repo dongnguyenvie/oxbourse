@@ -27,3 +27,7 @@ chrono.workspace = true
 sha3.workspace = true
 sqlx.workspace = true
 uuid.workspace = true
+# HD deposit addresses from an xpub (WAL-10): BIP-32 CKDpub on secp256k1, HMAC-SHA512 and SHA-256.
+aws-lc-rs.workspace = true
+k256.workspace = true
+tracing.workspace = true

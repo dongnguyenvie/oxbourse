@@ -7,6 +7,7 @@ mod admin_approve_withdrawal;
 mod admin_reject_withdrawal;
 mod admin_withdrawals;
 mod create_withdrawal;
+mod deposit_address;
 mod fail_withdrawal;
 mod my_withdrawals;
 mod remove_withdraw_address;
@@ -17,6 +18,7 @@ pub use add_withdraw_address::AddWithdrawAddressInput;
 pub use admin_approve_withdrawal::Meta;
 pub use admin_withdrawals::AdminWithdrawalsInput;
 pub use create_withdrawal::CreateWithdrawalInput;
+pub use deposit_address::{DepositAddress, DepositRepository};
 
 use std::sync::Arc;
 
@@ -33,7 +35,7 @@ use oxb_kernel_money::Amount;
 use oxb_mod_ledger_port::NewHold;
 use uuid::Uuid;
 
-use crate::domain::{AssetNetwork, WhitelistAddress, WithdrawSettings, Withdrawal};
+use crate::domain::{AssetNetwork, DepositKeys, WhitelistAddress, WithdrawSettings, Withdrawal};
 
 /// The tables of the module (`wallet_*`) and the asset registry it reads (WAL-2). `conn` is the
 /// pool or the open transaction.
@@ -195,6 +197,10 @@ pub struct Providers {
 /// What [`UseCases::new`] binds the use cases to.
 pub struct Components {
     pub repo: Arc<dyn Repository>,
+    /// The deposit address tables (WAL-10).
+    pub deposits: Arc<dyn DepositRepository>,
+    /// The deposit chain node of `WALLET_DEPOSIT_XPUB`; `None` when unset or invalid (WAL-10).
+    pub deposit_keys: Option<Arc<DepositKeys>>,
     pub db: Db,
     pub clock: Arc<dyn Clock>,
     pub jobs: Arc<dyn Queue>,
@@ -207,6 +213,8 @@ pub struct Components {
 /// The use cases of the module on their shared components.
 pub struct UseCases {
     repo: Arc<dyn Repository>,
+    deposits: Arc<dyn DepositRepository>,
+    deposit_keys: Option<Arc<DepositKeys>>,
     db: Db,
     clock: Arc<dyn Clock>,
     // The signing path (OXB-6.6) and the chain watcher (OXB-6.4) enqueue and publish through these.
@@ -228,6 +236,8 @@ impl UseCases {
     pub fn new(c: Components) -> Self {
         Self {
             repo: c.repo,
+            deposits: c.deposits,
+            deposit_keys: c.deposit_keys,
             db: c.db,
             clock: c.clock,
             jobs: c.jobs,

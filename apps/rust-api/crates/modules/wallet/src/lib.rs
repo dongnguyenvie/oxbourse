@@ -1,5 +1,6 @@
 //! `oxb_mod_wallet`: the on-chain wallet (wallet.md): withdrawal requests, their checks, holds and
-//! approval states (WAL-20, WAL-21, WAL-26, WAL-28, WAL-29, XAD-30), on the asset registry (WAL-2).
+//! approval states (WAL-20, WAL-21, WAL-26, WAL-28, WAL-29, XAD-30), and HD deposit addresses
+//! from an xpub (WAL-10), on the asset registry (WAL-2).
 //!
 //! Layout every module follows (RB-1 Design):
 //! - [`domain`]: entities and rules, no IO.
@@ -21,6 +22,7 @@ use oxb_kernel_platform::{Deps, Module, ModuleRouter};
 
 use crate::app::{Components, UseCases};
 pub use crate::app::{DepositRisk, Funds, Members, Providers, Staff, StepUp};
+use crate::domain::DepositKeys;
 /// The ledger DTOs of [`Funds`], for the `oxb_app` adapter.
 pub use oxb_mod_ledger_port as ledger_port;
 
@@ -38,6 +40,8 @@ impl WalletModule {
         Self {
             cases: Arc::new(UseCases::new(Components {
                 repo: Arc::new(infra::PgStore),
+                deposits: Arc::new(infra::PgStore),
+                deposit_keys: deposit_keys(deps.config.signer.deposit_xpub.as_deref()),
                 db: deps.db.clone(),
                 clock: deps.clock.clone(),
                 jobs: deps.jobs.clone(),
@@ -46,6 +50,18 @@ impl WalletModule {
                 guards: deps.guards.clone(),
                 providers,
             })),
+        }
+    }
+}
+
+/// The deposit chain node of `WALLET_DEPOSIT_XPUB` (WAL-10); unset or invalid leaves deposit
+/// addresses unavailable (`DEPOSIT_UNAVAILABLE`), an invalid one logged at boot.
+fn deposit_keys(xpub: Option<&str>) -> Option<Arc<DepositKeys>> {
+    match DepositKeys::parse(xpub?) {
+        Ok(keys) => Some(Arc::new(keys)),
+        Err(e) => {
+            tracing::error!(error = %e, "WALLET_DEPOSIT_XPUB is invalid: deposit addresses are off");
+            None
         }
     }
 }

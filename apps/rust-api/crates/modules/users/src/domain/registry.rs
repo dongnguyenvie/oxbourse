@@ -144,4 +144,10 @@ pub const REGISTRY: &[DataFate] = &[
         table: "wallet_withdraw_settings",
         fate: Fate::Keep("The whitelist setting behind the member's withdrawal records (WAL-29)."),
     },
+    DataFate {
+        table: "wallet_deposit_addresses",
+        fate: Fate::Keep(
+            "The member's deposit address: deposits to it are credited to the member and its index is never reused (WAL-10, WAL-11).",
+        ),
+    },
 ];

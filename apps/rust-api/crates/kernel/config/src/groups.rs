@@ -180,6 +180,9 @@ pub struct Signer {
     pub remote_secret: Sec,
     /// `SIGNER_REMOTE_TIMEOUT_MS`: per-request timeout.
     pub remote_timeout: Duration,
+    /// `WALLET_DEPOSIT_XPUB`: the extended public key of the deposit chain node `m/44'/60'/1'/0`
+    /// (WAL-10); public, it derives addresses and cannot sign. Unset: no deposit addresses.
+    pub deposit_xpub: Option<String>,
 }
 
 /// Push.
@@ -426,6 +429,7 @@ impl Signer {
             remote_url: r.opt("SIGNER_REMOTE_URL"),
             remote_secret: r.secret("SIGNER_REMOTE_SECRET"),
             remote_timeout: r.millis("SIGNER_REMOTE_TIMEOUT_MS", 10_000),
+            deposit_xpub: r.opt("WALLET_DEPOSIT_XPUB"),
         }
     }
 }
