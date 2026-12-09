@@ -23,14 +23,13 @@ use oxb_kernel_db::{Conn, Db, DbError, DbOptions};
 use oxb_kernel_http::Guards;
 use oxb_kernel_testkit::{CaptureMailer, MemoryStore};
 use oxb_mod_auth_port::{
-    AuthPayload, BanListQuery, ClientMeta, DeviceInput, OtpChallenge, UserIdentity, UserSession,
-    VerifiedIdentity,
+    AuthPayload, BanListQuery, ClientMeta, DeviceInput, OtpChallenge, UserConsent, UserIdentity,
+    UserSession, VerifiedIdentity,
 };
 use oxb_mod_users_port::AuthMember;
 use oxb_mod_users_port::notifications::{MailAudienceMember, MailAudienceQuery, MailMember};
 use serde_json::Value;
 
-use super::exports::{ExportConsent, ExportIdentity};
 use super::*;
 use crate::domain::User;
 
@@ -85,7 +84,6 @@ pub struct FakeRepo {
     pub users: Mutex<Vec<User>>,
     pub overdue: Mutex<Vec<(String, DateTime<Utc>)>>,
     pub overdue_asked: Mutex<Vec<(DateTime<Utc>, i64)>>,
-    pub directory_queries: Mutex<Vec<DirectoryQuery>>,
     /// The ids `email_taken` answers true for.
     pub taken_emails: Mutex<HashSet<String>>,
 }
@@ -193,24 +191,6 @@ impl Repository for FakeRepo {
         _: DateTime<Utc>,
     ) -> Result<bool, DbError> {
         unimplemented!("complete_onboarding")
-    }
-    async fn list_directory(&self, _: Conn<'_>, q: &DirectoryQuery) -> Result<Vec<User>, DbError> {
-        self.directory_queries.lock().unwrap().push(q.clone());
-        let mut v: Vec<User> = self
-            .users
-            .lock()
-            .unwrap()
-            .iter()
-            .filter(|u| u.status == "ACTIVE" && u.id != q.viewer_id)
-            .filter(|u| match &q.after {
-                Some((at, id)) => (u.created_at, &u.id) < (*at, id),
-                None => true,
-            })
-            .cloned()
-            .collect();
-        v.sort_by(|a, b| (b.created_at, &b.id).cmp(&(a.created_at, &a.id)));
-        v.truncate(usize::try_from(q.limit).unwrap());
-        Ok(v)
     }
     async fn search_users(&self, _: Conn<'_>, _: &AdminUserQuery) -> Result<Vec<User>, DbError> {
         unimplemented!("search_users")
@@ -385,12 +365,6 @@ impl DataExportRepository for FakeExports {
         self.expired.lock().unwrap().push(id.to_owned());
         Ok(())
     }
-    async fn identities_of(&self, _: Conn<'_>, _: &str) -> Result<Vec<ExportIdentity>, DbError> {
-        unimplemented!("identities_of")
-    }
-    async fn consents_of(&self, _: Conn<'_>, _: &str) -> Result<Vec<ExportConsent>, DbError> {
-        unimplemented!("consents_of")
-    }
 }
 
 /// One enqueued job.
@@ -449,6 +423,7 @@ pub struct FakeAccounts {
     /// Addresses held by another member's identity.
     pub taken_emails: Mutex<HashSet<String>>,
     pub identities: Mutex<Vec<UserIdentity>>,
+    pub consents: Mutex<Vec<UserConsent>>,
     pub verified: Mutex<Option<VerifiedIdentity>>,
     pub otp_requests: Mutex<Vec<(String, Locale)>>,
     pub resend_at: Mutex<Option<DateTime<Utc>>>,
@@ -548,6 +523,9 @@ impl Accounts for FakeAccounts {
     }
     async fn user_ids_by_subject(&self, _: Conn<'_>, _: &str) -> Result<Vec<String>, AppError> {
         Ok(Vec::new())
+    }
+    async fn consents(&self, _: Conn<'_>, _: &str) -> Result<Vec<UserConsent>, AppError> {
+        Ok(self.consents.lock().unwrap().clone())
     }
     async fn active_sessions(&self, _: Conn<'_>, _: &str) -> Result<Vec<UserSession>, AppError> {
         unimplemented!("active_sessions")

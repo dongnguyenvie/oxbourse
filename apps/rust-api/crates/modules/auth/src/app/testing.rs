@@ -211,6 +211,18 @@ impl Repository for FakeRepo {
             .iter()
             .any(|c| c.user_id == user_id && c.document == document && c.version == version))
     }
+    async fn list_consents(&self, _: Conn<'_>, user_id: &str) -> Result<Vec<Consent>, DbError> {
+        let mut v: Vec<Consent> = self
+            .consents
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|c| c.user_id == user_id)
+            .cloned()
+            .collect();
+        v.sort_by_key(|c| c.accepted_at);
+        Ok(v)
+    }
     async fn create_consents(&self, _: Conn<'_>, rows: &[Consent]) -> Result<(), DbError> {
         self.consents.lock().unwrap().extend_from_slice(rows);
         Ok(())
