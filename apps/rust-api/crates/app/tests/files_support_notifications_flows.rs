@@ -325,7 +325,7 @@ async fn upload_confirm_rejects_size_and_type_mismatch() {
 #[tokio::test]
 async fn cleanup_retires_old_orphans_and_their_objects() {
     let r = rig!();
-    let (uid, tok, _) = r.member().await;
+    let (uid, _tok, _) = r.member().await;
     let (old, old_key) = presign(&r, &uid, 4, "image/jpeg").await;
     let (fresh, fresh_key) = presign(&r, &uid, 4, "image/jpeg").await;
     r.store.upload(&old_key, vec![0; 4], "image/jpeg");

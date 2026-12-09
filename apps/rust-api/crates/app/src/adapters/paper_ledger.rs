@@ -17,6 +17,7 @@ use oxb_mod_paper::{FAUCET_ACCOUNT, PaperEntry, PaperLedger};
 /// The ledger as the paper module's [`PaperLedger`].
 pub struct PaperLedgerAdapter {
     ledger: Arc<Ledger>,
+    assets: super::LedgerAssets,
 }
 
 impl PaperLedgerAdapter {
@@ -24,15 +25,16 @@ impl PaperLedgerAdapter {
     pub fn new(deps: &Deps) -> Self {
         Self {
             ledger: LedgerModule::new(deps, Arc::new(super::LedgerAdmin::new(deps))).ledger(),
+            assets: super::LedgerAssets::new(deps),
         }
     }
 }
 
 #[async_trait]
 impl PaperLedger for PaperLedgerAdapter {
-    async fn asset(&self, conn: Conn<'_>) -> Result<AssetRef, AppError> {
-        self.ledger
-            .asset_by_code(conn, oxb_mod_paper::ASSET_CODE)
+    async fn asset(&self, _conn: Conn<'_>) -> Result<AssetRef, AppError> {
+        self.assets
+            .enabled(oxb_mod_paper::ASSET_CODE)
             .await?
             .ok_or_else(|| AppError::internal("the paper asset is not in the registry"))
     }
