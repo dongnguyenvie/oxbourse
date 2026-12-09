@@ -6,7 +6,7 @@ pub mod reconcile;
 
 use chrono::{DateTime, Utc};
 use oxb_kernel_db::{Conn, DbError, Tx};
-use oxb_mod_ledger_port::{AccountKey, Amount, Balance, Hold, Owner, Uuid};
+use oxb_mod_ledger_port::{AccountKey, Amount, Balance, Book, Hold, Owner, Uuid};
 
 use crate::domain::{AccountInfo, sql};
 
@@ -82,6 +82,7 @@ pub async fn find_or_open_account(
 struct AccountRow {
     id: Uuid,
     asset_id: Uuid,
+    book: String,
     is_member: bool,
     normal_side: String,
 }
@@ -89,7 +90,7 @@ struct AccountRow {
 /// The accounts of `ids` that exist.
 pub async fn accounts(tx: &mut Tx<'_>, ids: &[Uuid]) -> Result<Vec<AccountInfo>, DbError> {
     let rows: Vec<AccountRow> = sqlx::query_as(
-        "SELECT id, asset_id, owner_user_id IS NOT NULL AS is_member, normal_side::text AS normal_side \
+        "SELECT id, asset_id, book::text AS book, owner_user_id IS NOT NULL AS is_member, normal_side::text AS normal_side \
          FROM ledger_accounts WHERE id = ANY($1::uuid[])",
     )
     .bind(ids)
@@ -101,6 +102,7 @@ pub async fn accounts(tx: &mut Tx<'_>, ids: &[Uuid]) -> Result<Vec<AccountInfo>,
         .map(|r| AccountInfo {
             id: r.id,
             asset_id: r.asset_id,
+            book: sql::parse_book(&r.book),
             is_member: r.is_member,
             normal_side: sql::parse_side(&r.normal_side),
         })
@@ -310,6 +312,100 @@ pub async fn close_hold(
     .bind(id)
     .bind(status)
     .bind(entry_id)
+    .bind(now)
+    .execute(tx.executor())
+    .await
+    .map_err(DbError::from_sqlx)?;
+    Ok(())
+}
+
+/// The first use of an idempotency key (LED-20).
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct KeyUse {
+    pub fingerprint: String,
+    pub entry_id: Uuid,
+    pub entry_created_at: DateTime<Utc>,
+}
+
+/// The first use of `key` in `book`, if any.
+pub async fn find_key(tx: &mut Tx<'_>, book: Book, key: &str) -> Result<Option<KeyUse>, DbError> {
+    sqlx::query_as(
+        "SELECT fingerprint, entry_id, entry_created_at FROM ledger_idempotency_keys \
+         WHERE book = $1::ledger_book AND idempotency_key = $2",
+    )
+    .bind(sql::book(book))
+    .bind(key)
+    .fetch_optional(tx.executor())
+    .await
+    .map_err(DbError::from_sqlx)
+}
+
+/// Claims `key` in `book` for a new entry. When another transaction claimed it first, waits for
+/// it (the primary key) and returns that first use; `None` when this claim won.
+pub async fn claim_key(
+    tx: &mut Tx<'_>,
+    book: Book,
+    key: &str,
+    first: &KeyUse,
+) -> Result<Option<KeyUse>, DbError> {
+    let won: Option<(Uuid,)> = sqlx::query_as(
+        "INSERT INTO ledger_idempotency_keys (book, idempotency_key, fingerprint, entry_id, entry_created_at) \
+         VALUES ($1::ledger_book, $2, $3, $4, $5) ON CONFLICT (book, idempotency_key) DO NOTHING RETURNING entry_id",
+    )
+    .bind(sql::book(book))
+    .bind(key)
+    .bind(&first.fingerprint)
+    .bind(first.entry_id)
+    .bind(first.entry_created_at)
+    .fetch_optional(tx.executor())
+    .await
+    .map_err(DbError::from_sqlx)?;
+    if won.is_some() {
+        return Ok(None);
+    }
+    find_key(tx, book, key).await
+}
+
+/// The hold placed by `entry_id` (a replayed placement, LED-20).
+pub async fn hold_by_place_entry(tx: &mut Tx<'_>, entry_id: Uuid) -> Result<Option<Hold>, DbError> {
+    let row: Option<HoldRow> = sqlx::query_as(
+        "SELECT id, available_account_id, locked_account_id, amount::text AS amount, \
+         status::text AS status, place_entry_id, close_entry_id FROM ledger_holds WHERE place_entry_id = $1",
+    )
+    .bind(entry_id)
+    .fetch_optional(tx.executor())
+    .await
+    .map_err(DbError::from_sqlx)?;
+    row.map(Hold::try_from).transpose()
+}
+
+/// The last event sequence the ledger-writer applied from `subject` (0 = none).
+pub async fn writer_cursor(tx: &mut Tx<'_>, subject: &str) -> Result<u64, DbError> {
+    let row: Option<(i64,)> =
+        sqlx::query_as("SELECT last_seq FROM ledger_writer_cursors WHERE subject = $1")
+            .bind(subject)
+            .fetch_optional(tx.executor())
+            .await
+            .map_err(DbError::from_sqlx)?;
+    Ok(row.map_or(0, |(s,)| u64::try_from(s).unwrap_or(0)))
+}
+
+/// Moves the writer's cursor of `subject` to `last_seq`, in the batch's transaction.
+pub async fn set_writer_cursor(
+    tx: &mut Tx<'_>,
+    subject: &str,
+    last_seq: u64,
+    now: DateTime<Utc>,
+) -> Result<(), DbError> {
+    let seq = i64::try_from(last_seq)
+        .map_err(|_| DbError::Other(sqlx::Error::Decode("sequence overflow".into())))?;
+    sqlx::query(
+        "INSERT INTO ledger_writer_cursors (subject, last_seq, updated_at) VALUES ($1, $2, $3) \
+         ON CONFLICT (subject) DO UPDATE SET last_seq = GREATEST(ledger_writer_cursors.last_seq, EXCLUDED.last_seq), \
+         updated_at = EXCLUDED.updated_at",
+    )
+    .bind(subject)
+    .bind(seq)
     .bind(now)
     .execute(tx.executor())
     .await

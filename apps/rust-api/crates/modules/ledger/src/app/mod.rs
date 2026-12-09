@@ -5,8 +5,10 @@
 mod ledger;
 mod publish_reconciliation_drifted;
 mod reconcile_job;
+pub mod writer;
 
 pub use ledger::Ledger;
+pub use writer::{EngineEntry, EnginePosting, EventDecoder, LedgerWriter};
 
 use std::sync::Arc;
 

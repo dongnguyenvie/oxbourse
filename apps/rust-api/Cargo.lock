@@ -3712,6 +3712,7 @@ version = "0.0.0"
 dependencies = [
  "axum",
  "chrono",
+ "oxb_infra_eventlog",
  "oxb_infra_events",
  "oxb_infra_queue",
  "oxb_kernel_core",
@@ -3723,7 +3724,9 @@ dependencies = [
  "prometheus",
  "serde",
  "serde_json",
+ "sha2 0.11.1",
  "sqlx",
+ "tokio",
  "tracing",
  "utoipa",
  "uuid",
