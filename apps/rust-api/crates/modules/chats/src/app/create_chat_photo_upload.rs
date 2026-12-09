@@ -1,6 +1,6 @@
 use chrono::{DateTime, Utc};
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::FileFeatureType;
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::FileFeatureType;
 
 use super::{UploadRequest, UseCases};
 use crate::domain::errors::photo_unsupported;
@@ -57,7 +57,7 @@ impl UseCases {
 mod tests {
     use crate::app::CreateChatPhotoUploadInput;
     use crate::app::testing::Harness;
-    use rb_kernel_core::enums::FileFeatureType;
+    use oxb_kernel_core::enums::FileFeatureType;
 
     fn input(content_type: &str, size_bytes: i64) -> CreateChatPhotoUploadInput {
         CreateChatPhotoUploadInput {

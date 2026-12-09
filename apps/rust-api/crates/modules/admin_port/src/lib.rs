@@ -1,4 +1,4 @@
-//! `rb_mod_admin_port`: the staff RBAC table and the permission check every admin handler runs
+//! `oxb_mod_admin_port`: the staff RBAC table and the permission check every admin handler runs
 //! (admin.md RBAC, ACC-80..).
 //!
 //! The table is the only source of staff authority: a role grants a fixed list of
@@ -7,8 +7,8 @@
 //! refusal it writes the [`Denied::after_state`] row (action [`ACTION_PERMISSION_DENIED`], entity
 //! [`ENTITY_ADMIN_ACCOUNT`]) through its audit writer and answers the error.
 
-use rb_kernel_core::enums::{PermissionKey, RoleName};
-use rb_kernel_core::{AppError, codes};
+use oxb_kernel_core::enums::{PermissionKey, RoleName};
+use oxb_kernel_core::{AppError, codes};
 
 /// Audit action of a refused staff call.
 pub const ACTION_PERMISSION_DENIED: &str = "permission_denied";
@@ -117,7 +117,7 @@ pub fn require_permissions(
     })
 }
 
-/// A staff action for `rb_mod_admin`'s `AuditProvider` to record in the audit log: support close,
+/// A staff action for `oxb_mod_admin`'s `AuditProvider` to record in the audit log: support close,
 /// campaigns, moderation. The actor is the signed-in staff account.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct StaffAction {
@@ -141,7 +141,7 @@ pub struct StaffAction {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rb_kernel_core::enums::{PermissionKey as P, RoleName};
+    use oxb_kernel_core::enums::{PermissionKey as P, RoleName};
 
     // packages/core ROLE_PERMISSIONS, in order
     const CORE_MODERATOR: [P; 12] = [

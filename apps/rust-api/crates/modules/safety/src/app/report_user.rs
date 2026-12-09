@@ -1,13 +1,13 @@
 //! `reportUser` (SAF-9..17): the report, its evidence and the block in one transaction.
 
 use chrono::{DateTime, Duration, Utc};
-use rb_infra_ratelimit::Rule;
-use rb_kernel_core::enums::{
+use oxb_infra_ratelimit::Rule;
+use oxb_kernel_core::enums::{
     MemberStatus, ModerationPriority, ReportContext, ReportReason, ReportStatus, UserFlagType,
 };
-use rb_kernel_core::{AppError, ids};
-use rb_mod_safety_port::Reported;
-use rb_mod_safety_port::rate_limits::REPORTS_PER_DAY;
+use oxb_kernel_core::{AppError, ids};
+use oxb_mod_safety_port::Reported;
+use oxb_mod_safety_port::rate_limits::REPORTS_PER_DAY;
 use serde_json::json;
 
 use super::UseCases;
@@ -134,7 +134,7 @@ impl UseCases {
     #[allow(clippy::too_many_arguments)]
     async fn file_or_merge(
         &self,
-        tx: &mut rb_kernel_db::Tx<'_>,
+        tx: &mut oxb_kernel_db::Tx<'_>,
         reporter_id: &str,
         input: &ReportUserInput,
         details: &str,
@@ -257,7 +257,7 @@ fn priority_of(reasons: &[String], current: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use rb_kernel_core::enums::{ReportContext, ReportReason};
+    use oxb_kernel_core::enums::{ReportContext, ReportReason};
 
     use crate::app::ReportUserInput;
     use crate::app::testing::{Harness, new_id};
@@ -276,7 +276,7 @@ mod tests {
     async fn report_user_rules() {
         let Some(h) = Harness::with_db() else { return };
         let (me, target) = (h.member(), h.member());
-        let code = |e: rb_kernel_core::AppError| (e.status(), e.code());
+        let code = |e: oxb_kernel_core::AppError| (e.status(), e.code());
 
         // OTHER needs a note (blank does not count), before anything else is looked at
         for note in ["", "   "] {

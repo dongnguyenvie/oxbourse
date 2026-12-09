@@ -1,7 +1,7 @@
 //! `moderation.sweep-claims`: deletes the expired claims (they are already free; this keeps the
 //! table small).
 
-use rb_infra_queue::{JobError, JobResult};
+use oxb_infra_queue::{JobError, JobResult};
 
 use super::UseCases;
 

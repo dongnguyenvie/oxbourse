@@ -1,9 +1,9 @@
 //! The objects the operations answer and accept.
 
 use chrono::{DateTime, Utc};
-use rb_kernel_core::enums::{DevicePlatform, Locale, SupportCategory, SupportRequestStatus};
-use rb_kernel_core::{AppError, FieldError};
-use rb_mod_files_port::{FileRef, UploadRef};
+use oxb_kernel_core::enums::{DevicePlatform, Locale, SupportCategory, SupportRequestStatus};
+use oxb_kernel_core::{AppError, FieldError};
+use oxb_mod_files_port::{FileRef, UploadRef};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 

@@ -1,6 +1,6 @@
 use chrono::{DateTime, Utc};
-use rb_kernel_core::AppError;
-use rb_kernel_core::paging::{self, Page, PageInput};
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::paging::{self, Page, PageInput};
 use serde::{Deserialize, Serialize};
 
 use super::{ConversationView, UseCases};
@@ -52,7 +52,7 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     use crate::app::testing::Harness;
-    use rb_kernel_core::paging::PageInput;
+    use oxb_kernel_core::paging::PageInput;
 
     fn input(first: i64, after: Option<String>) -> PageInput {
         PageInput { first, after }

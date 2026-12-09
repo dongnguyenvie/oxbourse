@@ -8,11 +8,11 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use chrono::{DateTime, NaiveDate, NaiveTime, Utc};
-use rb_infra_queue::Queue;
-use rb_kernel_core::enums::{AdminMetric, DevicePlatform, MetricAggregation};
-use rb_kernel_core::{AppError, Clock};
-use rb_kernel_db::{Conn, Db, DbError, Tx};
-use rb_kernel_http::{GuardState, Guards};
+use oxb_infra_queue::Queue;
+use oxb_kernel_core::enums::{AdminMetric, DevicePlatform, MetricAggregation};
+use oxb_kernel_core::{AppError, Clock};
+use oxb_kernel_db::{Conn, Db, DbError, Tx};
+use oxb_kernel_http::{GuardState, Guards};
 
 /// The zone of the business days (UTC+7, no daylight saving).
 pub const METRICS_TIME_ZONE: &str = "Asia/Ho_Chi_Minh";
@@ -41,7 +41,7 @@ pub struct MetricValue {
 }
 
 /// Computes the counts of the metrics a module owns. A module not ported yet answers with a no-op
-/// source in `rb_app::adapters`.
+/// source in `oxb_app::adapters`.
 #[async_trait]
 pub trait MetricSource: Send + Sync {
     /// What `compute` returns; the nightly job replaces those rows of the day.

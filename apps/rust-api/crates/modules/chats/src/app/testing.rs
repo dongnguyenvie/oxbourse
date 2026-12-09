@@ -1,6 +1,6 @@
 //! The `UseCases` harness of the unit tests (RB-7.16): an in-memory repository and fake consumers,
 //! a fixed clock, a recording announcer and event publisher. A use case that opens a transaction
-//! needs a real connection (`TEST_DATABASE_URL`, a Postgres migrated by `rb_bin_cli migrate`): the
+//! needs a real connection (`TEST_DATABASE_URL`, a Postgres migrated by `oxb_bin_cli migrate`): the
 //! fake repository ignores it, so [`Harness::with_db`] skips when it is unset; [`Harness::pg`]
 //! swaps in `PgChats` and the Postgres outbox for the integration tests.
 #![allow(dead_code, clippy::unwrap_used, clippy::expect_used)]
@@ -10,15 +10,15 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use chrono::{DateTime, TimeZone, Utc};
-use rb_infra_cache::Cache;
-use rb_infra_cache::memory::MemoryCache;
-use rb_infra_events::{EventsError, PostgresOutbox, Publisher};
-use rb_infra_observability::NoopAnalytics;
-use rb_infra_queue::{BoxFuture, QueueService};
-use rb_infra_ratelimit::FixedWindow;
-use rb_kernel_core::{AppError, Clock, ids};
-use rb_kernel_db::{Conn, Db, DbError, DbOptions, Tx};
-use rb_kernel_http::{Guards, MemberPrincipal, MemberValidator};
+use oxb_infra_cache::Cache;
+use oxb_infra_cache::memory::MemoryCache;
+use oxb_infra_events::{EventsError, PostgresOutbox, Publisher};
+use oxb_infra_observability::NoopAnalytics;
+use oxb_infra_queue::{BoxFuture, QueueService};
+use oxb_infra_ratelimit::FixedWindow;
+use oxb_kernel_core::{AppError, Clock, ids};
+use oxb_kernel_db::{Conn, Db, DbError, DbOptions, Tx};
+use oxb_kernel_http::{Guards, MemberPrincipal, MemberValidator};
 
 use super::*;
 use crate::domain::{Conversation, ConversationRow, Member, Message, ordered_pair};
@@ -659,7 +659,7 @@ impl MemberValidator for TokenIsUser {
     fn validate_member_token<'a>(
         &'a self,
         token: &'a str,
-    ) -> rb_kernel_http::ValidateFuture<'a, MemberPrincipal> {
+    ) -> oxb_kernel_http::ValidateFuture<'a, MemberPrincipal> {
         Box::pin(std::future::ready(Ok(MemberPrincipal {
             user_id: token.to_owned(),
             session_id: "s".into(),

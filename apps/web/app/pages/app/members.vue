@@ -2,7 +2,7 @@
 import { definePageMeta } from '#imports';
 import View from '~/views/app/members/view.vue';
 
-/** The member directory (BP-1.3 members, chats). */
+/** The member directory (members). */
 definePageMeta({ layout: 'app' });
 </script>
 

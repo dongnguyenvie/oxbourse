@@ -5,7 +5,7 @@ use std::sync::Arc;
 use crate::app::UseCases;
 use crate::app::testing::Harness;
 
-/// The router under `/v1` (as `rb_app` nests it) called as member `user` (the bearer token is
+/// The router under `/v1` (as `oxb_app` nests it) called as member `user` (the bearer token is
 /// the id); the status and the JSON body.
 pub async fn call(
     cases: Arc<UseCases>,
@@ -15,7 +15,7 @@ pub async fn call(
     body: Option<serde_json::Value>,
 ) -> (u16, serde_json::Value) {
     use tower::ServiceExt;
-    let (router, _) = rb_kernel_http::OpenApiRouter::new()
+    let (router, _) = oxb_kernel_http::OpenApiRouter::new()
         .nest("/v1", super::router(cases))
         .split_for_parts();
     let mut req = axum::http::Request::builder().method(method).uri(path);

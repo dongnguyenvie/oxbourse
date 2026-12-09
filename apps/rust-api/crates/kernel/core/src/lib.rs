@@ -1,4 +1,4 @@
-//! `rb_kernel_core`: the vocabulary every crate shares (ENG-580, ENG-585, ENG-596, ENG-598).
+//! `oxb_kernel_core`: the vocabulary every crate shares (ENG-580, ENG-585, ENG-596, ENG-598).
 //!
 //! - [`error`] / [`problem`]: [`AppError`] and the `application/problem+json` body ([`Problem`]),
 //!   with no HTTP framework dependency (`kernel/http` maps it to a response).

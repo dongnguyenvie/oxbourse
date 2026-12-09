@@ -2,9 +2,9 @@
 //! every open report on the target in the same transaction. Refused while another moderator holds
 //! the report (MOD-12).
 
-use rb_kernel_core::enums::{ModerationActionType, ReportDecision};
-use rb_kernel_core::{AppError, codes};
-use rb_kernel_db::Tx;
+use oxb_kernel_core::enums::{ModerationActionType, ReportDecision};
+use oxb_kernel_core::{AppError, codes};
+use oxb_kernel_db::Tx;
 use serde_json::json;
 
 use super::act::ReportClose;
@@ -225,7 +225,7 @@ impl UseCases {
 
 #[cfg(test)]
 mod tests {
-    use rb_kernel_core::enums::{ModerationActionType as T, ReportDecision};
+    use oxb_kernel_core::enums::{ModerationActionType as T, ReportDecision};
 
     use super::{ResolveReportInput, SanctionInput};
     use crate::app::Meta;

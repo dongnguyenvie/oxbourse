@@ -1,6 +1,6 @@
 //! The listeners of the module.
 
-use rb_infra_queue::{JobError, JobResult};
+use oxb_infra_queue::{JobError, JobResult};
 
 use super::UseCases;
 

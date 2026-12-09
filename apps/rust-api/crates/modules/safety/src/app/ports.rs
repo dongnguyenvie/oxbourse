@@ -1,14 +1,14 @@
 //! The traits the safety use cases need: the repository (implemented in `infra`) and the providers
-//! of other modules (adapted in `rb_app`, ENG-583). No sqlx, no axum.
+//! of other modules (adapted in `oxb_app`, ENG-583). No sqlx, no axum.
 
 use std::collections::HashMap;
 use std::sync::Arc;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use rb_kernel_core::AppError;
-use rb_kernel_db::{Conn, DbError};
-use rb_mod_safety_port::{
+use oxb_kernel_core::AppError;
+use oxb_kernel_db::{Conn, DbError};
+use oxb_mod_safety_port::{
     ModerationCounts, ModerationFlag, ModerationReport, ModerationSnapshot, ModerationTargetStat,
 };
 use serde_json::Value;
@@ -339,7 +339,7 @@ pub trait Objects: Send + Sync {
     async fn copy(&self, src_key: &str, dst_key: &str) -> Result<(), AppError>;
 }
 
-/// The providers the safety module consumes, bound at boot by `rb_app::modules::safety`.
+/// The providers the safety module consumes, bound at boot by `oxb_app::modules::safety`.
 #[derive(Clone)]
 pub struct Consumers {
     pub members: Arc<dyn Members>,

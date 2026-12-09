@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use axum::extract::State;
-use rb_kernel_http::{HttpResult, Json, MemberAuth};
+use oxb_kernel_http::{HttpResult, Json, MemberAuth};
 
 use super::schemas::PhotosOutput;
 use crate::app::UseCases;

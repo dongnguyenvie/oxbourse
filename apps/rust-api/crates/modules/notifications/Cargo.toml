@@ -1,5 +1,5 @@
 [package]
-name = "rb_mod_notifications"
+name = "oxb_mod_notifications"
 version = "0.0.0"
 edition = "2024"
 publish = false
@@ -8,23 +8,23 @@ publish = false
 workspace = true
 
 [dependencies]
-rb_kernel_config = { path = "../../kernel/config" }
-rb_kernel_core = { path = "../../kernel/core" }
-rb_kernel_db = { path = "../../kernel/db" }
-rb_kernel_http = { path = "../../kernel/http" }
-rb_kernel_platform = { path = "../../kernel/platform" }
-rb_infra_audit = { path = "../../infra/audit" }
-rb_infra_cache = { path = "../../infra/cache", default-features = false }
-rb_infra_events = { path = "../../infra/events", default-features = false }
-rb_infra_mailer = { path = "../../infra/mailer", default-features = false }
-rb_infra_push = { path = "../../infra/push", default-features = false }
-rb_infra_queue = { path = "../../infra/queue", default-features = false }
-rb_infra_ratelimit = { path = "../../infra/ratelimit", default-features = false }
-rb_infra_security = { path = "../../infra/security" }
-rb_mod_admin_port = { path = "../admin_port" }
-rb_mod_auth_port = { path = "../auth_port" }
-rb_mod_notifications_port = { path = "../notifications_port" }
-rb_mod_users_port = { path = "../users_port" }
+oxb_kernel_config = { path = "../../kernel/config" }
+oxb_kernel_core = { path = "../../kernel/core" }
+oxb_kernel_db = { path = "../../kernel/db" }
+oxb_kernel_http = { path = "../../kernel/http" }
+oxb_kernel_platform = { path = "../../kernel/platform" }
+oxb_infra_audit = { path = "../../infra/audit" }
+oxb_infra_cache = { path = "../../infra/cache", default-features = false }
+oxb_infra_events = { path = "../../infra/events", default-features = false }
+oxb_infra_mailer = { path = "../../infra/mailer", default-features = false }
+oxb_infra_push = { path = "../../infra/push", default-features = false }
+oxb_infra_queue = { path = "../../infra/queue", default-features = false }
+oxb_infra_ratelimit = { path = "../../infra/ratelimit", default-features = false }
+oxb_infra_security = { path = "../../infra/security" }
+oxb_mod_admin_port = { path = "../admin_port" }
+oxb_mod_auth_port = { path = "../auth_port" }
+oxb_mod_notifications_port = { path = "../notifications_port" }
+oxb_mod_users_port = { path = "../users_port" }
 async-trait.workspace = true
 aws-lc-rs.workspace = true
 base64.workspace = true
@@ -40,9 +40,9 @@ sqlx.workspace = true
 tracing.workspace = true
 uuid.workspace = true
 utoipa.workspace = true
-rb_mod_chats_port = { path = "../chats_port" }
+oxb_mod_chats_port = { path = "../chats_port" }
 
 [dev-dependencies]
-rb_kernel_testkit = { path = "../../kernel/testkit" }
-rb_infra_cache = { path = "../../infra/cache", features = ["memory"] }
+oxb_kernel_testkit = { path = "../../kernel/testkit" }
+oxb_infra_cache = { path = "../../infra/cache", features = ["memory"] }
 tokio = { workspace = true, features = ["test-util"] }

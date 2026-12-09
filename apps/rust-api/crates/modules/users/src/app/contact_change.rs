@@ -2,10 +2,10 @@
 //! for [`CONTACT_CHANGE_TTL`] and the availability checks.
 
 use chrono::{DateTime, Utc};
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::Locale;
-use rb_kernel_db::{ConstraintKind, DbError};
-use rb_mod_auth_port::BanListQuery;
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::Locale;
+use oxb_kernel_db::{ConstraintKind, DbError};
+use oxb_mod_auth_port::BanListQuery;
 use serde::{Deserialize, Serialize};
 
 use super::UseCases;
@@ -147,7 +147,7 @@ mod tests {
             .unwrap_err();
         assert_eq!(
             (e.status(), e.code()),
-            (403, rb_kernel_core::codes::ACCOUNT_BANNED)
+            (403, oxb_kernel_core::codes::ACCOUNT_BANNED)
         );
 
         h.repo
@@ -162,7 +162,7 @@ mod tests {
             .unwrap_err();
         assert_eq!(
             (e.status(), e.code()),
-            (409, rb_kernel_core::codes::IDENTITY_IN_USE)
+            (409, oxb_kernel_core::codes::IDENTITY_IN_USE)
         );
 
         h.accounts
@@ -175,7 +175,7 @@ mod tests {
             .assert_email_available("u1", "identity@example.test")
             .await
             .unwrap_err();
-        assert_eq!(e.code(), rb_kernel_core::codes::IDENTITY_IN_USE);
+        assert_eq!(e.code(), oxb_kernel_core::codes::IDENTITY_IN_USE);
     }
 
     #[tokio::test]
@@ -198,7 +198,7 @@ mod tests {
             .unwrap_err();
         assert_eq!(
             (e.status(), e.code()),
-            (403, rb_kernel_core::codes::ACCOUNT_BANNED)
+            (403, oxb_kernel_core::codes::ACCOUNT_BANNED)
         );
 
         h.accounts
@@ -213,7 +213,7 @@ mod tests {
             .unwrap_err();
         assert_eq!(
             (e.status(), e.code()),
-            (409, rb_kernel_core::codes::IDENTITY_IN_USE)
+            (409, oxb_kernel_core::codes::IDENTITY_IN_USE)
         );
     }
 }

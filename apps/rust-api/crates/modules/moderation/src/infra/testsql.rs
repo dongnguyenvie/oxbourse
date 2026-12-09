@@ -1,7 +1,7 @@
 //! Raw SQL the Postgres-backed tests use to read state back (the app layer never imports sqlx,
 //! ENG-582).
 
-use rb_kernel_db::Db;
+use oxb_kernel_db::Db;
 
 /// Rows of `moderation_claims` of an item, live or not.
 pub async fn claim_rows(db: &Db, item_id: &str) -> i64 {

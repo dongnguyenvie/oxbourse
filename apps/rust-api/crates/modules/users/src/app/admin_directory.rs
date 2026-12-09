@@ -1,13 +1,13 @@
 //! The provider the admin console reads members through (ADM-8..10, `adapters_admin.go`). It
-//! answers in its own types; `rb_app` adapts it to the traits `rb_mod_admin` declares.
+//! answers in its own types; `oxb_app` adapts it to the traits `oxb_mod_admin` declares.
 
 use std::collections::HashSet;
 use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
-use rb_kernel_core::enums::{MemberStatus, SubscriptionTier};
-use rb_kernel_core::paging::{self, Page, PageInput};
-use rb_kernel_core::{AppError, codes, ids};
+use oxb_kernel_core::enums::{MemberStatus, SubscriptionTier};
+use oxb_kernel_core::paging::{self, Page, PageInput};
+use oxb_kernel_core::{AppError, codes, ids};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -325,22 +325,22 @@ mod tests {
     #[tokio::test]
     async fn admin_search_rules() {
         use super::{AdminDirectoryProvider, AdminSearch};
-        use rb_kernel_core::enums::{MemberStatus, SubscriptionTier};
-        use rb_kernel_core::paging::PageInput;
+        use oxb_kernel_core::enums::{MemberStatus, SubscriptionTier};
+        use oxb_kernel_core::paging::PageInput;
         let Some((h, db)) = Harness::pg() else { return };
         let p = AdminDirectoryProvider::new(h.cases.clone());
-        let tag = rb_kernel_core::ids::new_string()[24..].to_owned();
+        let tag = oxb_kernel_core::ids::new_string()[24..].to_owned();
         let name = |s: &str| format!("Qz{tag}{s}");
         let mk = |status: &'static str, n: String| {
             let db = db.clone();
             async move {
-                let id = rb_kernel_testkit::seed_user_with(
+                let id = oxb_kernel_testkit::seed_user_with(
                     &db,
-                    &rb_kernel_testkit::email("adm"),
+                    &oxb_kernel_testkit::email("adm"),
                     status,
                 )
                 .await;
-                rb_kernel_testkit::exec(
+                oxb_kernel_testkit::exec(
                     &db,
                     "UPDATE users SET first_name = $2 WHERE id = $1::uuid",
                     &[(&id).into(), (&n).into()],
@@ -365,7 +365,7 @@ mod tests {
             },
             ..Default::default()
         };
-        let ids_of = |page: &rb_kernel_core::paging::Page<super::AdminListItem>| {
+        let ids_of = |page: &oxb_kernel_core::paging::Page<super::AdminListItem>| {
             page.data.iter().map(|i| i.id.clone()).collect::<Vec<_>>()
         };
 
@@ -380,7 +380,7 @@ mod tests {
             ids_of(&p.search(search(&a)).await.unwrap()),
             vec![a.clone()]
         );
-        let report = rb_kernel_core::ids::new_string();
+        let report = oxb_kernel_core::ids::new_string();
         h.admin_index
             .reports
             .lock()
@@ -440,8 +440,8 @@ mod tests {
         assert_eq!(live.first_name.as_deref(), Some(name("a").as_str()));
     }
 
-    async fn db_email(db: &rb_kernel_db::Db, id: &str) -> String {
-        rb_kernel_testkit::fetch_string(
+    async fn db_email(db: &oxb_kernel_db::Db, id: &str) -> String {
+        oxb_kernel_testkit::fetch_string(
             db,
             "SELECT email FROM users WHERE id = $1::uuid",
             &[id.into()],

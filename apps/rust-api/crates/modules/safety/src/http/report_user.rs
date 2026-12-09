@@ -3,9 +3,9 @@
 use std::sync::Arc;
 
 use axum::extract::State;
-use rb_kernel_core::enums::{ReportContext, ReportReason};
-use rb_kernel_core::{AppError, ids};
-use rb_kernel_http::{HttpResult, Json, MemberAuth};
+use oxb_kernel_core::enums::{ReportContext, ReportReason};
+use oxb_kernel_core::{AppError, ids};
+use oxb_kernel_http::{HttpResult, Json, MemberAuth};
 use serde::Deserialize;
 use utoipa::ToSchema;
 
@@ -107,7 +107,7 @@ pub(super) async fn report_user(
     if let Some(d) = &body.details
         && d.chars().count() > DETAILS_MAX
     {
-        errs.push(rb_kernel_core::FieldError::new(
+        errs.push(oxb_kernel_core::FieldError::new(
             "body.details",
             format!("expected length <= {DETAILS_MAX}"),
         ));

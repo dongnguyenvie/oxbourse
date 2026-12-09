@@ -2,8 +2,8 @@
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use rb_kernel_core::enums::AuthProvider;
-use rb_kernel_db::{Conn, DbError};
+use oxb_kernel_core::enums::AuthProvider;
+use oxb_kernel_db::{Conn, DbError};
 
 use super::PgStore;
 use crate::app::AppleGrantStore;

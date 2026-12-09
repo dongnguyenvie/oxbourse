@@ -1,4 +1,4 @@
-//! `rb_mod_moderation`: actions, the ban list, notices and the suspension jobs (moderation.md MOD-16..22).
+//! `oxb_mod_moderation`: actions, the ban list, notices and the suspension jobs (moderation.md MOD-16..22).
 //!
 //! Actions and notices are RB-7.6; appeals and the report queues follow (RB-7.7).
 //!
@@ -9,7 +9,7 @@
 //! - [`http`]: one file per operation (handler, query / path / body DTOs), plus the router.
 //!
 //! `ModerationModule::new` only wires structs: no query, no dial (the offline build of
-//! `rb_bin_cli openapi` calls it).
+//! `oxb_bin_cli openapi` calls it).
 
 pub mod app;
 pub mod domain;
@@ -18,13 +18,13 @@ pub mod infra;
 
 use std::sync::Arc;
 
-use rb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
+use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
 
 use crate::app::{Components, UseCases};
 use crate::domain::jobs::{END_SUSPENSION, EndSuspensionPayload};
 use crate::domain::jobs::{SWEEP_CLAIMS, SWEEP_CLAIMS_CRON, SWEEP_SUSPENSION};
 pub use crate::http::sections::ReportsSectionProvider;
-use rb_infra_queue::HandlerOptions;
+use oxb_infra_queue::HandlerOptions;
 
 /// The module name: the tag of its operations and its job lane.
 pub const NAME: &str = "moderation";
@@ -75,7 +75,7 @@ pub fn provider(deps: &Deps) -> ModerationProvider {
     ModerationProvider::new(Arc::new(infra::PgStore), deps.db.clone(), ban_secret(deps))
 }
 
-/// The moderation module, built once at boot by `rb_app::modules::moderation`.
+/// The moderation module, built once at boot by `oxb_app::modules::moderation`.
 pub struct ModerationModule {
     cases: Arc<UseCases>,
 }
@@ -173,7 +173,7 @@ mod tests {
     #[tokio::test]
     async fn router_operations() {
         let h = crate::app::testing::Harness::new();
-        let (_, doc) = rb_kernel_http::OpenApiRouter::new()
+        let (_, doc) = oxb_kernel_http::OpenApiRouter::new()
             .nest("/v1", crate::http::router(h.cases.clone()))
             .split_for_parts();
         let v = serde_json::to_value(&doc).unwrap();

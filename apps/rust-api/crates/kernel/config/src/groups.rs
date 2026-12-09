@@ -247,7 +247,7 @@ impl Db {
         Self {
             url: Secret::new(r.string(
                 "DATABASE_URL",
-                "postgresql://user:password@localhost:5432/boilerplate?sslmode=disable",
+                "postgresql://user:password@localhost:5432/oxbourse?sslmode=disable",
             )),
             statement_timeout: r.millis("DB_STATEMENT_TIMEOUT_MS", 10_000),
             max_open_conns: r.parse("DB_MAX_OPEN_CONNS", "20"),
@@ -360,13 +360,10 @@ impl Mail {
             smtp_user: r.opt("SMTP_USER"),
             smtp_password: r.secret("SMTP_PASSWORD"),
             smtp_secure: r.bool("SMTP_SECURE", false),
-            from: r.string(
-                "MAIL_FROM",
-                "Boilerplate <no-reply@boilerplate.example.com>",
-            ),
+            from: r.string("MAIL_FROM", "Oxbourse <no-reply@oxbourse.example.com>"),
             marketing_from: r.string(
                 "MARKETING_MAIL_FROM",
-                "Boilerplate <hello@boilerplate.example.com>",
+                "Oxbourse <hello@oxbourse.example.com>",
             ),
             marketing_unsubscribe_secret: r.secret("MARKETING_UNSUBSCRIBE_SECRET"),
             email_webhook_secret: r.secret("EMAIL_WEBHOOK_SECRET"),

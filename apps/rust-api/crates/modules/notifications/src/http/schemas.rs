@@ -1,15 +1,15 @@
 //! DTOs shared by the operations of the module.
 
 use chrono::{DateTime, Utc};
-use rb_kernel_core::enums::{CampaignSegment, CampaignStatus};
-use rb_kernel_core::{AppError, FieldError};
+use oxb_kernel_core::enums::{CampaignSegment, CampaignStatus};
+use oxb_kernel_core::{AppError, FieldError};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 use crate::domain::Preferences;
 use crate::domain::campaign::{CampaignContent as Content, CampaignStats as Stats, CampaignView};
 
-pub use rb_kernel_http::OkAckOutputBody;
+pub use oxb_kernel_http::OkAckOutputBody;
 
 /// Push toggles per notification type (NTF-13).
 #[derive(Debug, Serialize, ToSchema)]

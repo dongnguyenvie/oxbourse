@@ -1,7 +1,7 @@
 //! Raw SQL the Postgres-backed tests use to read state back (the app layer never imports sqlx,
 //! ENG-582).
 
-use rb_kernel_db::Db;
+use oxb_kernel_db::Db;
 
 /// Rows of `sql`, a `count(*)` with two text binds.
 pub async fn count2(db: &Db, sql: &str, a: &str, b: &str) -> i64 {

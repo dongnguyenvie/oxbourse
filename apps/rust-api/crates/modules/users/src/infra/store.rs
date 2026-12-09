@@ -2,9 +2,9 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use rb_kernel_db::{Conn, DbError, first};
-use rb_mod_users_port::AuthMember;
-use rb_mod_users_port::notifications::{MailAudienceMember, MailAudienceQuery, MailMember};
+use oxb_kernel_db::{Conn, DbError, first};
+use oxb_mod_users_port::AuthMember;
+use oxb_mod_users_port::notifications::{MailAudienceMember, MailAudienceQuery, MailMember};
 
 use super::notifications_reads;
 use crate::app::{AdminUserQuery, DirectoryQuery, Repository};
@@ -105,7 +105,7 @@ async fn exec(
 impl Repository for PgStore {
     async fn find_user(&self, conn: Conn<'_>, id: &str) -> Result<Option<User>, DbError> {
         // A malformed id is no row: the uuid cast would fail the query instead.
-        if !rb_kernel_core::ids::valid(id) {
+        if !oxb_kernel_core::ids::valid(id) {
             return Ok(None);
         }
         let row: Option<UserRow> = first(
@@ -119,7 +119,7 @@ impl Repository for PgStore {
     async fn find_users(&self, conn: Conn<'_>, ids: &[String]) -> Result<Vec<User>, DbError> {
         let valid: Vec<String> = ids
             .iter()
-            .filter(|id| rb_kernel_core::ids::valid(id.as_str()))
+            .filter(|id| oxb_kernel_core::ids::valid(id.as_str()))
             .cloned()
             .collect();
         if valid.is_empty() {

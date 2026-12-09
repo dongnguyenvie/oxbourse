@@ -2,9 +2,9 @@
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use rb_kernel_core::enums::{EntitlementStatus, StoreTransactionStatus};
-use rb_kernel_db::{Conn, DbError, first, uuids};
-use rb_mod_subscriptions_port::{ExportEntitlement, ExportTransaction, SubscriptionsExport};
+use oxb_kernel_core::enums::{EntitlementStatus, StoreTransactionStatus};
+use oxb_kernel_db::{Conn, DbError, first, uuids};
+use oxb_mod_subscriptions_port::{ExportEntitlement, ExportTransaction, SubscriptionsExport};
 use serde_json::Value;
 use sqlx::postgres::{PgArguments, PgRow};
 use sqlx::query::{Query, QueryAs};

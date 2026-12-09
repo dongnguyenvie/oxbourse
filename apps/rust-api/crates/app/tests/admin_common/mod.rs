@@ -1,5 +1,5 @@
 //! Shared harness of the admin suites (RB-4.6): the real modules on the memory drivers and a
-//! Postgres migrated by `rb_bin_cli migrate` (`TEST_DATABASE_URL`, skipped when unset), driven in
+//! Postgres migrated by `oxb_bin_cli migrate` (`TEST_DATABASE_URL`, skipped when unset), driven in
 //! process through tower `oneshot`; staff are seeded straight in Postgres and given a signed staff
 //! token.
 
@@ -8,11 +8,11 @@
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, header};
-use rb_app::{Runtime, modules};
-use rb_infra_security::{AUDIENCE_ADMIN, Claims};
-use rb_kernel_config::{Config, Vars};
-use rb_kernel_http::{HttpSettings, Readiness};
-use rb_mod_admin::domain::totp;
+use oxb_app::{Runtime, modules};
+use oxb_infra_security::{AUDIENCE_ADMIN, Claims};
+use oxb_kernel_config::{Config, Vars};
+use oxb_kernel_http::{HttpSettings, Readiness};
+use oxb_mod_admin::domain::totp;
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
@@ -72,7 +72,7 @@ pub async fn app_with(pairs: &[(&str, &str)]) -> Option<App> {
     let mods = modules::build(&rt.deps).unwrap();
     let settings = HttpSettings::from_config(&rt.deps.config);
     let routers = mods.iter().map(|m| m.router()).collect();
-    let (router, _) = rb_kernel_http::build(&settings, routers, &Readiness::new(vec![]));
+    let (router, _) = oxb_kernel_http::build(&settings, routers, &Readiness::new(vec![]));
     std::mem::forget(mods);
     Some(App { router, rt })
 }
@@ -81,27 +81,27 @@ pub async fn app_with(pairs: &[(&str, &str)]) -> Option<App> {
 /// that mailer (RB-8.4).
 pub async fn app_capturing_mail(
     pairs: &[(&str, &str)],
-) -> Option<(App, std::sync::Arc<rb_kernel_testkit::CaptureMailer>)> {
+) -> Option<(App, std::sync::Arc<oxb_kernel_testkit::CaptureMailer>)> {
     let pairs = pairs.to_vec();
     let cfg = Config::from_vars(&Vars::from_pairs(pairs)).unwrap();
     let rt = Runtime::build(cfg).await.unwrap();
-    let mailer = std::sync::Arc::new(rb_kernel_testkit::CaptureMailer::new());
+    let mailer = std::sync::Arc::new(oxb_kernel_testkit::CaptureMailer::new());
     let mut deps = rt.deps.clone();
     deps.mailer = mailer.clone();
-    deps.mail = std::sync::Arc::new(rb_infra_mailer::TemplatedMailer::new(
-        rb_infra_mailer::Renderer::embedded(),
+    deps.mail = std::sync::Arc::new(oxb_infra_mailer::TemplatedMailer::new(
+        oxb_infra_mailer::Renderer::embedded(),
         mailer.clone(),
     ));
     let mods = modules::build(&deps).unwrap();
     let settings = HttpSettings::from_config(&deps.config);
     let routers = mods.iter().map(|m| m.router()).collect();
-    let (router, _) = rb_kernel_http::build(&settings, routers, &Readiness::new(vec![]));
+    let (router, _) = oxb_kernel_http::build(&settings, routers, &Readiness::new(vec![]));
     std::mem::forget(mods);
     Some((App { router, rt }, mailer))
 }
 
 fn octet() -> u8 {
-    (rb_kernel_core::ids::new().as_u128() % 250) as u8 + 1
+    (oxb_kernel_core::ids::new().as_u128() % 250) as u8 + 1
 }
 
 impl App {
@@ -161,12 +161,12 @@ impl App {
 
     /// Like [`Self::staff`]; `enrolled` false leaves the authenticator unset (no token works).
     pub async fn staff_with(&self, role: &str, enrolled: bool) -> Staff {
-        let email = rb_kernel_testkit::email(&format!("staff-{}", role.to_lowercase()));
+        let email = oxb_kernel_testkit::email(&format!("staff-{}", role.to_lowercase()));
         let hash = self.rt.deps.hasher.hash(PASSWORD).await.unwrap();
         let secret = totp::new_totp_secret();
         let enc = self.rt.deps.cipher.encrypt(&secret).unwrap();
         let db = &self.rt.deps.db;
-        let id = rb_kernel_testkit::seed_staff(
+        let id = oxb_kernel_testkit::seed_staff(
             db,
             &email,
             role,
@@ -174,11 +174,11 @@ impl App {
             enrolled.then_some(enc.as_str()),
         )
         .await;
-        let refresh = rb_kernel_core::ids::new_string();
-        let session = rb_kernel_testkit::seed_staff_session(
+        let refresh = oxb_kernel_core::ids::new_string();
+        let session = oxb_kernel_testkit::seed_staff_session(
             db,
             &id,
-            &rb_mod_admin::domain::secrets::refresh_hash(&refresh),
+            &oxb_mod_admin::domain::secrets::refresh_hash(&refresh),
         )
         .await;
         let token = self.token_of(&id, &session);
@@ -194,7 +194,7 @@ impl App {
 
     pub fn token_of(&self, admin: &str, session: &str) -> String {
         let mut claims = Claims::new(admin, session, AUDIENCE_ADMIN);
-        claims.id = rb_kernel_core::ids::new_string();
+        claims.id = oxb_kernel_core::ids::new_string();
         claims.issued_at = Some(chrono::Utc::now());
         self.rt
             .deps

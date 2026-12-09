@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use axum::extract::State;
 use axum::http::StatusCode;
-use rb_kernel_core::enums::PermissionKey;
-use rb_kernel_http::{AdminAuth, HttpResult, Json, RequestContext};
+use oxb_kernel_core::enums::PermissionKey;
+use oxb_kernel_http::{AdminAuth, HttpResult, Json, RequestContext};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 

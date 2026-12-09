@@ -1,7 +1,7 @@
 //! The template data of a campaign in one locale (MKT-7, MKT-10): the localized copy with
 //! `{firstName}` filled in, and the unsubscribe page link.
 
-use rb_infra_mailer::Data;
+use oxb_infra_mailer::Data;
 use serde_json::Value;
 
 use super::Marketing;
@@ -77,7 +77,7 @@ mod tests {
     use super::*;
     use crate::app::testing::marketing;
     use chrono::Utc;
-    use rb_kernel_core::enums::{CampaignSegment, CampaignStatus};
+    use oxb_kernel_core::enums::{CampaignSegment, CampaignStatus};
 
     fn campaign() -> Campaign {
         let now = Utc::now();

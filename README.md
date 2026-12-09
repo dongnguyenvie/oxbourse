@@ -80,23 +80,23 @@ Dev services:
 
 | Service  | Address                 | Credentials                     |
 | -------- | ----------------------- | ------------------------------- |
-| Postgres | `localhost:5432`        | `user` / `password`, db `boilerplate` |
+| Postgres | `localhost:5432`        | `user` / `password`, db `oxbourse` |
 | Redis    | `localhost:6379`        | none                            |
 | Mailpit  | SMTP `localhost:1025`, inbox `localhost:8025` | none                  |
 
 Redis serves the Redis drivers: the cache, pub/sub and queue of the API run in memory unless
 `CACHE_DRIVER`, `PUBSUB_DRIVER` and `QUEUE_DRIVER` say `redis` (ENG-587, `docs/rust-api-architecture.md`). Point
-`apps/rust-api/.env` at the rest: `DATABASE_URL=postgresql://user:password@localhost:5432/boilerplate?sslmode=disable`.
+`apps/rust-api/.env` at the rest: `DATABASE_URL=postgresql://user:password@localhost:5432/oxbourse?sslmode=disable`.
 Every API variable is documented in [`apps/rust-api/.env.example`](apps/rust-api/.env.example).
 
 ### Object storage (shared dev MinIO)
 
 Photos, chat media, report evidence and data exports go to the
-shared dev MinIO at `https://s3.nolandev.space`, bucket `go-ts-boilerplate-photos` (private:
+shared dev MinIO at `https://s3.nolandev.space`, bucket `oxbourse-files` (private:
 everything is read through signed URLs). In `apps/rust-api/.env`:
 
 ```bash
-S3_BUCKET=go-ts-boilerplate-photos
+S3_BUCKET=oxbourse-files
 S3_ACCESS_KEY_ID=<ask the team lead>        # never commit, never paste in tickets or chat
 S3_SECRET_ACCESS_KEY=<ask the team lead>
 S3_REGION=us-east-1

@@ -84,10 +84,10 @@ export const TARGETS = {
     usage: 'rust:module <name>',
     example: 'pnpm gen rust:module badges',
     what: [
-      'A Rust module (apps/rust-api, RB-1 Design): crates/modules/<name> (rb_mod_<name>) with Cargo.toml and the',
+      'A Rust module (apps/rust-api, RB-1 Design): crates/modules/<name> (oxb_mod_<name>) with Cargo.toml and the',
       'layers src/{domain,app,infra,http}, `Module::router` and the `// gen:operations` marker in http/mod.rs;',
-      'its registration file in rb_app (modules/<name>.rs), one line in the module list and the dependency in',
-      'rb_app. The name is a folder and the tag: lowercase letters and digits.',
+      'its registration file in oxb_app (modules/<name>.rs), one line in the module list and the dependency in',
+      'oxb_app. The name is a folder and the tag: lowercase letters and digits.',
     ],
   },
   'rust:operation': {
@@ -127,7 +127,7 @@ export const TARGETS = {
     usage: 'rust:component <name> <driver>',
     example: 'pnpm gen rust:component search memory',
     what: [
-      'An infra component (ENG-587): crates/infra/<name> (rb_infra_<name>): the trait, its error, the driver',
+      'An infra component (ENG-587): crates/infra/<name> (oxb_infra_<name>): the trait, its error, the driver',
       'behind a cargo feature and the `contract` suite every driver passes. An existing component gets only',
       'the new driver.',
     ],

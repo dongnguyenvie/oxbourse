@@ -76,7 +76,7 @@ export default defineNuxtConfig({
   sourcemap: { client: 'hidden' },
   sentry: {
     org: process.env.SENTRY_ORG,
-    project: process.env.SENTRY_PROJECT || 'go-ts-boilerplate-web',
+    project: process.env.SENTRY_PROJECT || 'oxbourse-web',
     authToken: process.env.SENTRY_AUTH_TOKEN,
     sourcemaps: { filesToDeleteAfterUpload: ['.output/**/*.map', '.nuxt/dist/**/*.map'] },
   },

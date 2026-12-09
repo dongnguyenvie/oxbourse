@@ -169,7 +169,7 @@ When a value changes, change the core export and this table in the same commit.
 
 | Value | Default | Core export | Rule |
 |---|---|---|---|
-| Photos per member | 2–9 (BP-1.9 may trim) | `PHOTO_LIMITS` | — |
+| Photos per member | 2–9 | `PHOTO_LIMITS` | — |
 | OTP code length (email and SMS) | 6 digits | `OTP.codeLength` | ACC-3 |
 | OTP lifetime | 10 min | `OTP.ttlMinutes` | ACC-4 |
 | OTP wrong attempts | 5 | `OTP.maxAttempts` | ACC-6 |

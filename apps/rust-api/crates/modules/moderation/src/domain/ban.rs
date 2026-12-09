@@ -1,7 +1,7 @@
 //! The ban list's keyed hash (ACC-70, MOD-22): the list never holds a value, only
 //! `HMAC-SHA256(BAN_LIST_SECRET, value)` in hex.
 
-use rb_infra_security::hmac_sha256_hex;
+use oxb_infra_security::hmac_sha256_hex;
 
 pub const KIND_EMAIL: &str = "EMAIL";
 pub const KIND_PROVIDER_SUBJECT: &str = "PROVIDER_SUBJECT";

@@ -1,6 +1,6 @@
-//! `rb_kernel_testkit`: builders for the Postgres suites (RB-3.10). A suite reads
+//! `oxb_kernel_testkit`: builders for the Postgres suites (RB-3.10). A suite reads
 //! `TEST_DATABASE_URL` through [`db`] (a database migrated by `pnpm --filter rust-api db:migrate`)
-//! or [`migrated_db`] (runs the embedded sqlx migrations, `rb_kernel_db::MIGRATOR`, once per test
+//! or [`migrated_db`] (runs the embedded sqlx migrations, `oxb_kernel_db::MIGRATOR`, once per test
 //! process) and is skipped when it is not set. Every builder uses a fresh
 //! UUID v7 and a unique address, so suites never clean up and never collide.
 
@@ -11,13 +11,13 @@ mod doubles;
 pub use doubles::{CaptureMailer, FakePush, MemoryStore};
 
 use chrono::{DateTime, Duration, Utc};
-use rb_kernel_core::ids;
-use rb_kernel_db::{ConstraintKind, Db, DbError, DbOptions};
+use oxb_kernel_core::ids;
+use oxb_kernel_db::{ConstraintKind, Db, DbError, DbOptions};
 
 /// The pool of `TEST_DATABASE_URL`, or `None` (the suite prints that it is skipped).
 pub fn db() -> Option<Db> {
     let Ok(url) = std::env::var("TEST_DATABASE_URL") else {
-        eprintln!("skipped: set TEST_DATABASE_URL (a Postgres migrated by rb_bin_cli migrate up)");
+        eprintln!("skipped: set TEST_DATABASE_URL (a Postgres migrated by oxb_bin_cli migrate up)");
         return None;
     };
     let mut opts = DbOptions::new(url);
@@ -33,7 +33,7 @@ pub async fn migrated_db() -> Option<Db> {
     let db = db()?;
     MIGRATED
         .get_or_init(|| async {
-            rb_kernel_db::migrate_up(&db)
+            oxb_kernel_db::migrate_up(&db)
                 .await
                 .expect("migrate TEST_DATABASE_URL");
         })

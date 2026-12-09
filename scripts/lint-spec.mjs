@@ -49,7 +49,7 @@ const errors = []; // failures besides duplicate definitions
 
 // Prefixes from the `prefixes: [NTF, MKT]` front-matter of each spec file, which is the spec map
 // (ENG-92, ENG-541). The task prefix (tasks.config.json) is never a rule prefix, so a task id
-// (`BP-12.1`) is never read as a rule citation.
+// (`OXB-12.1`) is never read as a rule citation.
 let TASK_PREFIX = '';
 try {
   TASK_PREFIX =

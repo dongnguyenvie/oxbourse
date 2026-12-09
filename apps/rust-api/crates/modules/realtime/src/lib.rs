@@ -1,5 +1,5 @@
-//! `rb_mod_realtime`: the member WebSocket `GET /v1/realtime` (the token offered as a subprotocol,
-//! the member guard, the upgrade on `rb_infra_realtime`), the catalog of the events the modules
+//! `oxb_mod_realtime`: the member WebSocket `GET /v1/realtime` (the token offered as a subprotocol,
+//! the member guard, the upgrade on `oxb_infra_realtime`), the catalog of the events the modules
 //! push, and the listeners that close the sockets of a session that ended
 //! (RB-6.1; ENG-36, ENG-37, ENG-590).
 //!
@@ -10,7 +10,7 @@
 //! - [`http`]: the `realtime` operation, plus the router.
 //!
 //! `RealtimeModule::new` only wires structs: no query, no dial (the offline build of
-//! `rb_bin_cli openapi` calls it).
+//! `oxb_bin_cli openapi` calls it).
 
 pub mod app;
 pub mod domain;
@@ -19,16 +19,16 @@ pub mod infra;
 
 use std::sync::Arc;
 
-use rb_infra_events::listen;
-use rb_infra_queue::{JobRegistry, QueueError};
-use rb_kernel_platform::{Deps, EventRouter, Module, ModuleRouter};
-use rb_mod_auth_port::{SIGNED_OUT, SIGNED_OUT_EVERYWHERE};
-use rb_mod_realtime_port::{Event, Source};
-use rb_mod_users_port::DELETED;
+use oxb_infra_events::listen;
+use oxb_infra_queue::{JobRegistry, QueueError};
+use oxb_kernel_platform::{Deps, EventRouter, Module, ModuleRouter};
+use oxb_mod_auth_port::{SIGNED_OUT, SIGNED_OUT_EVERYWHERE};
+use oxb_mod_realtime_port::{Event, Source};
+use oxb_mod_users_port::DELETED;
 
 use crate::app::{GuardsCheck, UseCases};
 use crate::domain::{LANE, SessionEnded};
-use rb_mod_moderation_port::{ACTION_TAKEN, ActionTaken};
+use oxb_mod_moderation_port::{ACTION_TAKEN, ActionTaken};
 
 /// The module name: the tag of its operations and its job lane.
 pub const NAME: &str = "realtime";
@@ -40,7 +40,7 @@ pub struct Providers {
     pub sources: Vec<Arc<dyn Source>>,
 }
 
-/// The realtime module, built once at boot by `rb_app::modules::realtime`.
+/// The realtime module, built once at boot by `oxb_app::modules::realtime`.
 pub struct RealtimeModule {
     cases: Arc<UseCases>,
     events: Vec<Event>,
@@ -117,10 +117,10 @@ pub(crate) mod testutil {
     use std::sync::{Arc, Mutex};
 
     use async_trait::async_trait;
-    use rb_infra_pubsub::memory::MemoryPubSub;
-    use rb_infra_realtime::{Closer, Hub, HubConfig, Result};
-    use rb_kernel_core::AppError;
-    use rb_kernel_http::{Guards, MemberPrincipal, MemberValidator, ValidateFuture};
+    use oxb_infra_pubsub::memory::MemoryPubSub;
+    use oxb_infra_realtime::{Closer, Hub, HubConfig, Result};
+    use oxb_kernel_core::AppError;
+    use oxb_kernel_http::{Guards, MemberPrincipal, MemberValidator, ValidateFuture};
 
     use crate::app::UseCases;
 
@@ -196,9 +196,9 @@ pub(crate) mod testutil {
 mod tests {
     use axum::body::Body;
     use axum::http::{Request, header};
-    use rb_infra_events::Delivery;
-    use rb_infra_realtime::close_code::SESSION_ENDED;
-    use rb_infra_realtime::upgrade::token_from_protocols;
+    use oxb_infra_events::Delivery;
+    use oxb_infra_realtime::close_code::SESSION_ENDED;
+    use oxb_infra_realtime::upgrade::token_from_protocols;
     use serde_json::{Value, json};
     use tower::ServiceExt;
 
@@ -225,7 +225,7 @@ mod tests {
     #[test]
     fn router_operations() {
         let (cases, _) = cases();
-        let (_, doc) = rb_kernel_http::OpenApiRouter::new()
+        let (_, doc) = oxb_kernel_http::OpenApiRouter::new()
             .nest(
                 "/v1",
                 crate::http::router(cases, &crate::app::catalog::catalog(&[])),
@@ -294,26 +294,26 @@ mod tests {
         let mut h = axum::http::HeaderMap::new();
         h.insert(
             header::SEC_WEBSOCKET_PROTOCOL,
-            "app.realtime.v1, bearer.abc.def".parse().unwrap(),
+            "oxb.realtime.v1, bearer.abc.def".parse().unwrap(),
         );
         assert_eq!(token_from_protocols(&h).as_deref(), Some("abc.def"));
         let mut only = axum::http::HeaderMap::new();
         only.insert(
             header::SEC_WEBSOCKET_PROTOCOL,
-            "app.realtime.v1".parse().unwrap(),
+            "oxb.realtime.v1".parse().unwrap(),
         );
         assert_eq!(token_from_protocols(&only), None);
 
         // A bad or missing token is refused with 401 before any upgrade is attempted.
         let (cases, _) = cases();
         let app = crate::http::router(cases, &[]);
-        let (router, _) = rb_kernel_http::OpenApiRouter::new()
+        let (router, _) = oxb_kernel_http::OpenApiRouter::new()
             .nest("/v1", app)
             .split_for_parts();
         for protocol in [
             None,
-            Some("app.realtime.v1, bearer.bad"),
-            Some("app.realtime.v1"),
+            Some("oxb.realtime.v1, bearer.bad"),
+            Some("oxb.realtime.v1"),
         ] {
             let mut req = Request::builder().uri("/v1/realtime");
             if let Some(p) = protocol {
@@ -334,7 +334,7 @@ mod tests {
                     .uri("/v1/realtime")
                     .header(
                         header::SEC_WEBSOCKET_PROTOCOL,
-                        "app.realtime.v1, bearer.good",
+                        "oxb.realtime.v1, bearer.good",
                     )
                     .body(Body::empty())
                     .unwrap(),

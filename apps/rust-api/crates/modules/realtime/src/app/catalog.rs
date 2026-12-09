@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use rb_mod_realtime_port::{Event, Source};
+use oxb_mod_realtime_port::{Event, Source};
 
 /// Every event type of the sources, sorted by component name; a type declared twice keeps the
 /// first declaration.

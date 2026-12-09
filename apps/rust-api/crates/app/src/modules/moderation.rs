@@ -1,9 +1,9 @@
-//! Registration of `rb_mod_moderation` (ENG-584).
+//! Registration of `oxb_mod_moderation` (ENG-584).
 
 use std::sync::Arc;
 
-use rb_kernel_platform::{Deps, Module};
-use rb_mod_moderation::{Consumers, ModerationModule};
+use oxb_kernel_platform::{Deps, Module};
+use oxb_mod_moderation::{Consumers, ModerationModule};
 
 use crate::adapters::{ModerationAdmin, ModerationReports, ModerationSafety, ModerationUsers};
 

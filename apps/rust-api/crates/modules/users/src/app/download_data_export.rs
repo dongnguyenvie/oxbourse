@@ -1,5 +1,5 @@
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::DataExportStatus;
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::DataExportStatus;
 
 use super::UseCases;
 use super::exports::{export_expired, export_not_ready};
@@ -38,7 +38,7 @@ mod tests {
     async fn download_data_export_rules() {
         use crate::app::DataExport;
         use chrono::TimeDelta;
-        use rb_kernel_core::codes;
+        use oxb_kernel_core::codes;
         let h = Harness::new();
         let now = h.clock.now();
         let row = |id: &str,

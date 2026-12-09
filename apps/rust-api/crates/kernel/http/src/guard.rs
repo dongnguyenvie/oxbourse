@@ -1,6 +1,6 @@
 //! Member and staff guards (ENG-584, ENG-585).
 //!
-//! [`Guards`] holds the two validators, bound late: `rb_app` builds one `Guards` into `Deps` before
+//! [`Guards`] holds the two validators, bound late: `oxb_app` builds one `Guards` into `Deps` before
 //! any module, the auth module binds the [`MemberValidator`] and the admin module the
 //! [`AdminValidator`] in their constructors, so the module order is free. A handler asks for the
 //! signed-in caller with the [`MemberAuth`] or [`AdminAuth`] extractor, which reads `Authorization:
@@ -13,7 +13,7 @@
 //!
 //! The router state gives the extractor the `Guards` through [`GuardState`]: a module implements it
 //! on its own state (its use cases keep the `Arc<Guards>` of `Deps`). The realtime upgrade reads
-//! its token from the subprotocol and stays in `rb_infra_realtime`.
+//! its token from the subprotocol and stays in `oxb_infra_realtime`.
 //!
 //! An operation declares its scheme exactly: `security(("memberBearer" = []))` or
 //! `security(("adminBearer" = []))` in `#[utoipa::path]` (the names are
@@ -34,7 +34,7 @@ use std::sync::{Arc, OnceLock};
 use axum::extract::FromRequestParts;
 use axum::http::header::AUTHORIZATION;
 use axum::http::request::Parts;
-use rb_kernel_core::AppError;
+use oxb_kernel_core::AppError;
 
 use crate::error::HttpError;
 
@@ -214,7 +214,7 @@ mod tests {
     use axum::extract::State;
     use axum::http::Request;
     use axum::routing::get;
-    use rb_kernel_core::{AppError, codes};
+    use oxb_kernel_core::{AppError, codes};
 
     use super::{
         AdminAuth, AdminPrincipal, AdminValidator, AlreadyBound, GuardState, Guards, MemberAuth,

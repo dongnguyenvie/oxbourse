@@ -1,7 +1,7 @@
-use rb_kernel_core::enums::{
+use oxb_kernel_core::enums::{
     DevicePlatform, FileFeatureType, SupportCategory, SupportRequestStatus,
 };
-use rb_kernel_core::{AppError, codes, ids, validate};
+use oxb_kernel_core::{AppError, codes, ids, validate};
 
 use super::{Row, UseCases};
 use crate::domain::{MESSAGE_MAX, MESSAGE_MIN, Request, email_required, invalid_attachment};
@@ -105,9 +105,9 @@ impl UseCases {
 mod tests {
     use std::sync::atomic::Ordering;
 
-    use rb_kernel_core::codes;
-    use rb_kernel_core::enums::{FileFeatureType, SupportCategory};
-    use rb_mod_users_port::support::SupportMember;
+    use oxb_kernel_core::codes;
+    use oxb_kernel_core::enums::{FileFeatureType, SupportCategory};
+    use oxb_mod_users_port::support::SupportMember;
 
     use super::SubmitSupportRequestInput;
     use crate::app::testing::Harness;
@@ -124,7 +124,7 @@ mod tests {
         }
     }
 
-    fn code(e: rb_kernel_core::AppError) -> (u16, &'static str) {
+    fn code(e: oxb_kernel_core::AppError) -> (u16, &'static str) {
         (e.status(), e.code())
     }
 
@@ -197,7 +197,7 @@ mod tests {
         assert_eq!(mails[1]["data"]["locale"], "vi");
 
         // a signed-in member needs no email; the acknowledgement goes to the account address
-        let uid = rb_kernel_core::ids::new_string();
+        let uid = oxb_kernel_core::ids::new_string();
         h.members.0.lock().unwrap().insert(
             uid.clone(),
             SupportMember {
@@ -219,7 +219,7 @@ mod tests {
     async fn submit_attachment_and_insert_failure() {
         let h = Harness::new();
         let c = &h.cases;
-        let uid = rb_kernel_core::ids::new_string();
+        let uid = oxb_kernel_core::ids::new_string();
         let ok = "the app crashes on start";
         let with = |f: &str| SubmitSupportRequestInput {
             attachment_file_id: f.into(),

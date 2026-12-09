@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use chrono::Duration as ChronoDuration;
-use rb_kernel_core::{AppError, ids};
+use oxb_kernel_core::{AppError, ids};
 
 use super::{Card, ConversationView, MemberSummary, MessageView, UseCases};
 use crate::domain::errors::not_found;

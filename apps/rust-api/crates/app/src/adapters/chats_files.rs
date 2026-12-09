@@ -1,13 +1,13 @@
-//! `rb_mod_chats` consumes the files module (ENG-583).
+//! `oxb_mod_chats` consumes the files module (ENG-583).
 
 use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use rb_kernel_core::AppError;
-use rb_kernel_platform::Deps;
-use rb_mod_chats::{Files, UploadRequest, UploadSlot, UploadedFile};
-use rb_mod_files::{FilesModule, FilesProvider, PresignRequest};
+use oxb_kernel_core::AppError;
+use oxb_kernel_platform::Deps;
+use oxb_mod_chats::{Files, UploadRequest, UploadSlot, UploadedFile};
+use oxb_mod_files::{FilesModule, FilesProvider, PresignRequest};
 
 /// The files [`FilesProvider`] as the chats module's [`Files`].
 pub struct ChatsFiles {

@@ -10,9 +10,9 @@ use axum::body::Bytes;
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
-use rb_kernel_core::enums::MarketingConsentSource;
-use rb_kernel_core::{AppError, codes};
-use rb_kernel_http::{HttpError, RequestContext};
+use oxb_kernel_core::enums::MarketingConsentSource;
+use oxb_kernel_core::{AppError, codes};
+use oxb_kernel_http::{HttpError, RequestContext};
 use serde::Deserialize;
 
 use crate::app::{Meta, ProviderEvent, SnsEnvelope, UseCases, sns_events};

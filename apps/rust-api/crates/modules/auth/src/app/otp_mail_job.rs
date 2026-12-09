@@ -1,9 +1,9 @@
 use std::time::Duration;
 
-use rb_infra_mailer::{Data, MailError};
-use rb_infra_queue::{EnqueueOptions, HandlerOptions, JobError, JobResult, QueueExt};
-use rb_infra_security::Cipher;
-use rb_kernel_core::AppError;
+use oxb_infra_mailer::{Data, MailError};
+use oxb_infra_queue::{EnqueueOptions, HandlerOptions, JobError, JobResult, QueueExt};
+use oxb_infra_security::Cipher;
+use oxb_kernel_core::AppError;
 
 use super::UseCases;
 use super::otp::{OTP_TTL, mail_code_key};
@@ -78,9 +78,9 @@ impl UseCases {
 mod tests {
     use std::sync::atomic::Ordering;
 
-    use rb_infra_cache::Cache;
-    use rb_infra_queue::JobError;
-    use rb_kernel_core::enums::Locale;
+    use oxb_infra_cache::Cache;
+    use oxb_infra_queue::JobError;
+    use oxb_kernel_core::enums::Locale;
 
     use super::mail_code_key;
     use crate::app::testing::Harness;

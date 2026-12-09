@@ -2,9 +2,9 @@
 //! suspension (delayed to its end, id `suspension-end:<actionId>`) and `sweep-suspension` catches
 //! the ones it missed.
 
-use rb_infra_queue::{JobError, JobResult};
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::MemberStatus;
+use oxb_infra_queue::{JobError, JobResult};
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::MemberStatus;
 use serde_json::json;
 
 use super::audit::{ENTITY_USER, Entry};
@@ -95,7 +95,7 @@ impl UseCases {
 
 #[cfg(test)]
 mod tests {
-    use rb_kernel_core::enums::ModerationActionType as T;
+    use oxb_kernel_core::enums::ModerationActionType as T;
 
     use crate::app::testing::Harness;
     use crate::domain::jobs::EndSuspensionPayload;

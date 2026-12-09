@@ -1,6 +1,6 @@
 //! `adminCampaign`: one campaign with its stats.
 
-use rb_kernel_core::AppError;
+use oxb_kernel_core::AppError;
 
 use super::UseCases;
 use crate::domain::campaign::CampaignView;
@@ -15,8 +15,8 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     use crate::app::testing::Harness;
-    use rb_kernel_core::enums::CampaignStatus;
-    use rb_kernel_core::{codes, ids};
+    use oxb_kernel_core::enums::CampaignStatus;
+    use oxb_kernel_core::{codes, ids};
 
     #[tokio::test]
     async fn get_campaign_rules() {

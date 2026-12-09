@@ -10,7 +10,7 @@ use axum::extract::{MatchedPath, Request, State};
 use axum::http::{HeaderName, HeaderValue, Method, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::Response;
-use rb_kernel_core::{AppError, codes};
+use oxb_kernel_core::{AppError, codes};
 use tower_http::cors::{AllowOrigin, CorsLayer};
 
 use crate::context::{HEADER_REQUEST_ID, RequestContext};

@@ -1,6 +1,6 @@
-//! `rb_mod_safety_port`: what other modules may use of the safety module: event topics and
+//! `oxb_mod_safety_port`: what other modules may use of the safety module: event topics and
 //! payloads, the DTOs of the moderation reads and the flag resolutions (ENG-583). A consumer never
-//! depends on `rb_mod_safety`.
+//! depends on `oxb_mod_safety`.
 
 use std::collections::HashMap;
 

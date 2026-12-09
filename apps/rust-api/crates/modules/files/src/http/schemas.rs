@@ -1,6 +1,6 @@
 //! The `File` object both operations answer.
 
-use rb_kernel_core::enums::{FileFeatureType, FileStatus};
+use oxb_kernel_core::enums::{FileFeatureType, FileStatus};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 

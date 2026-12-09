@@ -1,4 +1,4 @@
-//! `rb_infra_realtime`: the WebSocket hub (RB-1 Design: own code over `rb_infra_pubsub`;
+//! `oxb_infra_realtime`: the WebSocket hub (RB-1 Design: own code over `oxb_infra_pubsub`;
 //! ENG-36..38).
 //!
 //! One endpoint (`GET /v1/realtime`, mounted by the realtime module) pushes events to signed-in
@@ -32,7 +32,7 @@ pub use hub::{DEFAULT_PING_EVERY, Hub, HubConfig, Member};
 
 /// Subprotocol the hub selects when the client offers it (browsers offer it beside their token,
 /// see [`upgrade::TOKEN_PROTOCOL_PREFIX`]); `core/api/realtime.ts` relies on it.
-pub const SUBPROTOCOL: &str = "app.realtime.v1";
+pub const SUBPROTOCOL: &str = "oxb.realtime.v1";
 
 /// Default cap of open sockets per member on one process (`REALTIME_MAX_SOCKETS_PER_MEMBER`).
 pub const DEFAULT_MAX_SOCKETS_PER_MEMBER: usize = 10;
@@ -80,7 +80,7 @@ pub enum RealtimeError {
     Encode(#[from] serde_json::Error),
     /// The pub/sub component failed.
     #[error("realtime: {0}")]
-    PubSub(#[from] rb_infra_pubsub::PubSubError),
+    PubSub(#[from] oxb_infra_pubsub::PubSubError),
     /// [`Hub::close`] ran out of budget; the sockets left were cut.
     #[error("realtime: {0} socket(s) cut at the shutdown deadline")]
     ShutdownTimeout(usize),

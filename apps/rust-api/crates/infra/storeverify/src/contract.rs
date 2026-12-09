@@ -1,9 +1,9 @@
-//! Shared driver suite (feature `contract`): every driver of `rb_infra_storeverify` runs the same
+//! Shared driver suite (feature `contract`): every driver of `oxb_infra_storeverify` runs the same
 //! cases. A driver test builds the driver with what the store knows (the `fake` driver in
 //! this module's tests; `appstore` and `googleplay` with recorded payloads in their own) and calls
 //! each case; a case returns `Err` with what differs.
 
-use rb_kernel_core::enums::StoreEnvironment;
+use oxb_kernel_core::enums::StoreEnvironment;
 
 use crate::{AppStore, GooglePlay, StoreError};
 
@@ -120,7 +120,7 @@ mod tests {
     use crate::fake::{FakeAppStore, FakeGooglePlay};
     use crate::{AppNotification, AppTransaction, Subscription};
     use chrono::{Duration, Utc};
-    use rb_kernel_core::enums::StoreTransactionStatus;
+    use oxb_kernel_core::enums::StoreTransactionStatus;
 
     pub(crate) fn subscription(original: &str) -> Subscription {
         Subscription {

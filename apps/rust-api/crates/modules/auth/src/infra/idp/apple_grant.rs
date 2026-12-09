@@ -8,7 +8,7 @@ use std::time::Duration;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jsonwebtoken::{Algorithm, EncodingKey, Header};
-use rb_infra_security::Cipher;
+use oxb_infra_security::Cipher;
 use serde::{Deserialize, Serialize};
 
 use async_trait::async_trait;
@@ -189,7 +189,7 @@ mod tests {
     use std::process::{Command, Stdio};
 
     use jsonwebtoken::{DecodingKey, Validation};
-    use rb_infra_security::CryptoError;
+    use oxb_infra_security::CryptoError;
     use serde_json::Value;
 
     use super::*;

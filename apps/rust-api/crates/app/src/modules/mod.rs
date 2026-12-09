@@ -10,7 +10,7 @@
 //! Each module edits only its own file and its own line, so parallel work merges cleanly
 //! (ENG-537).
 
-use rb_kernel_platform::{Deps, Module};
+use oxb_kernel_platform::{Deps, Module};
 
 use crate::AppRunError;
 
@@ -53,10 +53,10 @@ pub fn build(deps: &Deps) -> Result<Vec<Box<dyn Module>>, AppRunError> {
 
 /// The boot check of ENG-601: every mail template a module sends is in the export embedded in the
 /// binary, so a build without `pnpm --filter @repo/email export:rust` refuses to start instead of
-/// answering 500 on each mail (`rb_app::run` and `rb_app::seed`).
+/// answering 500 on each mail (`oxb_app::run` and `oxb_app::seed`).
 pub fn check_mail_templates(
     mods: &[Box<dyn Module>],
-    renderer: &rb_infra_mailer::Renderer,
+    renderer: &oxb_infra_mailer::Renderer,
 ) -> Result<(), AppRunError> {
     let names: Vec<&str> = mods
         .iter()
@@ -89,9 +89,9 @@ mod tests {
     async fn boot_refuses_missing_mail_templates() {
         let rt = Runtime::offline(offline_config().unwrap()).unwrap();
         let mods = build(&rt.deps).unwrap();
-        check_mail_templates(&mods, &rb_infra_mailer::Renderer::embedded())
+        check_mail_templates(&mods, &oxb_infra_mailer::Renderer::embedded())
             .expect("the export is embedded");
-        let empty = rb_infra_mailer::Renderer::new("/nonexistent/rb-mail-templates");
+        let empty = oxb_infra_mailer::Renderer::new("/nonexistent/oxb-mail-templates");
         let e = check_mail_templates(&mods, &empty).unwrap_err().to_string();
         for name in ["otp-code", "admin-invite", "support-request-reply"] {
             assert!(e.contains(name), "{e}");

@@ -650,7 +650,7 @@ function cmdSet({ positional }) {
     if (task.kind === 'phase' && PLAN_ONLY.has(key))
       throw new TaskError(`${key} is set on the plan (${task.plan.id}), not on a phase`);
     if (key === 'title') {
-      // `title=BP-12.1 New` and `title=New` mean the same: the id is added once.
+      // `title=OXB-12.1 New` and `title=New` mean the same: the id is added once.
       retitled = SETTABLE.title(value).replace(new RegExp(`^${task.id.replace('.', '\\.')} `), '');
       if (!retitled) throw new TaskError('title cannot be empty');
       fields.title = `${task.id} ${retitled}`;
@@ -1001,7 +1001,7 @@ function cmdRenumber({ positional, flags }) {
 
 // ── Workers ─────────────────────────────────────────────────────────────────
 
-/** `BP-12.1` → branch `task/bp-12-1`, the same name for its worktree folder. */
+/** `OXB-12.1` → branch `task/oxb-12-1`, the same name for its worktree folder. */
 const taskBranch = (id) => `task/${id.toLowerCase().replace(/\./g, '-')}`;
 /** Inside the repo by default (gitignored), so agents with access to the repo can work there. */
 const WORKTREE_ROOT = resolve(REPO_ROOT, CONFIG.worktreeDir ?? '.worktrees');

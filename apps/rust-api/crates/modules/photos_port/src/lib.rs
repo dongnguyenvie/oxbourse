@@ -1,6 +1,6 @@
-//! `rb_mod_photos_port`: what other modules may use of the photos module: DTOs only (ENG-583). A
-//! consumer (users, admin) never depends on `rb_mod_photos`; it declares the trait it needs in its
-//! own crate, and `rb_app` adapts `rb_mod_photos::PhotosProvider` to it in
+//! `oxb_mod_photos_port`: what other modules may use of the photos module: DTOs only (ENG-583). A
+//! consumer (users, admin) never depends on `oxb_mod_photos`; it declares the trait it needs in its
+//! own crate, and `oxb_app` adapts `oxb_mod_photos::PhotosProvider` to it in
 //! `adapters/<consumer>_photos.rs`.
 
 use chrono::{DateTime, Utc};

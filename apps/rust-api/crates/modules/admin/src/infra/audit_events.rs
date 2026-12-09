@@ -2,8 +2,8 @@
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use rb_kernel_core::ids;
-use rb_kernel_db::{Conn, DbError};
+use oxb_kernel_core::ids;
+use oxb_kernel_db::{Conn, DbError};
 use serde_json::Value;
 
 use super::store::PgStore;
@@ -87,12 +87,12 @@ impl AuditLogRepository for PgStore {
 mod tests {
     #![allow(clippy::unwrap_used, clippy::expect_used)]
     use chrono::Duration;
-    use rb_kernel_core::ids;
+    use oxb_kernel_core::ids;
 
     use super::*;
 
     async fn insert(
-        db: &rb_kernel_db::Db,
+        db: &oxb_kernel_db::Db,
         actor: Option<&str>,
         action: &str,
         target: Option<&str>,
@@ -116,12 +116,12 @@ mod tests {
 
     #[tokio::test]
     async fn audit_events_repo() {
-        let Some(db) = rb_kernel_testkit::db() else {
+        let Some(db) = oxb_kernel_testkit::db() else {
             return;
         };
-        let email = rb_kernel_testkit::email("audit");
-        let actor = rb_kernel_testkit::seed_staff(&db, &email, "admin", "x", None).await;
-        let target = rb_kernel_testkit::seed_user(&db, &rb_kernel_testkit::email("t")).await;
+        let email = oxb_kernel_testkit::email("audit");
+        let actor = oxb_kernel_testkit::seed_staff(&db, &email, "admin", "x", None).await;
+        let target = oxb_kernel_testkit::seed_user(&db, &oxb_kernel_testkit::email("t")).await;
         let (a1, a2) = (
             format!("t.one.{}", ids::new_string()),
             format!("t.two.{}", ids::new_string()),

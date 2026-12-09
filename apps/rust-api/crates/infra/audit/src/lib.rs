@@ -1,4 +1,4 @@
-//! `rb_infra_audit`: the admin audit log (`admin_audit_events`).
+//! `oxb_infra_audit`: the admin audit log (`admin_audit_events`).
 //!
 //! [`AuditWriter::write`] takes the caller's `&mut Tx`, so a change and its audit row commit
 //! together and a failed write fails the transaction (RB-1 Design, `kernel/db`). Drivers:
@@ -13,7 +13,7 @@ use std::pin::Pin;
 use std::sync::Mutex;
 
 use chrono::{DateTime, Utc};
-use rb_kernel_db::Tx;
+use oxb_kernel_db::Tx;
 use uuid::Uuid;
 
 /// One audit row.
@@ -43,7 +43,7 @@ pub struct AuditEvent {
 #[derive(Debug, thiserror::Error)]
 pub enum AuditError {
     #[error("audit: {0}")]
-    Db(#[from] rb_kernel_db::DbError),
+    Db(#[from] oxb_kernel_db::DbError),
 }
 
 /// A boxed future, so [`AuditWriter`] stays object safe (`Arc<dyn AuditWriter>` in Deps).
@@ -58,7 +58,7 @@ pub trait AuditWriter: Send + Sync {
 
 fn hashed(s: Option<&str>) -> Option<String> {
     s.filter(|s| !s.is_empty())
-        .map(|s| rb_infra_security::sha256_hex(s.as_bytes()))
+        .map(|s| oxb_infra_security::sha256_hex(s.as_bytes()))
 }
 
 /// Writes to `admin_audit_events` on the transaction's connection.
@@ -73,7 +73,7 @@ impl AuditWriter for PostgresAuditWriter {
         Box::pin(async move {
             let id = match e.id {
                 Some(id) => id,
-                None => rb_kernel_core::ids::new(),
+                None => oxb_kernel_core::ids::new(),
             };
             let created_at = e.created_at.unwrap_or_else(Utc::now);
             sqlx::query(
@@ -96,7 +96,7 @@ impl AuditWriter for PostgresAuditWriter {
             .bind(created_at)
             .execute(tx.executor())
             .await
-            .map_err(rb_kernel_db::DbError::from_sqlx)?;
+            .map_err(oxb_kernel_db::DbError::from_sqlx)?;
             Ok(())
         })
     }
@@ -136,12 +136,12 @@ impl AuditWriter for MemoryAuditWriter {
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
-    use rb_kernel_db::{Db, DbOptions};
+    use oxb_kernel_db::{Db, DbOptions};
     use sqlx::Row as _;
 
     use super::*;
 
-    /// Postgres migrated by `rb_bin_cli migrate` (`TEST_DATABASE_URL`); the integration tests
+    /// Postgres migrated by `oxb_bin_cli migrate` (`TEST_DATABASE_URL`); the integration tests
     /// report and return when it is not set.
     async fn db() -> Option<Db> {
         let Ok(url) = std::env::var("TEST_DATABASE_URL") else {
@@ -256,8 +256,8 @@ mod tests {
         .unwrap();
         let ip: String = row.get("actor_ip_hash");
         let ua: String = row.get("user_agent_hash");
-        assert_eq!(ip, rb_infra_security::sha256_hex(b"203.0.113.9"));
-        assert_eq!(ua, rb_infra_security::sha256_hex(b"Mozilla/5.0"));
+        assert_eq!(ip, oxb_infra_security::sha256_hex(b"203.0.113.9"));
+        assert_eq!(ua, oxb_infra_security::sha256_hex(b"Mozilla/5.0"));
         assert_eq!(ip.len(), 64);
         assert_ne!(ip, "203.0.113.9");
         assert_eq!(row.get::<Uuid, _>("actor_id"), actor);
