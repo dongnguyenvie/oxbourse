@@ -140,11 +140,126 @@ pub fn boundary_price(
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    #[ignore = "test ticket: aligned_open floors to the round length in UTC"]
-    fn aligned_open_floors() {}
+    use std::str::FromStr;
+
+    use chrono::{TimeZone, Utc};
+    use oxb_kernel_money::Decimal;
+
+    use super::*;
+
+    fn at(ms: i64) -> DateTime<Utc> {
+        Utc.timestamp_millis_opt(ms).unwrap()
+    }
+
+    fn tick(ms: i64, price: &str) -> IndexTick {
+        IndexTick {
+            id: format!("index.BTCUSDT.{ms}"),
+            at: at(ms),
+            price: Decimal::from_str(price).unwrap(),
+        }
+    }
 
     #[test]
-    #[ignore = "test ticket: boundary_price takes the first tick within the window, waits, then voids"]
-    fn boundary_price_window() {}
+    fn aligned_open_floors() {
+        let t0 = 1_800_000_000_i64; // a multiple of 60 and of 300
+        assert_eq!(t0 % 300, 0);
+        for (now_ms, len, want_s) in [
+            (t0 * 1000, 60, t0),
+            (t0 * 1000 + 1, 60, t0),
+            (t0 * 1000 + 59_999, 60, t0),
+            (t0 * 1000 + 60_000, 60, t0 + 60),
+            (t0 * 1000 + 299_999, 300, t0),
+            (t0 * 1000 + 300_000, 300, t0 + 300),
+            (t0 * 1000 + 61_000, 300, t0),
+            // sub-second and the epoch itself
+            (999, 60, 0),
+            (0, 60, 0),
+        ] {
+            assert_eq!(aligned_open(at(now_ms), len), at(want_s * 1000), "{now_ms} {len}");
+        }
+        // before the epoch it still floors (toward negative infinity)
+        assert_eq!(aligned_open(at(-1), 60), at(-60_000));
+        // a length ≤ 0 counts as 1 second
+        assert_eq!(aligned_open(at(1_500), 0), at(1_000));
+        assert_eq!(aligned_open(at(1_500), -5), at(1_000));
+    }
+
+    #[test]
+    fn round_times_and_the_rounds_to_ensure() {
+        let t = RoundTimes::new(at(60_000), 60);
+        assert_eq!(
+            (t.opens_at, t.locks_at, t.settles_at),
+            (at(60_000), at(120_000), at(180_000))
+        );
+        let [cur, next] = rounds_to_ensure(at(90_500), 60);
+        assert_eq!(cur, RoundTimes::new(at(60_000), 60));
+        assert_eq!(next, RoundTimes::new(at(120_000), 60));
+        // round R+1 opens when R locks (BIN-2)
+        assert_eq!(next.opens_at, cur.locks_at);
+        let [cur, next] = rounds_to_ensure(at(301_000), 300);
+        assert_eq!(cur.opens_at, at(300_000));
+        assert_eq!(next.opens_at, at(600_000));
+        assert_eq!(cur.settles_at, at(900_000));
+    }
+
+    #[test]
+    fn boundary_price_window() {
+        let b = at(120_000);
+        let w = PRICE_WINDOW_MS;
+        let g = PRICE_GRACE_MS;
+        // the first tick at the boundary or within the window prices the round (BIN-3)
+        for off in [0, 1, w - 1, w] {
+            let t = tick(120_000 + off, "64000.5");
+            assert_eq!(
+                boundary_price(b, Some(t.clone()), at(120_000 + off)),
+                BoundaryPrice::Price(t),
+                "offset {off}"
+            );
+        }
+        // the answer does not depend on when the run happens (EXC-22)
+        let t = tick(120_500, "1");
+        assert_eq!(
+            boundary_price(b, Some(t.clone()), at(10_000_000)),
+            BoundaryPrice::Price(t)
+        );
+        // first tick past the window: void at once (BIN-14, BIN-20)
+        assert_eq!(
+            boundary_price(b, Some(tick(120_000 + w + 1, "1")), at(120_000 + w + 1)),
+            BoundaryPrice::Missing
+        );
+        // no tick yet: wait through the window and the grace, then void
+        for now in [120_000, 120_000 + w, 120_000 + w + g] {
+            assert_eq!(boundary_price(b, None, at(now)), BoundaryPrice::Wait, "{now}");
+        }
+        assert_eq!(
+            boundary_price(b, None, at(120_000 + w + g + 1)),
+            BoundaryPrice::Missing
+        );
+        // a tick before the boundary or without a positive price never fixes a price
+        for bad in [tick(119_999, "1"), tick(120_100, "0"), tick(120_100, "-1")] {
+            assert_eq!(
+                boundary_price(b, Some(bad.clone()), at(120_500)),
+                BoundaryPrice::Wait
+            );
+            assert_eq!(
+                boundary_price(b, Some(bad), at(120_000 + w + g + 1)),
+                BoundaryPrice::Missing
+            );
+        }
+    }
+
+    #[test]
+    fn round_status_values() {
+        let all = [
+            (RoundStatus::Scheduled, "scheduled"),
+            (RoundStatus::Open, "open"),
+            (RoundStatus::Locked, "locked"),
+            (RoundStatus::Settling, "settling"),
+            (RoundStatus::Settled, "settled"),
+            (RoundStatus::Void, "void"),
+        ];
+        for (s, v) in all {
+            assert_eq!(s.as_str(), v);
+        }
+    }
 }

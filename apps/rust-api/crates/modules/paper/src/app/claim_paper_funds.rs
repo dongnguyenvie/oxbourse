@@ -56,9 +56,5 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: claimPaperFunds rules (credit once, cooldown, concurrent claims)"]
-    fn claim_paper_funds_rules() {}
-}
+// Tested on the booted app in `crates/app/tests/paper_http.rs` (`claim_paper_funds_http`: credit once, cooldown,
+// concurrent claims).

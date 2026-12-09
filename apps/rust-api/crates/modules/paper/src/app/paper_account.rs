@@ -87,9 +87,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: paperAccount rules (wallet order, next claim)"]
-    fn paper_account_rules() {}
-}
+// Tested on the booted app in `crates/app/tests/paper_http.rs` (`paper_account_http`).

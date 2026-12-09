@@ -89,9 +89,4 @@ pub(super) async fn paper_account(
     Ok(Json(out.into()))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: GET /v1/paper/account answers its contract and the problem codes"]
-    fn paper_account_http() {}
-}
+// Tested on the booted app in `crates/app/tests/paper_http.rs` (`paper_account_http`).

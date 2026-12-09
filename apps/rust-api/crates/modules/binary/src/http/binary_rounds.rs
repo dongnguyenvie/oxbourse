@@ -180,9 +180,4 @@ pub(super) async fn binary_rounds(
     Ok(Json(page.into()))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: GET /v1/binary/rounds answers its contract and the problem codes"]
-    fn binary_rounds_http() {}
-}
+// Tested on the booted app in `crates/app/tests/binary_http.rs` (`binary_rounds_http`).

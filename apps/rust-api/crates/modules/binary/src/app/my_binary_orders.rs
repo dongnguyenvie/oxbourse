@@ -52,9 +52,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: myBinaryOrders pages the member's orders of one book"]
-    fn my_binary_orders_rules() {}
-}
+// Tested over HTTP in `crates/app/tests/binary_http.rs` (`my_binary_orders_http`).

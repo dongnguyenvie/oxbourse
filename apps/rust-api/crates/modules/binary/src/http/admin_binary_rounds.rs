@@ -85,9 +85,4 @@ pub(super) async fn admin_binary_rounds(
     }))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: GET /v1/admin/binary/rounds answers its contract and filters"]
-    fn admin_binary_rounds_http() {}
-}
+// Tested on the booted app in `crates/app/tests/binary_http.rs` (`admin_binary_rounds_http`).

@@ -120,13 +120,5 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: run_advance_rounds is idempotent"]
-    fn run_advance_rounds_idempotent() {}
-
-    #[test]
-    #[ignore = "test ticket: replay: the same index log locks and settles the same rounds at the same prices"]
-    fn run_advance_rounds_replay() {}
-}
+// Tested on Postgres in `crates/app/tests/binary_flows.rs`: the run is idempotent (ENG-486) and a replay of the
+// recorded index file locks and settles the same rounds at the same prices (EXC-22).

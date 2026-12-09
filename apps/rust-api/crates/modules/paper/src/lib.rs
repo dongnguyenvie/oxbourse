@@ -63,9 +63,4 @@ impl Module for PaperModule {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: router exposes the operations of the module under tag paper"]
-    fn router_operations() {}
-}
+// Tested in `crates/app/tests/paper_http.rs` (`router_operations`).
