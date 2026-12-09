@@ -34,7 +34,7 @@ pub use ledger_admin::LedgerAdmin;
 pub use noop::{NoBlocks, NoChats, NoSanctions};
 pub use notifications_admin::NotificationsAdmin;
 pub use notifications_users::NotificationsUsers;
-pub use spot_admin::{SpotAssets, SpotAudit};
+pub use spot_admin::{SpotAssets, SpotAudit, SpotMmControl};
 pub use spot_depth::SpotDepth;
 pub use spot_ledger::SpotLedger;
 pub use spot_matching::SpotMatching;

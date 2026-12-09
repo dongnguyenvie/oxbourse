@@ -10,6 +10,9 @@ use uuid::Uuid;
 
 use super::quote::Params;
 
+/// The kill file when `MM_KILL_FILE` is not set.
+pub const DEFAULT_KILL_FILE: &str = "/tmp/oxb-mm-bot.kill";
+
 /// Why the settings are refused.
 #[derive(Debug, thiserror::Error)]
 #[error("mm-bot config: {0}")]
@@ -104,7 +107,7 @@ impl MmConfig {
                 &num("MM_MAX_ORDERS_PER_SEC", "20")?,
             )?,
             index_stale_ms: parse("MM_INDEX_STALE_MS", &num("MM_INDEX_STALE_MS", "3000")?)?,
-            kill_file: PathBuf::from(num("MM_KILL_FILE", "/tmp/oxb-mm-bot.kill")?),
+            kill_file: PathBuf::from(num("MM_KILL_FILE", DEFAULT_KILL_FILE)?),
         })
     }
 

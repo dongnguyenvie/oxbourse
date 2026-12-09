@@ -10,7 +10,7 @@ use oxb_kernel_db::Tx;
 use oxb_kernel_platform::Deps;
 use oxb_mod_admin::app::{AuditProvider, AuditRecorder};
 use oxb_mod_assets::{AssetsModule, AssetsReader};
-use oxb_mod_spot::app::{AssetRef, Assets, Audit, StaffAction};
+use oxb_mod_spot::app::{AssetRef, Assets, Audit, MmControl, MmSettings, StaffAction};
 use uuid::Uuid;
 
 /// The admin `AuditProvider` as spot's [`Audit`].
@@ -65,5 +65,61 @@ impl Assets for SpotAssets {
                     enabled: a.enabled,
                 })
             }))
+    }
+}
+
+/// The kill switch of the market-maker bot as spot's [`MmControl`] (PAP-12, XAD-22): the file
+/// `MM_KILL_FILE`, which the bot cancels everything for while it exists.
+pub struct SpotMmControl {
+    enabled: bool,
+    member_id: Option<Uuid>,
+    symbols: Vec<String>,
+    kill_file: std::path::PathBuf,
+}
+
+impl SpotMmControl {
+    /// Reads the `MM_*` variables; it only reads, so the offline build works. A setting that does
+    /// not parse reads as a bot that is off.
+    pub fn new() -> Self {
+        let cfg = crate::mm_bot::MmConfig::from_env("development").ok();
+        Self {
+            enabled: cfg.as_ref().is_some_and(|c| c.enabled),
+            member_id: cfg.as_ref().map(|c| c.member_id).filter(|m| !m.is_nil()),
+            symbols: cfg.as_ref().map(|c| c.symbols.clone()).unwrap_or_default(),
+            kill_file: cfg.map_or_else(
+                || std::path::PathBuf::from(crate::mm_bot::DEFAULT_KILL_FILE),
+                |c| c.kill_file,
+            ),
+        }
+    }
+}
+
+impl Default for SpotMmControl {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[async_trait]
+impl MmControl for SpotMmControl {
+    fn settings(&self) -> MmSettings {
+        MmSettings {
+            enabled: self.enabled,
+            killed: self.kill_file.exists(),
+            member_id: self.member_id,
+            symbols: self.symbols.clone(),
+        }
+    }
+
+    async fn set_killed(&self, killed: bool) -> Result<(), AppError> {
+        let res = if killed {
+            tokio::fs::write(&self.kill_file, b"stopped from the admin console\n").await
+        } else {
+            match tokio::fs::remove_file(&self.kill_file).await {
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+                other => other,
+            }
+        };
+        res.map_err(AppError::internal)
     }
 }
