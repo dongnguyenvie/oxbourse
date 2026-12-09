@@ -1,4 +1,4 @@
-import { adminSignOut } from '~/core/api/__generated__/server/admin-auth/admin-auth';
+import { adminSignOut } from '~/core/api/__generated__/server/admin/admin';
 import { defineEventHandler } from 'h3';
 import {
   clearAdminRefreshCookie,

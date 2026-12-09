@@ -25,7 +25,7 @@ pub struct AdminChangePasswordRequest {
     post,
     path = "/admin/auth/change-password",
     operation_id = "adminChangePassword",
-    tag = "admin-auth",
+    tag = "admin",
     summary = "Change the password; ends every other session",
     security(("adminBearer" = [])),
     request_body = AdminChangePasswordRequest,

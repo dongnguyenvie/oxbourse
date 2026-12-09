@@ -75,8 +75,10 @@ for (const path of files) {
       if (tag) {
         const [, app, name] = tag;
         if (app !== 'server') used[app].add(name);
-        if (app !== 'server' && (app === 'admin') !== name.startsWith('admin-'))
-          findings.push(`${at}: ${rest}: member tags come from member/, admin-* tags from admin/`);
+        if (app !== 'server' && (app === 'admin') !== (name === 'admin' || name.startsWith('admin-')))
+          findings.push(
+            `${at}: ${rest}: member tags come from member/, the admin tag and admin-* tags from admin/`,
+          );
       } else if (!/^(member|admin|server)\/models$/.test(rest) && !inApi) {
         findings.push(
           `${at}: import of __generated__ internals (${rest}); use a tag module <app>/<tag>/<tag> or <app>/models`,
