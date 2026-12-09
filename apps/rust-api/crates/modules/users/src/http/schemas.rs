@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 use crate::app::{
-    ContactChangeRequest as ContactChange, Me, MemberIdentity as IdentityRow, MemberRow, UseCases,
+    ContactChangeRequest as ContactChange, Me, MemberIdentity as IdentityRow, UseCases,
 };
 
 /// The signed-in member who also holds the current consent: `MemberAuth`, then the consent guard,
@@ -108,23 +108,6 @@ pub struct MeOutputBody {
 impl From<Me> for MeOutputBody {
     fn from(m: Me) -> Self {
         Self { me: m.into() }
-    }
-}
-
-// A member of the directory.
-#[derive(Debug, Serialize, ToSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct MemberCard {
-    id: String,
-    name: String,
-}
-
-impl From<MemberRow> for MemberCard {
-    fn from(m: MemberRow) -> Self {
-        Self {
-            id: m.id,
-            name: m.name,
-        }
     }
 }
 

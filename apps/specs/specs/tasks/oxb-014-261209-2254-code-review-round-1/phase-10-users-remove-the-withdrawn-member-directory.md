@@ -3,18 +3,21 @@ title: "OXB-14.10 Users: remove the withdrawn member directory; data export thro
 id: OXB-14.10
 kind: phase
 plan: OXB-14
-status: todo
+status: done
 area: rust
 model: sonnet
 brainstorm: no
 priority: P1
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-14-10
 blocked_by: []
 specs: [ACC-190, ENG-581, ENG-567]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-10"
 order: 10
+started: "2026-12-09"
+finished: "2026-12-10"
+minutes: 23
 ---
 
 # OXB-14.10 Users: remove the withdrawn member directory; data export through the auth port
@@ -62,3 +65,6 @@ Delete both operations (and their schemas/tests); the export reads identities an
 ## Notes
 
 ## Log
+
+- 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 23m: Removed members/member operations, use cases and directory repo port; data export reads identities and consents through Accounts (auth_port UserConsent).

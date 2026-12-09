@@ -8,8 +8,8 @@ use oxb_kernel_core::AppError;
 use oxb_kernel_core::enums::Locale;
 use oxb_kernel_db::Conn;
 use oxb_mod_auth_port::{
-    AuthPayload, BanListQuery, ClientMeta, DeviceInput, OtpChallenge, UserIdentity, UserSession,
-    VerifiedIdentity,
+    AuthPayload, BanListQuery, ClientMeta, DeviceInput, OtpChallenge, UserConsent, UserIdentity,
+    UserSession, VerifiedIdentity,
 };
 
 /// The auth module as the users module consumes it.
@@ -55,6 +55,9 @@ pub trait Accounts: Send + Sync {
         conn: Conn<'_>,
         user_id: &str,
     ) -> Result<Vec<UserIdentity>, AppError>;
+
+    /// The documents the member accepted, oldest first (the data export).
+    async fn consents(&self, conn: Conn<'_>, user_id: &str) -> Result<Vec<UserConsent>, AppError>;
 
     /// The ids of the members with an identity of this provider subject (admin search).
     async fn user_ids_by_subject(

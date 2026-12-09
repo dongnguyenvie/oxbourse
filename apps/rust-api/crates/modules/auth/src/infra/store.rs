@@ -85,6 +85,37 @@ const IDENTITY_COLUMNS: &str = "id::text AS id, user_id::text AS user_id, provid
 
 /// A row of `identities`.
 #[derive(sqlx::FromRow)]
+struct ConsentRow {
+    id: String,
+    user_id: String,
+    document: String,
+    version: String,
+    accepted_at: DateTime<Utc>,
+    ip: Option<String>,
+    user_agent: Option<String>,
+    platform: Option<String>,
+    app_version: Option<String>,
+    created_at: DateTime<Utc>,
+}
+
+impl From<ConsentRow> for Consent {
+    fn from(r: ConsentRow) -> Self {
+        Self {
+            id: r.id,
+            user_id: r.user_id,
+            document: r.document,
+            version: r.version,
+            accepted_at: r.accepted_at,
+            ip: r.ip,
+            user_agent: r.user_agent,
+            platform: r.platform,
+            app_version: r.app_version,
+            created_at: r.created_at,
+        }
+    }
+}
+
+#[derive(sqlx::FromRow)]
 struct IdentityRow {
     id: String,
     user_id: String,
@@ -347,6 +378,18 @@ impl Repository for PgStore {
         .fetch_one(&mut *guard)
         .await
         .map_err(DbError::from_sqlx)
+    }
+
+    async fn list_consents(&self, conn: Conn<'_>, user_id: &str) -> Result<Vec<Consent>, DbError> {
+        let mut guard = conn.acquire().await?;
+        let rows: Vec<ConsentRow> = sqlx::query_as(
+            "SELECT id::text AS id, user_id::text AS user_id, document, version, accepted_at, ip,              user_agent, platform, app_version, created_at FROM consents WHERE user_id = $1::uuid              ORDER BY consents.accepted_at, consents.id",
+        )
+        .bind(user_id)
+        .fetch_all(&mut *guard)
+        .await
+        .map_err(DbError::from_sqlx)?;
+        Ok(rows.into_iter().map(Into::into).collect())
     }
 
     async fn create_consents(&self, conn: Conn<'_>, rows: &[Consent]) -> Result<(), DbError> {
