@@ -1336,5 +1336,66 @@
       "ENGINE_UNAVAILABLE": "Không kết nối được thị trường. Hãy thử lại sau giây lát.",
       "IDEMPOTENCY_CONFLICT": "Khóa lệnh này đã dùng cho một lệnh khác. Hãy thử lại."
     }
+  },
+  "futuresPositions": {
+    "title": "Vị thế",
+    "signIn": "Đăng nhập để xem vị thế của bạn.",
+    "empty": "Chưa có vị thế đang mở.",
+    "cancel": "Hủy",
+    "sending": "Đang gửi…",
+    "col": {
+      "symbol": "Hợp đồng",
+      "side": "Hướng",
+      "size": "Khối lượng",
+      "entry": "Giá vào",
+      "mark": "Giá đánh dấu",
+      "liquidation": "Giá thanh lý",
+      "margin": "Ký quỹ",
+      "pnl": "Lãi/lỗ chưa chốt"
+    },
+    "direction": {
+      "LONG": "Mua (Long)",
+      "SHORT": "Bán (Short)",
+      "FLAT": "Không vị thế"
+    },
+    "close": {
+      "action": "Đóng",
+      "title": "Đóng {symbol} theo giá thị trường",
+      "body": "Lệnh thị trường chỉ giảm vị thế sẽ được gửi cho toàn bộ vị thế. Lệnh khớp ở giá tốt nhất hiện có, có thể khác giá đánh dấu.",
+      "confirm": "Đóng vị thế",
+      "sent": "Đã gửi lệnh đóng."
+    },
+    "margin": {
+      "action": "Ký quỹ",
+      "title": "Ký quỹ của {symbol}",
+      "body": "Thêm ký quỹ để đẩy giá thanh lý ra xa, hoặc rút phần không cần. Lãi chưa chốt không thể rút.",
+      "add": "Thêm",
+      "remove": "Rút",
+      "available": "Khả dụng trong ví hợp đồng",
+      "amount": "Số tiền ({asset})",
+      "confirm": {
+        "ADD": "Thêm ký quỹ",
+        "REMOVE": "Rút ký quỹ"
+      },
+      "done": {
+        "ADD": "Đã thêm ký quỹ.",
+        "REMOVE": "Đã rút ký quỹ."
+      },
+      "issues": {
+        "AMOUNT_REQUIRED": "Nhập số tiền.",
+        "INVALID_AMOUNT": "Nhập số lớn hơn 0, tối đa {scale} chữ số thập phân.",
+        "NOT_ENOUGH": "Số dư khả dụng không đủ."
+      }
+    },
+    "errors": {
+      "NO_POSITION": "Vị thế này đã được đóng.",
+      "INSUFFICIENT_FUNDS": "Số dư khả dụng không đủ.",
+      "INSUFFICIENT_MARGIN": "Số tiền vượt mức vị thế cho phép.",
+      "NO_MARK_PRICE": "Chưa có giá đánh dấu. Thử lại sau giây lát.",
+      "MARKET_HALTED": "Thị trường đang tạm dừng.",
+      "ENGINE_BUSY": "Thị trường đang bận. Thử lại sau giây lát.",
+      "ENGINE_UNAVAILABLE": "Không kết nối được thị trường. Thử lại sau giây lát.",
+      "IDEMPOTENCY_CONFLICT": "Khóa yêu cầu này đã dùng cho một yêu cầu khác. Hãy thử lại."
+    }
   }
 }
