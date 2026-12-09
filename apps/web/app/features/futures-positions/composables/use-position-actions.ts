@@ -5,8 +5,10 @@ import { errorFailure, type ApiFailure } from '~/core/api/api-errors';
 
 /**
  * XUI-14: the two actions of a position row. Close sends a `MARKET` order on the other side, for
- * the whole quantity, `reduceOnly` (FUT-4, FUT-9: it never opens the opposite position). Margin
- * add / remove goes to `adjustFuturesMargin` (RSK-10, RSK-11). One `Idempotency-Key` per attempt,
+ * the whole quantity, `reduceOnly` (FUT-4, FUT-9: it never opens the opposite position); a hedge
+ * side's close carries its `positionSide` instead, which makes it reduce-only (RSK-53, XUI-22).
+ * Margin add / remove goes to `adjustFuturesMargin` with the position's side (RSK-10, RSK-11,
+ * RSK-53). One `Idempotency-Key` per attempt,
  * kept across retries of the same action and renewed after a success (XAP-2).
  */
 export function usePositionActions() {
@@ -42,14 +44,24 @@ export function usePositionActions() {
           side: p.direction === 'LONG' ? 'SELL' : 'BUY',
           type: 'MARKET',
           quantity: p.quantity,
-          reduceOnly: true,
+          ...(p.positionSide === 'BOTH' ? { reduceOnly: true } : { positionSide: p.positionSide }),
         },
         { headers },
       ),
     );
 
-  const adjustMargin = (symbol: string, type: 'ADD' | 'REMOVE', amount: string) =>
-    run((headers) => adjustFuturesMargin(symbol, { type, amount: amount.trim() }, { headers }));
+  const adjustMargin = (p: FuturesPosition, type: 'ADD' | 'REMOVE', amount: string) =>
+    run((headers) =>
+      adjustFuturesMargin(
+        p.symbol,
+        {
+          type,
+          amount: amount.trim(),
+          ...(p.positionSide === 'BOTH' ? {} : { positionSide: p.positionSide }),
+        },
+        { headers },
+      ),
+    );
 
   return { submitting, failure, reset, closeAtMarket, adjustMargin };
 }

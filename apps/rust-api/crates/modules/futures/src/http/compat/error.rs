@@ -63,6 +63,7 @@ pub fn compat_code(code: &str) -> i32 {
         codes::WOULD_IMMEDIATELY_TRIGGER => -2021,
         codes::NO_POSITION => -2027,
         codes::LEVERAGE_TOO_HIGH => -4028,
+        codes::MARGIN_TYPE_LOCKED => -4048,
         codes::NO_MARK_PRICE => -1008,
         codes::ORDER_NOT_OPEN => -2011,
         codes::NOT_FOUND => -2013,

@@ -8,7 +8,9 @@ use oxb_kernel_http::{HttpResult, Json, MemberAuth, Path};
 use serde::Deserialize;
 use utoipa::{IntoParams, ToSchema};
 
-use super::schemas::{FuturesPositionBody, idempotency_key, member_id, positive, required_symbol};
+use super::schemas::{
+    FuturesPositionBody, PositionSideChoice, idempotency_key, member_id, positive, required_symbol,
+};
 use crate::app::{AdjustFuturesMarginInput, MarginChange, UseCases};
 
 // The path of `adjustFuturesMargin`.
@@ -37,6 +39,10 @@ pub struct AdjustFuturesMarginInputBody {
     change: ChangeChoice,
     /// Settle asset amount, a positive decimal string
     amount: String,
+    /// The position: absent or `BOTH` in one-way mode, `LONG` or `SHORT` in hedge mode (RSK-53)
+    #[serde(default)]
+    #[schema(inline)]
+    position_side: Option<PositionSideChoice>,
 }
 
 #[utoipa::path(
@@ -71,6 +77,7 @@ pub(super) async fn adjust_futures_margin(
             },
             amount: positive("body.amount", &body.amount)?,
             idempotency_key: key,
+            position_side: body.position_side.map(Into::into),
         })
         .await?;
     Ok(Json(out.into()))
