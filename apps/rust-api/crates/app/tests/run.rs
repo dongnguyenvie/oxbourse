@@ -282,8 +282,11 @@ async fn worker_boots_and_idles(logs: &Logs) {
         config(port, &[("SHUTDOWN_DRAIN_MS", "500")]),
         Role::worker(),
     ));
-    logs.wait_for_after(before, "workers, schedules, events relay and module tasks running")
-        .await;
+    logs.wait_for_after(
+        before,
+        "workers, schedules, events relay and module tasks running",
+    )
+    .await;
     tokio::time::sleep(Duration::from_millis(300)).await;
     assert!(
         !task.is_finished(),
