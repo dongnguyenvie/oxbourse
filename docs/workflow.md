@@ -1,7 +1,7 @@
 # Workflow
 
 How to take a task from start to commit in this repo. The rules are in
-`apps/specs/specs/boilerplate/engineering.md` *Workflow* (ENG-530..539); this page is the order and
+`apps/specs/specs/oxbourse/engineering.md` *Workflow* (ENG-530..539); this page is the order and
 the commands. Where code goes in each app: [`rust-api-architecture.md`](rust-api-architecture.md),
 [`web-architecture.md`](web-architecture.md), [`mobile-architecture.md`](mobile-architecture.md).
 
@@ -61,7 +61,7 @@ pnpm task done RB-12.1 --note "what shipped"
 
 ## 3. Spec first (ENG-531)
 
-1. Find the rule in `apps/specs/specs/boilerplate/` (start at `_index.md`). Engineering rules are in
+1. Find the rule in `apps/specs/specs/oxbourse/` (start at `_index.md`). Engineering rules are in
    `engineering.md`.
 2. If the change adds behaviour the spec does not describe, write the rule first, in the same
    commit as the code. A new rule takes the next free ID of its section (`_index.md` *Spec

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Spec lint: checks rule IDs in apps/specs/specs/boilerplate/*.md against each other
+ * Spec lint: checks rule IDs in apps/specs/specs/oxbourse/*.md against each other
  * and against the code. See engineering.md 'Spec lint'.
  *
  * The rule prefixes come only from the `prefixes: [ACC]` front-matter of each spec file
@@ -22,7 +22,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { basename, join, relative } from 'node:path';
 
 const ROOT = join(import.meta.dirname, '..');
-const SPEC_DIR = join(ROOT, 'apps/specs/specs/boilerplate');
+const SPEC_DIR = join(ROOT, 'apps/specs/specs/oxbourse');
 const VERBOSE = process.argv.includes('--verbose');
 // Not rule IDs even if a prefix ever collides with them.
 const ALLOW = new Set([

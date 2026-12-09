@@ -3,7 +3,7 @@
 Nuxt 4 (srcDir `app/`, `~` = `app/`) + shadcn-vue + Tailwind 4 + Pinia + Orval (REST), port 3001: the web
 app, the public legal pages and the admin console. Map, reasons and worked examples:
 `docs/web-architecture.md`; tokens and theming: `docs/design-guidelines.md`. Rules:
-`apps/specs/specs/boilerplate/engineering.md` (*Web structure*, *Web data access*, *Web errors*,
+`apps/specs/specs/oxbourse/engineering.md` (*Web structure*, *Web data access*, *Web errors*,
 *Web i18n*, *Web app shell*, *Web design tokens*, *Web UI states and formatting*). Workflow:
 `docs/workflow.md`.
 

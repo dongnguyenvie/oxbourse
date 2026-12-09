@@ -266,7 +266,7 @@ impl ConsentDocument {
 }
 
 /// `MemberStatus` (`packages/core` `auth.enum.ts`).
-/// Member lifecycle, see specs/boilerplate/accounts.md "Member status".
+/// Member lifecycle, see specs/oxbourse/accounts.md "Member status".
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum MemberStatus {
     #[serde(rename = "ONBOARDING")]

@@ -1,20 +1,19 @@
 ---
 title: Spec hub
-description: Single source of truth for the Boilerplate product spec — business rules that the API, web and mobile apps are built against.
+description: Single source of truth for the Oxbourse product spec — business rules that the API, web and mobile apps are built against.
 order: 0
 ---
 
-# Boilerplate — spec hub
+# Oxbourse — spec hub
 
-Boilerplate is a Go + TypeScript foundation (auth, users, admin, files, realtime,
-notifications) with five demo modules: chats, photos, safety, moderation and
-store subscriptions.
+Oxbourse is an open-source, self-hostable crypto exchange (binary options, spot, USDT-M perpetuals)
+in Rust + TypeScript, built on a Rust + TypeScript foundation.
 
-➡️ **[Boilerplate spec](/specs/boilerplate/_index)** — start here. Product in one
+➡️ **[Oxbourse spec](/specs/oxbourse/_index)** — start here. Product in one
 paragraph, glossary, the seven business-logic principles expanded into numbered
 rules, spec conventions, shared constants and the API module map.
 
-The [spec map](/specs/boilerplate/_index#spec-map) there lists every spec file with
+The [spec map](/specs/oxbourse/_index#spec-map) there lists every spec file with
 its rule prefix and what it covers.
 
 How to use it: a feature has a spec here **before** it is built. If the spec is
