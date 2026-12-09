@@ -23,7 +23,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use oxb_app::Runtime;
-use oxb_app::adapters::{FuturesLedger, FuturesMatching, FuturesRisk};
+use oxb_app::adapters::{FuturesAudit, FuturesBook, FuturesLedger, FuturesMatching, FuturesRisk};
 use oxb_app::matching::{MemorySnapshotStore, ShardSettings, run_shard};
 use oxb_infra_eventlog::Subject;
 use oxb_kernel_config::{Config, Vars};
@@ -160,6 +160,8 @@ async fn harness_on(symbol: Option<String>) -> Option<H> {
         },
         Arc::new(FuturesRisk),
         feeds.clone(),
+        Arc::new(FuturesAudit::new(&rt.deps)),
+        Arc::new(FuturesBook::new(&rt.deps)),
         rt.deps.realtime.clone(),
         rt.deps.guards.clone(),
     ));
