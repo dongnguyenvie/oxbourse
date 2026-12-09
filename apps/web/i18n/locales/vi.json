@@ -55,6 +55,7 @@
     },
     "app": {
       "label": "Ứng dụng",
+      "trade": "Giao dịch",
       "home": "Trang chủ",
       "settings": "Cài đặt",
       "wallet": "Ví"
