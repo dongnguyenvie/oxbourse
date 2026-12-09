@@ -101,10 +101,3 @@ impl UseCases {
         })
     }
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: createTransfer rules (LED-30, LED-20)"]
-    fn create_transfer_rules() {}
-}

@@ -82,8 +82,71 @@ impl PriceFeed for ReplayFeed {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
-    #[test]
-    #[ignore = "test ticket: replay passes the shared contract suite"]
-    fn replay_contract() {}
+    use super::*;
+    use crate::contract;
+
+    const FIXTURE: &str = include_str!("../fixtures/btcusdt.jsonl");
+
+    fn expected() -> Vec<Tick> {
+        FIXTURE
+            .lines()
+            .map(|l| serde_json::from_str(l).unwrap())
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn replay_contract() {
+        let mut feed = ReplayFeed::from_jsonl(FIXTURE, Pace::Instant).unwrap();
+        contract::yields_ticks_in_order(&mut feed, &expected(), false).await;
+        // `connect` rewinds: the same ticks again.
+        contract::yields_ticks_in_order(&mut feed, &expected(), false).await;
+        assert_eq!(feed.source(), "replay");
+    }
+
+    #[tokio::test]
+    async fn blank_lines_are_ignored_and_bad_lines_name_their_number() {
+        let text = format!("\n{}\n   \n", FIXTURE.lines().next().unwrap());
+        let mut feed = ReplayFeed::from_jsonl(&text, Pace::Instant).unwrap();
+        feed.connect().await.unwrap();
+        assert!(feed.next_tick().await.unwrap().is_some());
+        assert!(feed.next_tick().await.unwrap().is_none());
+        assert!(feed.next_tick().await.unwrap().is_none(), "stays ended");
+        let bad = format!("{}\nnot json\n", FIXTURE.lines().next().unwrap());
+        let err = ReplayFeed::from_jsonl(&bad, Pace::Instant).unwrap_err();
+        assert!(
+            matches!(&err, FeedError::Input(m) if m.contains("line 2")),
+            "{err}"
+        );
+        assert!(ReplayFeed::from_file("no/such/file.jsonl", Pace::Instant).is_err());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn recorded_pace_sleeps_the_gaps_divided() {
+        let mut feed = ReplayFeed::from_jsonl(FIXTURE, Pace::Recorded(10)).unwrap();
+        feed.connect().await.unwrap();
+        let start = tokio::time::Instant::now();
+        let (got, end) = contract::drain(&mut feed, 100).await;
+        assert_eq!(got.len(), 6);
+        assert!(end.is_none());
+        // 1000 -> 1290 is 290 ms of recorded time: 29 ms at 10x.
+        assert_eq!(start.elapsed(), Duration::from_millis(29));
+    }
+
+    #[tokio::test]
+    async fn run_ends_without_reconnecting_when_replay_ends() {
+        let mut feed = ReplayFeed::from_jsonl(FIXTURE, Pace::Instant).unwrap();
+        let (tx, mut rx) = tokio::sync::mpsc::channel(16);
+        let mut b = crate::Backoff::default();
+        crate::run(&mut feed, &tx, Duration::from_secs(1), &mut b)
+            .await
+            .unwrap();
+        drop(tx);
+        let mut n = 0;
+        while rx.recv().await.is_some() {
+            n += 1;
+        }
+        assert_eq!(n, 6);
+    }
 }

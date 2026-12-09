@@ -127,10 +127,3 @@ pub(super) async fn list_balances(
         .await?;
     Ok(Json(PageLedgerBalanceBody::of(page)))
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: GET /v1/ledger/balances answers its contract and the problem codes"]
-    fn list_balances_http() {}
-}
