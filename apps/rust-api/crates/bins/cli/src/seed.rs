@@ -180,7 +180,7 @@ async fn mm_funds(db: &Db) -> anyhow::Result<()> {
             .execute(&mut *tx)
             .await?;
         for (account, side) in [(system_account, "debit"), (member_account, "credit")] {
-            sqlx::query("INSERT INTO ledger_postings (id, entry_id, account_id, asset_id, side, amount, created_at) VALUES ($1, $2, $3, $4, $5::ledger_side, $6::numeric, $7)")
+            sqlx::query("INSERT INTO ledger_postings (id, entry_id, account_id, asset_id, side, amount, created_at) VALUES ($1, $2, $3, $4, $5::text, $6::numeric, $7)")
                 .bind(ids::new())
                 .bind(entry)
                 .bind(account)
