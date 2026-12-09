@@ -1,5 +1,5 @@
-//! [`SweepStore`] over `wallet_sweeps`, the sweep marks of `wallet_deposits`, the thresholds of
-//! `asset_networks` and `wallet_hot_wallet_alerts` (WAL-33, WAL-34). Amounts cross the wire as
+//! [`SweepStore`] over `wallet_sweeps`, the sweep marks of `wallet_deposits` and
+//! `wallet_hot_wallet_alerts`; the thresholds come from the registry (`AssetRegistry`) (WAL-33, WAL-34). Amounts cross the wire as
 //! text; addresses are compared lowercase.
 
 use async_trait::async_trait;
@@ -8,10 +8,10 @@ use oxb_kernel_db::{Conn, DbError};
 use oxb_kernel_money::Amount;
 use uuid::Uuid;
 
-use super::{PgStore, amount, decode, small};
+use super::{PgStore, decode};
 use crate::app::{SweepMark, SweepStore};
 use crate::domain::{
-    GasAsset, HotLimit, NetworkKind, Sweep, SweepCandidate, SweepStatus, parse_sweep_kind,
+    HotLimit, Sweep, SweepCandidate, SweepNetwork, SweepStatus, parse_sweep_kind,
     parse_sweep_status, sweep_kind_label, sweep_status_label,
 };
 
@@ -31,16 +31,6 @@ fn signed(v: u64, what: &str) -> Result<i64, DbError> {
 fn wei(text: &str) -> Result<u128, DbError> {
     text.parse::<u128>()
         .map_err(|_| decode(&format!("bad base-unit amount {text}")))
-}
-
-fn network_kind(kind: &str, contract: Option<String>) -> Result<NetworkKind, DbError> {
-    match (kind, contract) {
-        ("native", _) => Ok(NetworkKind::Native),
-        ("erc20", Some(contract)) => Ok(NetworkKind::Erc20 {
-            contract: contract.to_lowercase(),
-        }),
-        _ => Err(decode("bad network kind")),
-    }
 }
 
 #[derive(sqlx::FromRow)]
@@ -104,36 +94,8 @@ impl TryFrom<SweepRow> for Sweep {
 #[derive(sqlx::FromRow)]
 struct CandidateRow {
     network_id: Uuid,
-    asset_id: Uuid,
-    asset_code: String,
-    scale: i16,
-    decimals: i16,
-    kind: String,
-    contract_address: Option<String>,
-    sweep_min: String,
     derivation_index: i64,
     deposit_address: String,
-}
-
-#[derive(sqlx::FromRow)]
-struct CoinRow {
-    network_id: Uuid,
-    asset_id: Uuid,
-    asset_code: String,
-    scale: i16,
-    decimals: i16,
-}
-
-#[derive(sqlx::FromRow)]
-struct LimitRow {
-    network_id: Uuid,
-    asset_id: Uuid,
-    asset_code: String,
-    scale: i16,
-    decimals: i16,
-    kind: String,
-    contract_address: Option<String>,
-    hot_wallet_max: String,
 }
 
 #[async_trait]
@@ -311,96 +273,57 @@ impl SweepStore for PgStore {
         &self,
         conn: Conn<'_>,
         chain_id: i64,
+        networks: &[SweepNetwork],
         limit: i64,
     ) -> Result<Vec<SweepCandidate>, DbError> {
+        // The registry's networks come in as arrays (WAL-2: the wallet never reads
+        // `asset_networks`); the join, the threshold and the order are the same as on the table.
+        let ids: Vec<Uuid> = networks.iter().map(|n| n.network_id).collect();
+        let assets: Vec<Uuid> = networks.iter().map(|n| n.asset_id).collect();
+        let tokens: Vec<&str> = networks.iter().map(|n| n.token.as_str()).collect();
+        let mins: Vec<String> = networks.iter().map(|n| n.sweep_min.to_string()).collect();
         let mut c = conn.acquire().await?;
         let rows: Vec<CandidateRow> = sqlx::query_as(
-            "SELECT n.id AS network_id, n.asset_id, a.code AS asset_code, a.scale, n.decimals, \
-                    n.kind, n.contract_address, n.sweep_min::text AS sweep_min, \
-                    da.derivation_index, lower(da.address) AS deposit_address \
+            "SELECT n.network_id, da.derivation_index, lower(da.address) AS deposit_address \
              FROM wallet_deposits d \
              JOIN wallet_deposit_addresses da ON lower(da.address) = lower(d.to_address) \
-             JOIN asset_networks n ON n.asset_id = d.asset_id AND n.chain_id = d.chain_id \
-                  AND lower(coalesce(n.contract_address, '')) = lower(coalesce(d.token_address, '')) \
-             JOIN assets a ON a.id = n.asset_id \
+             JOIN unnest($2::uuid[], $3::uuid[], $4::text[], $5::text[]) \
+                  AS n(network_id, asset_id, token, sweep_min) \
+                  ON n.asset_id = d.asset_id AND n.token = lower(coalesce(d.token_address, '')) \
              WHERE d.chain_id = $1 AND d.status = 'credited' AND d.swept_at IS NULL \
-               AND n.sweep_min IS NOT NULL \
                AND NOT EXISTS (SELECT 1 FROM wallet_sweeps s WHERE s.chain_id = d.chain_id \
                    AND s.deposit_address = lower(d.to_address) \
                    AND s.status IN ('signed', 'broadcast')) \
-             GROUP BY n.id, n.asset_id, a.code, a.scale, n.decimals, n.kind, n.contract_address, \
-                      n.sweep_min, da.derivation_index, da.address \
-             HAVING sum(d.amount) >= n.sweep_min \
-             ORDER BY min(d.credited_at) ASC LIMIT $2",
+             GROUP BY n.network_id, n.sweep_min, da.derivation_index, da.address \
+             HAVING sum(d.amount) >= n.sweep_min::numeric \
+             ORDER BY min(d.credited_at) ASC LIMIT $6",
         )
         .bind(chain_id)
+        .bind(&ids)
+        .bind(&assets)
+        .bind(&tokens)
+        .bind(&mins)
         .bind(limit)
         .fetch_all(&mut *c)
         .await
         .map_err(DbError::from_sqlx)?;
         rows.into_iter()
             .map(|r| {
+                let n = networks
+                    .iter()
+                    .find(|n| n.network_id == r.network_id)
+                    .ok_or_else(|| decode("sweep candidate of an unknown network"))?;
                 Ok(SweepCandidate {
-                    network_id: r.network_id,
-                    asset_id: r.asset_id,
-                    asset_code: r.asset_code,
-                    scale: small(r.scale)?,
-                    decimals: small(r.decimals)?,
-                    kind: network_kind(&r.kind, r.contract_address)?,
-                    sweep_min: amount(&r.sweep_min)?,
+                    network_id: n.network_id,
+                    asset_id: n.asset_id,
+                    asset_code: n.asset_code.clone(),
+                    scale: n.scale,
+                    decimals: n.decimals,
+                    kind: n.kind.clone(),
+                    sweep_min: n.sweep_min,
                     deposit_index: u32::try_from(r.derivation_index)
                         .map_err(|_| decode("deposit index out of range"))?,
                     deposit_address: r.deposit_address,
-                })
-            })
-            .collect()
-    }
-
-    async fn gas_asset(&self, conn: Conn<'_>, chain_id: i64) -> Result<Option<GasAsset>, DbError> {
-        let mut c = conn.acquire().await?;
-        let row: Option<CoinRow> = sqlx::query_as(
-            "SELECT n.id AS network_id, n.asset_id, a.code AS asset_code, a.scale, n.decimals \
-             FROM asset_networks n JOIN assets a ON a.id = n.asset_id \
-             WHERE n.chain_id = $1 AND n.kind = 'native' ORDER BY n.id LIMIT 1",
-        )
-        .bind(chain_id)
-        .fetch_optional(&mut *c)
-        .await
-        .map_err(DbError::from_sqlx)?;
-        row.map(|r| {
-            Ok(GasAsset {
-                network_id: r.network_id,
-                asset_id: r.asset_id,
-                asset_code: r.asset_code,
-                scale: small(r.scale)?,
-                decimals: small(r.decimals)?,
-            })
-        })
-        .transpose()
-    }
-
-    async fn hot_limits(&self, conn: Conn<'_>, chain_id: i64) -> Result<Vec<HotLimit>, DbError> {
-        let mut c = conn.acquire().await?;
-        let rows: Vec<LimitRow> = sqlx::query_as(
-            "SELECT n.id AS network_id, n.asset_id, a.code AS asset_code, a.scale, n.decimals, \
-                    n.kind, n.contract_address, n.hot_wallet_max::text AS hot_wallet_max \
-             FROM asset_networks n JOIN assets a ON a.id = n.asset_id \
-             WHERE n.chain_id = $1 AND n.hot_wallet_max IS NOT NULL ORDER BY n.id",
-        )
-        .bind(chain_id)
-        .fetch_all(&mut *c)
-        .await
-        .map_err(DbError::from_sqlx)?;
-        rows.into_iter()
-            .map(|r| {
-                Ok(HotLimit {
-                    network_id: r.network_id,
-                    asset_id: r.asset_id,
-                    asset_code: r.asset_code,
-                    scale: small(r.scale)?,
-                    decimals: small(r.decimals)?,
-                    kind: network_kind(&r.kind, r.contract_address)?,
-                    hot_wallet_max: amount(&r.hot_wallet_max)?,
                 })
             })
             .collect()

@@ -99,8 +99,6 @@ pub trait ChainWatchStore: Send + Sync {
         chain_id: i64,
         number: u64,
     ) -> Result<(), DbError>;
-    /// Every network of the registry on the chain (WAL-2), watched or not.
-    async fn networks(&self, conn: Conn<'_>, chain_id: i64) -> Result<Vec<WatchNetwork>, DbError>;
     /// The members owning these deposit addresses, by lowercase address (WAL-10).
     async fn owners(
         &self,
@@ -229,7 +227,7 @@ impl UseCases {
             window.retain(|b| b.number <= fork);
             cursor = cursor.min(fork + 1);
         }
-        let networks = self.watch_store.networks(tx.conn(), chain).await?;
+        let networks = self.registry().await?.watch_networks(chain)?;
         if let Some((from, to)) = scan_range(cursor, head, self.watch.batch_blocks) {
             let (scanned, recorded) = self
                 .scan(

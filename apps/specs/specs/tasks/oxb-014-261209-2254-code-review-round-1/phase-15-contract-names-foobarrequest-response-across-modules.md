@@ -10,7 +10,7 @@ brainstorm: no
 priority: P2
 owner: Dong Nguyen
 branch: task/oxb-14-15
-blocked_by: [OXB-14.2, OXB-14.5, OXB-14.6, OXB-14.10, OXB-14.14, OXB-14.22, OXB-14.40]
+blocked_by: [OXB-14.2, OXB-14.5, OXB-14.6, OXB-14.10, OXB-14.14, OXB-14.22, OXB-14.44]
 specs: [ENG-58, ENG-61, ENG-592]
 created: 2026-12-09
 updated: "2026-12-10"
@@ -70,5 +70,5 @@ From the round 1 review ([review](./review)), each checked in the code:
 
 - 2026-12-10 todo → in-progress (Dong Nguyen)
 - 2026-12-10 in-progress → done (Dong Nguyen) in 1h 6m: Request/Response contract names, kernel helpers, schema-names gate
-- 2026-12-10 done → blocked (Dong Nguyen): waiting for OXB-14.40
-- 2026-12-10 blocked → done (Dong Nguyen): tags follow ENG-58 after OXB-14.40
+- 2026-12-10 done → blocked (Dong Nguyen): waiting for OXB-14.44
+- 2026-12-10 blocked → done (Dong Nguyen): tags follow ENG-58 after OXB-14.44

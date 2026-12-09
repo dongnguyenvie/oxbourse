@@ -42,6 +42,9 @@ fn info(a: Asset) -> AssetInfo {
         name: a.name,
         scale: a.scale,
         enabled: a.enabled,
+        withdraw_daily_limit: a.withdraw_daily_limit,
+        withdraw_review_threshold: a.withdraw_review_threshold,
+        withdraw_dual_threshold: a.withdraw_dual_threshold,
         networks: a
             .networks
             .into_iter()
@@ -58,6 +61,8 @@ fn info(a: Asset) -> AssetInfo {
                 confirmations: n.confirmations,
                 deposit_enabled: n.deposit_enabled,
                 withdraw_enabled: n.withdraw_enabled,
+                sweep_min: n.sweep_min,
+                hot_wallet_max: n.hot_wallet_max,
             })
             .collect(),
     }

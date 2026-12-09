@@ -33,8 +33,9 @@ use super::UseCases;
 use super::withdrawal_send_job::SendOutcome;
 use crate::domain::{
     ERROR_MAX, GasAsset, HotLimit, NetworkKind, SWEEP_BATCH, Sweep, SweepCandidate, SweepKind,
-    SweepStatus, TxCall, address_bytes, fee_caps, gas_limit, gas_paid, is_final, ledger_amount,
-    native_sweep_value, next_nonce, over_hot_limit, rebroadcast_due, token_gas, withdrawal_call,
+    SweepNetwork, SweepStatus, TxCall, address_bytes, fee_caps, gas_limit, gas_paid, is_final,
+    ledger_amount, native_sweep_value, next_nonce, over_hot_limit, rebroadcast_due, token_gas,
+    withdrawal_call,
 };
 
 /// Open sweep-path transactions one pass follows at most.
@@ -118,16 +119,15 @@ pub trait SweepStore: Send + Sync {
     /// Up to `limit` (deposit address, network) pairs of `chain_id` whose unswept credited
     /// deposits add up to the network's `sweep_min` and with no open transaction, oldest unswept
     /// deposit first.
+    /// The deposits are matched to `networks` (the registry's networks of the chain with a
+    /// `sweep_min`, WAL-2) by asset and token.
     async fn sweep_candidates(
         &self,
         conn: Conn<'_>,
         chain_id: i64,
+        networks: &[SweepNetwork],
         limit: i64,
     ) -> Result<Vec<SweepCandidate>, DbError>;
-    /// The chain's coin: its native network of the registry, `None` when there is none.
-    async fn gas_asset(&self, conn: Conn<'_>, chain_id: i64) -> Result<Option<GasAsset>, DbError>;
-    /// The networks of `chain_id` with a `hot_wallet_max`.
-    async fn hot_limits(&self, conn: Conn<'_>, chain_id: i64) -> Result<Vec<HotLimit>, DbError>;
     /// Opens the alert of a network above its limit; `false` when it is already open.
     async fn raise_hot_alert(
         &self,
@@ -251,19 +251,27 @@ impl UseCases {
             }
         }
 
-        let mut candidates = self
-            .sweep_store
-            .sweep_candidates(self.db.conn(), chain_id, SWEEP_BATCH)
+        let registry = self
+            .registry()
             .await
             .map_err(|e| JobError::retry(e.to_string()))?;
+        let networks = registry
+            .sweep_networks(chain_id)
+            .map_err(|e| JobError::retry(e.to_string()))?;
+        let mut candidates = if networks.is_empty() {
+            Vec::new()
+        } else {
+            self.sweep_store
+                .sweep_candidates(self.db.conn(), chain_id, &networks, SWEEP_BATCH)
+                .await
+                .map_err(|e| JobError::retry(e.to_string()))?
+        };
         // Token sweeps first: an address with both waits on its token sweep, so a native sweep
         // never takes the coin a confirmed top-up just sent for it.
         candidates.sort_by_key(|c| matches!(c.kind, NetworkKind::Native));
         if !candidates.is_empty() {
-            let gas_asset = self
-                .sweep_store
-                .gas_asset(self.db.conn(), chain_id)
-                .await
+            let gas_asset = registry
+                .gas_asset(chain_id)
                 .map_err(|e| JobError::retry(e.to_string()))?;
             for c in &candidates {
                 match self
@@ -657,19 +665,16 @@ impl UseCases {
                 .set_sweep_mined(self.db.conn(), id, receipt.block_number)
                 .await?;
         }
-        let net = self
-            .send_store
-            .send_network(self.db.conn(), s.network_id)
-            .await?
+        let registry = self.registry().await?;
+        let net = registry
+            .send_network(s.network_id)?
             .ok_or_else(|| AppError::internal("sweep network not found"))?;
         let head = self.writer.head().await?;
         if !is_final(head, receipt.block_number, net.confirmations) {
             return Ok(Tracked::Waiting);
         }
-        let coin = self
-            .sweep_store
-            .gas_asset(self.db.conn(), s.chain_id)
-            .await?
+        let coin = registry
+            .gas_asset(s.chain_id)?
             .ok_or_else(|| AppError::internal("the chain has no native network to post gas"))?;
         let paid = gas_paid(
             receipt.gas_used,
@@ -738,10 +743,7 @@ impl UseCases {
     /// Compares the hot wallet's balance of each limited network with its `hot_wallet_max`
     /// (WAL-34); how many alerts were raised.
     async fn check_hot_limits(&self, chain_id: i64, hot: &str) -> Result<u32, AppError> {
-        let limits = self
-            .sweep_store
-            .hot_limits(self.db.conn(), chain_id)
-            .await?;
+        let limits = self.registry().await?.hot_limits(chain_id)?;
         let mut raised = 0;
         for l in limits {
             let balance = match &l.kind {

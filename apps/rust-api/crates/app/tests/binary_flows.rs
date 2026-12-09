@@ -121,8 +121,8 @@ async fn harness() -> Option<H> {
         inner: BinaryLedgerAdapter::new(&deps),
         fail: Mutex::new(HashSet::new()),
     });
-    let usdt = ledger
-        .asset_by_code(deps.db.conn(), "USDT")
+    let usdt = oxb_app::adapters::LedgerAssets::new(&deps)
+        .enabled("USDT")
         .await
         .unwrap()
         .expect("USDT in the registry")

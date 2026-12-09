@@ -1,4 +1,4 @@
-//! [`ReconStore`] over the asset registry, `wallet_deposits` and `wallet_reconciliation_alerts`
+//! [`ReconStore`] over `wallet_deposits` and `wallet_reconciliation_alerts`
 //! (WAL-27, WAL-35). Amounts cross the wire as text.
 
 use async_trait::async_trait;
@@ -7,60 +7,12 @@ use oxb_kernel_db::{Conn, DbError};
 use oxb_kernel_money::Amount;
 use uuid::Uuid;
 
-use super::{PgStore, amount, small};
+use super::{PgStore, amount};
 use crate::app::{ReconFigures, ReconStore};
-use crate::domain::{NetworkKind, ReconNetwork};
-
-#[derive(sqlx::FromRow)]
-struct NetworkRow {
-    network_id: Uuid,
-    asset_id: Uuid,
-    asset_code: String,
-    scale: i16,
-    decimals: i16,
-    kind: String,
-    contract_address: Option<String>,
-}
+use crate::domain::ReconNetwork;
 
 #[async_trait]
 impl ReconStore for PgStore {
-    async fn recon_networks(
-        &self,
-        conn: Conn<'_>,
-        chain_id: i64,
-    ) -> Result<Vec<ReconNetwork>, DbError> {
-        let mut c = conn.acquire().await?;
-        let rows: Vec<NetworkRow> = sqlx::query_as(
-            "SELECT n.id AS network_id, n.asset_id, a.code AS asset_code, a.scale, n.decimals, \
-                    n.kind, n.contract_address \
-             FROM asset_networks n JOIN assets a ON a.id = n.asset_id \
-             WHERE n.chain_id = $1 ORDER BY n.id",
-        )
-        .bind(chain_id)
-        .fetch_all(&mut *c)
-        .await
-        .map_err(DbError::from_sqlx)?;
-        rows.into_iter()
-            .map(|r| {
-                let kind = match (r.kind.as_str(), r.contract_address) {
-                    ("native", _) => NetworkKind::Native,
-                    ("erc20", Some(contract)) => NetworkKind::Erc20 {
-                        contract: contract.to_lowercase(),
-                    },
-                    _ => return Err(super::decode("bad network kind")),
-                };
-                Ok(ReconNetwork {
-                    network_id: r.network_id,
-                    asset_id: r.asset_id,
-                    asset_code: r.asset_code,
-                    scale: small(r.scale)?,
-                    decimals: small(r.decimals)?,
-                    kind,
-                })
-            })
-            .collect()
-    }
-
     async fn unswept_total(
         &self,
         conn: Conn<'_>,

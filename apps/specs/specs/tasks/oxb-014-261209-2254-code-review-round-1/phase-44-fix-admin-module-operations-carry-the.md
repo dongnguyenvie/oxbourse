@@ -1,6 +1,6 @@
 ---
-title: "OXB-14.40 Fix: admin module operations carry the admin tag"
-id: OXB-14.40
+title: "OXB-14.44 Fix: admin module operations carry the admin tag"
+id: OXB-14.44
 kind: phase
 plan: OXB-14
 status: done
@@ -15,13 +15,13 @@ fixes: OXB-14.15
 specs: [SEC-9, LED-20, SPT-14, ENG-592]
 created: 2026-12-10
 updated: "2026-12-10"
-order: 40
+order: 44
 started: "2026-12-10"
 finished: "2026-12-10"
 minutes: 0
 ---
 
-# OXB-14.40 Fix: admin module operations carry the admin tag
+# OXB-14.44 Fix: admin module operations carry the admin tag
 
 Plan: [OXB-14](./plan) · found by [OXB-14.15](./phase-15-contract-names-foobarrequest-response-across-modules)
 
