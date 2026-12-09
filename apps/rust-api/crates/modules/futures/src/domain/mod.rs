@@ -6,13 +6,15 @@ pub mod market;
 pub mod order;
 pub mod position;
 pub mod risk_loop;
+pub mod trigger;
 
 pub use engine::{
     Answer, BPS_DENOM, EngineEvent, EngineOrder, Fill, MarketSpec, OrderKind, Outcome,
 };
 pub use market::{Market, MarketStatus, UnitError};
 pub use order::{
-    Checked, OrderRequest, OrderStatus, OrderType, PlaceResult, Side, TimeInForce, place_result,
+    Checked, OrderRequest, OrderStatus, OrderType, PlaceResult, Side, TimeInForce, WorkingType,
+    place_result,
 };
 pub use position::{
     Admission, Figures, FillEffect, MarginOrder, PositionState, RiskSpec, Settlement,
@@ -22,6 +24,7 @@ pub use risk_loop::{
     FundingApplication, FundingEffect, FundingPayment, LiqAccount, LiqMove, LiquidationFill,
     LiquidationSettled, RestingReduceOnly, funding_effect,
 };
+pub use trigger::{TriggerDecision, TriggerExpiry, TriggerOrder, TriggerTick};
 
 /// How long an order operation waits for the engine's answer before 202 (XAP-5).
 pub const ANSWER_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(1);

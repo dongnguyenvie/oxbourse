@@ -6,8 +6,8 @@ use oxb_kernel_platform::{Deps, Module};
 use oxb_mod_futures::{FuturesModule, Providers};
 
 use crate::adapters::{
-    FuturesAudit, FuturesBook, FuturesFeeds, FuturesLedger, FuturesMatching, FuturesRisk,
-    FuturesSigner,
+    FuturesAudit, FuturesBook, FuturesDepth, FuturesFeeds, FuturesLedger, FuturesMatching,
+    FuturesRisk, FuturesSigner,
 };
 
 pub(super) fn module(deps: &Deps) -> Box<dyn Module> {
@@ -21,6 +21,7 @@ pub(super) fn module(deps: &Deps) -> Box<dyn Module> {
             audit: Arc::new(FuturesAudit::new(deps)),
             book: Arc::new(FuturesBook::new(deps)),
             signer: Arc::new(FuturesSigner::new(deps)),
+            depth: Arc::new(FuturesDepth::new(deps)),
         },
     ))
 }

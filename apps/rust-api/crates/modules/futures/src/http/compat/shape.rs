@@ -28,7 +28,7 @@ pub fn ms(t: DateTime<Utc>) -> i64 {
 /// The compat status of an order.
 pub fn status(s: OrderStatus) -> &'static str {
     match s {
-        OrderStatus::Pending | OrderStatus::New => "NEW",
+        OrderStatus::Untriggered | OrderStatus::Pending | OrderStatus::New => "NEW",
         OrderStatus::PartiallyFilled => "PARTIALLY_FILLED",
         OrderStatus::Filled => "FILLED",
         OrderStatus::Canceled => "CANCELED",
@@ -37,13 +37,31 @@ pub fn status(s: OrderStatus) -> &'static str {
     }
 }
 
-/// The compat order type.
+/// The compat order type (XAP-37): a stop-limit is `STOP`, a stop-loss `STOP_MARKET`, a
+/// take-profit `TAKE_PROFIT_MARKET`.
 pub fn order_type(o: &FuturesOrder) -> &'static str {
-    if o.order_type == "market" {
-        "MARKET"
-    } else {
-        "LIMIT"
+    match o.order_type.as_str() {
+        "market" => "MARKET",
+        "stop_market" | "stop_loss" => "STOP_MARKET",
+        "stop_limit" => "STOP",
+        "take_profit" => "TAKE_PROFIT_MARKET",
+        _ => "LIMIT",
     }
+}
+
+/// The compat working type: `MARK_PRICE` or `CONTRACT_PRICE` (the last price, also for an order
+/// that watches nothing).
+pub fn working_type(o: &FuturesOrder) -> &'static str {
+    if o.working_type.as_deref() == Some("mark") {
+        "MARK_PRICE"
+    } else {
+        "CONTRACT_PRICE"
+    }
+}
+
+/// The compat stop price: 0 for an order that has none.
+pub fn stop_price(o: &FuturesOrder) -> String {
+    fixed(o.stop_price.as_deref().unwrap_or("0"))
 }
 
 /// The compat time in force (`GTX` is post-only; a market order says `GTC`).
@@ -92,9 +110,9 @@ pub fn order(o: &FuturesOrder) -> Value {
         "side": o.side.to_uppercase(),
         "positionSide": "BOTH",
         "reduceOnly": o.reduce_only,
-        "closePosition": false,
-        "stopPrice": "0.00000000",
-        "workingType": "CONTRACT_PRICE",
+        "closePosition": o.close_position,
+        "stopPrice": stop_price(o),
+        "workingType": working_type(o),
         "priceProtect": false,
         "time": ms(o.created_at),
         "updateTime": ms(o.updated_at),

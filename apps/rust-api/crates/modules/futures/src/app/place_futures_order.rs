@@ -5,11 +5,14 @@ use rust_decimal::Decimal;
 use uuid::Uuid;
 
 use super::gateway::{position_of, risk_spec};
+use super::streams::Outbox;
+use super::triggers::expire_unfilled_children;
 use super::{FuturesOrder, UseCases};
+use crate::domain::position::fee_on;
 use crate::domain::{
     ANSWER_TIMEOUT, Checked, EngineOrder, MAX_ORDER_ID, MarginOrder, Market, OrderKind,
-    OrderRequest, OrderStatus, OrderType, Outcome, PlaceResult, TimeInForce, hold_reference,
-    place_result,
+    OrderRequest, OrderStatus, OrderType, Outcome, PlaceResult, Side, TimeInForce, WorkingType,
+    hold_reference, place_result,
 };
 use crate::infra::{self, NewOrderRow, OrderRow};
 
@@ -36,38 +39,52 @@ fn text(d: Option<Decimal>) -> Option<String> {
     d.map(|d| d.normalize().to_string())
 }
 
-/// Whether a stored order is the same request as `input` (XAP-2). A reduce-only order may have
-/// been resized down (FUT-9), so its quantity is not compared.
+/// Whether a stored order is the same request as `input` (XAP-2). A reduce-only `limit` / `market`
+/// order may have been resized down (FUT-9), so its quantity is not compared.
 fn same_request(row: &OrderRow, input: &PlaceFuturesOrderInput) -> bool {
     let r = &input.request;
     let eq = |stored: &Option<String>, given: Option<Decimal>| {
         stored.as_deref().and_then(|s| s.parse::<Decimal>().ok()) == given
     };
     let tif = match r.order_type {
-        OrderType::Limit => Some(r.time_in_force.unwrap_or(TimeInForce::Gtc).as_str()),
-        OrderType::Market => None,
+        OrderType::Limit | OrderType::StopLimit => {
+            Some(r.time_in_force.unwrap_or(TimeInForce::Gtc).as_str())
+        }
+        _ => None,
+    };
+    let resized = r.reduce_only && !r.order_type.is_conditional();
+    let quantity = if r.close_position {
+        Some(Decimal::ZERO)
+    } else {
+        r.quantity
     };
     row.symbol == input.symbol
         && row.side == r.side.as_str()
         && row.order_type == r.order_type.as_str()
         && row.time_in_force.as_deref() == tif
         && eq(&row.price, r.price)
-        && row.reduce_only == r.reduce_only
-        && (r.reduce_only || row.quantity.parse::<Decimal>().ok() == Some(r.quantity))
+        && eq(&row.stop_price, r.stop_price)
+        && row.working_type.as_deref() == r.watching().map(WorkingType::as_str)
+        && row.close_position == r.close_position
+        && row.reduce_only == r.is_reduce_only()
+        && (resized || row.quantity.parse::<Decimal>().ok() == quantity)
         && row.client_order_id == input.client_order_id
 }
 
 impl UseCases {
-    /// Places a member's perp order (FUT-3..5, FUT-9, FUT-11, FUT-12, XAP-2, XAP-5): the filters,
-    /// then in one transaction the admission against the member's position and free collateral,
-    /// the `pending` order row and its margin hold, then the place command on the symbol's perp
-    /// shard and the wait for its event record. A repeated key returns the order as it is now.
+    /// Places a member's perp order (FUT-3..5, FUT-8, FUT-9, FUT-11, FUT-12, FUT-18, XAP-2,
+    /// XAP-5): the filters, then in one transaction the admission against the member's position
+    /// and free collateral, the order row and its margin hold (with the rows and holds of its
+    /// attached TP/SL), then for a `limit` / `market` order the place command on the symbol's perp
+    /// shard and the wait for its event record; a conditional order stays `untriggered` for the
+    /// risk service (FUT-19). A repeated key returns the order as it is now.
     ///
     /// # Errors
     /// `UNKNOWN_SYMBOL`, `MARKET_HALTED`, `MARKET_REDUCE_ONLY`, `VALIDATION_FAILED`,
     /// `INVALID_TICK`, `INVALID_LOT`, `MIN_NOTIONAL`, `PRICE_BAND`, `NO_MARK_PRICE`,
-    /// `REDUCE_ONLY_REJECTED`, `LEVERAGE_TOO_HIGH`, `INSUFFICIENT_MARGIN`, `IDEMPOTENCY_CONFLICT`,
-    /// `ENGINE_BUSY`, `ENGINE_UNAVAILABLE`, a database error.
+    /// `REDUCE_ONLY_REJECTED`, `WOULD_IMMEDIATELY_TRIGGER`, `LEVERAGE_TOO_HIGH`,
+    /// `INSUFFICIENT_MARGIN`, `IDEMPOTENCY_CONFLICT`, `ENGINE_BUSY`, `ENGINE_UNAVAILABLE`, a
+    /// database error.
     pub async fn place_futures_order(
         &self,
         input: PlaceFuturesOrderInput,
@@ -76,10 +93,31 @@ impl UseCases {
             return Ok(found);
         }
         let market = self.market(&input.symbol).await?;
-        Self::ensure_trading(&market, input.request.reduce_only)?;
+        let r = &input.request;
+        Self::ensure_trading(&market, r.is_reduce_only())?;
         let shard = self.shard_of(&market.symbol)?;
         let reference = self.mark_ticks(&market).await?.map(|t| market.price(t));
-        let checked = input.request.check(&market, reference)?;
+        let checked = r.check(&market, reference)?;
+        if let (Some(stop), Some(working)) = (checked.stop_ticks, r.watching()) {
+            self.ensure_not_triggered(&market, r.order_type, r.side, working, stop)
+                .await?;
+        }
+        if r.order_type.is_conditional() {
+            let (id, _) = match self.insert_with_hold(&input, &market, shard, checked).await {
+                Ok(placed) => placed,
+                Err(Insert::Failed(e)) => return Err(e),
+                Err(Insert::Taken) => return self.on_taken(&input).await,
+            };
+            let order: FuturesOrder = infra::order(self.db.conn(), input.member_id, id)
+                .await?
+                .ok_or_else(|| AppError::internal("placed order vanished"))?
+                .into();
+            self.notify(id).await;
+            return Ok(PlaceFuturesOrder {
+                order,
+                answered: true,
+            });
+        }
         self.ensure_not_busy(shard).await?;
         self.ensure_open(shard, &market).await?;
 
@@ -199,14 +237,36 @@ impl UseCases {
             .available(&mut tx, input.member_id, market.settle_asset_id)
             .await?;
         let r = &input.request;
+        let reduce_only = r.is_reduce_only();
+        let conditional = r.order_type.is_conditional();
+        if r.order_type.is_tp_sl()
+            && infra::has_position_tp_sl(
+                &mut tx,
+                input.member_id,
+                &market.symbol,
+                r.order_type.as_str(),
+            )
+            .await
+            .map_err(AppError::from)?
+        {
+            return Err(AppError::validation([FieldError::new(
+                "body.type",
+                "the position already has one of this type: cancel it first (FUT-8)",
+            )])
+            .into());
+        }
         let admitted = self.risk.admit(
             &spec,
             &position,
             &MarginOrder {
                 side: r.side,
                 ticks: checked.ticks,
-                lots: checked.lots,
-                reduce_only: r.reduce_only,
+                lots: if r.close_position {
+                    position.lots()
+                } else {
+                    checked.lots
+                },
+                reduce_only,
             },
             free,
         )?;
@@ -217,6 +277,13 @@ impl UseCases {
         if order_id > MAX_ORDER_ID {
             return Err(AppError::internal("futures order ids exhausted").into());
         }
+        // a conditional order keeps the asked size: it is resized when it fires (FUT-4)
+        let quantity = if conditional {
+            market.quantity(checked.lots)
+        } else {
+            market.quantity(admitted.lots)
+        };
+        let leverage = i32::try_from(position.leverage).map_err(AppError::internal)?;
         infra::insert_order(
             &mut tx,
             &NewOrderRow {
@@ -226,18 +293,27 @@ impl UseCases {
                 side: r.side.as_str(),
                 order_type: r.order_type.as_str(),
                 time_in_force: match r.order_type {
-                    OrderType::Limit => Some(checked.tif.as_str()),
-                    OrderType::Market => None,
+                    OrderType::Limit | OrderType::StopLimit => Some(checked.tif.as_str()),
+                    _ => None,
                 },
                 price: text(r.price),
-                quantity: market.quantity(admitted.lots).to_string(),
-                reduce_only: r.reduce_only,
-                leverage: i32::try_from(position.leverage).map_err(AppError::internal)?,
+                quantity: quantity.to_string(),
+                reduce_only,
+                leverage,
                 margin_price_ticks: i64::try_from(checked.ticks).map_err(AppError::internal)?,
                 client_order_id: input.client_order_id.as_deref(),
                 idempotency_key: &input.idempotency_key,
                 hold_amount: admitted.hold.to_string(),
                 shard: i32::try_from(shard).map_err(AppError::internal)?,
+                status: if conditional {
+                    "untriggered"
+                } else {
+                    "pending"
+                },
+                stop_price: text(r.stop_price),
+                working_type: r.watching().map(WorkingType::as_str),
+                close_position: r.close_position,
+                parent_order_id: None,
                 now: self.clock.now(),
             },
         )
@@ -249,36 +325,22 @@ impl UseCases {
                 Insert::Failed(e.into())
             }
         })?;
-        if admitted.hold > 0 {
-            let hold_id = self
-                .funds
-                .hold(
-                    &mut tx,
-                    &NewHold {
-                        member_id: input.member_id,
-                        asset_id: market.settle_asset_id,
-                        book: Book::Real,
-                        wallet_type: WalletType::Futures,
-                        amount: Amount::from_minor(admitted.hold),
-                        idempotency_key: format!("futures:order:{order_id}:hold"),
-                        kind: EntryKind::Trade,
-                        reference: Some(hold_reference(order_id)),
-                    },
-                )
-                .await
-                .map_err(|e| {
-                    if e.code() == codes::INSUFFICIENT_FUNDS {
-                        AppError::bad_request(
-                            codes::INSUFFICIENT_MARGIN,
-                            "free collateral does not cover the order margin",
-                        )
-                    } else {
-                        e
-                    }
-                })?;
-            infra::set_hold(&mut tx, id, hold_id)
-                .await
-                .map_err(AppError::from)?;
+        self.hold_for(&mut tx, input.member_id, market, id, admitted.hold)
+            .await?;
+        for (order_type, stop) in [
+            (OrderType::TakeProfit, checked.take_profit_ticks),
+            (OrderType::StopLoss, checked.stop_loss_ticks),
+        ] {
+            let Some(stop) = stop else { continue };
+            self.insert_attached(
+                &mut tx,
+                input,
+                market,
+                (id, shard, leverage, checked.lots),
+                order_type,
+                stop,
+            )
+            .await?;
         }
         tx.commit().await.map_err(AppError::from)?;
         Ok((id, admitted.lots))
@@ -299,18 +361,168 @@ impl UseCases {
         )]))
     }
 
-    /// Rejects an order whose command never reached a book and releases its hold.
+    /// Rejects an order whose command never reached a book and releases its hold; its attached
+    /// TP/SL expire (FUT-8).
     pub(crate) async fn reject_unsent(&self, id: i64, reason: &str) -> Result<(), AppError> {
+        let now = self.clock.now();
         let mut tx = self.db.begin().await?;
-        if let Some(Some(hold_id)) =
-            infra::reject_pending(&mut tx, id, reason, self.clock.now()).await?
-        {
-            self.funds
-                .release(&mut tx, hold_id, &format!("futures:order:{id}:release"))
-                .await?;
+        let mut outbox = Outbox::default();
+        if let Some(hold) = infra::reject_pending(&mut tx, id, reason, now).await? {
+            if let Some(hold_id) = hold {
+                self.funds
+                    .release(&mut tx, hold_id, &format!("futures:order:{id}:release"))
+                    .await?;
+            }
+            expire_unfilled_children(self.funds.as_ref(), &mut tx, &mut outbox, id, now).await?;
         }
         tx.commit().await?;
+        outbox.send(&self.realtime).await;
         Ok(())
+    }
+
+    /// `WOULD_IMMEDIATELY_TRIGGER` when the newest price of `working` already meets the stop
+    /// price of a conditional order of `order_type` on `side` (FUT-9): the mark (RSK-8), or the
+    /// last trade price. Nothing to compare before the first price.
+    async fn ensure_not_triggered(
+        &self,
+        market: &Market,
+        order_type: OrderType,
+        side: Side,
+        working: WorkingType,
+        stop: u64,
+    ) -> Result<(), AppError> {
+        let price = match working {
+            WorkingType::Mark => self.feeds.mark(&market.symbol).await?,
+            WorkingType::Last => market.last_price.and_then(|p| market.ticks(p)),
+        };
+        if price.is_some_and(|p| order_type.fires(side, p, stop)) {
+            return Err(AppError::bad_request(
+                codes::WOULD_IMMEDIATELY_TRIGGER,
+                "the stop price is already reached: the order would trigger at once",
+            ));
+        }
+        Ok(())
+    }
+
+    /// Holds `amount` of the member's free collateral for order `id` (LED-10).
+    async fn hold_for(
+        &self,
+        tx: &mut oxb_kernel_db::Tx<'_>,
+        member: Uuid,
+        market: &Market,
+        id: i64,
+        amount: i128,
+    ) -> Result<(), AppError> {
+        if amount <= 0 {
+            return Ok(());
+        }
+        let order_id = u64::try_from(id).map_err(AppError::internal)?;
+        let hold_id = self
+            .funds
+            .hold(
+                tx,
+                &NewHold {
+                    member_id: member,
+                    asset_id: market.settle_asset_id,
+                    book: Book::Real,
+                    wallet_type: WalletType::Futures,
+                    amount: Amount::from_minor(amount),
+                    idempotency_key: format!("futures:order:{order_id}:hold"),
+                    kind: EntryKind::Trade,
+                    reference: Some(hold_reference(order_id)),
+                },
+            )
+            .await
+            .map_err(|e| {
+                if e.code() == codes::INSUFFICIENT_FUNDS {
+                    AppError::bad_request(
+                        codes::INSUFFICIENT_MARGIN,
+                        "free collateral does not cover the order margin",
+                    )
+                } else {
+                    e
+                }
+            })?;
+        infra::set_hold(tx, id, hold_id).await?;
+        Ok(())
+    }
+
+    /// The row and hold of a TP/SL attached to order `parent` (FUT-8): the opposite side, the
+    /// parent's size, reduce-only market at trigger, watching what the parent watches (else the
+    /// mark), its margin the taker fee at the slippage cap around its stop price (RSK-7).
+    async fn insert_attached(
+        &self,
+        tx: &mut oxb_kernel_db::Tx<'_>,
+        input: &PlaceFuturesOrderInput,
+        market: &Market,
+        (parent, shard, leverage, lots): (i64, u32, i32, u64),
+        order_type: OrderType,
+        stop: u64,
+    ) -> Result<(), AppError> {
+        let r = &input.request;
+        let side = r.side.opposite();
+        let cap = market.market_cap(side, market.price(stop)).ok_or_else(|| {
+            AppError::bad_request(codes::INVALID_LOT, "the order size is too large")
+        })?;
+        let value = market
+            .spec()
+            .map_err(|e| AppError::internal(format!("{}: {e}", market.symbol)))?
+            .value(cap, lots)
+            .ok_or_else(|| AppError::internal("futures: notional overflow"))?;
+        let hold = fee_on(value, market.taker_fee_bps)
+            .ok_or_else(|| AppError::internal("futures: fee overflow"))?;
+        let id = infra::next_order_id(tx).await?;
+        let suffix = if order_type == OrderType::TakeProfit {
+            "tp"
+        } else {
+            "sl"
+        };
+        infra::insert_order(
+            tx,
+            &NewOrderRow {
+                id,
+                member_id: input.member_id,
+                symbol: &market.symbol,
+                side: side.as_str(),
+                order_type: order_type.as_str(),
+                time_in_force: None,
+                price: None,
+                quantity: market.quantity(lots).to_string(),
+                reduce_only: true,
+                leverage,
+                margin_price_ticks: i64::try_from(cap).map_err(AppError::internal)?,
+                client_order_id: None,
+                idempotency_key: &format!("{}:{suffix}", input.idempotency_key),
+                hold_amount: hold.to_string(),
+                shard: i32::try_from(shard).map_err(AppError::internal)?,
+                status: "untriggered",
+                stop_price: Some(market.price(stop).normalize().to_string()),
+                working_type: Some(r.watching().unwrap_or(WorkingType::Mark).as_str()),
+                close_position: false,
+                parent_order_id: Some(parent),
+                now: self.clock.now(),
+            },
+        )
+        .await?;
+        self.hold_for(tx, input.member_id, market, id, hold).await
+    }
+
+    /// Sends the `orders` frame of a new untriggered order and of its attached TP/SL (FUT-17).
+    async fn notify(&self, id: i64) {
+        let sent = async {
+            let mut tx = self.db.begin().await?;
+            let mut outbox = Outbox::default();
+            super::triggers::queue(&mut tx, &mut outbox, id).await?;
+            for child in infra::untriggered_children(&mut tx, id).await? {
+                super::triggers::queue(&mut tx, &mut outbox, child).await?;
+            }
+            tx.commit().await?;
+            outbox.send(&self.realtime).await;
+            Ok::<_, AppError>(())
+        };
+        if let Err(e) = sent.await {
+            tracing::warn!(order = id, err = %e, "futures: order frame not sent");
+        }
     }
 }
 

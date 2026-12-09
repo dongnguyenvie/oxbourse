@@ -11,6 +11,7 @@ mod admin_futures_positions;
 mod cancel_all_futures_orders;
 mod cancel_futures_order;
 pub mod compat;
+mod get_futures_depth;
 mod get_futures_order;
 mod list_futures_funding_rates;
 mod list_futures_markets;
@@ -63,6 +64,7 @@ pub fn router(cases: Arc<UseCases>) -> ModuleRouter {
         .routes(routes!(
             admin_futures_liquidations::admin_futures_liquidations
         ))
+        .routes(routes!(get_futures_depth::get_futures_depth))
         // gen:operations
         .with_state(cases)
 }

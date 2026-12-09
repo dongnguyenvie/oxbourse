@@ -18,9 +18,10 @@ fn not_open() -> AppError {
 }
 
 impl UseCases {
-    /// Cancels one open order of the member (SPT-8; allowed on a halted or reduce-only market): a cancel
-    /// command on the order's shard, then the wait for its answer. A filled, cancelled or unknown
-    /// order, or a cancel the engine refuses (`CancelRejected`) → `ORDER_NOT_OPEN`.
+    /// Cancels one open order of the member (SPT-8; allowed on a halted or reduce-only market): an
+    /// untriggered order is cancelled at once with its hold and its attached TP/SL (FUT-18); else
+    /// a cancel command on the order's shard, then the wait for its answer. A filled, cancelled or
+    /// unknown order, or a cancel the engine refuses (`CancelRejected`) → `ORDER_NOT_OPEN`.
     ///
     /// # Errors
     /// `ORDER_NOT_OPEN`, `ENGINE_UNAVAILABLE`, a database error.
@@ -35,6 +36,16 @@ impl UseCases {
         let order = FuturesOrder::from(row.clone());
         if !order.status.is_open() {
             return Err(not_open());
+        }
+        if order.status == OrderStatus::Untriggered {
+            let order = self
+                .cancel_untriggered(member_id, order_id)
+                .await?
+                .ok_or_else(not_open)?;
+            return Ok(CancelFuturesOrder {
+                order,
+                answered: true,
+            });
         }
         let shard = u32::try_from(row.shard).map_err(AppError::internal)?;
         let id = u64::try_from(order_id).map_err(AppError::internal)?;

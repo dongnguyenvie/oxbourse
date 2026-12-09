@@ -24,6 +24,7 @@ use uuid::Uuid;
 use super::gateway::{market_of, minor, position_of, risk_spec};
 use super::risk_loop::reduce_only_excess;
 use super::streams::{Outbox, TradeUpdate};
+use super::triggers::{expire_armed_tp_sl, expire_unfilled_children};
 use super::{
     EntryKind, Funds, FundsAccount, FundsEntry, FundsPosting, FuturesOrder, FuturesPosition,
     LedgerSide, Matching, Risk,
@@ -186,6 +187,7 @@ impl Projector {
                     let hold = infra::reject_pending(tx, id, "unknown_symbol", now).await?;
                     self.release(tx, id, hold).await?;
                     self.queue_order(tx, outbox, id).await?;
+                    expire_unfilled_children(self.funds.as_ref(), tx, outbox, id, now).await?;
                 }
                 return Ok(());
             }
@@ -219,6 +221,7 @@ impl Projector {
                     let id = id_of(order)?;
                     let hold = infra::close(tx, id, "rejected", Some(reason), now).await?;
                     self.release(tx, id, hold).await?;
+                    expire_unfilled_children(self.funds.as_ref(), tx, outbox, id, now).await?;
                     touched.insert(id);
                 }
                 EngineEvent::Fill(f) => {
@@ -238,6 +241,8 @@ impl Projector {
                     let id = id_of(order)?;
                     let hold = infra::close(tx, id, status.as_str(), None, now).await?;
                     self.release(tx, id, hold).await?;
+                    // the TP/SL of an order that ends unfilled go with it (FUT-8)
+                    expire_unfilled_children(self.funds.as_ref(), tx, outbox, id, now).await?;
                     touched.insert(id);
                 }
                 EngineEvent::Done { order } => {
@@ -395,6 +400,11 @@ impl Projector {
             for id in reduce_only_excess(tx, self.risk.as_ref(), market, &position, member).await? {
                 cancels.push((market.symbol.clone(), id, member));
             }
+            if position.size == 0 {
+                let now = self.clock.now();
+                expire_armed_tp_sl(self.funds.as_ref(), tx, outbox, member, &market.symbol, now)
+                    .await?;
+            }
         }
         Ok(settled)
     }
@@ -512,6 +522,10 @@ impl Projector {
                 &FuturesPosition::of(market, &after, None, None, now),
             )
             .await?;
+        if after.size == 0 {
+            expire_armed_tp_sl(self.funds.as_ref(), tx, outbox, member, &market.symbol, now)
+                .await?;
+        }
         if s.shortfall > 0 && infra::pause_reduce_only(tx, &market.symbol, now).await? {
             // RSK-22: staff are alerted by this error line (log alerting, OBS)
             tracing::error!(alert = "insurance_shortfall", symbol = %market.symbol, shortfall = %s.shortfall,

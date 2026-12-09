@@ -16,7 +16,7 @@ use super::shape::{self, fixed, ms};
 use super::{Call, Compat, Reply};
 use crate::app::data::{self, OrderScope};
 use crate::app::{FuturesOrder, PlaceFuturesOrderInput, SetFuturesLeverageInput};
-use crate::domain::{OrderRequest, OrderType, Side, TimeInForce};
+use crate::domain::{OrderRequest, OrderType, Side, TimeInForce, WorkingType};
 
 /// The notional cap the bracket answers carry: v1 has one bracket without a cap (RSK-6).
 const NOTIONAL_CAP: &str = "9007199254740991";
@@ -54,8 +54,35 @@ fn success() -> Value {
     json!({ "code": 200, "msg": "success" })
 }
 
-/// `POST /fapi/v1/order`: LIMIT (`GTC`, `IOC`, `FOK`, `GTX` post-only) and MARKET, one-way,
-/// optionally `reduceOnly`.
+fn flag(call: &Call, name: &str) -> Result<bool, Fail> {
+    match call.params.get(name) {
+        None => Ok(false),
+        Some(v) if v.eq_ignore_ascii_case("true") => Ok(true),
+        Some(v) if v.eq_ignore_ascii_case("false") => Ok(false),
+        Some(_) => Err(Fail::illegal(name)),
+    }
+}
+
+fn time_in_force(call: &Call) -> Result<TimeInForce, Fail> {
+    match call
+        .params
+        .get("timeInForce")
+        .map(str::to_ascii_uppercase)
+        .as_deref()
+    {
+        None | Some("GTC") => Ok(TimeInForce::Gtc),
+        Some("IOC") => Ok(TimeInForce::Ioc),
+        Some("FOK") => Ok(TimeInForce::Fok),
+        Some("GTX") => Ok(TimeInForce::PostOnly),
+        Some(_) => Err(Fail::illegal("timeInForce")),
+    }
+}
+
+/// `POST /fapi/v1/order` (XAP-37): `LIMIT` (`GTC`, `IOC`, `FOK`, `GTX` post-only), `MARKET`,
+/// `STOP` (stop-limit), `STOP_MARKET` (with `closePosition=true`: a stop-loss on the position,
+/// FUT-8) and `TAKE_PROFIT_MARKET`, with `stopPrice` and `workingType` (`MARK_PRICE`, default
+/// `CONTRACT_PRICE` = the last price); one-way, optionally `reduceOnly`. `TAKE_PROFIT` (a limit
+/// take-profit) is not taken: TP/SL fire as market orders (FUT-8).
 pub async fn new_order(State(c): State<Arc<Compat>>, ctx: RequestContext, req: Request) -> Reply {
     let call = c
         .signed(&ctx, req, RateClass::Order, ApiKeyScope::Trade)
@@ -64,33 +91,34 @@ pub async fn new_order(State(c): State<Arc<Compat>>, ctx: RequestContext, req: R
     let p = &call.params;
     let symbol = symbol_of(&call)?;
     let side = side_of(p.req("side")?)?;
+    let close_position = flag(&call, "closePosition")?;
     let (order_type, time_in_force) = match p.req("type")?.to_ascii_uppercase().as_str() {
-        "LIMIT" => {
-            let tif = match p.get("timeInForce").map(str::to_ascii_uppercase).as_deref() {
-                None | Some("GTC") => TimeInForce::Gtc,
-                Some("IOC") => TimeInForce::Ioc,
-                Some("FOK") => TimeInForce::Fok,
-                Some("GTX") => TimeInForce::PostOnly,
-                Some(_) => return Err(Fail::illegal("timeInForce")),
-            };
-            (OrderType::Limit, Some(tif))
-        }
+        "LIMIT" => (OrderType::Limit, Some(time_in_force(&call)?)),
         "MARKET" => (OrderType::Market, None),
+        "STOP" => (OrderType::StopLimit, Some(time_in_force(&call)?)),
+        "STOP_MARKET" if close_position => (OrderType::StopLoss, None),
+        "STOP_MARKET" => (OrderType::StopMarket, None),
+        "TAKE_PROFIT_MARKET" => (OrderType::TakeProfit, None),
         _ => return Err(Fail::new(400, -1116, "Invalid orderType.")),
     };
     let price = p.decimal("price")?;
-    if order_type == OrderType::Limit && price.is_none() {
+    if matches!(order_type, OrderType::Limit | OrderType::StopLimit) && price.is_none() {
         return Err(Fail::missing("price"));
     }
-    let quantity = p
-        .decimal("quantity")?
-        .ok_or_else(|| Fail::missing("quantity"))?;
-    let reduce_only = match p.get("reduceOnly") {
-        None => false,
-        Some(v) if v.eq_ignore_ascii_case("true") => true,
-        Some(v) if v.eq_ignore_ascii_case("false") => false,
-        Some(_) => return Err(Fail::illegal("reduceOnly")),
+    let stop_price = p.decimal("stopPrice")?;
+    if order_type.is_conditional() && stop_price.is_none() {
+        return Err(Fail::missing("stopPrice"));
+    }
+    let working_type = match p.get("workingType").map(str::to_ascii_uppercase).as_deref() {
+        _ if !order_type.is_conditional() => None,
+        None | Some("CONTRACT_PRICE") => Some(WorkingType::Last),
+        Some("MARK_PRICE") => Some(WorkingType::Mark),
+        Some(_) => return Err(Fail::illegal("workingType")),
     };
+    let quantity = p.decimal("quantity")?;
+    if quantity.is_none() && !close_position {
+        return Err(Fail::missing("quantity"));
+    }
     let out = c
         .cases
         .place_futures_order(PlaceFuturesOrderInput {
@@ -101,8 +129,13 @@ pub async fn new_order(State(c): State<Arc<Compat>>, ctx: RequestContext, req: R
                 order_type,
                 time_in_force,
                 price,
-                quantity,
-                reduce_only,
+                quantity: if close_position { None } else { quantity },
+                reduce_only: flag(&call, "reduceOnly")?,
+                stop_price,
+                working_type,
+                close_position,
+                take_profit_price: None,
+                stop_loss_price: None,
             },
             client_order_id: p.get("newClientOrderId").map(str::to_owned),
             // each compat call is its own request; a repeated open `newClientOrderId` is refused

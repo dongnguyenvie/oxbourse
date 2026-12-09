@@ -60,6 +60,7 @@ pub fn compat_code(code: &str) -> i32 {
         codes::INSUFFICIENT_FUNDS | codes::IDEMPOTENCY_CONFLICT => -2010,
         codes::INSUFFICIENT_MARGIN => -2019,
         codes::REDUCE_ONLY_REJECTED => -2022,
+        codes::WOULD_IMMEDIATELY_TRIGGER => -2021,
         codes::NO_POSITION => -2027,
         codes::LEVERAGE_TOO_HIGH => -4028,
         codes::NO_MARK_PRICE => -1008,

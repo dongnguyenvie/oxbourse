@@ -74,6 +74,13 @@ pub struct FuturesOrder {
     pub cumulative_quote_quantity: String,
     pub status: OrderStatus,
     pub reject_reason: Option<String>,
+    /// The stop price of a conditional order (FUT-18).
+    pub stop_price: Option<String>,
+    /// `mark` or `last`, a conditional order only.
+    pub working_type: Option<String>,
+    pub close_position: bool,
+    /// The order a TP/SL is attached to (FUT-8).
+    pub parent_order_id: Option<i64>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -96,6 +103,10 @@ impl From<OrderRow> for FuturesOrder {
             cumulative_quote_quantity: trim(r.cumulative_quote_quantity),
             status: OrderStatus::parse(&r.status),
             reject_reason: r.reject_reason,
+            stop_price: r.stop_price.map(trim),
+            working_type: r.working_type,
+            close_position: r.close_position,
+            parent_order_id: r.parent_order_id,
             created_at: r.created_at,
             updated_at: r.updated_at,
         }

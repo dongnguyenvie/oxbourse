@@ -10,7 +10,13 @@
 //!   appended to `cmd.perp.<shard>` under their message ids (RSK-20, RSK-24, EXC-21); the end of a
 //!   liquidation order on `evt.perp.<shard>` (filled, IOC remainder expired, rejected) frees the
 //!   member for the next stage ([`Liquidator::on_order_ended`]). Liquidation fills settle in the
-//!   futures projector (RSK-25, FUT-13).
+//!   futures projector (RSK-25, FUT-13); a liquidation expires the member's conditional orders.
+//! - triggers (FUT-6, FUT-7, FUT-19): on each new mark tick and on each record of
+//!   `evt.perp.<shard>` with a trade (its last price), the symbol's [`TriggerBook`] is rebuilt from
+//!   the stored untriggered orders, evaluated on the tick against the open positions, and its
+//!   decisions applied by the futures module (fired orders appended under
+//!   `trigger:<symbol>:<mark|last>:<seq>:<orderId>`, EXC-21); a fired order whose append was lost
+//!   is sent again on the next mark tick.
 //!
 //! The liquidator holds no snapshot in v1: a restart starts each symbol with no episode, its
 //! order ids from a sequence that starts at the start time in ms × 2¹⁶ (unique across restarts,
@@ -22,11 +28,14 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use oxb_engine_matching::codec;
-use oxb_engine_matching::{Event, MemberId, OrderId, Outcome, ShardCommand, Symbol};
+use oxb_engine_matching::{
+    Command, Event, Lots, MarketAmount, MemberId, OrderId, OrderKind, Outcome, ShardCommand,
+    Symbol, Ticks, TimeInForce as EngineTif,
+};
 use oxb_engine_risk::{
-    ContractUnits, FundingConfig, Isolated, Liquidation, LiquidationConfig, Liquidator,
-    MarginTiers, MarkConfig, PriceTick, ShortfallPolicy, TriggerBook, WorkingType,
-    is_liquidation_order,
+    Conditional, ContractUnits, Execution, FundingConfig, Isolated, Liquidation, LiquidationConfig,
+    Liquidator, MarginTiers, MarkConfig, OrderSize, PositionBook, PriceTick, ShortfallPolicy,
+    TriggerAction, TriggerBook, TriggerCancel, TriggerKind, WorkingType, is_liquidation_order,
 };
 use oxb_infra_eventlog::{EventLog, Subject};
 use oxb_infra_index::IndexLog;
@@ -34,11 +43,16 @@ use oxb_infra_index::eventlog::EventLogIndex;
 use oxb_kernel_config::Config;
 use oxb_kernel_core::AppError;
 use oxb_mod_futures::app::{Engine, RiskMarket, UseCases};
-use oxb_mod_futures::domain::{FundingApplication, FundingPayment};
+use oxb_mod_futures::domain::{
+    FundingApplication, FundingPayment, OrderType, Side as FutSide, TimeInForce, TriggerDecision,
+    TriggerExpiry, TriggerOrder, TriggerTick, WorkingType as FutWorking,
+};
 use tokio::sync::{Mutex, watch};
+use uuid::Uuid;
 
 use crate::adapters::{
-    FuturesAudit, FuturesBook, FuturesFeeds, FuturesLedger, FuturesMatching, FuturesRisk,
+    FuturesAudit, FuturesBook, FuturesDepth, FuturesFeeds, FuturesLedger, FuturesMatching,
+    FuturesRisk,
 };
 use crate::funding::{
     FundingEvent, FundingFeed, FundingFeedError, FundingPositions, FundingSymbol,
@@ -60,8 +74,6 @@ struct LiqSymbol {
     tiers: MarginTiers,
     units: ContractUnits,
     liquidator: Liquidator,
-    /// Conditional orders are not taken yet (FUT-12): the book stays empty.
-    triggers: TriggerBook,
 }
 
 type LiqState = Arc<Mutex<BTreeMap<String, LiqSymbol>>>;
@@ -95,6 +107,8 @@ fn use_cases(rt: &Runtime, cfg: &Config) -> UseCases {
         Arc::new(FuturesFeeds::new(deps)),
         Arc::new(FuturesAudit::new(deps)),
         Arc::new(FuturesBook::new(deps)),
+        // the risk service runs no depth feed: the `api` publishes the perp books (FUT-20)
+        Arc::new(FuturesDepth::new(deps)),
         deps.realtime.clone(),
         deps.guards.clone(),
     )
@@ -265,11 +279,16 @@ pub async fn run(
         });
     }
     for &shard in &shards {
-        let (log, state, stop_rx) = (Arc::clone(&log), Arc::clone(&state), stop_rx.clone());
+        let (log, cases, state, stop_rx) = (
+            Arc::clone(&log),
+            Arc::clone(&cases),
+            Arc::clone(&state),
+            stop_rx.clone(),
+        );
         tasks.spawn(async move {
             while !*stop_rx.borrow() {
                 let ended = tokio::select! {
-                    r = follow_ends(&log, &state, shard) => r,
+                    r = follow_ends(&log, &cases, &state, shard) => r,
                     () = crate::run::stopped(stop_rx.clone()) => Ok(()),
                 };
                 if let Err(e) = ended {
@@ -281,7 +300,7 @@ pub async fn run(
     }
     tracing::info!(
         markets = markets.len(),
-        "risk: mark, funding and liquidation running"
+        "risk: mark, funding, liquidation and triggers running"
     );
     stop.await;
     let _ = stop_tx.send(true);
@@ -304,7 +323,6 @@ fn liq_symbol(
         tiers: crate::adapters::futures_risk::tiers(&m.spec).map_err(component)?,
         units: crate::adapters::futures_risk::units(&m.spec).map_err(component)?,
         liquidator: Liquidator::restore(config, first_seq, []),
-        triggers: TriggerBook::new(),
     })
 }
 
@@ -322,35 +340,175 @@ async fn follow_marks(
     while let Some(record) = reader.next().await {
         let record = record.map_err(AppError::internal)?;
         let tick: MarkTick = serde_json::from_slice(&record.payload).map_err(AppError::internal)?;
-        let positions: BTreeMap<MemberId, Isolated> = cases
-            .open_positions(symbol)
-            .await?
-            .iter()
-            .map(|(member, p)| {
-                Ok((
-                    MemberId(member.as_u128()),
-                    crate::adapters::futures_risk::isolated(p)?,
-                ))
-            })
-            .collect::<Result<_, AppError>>()?;
+        let positions = positions_of(cases, symbol).await?;
+        let mut triggers = trigger_book(&cases.trigger_orders(symbol).await?);
         let mut state = state.lock().await;
         let Some(s) = state.get_mut(symbol) else {
             return Ok(());
         };
         let price_tick = PriceTick {
             source: WorkingType::Mark,
-            price: oxb_engine_matching::Ticks(tick.mark_price),
+            price: Ticks(tick.mark_price),
             seq: record.seq,
         };
         let liquidations = s
             .liquidator
-            .on_mark(price_tick, &s.tiers, s.units, &positions, &mut s.triggers)
+            .on_mark(price_tick, &s.tiers, s.units, &positions, &mut triggers)
             .map_err(AppError::internal)?;
         for l in &liquidations {
+            if !l.cancelled_triggers.is_empty() {
+                cases
+                    .expire_member_triggers(symbol, Uuid::from_u128(l.member.0))
+                    .await?;
+            }
             append_liquidation(log.as_ref(), s, l).await?;
+        }
+        run_triggers(cases, symbol, s.units, &positions, triggers, price_tick).await?;
+        if let Err(e) = cases.resend_triggered(symbol).await {
+            tracing::warn!(%symbol, err = %e, "risk: fired orders not sent again");
         }
     }
     Ok(())
+}
+
+/// The open positions of `symbol` as stored, by member (RSK-23).
+async fn positions_of(
+    cases: &UseCases,
+    symbol: &str,
+) -> Result<BTreeMap<MemberId, Isolated>, AppError> {
+    cases
+        .open_positions(symbol)
+        .await?
+        .iter()
+        .map(|(member, p)| {
+            Ok((
+                MemberId(member.as_u128()),
+                crate::adapters::futures_risk::isolated(p)?,
+            ))
+        })
+        .collect()
+}
+
+fn engine_side(s: FutSide) -> oxb_engine_matching::Side {
+    match s {
+        FutSide::Buy => oxb_engine_matching::Side::Buy,
+        FutSide::Sell => oxb_engine_matching::Side::Sell,
+    }
+}
+
+fn engine_tif(t: TimeInForce) -> EngineTif {
+    match t {
+        TimeInForce::Gtc => EngineTif::Gtc,
+        TimeInForce::Ioc => EngineTif::Ioc,
+        TimeInForce::Fok => EngineTif::Fok,
+        TimeInForce::PostOnly => EngineTif::PostOnly,
+    }
+}
+
+/// The trigger book of the stored untriggered orders of a symbol (FUT-7); an order the book
+/// refuses (a second TP or SL of a group, FUT-8) is left out and logged.
+fn trigger_book(orders: &[TriggerOrder]) -> TriggerBook {
+    let mut book = TriggerBook::new();
+    for o in orders {
+        let trigger = match o.order_type {
+            OrderType::TakeProfit => TriggerKind::TakeProfit,
+            OrderType::StopLoss => TriggerKind::StopLoss,
+            _ => TriggerKind::Stop,
+        };
+        let conditional = Conditional {
+            id: OrderId(o.id),
+            member: MemberId(o.member.as_u128()),
+            side: engine_side(o.side),
+            trigger,
+            stop: Ticks(o.stop_ticks),
+            working_type: match o.working_type {
+                FutWorking::Mark => WorkingType::Mark,
+                FutWorking::Last => WorkingType::Contract,
+            },
+            size: o
+                .lots
+                .map_or(OrderSize::ClosePosition, |l| OrderSize::Lots(Lots(l))),
+            reduce_only: o.reduce_only,
+            execution: match o.limit {
+                Some((price, tif)) => Execution::Limit {
+                    price: Ticks(price),
+                    tif: engine_tif(tif),
+                },
+                None => Execution::Market,
+            },
+            parent: o.parent.map(OrderId),
+            armed: o.armed,
+        };
+        if let Err(e) = book.insert(conditional) {
+            tracing::warn!(order = o.id, err = %e, "risk: conditional order left out of the trigger book");
+        }
+    }
+    book
+}
+
+/// The lots a fired order's command trades.
+fn fired_lots(command: &Command) -> u64 {
+    match command {
+        Command::Place(o) => match o.kind {
+            OrderKind::Limit { size, .. } => size.0,
+            OrderKind::Market {
+                amount: MarketAmount::Base(size),
+            } => size.0,
+            _ => 0,
+        },
+        _ => 0,
+    }
+}
+
+/// Evaluates `triggers` on `tick` against `positions` and has the futures module apply the
+/// decisions (FUT-7, FUT-19).
+async fn run_triggers(
+    cases: &UseCases,
+    symbol: &str,
+    units: ContractUnits,
+    positions: &BTreeMap<MemberId, Isolated>,
+    mut triggers: TriggerBook,
+    tick: PriceTick,
+) -> Result<(), AppError> {
+    if triggers.is_empty() {
+        return Ok(());
+    }
+    let mut book = PositionBook::new(units);
+    for (member, iso) in positions {
+        book.restore(*member, iso.position);
+    }
+    let decisions: Vec<TriggerDecision> = triggers
+        .on_tick(tick, &book)
+        .into_iter()
+        .filter_map(|a| match a {
+            TriggerAction::Submit(t) => Some(TriggerDecision::Fire {
+                id: t.order.id.0,
+                lots: fired_lots(&t.command),
+            }),
+            TriggerAction::Cancelled { order, reason } => {
+                let reason = match reason {
+                    TriggerCancel::ReduceOnly => TriggerExpiry::ReduceOnly,
+                    TriggerCancel::Oco => TriggerExpiry::Oco,
+                    TriggerCancel::ParentCancelled => TriggerExpiry::ParentEnded,
+                    TriggerCancel::PositionClosed => TriggerExpiry::PositionClosed,
+                    TriggerCancel::User => return None,
+                };
+                Some(TriggerDecision::Expire {
+                    id: order.id.0,
+                    reason,
+                })
+            }
+        })
+        .collect();
+    let tick = TriggerTick {
+        working_type: match tick.source {
+            WorkingType::Mark => FutWorking::Mark,
+            WorkingType::Contract => FutWorking::Last,
+        },
+        ticks: tick.price.0,
+        seq: tick.seq,
+    };
+    cases.apply_triggers(symbol, tick, &decisions).await
 }
 
 /// Appends a liquidation's `CancelAll` then its close to `cmd.perp.<shard>` (RSK-24).
@@ -380,9 +538,11 @@ async fn append_liquidation(
 }
 
 /// Follows `evt.perp.<shard>` from its end: a liquidation order that ended frees its member for
-/// the next stage (RSK-24).
+/// the next stage (RSK-24); the last trade price of a record is a `last` tick of the symbol's
+/// trigger book (FUT-6).
 async fn follow_ends(
     log: &Arc<dyn EventLog>,
+    cases: &UseCases,
     state: &LiqState,
     shard: u32,
 ) -> Result<(), AppError> {
@@ -395,6 +555,23 @@ async fn follow_ends(
         let (Some(symbol), Outcome::Events(events)) = (batch.symbol, batch.outcome) else {
             continue;
         };
+        let last = events.iter().rev().find_map(|e| match e {
+            Event::Trade(t) => Some(t.price),
+            _ => None,
+        });
+        if let Some(price) = last {
+            let units = state.lock().await.get(symbol.as_str()).map(|s| s.units);
+            if let Some(units) = units {
+                let positions = positions_of(cases, symbol.as_str()).await?;
+                let triggers = trigger_book(&cases.trigger_orders(symbol.as_str()).await?);
+                let tick = PriceTick {
+                    source: WorkingType::Contract,
+                    price,
+                    seq: record.seq,
+                };
+                run_triggers(cases, symbol.as_str(), units, &positions, triggers, tick).await?;
+            }
+        }
         let ended: Vec<OrderId> = events
             .iter()
             .filter_map(|e| match *e {
