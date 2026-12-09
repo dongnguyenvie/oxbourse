@@ -4,6 +4,7 @@
 //! events (SPT-13) in [`projector`].
 
 mod admin_create_spot_market;
+mod admin_mm_bot;
 mod admin_set_status;
 mod audit;
 mod cancel_all_spot_orders;
@@ -36,6 +37,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 
 pub use admin_create_spot_market::{AdminCreateSpotMarket, AdminCreateSpotMarketInput};
+pub use admin_mm_bot::{AdminMmBot, MmInventory};
 use async_trait::async_trait;
 pub use audit::Meta;
 pub use get_spot_depth::GetSpotDepth;
@@ -193,6 +195,51 @@ pub trait Answers: Send {
     async fn next(&mut self) -> Option<Result<Answer, AppError>>;
 }
 
+/// What the admin console shows of the market-maker bot (XAD-22).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MmSettings {
+    /// `MM_ENABLED`.
+    pub enabled: bool,
+    /// The kill switch is raised: the bot cancels everything and stays out (PAP-12).
+    pub killed: bool,
+    /// `MM_MEMBER_ID`, when set.
+    pub member_id: Option<Uuid>,
+    /// `MM_SYMBOLS`.
+    pub symbols: Vec<String>,
+}
+
+/// The kill switch of the market-maker bot (PAP-12, XAD-22): the file `MM_KILL_FILE` the bot
+/// watches. `oxb_app` implements it; the bot and the API share the file.
+#[async_trait]
+pub trait MmControl: Send + Sync {
+    /// The settings and the state of the switch now.
+    fn settings(&self) -> MmSettings;
+
+    /// Raises (`true`) or lowers the switch.
+    async fn set_killed(&self, killed: bool) -> Result<(), AppError>;
+}
+
+/// The switch of a process that has none wired: the bot is off.
+struct NoMm;
+
+#[async_trait]
+impl MmControl for NoMm {
+    fn settings(&self) -> MmSettings {
+        MmSettings {
+            enabled: false,
+            killed: false,
+            member_id: None,
+            symbols: Vec::new(),
+        }
+    }
+
+    async fn set_killed(&self, _killed: bool) -> Result<(), AppError> {
+        Err(AppError::not_found(
+            "the market-maker bot is not configured",
+        ))
+    }
+}
+
 /// The engine side of the gateway: the shards and their layout (EXC-23, EXC-28).
 pub struct Engine {
     /// The matching shards.
@@ -219,6 +266,7 @@ pub struct UseCases {
     guards: Arc<oxb_kernel_http::Guards>,
     assets: Arc<dyn Assets>,
     audit: Arc<dyn Audit>,
+    mm: Arc<dyn MmControl>,
     /// Symbols this process has sent `Open` for (SPT-14).
     opened: Mutex<BTreeSet<String>>,
 }
@@ -259,8 +307,16 @@ impl UseCases {
             guards,
             assets,
             audit,
+            mm: Arc::new(NoMm),
             opened: Mutex::new(BTreeSet::new()),
         }
+    }
+
+    /// Wires the kill switch of the market-maker bot (XAD-22).
+    #[must_use]
+    pub fn with_mm_control(mut self, mm: Arc<dyn MmControl>) -> Self {
+        self.mm = mm;
+        self
     }
 
     /// The public market-data feed of each shard of `ENGINE_SHARDS` (MKD-13).
