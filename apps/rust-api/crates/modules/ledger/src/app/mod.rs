@@ -3,6 +3,8 @@
 //! sees sqlx. [`Ledger`] is what other modules use, through `oxb_app` adapters (ENG-583).
 
 mod ledger;
+mod publish_reconciliation_drifted;
+mod reconcile_job;
 
 pub use ledger::Ledger;
 

@@ -136,3 +136,15 @@ pub struct Balance {
     pub balance: Amount,
     pub version: i64,
 }
+
+/// Topic `ledger.reconciliationDrifted` (LED-50, LED-53): a reconciliation run recorded drift. The
+/// staff alert; a listener reads the run's drift through the ledger, not from the payload.
+pub const RECONCILIATION_DRIFTED: &str = "ledger.reconciliationDrifted";
+
+/// The payload of `ledger.reconciliationDrifted`: ids, not entities (ENG-483). Delivery is at least
+/// once.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReconciliationDrifted {
+    pub run_id: Uuid,
+}

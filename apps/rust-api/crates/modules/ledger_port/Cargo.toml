@@ -11,4 +11,5 @@ workspace = true
 # declares the trait it needs in its own `app/`; `oxb_app` adapts `oxb_mod_ledger::Ledger` to it.
 [dependencies]
 oxb_kernel_money = { path = "../../kernel/money" }
+serde.workspace = true
 uuid.workspace = true
