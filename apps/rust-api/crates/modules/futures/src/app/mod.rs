@@ -1,0 +1,327 @@
+//! The use cases of the futures module, one per file. [`UseCases`] holds what they share and each
+//! use case is one method in its own file; the ports they need are declared here, so a use case
+//! never sees sqlx, the ledger, the event log or the risk engine. The gateway (FUT-11, FUT-12,
+//! XAP-5) is in `gateway`, the projection and settlement of the perp events (FUT-13) in
+//! [`projector`], the private streams (XAP-20, XAP-21, FUT-17) in [`streams`].
+
+mod adjust_futures_margin;
+mod cancel_all_futures_orders;
+mod cancel_futures_order;
+mod gateway;
+mod get_futures_order;
+mod list_futures_funding_rates;
+mod list_futures_markets;
+mod list_futures_my_trades;
+mod list_futures_open_orders;
+mod list_futures_order_history;
+mod list_futures_positions;
+mod place_futures_order;
+pub mod projector;
+mod set_futures_leverage;
+pub mod streams;
+mod view;
+
+pub use adjust_futures_margin::{AdjustFuturesMargin, AdjustFuturesMarginInput, MarginChange};
+pub use cancel_all_futures_orders::{CancelAllFuturesOrders, CancelAllFuturesOrdersInput};
+pub use cancel_futures_order::CancelFuturesOrder;
+pub use get_futures_order::GetFuturesOrder;
+pub use list_futures_funding_rates::ListFuturesFundingRates;
+pub use list_futures_markets::ListFuturesMarkets;
+pub use list_futures_my_trades::ListFuturesMyTrades;
+pub use list_futures_open_orders::ListFuturesOpenOrders;
+pub use list_futures_order_history::ListFuturesOrderHistory;
+pub use list_futures_positions::ListFuturesPositions;
+pub use place_futures_order::{PlaceFuturesOrder, PlaceFuturesOrderInput};
+pub use projector::Projector;
+pub use set_futures_leverage::{SetFuturesLeverage, SetFuturesLeverageInput};
+pub use view::{FuturesMarket, FuturesOrder, FuturesPosition, FuturesTrade};
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::{Arc, Mutex};
+
+use async_trait::async_trait;
+use oxb_infra_realtime::Sender;
+use oxb_kernel_core::{AppError, Clock};
+use oxb_kernel_db::{Db, Tx};
+pub use oxb_mod_ledger_port::{EntryKind, NewHold, Side as LedgerSide};
+use uuid::Uuid;
+
+use crate::domain::{
+    Admission, Answer, EngineOrder, Figures, FillEffect, MarginOrder, MarketSpec, PositionState,
+    RiskSpec, Side,
+};
+
+/// An account of a futures ledger posting, in the futures wallet of the settle asset (FUT-13).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FundsAccount {
+    /// The member's `available` (free collateral, RSK-12).
+    Available(Uuid),
+    /// The member's `locked`: order holds and position margins.
+    Locked(Uuid),
+    /// The `locked` account of an open hold of the member; a debit takes that part of the hold
+    /// (LED-13).
+    Hold { member: Uuid, hold: Uuid },
+    /// A system account (`fees`, `pnl:<SYMBOL>`, `insurance:<ASSET>`).
+    System(String),
+}
+
+/// One posting of a futures entry.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FundsPosting {
+    pub account: FundsAccount,
+    pub side: LedgerSide,
+    /// Settle minor units, > 0.
+    pub amount: i128,
+}
+
+/// One balanced entry in the futures wallet of `asset_id` (real book).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FundsEntry {
+    pub idempotency_key: String,
+    pub kind: EntryKind,
+    pub reference: Option<String>,
+    pub asset_id: Uuid,
+    pub postings: Vec<FundsPosting>,
+}
+
+/// The member funds of the futures wallet (LED-10, LED-11, LED-13, RSK-12), on the caller's
+/// transaction so the orders, positions and their money commit together. `oxb_app` implements
+/// it over the ledger (ENG-583).
+#[async_trait]
+pub trait Funds: Send + Sync {
+    /// Places a hold; `INSUFFICIENT_FUNDS` when available is short. Returns the hold id.
+    async fn hold(&self, tx: &mut Tx<'_>, hold: &NewHold) -> Result<Uuid, AppError>;
+
+    /// Releases what a hold has left back to available; a closed or unknown hold is a no-op.
+    async fn release(
+        &self,
+        tx: &mut Tx<'_>,
+        hold_id: Uuid,
+        idempotency_key: &str,
+    ) -> Result<(), AppError>;
+
+    /// The member's `available` in the futures wallet of `asset_id`: the free collateral (RSK-12).
+    async fn available(
+        &self,
+        tx: &mut Tx<'_>,
+        member: Uuid,
+        asset_id: Uuid,
+    ) -> Result<i128, AppError>;
+
+    /// Posts `entry`, taking the parts of the holds its `Hold` postings name (LED-13). A key used
+    /// before posts nothing (LED-20).
+    async fn post(&self, tx: &mut Tx<'_>, entry: &FundsEntry) -> Result<(), AppError>;
+}
+
+/// The perp matching shards (FUT-6, SPT-23, SPT-26): commands appended to `cmd.perp.<shard>` and
+/// the event records of `evt.perp.<shard>`, in the module's types. `oxb_app` implements it over
+/// the event log and `oxb_engine_matching` (ENG-581, ENG-583). Failures of the log are 503
+/// `ENGINE_UNAVAILABLE`.
+#[async_trait]
+pub trait Matching: Send + Sync {
+    /// Commands appended to `shard` and not yet answered (EXC-28).
+    async fn backlog(&self, shard: u32) -> Result<u64, AppError>;
+
+    /// Appends `Open { symbol, spec }` (zero fee rates, FUT-13); returns its sequence.
+    async fn open(&self, shard: u32, symbol: &str, spec: &MarketSpec) -> Result<u64, AppError>;
+
+    /// Appends the place command of `order`; returns its sequence once durable.
+    async fn place(&self, shard: u32, symbol: &str, order: &EngineOrder) -> Result<u64, AppError>;
+
+    /// Appends a cancel of `order` by `member`.
+    async fn cancel(
+        &self,
+        shard: u32,
+        symbol: &str,
+        order: u64,
+        member: Uuid,
+    ) -> Result<u64, AppError>;
+
+    /// Appends a cancel of every resting order of `member` on `symbol`.
+    async fn cancel_all(&self, shard: u32, symbol: &str, member: Uuid) -> Result<u64, AppError>;
+
+    /// The event record of command `seq`, or `None` when it is not there within `wait`.
+    async fn answer(
+        &self,
+        shard: u32,
+        seq: u64,
+        wait: std::time::Duration,
+    ) -> Result<Option<Answer>, AppError>;
+
+    /// The event records of `shard` from sequence `from` on, then each new one.
+    async fn answers(&self, shard: u32, from: u64) -> Result<Box<dyn Answers>, AppError>;
+}
+
+/// A reader of event records ([`Matching::answers`]).
+#[async_trait]
+pub trait Answers: Send {
+    /// The next record; `None` once the reader ended.
+    async fn next(&mut self) -> Option<Result<Answer, AppError>>;
+}
+
+/// The position and margin math of `oxb_engine_risk` (FUT-5, FUT-9, RSK-2..13), in the module's
+/// types. `oxb_app` implements it (a module never depends on an engine, ENG-581). Every call is
+/// pure; a refusal is the API error of its rule.
+pub trait Risk: Send + Sync {
+    /// Admits an order against the member's position and free collateral (FUT-9, RSK-7): a
+    /// reduce-only order on a flat or same-side position → `REDUCE_ONLY_REJECTED`, else resized
+    /// down to the position; then `LEVERAGE_TOO_HIGH` / `INSUFFICIENT_MARGIN`.
+    ///
+    /// # Errors
+    /// As above.
+    fn admit(
+        &self,
+        spec: &RiskSpec,
+        position: &PositionState,
+        order: &MarginOrder,
+        free: i128,
+    ) -> Result<Admission, AppError>;
+
+    /// Applies a fill of `lots` at `ticks` on `side` to `position` (RSK-4, RSK-5).
+    ///
+    /// # Errors
+    /// An internal error on a broken position or overflow.
+    fn fill(
+        &self,
+        spec: &RiskSpec,
+        position: &PositionState,
+        side: Side,
+        ticks: u64,
+        lots: u64,
+    ) -> Result<FillEffect, AppError>;
+
+    /// Sets the leverage (RSK-10); returns the margin to add from free collateral.
+    ///
+    /// # Errors
+    /// `LEVERAGE_TOO_HIGH`, `INSUFFICIENT_MARGIN`, `VALIDATION_FAILED` for leverage 0.
+    fn set_leverage(
+        &self,
+        spec: &RiskSpec,
+        position: &PositionState,
+        mark: u64,
+        leverage: u32,
+        free: i128,
+    ) -> Result<i128, AppError>;
+
+    /// The most margin `removeMargin` may take at `mark` (RSK-11).
+    ///
+    /// # Errors
+    /// An internal error on overflow.
+    fn removable(
+        &self,
+        spec: &RiskSpec,
+        position: &PositionState,
+        mark: u64,
+    ) -> Result<i128, AppError>;
+
+    /// The position's figures at `mark` (RSK-2, RSK-3, RSK-13).
+    ///
+    /// # Errors
+    /// An internal error on overflow.
+    fn figures(
+        &self,
+        spec: &RiskSpec,
+        position: &PositionState,
+        mark: u64,
+    ) -> Result<Figures, AppError>;
+}
+
+/// One funding time of a symbol (RSK-32).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FundingRateRow {
+    pub funding_time: i64,
+    /// The rate as a decimal string, `None` when skipped.
+    pub rate: Option<String>,
+    /// The mark at the funding time, ticks.
+    pub mark_ticks: Option<u64>,
+    /// Why nothing was paid (`noMark`, `noSamples`).
+    pub skipped: Option<String>,
+}
+
+/// The risk service's published figures (RSK-8, RSK-32): the newest mark of a symbol and its
+/// funding history. `oxb_app` implements it over the mark and funding logs (ENG-583).
+#[async_trait]
+pub trait Feeds: Send + Sync {
+    /// The newest mark of `symbol`, ticks; `None` before the first.
+    async fn mark(&self, symbol: &str) -> Result<Option<u64>, AppError>;
+
+    /// The newest `first` funding times of `symbol`, newest first.
+    async fn funding(&self, symbol: &str, first: usize) -> Result<Vec<FundingRateRow>, AppError>;
+}
+
+/// The engine side of the gateway: the shards and their layout (EXC-23, EXC-28).
+pub struct Engine {
+    /// The perp matching shards.
+    pub matching: Arc<dyn Matching>,
+    /// `ENGINE_SHARDS`: symbol → shard (perp symbols run on the perp engine of that shard).
+    pub shards: BTreeMap<String, u32>,
+    /// `ENGINE_MAX_INFLIGHT`.
+    pub max_inflight: usize,
+}
+
+/// The use cases of the module on their shared components.
+pub struct UseCases {
+    db: Db,
+    clock: Arc<dyn Clock>,
+    funds: Arc<dyn Funds>,
+    engine: Engine,
+    risk: Arc<dyn Risk>,
+    feeds: Arc<dyn Feeds>,
+    realtime: Arc<dyn Sender>,
+    guards: Arc<oxb_kernel_http::Guards>,
+    /// Symbols this process has sent `Open` for.
+    opened: Mutex<BTreeSet<String>>,
+}
+
+impl UseCases {
+    /// Binds the use cases to their components.
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        db: Db,
+        clock: Arc<dyn Clock>,
+        funds: Arc<dyn Funds>,
+        engine: Engine,
+        risk: Arc<dyn Risk>,
+        feeds: Arc<dyn Feeds>,
+        realtime: Arc<dyn Sender>,
+        guards: Arc<oxb_kernel_http::Guards>,
+    ) -> Self {
+        Self {
+            db,
+            clock,
+            funds,
+            engine,
+            risk,
+            feeds,
+            realtime,
+            guards,
+            opened: Mutex::new(BTreeSet::new()),
+        }
+    }
+
+    /// One projector per shard of `ENGINE_SHARDS` (FUT-13).
+    pub fn projectors(&self) -> Vec<Projector> {
+        let shards: BTreeSet<u32> = self.engine.shards.values().copied().collect();
+        shards
+            .into_iter()
+            .map(|shard| {
+                Projector::new(
+                    self.db.clone(),
+                    self.clock.clone(),
+                    self.engine.matching.clone(),
+                    self.funds.clone(),
+                    self.risk.clone(),
+                    self.realtime.clone(),
+                    shard,
+                )
+            })
+            .collect()
+    }
+}
+
+/// Gives the `MemberAuth` extractor the guards of `Deps`.
+impl oxb_kernel_http::GuardState for UseCases {
+    fn guards(&self) -> &oxb_kernel_http::Guards {
+        &self.guards
+    }
+}
