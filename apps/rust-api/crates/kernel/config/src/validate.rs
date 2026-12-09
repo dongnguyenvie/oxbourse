@@ -1,6 +1,6 @@
 //! Boot refusals (ENG-74, ENG-75, ENG-488, ENG-575, ENG-576).
 
-use crate::{Config, ConfigError, DeployMode, Driver, SmsProvider};
+use crate::{Config, ConfigError, DeployMode, Driver, SignerDriver, SmsProvider};
 
 /// The public half of the RS256 pair `.env.example` once shipped (ENG-576); its private half is
 /// public, so production refuses it.
@@ -46,6 +46,13 @@ impl Config {
                     reason: "stub and email are refused in production".into(),
                 });
             }
+            if self.signer.driver == SignerDriver::Mock {
+                errs.push(ConfigError::Refused {
+                    var: "SIGNER",
+                    reason: "mock signs with public test keys; production needs remote (WAL-31)"
+                        .into(),
+                });
+            }
             if self.mail.smtp_host.is_empty() {
                 errs.push(ConfigError::Required {
                     var: "SMTP_HOST",
@@ -66,6 +73,20 @@ impl Config {
                         reason: "must be redis with DEPLOY_MODE=cluster".into(),
                     });
                 }
+            }
+        }
+        if self.signer.driver == SignerDriver::Remote {
+            if self.signer.remote_url.is_none() {
+                errs.push(ConfigError::Required {
+                    var: "SIGNER_REMOTE_URL",
+                    when: "with SIGNER=remote",
+                });
+            }
+            if self.signer.remote_secret.is_none() {
+                errs.push(ConfigError::Required {
+                    var: "SIGNER_REMOTE_SECRET",
+                    when: "with SIGNER=remote",
+                });
             }
         }
         if self.uses_redis() && self.redis.url.is_none() {
