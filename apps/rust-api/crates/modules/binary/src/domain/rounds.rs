@@ -175,7 +175,11 @@ mod tests {
             (999, 60, 0),
             (0, 60, 0),
         ] {
-            assert_eq!(aligned_open(at(now_ms), len), at(want_s * 1000), "{now_ms} {len}");
+            assert_eq!(
+                aligned_open(at(now_ms), len),
+                at(want_s * 1000),
+                "{now_ms} {len}"
+            );
         }
         // before the epoch it still floors (toward negative infinity)
         assert_eq!(aligned_open(at(-1), 60), at(-60_000));
@@ -229,7 +233,11 @@ mod tests {
         );
         // no tick yet: wait through the window and the grace, then void
         for now in [120_000, 120_000 + w, 120_000 + w + g] {
-            assert_eq!(boundary_price(b, None, at(now)), BoundaryPrice::Wait, "{now}");
+            assert_eq!(
+                boundary_price(b, None, at(now)),
+                BoundaryPrice::Wait,
+                "{now}"
+            );
         }
         assert_eq!(
             boundary_price(b, None, at(120_000 + w + g + 1)),

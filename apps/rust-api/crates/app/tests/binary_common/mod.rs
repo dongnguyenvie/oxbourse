@@ -31,12 +31,11 @@ pub async fn member(a: &App) -> (String, String) {
         Utc::now(),
     )
     .await;
-    let t = a
-        .rt
-        .deps
-        .tokens
-        .issue(Claims::new(&id, &sid, AUDIENCE_MEMBER), Duration::hours(1))
-        .unwrap();
+    let t =
+        a.rt.deps
+            .tokens
+            .issue(Claims::new(&id, &sid, AUDIENCE_MEMBER), Duration::hours(1))
+            .unwrap();
     (id, t.value)
 }
 
@@ -155,4 +154,3 @@ pub fn keys(v: &Value) -> BTreeSet<String> {
 pub fn set(names: &[&str]) -> BTreeSet<String> {
     names.iter().map(|s| (*s).to_owned()).collect()
 }
-

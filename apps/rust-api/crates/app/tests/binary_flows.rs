@@ -168,7 +168,11 @@ async fn index_log(symbol: &str, t0: DateTime<Utc>) -> Arc<EventLogIndex> {
 }
 
 /// An index log of `symbol` with ticks `(offset ms from t0, price)`.
-async fn index_from(symbol: &str, t0: DateTime<Utc>, ticks: &[(i64, String)]) -> Arc<EventLogIndex> {
+async fn index_from(
+    symbol: &str,
+    t0: DateTime<Utc>,
+    ticks: &[(i64, String)],
+) -> Arc<EventLogIndex> {
     let log = Arc::new(EventLogIndex::new(Arc::new(MemoryEventLog::new())));
     let sym = normalize_symbol(symbol);
     for (off, price) in ticks {
@@ -270,7 +274,10 @@ impl H {
             let mut tx = self.deps.db.begin().await.unwrap();
             let from = self
                 .ledger
-                .account(&mut tx, &self.key(Owner::System("test_funding".into()), book))
+                .account(
+                    &mut tx,
+                    &self.key(Owner::System("test_funding".into()), book),
+                )
                 .await
                 .unwrap();
             let to = self
@@ -593,7 +600,9 @@ async fn play(h: &H, cases: &UseCases, symbol: (Uuid, &str)) -> Outcome {
 async fn recorded_index_settles_win_lose_tie_void() {
     let _serial = SERIAL.lock().await;
     let h = harness!();
-    let (sym, code) = h.symbol(1, 1_000_000_000_000, 1_000_000_000_000, true).await;
+    let (sym, code) = h
+        .symbol(1, 1_000_000_000_000, 1_000_000_000_000, true)
+        .await;
     let cases = h.cases(index_log(&h.index_symbol, h.t0).await);
     let out = play(&h, &cases, (sym, &code)).await;
     h.set_enabled(sym, false).await;
@@ -613,15 +622,30 @@ async fn recorded_index_settles_win_lose_tie_void() {
     }
     assert_eq!(
         priced(&out.rounds[0]),
-        (s("64000.1"), Some(tick(60_000)), s("64010"), Some(tick(120_500)))
+        (
+            s("64000.1"),
+            Some(tick(60_000)),
+            s("64010"),
+            Some(tick(120_500))
+        )
     );
     assert_eq!(
         priced(&out.rounds[1]),
-        (s("64010"), Some(tick(120_500)), s("64005.25"), Some(tick(180_000)))
+        (
+            s("64010"),
+            Some(tick(120_500)),
+            s("64005.25"),
+            Some(tick(180_000))
+        )
     );
     assert_eq!(
         priced(&out.rounds[2]),
-        (s("64005.25"), Some(tick(180_000)), s("64005.25"), Some(tick(241_999)))
+        (
+            s("64005.25"),
+            Some(tick(180_000)),
+            s("64005.25"),
+            Some(tick(241_999))
+        )
     );
     // R3: locked on the tick 1 ms inside the window; the settle tick is 500 ms past it
     assert_eq!(
@@ -631,21 +655,29 @@ async fn recorded_index_settles_win_lose_tie_void() {
     assert_eq!(priced(&out.rounds[4]), (None, None, None, None));
     assert_eq!(
         priced(&out.rounds[5]),
-        (s("64100"), Some(tick(360_000)), s("64099.99"), Some(tick(420_000)))
+        (
+            s("64100"),
+            Some(tick(360_000)),
+            s("64099.99"),
+            Some(tick(420_000))
+        )
     );
 
     // orders: status, payout, one entry per paid order, none for a loser
-    for i in 0..ORDERS.len() {
+    for (i, order) in ORDERS.iter().enumerate() {
         let (status, payout) = expected(i);
         assert_eq!(
             out.orders[i],
             (status.to_owned(), Some(payout.to_string())),
-            "order {i} {:?}",
-            ORDERS[i]
+            "order {i} {order:?}"
         );
-        let round = out.round_ids[ROUNDS.iter().position(|r| r.0 == ORDERS[i].0).unwrap()];
+        let round = out.round_ids[ROUNDS.iter().position(|r| r.0 == order.0).unwrap()];
         let entries = h.payout_entries(round, out.order_ids[i]).await;
-        assert_eq!(entries, i64::from(payout > 0), "payout entries of order {i}");
+        assert_eq!(
+            entries,
+            i64::from(payout > 0),
+            "payout entries of order {i}"
+        );
     }
 
     // members: funds − stakes + payouts, per book
@@ -657,7 +689,11 @@ async fn recorded_index_settles_win_lose_tie_void() {
                 .filter(|(_, o)| o.1 == m && o.4 == book)
                 .map(|(i, o)| expected(i).1 - o.3)
                 .sum();
-            assert_eq!(h.balance(member, book).await, FUNDS + net, "member {m} {book:?}");
+            assert_eq!(
+                h.balance(member, book).await,
+                FUNDS + net,
+                "member {m} {book:?}"
+            );
         }
     }
 
@@ -698,20 +734,38 @@ async fn recorded_index_settles_win_lose_tie_void() {
 async fn replaying_the_index_file_gives_the_same_results() {
     let _serial = SERIAL.lock().await;
     let h = harness!();
-    let a = h.symbol(1, 1_000_000_000_000, 1_000_000_000_000, true).await;
-    let b = h.symbol(1, 1_000_000_000_000, 1_000_000_000_000, false).await;
+    let a = h
+        .symbol(1, 1_000_000_000_000, 1_000_000_000_000, true)
+        .await;
+    let b = h
+        .symbol(1, 1_000_000_000_000, 1_000_000_000_000, false)
+        .await;
 
-    let first = play(&h, &h.cases(index_log(&h.index_symbol, h.t0).await), (a.0, &a.1)).await;
+    let first = play(
+        &h,
+        &h.cases(index_log(&h.index_symbol, h.t0).await),
+        (a.0, &a.1),
+    )
+    .await;
     h.set_enabled(a.0, false).await;
     h.set_enabled(b.0, true).await;
-    let second = play(&h, &h.cases(index_log(&h.index_symbol, h.t0).await), (b.0, &b.1)).await;
+    let second = play(
+        &h,
+        &h.cases(index_log(&h.index_symbol, h.t0).await),
+        (b.0, &b.1),
+    )
+    .await;
     h.set_enabled(b.0, false).await;
 
     assert_eq!(first.rounds, second.rounds);
     assert_eq!(first.orders, second.orders);
     for (m, (x, y)) in first.members.iter().zip(&second.members).enumerate() {
         for book in [Book::Real, Book::Paper] {
-            assert_eq!(h.balance(*x, book).await, h.balance(*y, book).await, "member {m}");
+            assert_eq!(
+                h.balance(*x, book).await,
+                h.balance(*y, book).await,
+                "member {m}"
+            );
         }
     }
     // replaying the file onto the rounds already settled changes nothing
@@ -733,18 +787,29 @@ async fn replaying_the_index_file_gives_the_same_results() {
 async fn settlement_resumes_after_a_crash_and_pays_once() {
     let _serial = SERIAL.lock().await;
     let h = harness!();
-    let (sym, code) = h.symbol(1, 1_000_000_000_000, 1_000_000_000_000, true).await;
+    let (sym, code) = h
+        .symbol(1, 1_000_000_000_000, 1_000_000_000_000, true)
+        .await;
     // R0: 100 → 101 (UP)
     let ticks = vec![(60_000, "100".to_owned()), (120_000, "101".to_owned())];
     let cases = h.cases(index_from(&h.index_symbol, h.t0, &ticks).await);
-    let members = [h.member().await, h.member().await, h.member().await, h.member().await];
+    let members = [
+        h.member().await,
+        h.member().await,
+        h.member().await,
+        h.member().await,
+    ];
     h.run_at(&cases, 0).await;
     let round = h.round(sym, 0).await;
     h.clock.set(h.at(10));
     let sides = [Side::Up, Side::Down, Side::Up, Side::Up];
     let mut ids = vec![];
     for (m, side) in members.iter().zip(sides) {
-        ids.push(h.place(&cases, *m, &code, round, side, 1_000_000, Book::Real).await.unwrap());
+        ids.push(
+            h.place(&cases, *m, &code, round, side, 1_000_000, Book::Real)
+                .await
+                .unwrap(),
+        );
     }
     let sums = h.pool_plus_members(Book::Real).await;
     h.run_at(&cases, 60).await;
@@ -758,18 +823,37 @@ async fn settlement_resumes_after_a_crash_and_pays_once() {
     assert_eq!(h.order_row(ids[0]).await.0, "won");
     assert_eq!(h.order_row(ids[1]).await.0, "lost");
     assert_eq!(h.order_row(ids[2]).await, ("open".to_owned(), None));
-    assert_eq!(h.order_row(ids[3]).await.0, "won", "the orders after the crash still settle");
-    assert_eq!(h.payout_entries(round, ids[2]).await, 0, "rolled back with its order");
+    assert_eq!(
+        h.order_row(ids[3]).await.0,
+        "won",
+        "the orders after the crash still settle"
+    );
+    assert_eq!(
+        h.payout_entries(round, ids[2]).await,
+        0,
+        "rolled back with its order"
+    );
     assert_eq!(h.pool_plus_members(Book::Real).await, sums);
 
     // the next run settles the rest and the round
     h.run_at(&cases, 121).await;
     assert_eq!(h.round_row(round).await.0, "settled");
     for (i, id) in ids.iter().enumerate() {
-        let want = if sides[i] == Side::Up { won(1_000_000) } else { 0 };
-        assert_eq!(h.order_row(*id).await.1, Some(want.to_string()), "order {i}");
+        let want = if sides[i] == Side::Up {
+            won(1_000_000)
+        } else {
+            0
+        };
+        assert_eq!(
+            h.order_row(*id).await.1,
+            Some(want.to_string()),
+            "order {i}"
+        );
         assert_eq!(h.payout_entries(round, *id).await, i64::from(want > 0));
-        assert_eq!(h.balance(members[i], Book::Real).await, FUNDS - 1_000_000 + want);
+        assert_eq!(
+            h.balance(members[i], Book::Real).await,
+            FUNDS - 1_000_000 + want
+        );
     }
     assert_eq!(h.pool_plus_members(Book::Real).await, sums);
 
@@ -794,9 +878,15 @@ async fn settlement_resumes_after_a_crash_and_pays_once() {
         .await
         .unwrap();
     h.run_at(&cases, 123).await;
-    assert_eq!(h.order_row(ids[0]).await, ("won".to_owned(), Some(won(1_000_000).to_string())));
+    assert_eq!(
+        h.order_row(ids[0]).await,
+        ("won".to_owned(), Some(won(1_000_000).to_string()))
+    );
     assert_eq!(h.payout_entries(round, ids[0]).await, 1);
-    assert_eq!(h.balance(members[0], Book::Real).await, FUNDS - 1_000_000 + won(1_000_000));
+    assert_eq!(
+        h.balance(members[0], Book::Real).await,
+        FUNDS - 1_000_000 + won(1_000_000)
+    );
     assert_eq!(h.pool_delta_of(&ids).await, pool);
     assert_eq!(h.round_row(round).await.0, "settled");
 }
@@ -806,7 +896,9 @@ async fn settlement_resumes_after_a_crash_and_pays_once() {
 async fn concurrent_runs_pay_each_order_once() {
     let _serial = SERIAL.lock().await;
     let h = harness!();
-    let (sym, code) = h.symbol(1, 1_000_000_000_000, 1_000_000_000_000, true).await;
+    let (sym, code) = h
+        .symbol(1, 1_000_000_000_000, 1_000_000_000_000, true)
+        .await;
     let ticks = vec![(60_000, "100".to_owned()), (120_000, "99".to_owned())];
     let index = index_from(&h.index_symbol, h.t0, &ticks).await;
     let (c1, c2) = (h.cases(index.clone()), h.cases(index));
@@ -818,7 +910,10 @@ async fn concurrent_runs_pay_each_order_once() {
         let m = h.member().await;
         let side = if i % 3 == 0 { Side::Up } else { Side::Down };
         let stake = 1_000 + i * 7;
-        let id = h.place(&c1, m, &code, round, side, stake, Book::Real).await.unwrap();
+        let id = h
+            .place(&c1, m, &code, round, side, stake, Book::Real)
+            .await
+            .unwrap();
         placed.push((m, side, stake, id));
     }
     let sums = h.pool_plus_members(Book::Real).await;
@@ -847,7 +942,9 @@ async fn concurrent_runs_pay_each_order_once() {
 async fn random_rounds_conserve_pool_plus_members() {
     let _serial = SERIAL.lock().await;
     let h = harness!();
-    let (sym, code) = h.symbol(1, 1_000_000_000_000, 1_000_000_000_000, true).await;
+    let (sym, code) = h
+        .symbol(1, 1_000_000_000_000, 1_000_000_000_000, true)
+        .await;
     let mut x: u64 = 0x2545_f491_4f6c_dd1d;
     let mut rnd = move |n: u64| {
         x ^= x << 13;
@@ -892,7 +989,10 @@ async fn random_rounds_conserve_pool_plus_members() {
                 let side = if rnd(2) == 0 { Side::Up } else { Side::Down };
                 let book = if rnd(4) == 0 { Book::Paper } else { Book::Real };
                 let stake = 1 + i128::from(rnd(5_000_000));
-                let id = h.place(&cases, members[m], &code, round, side, stake, book).await.unwrap();
+                let id = h
+                    .place(&cases, members[m], &code, round, side, stake, book)
+                    .await
+                    .unwrap();
                 placed.push((m, book, stake, id));
             }
         }
@@ -954,7 +1054,10 @@ async fn advance_rounds_is_idempotent() {
     };
     let once = rows(&h).await;
     assert_eq!(once.len(), 2, "the current and the next round");
-    assert_eq!((once[0].1.as_str(), once[1].1.as_str()), ("open", "scheduled"));
+    assert_eq!(
+        (once[0].1.as_str(), once[1].1.as_str()),
+        ("open", "scheduled")
+    );
     h.run_at(&cases, 0).await;
     assert_eq!(rows(&h).await, once);
     for t in [60, 60, 120, 120] {
@@ -998,24 +1101,78 @@ async fn place_binary_order_rules() {
     h.clock.set(h.at(10));
     let code_of = |r: Result<Uuid, AppError>| r.map(|_| "").unwrap_or_else(|e| e.code());
 
-    assert_eq!(code_of(h.place(&cases, m, &code, round, Side::Up, 0, Book::Real).await), codes::VALIDATION_FAILED);
-    assert_eq!(code_of(h.place(&cases, m, &code, Uuid::now_v7(), Side::Up, 10, Book::Real).await), codes::NOT_FOUND);
-    assert_eq!(code_of(h.place(&cases, m, &other_code, round, Side::Up, 10, Book::Real).await), codes::NOT_FOUND);
-    assert_eq!(code_of(h.place(&cases, m, &code, next, Side::Up, 10, Book::Real).await), codes::ROUND_NOT_OPEN);
-    assert_eq!(code_of(h.place(&cases, m, &code, round, Side::Up, 9, Book::Real).await), codes::STAKE_OUT_OF_LIMITS);
-    assert_eq!(code_of(h.place(&cases, m, &code, round, Side::Up, 1_000_001, Book::Real).await), codes::STAKE_OUT_OF_LIMITS);
-    assert_eq!(code_of(h.place(&cases, poor, &code, round, Side::Up, 10, Book::Real).await), codes::INSUFFICIENT_FUNDS);
+    assert_eq!(
+        code_of(
+            h.place(&cases, m, &code, round, Side::Up, 0, Book::Real)
+                .await
+        ),
+        codes::VALIDATION_FAILED
+    );
+    assert_eq!(
+        code_of(
+            h.place(&cases, m, &code, Uuid::now_v7(), Side::Up, 10, Book::Real)
+                .await
+        ),
+        codes::NOT_FOUND
+    );
+    assert_eq!(
+        code_of(
+            h.place(&cases, m, &other_code, round, Side::Up, 10, Book::Real)
+                .await
+        ),
+        codes::NOT_FOUND
+    );
+    assert_eq!(
+        code_of(
+            h.place(&cases, m, &code, next, Side::Up, 10, Book::Real)
+                .await
+        ),
+        codes::ROUND_NOT_OPEN
+    );
+    assert_eq!(
+        code_of(
+            h.place(&cases, m, &code, round, Side::Up, 9, Book::Real)
+                .await
+        ),
+        codes::STAKE_OUT_OF_LIMITS
+    );
+    assert_eq!(
+        code_of(
+            h.place(&cases, m, &code, round, Side::Up, 1_000_001, Book::Real)
+                .await
+        ),
+        codes::STAKE_OUT_OF_LIMITS
+    );
+    assert_eq!(
+        code_of(
+            h.place(&cases, poor, &code, round, Side::Up, 10, Book::Real)
+                .await
+        ),
+        codes::INSUFFICIENT_FUNDS
+    );
 
     // exposure: UP 1 833 300 potential; a 2nd UP of the same would be 3 666 600 > 2 000 000
     let before = h.balance(m, Book::Real).await;
     let pool = h.pool(Book::Real).await;
-    h.place(&cases, m, &code, round, Side::Up, 1_000_000, Book::Real).await.unwrap();
+    h.place(&cases, m, &code, round, Side::Up, 1_000_000, Book::Real)
+        .await
+        .unwrap();
     assert_eq!(h.balance(m, Book::Real).await, before - 1_000_000);
     assert_eq!(h.pool(Book::Real).await, pool + 1_000_000);
-    assert_eq!(code_of(h.place(&cases, m, &code, round, Side::Up, 1_000_000, Book::Real).await), codes::BINARY_EXPOSURE_LIMIT);
+    assert_eq!(
+        code_of(
+            h.place(&cases, m, &code, round, Side::Up, 1_000_000, Book::Real)
+                .await
+        ),
+        codes::BINARY_EXPOSURE_LIMIT
+    );
     // DOWN offsets it, and then UP fits again
-    h.place(&cases, m, &code, round, Side::Down, 1_000_000, Book::Real).await.unwrap();
-    h.place(&cases, m, &code, round, Side::Up, 1_000_000, Book::Real).await.unwrap();
+    h.place(&cases, m, &code, round, Side::Down, 1_000_000, Book::Real)
+        .await
+        .unwrap();
+    h.place(&cases, m, &code, round, Side::Up, 1_000_000, Book::Real)
+        .await
+        .unwrap();
     let r = h.round_row(round).await;
     assert_eq!((r.5.as_str(), r.6.as_str()), ("2000000", "1000000"));
     assert_eq!((r.7.as_str(), r.8.as_str()), ("3666600", "1833300"));
@@ -1040,7 +1197,10 @@ async fn place_binary_order_rules() {
     assert_eq!(again.order.id, first.order.id);
     assert_eq!(h.balance(m, Book::Paper).await, paper);
     let conflict = cases
-        .place_binary_order(PlaceBinaryOrder { stake: 51, ..input.clone() })
+        .place_binary_order(PlaceBinaryOrder {
+            stake: 51,
+            ..input.clone()
+        })
         .await
         .unwrap_err();
     assert_eq!(conflict.code(), codes::IDEMPOTENCY_CONFLICT);
@@ -1049,11 +1209,23 @@ async fn place_binary_order_rules() {
     assert!(cases.place_binary_order(input).await.unwrap().replayed);
 
     // at locks_at the round takes no order, even before the scheduler locked it
-    assert_eq!(code_of(h.place(&cases, m, &code, round, Side::Up, 10, Book::Real).await), codes::ROUND_NOT_OPEN);
+    assert_eq!(
+        code_of(
+            h.place(&cases, m, &code, round, Side::Up, 10, Book::Real)
+                .await
+        ),
+        codes::ROUND_NOT_OPEN
+    );
     // a disabled symbol takes no order
     h.clock.set(h.at(10));
     h.set_enabled(sym, false).await;
-    assert_eq!(code_of(h.place(&cases, m, &code, round, Side::Up, 10, Book::Real).await), codes::ROUND_NOT_OPEN);
+    assert_eq!(
+        code_of(
+            h.place(&cases, m, &code, round, Side::Up, 10, Book::Real)
+                .await
+        ),
+        codes::ROUND_NOT_OPEN
+    );
 
     // leave nothing open: void the rounds and refund
     h.run_at(&cases, 600).await;

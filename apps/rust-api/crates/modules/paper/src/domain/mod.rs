@@ -172,7 +172,11 @@ mod tests {
         let moves = reset_moves(&[bal(Funding, Available, faucet + 5)], faucet).unwrap();
         assert_eq!(moves[0].delta, -5);
         // already at the faucet amount: nothing to post
-        assert!(reset_moves(&[bal(Funding, Available, faucet)], faucet).unwrap().is_empty());
+        assert!(
+            reset_moves(&[bal(Funding, Available, faucet)], faucet)
+                .unwrap()
+                .is_empty()
+        );
         // no account yet: the faucet amount is credited to funding
         assert_eq!(
             reset_moves(&[], faucet).unwrap(),
@@ -183,11 +187,8 @@ mod tests {
             }]
         );
         // a locked balance refuses
-        let e = reset_moves(
-            &[bal(Funding, Available, 1), bal(Spot, Locked, 1)],
-            faucet,
-        )
-        .unwrap_err();
+        let e =
+            reset_moves(&[bal(Funding, Available, 1), bal(Spot, Locked, 1)], faucet).unwrap_err();
         assert_eq!((e.status(), e.code()), (409, codes::OPERATION_IN_PROGRESS));
         // the moves always sum to faucet − total
         let bs = [
@@ -195,7 +196,11 @@ mod tests {
             bal(Binary, Available, 22),
             bal(Spot, Available, 33),
         ];
-        let sum: i128 = reset_moves(&bs, faucet).unwrap().iter().map(|m| m.delta).sum();
+        let sum: i128 = reset_moves(&bs, faucet)
+            .unwrap()
+            .iter()
+            .map(|m| m.delta)
+            .sum();
         assert_eq!(sum, faucet - 66);
     }
 }
