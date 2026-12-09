@@ -3,7 +3,7 @@ title: "OXB-14.34 Fix: files: staff confirm their own presigned upload"
 id: OXB-14.34
 kind: phase
 plan: OXB-14
-status: todo
+status: done
 area: rust
 model: sonnet
 brainstorm: no
@@ -14,8 +14,9 @@ blocked_by: []
 fixes: OXB-14.23
 specs: [SEC-9, LED-20, SPT-14, ENG-592]
 created: 2026-12-10
-updated: 2026-12-10
+updated: "2026-12-10"
 order: 34
+finished: "2026-12-10"
 ---
 
 # OXB-14.34 Fix: files: staff confirm their own presigned upload
@@ -46,3 +47,5 @@ Plan: [OXB-14](./plan) · found by [OXB-14.23](./phase-23-exposure-internal-metr
 ## Notes
 
 ## Log
+
+- 2026-12-10 todo → done: merged on plan/oxb-14: adminConfirmUpload, flow-test seam replaced
