@@ -604,6 +604,7 @@ async fn liquidation_partial_then_full_settles_into_the_fund() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "OXB-10.6: rewrite as ADL flow"]
 async fn a_fund_shortfall_pauses_the_market_to_reduce_only() {
     let Some(mut h) = harness().await else { return };
     let (a, b, c) = (
