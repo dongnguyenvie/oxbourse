@@ -36,7 +36,7 @@ use oxb_mod_futures::app::{
 };
 use oxb_mod_futures::domain::{
     EngineOrder, FundingApplication, FundingPayment, OrderKind, OrderRequest, OrderType, Side,
-    TimeInForce,
+    TimeInForce, pnl_account,
 };
 use oxb_mod_ledger::Ledger;
 use oxb_mod_ledger_port::{AccountKey, Book, Owner, SubBalance, WalletType};
@@ -404,7 +404,7 @@ impl H {
     }
 
     async fn pnl(&self) -> i128 {
-        self.system(&format!("pnl:{}", self.symbol)).await
+        self.system(&pnl_account(&self.symbol)).await
     }
 
     async fn fees(&self) -> i128 {

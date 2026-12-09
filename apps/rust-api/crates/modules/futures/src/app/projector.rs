@@ -4,7 +4,8 @@
 //! row lock: any number of processes may run it, each record is applied once, in order. Each
 //! fill side settles its position (RSK-4, RSK-5) and posts one balanced `trade` entry keyed
 //! `perp:<shard>:<seq>:<event>:<maker|taker>` (LED-20); an order that ends releases what its hold
-//! has left. The member's `orders`, `trades` and `positions` frames go out after the commit.
+//! has left; a loss or fee cover the insurance fund does not hold turns the market reduce-only
+//! (RSK-22). The member's `orders`, `trades` and `positions` frames go out after the commit.
 //!
 //! A fill side of a liquidation order (bit 63 of its id, RSK-24) settles by RSK-25 instead: one
 //! `liquidation` entry keyed `liquidation:<symbol>:<shard>:<seq>:<event>` between the position
@@ -31,8 +32,9 @@ use super::{
 use crate::domain::position::fee_on;
 use crate::domain::{
     Answer, EngineEvent, FEES_ACCOUNT, Fill, LiqAccount, LiquidationFill, Market, Outcome,
-    PositionState, Settlement, Side, hold_reference, initial_margin, insurance_account,
-    is_liquidation_order, liquidation_key, pnl_account, settle_fill, stored_order_id,
+    PositionState, Settlement, Side, fund_shortfall, hold_reference, initial_margin,
+    insurance_account, is_liquidation_order, liquidation_key, pnl_account, settle_fill,
+    stored_order_id,
 };
 use crate::infra::{self, NewTrade, OrderRow};
 
@@ -548,11 +550,7 @@ impl Projector {
                 &FuturesPosition::of(market, &after, None, None, now),
             )
             .await?;
-        if s.shortfall > 0 && infra::pause_reduce_only(tx, &market.symbol, now).await? {
-            // RSK-22: staff are alerted by this error line (log alerting, OBS)
-            tracing::error!(alert = "insurance_shortfall", symbol = %market.symbol, shortfall = %s.shortfall,
-                "futures: insurance fund shortfall; market paused to reduce-only");
-        }
+        insurance_shortfall(tx, &market.symbol, s.shortfall, now).await?;
         Ok(Some(SideSettled {
             fee: trading_fee,
             pnl: s.realized_pnl,
@@ -596,6 +594,21 @@ impl Projector {
         let hold_left =
             minor(&order.hold_amount, "hold_amount")? - minor(&order.hold_taken, "hold_taken")?;
         let settled = settle_fill(&before, &effect, im_open, fee, hold_left);
+        // a cover the fund does not hold is a shortfall (RSK-26): it posts, and RSK-22 applies
+        let cover = settled.fee_cover + settled.loss_cover;
+        let shortfall = if cover > 0 {
+            let fund = self
+                .funds
+                .system_balance(
+                    tx,
+                    &insurance_account(&market.settle_code),
+                    market.settle_asset_id,
+                )
+                .await?;
+            fund_shortfall(fund, cover)
+        } else {
+            0
+        };
         let role = if is_maker { "maker" } else { "taker" };
         self.post(
             tx,
@@ -643,6 +656,7 @@ impl Projector {
                 &FuturesPosition::of(market, &after, None, None, now),
             )
             .await?;
+        insurance_shortfall(tx, &market.symbol, shortfall, now).await?;
         Ok(Some(SideSettled {
             fee,
             pnl: effect.realized_pnl,
@@ -706,4 +720,23 @@ impl Projector {
             )
             .await
     }
+}
+
+/// RSK-22 on a fund shortfall of `shortfall` minor units (RSK-26), in the transaction that posted
+/// the cover: the market's status turns `reduce_only` (a halted or paused market stays as it is)
+/// and staff are alerted by an error line `alert=insurance_shortfall` (log alerting, OBS), one per
+/// shortfall. Nothing when `shortfall` is zero.
+pub(super) async fn insurance_shortfall(
+    tx: &mut Tx<'_>,
+    symbol: &str,
+    shortfall: i128,
+    now: chrono::DateTime<chrono::Utc>,
+) -> Result<(), AppError> {
+    if shortfall <= 0 {
+        return Ok(());
+    }
+    let paused = infra::pause_reduce_only(tx, symbol, now).await?;
+    tracing::error!(alert = "insurance_shortfall", symbol, shortfall = %shortfall, paused,
+        "futures: insurance fund shortfall; market reduce-only");
+    Ok(())
 }
