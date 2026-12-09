@@ -8,7 +8,8 @@ covers: 'External exchange feeds, index price (median, staleness), candles, inte
 
 # Market data
 
-Service `marketdata` (`crates/modules/marketdata`, `crates/infra/feeds`). Ideas from barter-rs
+Service `marketdata` (`crates/modules/marketdata`, `crates/infra/feeds`, the index in
+`crates/infra/index`). Ideas from barter-rs
 (MIT) and ccxt (MIT) for exchange message formats.
 
 ## External feeds and index
@@ -17,8 +18,9 @@ Service `marketdata` (`crates/modules/marketdata`, `crates/infra/feeds`). Ideas 
 |---|---|
 | MKD-1 | Feed drivers for three major exchanges' public WebSocket trade/ticker streams (source names appear only in the feed adapter code), one trait `PriceFeed` with reconnect (exponential backoff, jitter, max 30 s) and heartbeat; no API keys (public streams only). A `replay` driver plays recorded ticks from a file (one JSON tick `{source, symbol, price, tsMs}` per line; instant or at the recorded pace) for tests and offline demo. A connection silent for 10 s is treated as dead and reconnected; a stream that ends (replay) stops the driver without reconnect. |
 | MKD-2 | The **index price** of a symbol = median of the latest price of each source not older than `INDEX_STALE_MS` (default 3000); published every 250 ms and on change. With 1 fresh source the index is published flagged `degraded`; with 0 it is not published and dependent products pause (BIN-14, RSK-30). |
-| MKD-3 | A source more than `INDEX_OUTLIER_BPS` (default 100 bps) from the median of the others is excluded from that tick and counted in a metric. |
+| MKD-3 | A source more than `INDEX_OUTLIER_BPS` (default 100 bps) from the median of the others is excluded from that tick and counted in a metric (`oxb_index_outliers_total{symbol,source}`). The check needs at least 3 fresh sources: with 2 there is no majority, both stay and the index is their mean. A tick where every fresh source is an outlier is not published, as with 0. |
 | MKD-4 | Index ticks are events on the log (`evt.index.<symbol>`) with source prices, so binary settlement and mark price are auditable and replayable (EXC-22). |
+| MKD-5 | Index mechanics (`oxb_infra_index`): the index is computed at every multiple of 250 ms of the UTC epoch from the source prices received before it, and published at each such step while a fresh source exists, so a change shows within 250 ms. A tick is `{ id, symbol, atMs, price, degraded, sources: [{ source, price, tsMs, status: used \| outlier \| stale }] }` with id `index.<SYMBOL>.<atMs>`, the message id on the log, so a tick appended twice is stored once (EXC-26). On the event log the subject of a symbol is `evt.index_<symbol>.0` (lowercase, EXC-21 subject form); `atMs` grows with the sequence. Staleness is the source timestamp against the step time; a source tick older than the one held, or not positive, is ignored. A replay of recorded ticks steps the same grid on the ticks' timestamps, so the same input gives the same ticks. Consumers name a pair with separators (`BTC-USDT`, BIN-1) by its letters and digits (`BTCUSDT`). |
 
 ## Internal market data
 
