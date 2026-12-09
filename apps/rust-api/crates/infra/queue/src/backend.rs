@@ -70,6 +70,15 @@ pub(crate) struct Dispatcher {
 /// handle it later.
 const UNKNOWN_MAX_ATTEMPTS: u32 = 25;
 
+/// Aborts the task it holds when dropped (a finished task ignores it).
+struct AbortOnDrop(tokio::task::AbortHandle);
+
+impl Drop for AbortOnDrop {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
+}
+
 impl Dispatcher {
     pub fn new(registry: JobRegistry, backend: Arc<dyn Backend>) -> Self {
         Self { registry, backend }
@@ -95,6 +104,10 @@ impl Dispatcher {
                 let fut = (reg.handler)(env.job());
                 // A spawned task turns a panic into an error instead of killing the worker.
                 let run = tokio::spawn(tokio::time::timeout(opts.timeout, fut));
+                // The handler belongs to this call: when the worker cancels the call at its
+                // shutdown budget, the handler is aborted with it, so it cannot go on holding a
+                // database connection (or waiting to get one) while the process closes the pool.
+                let _abort = AbortOnDrop(run.abort_handle());
                 let outcome = match run.await {
                     Ok(Ok(res)) => res,
                     Ok(Err(_)) => Err(JobError::retry(format!(
@@ -190,6 +203,7 @@ pub(crate) async fn run_schedule(
 mod tests {
     #![allow(clippy::unwrap_used, clippy::expect_used)]
     use std::sync::Mutex;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     use super::*;
     use crate::job::JobError;
@@ -297,6 +311,48 @@ mod tests {
     }
     fn released(f: &Fake) -> Vec<String> {
         f.released.lock().unwrap().clone()
+    }
+
+    /// ENG-575: a worker that cancels a running job at its shutdown budget aborts the handler
+    /// too, so the handler cannot outlive the stop holding a database connection.
+    #[tokio::test]
+    async fn cancelling_dispatch_aborts_the_handler() {
+        struct Alive(Arc<AtomicUsize>);
+        impl Drop for Alive {
+            fn drop(&mut self) {
+                self.0.fetch_sub(1, Ordering::SeqCst);
+            }
+        }
+        let alive = Arc::new(AtomicUsize::new(0));
+        let mut r = JobRegistry::new();
+        let seen = alive.clone();
+        r.register_with("t.hang", HandlerOptions::default(), move |_| {
+            let seen = seen.clone();
+            async move {
+                seen.fetch_add(1, Ordering::SeqCst);
+                let _alive = Alive(seen);
+                std::future::pending::<()>().await;
+                Ok(())
+            }
+        })
+        .unwrap();
+        let d = Arc::new(Dispatcher::new(r, Arc::new(Fake::default())));
+        let mut running = tokio::task::JoinSet::new();
+        let dd = d.clone();
+        running.spawn(async move { dd.dispatch(env("hang", "t.hang", 1)).await });
+        while alive.load(Ordering::SeqCst) == 0 {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        running.abort_all();
+        while running.join_next().await.is_some() {}
+        let began = std::time::Instant::now();
+        while alive.load(Ordering::SeqCst) != 0 {
+            assert!(
+                began.elapsed() < Duration::from_secs(2),
+                "the handler outlived its cancelled dispatch"
+            );
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
     }
 
     #[tokio::test]

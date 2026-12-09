@@ -13,10 +13,10 @@ use oxb_kernel_platform::Deps;
 use tokio::sync::watch;
 use tokio::time::Instant;
 
-use crate::matching::{
+use crate::{AppRunError, MetricsSet, Runtime};
+use oxb_mod_spot::app::matching_service::{
     MemorySnapshotStore, ObjectSnapshotStore, ShardMap, ShardSettings, SnapshotStore, run_shard,
 };
-use crate::{AppRunError, MetricsSet, Runtime};
 
 /// An engine service of EXC-20.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -103,6 +103,25 @@ pub(crate) async fn engine(
     Ok(())
 }
 
+/// The market-maker bot of `oxb_mod_paper` (EXC-20, PAP-10, PAP-11) on spot's use cases and the
+/// index log. Disabled, it only waits, like the other skeleton services.
+async fn mm_bot(
+    cfg: &Config,
+    stop: impl std::future::Future<Output = ()>,
+) -> Result<(), AppRunError> {
+    let mm = crate::adapters::mm_config(cfg).map_err(|e| AppRunError::component("mm-bot", e))?;
+    if !mm.enabled {
+        tracing::info!("mm-bot disabled (MM_ENABLED is not true)");
+        stop.await;
+        return Ok(());
+    }
+    let rt = Runtime::build(cfg.clone()).await?;
+    let orders = Arc::new(crate::adapters::PaperSpotOrders::new(&rt.deps, cfg));
+    let index = Arc::new(crate::adapters::PaperIndex::new(&rt.deps));
+    oxb_mod_paper::mm_bot::run(mm, orders, index, stop).await;
+    Ok(())
+}
+
 async fn engine_on_config(
     service: Service,
     cfg: &Config,
@@ -111,7 +130,7 @@ async fn engine_on_config(
     match service {
         Service::Matching => matching(cfg, stop).await?,
         Service::LedgerWriter => ledger_writer(cfg, stop).await?,
-        Service::MmBot => crate::mm_bot::run(cfg, stop).await?,
+        Service::MmBot => mm_bot(cfg, stop).await?,
         Service::Risk => crate::risk::run(cfg, stop).await?,
         _ => stop.await,
     }
@@ -181,6 +200,34 @@ async fn matching(
     failure.map_or(Ok(()), Err)
 }
 
+/// The spot module's `SpotWriter` over the ledger's `LedgerWriter` (ENG-583).
+struct LedgerWriters {
+    db: oxb_kernel_db::Db,
+    clock: Arc<dyn oxb_kernel_core::Clock>,
+    ledger: Arc<oxb_mod_ledger::Ledger>,
+    log: Arc<dyn oxb_infra_eventlog::EventLog>,
+}
+
+#[async_trait::async_trait]
+impl oxb_mod_spot::app::matching_service::ledger::SpotWriter for LedgerWriters {
+    async fn run(
+        &self,
+        subject: oxb_infra_eventlog::Subject,
+        decoder: Arc<dyn oxb_mod_ledger_port::EventDecoder>,
+    ) -> Result<(), oxb_kernel_core::AppError> {
+        oxb_mod_ledger::app::LedgerWriter::new(
+            self.db.clone(),
+            Arc::clone(&self.clock),
+            Arc::clone(&self.ledger),
+            Arc::clone(&self.log),
+            subject,
+            decoder,
+        )
+        .run()
+        .await
+    }
+}
+
 /// The ledger-writer service (EXC-20, LED-22, SPT-27): one writer per spot shard `ENGINE_SHARDS`
 /// names, on the event log of `EVENTLOG_DRIVER` and the database, until `stop`.
 async fn ledger_writer(
@@ -192,7 +239,14 @@ async fn ledger_writer(
     let log = crate::drivers::eventlog(cfg).await?;
     let db = crate::drivers::lazy_db(cfg)?;
     let clock: Arc<dyn oxb_kernel_core::Clock> = Arc::new(oxb_kernel_core::SystemClock);
-    let writers = crate::matching::ledger::run_spot_writers(db, clock, log, shards.shards());
+    let writer = Arc::new(LedgerWriters {
+        ledger: Arc::new(oxb_mod_ledger::Ledger::new(Arc::clone(&clock))),
+        db,
+        clock,
+        log,
+    });
+    let writers =
+        oxb_mod_spot::app::matching_service::ledger::run_spot_writers(writer, shards.shards());
     tokio::select! {
         () = stop => Ok(()),
         done = writers => done.map_err(|e| AppRunError::component("ledger-writer", e)),

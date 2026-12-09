@@ -46,7 +46,7 @@ fn check_len(errs: &mut Vec<FieldError>, location: &str, v: &str, max: usize) {
     summary = "Register this device's push token",
     request_body = RegisterPushTokenRequest,
     security(("memberBearer" = [])),
-    responses((status = 200, description = "OK", body = OkAckResponse))
+    responses((status = 200, description = "OK", body = OkAckResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn register_push_token(
     State(cases): State<Arc<UseCases>>,

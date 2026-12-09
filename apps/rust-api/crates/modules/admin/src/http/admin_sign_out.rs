@@ -12,10 +12,10 @@ use crate::app::UseCases;
     post,
     path = "/admin/auth/sign-out",
     operation_id = "adminSignOut",
-    tag = "admin-auth",
+    tag = "admin",
     summary = "End the current session",
     security(("adminBearer" = [])),
-    responses((status = 200, description = "OK", body = AdminOkResponse))
+    responses((status = 200, description = "OK", body = AdminOkResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired)
 )]
 pub(super) async fn admin_sign_out(
     State(cases): State<Arc<UseCases>>,

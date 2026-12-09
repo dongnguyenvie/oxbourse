@@ -28,7 +28,7 @@ pub struct UnsubscribeMarketingEmailRequest {
     tag = "notifications",
     summary = "Unsubscribe with the signed link token (public)",
     request_body = UnsubscribeMarketingEmailRequest,
-    responses((status = 200, description = "OK", body = OkAckResponse))
+    responses((status = 200, description = "OK", body = OkAckResponse), oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn unsubscribe_marketing_email(
     State(cases): State<Arc<UseCases>>,

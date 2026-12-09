@@ -40,7 +40,9 @@ pub struct CancelAllSpotOrdersResponse {
     request_body = CancelAllSpotOrdersRequest,
     responses(
         (status = 200, description = "Every market answered", body = CancelAllSpotOrdersResponse),
-        (status = 202, description = "Durable on the log, a market not answered yet: list the open orders (XAP-5)", body = CancelAllSpotOrdersResponse)
+        (status = 202, description = "Durable on the log, a market not answered yet: list the open orders (XAP-5)", body = CancelAllSpotOrdersResponse),
+        oxb_kernel_http::openapi::Unauthorized,
+        oxb_kernel_http::openapi::ValidationFailed
     )
 )]
 pub(super) async fn cancel_all_spot_orders(

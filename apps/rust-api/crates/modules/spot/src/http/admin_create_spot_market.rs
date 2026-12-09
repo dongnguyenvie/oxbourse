@@ -70,7 +70,7 @@ fn uuid(field: &str, text: &str) -> Result<Uuid, AppError> {
     summary = "Create a spot market",
     security(("adminBearer" = [])),
     request_body = AdminCreateSpotMarketRequest,
-    responses((status = 201, description = "Created", body = SpotMarketResponse))
+    responses((status = 201, description = "Created", body = SpotMarketResponse), (status = 409, description = "A market with that symbol exists: MARKET_EXISTS", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn admin_create_spot_market(
     State(cases): State<Arc<UseCases>>,

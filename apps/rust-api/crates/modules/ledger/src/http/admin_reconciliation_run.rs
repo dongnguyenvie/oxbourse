@@ -40,7 +40,7 @@ pub struct AdminReconciliationRunResponse {
     summary = "One reconciliation run and its drift",
     security(("adminBearer" = [])),
     params(AdminReconciliationRunPath),
-    responses((status = 200, description = "OK", body = AdminReconciliationRunResponse))
+    responses((status = 200, description = "OK", body = AdminReconciliationRunResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
 )]
 pub(super) async fn admin_reconciliation_run(
     State(cases): State<Arc<UseCases>>,

@@ -37,11 +37,11 @@ pub struct Invitation {
     post,
     path = "/admin/accounts",
     operation_id = "adminCreateAccount",
-    tag = "admin-accounts",
+    tag = "admin",
     summary = "Invite a staff member with a temporary password",
     security(("adminBearer" = [])),
     request_body = AdminCreateAccountRequest,
-    responses((status = 201, description = "Created", body = Invitation))
+    responses((status = 201, description = "Created", body = Invitation), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn admin_create_account(
     State(cases): State<Arc<UseCases>>,

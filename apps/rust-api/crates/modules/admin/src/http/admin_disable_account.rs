@@ -24,11 +24,11 @@ pub struct AdminDisableAccountPath {
     post,
     path = "/admin/accounts/{id}/disable",
     operation_id = "adminDisableAccount",
-    tag = "admin-accounts",
+    tag = "admin",
     summary = "Disable an account and end its sessions",
     security(("adminBearer" = [])),
     params(AdminDisableAccountPath),
-    responses((status = 200, description = "OK", body = AccountBody))
+    responses((status = 200, description = "OK", body = AccountBody), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
 )]
 pub(super) async fn admin_disable_account(
     State(cases): State<Arc<UseCases>>,

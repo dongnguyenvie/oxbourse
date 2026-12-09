@@ -31,7 +31,10 @@ pub struct CancelSpotOrderPath {
     params(CancelSpotOrderPath),
     responses(
         (status = 200, description = "Cancelled", body = SpotOrderResponse),
-        (status = 202, description = "Durable on the log, not answered yet: poll getSpotOrder (XAP-5)", body = SpotOrderResponse)
+        (status = 202, description = "Durable on the log, not answered yet: poll getSpotOrder (XAP-5)", body = SpotOrderResponse),
+        oxb_kernel_http::openapi::Unauthorized,
+        oxb_kernel_http::openapi::ValidationFailed,
+        oxb_kernel_http::openapi::NotFound
     )
 )]
 pub(super) async fn cancel_spot_order(

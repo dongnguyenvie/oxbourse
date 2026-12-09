@@ -15,7 +15,7 @@ use crate::app::UseCases;
     tag = "paper",
     summary = "Claim 10 000 paper USDT, once per 24 hours",
     security(("memberBearer" = [])),
-    responses((status = 200, description = "OK", body = PaperAccountResponse))
+    responses((status = 200, description = "OK", body = PaperAccountResponse), oxb_kernel_http::openapi::Unauthorized)
 )]
 pub(super) async fn claim_paper_funds(
     State(cases): State<Arc<UseCases>>,

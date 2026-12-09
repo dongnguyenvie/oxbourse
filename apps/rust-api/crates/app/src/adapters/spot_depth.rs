@@ -24,7 +24,7 @@ use rust_decimal::Decimal;
 use crate::marketdata::{
     CandleFold, DepthSnapshot, MarketBoard, Sinks, Units, UnitsSource, run_feed,
 };
-use crate::matching::{PERP_ENGINE, SPOT_ENGINE};
+use oxb_mod_spot::app::matching_service::{PERP_ENGINE, SPOT_ENGINE};
 
 /// Wait before a feed that stopped starts again from the first record.
 const RESTART_AFTER: Duration = Duration::from_secs(5);

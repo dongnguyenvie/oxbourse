@@ -29,7 +29,7 @@ pub struct WithdrawAddressesResponse {
     tag = "wallet",
     summary = "My withdrawal whitelist and whether it is on",
     security(("memberBearer" = [])),
-    responses((status = 200, description = "OK", body = WithdrawAddressesResponse))
+    responses((status = 200, description = "OK", body = WithdrawAddressesResponse), oxb_kernel_http::openapi::Unauthorized)
 )]
 pub(super) async fn withdraw_addresses(
     State(cases): State<Arc<UseCases>>,

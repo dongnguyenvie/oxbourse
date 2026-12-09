@@ -45,7 +45,7 @@ pub struct SetMarketingEmailOptInRequest {
     summary = "Opt in or out of marketing email",
     request_body = SetMarketingEmailOptInRequest,
     security(("memberBearer" = [])),
-    responses((status = 200, description = "OK", body = MarketingEmailConsentResponse))
+    responses((status = 200, description = "OK", body = MarketingEmailConsentResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn set_marketing_email_opt_in(
     State(cases): State<Arc<UseCases>>,

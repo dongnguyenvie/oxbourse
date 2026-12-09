@@ -29,7 +29,7 @@ pub struct SignInWithGoogleRequest {
     tag = "auth",
     summary = "Sign in with Google",
     request_body = SignInWithGoogleRequest,
-    responses((status = 200, description = "OK", body = SessionResponse))
+    responses((status = 200, description = "OK", body = SessionResponse), oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn sign_in_with_google(
     State(cases): State<Arc<UseCases>>,

@@ -55,7 +55,7 @@ pub struct MySessionsResponse {
     tag = "auth",
     summary = "My signed-in devices",
     security(("memberBearer" = [])),
-    responses((status = 200, description = "OK", body = MySessionsResponse))
+    responses((status = 200, description = "OK", body = MySessionsResponse), oxb_kernel_http::openapi::Unauthorized)
 )]
 pub(super) async fn my_sessions(
     State(cases): State<Arc<UseCases>>,

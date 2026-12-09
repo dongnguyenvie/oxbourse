@@ -275,3 +275,38 @@ pub const SIGNATURE_INVALID: &str = "SIGNATURE_INVALID";
 pub const SIGNATURE_REPLAY: &str = "SIGNATURE_REPLAY";
 /// `SCOPE_REQUIRED`: the key lacks the scope of the operation.
 pub const SCOPE_REQUIRED: &str = "SCOPE_REQUIRED";
+
+// ---- Copy trading (CPY-1, CPY-3).
+/// `LEAD_NOT_ELIGIBLE`: the member does not meet the lead trader requirements (CPY-1).
+pub const LEAD_NOT_ELIGIBLE: &str = "LEAD_NOT_ELIGIBLE";
+/// `LEAD_APPLICATION_PENDING`: the member already has an application waiting for staff.
+pub const LEAD_APPLICATION_PENDING: &str = "LEAD_APPLICATION_PENDING";
+/// `LEAD_ALREADY`: the member already is a lead trader.
+pub const LEAD_ALREADY: &str = "LEAD_ALREADY";
+/// `LEAD_NICKNAME_TAKEN`: another lead trader or applicant uses this nickname.
+pub const LEAD_NICKNAME_TAKEN: &str = "LEAD_NICKNAME_TAKEN";
+
+// ---- Copy wallets (CPY-10..CPY-14).
+/// `COPY_OWN_PORTFOLIO`: a lead trader cannot copy their own portfolio.
+pub const COPY_OWN_PORTFOLIO: &str = "COPY_OWN_PORTFOLIO";
+/// `COPY_PORTFOLIO_SUSPENDED`: the lead trader is suspended, nobody can follow.
+pub const COPY_PORTFOLIO_SUSPENDED: &str = "COPY_PORTFOLIO_SUSPENDED";
+/// `COPY_INVITE_REQUIRED`: the portfolio is private and the invite code is missing or wrong.
+pub const COPY_INVITE_REQUIRED: &str = "COPY_INVITE_REQUIRED";
+/// `COPY_ALREADY_FOLLOWING`: the member already has a copy wallet on the portfolio.
+pub const COPY_ALREADY_FOLLOWING: &str = "COPY_ALREADY_FOLLOWING";
+/// `COPY_FOLLOW_LIMIT`: the member already follows the most portfolios.
+pub const COPY_FOLLOW_LIMIT: &str = "COPY_FOLLOW_LIMIT";
+/// `COPY_PORTFOLIO_FULL`: the portfolio has all the copiers its `maxCopiers` allows.
+pub const COPY_PORTFOLIO_FULL: &str = "COPY_PORTFOLIO_FULL";
+/// `COPY_AMOUNT_TOO_LOW`: the amount is below the portfolio's minimum copy amount.
+pub const COPY_AMOUNT_TOO_LOW: &str = "COPY_AMOUNT_TOO_LOW";
+/// `COPY_NOT_ACTIVE`: the copy wallet no longer copies, so its controls do not change.
+pub const COPY_NOT_ACTIVE: &str = "COPY_NOT_ACTIVE";
+
+// ---- Lead portfolio desk (CPY-70..CPY-75).
+/// `COPY_WITHDRAW_LIMIT`: the transfer out of a lead portfolio takes more than its free collateral
+/// less unrealized losses, or leaves less than the copiers' floor (CPY-71).
+pub const COPY_WITHDRAW_LIMIT: &str = "COPY_WITHDRAW_LIMIT";
+/// `LEAD_APPLICATION_DECIDED`: staff already approved or rejected the application (CPY-50).
+pub const LEAD_APPLICATION_DECIDED: &str = "LEAD_APPLICATION_DECIDED";

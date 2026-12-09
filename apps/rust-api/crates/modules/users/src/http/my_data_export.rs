@@ -16,7 +16,7 @@ use crate::app::UseCases;
     tag = "users",
     summary = "My latest data export",
     security(("memberBearer" = [])),
-    responses((status = 200, description = "OK", body = DataExportResponse))
+    responses((status = 200, description = "OK", body = DataExportResponse), oxb_kernel_http::openapi::Unauthorized)
 )]
 pub(super) async fn my_data_export(
     State(cases): State<Arc<UseCases>>,

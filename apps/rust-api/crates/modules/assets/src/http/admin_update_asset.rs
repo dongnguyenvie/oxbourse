@@ -39,7 +39,7 @@ pub struct AdminUpdateAssetRequest {
     security(("adminBearer" = [])),
     params(AdminUpdateAssetPath),
     request_body = AdminUpdateAssetRequest,
-    responses((status = 200, description = "OK", body = AdminAssetResponse))
+    responses((status = 200, description = "OK", body = AdminAssetResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
 )]
 pub(super) async fn admin_update_asset(
     State(cases): State<Arc<UseCases>>,

@@ -41,7 +41,7 @@ pub struct AppStatusResponse {
     tag = "appconfig",
     summary = "Update and maintenance status of a client build (public)",
     params(AppStatusQuery),
-    responses((status = 200, description = "OK", body = AppStatusResponse))
+    responses((status = 200, description = "OK", body = AppStatusResponse), oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn app_status(
     State(cases): State<Arc<UseCases>>,

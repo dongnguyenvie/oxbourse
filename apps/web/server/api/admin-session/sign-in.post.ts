@@ -3,7 +3,7 @@ import { WebErrorCode } from '~/core/api/api-errors';
 import type { SignInResult } from '~/core/api/__generated__/admin/models';
 import type { AdminSignInBody } from '~/features/admin/session/admin-session-types';
 import { callApi, routeError } from '~/core/session/server/session-api';
-import { adminSignIn } from '~/core/api/__generated__/server/admin-auth/admin-auth';
+import { adminSignIn } from '~/core/api/__generated__/server/admin/admin';
 
 /**
  * POST /api/admin-session/sign-in — the password step (ACC-81). Answers the

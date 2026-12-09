@@ -29,7 +29,7 @@ pub struct UpdateOnboardingRequest {
     summary = "Save the first name",
     security(("memberBearer" = [])),
     request_body = UpdateOnboardingRequest,
-    responses((status = 200, description = "OK", body = MeResponse))
+    responses((status = 200, description = "OK", body = MeResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn update_onboarding(
     State(cases): State<Arc<UseCases>>,

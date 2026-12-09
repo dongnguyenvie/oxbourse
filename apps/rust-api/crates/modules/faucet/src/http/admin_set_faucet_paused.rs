@@ -27,7 +27,7 @@ pub struct AdminSetFaucetPausedRequest {
     summary = "Pause or resume member faucet top-ups without a restart (audited)",
     security(("adminBearer" = [])),
     request_body = AdminSetFaucetPausedRequest,
-    responses((status = 200, description = "OK", body = FaucetStats))
+    responses((status = 200, description = "OK", body = FaucetStats), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn admin_set_faucet_paused(
     State(cases): State<Arc<UseCases>>,

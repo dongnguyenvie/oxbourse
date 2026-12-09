@@ -24,7 +24,7 @@ use oxb_mod_futures::domain::{
 };
 use uuid::Uuid;
 
-use crate::matching::PERP_ENGINE;
+use oxb_mod_spot::app::matching_service::PERP_ENGINE;
 
 /// The event log as the futures module's [`Matching`].
 pub struct FuturesMatching {

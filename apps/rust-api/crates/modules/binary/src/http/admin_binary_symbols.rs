@@ -25,7 +25,7 @@ pub struct AdminBinarySymbolsResponse {
     tag = "admin-binary",
     summary = "Binary symbols with payout, limits and exposure",
     security(("adminBearer" = [])),
-    responses((status = 200, description = "OK", body = AdminBinarySymbolsResponse))
+    responses((status = 200, description = "OK", body = AdminBinarySymbolsResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired)
 )]
 pub(super) async fn admin_binary_symbols(
     State(cases): State<Arc<UseCases>>,

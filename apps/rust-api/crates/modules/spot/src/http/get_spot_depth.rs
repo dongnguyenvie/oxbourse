@@ -44,7 +44,7 @@ fn levels(l: &[(u64, u128)]) -> Vec<[String; 2]> {
     tag = "spot",
     summary = "Top 20 levels per side of a spot book with its lastUpdateId",
     params(GetSpotDepthQuery),
-    responses((status = 200, description = "OK", body = GetSpotDepthResponse))
+    responses((status = 200, description = "OK", body = GetSpotDepthResponse), oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn get_spot_depth(
     State(cases): State<Arc<UseCases>>,

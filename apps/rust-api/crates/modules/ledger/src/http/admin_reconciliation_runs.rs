@@ -36,7 +36,7 @@ use oxb_kernel_core::paging::default_first;
     summary = "Reconciliation runs, newest first",
     security(("adminBearer" = [])),
     params(AdminReconciliationRunsQuery),
-    responses((status = 200, description = "OK", body = PageReconciliationRunBody))
+    responses((status = 200, description = "OK", body = PageReconciliationRunBody), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn admin_reconciliation_runs(
     State(cases): State<Arc<UseCases>>,

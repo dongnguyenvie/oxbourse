@@ -149,7 +149,7 @@ fn parse(member_id: &str, body: PlaceBinaryOrderRequest) -> Result<PlaceBinaryOr
     summary = "Place an Up/Down stake on an open round",
     security(("memberBearer" = [])),
     request_body = PlaceBinaryOrderRequest,
-    responses((status = 200, description = "OK", body = PlaceBinaryOrderResponse))
+    responses((status = 200, description = "OK", body = PlaceBinaryOrderResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn place_binary_order(
     State(cases): State<Arc<UseCases>>,

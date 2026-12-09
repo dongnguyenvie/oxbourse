@@ -16,7 +16,7 @@ use crate::app::UseCases;
     tag = "admin-faucet",
     summary = "Demo faucet totals issued per asset, the flag and the pause switch",
     security(("adminBearer" = [])),
-    responses((status = 200, description = "OK", body = FaucetStats))
+    responses((status = 200, description = "OK", body = FaucetStats), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired)
 )]
 pub(super) async fn admin_get_faucet_stats(
     State(cases): State<Arc<UseCases>>,

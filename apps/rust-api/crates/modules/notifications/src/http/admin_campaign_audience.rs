@@ -36,7 +36,7 @@ pub struct AdminCampaignAudienceResponse {
     summary = "Members a segment would reach now",
     security(("adminBearer" = [])),
     params(AdminCampaignAudienceQuery),
-    responses((status = 200, description = "OK", body = AdminCampaignAudienceResponse))
+    responses((status = 200, description = "OK", body = AdminCampaignAudienceResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn admin_campaign_audience(
     State(cases): State<Arc<UseCases>>,

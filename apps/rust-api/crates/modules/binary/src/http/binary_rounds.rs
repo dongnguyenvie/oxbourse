@@ -149,7 +149,7 @@ fn given(s: Option<String>) -> Option<String> {
     tag = "binary",
     summary = "Binary rounds, newest first: the next, the open one, then the history",
     params(BinaryRoundsQuery),
-    responses((status = 200, description = "OK", body = PageBinaryRoundBody))
+    responses((status = 200, description = "OK", body = PageBinaryRoundBody), oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn binary_rounds(
     State(cases): State<Arc<UseCases>>,

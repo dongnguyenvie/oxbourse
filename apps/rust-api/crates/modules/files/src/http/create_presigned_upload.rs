@@ -78,7 +78,7 @@ fn folder_ok(s: &str) -> bool {
     summary = "Presign a direct upload",
     security(("adminBearer" = [])),
     request_body = CreatePresignedUploadRequest,
-    responses((status = 201, description = "Created", body = CreatePresignedUploadResponse))
+    responses((status = 201, description = "Created", body = CreatePresignedUploadResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn create_presigned_upload(
     State(cases): State<Arc<UseCases>>,

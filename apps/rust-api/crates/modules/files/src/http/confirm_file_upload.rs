@@ -33,7 +33,7 @@ pub struct ConfirmFileUploadResponse {
     summary = "Confirm that the bytes were uploaded",
     security(("memberBearer" = [])),
     params(ConfirmFileUploadPath),
-    responses((status = 200, description = "OK", body = ConfirmFileUploadResponse))
+    responses((status = 200, description = "OK", body = ConfirmFileUploadResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
 )]
 pub(super) async fn confirm_file_upload(
     State(cases): State<Arc<UseCases>>,

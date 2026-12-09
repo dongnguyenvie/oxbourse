@@ -18,7 +18,7 @@ use crate::app::{AdminMeta, UseCases};
     summary = "Create a draft campaign",
     security(("adminBearer" = [])),
     request_body = CampaignContentRequest,
-    responses((status = 201, description = "Created", body = AdminCampaignResponse))
+    responses((status = 201, description = "Created", body = AdminCampaignResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn admin_create_campaign(
     State(cases): State<Arc<UseCases>>,

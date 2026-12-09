@@ -59,7 +59,7 @@ pub struct ListFuturesFundingRatesResponse {
     tag = "futures",
     summary = "The funding history of a perp market, newest first, and the next funding time",
     params(ListFuturesFundingRatesQuery),
-    responses((status = 200, description = "OK", body = ListFuturesFundingRatesResponse))
+    responses((status = 200, description = "OK", body = ListFuturesFundingRatesResponse), oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn list_futures_funding_rates(
     State(cases): State<Arc<UseCases>>,

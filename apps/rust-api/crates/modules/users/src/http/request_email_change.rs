@@ -29,7 +29,7 @@ pub struct RequestEmailChangeRequest {
     security(("memberBearer" = [])),
     description = "Needs an email OTP step-up within the last 5 minutes (SEC-9): 403 `STEP_UP_REQUIRED` otherwise.",
     request_body = RequestEmailChangeRequest,
-    responses((status = 200, description = "OK", body = ContactChangeResponse))
+    responses((status = 200, description = "OK", body = ContactChangeResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn request_email_change(
     State(cases): State<Arc<UseCases>>,

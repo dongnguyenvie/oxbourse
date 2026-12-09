@@ -1,5 +1,5 @@
 import type { AdminAuditLogParams, AuditEntry } from '~/core/api/__generated__/admin/models';
-import { adminAuditLog } from '~/core/api/__generated__/admin/admin-audit/admin-audit';
+import { adminAuditLog } from '~/core/api/__generated__/admin/admin/admin';
 import type { ApiFailure } from '~/core/api/api-errors';
 import { adminCall, useCursorPages } from '~/features/admin';
 import { reactive, ref } from 'vue';

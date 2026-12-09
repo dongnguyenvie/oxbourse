@@ -38,7 +38,7 @@ pub struct AdminRequestLedgerAdjustmentRequest {
     summary = "Request an adjustment a second staff member approves",
     security(("adminBearer" = [])),
     request_body = AdminRequestLedgerAdjustmentRequest,
-    responses((status = 200, description = "OK", body = AdjustmentResponse))
+    responses((status = 200, description = "OK", body = AdjustmentResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn admin_request_ledger_adjustment(
     State(cases): State<Arc<UseCases>>,

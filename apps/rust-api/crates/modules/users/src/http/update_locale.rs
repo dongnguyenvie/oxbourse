@@ -26,7 +26,7 @@ pub struct UpdateLocaleRequest {
     summary = "Set the language",
     security(("memberBearer" = [])),
     request_body = UpdateLocaleRequest,
-    responses((status = 200, description = "OK", body = MeResponse))
+    responses((status = 200, description = "OK", body = MeResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn update_locale(
     State(cases): State<Arc<UseCases>>,

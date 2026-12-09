@@ -25,11 +25,11 @@ pub struct AdminChangePasswordRequest {
     post,
     path = "/admin/auth/change-password",
     operation_id = "adminChangePassword",
-    tag = "admin-auth",
+    tag = "admin",
     summary = "Change the password; ends every other session",
     security(("adminBearer" = [])),
     request_body = AdminChangePasswordRequest,
-    responses((status = 200, description = "OK", body = AdminOkResponse))
+    responses((status = 200, description = "OK", body = AdminOkResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn admin_change_password(
     State(cases): State<Arc<UseCases>>,

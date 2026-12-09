@@ -33,7 +33,7 @@ pub struct ConfirmSupportScreenshotUploadResponse {
     summary = "Confirm the screenshot upload",
     security(("memberBearer" = [])),
     params(ConfirmSupportScreenshotUploadPath),
-    responses((status = 200, description = "OK", body = ConfirmSupportScreenshotUploadResponse))
+    responses((status = 200, description = "OK", body = ConfirmSupportScreenshotUploadResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
 )]
 pub(super) async fn confirm_support_screenshot_upload(
     State(cases): State<Arc<UseCases>>,

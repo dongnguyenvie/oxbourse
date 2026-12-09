@@ -15,7 +15,7 @@ use crate::app::UseCases;
     tag = "auth",
     summary = "Sign out this device",
     security(("memberBearer" = [])),
-    responses((status = 200, description = "OK", body = OkResponse))
+    responses((status = 200, description = "OK", body = OkResponse), oxb_kernel_http::openapi::Unauthorized)
 )]
 pub(super) async fn sign_out(
     State(cases): State<Arc<UseCases>>,

@@ -54,7 +54,7 @@ pub struct CandlesResponse {
     tag = "marketdata",
     summary = "UTC-aligned candles of a symbol, market or index",
     params(CandlesQuery),
-    responses((status = 200, description = "OK", body = CandlesResponse))
+    responses((status = 200, description = "OK", body = CandlesResponse), oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn candles(
     State(cases): State<Arc<UseCases>>,

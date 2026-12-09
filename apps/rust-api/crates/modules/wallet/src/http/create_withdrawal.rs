@@ -48,7 +48,7 @@ pub struct CreateWithdrawalResponse {
     summary = "Request a withdrawal: checks, hold of amount + fee, review when flagged (needs a fresh step-up)",
     security(("memberBearer" = [])),
     request_body = CreateWithdrawalRequest,
-    responses((status = 201, description = "Created", body = CreateWithdrawalResponse))
+    responses((status = 201, description = "Created", body = CreateWithdrawalResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn create_withdrawal(
     State(cases): State<Arc<UseCases>>,
