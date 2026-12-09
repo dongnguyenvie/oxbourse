@@ -125,13 +125,13 @@ pub async fn find_accounts(
          LEFT JOIN LATERAL (SELECT a.id, b.balance::text AS balance FROM ledger_accounts a \
          JOIN ledger_balances b ON b.account_id = a.id \
          WHERE a.owner_user_id = k.member AND a.asset_id = k.asset \
-         AND a.book = k.book::ledger_book AND a.wallet_type = k.wallet_type::ledger_wallet_type \
-         AND a.sub_balance = k.sub_balance::ledger_sub_balance \
+         AND a.book = k.book AND a.wallet_type = k.wallet_type \
+         AND a.sub_balance = k.sub_balance \
          UNION ALL SELECT a.id, b.balance::text FROM ledger_accounts a \
          JOIN ledger_balances b ON b.account_id = a.id \
          WHERE a.system_name = k.system AND a.asset_id = k.asset \
-         AND a.book = k.book::ledger_book AND a.wallet_type = k.wallet_type::ledger_wallet_type \
-         AND a.sub_balance = k.sub_balance::ledger_sub_balance LIMIT 1) f ON true ORDER BY k.i",
+         AND a.book = k.book AND a.wallet_type = k.wallet_type \
+         AND a.sub_balance = k.sub_balance LIMIT 1) f ON true ORDER BY k.i",
     )
     .bind(&members)
     .bind(&systems)
@@ -551,7 +551,7 @@ pub async fn insert_entries(
 ) -> Result<(), DbError> {
     sqlx::query(
         "INSERT INTO ledger_entries (id, idempotency_key, kind, reference, reverses_entry_id, created_at) \
-         SELECT u.id, u.key, u.kind::ledger_entry_kind, u.reference, u.reverses, $6 \
+         SELECT u.id, u.key, u.kind, u.reference, u.reverses, $6 \
          FROM UNNEST($1::uuid[], $2::text[], $3::text[], $4::text[], $5::uuid[]) \
          AS u(id, key, kind, reference, reverses)",
     )
@@ -566,7 +566,7 @@ pub async fn insert_entries(
     .map_err(DbError::from_sqlx)?;
     sqlx::query(
         "INSERT INTO ledger_postings (id, entry_id, account_id, asset_id, side, amount, created_at) \
-         SELECT u.id, u.entry_id, u.account_id, u.asset_id, u.side::ledger_side, u.amount::numeric, $7 \
+         SELECT u.id, u.entry_id, u.account_id, u.asset_id, u.side, u.amount::numeric, $7 \
          FROM UNNEST($1::uuid[], $2::uuid[], $3::uuid[], $4::uuid[], $5::text[], $6::text[]) \
          AS u(id, entry_id, account_id, asset_id, side, amount)",
     )
@@ -616,7 +616,7 @@ pub async fn find_keys(
 ) -> Result<Vec<(String, KeyUse)>, DbError> {
     let rows: Vec<(String, String, Uuid, DateTime<Utc>)> = sqlx::query_as(
         "SELECT idempotency_key, fingerprint, entry_id, entry_created_at FROM ledger_idempotency_keys \
-         WHERE book = $1::ledger_book AND idempotency_key = ANY($2::text[])",
+         WHERE book = $1 AND idempotency_key = ANY($2::text[])",
     )
     .bind(sql::book(book))
     .bind(keys)
@@ -650,7 +650,7 @@ pub async fn claim_keys(
 ) -> Result<usize, DbError> {
     let won: Vec<(Uuid,)> = sqlx::query_as(
         "INSERT INTO ledger_idempotency_keys (book, idempotency_key, fingerprint, entry_id, entry_created_at) \
-         SELECT $1::ledger_book, u.key, u.fingerprint, u.entry_id, $5 \
+         SELECT $1, u.key, u.fingerprint, u.entry_id, $5 \
          FROM UNNEST($2::text[], $3::text[], $4::uuid[]) AS u(key, fingerprint, entry_id) \
          ON CONFLICT (book, idempotency_key) DO NOTHING RETURNING entry_id",
     )
