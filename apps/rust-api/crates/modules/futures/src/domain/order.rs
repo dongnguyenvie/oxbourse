@@ -275,6 +275,21 @@ fn tick_of(market: &Market, price: Decimal) -> Result<u64, AppError> {
 }
 
 impl OrderRequest {
+    /// A stop, stop-limit, take-profit or stop-loss order names its stop price (FUT-18); checked
+    /// before any price lookup.
+    ///
+    /// # Errors
+    /// `VALIDATION_FAILED` on `body.stopPrice`.
+    pub fn require_stop_price(&self) -> Result<(), AppError> {
+        if self.order_type.is_conditional() && self.stop_price.is_none() {
+            return Err(field(
+                "body.stopPrice",
+                "required for a stop, stop-limit, take-profit or stop-loss order",
+            ));
+        }
+        Ok(())
+    }
+
     /// The filters of FUT-11 against `market` and the price `reference` (the mark, else the last
     /// trade): a limit order on the tick and step, at least the minimum notional, within the band;
     /// a market order becomes an IOC limit at its slippage cap (FUT-12); a conditional order by
@@ -285,6 +300,7 @@ impl OrderRequest {
     /// `VALIDATION_FAILED`, `INVALID_TICK`, `INVALID_LOT`, `MIN_NOTIONAL`, `PRICE_BAND`,
     /// `NO_MARK_PRICE` (a market order with no reference).
     pub fn check(&self, market: &Market, reference: Option<Decimal>) -> Result<Checked, AppError> {
+        self.require_stop_price()?;
         let conditional = self.order_type.is_conditional();
         if !conditional
             && (self.stop_price.is_some() || self.working_type.is_some() || self.close_position)
