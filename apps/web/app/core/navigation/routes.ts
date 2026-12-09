@@ -55,6 +55,7 @@ export const ROUTES = {
     /** Download my data; the export-ready email links here (ACC-142). */
     settingsData: page('/app/settings/data'),
     wallet: page('/app/wallet'),
+    tradeSpotDetail: pageWith('/app/trade/spot/:symbol()'),
   },
   /** Admin console — needs a session with an admin role. */
   admin: {

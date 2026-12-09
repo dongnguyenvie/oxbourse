@@ -20,7 +20,7 @@ use std::sync::Arc;
 
 use oxb_kernel_platform::{BackgroundTask, Deps, Module, ModuleRouter};
 
-use crate::app::{Assets, Audit, Engine, Funds, Matching, UseCases};
+use crate::app::{Assets, Audit, Depth, Engine, Funds, Matching, UseCases};
 
 /// What the module consumes of other modules (ENG-583).
 pub struct Providers {
@@ -32,6 +32,8 @@ pub struct Providers {
     pub assets: Arc<dyn Assets>,
     /// The audit log of staff actions.
     pub audit: Arc<dyn Audit>,
+    /// The public depth of the books (MKD-12, MKD-13).
+    pub depth: Arc<dyn Depth>,
 }
 
 /// The module name: the tag of its operations and its job lane.
@@ -54,6 +56,7 @@ impl SpotModule {
                 providers.funds,
                 Engine {
                     matching: providers.matching,
+                    depth: providers.depth,
                     shards: deps.config.engine.shards.clone(),
                     max_inflight: deps.config.engine.max_inflight,
                 },
@@ -74,13 +77,16 @@ impl Module for SpotModule {
         http::router(self.cases.clone())
     }
 
-    /// One projector per spot shard (SPT-13).
+    /// One projector (SPT-13) and one public market-data feed (MKD-13) per spot shard.
     fn background(&self) -> Vec<BackgroundTask> {
-        self.cases
+        let mut tasks: Vec<BackgroundTask> = self
+            .cases
             .projectors()
             .into_iter()
             .map(|p| Box::pin(p.run()) as BackgroundTask)
-            .collect()
+            .collect();
+        tasks.extend(self.cases.feeds());
+        tasks
     }
 }
 

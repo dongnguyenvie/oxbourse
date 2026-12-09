@@ -22,7 +22,7 @@ use oxb_mod_spot::app::{CancelAllSpotOrdersInput, Engine, PlaceSpotOrderInput, U
 use oxb_mod_spot::domain::{Market, OrderRequest, OrderType, Side, TimeInForce};
 use rust_decimal::Decimal;
 
-use crate::adapters::{SpotAssets, SpotAudit, SpotLedger, SpotMatching};
+use crate::adapters::{SpotAssets, SpotAudit, SpotDepth, SpotLedger, SpotMatching};
 use crate::{AppRunError, Runtime};
 
 pub use config::{ConfigError, MmConfig};
@@ -99,6 +99,7 @@ pub async fn run(
             matching: Arc::new(SpotMatching::new(deps)),
             shards: cfg.engine.shards.clone(),
             max_inflight: cfg.engine.max_inflight,
+            depth: Arc::new(SpotDepth::new(deps)),
         },
         deps.guards.clone(),
         Arc::new(SpotAssets::new(deps)),
