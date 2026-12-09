@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { ref } from 'vue';
 import { useErrorMessage } from '~/core/api/composables/use-error-message';
 import type { CopyWalletView } from '~/core/api/__generated__/member/models';
 import { errorFailure } from '~/core/api/api-errors';
@@ -10,7 +10,7 @@ import { Badge } from '~/shared/ui/badge';
 import { Button } from '~/shared/ui/button';
 import { Card } from '~/shared/ui/card';
 import { Skeleton } from '~/shared/ui/skeleton';
-import { percent, usdt } from '../copy-desk-format';
+import { percent, trend, usdt } from '../copy-desk-format';
 import type { MyCopiesState } from '../composables/use-my-copies';
 import CopyControlsDialog from './copy-controls-dialog.vue';
 import UnfollowDialog from './unfollow-dialog.vue';
@@ -29,14 +29,11 @@ const unfollowing = ref<CopyWalletView | null>(null);
 const unfollowOpen = ref(false);
 const mirrorFailure = ref<string | null>(null);
 
-/** The shares paid per wallet: Σ share of the settlements loaded (minor units). */
-const paid = computed(() => {
-  const sums = new Map<string, bigint>();
-  for (const s of props.state.shares.value)
-    sums.set(s.walletId, (sums.get(s.walletId) ?? 0n) + BigInt(s.share));
-  return sums;
-});
-const paidOf = (id: string) => (paid.value.get(id) ?? 0n).toString();
+/** The colour class of a signed minor-unit amount (CPY-76). */
+const pnlClass = (minor: string | null) => {
+  const t = minor === null ? 'flat' : trend(minor);
+  return { 'text-success': t === 'up', 'text-destructive': t === 'down' };
+};
 const statusTone = (s: string) => (s === 'active' ? 'success' : s === 'stopped' ? 'danger' : 'muted');
 
 function edit(w: CopyWalletView) {
@@ -84,18 +81,38 @@ async function toggleMirrors(w: CopyWalletView) {
           $t('copyDesk.mine.since', { date: fmt.date(w.createdAt) })
         }}</span>
       </div>
-      <dl class="grid grid-cols-3 gap-4">
+      <dl class="grid grid-cols-2 gap-4 sm:grid-cols-4">
         <div>
           <dt class="text-xs text-muted-foreground">{{ $t('copyDesk.mine.invested') }}</dt>
           <dd class="font-mono font-semibold tabular-nums">{{ usdt(w.invested) }}</dd>
+        </div>
+        <div>
+          <dt class="text-xs text-muted-foreground">{{ $t('copyDesk.mine.equity') }}</dt>
+          <dd class="font-mono font-semibold tabular-nums">{{ usdt(w.equity) }}</dd>
         </div>
         <div>
           <dt class="text-xs text-muted-foreground">{{ $t('copyDesk.mine.available') }}</dt>
           <dd class="font-mono font-semibold tabular-nums">{{ usdt(w.available) }}</dd>
         </div>
         <div>
+          <dt class="text-xs text-muted-foreground">{{ $t('copyDesk.mine.margin') }}</dt>
+          <dd class="font-mono font-semibold tabular-nums">{{ usdt(w.margin) }}</dd>
+        </div>
+        <div>
+          <dt class="text-xs text-muted-foreground">{{ $t('copyDesk.mine.realized') }}</dt>
+          <dd class="font-mono font-semibold tabular-nums" :class="pnlClass(w.realizedPnl)">{{ w.realizedPnl === null ? '–' : usdt(w.realizedPnl) }}</dd>
+        </div>
+        <div>
+          <dt class="text-xs text-muted-foreground">{{ $t('copyDesk.mine.unrealized') }}</dt>
+          <dd class="font-mono font-semibold tabular-nums" :class="pnlClass(w.unrealizedPnl)">{{ usdt(w.unrealizedPnl) }}</dd>
+        </div>
+        <div>
+          <dt class="text-xs text-muted-foreground">{{ $t('copyDesk.mine.roi') }}</dt>
+          <dd class="font-mono font-semibold tabular-nums" :class="pnlClass(w.roiBps === null ? null : String(w.roiBps))">{{ w.roiBps === null ? '–' : percent(w.roiBps) + '%' }}</dd>
+        </div>
+        <div>
           <dt class="text-xs text-muted-foreground">{{ $t('copyDesk.mine.sharesPaid') }}</dt>
-          <dd class="font-mono font-semibold tabular-nums">{{ usdt(paidOf(w.id)) }}</dd>
+          <dd class="font-mono font-semibold tabular-nums">{{ usdt(w.profitSharesPaid) }}</dd>
         </div>
       </dl>
       <p class="text-xs text-muted-foreground">

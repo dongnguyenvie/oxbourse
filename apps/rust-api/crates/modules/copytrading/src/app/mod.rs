@@ -20,6 +20,7 @@ mod compute_stats_job;
 mod copy_wallet;
 mod follow_lead_trader;
 mod get_lead_trader;
+mod get_my_copy_wallet;
 mod get_my_lead_application;
 mod get_my_lead_portfolio;
 mod get_my_lead_portfolio_balance;
@@ -69,6 +70,7 @@ pub use close_my_lead_portfolio_position::{
 pub use copy_wallet::{CopyAccounts, CopyWallet};
 pub use follow_lead_trader::{FollowLeadTrader, FollowLeadTraderInput};
 pub use get_lead_trader::{GetLeadTrader, StatsLine};
+pub use get_my_copy_wallet::GetMyCopyWallet;
 pub use get_my_lead_application::GetMyLeadApplication;
 pub use get_my_lead_portfolio::GetMyLeadPortfolio;
 pub use get_my_lead_portfolio_balance::GetMyLeadPortfolioBalance;

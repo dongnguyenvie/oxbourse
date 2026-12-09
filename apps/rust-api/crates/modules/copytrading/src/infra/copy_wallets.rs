@@ -266,3 +266,28 @@ pub async fn portfolio_nickname(conn: Conn<'_>, id: Uuid) -> Result<String, DbEr
         .await
         .map_err(DbError::from_sqlx)
 }
+
+/// The copier's wallet on a portfolio: the open one, else the newest closed (CPY-76).
+pub async fn wallet_of_portfolio(
+    conn: Conn<'_>,
+    copier_id: Uuid,
+    portfolio_id: Uuid,
+) -> Result<Option<WalletWithNickname>, DbError> {
+    let mut guard = conn.acquire().await?;
+    let columns = WALLET_COLUMNS
+        .split(", ")
+        .map(|c| format!("w.{}", c.trim()))
+        .collect::<Vec<_>>()
+        .join(", ");
+    sqlx::query_as(&format!(
+        "SELECT {columns}, p.nickname AS portfolio_nickname FROM copy_wallets w \
+         JOIN copy_lead_portfolios p ON p.id = w.portfolio_id \
+         WHERE w.copier_id = $1 AND w.portfolio_id = $2 \
+         ORDER BY (w.status <> 'closed') DESC, w.created_at DESC, w.id DESC LIMIT 1"
+    ))
+    .bind(copier_id)
+    .bind(portfolio_id)
+    .fetch_optional(&mut *guard)
+    .await
+    .map_err(DbError::from_sqlx)
+}

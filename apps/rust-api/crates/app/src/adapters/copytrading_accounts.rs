@@ -10,20 +10,21 @@ use oxb_kernel_core::AppError;
 use oxb_kernel_db::Tx;
 use oxb_kernel_platform::Deps;
 use oxb_mod_assets::{AssetsModule, AssetsReader};
-use oxb_mod_copytrading::app::CopyAccounts;
+use oxb_mod_copytrading::app::{CopyAccounts, MirrorVenue};
 use oxb_mod_ledger::Ledger;
 use oxb_mod_ledger_port::{
     AccountKey, Amount, Book, EntryKind, NewEntry, NewPosting, Owner, Side, SubBalance, WalletType,
 };
 use uuid::Uuid;
 
-use super::copytrading_mirror::CopyBook;
+use super::copytrading_mirror::{CopyBook, CopytradingMirror};
 
 /// The ledger as the copytrading module's [`CopyAccounts`].
 pub struct CopytradingAccounts {
     ledger: Ledger,
     assets: Arc<AssetsReader>,
     book: CopyBook,
+    venue: CopytradingMirror,
 }
 
 impl CopytradingAccounts {
@@ -33,6 +34,7 @@ impl CopytradingAccounts {
             ledger: Ledger::new(deps.clock.clone()),
             assets: AssetsModule::new(deps, Arc::new(super::AssetsAdmin::new(deps))).reader(),
             book: CopyBook::new(deps),
+            venue: CopytradingMirror::new(deps),
         }
     }
 
@@ -161,6 +163,13 @@ impl CopyAccounts for CopytradingAccounts {
             key,
         )
         .await
+    }
+
+    async fn held(&self, wallet: Uuid, asset: Uuid) -> Result<(i128, i128), AppError> {
+        let total = self.venue.balance(wallet, asset).await?;
+        let free = self.venue.free(wallet, asset).await?;
+        let unrealized = self.venue.unrealized(wallet).await?;
+        Ok((total - free, unrealized))
     }
 
     async fn open_positions(&self, tx: &mut Tx<'_>, wallet: Uuid) -> Result<i64, AppError> {

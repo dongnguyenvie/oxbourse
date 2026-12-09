@@ -7,7 +7,8 @@ use oxb_kernel_core::AppError;
 use oxb_kernel_db::Tx;
 use uuid::Uuid;
 
-use crate::domain::copy_wallet::{CopyMode, WalletStatus};
+use super::UseCases;
+use crate::domain::copy_wallet::{CopyMode, WalletStatus, performance};
 use crate::infra::copy_wallets::CopyWalletRow;
 
 /// Where a copy wallet's funds and positions live, read and moved on the caller's transaction
@@ -42,6 +43,13 @@ pub trait CopyAccounts: Send + Sync {
     /// A database error.
     async fn available(&self, tx: &mut Tx<'_>, wallet: Uuid, asset: Uuid)
     -> Result<i128, AppError>;
+
+    /// What the wallet's futures account holds in open orders and positions (`locked`) and the
+    /// unrealized PnL of its positions at the marks, minor units (CPY-76).
+    ///
+    /// # Errors
+    /// A database error.
+    async fn held(&self, wallet: Uuid, asset: Uuid) -> Result<(i128, i128), AppError>;
 
     /// Moves `amount` minor units from the copy wallet back to the copier's futures wallet,
     /// keyed `key` (LED-20).
@@ -92,6 +100,18 @@ pub struct CopyWallet {
     pub invested: i64,
     /// Funds in the wallet not held by a position, minor units.
     pub available: i128,
+    /// Held by open orders and positions, minor units (CPY-76).
+    pub margin: i128,
+    /// Unrealized PnL of the open positions at the marks, minor units.
+    pub unrealized_pnl: i128,
+    /// `available + margin + unrealizedPnl`, 0 once closed.
+    pub equity: i128,
+    /// Realized PnL net of fees, funding and profit shares; none once closed.
+    pub realized_pnl: Option<i128>,
+    /// Return on `invested` in basis points; none once closed or with nothing invested.
+    pub roi_bps: Option<i64>,
+    /// The profit shares paid to the lead, minor units.
+    pub profit_shares_paid: i64,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     pub closed_at: Option<DateTime<Utc>>,
@@ -99,7 +119,16 @@ pub struct CopyWallet {
 
 impl CopyWallet {
     /// The view of a row with the funds read for it and its portfolio's nickname.
-    pub(crate) fn of(row: CopyWalletRow, nickname: String, available: i128) -> Self {
+    pub(crate) fn of(
+        row: CopyWalletRow,
+        nickname: String,
+        available: i128,
+        margin: i128,
+        unrealized_pnl: i128,
+        profit_shares_paid: i64,
+    ) -> Self {
+        let closed = row.status == WalletStatus::Closed.as_str();
+        let perf = performance(available, margin, unrealized_pnl, row.invested, closed);
         Self {
             id: row.id,
             portfolio_id: row.portfolio_id,
@@ -114,9 +143,39 @@ impl CopyWallet {
             max_loss_bps: row.max_loss_bps,
             invested: row.invested,
             available,
+            margin: if closed { 0 } else { margin },
+            unrealized_pnl: if closed { 0 } else { unrealized_pnl },
+            equity: perf.equity,
+            realized_pnl: perf.realized_pnl,
+            roi_bps: perf.roi_bps,
+            profit_shares_paid,
             created_at: row.created_at,
             updated_at: row.updated_at,
             closed_at: row.closed_at,
         }
+    }
+}
+
+impl UseCases {
+    /// The view of a wallet row: its funds, what its positions hold and earn at the marks, and the
+    /// profit shares paid (CPY-76). A closed wallet holds nothing.
+    pub(crate) async fn wallet_view(
+        &self,
+        tx: &mut oxb_kernel_db::Tx<'_>,
+        row: CopyWalletRow,
+        nickname: String,
+    ) -> Result<CopyWallet, AppError> {
+        let shares = crate::infra::profit_shares::paid_of_wallet(tx.conn(), row.id).await?;
+        if row.status == WalletStatus::Closed.as_str() {
+            return Ok(CopyWallet::of(row, nickname, 0, 0, 0, shares));
+        }
+        let available = self
+            .accounts
+            .available(tx, row.id, row.asset_id)
+            .await?;
+        let (margin, unrealized) = self.accounts.held(row.id, row.asset_id).await?;
+        Ok(CopyWallet::of(
+            row, nickname, available, margin, unrealized, shares,
+        ))
     }
 }
