@@ -122,3 +122,18 @@ impl oxb_mod_users::AdminIndex for NoAdminIndex {
         Ok(HashSet::new())
     }
 }
+
+/// No deposits or trades to compare yet: no withdrawal is flagged `UNTRADED_DEPOSIT` (WAL-26).
+/// The chain watcher (OXB-6.4) and the trading engines replace it.
+pub struct NoDepositRisk;
+
+#[async_trait]
+impl oxb_mod_wallet::DepositRisk for NoDepositRisk {
+    async fn untraded_deposit(
+        &self,
+        _: oxb_mod_wallet::ledger_port::Uuid,
+        _: oxb_mod_wallet::ledger_port::Uuid,
+    ) -> Result<bool, AppError> {
+        Ok(false)
+    }
+}

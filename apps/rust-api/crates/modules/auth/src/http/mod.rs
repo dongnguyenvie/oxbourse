@@ -8,6 +8,7 @@ mod phone_countries;
 mod refresh_session;
 mod request_email_otp;
 mod request_phone_otp;
+mod request_step_up_otp;
 mod revoke_session;
 mod schemas;
 mod sign_in_with_apple;
@@ -17,6 +18,7 @@ mod sign_out;
 mod sign_out_everywhere;
 mod verify_email_otp;
 mod verify_phone_otp;
+mod verify_step_up_otp;
 
 use std::sync::Arc;
 
@@ -41,6 +43,8 @@ pub fn router(cases: Arc<UseCases>) -> ModuleRouter {
         .routes(routes!(sign_in_with_google::sign_in_with_google))
         .routes(routes!(sign_in_with_apple::sign_in_with_apple))
         .routes(routes!(sign_in_with_facebook::sign_in_with_facebook))
+        .routes(routes!(request_step_up_otp::request_step_up_otp))
+        .routes(routes!(verify_step_up_otp::verify_step_up_otp))
         // gen:operations
         .with_state(cases)
 }

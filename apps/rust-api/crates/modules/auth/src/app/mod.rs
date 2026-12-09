@@ -19,6 +19,7 @@ mod publish_signed_up;
 mod refresh_session;
 mod request_email_otp;
 mod request_phone_otp;
+mod request_step_up_otp;
 mod revoke_session;
 mod send_phone_changed_notice;
 mod session_issuer;
@@ -28,12 +29,14 @@ mod sign_in_with_facebook;
 mod sign_in_with_google;
 mod sign_out;
 mod sign_out_everywhere;
+mod step_up;
 mod subscriptions_reads;
 #[cfg(test)]
 pub(crate) mod testing;
 mod validator;
 mod verify_email_otp;
 mod verify_phone_otp;
+mod verify_step_up_otp;
 
 pub use accounts::AccountsProvider;
 pub use apple_grants::AppleGrantStore;
@@ -50,6 +53,7 @@ pub use ports::{
 };
 pub use sign_in::SignInContext;
 pub use sign_in_with_apple::AppleSignIn;
+pub use step_up::{STEP_UP_TTL, StepUpProvider};
 pub use subscriptions_reads::SubscriptionsReadsProvider;
 pub use validator::MemberTokenValidator;
 
