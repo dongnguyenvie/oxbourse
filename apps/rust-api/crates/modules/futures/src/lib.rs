@@ -102,16 +102,13 @@ impl Module for FuturesModule {
         Some(http::compat::router(self.compat.clone()))
     }
 
-    /// One projector and one public market-data feed per perp shard (FUT-13, FUT-20).
+    /// One projector per perp shard (FUT-13).
     fn background(&self) -> Vec<BackgroundTask> {
-        let mut tasks: Vec<BackgroundTask> = self
-            .cases
+        self.cases
             .projectors()
             .into_iter()
             .map(|p| Box::pin(p.run()) as BackgroundTask)
-            .collect();
-        tasks.extend(self.cases.depth_feeds());
-        tasks
+            .collect()
     }
 }
 

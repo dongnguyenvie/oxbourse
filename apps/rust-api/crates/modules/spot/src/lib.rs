@@ -136,16 +136,13 @@ impl Module for SpotModule {
         Ok(())
     }
 
-    /// One projector (SPT-13) and one public market-data feed (MKD-13) per spot shard.
+    /// One projector per spot shard (SPT-13).
     fn background(&self) -> Vec<BackgroundTask> {
-        let mut tasks: Vec<BackgroundTask> = self
-            .cases
+        self.cases
             .projectors()
             .into_iter()
             .map(|p| Box::pin(p.run()) as BackgroundTask)
-            .collect();
-        tasks.extend(self.cases.feeds());
-        tasks
+            .collect()
     }
 }
 

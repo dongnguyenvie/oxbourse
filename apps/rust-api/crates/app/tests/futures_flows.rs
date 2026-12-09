@@ -33,9 +33,10 @@ use oxb_infra_eventlog::Subject;
 use oxb_kernel_config::{Config, Vars};
 use oxb_kernel_core::AppError;
 use oxb_kernel_db::Db;
+use oxb_kernel_platform::Module;
 use oxb_kernel_testkit::{Arg, exec, fetch_i64, fetch_string};
 use oxb_mod_futures::app::{
-    Depth, Engine, EntryKind, Feeds, FundingRateRow, Funds, FundsAccount, FundsEntry, FundsPosting,
+    Engine, EntryKind, Feeds, FundingRateRow, Funds, FundsAccount, FundsEntry, FundsPosting,
     LedgerSide, Matching, PlaceFuturesOrderInput, SetFuturesLeverageInput, UseCases,
 };
 use oxb_mod_futures::domain::{
@@ -44,6 +45,7 @@ use oxb_mod_futures::domain::{
 };
 use oxb_mod_ledger::Ledger;
 use oxb_mod_ledger_port::{AccountKey, Book, Owner, SubBalance, WalletType};
+use oxb_mod_marketdata::MarketdataModule;
 use rust_decimal::Decimal;
 use uuid::Uuid;
 
@@ -152,8 +154,9 @@ async fn harness_on(symbol: Option<String>) -> Option<H> {
     let funds = Arc::new(FuturesLedger::new(&rt.deps));
     let matching = Arc::new(FuturesMatching::new(&rt.deps));
     let feeds = Arc::new(TestFeeds::default());
-    let depth = Arc::new(FuturesDepth::new(&rt.deps));
-    for feed in depth.feeds(&[shard]) {
+    let books = MarketdataModule::new(&rt.deps);
+    let depth = Arc::new(FuturesDepth::new(books.depth()));
+    for feed in books.background() {
         tasks.push(tokio::spawn(feed));
     }
     let cases = Arc::new(UseCases::new(

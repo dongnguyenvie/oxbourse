@@ -25,7 +25,7 @@ use rust_decimal::{Decimal, RoundingStrategy};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use crate::marketdata::{MarketBoard, Ticker};
+use oxb_mod_marketdata::app::{MarketBoard, Ticker};
 
 /// Default `MARK_INDEX_MAX_AGE_MS`: an index tick older than this at a grid time is not used, and
 /// that step has no mark (RSK-8).

@@ -18,6 +18,7 @@ use std::time::{Duration, Instant};
 
 use oxb_infra_index::{IndexLog, IndexTick, eventlog::EventLogIndex};
 use oxb_kernel_core::paging::PageInput;
+use oxb_mod_marketdata::MarketdataModule;
 use oxb_mod_spot::app::{CancelAllSpotOrdersInput, Engine, PlaceSpotOrderInput, UseCases};
 use oxb_mod_spot::domain::{Market, OrderRequest, OrderType, Side, TimeInForce};
 use rust_decimal::Decimal;
@@ -100,7 +101,7 @@ pub async fn run(
             shards: cfg.engine.shards.clone(),
             max_inflight: cfg.engine.max_inflight,
             place_ttl: cfg.engine.spot_place_ttl,
-            depth: Arc::new(SpotDepth::new(deps)),
+            depth: Arc::new(SpotDepth::new(MarketdataModule::new(deps).depth())),
         },
         deps.guards.clone(),
         Arc::new(SpotAssets::new(deps)),
