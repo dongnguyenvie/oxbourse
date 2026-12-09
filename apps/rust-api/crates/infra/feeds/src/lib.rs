@@ -21,6 +21,8 @@ pub mod binance;
 pub mod bybit;
 #[cfg(feature = "contract")]
 pub mod contract;
+#[cfg(feature = "htx")]
+pub mod htx;
 #[cfg(feature = "okx")]
 pub mod okx;
 mod registry;
