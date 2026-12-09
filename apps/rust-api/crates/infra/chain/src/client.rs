@@ -3,7 +3,7 @@
 use serde_json::{Value, json};
 
 use crate::transport::{HttpTransport, RpcTransport};
-use crate::types::{Address, Block, Hash, LogFilter, TransferLog};
+use crate::types::{Address, Block, Hash, LogFilter, NativeTransfer, TransferLog};
 use crate::{ChainError, hex};
 
 /// Sepolia chain id (WAL-1).
@@ -104,6 +104,68 @@ impl<T: RpcTransport> ChainClient<T> {
             parent_hash: Hash::parse(field(&v, "parentHash")?)?,
             timestamp: hex::quantity(field(&v, "timestamp")?)?,
         }))
+    }
+
+    /// Header of block `number` and its native-coin value transfers (transactions with a
+    /// recipient and a value above zero), `None` when the node does not have it. Contract
+    /// creations and zero-value calls are skipped; a reverted transaction is still listed (check
+    /// [`Self::transaction_succeeded`]).
+    pub async fn block_with_transfers(
+        &self,
+        number: u64,
+    ) -> Result<Option<(Block, Vec<NativeTransfer>)>, ChainError> {
+        let v = self
+            .transport
+            .call(
+                "eth_getBlockByNumber",
+                json!([format!("0x{number:x}"), true]),
+            )
+            .await?;
+        if v.is_null() {
+            return Ok(None);
+        }
+        let block = Block {
+            number: hex::quantity(field(&v, "number")?)?,
+            hash: Hash::parse(field(&v, "hash")?)?,
+            parent_hash: Hash::parse(field(&v, "parentHash")?)?,
+            timestamp: hex::quantity(field(&v, "timestamp")?)?,
+        };
+        let txs = v
+            .get("transactions")
+            .and_then(Value::as_array)
+            .ok_or_else(|| ChainError::Malformed("block without transactions".into()))?;
+        let mut out = Vec::new();
+        for tx in txs {
+            let Some(to) = tx.get("to").and_then(Value::as_str) else {
+                continue;
+            };
+            let value = hex::amount(&hex::decode(&even(field(tx, "value")?))?)?;
+            if value == 0 {
+                continue;
+            }
+            out.push(NativeTransfer {
+                from: Address::parse(field(tx, "from")?)?,
+                to: Address::parse(to)?,
+                value,
+                block_number: block.number,
+                block_hash: block.hash,
+                tx_hash: Hash::parse(field(tx, "hash")?)?,
+            });
+        }
+        Ok(Some((block, out)))
+    }
+
+    /// Whether a mined transaction succeeded (receipt `status` 1); `None` when the node has no
+    /// receipt for it.
+    pub async fn transaction_succeeded(&self, tx_hash: &Hash) -> Result<Option<bool>, ChainError> {
+        let v = self
+            .transport
+            .call("eth_getTransactionReceipt", json!([tx_hash.to_hex()]))
+            .await?;
+        if v.is_null() {
+            return Ok(None);
+        }
+        Ok(Some(hex::quantity(field(&v, "status")?)? == 1))
     }
 
     /// Native balance in wei at the chain head.

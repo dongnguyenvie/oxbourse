@@ -11,6 +11,9 @@ const SAMPLE_JWT_PUBLIC_KEY: &str = "LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUlJQkl
 /// production refuses it.
 const TEST_DEPOSIT_XPUB: &str = "xpub6EFHUEbYV13535ChA9yg5xZTWowwFCmFoWnhLbwkd91xHoirGu89GTZwBSUBnBpFeY5EV2cgof8yuyDnkeGALcD8DgGYJSiQfkxKpunWTX1";
 
+/// Sepolia, the only chain of v1 (WAL-1).
+const SEPOLIA_CHAIN_ID: u64 = 11_155_111;
+
 impl Config {
     pub(crate) fn validate(&self) -> Vec<ConfigError> {
         let mut errs = Vec::new();
@@ -79,6 +82,19 @@ impl Config {
                     });
                 }
             }
+        }
+        if self.chain.chain_id != SEPOLIA_CHAIN_ID && !self.chain.allow_mainnet {
+            errs.push(ConfigError::Refused {
+                var: "CHAIN_ID",
+                reason: "is not Sepolia (11155111); another chain needs WALLET_ALLOW_MAINNET=true and the `mainnet` build feature (WAL-1)".into(),
+            });
+        }
+        if self.chain.watch_batch_blocks == 0 {
+            errs.push(ConfigError::Invalid {
+                var: "CHAIN_WATCH_BATCH_BLOCKS",
+                value: "0".into(),
+                reason: "must be at least 1".into(),
+            });
         }
         if self.signer.driver == SignerDriver::Remote {
             if self.signer.remote_url.is_none() {
