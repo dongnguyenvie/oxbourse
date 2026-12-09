@@ -3,7 +3,7 @@ title: "OXB-8.4 Perp orders on matching: reduce-only, stop, TP/SL triggers"
 id: OXB-8.4
 kind: phase
 plan: OXB-8
-status: in-progress
+status: done
 area: rust
 model: opus
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 4
 started: "2026-12-09"
-started_at: "2026-12-09T11:44:11.811Z"
+finished: "2026-12-09"
+minutes: 5
 ---
 
 # OXB-8.4 Perp orders on matching: reduce-only, stop, TP/SL triggers
@@ -71,3 +72,4 @@ FUT-3, FUT-4, FUT-6, and FUT-7..10 written here; rules not yet specified are wri
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 5m: oxb_engine_risk orders: admit_order (reduce-only, resize, would-trigger, margin), TriggerBook on mark/last ticks with OCO TP/SL and parent arming, reduce_only_excess; matching engine name perp; spec FUT-7..10
