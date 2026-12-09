@@ -36,10 +36,3 @@ impl UseCases {
         Ok(run)
     }
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket OXB-3.11: unit: adminRunReconciliation records a queued staff run and its audit row"]
-    fn run_reconciliation_now_rules() {}
-}

@@ -105,10 +105,3 @@ impl UseCases {
         Ok(a)
     }
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket OXB-3.11: unit: adminRequestLedgerAdjustment rules (XAD-31)"]
-    fn request_ledger_adjustment_rules() {}
-}
