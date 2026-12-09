@@ -96,6 +96,18 @@ pub struct Candle {
     pub volume: f64,
 }
 
+impl Candle {
+    /// The candle as a `candles.<symbol>.<interval>` frame `data` and as an item of the REST
+    /// `candles` answer (MKD-25).
+    #[must_use]
+    pub fn to_json(&self) -> serde_json::Value {
+        serde_json::json!({
+            "time": self.time, "open": self.open, "high": self.high,
+            "low": self.low, "close": self.close, "volume": self.volume,
+        })
+    }
+}
+
 /// A decimal string as the engine and the index write it: digits with an optional fraction.
 #[must_use]
 pub fn is_decimal(s: &str) -> bool {

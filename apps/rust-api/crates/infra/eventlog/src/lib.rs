@@ -149,6 +149,9 @@ pub struct Record {
     pub msg_id: String,
     /// The bytes appended.
     pub payload: Vec<u8>,
+    /// When the log stored the record, ms since the Unix epoch: stamped once at append and read
+    /// back unchanged, so a replay sees the same time (MKD-29).
+    pub ts_ms: i64,
 }
 
 /// Outcome of an append.
