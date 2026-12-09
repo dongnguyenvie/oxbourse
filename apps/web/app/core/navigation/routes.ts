@@ -76,6 +76,7 @@ export const ROUTES = {
     assets: page('/admin/assets'),
     admins: page('/admin/admins'),
     ledger: page('/admin/ledger'),
+    markets: page('/admin/markets'),
   },
 } as const;
 
@@ -164,5 +165,11 @@ export const ADMIN_NAV = [
     to: ROUTES.admin.ledger,
     icon: 'BookOpenCheck',
     permission: PermissionKey.EXCHANGE_LEDGER_READ,
+  },
+  {
+    labelKey: 'nav.admin.markets',
+    to: ROUTES.admin.markets,
+    icon: 'CandlestickChart',
+    permission: PermissionKey.EXCHANGE_MARKETS_WRITE,
   },
 ] as const;

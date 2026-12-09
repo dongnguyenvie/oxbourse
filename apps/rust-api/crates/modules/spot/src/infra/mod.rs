@@ -52,6 +52,73 @@ pub async fn market(conn: Conn<'_>, symbol: &str) -> Result<Option<MarketRow>, D
     .map_err(DbError::from_sqlx)
 }
 
+/// One market, locked for the rest of the transaction (staff status changes, XAD-21).
+pub async fn market_for_update(
+    tx: &mut Tx<'_>,
+    symbol: &str,
+) -> Result<Option<MarketRow>, DbError> {
+    sqlx::query_as(&format!(
+        "SELECT {MARKET_COLUMNS} FROM spot_markets WHERE symbol = $1 FOR UPDATE"
+    ))
+    .bind(symbol)
+    .fetch_optional(tx.executor())
+    .await
+    .map_err(DbError::from_sqlx)
+}
+
+/// A new market; decimals as text.
+#[derive(Debug, Clone)]
+pub struct NewMarketRow<'a> {
+    pub symbol: &'a str,
+    pub base_asset_id: Uuid,
+    pub quote_asset_id: Uuid,
+    pub base_scale: i16,
+    pub quote_scale: i16,
+    pub tick_size: String,
+    pub step_size: String,
+    pub min_notional: String,
+    pub price_band_bps: i32,
+    pub maker_fee_bps: i32,
+    pub taker_fee_bps: i32,
+    pub market_max_slippage_bps: i32,
+}
+
+/// Inserts a `trading` market; false when the symbol is already there.
+pub async fn insert_market(tx: &mut Tx<'_>, m: &NewMarketRow<'_>) -> Result<bool, DbError> {
+    sqlx::query(
+        "INSERT INTO spot_markets (symbol, base_asset_id, quote_asset_id, base_scale,          quote_scale, tick_size, step_size, min_notional, price_band_bps, maker_fee_bps,          taker_fee_bps, market_max_slippage_bps)          VALUES ($1, $2, $3, $4, $5, $6::numeric, $7::numeric, $8::numeric, $9, $10, $11, $12)          ON CONFLICT (symbol) DO NOTHING",
+    )
+    .bind(m.symbol)
+    .bind(m.base_asset_id)
+    .bind(m.quote_asset_id)
+    .bind(m.base_scale)
+    .bind(m.quote_scale)
+    .bind(&m.tick_size)
+    .bind(&m.step_size)
+    .bind(&m.min_notional)
+    .bind(m.price_band_bps)
+    .bind(m.maker_fee_bps)
+    .bind(m.taker_fee_bps)
+    .bind(m.market_max_slippage_bps)
+    .execute(tx.executor())
+    .await
+    .map(|r| r.rows_affected() == 1)
+    .map_err(DbError::from_sqlx)
+}
+
+/// Sets the status of a market (`trading` or `halted`).
+pub async fn set_market_status(tx: &mut Tx<'_>, symbol: &str, status: &str) -> Result<(), DbError> {
+    sqlx::query(
+        "UPDATE spot_markets SET status = $2::spot_market_status, updated_at = now()          WHERE symbol = $1",
+    )
+    .bind(symbol)
+    .bind(status)
+    .execute(tx.executor())
+    .await
+    .map(|_| ())
+    .map_err(DbError::from_sqlx)
+}
+
 /// One `spot_orders` row.
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct OrderRow {

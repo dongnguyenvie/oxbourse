@@ -20,7 +20,7 @@ use std::sync::Arc;
 
 use oxb_kernel_platform::{BackgroundTask, Deps, Module, ModuleRouter};
 
-use crate::app::{Engine, Funds, Matching, UseCases};
+use crate::app::{Assets, Audit, Engine, Funds, Matching, UseCases};
 
 /// What the module consumes of other modules (ENG-583).
 pub struct Providers {
@@ -28,6 +28,10 @@ pub struct Providers {
     pub funds: Arc<dyn Funds>,
     /// The spot matching shards, over the event log (SPT-14, SPT-23).
     pub matching: Arc<dyn Matching>,
+    /// The asset registry, for the markets staff create (XAD-21).
+    pub assets: Arc<dyn Assets>,
+    /// The audit log of staff actions.
+    pub audit: Arc<dyn Audit>,
 }
 
 /// The module name: the tag of its operations and its job lane.
@@ -54,6 +58,8 @@ impl SpotModule {
                     max_inflight: deps.config.engine.max_inflight,
                 },
                 deps.guards.clone(),
+                providers.assets,
+                providers.audit,
             )),
         }
     }

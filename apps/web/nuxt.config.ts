@@ -122,6 +122,7 @@ export default defineNuxtConfig({
       'app/home': false,
       'admin/ledger': false,
       'app/wallet': false,
+      'admin/markets': false,
     },
     langDir: 'locales',
     locales: [
