@@ -4,7 +4,8 @@
 //! row lock: any number of processes may run it, each record is applied once, in order. Each
 //! fill side settles its position (RSK-4, RSK-5) and posts one balanced `trade` entry keyed
 //! `perp:<shard>:<seq>:<event>:<maker|taker>` (LED-20); an order that ends releases what its hold
-//! has left. The member's `orders`, `trades` and `positions` frames go out after the commit.
+//! has left; a loss or fee cover the insurance fund does not hold turns the market reduce-only
+//! (RSK-22). The member's `orders`, `trades` and `positions` frames go out after the commit.
 //!
 //! A fill side of a liquidation order (bit 63 of its id, RSK-24) settles by RSK-25 instead: one
 //! `liquidation` entry keyed `liquidation:<symbol>:<shard>:<seq>:<event>` between the position
@@ -32,8 +33,9 @@ use super::{
 use crate::domain::position::fee_on;
 use crate::domain::{
     Answer, EngineEvent, FEES_ACCOUNT, Fill, LiqAccount, LiquidationFill, Market, Outcome,
-    PositionState, Settlement, Side, hold_reference, initial_margin, insurance_account,
-    is_liquidation_order, liquidation_key, pnl_account, settle_fill, stored_order_id,
+    PositionState, Settlement, Side, fund_shortfall, hold_reference, initial_margin,
+    insurance_account, is_liquidation_order, liquidation_key, pnl_account, settle_fill,
+    stored_order_id,
 };
 use crate::infra::{self, NewTrade, OrderRow};
 
@@ -63,6 +65,11 @@ enum Step {
     Skipped,
     /// The cursor is not right before the record: read again from the cursor.
     Behind,
+}
+
+/// A client-class refusal (not a 5xx, not a version conflict) repeats on every retry.
+fn is_permanent(e: &AppError) -> bool {
+    !e.is_server_error() && e.code() != oxb_kernel_core::codes::RESOURCE_VERSION_CONFLICT
 }
 
 fn id_of(order: u64) -> Result<i64, AppError> {
@@ -117,11 +124,42 @@ impl Projector {
         let from = u64::try_from(from).map_err(AppError::internal)? + 1;
         let mut answers = self.matching.answers(self.shard, from).await?;
         while let Some(answer) = answers.next().await {
-            match self.apply(shard, &answer?).await? {
-                Step::Applied | Step::Skipped => {}
-                Step::Behind => return Ok(()),
+            let answer = answer?;
+            match self.apply(shard, &answer).await {
+                Ok(Step::Applied | Step::Skipped) => {}
+                Ok(Step::Behind) => return Ok(()),
+                // a refusal that no retry changes would block the shard forever: park it
+                Err(e) if is_permanent(&e) => self.park(shard, &answer, &e).await?,
+                Err(e) => return Err(e),
             }
         }
+        Ok(())
+    }
+
+    /// Moves the cursor past a record that failed for good, keeps it in `futures_parked_answers`
+    /// and alerts staff by the error line (FUT-13); the transaction of the record was rolled back,
+    /// so nothing of it is applied.
+    async fn park(&self, shard: i32, answer: &Answer, err: &AppError) -> Result<(), AppError> {
+        let seq = i64::try_from(answer.seq).map_err(AppError::internal)?;
+        let mut tx = self.db.begin().await?;
+        if infra::lock_cursor(&mut tx, shard).await? != seq - 1 {
+            return Ok(());
+        }
+        let now = self.clock.now();
+        infra::park_answer(
+            &mut tx,
+            shard,
+            seq,
+            answer.symbol.as_deref(),
+            err.code(),
+            err.message(),
+            now,
+        )
+        .await?;
+        infra::set_cursor(&mut tx, shard, seq, now).await?;
+        tx.commit().await?;
+        tracing::error!(alert = "futures_projector_parked", shard, seq, symbol = ?answer.symbol,
+            code = err.code(), err = %err.message(), "futures projector: record parked");
         Ok(())
     }
 
@@ -526,11 +564,7 @@ impl Projector {
             expire_armed_tp_sl(self.funds.as_ref(), tx, outbox, member, &market.symbol, now)
                 .await?;
         }
-        if s.shortfall > 0 && infra::pause_reduce_only(tx, &market.symbol, now).await? {
-            // RSK-22: staff are alerted by this error line (log alerting, OBS)
-            tracing::error!(alert = "insurance_shortfall", symbol = %market.symbol, shortfall = %s.shortfall,
-                "futures: insurance fund shortfall; market paused to reduce-only");
-        }
+        insurance_shortfall(tx, &market.symbol, s.shortfall, now).await?;
         Ok(Some(SideSettled {
             fee: trading_fee,
             pnl: s.realized_pnl,
@@ -574,6 +608,21 @@ impl Projector {
         let hold_left =
             minor(&order.hold_amount, "hold_amount")? - minor(&order.hold_taken, "hold_taken")?;
         let settled = settle_fill(&before, &effect, im_open, fee, hold_left);
+        // a cover the fund does not hold is a shortfall (RSK-26): it posts, and RSK-22 applies
+        let cover = settled.fee_cover + settled.loss_cover;
+        let shortfall = if cover > 0 {
+            let fund = self
+                .funds
+                .system_balance(
+                    tx,
+                    &insurance_account(&market.settle_code),
+                    market.settle_asset_id,
+                )
+                .await?;
+            fund_shortfall(fund, cover)
+        } else {
+            0
+        };
         let role = if is_maker { "maker" } else { "taker" };
         self.post(
             tx,
@@ -621,6 +670,7 @@ impl Projector {
                 &FuturesPosition::of(market, &after, None, None, now),
             )
             .await?;
+        insurance_shortfall(tx, &market.symbol, shortfall, now).await?;
         Ok(Some(SideSettled {
             fee,
             pnl: effect.realized_pnl,
@@ -684,4 +734,23 @@ impl Projector {
             )
             .await
     }
+}
+
+/// RSK-22 on a fund shortfall of `shortfall` minor units (RSK-26), in the transaction that posted
+/// the cover: the market's status turns `reduce_only` (a halted or paused market stays as it is)
+/// and staff are alerted by an error line `alert=insurance_shortfall` (log alerting, OBS), one per
+/// shortfall. Nothing when `shortfall` is zero.
+pub(super) async fn insurance_shortfall(
+    tx: &mut Tx<'_>,
+    symbol: &str,
+    shortfall: i128,
+    now: chrono::DateTime<chrono::Utc>,
+) -> Result<(), AppError> {
+    if shortfall <= 0 {
+        return Ok(());
+    }
+    let paused = infra::pause_reduce_only(tx, symbol, now).await?;
+    tracing::error!(alert = "insurance_shortfall", symbol, shortfall = %shortfall, paused,
+        "futures: insurance fund shortfall; market reduce-only");
+    Ok(())
 }

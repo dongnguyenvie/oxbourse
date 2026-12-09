@@ -148,6 +148,16 @@ pub struct Settlement {
     pub margin_after: i128,
 }
 
+/// The part of `cover` the insurance fund does not hold when its balance is `fund` (RSK-26): what
+/// takes the fund below zero, at most `cover`; zero when the fund holds it all.
+#[must_use]
+pub fn fund_shortfall(fund: i128, cover: i128) -> i128 {
+    if cover <= 0 {
+        return 0;
+    }
+    cover.saturating_sub(fund.max(0)).clamp(0, cover)
+}
+
 /// The flows of one fill side (FUT-13): the reduction releases the closed share of the margin
 /// (`margin × closed / size`, floored; all of it on a full close or a flip), the realized loss is
 /// paid from the release, then from the margin that stays, then by the insurance fund; the opening
@@ -219,7 +229,221 @@ pub fn entry_price(
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    fn pos(size: i64, entry_value: i128, margin: i128) -> PositionState {
+        PositionState {
+            size,
+            entry_value,
+            margin,
+            leverage: 10,
+            realized_pnl: 0,
+        }
+    }
+
+    fn eff(closed: u64, opened: u64, realized_pnl: i128, size: i64) -> FillEffect {
+        FillEffect {
+            closed,
+            opened,
+            realized_pnl,
+            size,
+            entry_value: 0,
+        }
+    }
+
+    /// The ledger identities of one fill side (FUT-13): every flow ≥ 0; the `locked` change is
+    /// the margin change; the fee and the loss are paid in full by their sources.
+    fn check(before: &PositionState, e: &FillEffect, fee: i128, s: &Settlement) {
+        for v in [
+            s.take,
+            s.fee_paid,
+            s.fee_cover,
+            s.release,
+            s.profit,
+            s.loss_from_release,
+            s.loss_from_margin,
+            s.loss_cover,
+            s.margin_after,
+        ] {
+            assert!(v >= 0, "{s:?}");
+        }
+        assert_eq!(
+            s.take - s.fee_paid - s.release - s.loss_from_margin,
+            s.margin_after - before.margin,
+            "locked moves with the margin: {s:?}"
+        );
+        assert!(s.loss_from_release <= s.release);
+        assert_eq!(s.fee_paid + s.fee_cover, fee);
+        assert_eq!(
+            s.loss_from_release + s.loss_from_margin + s.loss_cover,
+            (-e.realized_pnl).max(0)
+        );
+        assert_eq!(s.profit, e.realized_pnl.max(0));
+        if e.size == 0 {
+            assert_eq!(s.margin_after, 0, "a flat position holds no margin");
+        }
+    }
+
     #[test]
-    #[ignore = "test ticket: unit: fill settlement flows balance and margins (FUT-13, RSK-4)"]
-    fn settle_fill_flows() {}
+    fn settle_fill_flows() {
+        // (before, effect, im_open, fee, hold_left) → (take, fee_paid, fee_cover, release,
+        // profit, loss_from_release, loss_from_margin, loss_cover, margin_after)
+        let cases = [
+            // open from flat: the hold pays the initial margin and the fee
+            (
+                pos(0, 0, 0),
+                eff(0, 10, 0, 10),
+                100,
+                3,
+                103,
+                [103, 3, 0, 0, 0, 0, 0, 0, 100],
+            ),
+            // the hold has less left: take what it has, the fee from the margin
+            (
+                pos(0, 0, 0),
+                eff(0, 10, 0, 10),
+                100,
+                3,
+                50,
+                [50, 3, 0, 0, 0, 0, 0, 0, 47],
+            ),
+            // add to a long
+            (
+                pos(10, 1_000, 100),
+                eff(0, 5, 0, 15),
+                50,
+                2,
+                52,
+                [52, 2, 0, 0, 0, 0, 0, 0, 150],
+            ),
+            // partial close with a profit: ⌊100 × 4 / 10⌋ released, profit from pnl
+            (
+                pos(10, 1_000, 100),
+                eff(4, 0, 20, 6),
+                0,
+                2,
+                2,
+                [2, 2, 0, 40, 20, 0, 0, 0, 60],
+            ),
+            // partial close, loss above the release: the rest from the margin that stays
+            (
+                pos(10, 1_000, 100),
+                eff(3, 0, -50, 7),
+                0,
+                1,
+                1,
+                [1, 1, 0, 30, 0, 30, 20, 0, 50],
+            ),
+            // the release rounds down (EXC-11)
+            (
+                pos(3, 300, 101),
+                eff(1, 0, 0, 2),
+                0,
+                0,
+                0,
+                [0, 0, 0, 33, 0, 0, 0, 0, 68],
+            ),
+            // full close, loss beyond the margin: the fund covers it, the hold pays the fee
+            (
+                pos(10, 1_000, 100),
+                eff(10, 0, -130, 0),
+                0,
+                5,
+                5,
+                [5, 5, 0, 100, 0, 100, 0, 30, 0],
+            ),
+            // … and with nothing held for the fee, the fund pays it too
+            (
+                pos(10, 1_000, 100),
+                eff(10, 0, -130, 0),
+                0,
+                5,
+                0,
+                [0, 0, 5, 100, 0, 100, 0, 30, 0],
+            ),
+            // full close with a profit: all margin released; the fee taken from the hold first
+            (
+                pos(-10, 1_000, 100),
+                eff(10, 0, 10, 0),
+                0,
+                2,
+                10,
+                [2, 2, 0, 100, 10, 0, 0, 0, 0],
+            ),
+            // a flip: all of the old margin released, the opening lots take their own
+            (
+                pos(10, 1_000, 100),
+                eff(10, 5, -10, -5),
+                50,
+                4,
+                60,
+                [54, 4, 0, 100, 0, 10, 0, 0, 50],
+            ),
+        ];
+        for (before, e, im_open, fee, hold_left, want) in cases {
+            let s = settle_fill(&before, &e, im_open, fee, hold_left);
+            let got = [
+                s.take,
+                s.fee_paid,
+                s.fee_cover,
+                s.release,
+                s.profit,
+                s.loss_from_release,
+                s.loss_from_margin,
+                s.loss_cover,
+                s.margin_after,
+            ];
+            assert_eq!(got, want, "{before:?} {e:?}");
+            check(&before, &e, fee, &s);
+        }
+    }
+
+    #[test]
+    fn settle_fill_identities_hold_on_a_grid() {
+        let mut x: u64 = 0x2545_F491_4F6C_DD1D;
+        let mut rnd = |n: u64| {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            i128::from(x % n)
+        };
+        for _ in 0..20_000 {
+            let lots = i64::try_from(rnd(50)).unwrap() + 1;
+            let size = if rnd(2) == 0 { lots } else { -lots };
+            let before = pos(size, 1_000, rnd(500));
+            let fill = u64::try_from(rnd(120)).unwrap() + 1;
+            let held = before.lots();
+            let closed = fill.min(held);
+            let opened = fill - closed;
+            let left = i64::try_from(held - closed).unwrap();
+            let after = if opened > 0 {
+                -size.signum() * i64::try_from(opened).unwrap()
+            } else {
+                size.signum() * left
+            };
+            let e = eff(closed, opened, rnd(2_001) - 1_000, after);
+            let fee = rnd(30);
+            let s = settle_fill(&before, &e, rnd(400), fee, rnd(500));
+            check(&before, &e, fee, &s);
+        }
+    }
+
+    #[test]
+    fn initial_margin_and_fee_round_up() {
+        // 1 BTC at 50 000 (100 minor per tick-lot): 5 000 at 10×, 25 fee at 5 bps
+        assert_eq!(initial_margin(100, 500_000, 1_000, 10), Some(5_000_000_000));
+        assert_eq!(initial_margin(1, 10, 1, 3), Some(4));
+        assert_eq!(fee_on(10_001, 5), Some(6));
+        assert_eq!(fee_on(50_000_000_000, 5), Some(25_000_000));
+    }
+
+    #[test]
+    fn entry_price_in_ticks_of_the_market() {
+        let p = pos(1_000, 50_000_000_000, 0);
+        assert_eq!(
+            entry_price(&p, 100, Decimal::new(1, 1)),
+            Some(Decimal::from(50_000))
+        );
+        assert_eq!(entry_price(&pos(0, 0, 0), 100, Decimal::ONE), None);
+    }
 }
