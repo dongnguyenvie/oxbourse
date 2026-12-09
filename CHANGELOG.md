@@ -11,7 +11,7 @@ version and is tagged `vX.Y.Z`.
 
 ### Added
 
-- Apache-2.0 licence (`LICENSE`) and attribution notice (`NOTICE`).
+- MIT licence (`LICENSE`) and attribution notice (`NOTICE`).
 - Community and policy files: `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1)
   and `SECURITY.md`.
 - Third-party attribution file `THIRD_PARTY.md`, with the go-public checklist in `docs/go-public.md`.

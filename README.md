@@ -8,10 +8,10 @@ and withdrawals run on the **EVM Sepolia testnet** only.
 > **Disclaimer.** Oxbourse is for education and self-hosting. It is not a custodial service, not
 > financial advice, and ships for testnets only. Binary options are restricted or illegal in many
 > jurisdictions; whoever runs an instance is responsible for licensing and compliance where it
-> runs. The software is provided "as is", without warranty (Apache-2.0, sections 7 and 8).
+> runs. The software is provided "as is", without warranty (see the MIT licence).
 
 Status: specification and plans; the repo is being stripped from its foundation boilerplate
-(plan OXB-1). Licence: [Apache-2.0](LICENSE). Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).
+(plan OXB-1). Licence: [MIT](LICENSE). Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).
 Security reports: [SECURITY.md](SECURITY.md).
 
 - Product scope and releases: [`SUMMARY.md`](SUMMARY.md)
