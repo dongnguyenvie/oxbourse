@@ -2,16 +2,18 @@ import { ref } from 'vue';
 import { placeFuturesOrder, setFuturesLeverage } from '~/core/api/__generated__/member/futures/futures';
 import type {
   FuturesOrder,
+  PlaceFuturesOrderRequestPositionSide,
   PlaceFuturesOrderRequestTimeInForce,
   PlaceFuturesOrderRequestWorkingType,
 } from '~/core/api/__generated__/member/models';
 import { errorFailure, type ApiFailure } from '~/core/api/api-errors';
-import { draftIssue, hasLimitPrice, isStop } from '../order-validation';
+import { draftIssue, hasLimitPrice, isStop, positionSideOf } from '../order-validation';
 import type { PerpDraft, PerpIssue, PerpMarket, SettleFunds } from '../futures-trade-types';
 
 /**
- * XUI-5 / XUI-16: places a perp order (FUT-3, FUT-4, FUT-18): limit, market, stop-market or
- * stop-limit, with an optional attached take-profit and stop-loss. The form's checks run first (`draftIssue`); a refused
+ * XUI-5 / XUI-16 / XUI-22: places a perp order (FUT-3, FUT-4, FUT-18): limit, market, stop-market or
+ * stop-limit, with an optional attached take-profit and stop-loss; in hedge mode with the
+ * `positionSide` it opens or closes and no `reduceOnly` (RSK-53). The form's checks run first (`draftIssue`); a refused
  * draft never reaches the API. When the typed leverage differs from the member's current one on the
  * symbol it is set first (`setFuturesLeverage`, RSK-10). One `Idempotency-Key` per attempt, kept
  * across retries so a repeat returns the first result (XAP-2); `reset()` makes a new one.
@@ -30,16 +32,20 @@ export function usePlacePerpOrder() {
     issue.value = null;
   }
 
-  /** `currentLeverage` is the open position's leverage, `null` when there is none. */
+  /**
+   * `currentLeverage` is the open position's leverage, `null` when there is none; `hedge` is the
+   * member's position mode (RSK-53).
+   */
   async function submit(
     symbol: string,
     draft: PerpDraft,
     market: PerpMarket,
     funds: SettleFunds | null,
     currentLeverage: number | null,
+    hedge = false,
   ): Promise<FuturesOrder | null> {
     failure.value = null;
-    issue.value = draftIssue(draft, market, funds);
+    issue.value = draftIssue(draft, market, funds, hedge);
     if (issue.value) return null;
     const limit = hasLimitPrice(draft);
     const stop = isStop(draft);
@@ -60,7 +66,9 @@ export function usePlacePerpOrder() {
           side: draft.side,
           type: draft.kind,
           quantity: draft.quantity.trim(),
-          reduceOnly: draft.reduceOnly,
+          ...(hedge
+            ? { positionSide: positionSideOf(draft, true) as PlaceFuturesOrderRequestPositionSide }
+            : { reduceOnly: draft.reduceOnly }),
           ...(limit
             ? {
                 timeInForce: draft.tif as PlaceFuturesOrderRequestTimeInForce,

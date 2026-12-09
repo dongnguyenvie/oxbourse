@@ -239,7 +239,7 @@ pub const ENGINE_BUSY: &str = "ENGINE_BUSY";
 /// `ENGINE_UNAVAILABLE`: the event log refused the command.
 pub const ENGINE_UNAVAILABLE: &str = "ENGINE_UNAVAILABLE";
 
-// ---- Futures (FUT-5, FUT-9, RSK-10, RSK-11, RSK-22).
+// ---- Futures (FUT-5, FUT-9, RSK-10, RSK-11, RSK-22, RSK-51).
 /// `INSUFFICIENT_MARGIN`: free collateral or removable margin does not cover the request.
 pub const INSUFFICIENT_MARGIN: &str = "INSUFFICIENT_MARGIN";
 /// `LEVERAGE_TOO_HIGH`: above the max leverage of the notional's bracket.
@@ -254,6 +254,11 @@ pub const MARKET_REDUCE_ONLY: &str = "MARKET_REDUCE_ONLY";
 pub const NO_MARK_PRICE: &str = "NO_MARK_PRICE";
 /// `WOULD_IMMEDIATELY_TRIGGER`: a conditional order whose condition already holds (FUT-9).
 pub const WOULD_IMMEDIATELY_TRIGGER: &str = "WOULD_IMMEDIATELY_TRIGGER";
+/// `MARGIN_TYPE_LOCKED`: a margin type change with an open position or open order on the symbol
+/// (RSK-51).
+pub const MARGIN_TYPE_LOCKED: &str = "MARGIN_TYPE_LOCKED";
+/// `MARGIN_TYPE_CROSS`: an isolated-only margin change on a cross position (RSK-10, RSK-51).
+pub const MARGIN_TYPE_CROSS: &str = "MARGIN_TYPE_CROSS";
 
 // ---- API keys and signed requests (XAP-6, XAP-7).
 /// `API_KEY_LIMIT`: the member already has the most live keys.
@@ -270,3 +275,38 @@ pub const SIGNATURE_INVALID: &str = "SIGNATURE_INVALID";
 pub const SIGNATURE_REPLAY: &str = "SIGNATURE_REPLAY";
 /// `SCOPE_REQUIRED`: the key lacks the scope of the operation.
 pub const SCOPE_REQUIRED: &str = "SCOPE_REQUIRED";
+
+// ---- Copy trading (CPY-1, CPY-3).
+/// `LEAD_NOT_ELIGIBLE`: the member does not meet the lead trader requirements (CPY-1).
+pub const LEAD_NOT_ELIGIBLE: &str = "LEAD_NOT_ELIGIBLE";
+/// `LEAD_APPLICATION_PENDING`: the member already has an application waiting for staff.
+pub const LEAD_APPLICATION_PENDING: &str = "LEAD_APPLICATION_PENDING";
+/// `LEAD_ALREADY`: the member already is a lead trader.
+pub const LEAD_ALREADY: &str = "LEAD_ALREADY";
+/// `LEAD_NICKNAME_TAKEN`: another lead trader or applicant uses this nickname.
+pub const LEAD_NICKNAME_TAKEN: &str = "LEAD_NICKNAME_TAKEN";
+
+// ---- Copy wallets (CPY-10..CPY-14).
+/// `COPY_OWN_PORTFOLIO`: a lead trader cannot copy their own portfolio.
+pub const COPY_OWN_PORTFOLIO: &str = "COPY_OWN_PORTFOLIO";
+/// `COPY_PORTFOLIO_SUSPENDED`: the lead trader is suspended, nobody can follow.
+pub const COPY_PORTFOLIO_SUSPENDED: &str = "COPY_PORTFOLIO_SUSPENDED";
+/// `COPY_INVITE_REQUIRED`: the portfolio is private and the invite code is missing or wrong.
+pub const COPY_INVITE_REQUIRED: &str = "COPY_INVITE_REQUIRED";
+/// `COPY_ALREADY_FOLLOWING`: the member already has a copy wallet on the portfolio.
+pub const COPY_ALREADY_FOLLOWING: &str = "COPY_ALREADY_FOLLOWING";
+/// `COPY_FOLLOW_LIMIT`: the member already follows the most portfolios.
+pub const COPY_FOLLOW_LIMIT: &str = "COPY_FOLLOW_LIMIT";
+/// `COPY_PORTFOLIO_FULL`: the portfolio has all the copiers its `maxCopiers` allows.
+pub const COPY_PORTFOLIO_FULL: &str = "COPY_PORTFOLIO_FULL";
+/// `COPY_AMOUNT_TOO_LOW`: the amount is below the portfolio's minimum copy amount.
+pub const COPY_AMOUNT_TOO_LOW: &str = "COPY_AMOUNT_TOO_LOW";
+/// `COPY_NOT_ACTIVE`: the copy wallet no longer copies, so its controls do not change.
+pub const COPY_NOT_ACTIVE: &str = "COPY_NOT_ACTIVE";
+
+// ---- Lead portfolio desk (CPY-70..CPY-75).
+/// `COPY_WITHDRAW_LIMIT`: the transfer out of a lead portfolio takes more than its free collateral
+/// less unrealized losses, or leaves less than the copiers' floor (CPY-71).
+pub const COPY_WITHDRAW_LIMIT: &str = "COPY_WITHDRAW_LIMIT";
+/// `LEAD_APPLICATION_DECIDED`: staff already approved or rejected the application (CPY-50).
+pub const LEAD_APPLICATION_DECIDED: &str = "LEAD_APPLICATION_DECIDED";

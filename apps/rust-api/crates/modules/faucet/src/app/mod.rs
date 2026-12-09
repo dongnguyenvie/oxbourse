@@ -23,13 +23,15 @@ use chrono::{DateTime, Utc};
 use oxb_infra_audit::AuditWriter;
 use oxb_infra_ratelimit::Limiter;
 use oxb_kernel_core::enums::{FaucetGrantSource, PermissionKey};
-use oxb_kernel_core::{AppError, Clock, codes};
+use oxb_kernel_core::{AppError, Clock};
 use oxb_kernel_db::{Conn, Db, DbError, Tx};
 use oxb_kernel_http::{AdminPrincipal, GuardState, Guards};
 use oxb_kernel_money::Amount;
 use uuid::Uuid;
 
-use crate::domain::{Asset, AssetStats, Caps, Grant, Settings};
+use crate::domain::{
+    Asset, AssetStats, Caps, Grant, Settings, invalid_principal_id, permission_required,
+};
 
 /// The tables of the module (`faucet_*`) and the asset registry it reads (WAL-2). `conn` is the
 /// pool or the open transaction.
@@ -182,7 +184,7 @@ impl UseCases {
         if self.staff.grants(&admin.role, permission) {
             Ok(())
         } else {
-            Err(AppError::forbidden(codes::PERMISSION_REQUIRED, ""))
+            Err(permission_required())
         }
     }
 
@@ -206,7 +208,7 @@ impl UseCases {
 
 /// A principal id as a uuid; one that does not parse is not authenticated.
 pub(crate) fn principal_uuid(id: &str) -> Result<Uuid, AppError> {
-    Uuid::parse_str(id).map_err(|_| AppError::unauthenticated("invalid principal id"))
+    Uuid::parse_str(id).map_err(|_| invalid_principal_id())
 }
 
 /// Gives the `AdminAuth` and `MemberAuth` extractors the guards of `Deps`.

@@ -37,7 +37,7 @@ pub struct Invitation {
     post,
     path = "/admin/accounts",
     operation_id = "adminCreateAccount",
-    tag = "admin-accounts",
+    tag = "admin",
     summary = "Invite a staff member with a temporary password",
     security(("adminBearer" = [])),
     request_body = AdminCreateAccountRequest,

@@ -21,7 +21,7 @@ pub struct AdminMeResponse {
     get,
     path = "/admin/me",
     operation_id = "adminMe",
-    tag = "admin-auth",
+    tag = "admin",
     summary = "Role and permissions for the UI; the server checks every call regardless",
     security(("adminBearer" = [])),
     responses((status = 200, description = "OK", body = AdminMeResponse))

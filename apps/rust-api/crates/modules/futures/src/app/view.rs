@@ -6,7 +6,10 @@ use rust_decimal::Decimal;
 use uuid::Uuid;
 
 use crate::domain::position::entry_price;
-use crate::domain::{Figures, Market, MarketStatus, OrderStatus, PlaceResult, PositionState};
+use crate::domain::{
+    Figures, MarginType, Market, MarketStatus, OrderStatus, PlaceResult, PositionSide,
+    PositionState,
+};
 use crate::infra::{OrderRow, TradeRow};
 
 /// Trims the trailing zeros of a stored decimal (`1.500000000000000000` → `1.5`).
@@ -31,9 +34,26 @@ pub struct FuturesMarket {
     pub taker_fee_bps: u32,
     pub max_leverage: u32,
     pub mmr_bps: u32,
+    /// The risk-limit tiers, ascending (RSK-50).
+    pub brackets: Vec<FuturesBracket>,
     pub status: MarketStatus,
     pub last_price: Option<String>,
     pub mark_price: Option<String>,
+}
+
+/// One risk-limit tier of a perp market (RSK-6, RSK-50). Amounts are settle-asset decimals.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FuturesBracket {
+    /// 1 for the lowest notional.
+    pub bracket: u32,
+    /// The cap of the bracket below (exclusive); 0 for the first.
+    pub notional_floor: String,
+    /// Highest notional of the bracket (inclusive); `None` for the last.
+    pub notional_cap: Option<String>,
+    pub max_leverage: u32,
+    pub mmr_bps: u32,
+    /// The deduction that keeps the maintenance margin continuous at the floor (RSK-6).
+    pub maintenance_amount: String,
 }
 
 impl FuturesMarket {
@@ -47,8 +67,20 @@ impl FuturesMarket {
             min_notional: m.min_notional.normalize().to_string(),
             maker_fee_bps: m.maker_fee_bps,
             taker_fee_bps: m.taker_fee_bps,
-            max_leverage: m.max_leverage,
-            mmr_bps: m.mmr_bps,
+            max_leverage: m.max_leverage(),
+            mmr_bps: m.mmr_bps(),
+            brackets: m
+                .tiers()
+                .iter()
+                .map(|t| FuturesBracket {
+                    bracket: t.number,
+                    notional_floor: m.amount(t.notional_floor).to_string(),
+                    notional_cap: t.bracket.notional_cap.map(|c| m.amount(c).to_string()),
+                    max_leverage: t.bracket.max_leverage,
+                    mmr_bps: t.bracket.mmr_bps,
+                    maintenance_amount: m.maintenance_amount(t.maintenance_amount_bps).to_string(),
+                })
+                .collect(),
             status: m.status,
             last_price: m.last_price.map(|p| p.normalize().to_string()),
             mark_price: mark.map(|t| m.price(t).to_string()),
@@ -83,6 +115,8 @@ pub struct FuturesOrder {
     pub parent_order_id: Option<i64>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    /// The position the order trades: `both` (one-way), `long` or `short` (RSK-53).
+    pub position_side: PositionSide,
 }
 
 impl From<OrderRow> for FuturesOrder {
@@ -109,6 +143,7 @@ impl From<OrderRow> for FuturesOrder {
             parent_order_id: r.parent_order_id,
             created_at: r.created_at,
             updated_at: r.updated_at,
+            position_side: PositionSide::parse(&r.position_side).unwrap_or(PositionSide::Both),
         }
     }
 }
@@ -143,6 +178,8 @@ pub struct FuturesTrade {
     pub fee: String,
     pub realized_pnl: String,
     pub created_at: DateTime<Utc>,
+    /// The position side the fill settled on (RSK-53).
+    pub position_side: PositionSide,
 }
 
 impl FuturesTrade {
@@ -164,6 +201,7 @@ impl FuturesTrade {
             fee: units(r.fee),
             realized_pnl: units(r.realized_pnl),
             created_at: r.created_at,
+            position_side: PositionSide::parse(&r.position_side).unwrap_or(PositionSide::Both),
         }
     }
 }
@@ -187,9 +225,22 @@ pub struct FuturesPosition {
     pub liquidation_price: Option<String>,
     pub realized_pnl: String,
     pub updated_at: DateTime<Utc>,
+    /// `ISOLATED` or `CROSS` (RSK-51).
+    pub margin_type: &'static str,
+    /// The position side: `both` (one-way), `long` or `short` (hedge mode, RSK-53).
+    pub position_side: PositionSide,
+    /// The ADL queue quintile (RSK-52): 5 first in line .. 1 last, 0 outside the queue.
+    pub adl_quintile: u8,
 }
 
 impl FuturesPosition {
+    /// The view of a hedge position (RSK-53); [`FuturesPosition::of`] is the one-way `both`.
+    #[must_use]
+    pub(crate) fn on_side(mut self, side: PositionSide) -> Self {
+        self.position_side = side;
+        self
+    }
+
     pub(crate) fn of(
         market: &Market,
         p: &PositionState,
@@ -224,6 +275,28 @@ impl FuturesPosition {
                 .map(|t| market.price(t).to_string()),
             realized_pnl: amount(p.realized_pnl),
             updated_at,
+            margin_type: MarginType::Isolated.as_api(),
+            position_side: PositionSide::Both,
+            adl_quintile: 0,
         }
+    }
+
+    /// The position at its ADL queue quintile (RSK-52).
+    #[must_use]
+    pub(crate) fn with_adl_quintile(mut self, quintile: u8) -> Self {
+        self.adl_quintile = quintile;
+        self
+    }
+
+    /// The position under `margin_type` (RSK-51): a cross position has no liquidation price of
+    /// its own, the account's ratio decides (its margin ratio stays the position's own, the order
+    /// in which the account's positions are liquidated).
+    #[must_use]
+    pub(crate) fn with_margin_type(mut self, margin_type: MarginType) -> Self {
+        self.margin_type = margin_type.as_api();
+        if margin_type == MarginType::Cross {
+            self.liquidation_price = None;
+        }
+        self
     }
 }

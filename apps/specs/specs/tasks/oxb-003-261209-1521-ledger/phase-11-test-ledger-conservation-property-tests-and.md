@@ -10,15 +10,15 @@ brainstorm: no
 priority: P0
 owner: Dong Nguyen
 branch: task/oxb-3-11
-blocked_by: [OXB-3.1, OXB-3.2, OXB-3.3, OXB-3.4, OXB-3.5, OXB-3.6, OXB-3.7, OXB-3.8, OXB-3.9, OXB-3.10, OXB-3.12]
+blocked_by: [OXB-3.1, OXB-3.2, OXB-3.3, OXB-3.4, OXB-3.5, OXB-3.6, OXB-3.7, OXB-3.8, OXB-3.9, OXB-3.10, OXB-3.12, OXB-3.13]
 specs: [LED-51, LED-20]
 created: 2026-12-09
-updated: "2026-12-09"
+updated: "2026-12-10"
 order: 11
 started: "2026-12-09"
 rerun: yes
 minutes: 40
-finished: "2026-12-09"
+finished: "2026-12-10"
 ---
 
 # OXB-3.11 Test: ledger conservation property tests and idempotency replay
@@ -98,3 +98,5 @@ LED-51, LED-20; rules not yet specified are written into the spec in the same co
 - 2026-12-09 todo → in-progress (Dong Nguyen)
 - 2026-12-09 in-progress → blocked (Dong Nguyen): waiting for OXB-3.12
 - 2026-12-09 blocked → done (Dong Nguyen): suites pass after OXB-3.12
+- 2026-12-10 done → blocked (Dong Nguyen): waiting for OXB-3.13
+- 2026-12-10 blocked → done (Dong Nguyen): ledger_reconcile isolated by OXB-3.13
