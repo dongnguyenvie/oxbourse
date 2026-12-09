@@ -55,7 +55,7 @@ mod tests {
             assert_eq!(jobs.len(), 1);
             assert_eq!(jobs[0].name, "users.build-data-export");
             assert_eq!(
-                jobs[0].dedupe_id.as_deref(),
+                jobs[0].opts.dedupe_id.as_deref(),
                 Some(format!("users.build-data-export:{}", first.id).as_str())
             );
             assert_eq!(jobs[0].payload, serde_json::json!({"exportId": first.id}));

@@ -105,7 +105,7 @@ mod tests {
     use super::*;
     use crate::app::testing::Harness;
     use oxb_kernel_core::{codes, ids};
-    use std::sync::atomic::Ordering;
+    use oxb_kernel_testkit::QueueFail;
 
     #[tokio::test]
     async fn schedule_campaign_rules() {
@@ -179,7 +179,7 @@ mod tests {
 
         // a queue that is down puts the draft back, so the admin can retry
         let c = h.campaign(CampaignStatus::Draft).await;
-        h.queue.fail.store(true, Ordering::SeqCst);
+        h.queue.set_fail(QueueFail::Always);
         let e = sched(c.id.clone(), at).await.unwrap_err();
         assert_eq!(e.status(), 500);
         let back = h.cases.find_campaign(&c.id).await.unwrap();

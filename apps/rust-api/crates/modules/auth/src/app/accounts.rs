@@ -24,7 +24,7 @@ pub struct AccountsProvider {
 }
 
 impl AccountsProvider {
-    pub(crate) fn new(cases: Arc<UseCases>) -> Self {
+    pub fn new(cases: Arc<UseCases>) -> Self {
         Self { cases }
     }
 
@@ -296,9 +296,7 @@ impl AccountsProvider {
 
 #[cfg(test)]
 mod tests {
-    use crate::app::testing::{Harness, member, sign_in_ctx};
-    use crate::domain::consent_cache_key;
-    use chrono::Utc;
+    use crate::app::testing::Harness;
 
     #[tokio::test]
     async fn restore_token_once() {
@@ -311,48 +309,5 @@ mod tests {
         );
         assert_eq!(a.redeem_restore_token(&t).await.unwrap(), None);
         assert_eq!(a.redeem_restore_token("unknown").await.unwrap(), None);
-    }
-
-    #[tokio::test]
-    async fn start_session_rules() {
-        let Some(h) = Harness::with_db() else {
-            return;
-        };
-        let a = h.accounts();
-        let ctx = sign_in_ctx("d1");
-        let e = a
-            .start_session("u1", &ctx.device, &ctx.meta)
-            .await
-            .unwrap_err();
-        assert_eq!((e.status(), e.code()), (401, "SESSION_REVOKED"));
-        h.members.put(member("u1", "a@x.io", "ACTIVE"));
-        let p = a.start_session("u1", &ctx.device, &ctx.meta).await.unwrap();
-        assert!(p.needs_consent);
-        assert!(!p.is_new_user);
-        assert_eq!(p.user.id, "u1");
-        assert_eq!(h.repo.sessions.lock().unwrap().len(), 1);
-        // with the current pair on record the member needs no consent
-        for doc in ["TERMS", "PRIVACY"] {
-            let v = if doc == "TERMS" { "t1" } else { "p1" };
-            h.repo
-                .consents
-                .lock()
-                .unwrap()
-                .push(crate::domain::Consent {
-                    id: doc.into(),
-                    user_id: "u1".into(),
-                    document: doc.into(),
-                    version: v.into(),
-                    accepted_at: Utc::now(),
-                    ip: None,
-                    user_agent: None,
-                    platform: None,
-                    app_version: None,
-                    created_at: Utc::now(),
-                });
-        }
-        let _ = consent_cache_key("u1", "t1", "p1");
-        let p = a.start_session("u1", &ctx.device, &ctx.meta).await.unwrap();
-        assert!(!p.needs_consent);
     }
 }

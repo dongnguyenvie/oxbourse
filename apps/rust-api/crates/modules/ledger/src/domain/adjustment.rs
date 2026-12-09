@@ -93,7 +93,6 @@ pub fn reason(text: &str) -> Option<String> {
 }
 
 #[cfg(test)]
-#[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
     use oxb_kernel_core::codes;

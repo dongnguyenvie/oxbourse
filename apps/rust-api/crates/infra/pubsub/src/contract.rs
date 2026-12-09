@@ -172,7 +172,6 @@ pub async fn dropped_subscriptions_release_everything(make: Make<'_>) {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used, clippy::expect_used)]
     use super::*;
 
     fn memory(buffer: usize) -> Pin<Box<dyn Future<Output = Box<dyn PubSub>> + Send>> {

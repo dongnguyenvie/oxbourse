@@ -144,7 +144,6 @@ impl AuditWriter for MemoryAuditWriter {
 }
 
 #[cfg(test)]
-#[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     use oxb_kernel_db::{Db, DbOptions};
     use sqlx::Row as _;

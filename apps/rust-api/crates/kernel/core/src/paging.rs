@@ -120,7 +120,6 @@ pub fn build<T, C: Serialize>(
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used, clippy::expect_used)]
     use super::*;
 
     fn input(first: i64, after: Option<&str>) -> PageInput {

@@ -2,34 +2,18 @@
 //! (the use cases run on the pool), the in-memory object store and a clock the test moves. Every
 //! test returns when the variable is unset. The clock starts in 2020 so a cleanup run in a test
 //! only ever sees the rows that test made (other suites share the database).
-#![allow(dead_code, clippy::unwrap_used, clippy::expect_used)]
+#![allow(dead_code)]
 
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
 
-use chrono::{DateTime, TimeZone, Utc};
-use oxb_kernel_core::Clock;
+use chrono::{TimeZone, Utc};
 use oxb_kernel_db::Db;
 use oxb_kernel_http::Guards;
-use oxb_kernel_testkit::{MemoryStore, db};
+use oxb_kernel_testkit::{FixedClock, MemoryStore, db};
 
 use super::*;
 use crate::infra::PgFiles;
-
-/// A clock that only moves when the test says so.
-pub struct FixedClock(pub Mutex<DateTime<Utc>>);
-
-impl FixedClock {
-    pub fn advance(&self, by: chrono::Duration) {
-        *self.0.lock().unwrap() += by;
-    }
-}
-
-impl Clock for FixedClock {
-    fn now(&self) -> DateTime<Utc> {
-        *self.0.lock().unwrap()
-    }
-}
 
 /// The use cases and the fakes a test reads back.
 pub struct Harness {
@@ -54,9 +38,9 @@ impl Harness {
     }
 
     fn build(db: Db) -> Self {
-        let clock = Arc::new(FixedClock(Mutex::new(
+        let clock = Arc::new(FixedClock::new(
             Utc.with_ymd_and_hms(2020, 1, 1, 12, 0, 0).unwrap(),
-        )));
+        ));
         let storage = Arc::new(MemoryStore::new());
         let repo = Arc::new(PgFiles);
         let cases = Arc::new(UseCases::new(Components {

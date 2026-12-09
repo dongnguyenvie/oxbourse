@@ -1,6 +1,7 @@
 //! Tests of the metrics jobs and the shared day step (RB-4.6): the rows go through the real
-//! `daily_metrics` repository on `TEST_DATABASE_URL`, the sources, the clock and the queue are
-//! fakes. Every test owns a business day far in the past, so runs never collide.
+//! `daily_metrics` repository on `TEST_DATABASE_URL` (skipped when it is not set), the sources, the
+//! clock and the queue are fakes. Every test owns a business day far in the past, so runs never
+//! collide.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::collections::BTreeMap;
@@ -8,20 +9,19 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use chrono::{TimeZone, Utc};
-use oxb_infra_queue::{EnqueueOptions, Queue, QueueError};
+use oxb_infra_queue::Queue;
 use oxb_kernel_core::enums::AdminMetric;
 use oxb_kernel_core::{AppError, FixedClock};
 use oxb_kernel_db::{Conn, Db, DbError, Tx};
 use oxb_kernel_http::Guards;
 
-use super::{
+use oxb_kernel_testkit::{QueueFail, RecordingQueue};
+use oxb_mod_admin::app::{
     MetricDay, MetricSource, MetricValue, Metrics, MetricsComponents, MetricsRepository,
     StoredMetric,
 };
-use crate::domain::jobs::MetricsBackfillPayload;
-use crate::infra::PgDailyMetrics;
-
-type BoxFuture<'a, T> = std::pin::Pin<Box<dyn std::future::Future<Output = T> + Send + 'a>>;
+use oxb_mod_admin::domain::jobs::MetricsBackfillPayload;
+use oxb_mod_admin::infra::PgDailyMetrics;
 
 /// A source answering a fixed value per metric and recording `(date, snapshots)` of each call.
 struct FakeSource {
@@ -69,35 +69,6 @@ impl MetricSource for FakeSource {
     }
 }
 
-#[derive(Default)]
-struct FakeQueue {
-    jobs: Mutex<Vec<(String, serde_json::Value, Option<String>)>>,
-    fail: bool,
-}
-
-impl Queue for FakeQueue {
-    fn enqueue<'a>(
-        &'a self,
-        name: &'a str,
-        payload: serde_json::Value,
-        opts: EnqueueOptions,
-    ) -> BoxFuture<'a, Result<String, QueueError>> {
-        Box::pin(async move {
-            if self.fail {
-                return Err(QueueError::Payload("down".into()));
-            }
-            self.jobs
-                .lock()
-                .unwrap()
-                .push((name.to_owned(), payload, opts.dedupe_id.clone()));
-            Ok(opts.dedupe_id.unwrap_or_default())
-        })
-    }
-    fn cancel<'a>(&'a self, _id: &'a str) -> BoxFuture<'a, Result<(), QueueError>> {
-        Box::pin(async { Ok(()) })
-    }
-}
-
 /// A repository whose emptiness is fixed, for `initial_backfill`.
 struct EmptyRepo(Result<bool, ()>);
 
@@ -123,7 +94,7 @@ impl MetricsRepository for EmptyRepo {
         Ok(())
     }
     async fn metrics_empty(&self, _: Conn<'_>) -> Result<bool, DbError> {
-        self.0.map_err(|()| crate::infra::db_failure())
+        self.0.map_err(|()| DbError::Other(sqlx::Error::PoolClosed))
     }
 }
 
@@ -148,8 +119,14 @@ fn metrics(
     })
 }
 
+/// Empties the rows of one calendar year so a rerun starts from nothing.
 async fn clean(db: &Db, year: i32) {
-    crate::infra::clean_year(db, year).await;
+    sqlx::query("DELETE FROM daily_metrics WHERE date >= $1 AND date < $2")
+        .bind(chrono::NaiveDate::from_ymd_opt(year, 1, 1).unwrap())
+        .bind(chrono::NaiveDate::from_ymd_opt(year + 1, 1, 1).unwrap())
+        .execute(db.pool())
+        .await
+        .unwrap();
 }
 
 async fn stored(db: &Db, names: &[&str], from: &str, to: &str) -> Vec<StoredMetric> {
@@ -172,7 +149,7 @@ async fn compute_day_rules() {
         db.clone(),
         Arc::new(PgDailyMetrics),
         vec![bad.clone(), ok.clone()],
-        Arc::new(FakeQueue::default()),
+        Arc::new(RecordingQueue::default()),
         1931,
     );
     // Without snapshots: the snapshot metric is skipped; the failing source does not stop the
@@ -211,7 +188,7 @@ async fn metrics_daily_job() {
         db.clone(),
         Arc::new(PgDailyMetrics),
         vec![src.clone()],
-        Arc::new(FakeQueue::default()),
+        Arc::new(RecordingQueue::default()),
         1932,
     );
     m.run_metrics_daily().await.unwrap();
@@ -245,7 +222,7 @@ async fn metrics_backfill_job() {
         db.clone(),
         Arc::new(PgDailyMetrics),
         vec![src.clone()],
-        Arc::new(FakeQueue::default()),
+        Arc::new(RecordingQueue::default()),
         1933,
     );
     m.run_metrics_backfill(MetricsBackfillPayload { days: 3 })
@@ -279,11 +256,8 @@ async fn initial_backfill_rules() {
     let Some(db) = oxb_kernel_testkit::db() else {
         return;
     };
-    let run = |repo: EmptyRepo, fail: bool| {
-        let queue = Arc::new(FakeQueue {
-            fail,
-            ..Default::default()
-        });
+    let run = |repo: EmptyRepo, fail: QueueFail| {
+        let queue = Arc::new(RecordingQueue::failing(fail));
         let m = metrics(db.clone(), Arc::new(repo), Vec::new(), queue.clone(), 1934);
         async move {
             m.initial_backfill().await;
@@ -291,16 +265,16 @@ async fn initial_backfill_rules() {
         }
     };
     // Empty table: one 90-day backfill with the dedupe id.
-    let jobs = run(EmptyRepo(Ok(true)), false).await;
+    let jobs = run(EmptyRepo(Ok(true)), QueueFail::Never).await;
     assert_eq!(jobs.len(), 1);
-    assert_eq!(jobs[0].0, crate::domain::jobs::METRICS_BACKFILL);
-    assert_eq!(jobs[0].1, serde_json::json!({ "days": 90 }));
+    assert_eq!(jobs[0].name, oxb_mod_admin::domain::jobs::METRICS_BACKFILL);
+    assert_eq!(jobs[0].payload, serde_json::json!({ "days": 90 }));
     assert_eq!(
-        jobs[0].2.as_deref(),
-        Some(crate::domain::jobs::INITIAL_BACKFILL_ID)
+        jobs[0].opts.dedupe_id.as_deref(),
+        Some(oxb_mod_admin::domain::jobs::INITIAL_BACKFILL_ID)
     );
     // Rows exist: nothing queued. A failing check or enqueue is logged, never fatal.
-    assert!(run(EmptyRepo(Ok(false)), false).await.is_empty());
-    assert!(run(EmptyRepo(Err(())), false).await.is_empty());
-    assert!(run(EmptyRepo(Ok(true)), true).await.is_empty());
+    assert!(run(EmptyRepo(Ok(false)), QueueFail::Never).await.is_empty());
+    assert!(run(EmptyRepo(Err(())), QueueFail::Never).await.is_empty());
+    assert!(run(EmptyRepo(Ok(true)), QueueFail::Always).await.is_empty());
 }

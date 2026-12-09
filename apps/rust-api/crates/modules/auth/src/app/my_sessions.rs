@@ -46,9 +46,10 @@ mod tests {
     use crate::app::testing::Harness;
     use crate::domain::Session;
     use chrono::Duration;
+    use oxb_kernel_core::Clock;
 
     fn session(h: &Harness, id: &str, user: &str, used_ago_min: i64) -> Session {
-        let now = h.clock.0.lock().unwrap().to_owned();
+        let now = h.clock.now();
         Session {
             id: id.into(),
             user_id: user.into(),

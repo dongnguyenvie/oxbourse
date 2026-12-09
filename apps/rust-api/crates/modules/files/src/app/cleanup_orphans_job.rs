@@ -45,7 +45,6 @@ impl UseCases {
 
 #[cfg(test)]
 mod tests {
-    use chrono::Duration;
     use oxb_kernel_core::enums::{FileFeatureType, FileStatus};
 
     use crate::app::PresignInput;
@@ -86,7 +85,7 @@ mod tests {
         assert!(h.storage.contains(&orphan.storage_key));
 
         // past the 24 h age the unattached one goes, the row and the object
-        h.clock.advance(Duration::hours(25));
+        h.clock.advance(std::time::Duration::from_secs(25 * 3600));
         assert!(
             h.repo_claim(&claimed.id, &u).await,
             "the owner claims it meanwhile"

@@ -3,18 +3,21 @@ title: "OXB-14.29 Test layout: shared fakes, DB tests in tests/, redundant lint 
 id: OXB-14.29
 kind: phase
 plan: OXB-14
-status: todo
+status: done
 area: test
 model: sonnet
 brainstorm: no
 priority: P2
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-14-29
 blocked_by: [OXB-14.25, OXB-14.26]
 specs: [ENG-440, ENG-442, ENG-443]
 created: 2026-12-09
-updated: "2026-12-09"
+updated: "2026-12-10"
 order: 29
+started: "2026-12-10"
+finished: "2026-12-10"
+minutes: 24
 ---
 
 # OXB-14.29 Test layout: shared fakes, DB tests in tests/, redundant lint allows
@@ -53,14 +56,23 @@ One fake per concept in `oxb_kernel_testkit`; DB tests moved; allows removed or 
 
 ## Acceptance
 
-- [ ] Finding 1 no longer holds (re-check its file:line).
-- [ ] Finding 2 no longer holds (re-check its file:line).
-- [ ] Finding 3 no longer holds (re-check its file:line).
+- [x] Finding 1 no longer holds (re-check its file:line).
+- [x] Finding 2 no longer holds (re-check its file:line).
+- [x] Finding 3 no longer holds (re-check its file:line).
 
 ## Gates
 
-- [ ] `pnpm gates:rust` and `pnpm gates:web`; the new tests pass
-- [ ] `pnpm format:check`
+- [x] `pnpm gates:rust`; the moved tests pass (`pnpm gates:web` not run: no web or contract change)
+- [x] `pnpm format:check`
 ## Notes
 
+- The one clock fake is `oxb_kernel_core::FixedClock` (re-exported by the testkit), the one queue fake `oxb_kernel_testkit::RecordingQueue`.
+- The auth harness is `modules/auth/tests/harness`, compiled by the unit tests too (`app::testing`); a few auth items became `pub` for `tests/use_cases.rs`.
+- clippy.toml's in-tests allowances need a plain `#[cfg(test)]`, so `cfg(all(test, ..))` was split in `infra/push` and `infra/feeds`.
+- Not in the findings, still DB tests in `src/`: the harnesses of `files`, `notifications`, `support`, `users` (and `infra/audit`).
+- Failing on the base too (d67347d1): `oxb_app` `copytrading_flows` / `copytrading_http` / `copytrading_latency` insert the dropped `futures_markets.max_leverage`; 3 upload tests of `files_support_notifications_flows` get 401.
+
 ## Log
+
+- 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 24m: one clock and queue fake in the testkit; admin, auth, appconfig DB tests in tests/; redundant allows removed

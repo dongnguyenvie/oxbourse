@@ -84,7 +84,6 @@ pub fn capture_error(err: &(dyn std::error::Error + 'static)) {
 pub use sentry_tower::{NewSentryLayer, SentryHttpLayer};
 
 #[cfg(test)]
-#[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     use super::*;
 

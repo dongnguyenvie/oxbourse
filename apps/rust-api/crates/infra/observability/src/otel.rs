@@ -107,7 +107,6 @@ pub fn set_parent_from_headers(span: &tracing::Span, headers: &HashMap<String, S
 }
 
 #[cfg(test)]
-#[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     use super::*;
 
