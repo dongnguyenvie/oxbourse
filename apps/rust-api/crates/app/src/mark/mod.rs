@@ -1,4 +1,4 @@
-//! The mark price feed of the `risk` service (RSK-1, RSK-6, MKD-23): at every 250 ms grid time it
+//! The mark price feed of the `risk` service (RSK-1, RSK-8, MKD-23): at every 250 ms grid time it
 //! reads the newest index tick (MKD-5) and the perp book (the [`MarketBoard`] ticker), steps each
 //! symbol's [`MarkPricer`], appends the [`MarkTick`] to the event log (`evt.mark_<symbol>.0`, its
 //! id the message id, EXC-26) and publishes it on the `mark.<symbol>` stream (MKD-20).
@@ -28,7 +28,7 @@ use serde_json::json;
 use crate::marketdata::{MarketBoard, Ticker};
 
 /// Default `MARK_INDEX_MAX_AGE_MS`: an index tick older than this at a grid time is not used, and
-/// that step has no mark (RSK-6).
+/// that step has no mark (RSK-8).
 pub const MARK_INDEX_MAX_AGE_MS: i64 = 1_000;
 
 /// The engine name prefix of the mark log: `evt.mark_<symbol>.0`.
@@ -254,7 +254,7 @@ impl MarkFeed {
         Ok(())
     }
 
-    /// The mark of symbol number `i` at grid time `at_ms` (RSK-1, RSK-6), or `None` when the step
+    /// The mark of symbol number `i` at grid time `at_ms` (RSK-1, RSK-8), or `None` when the step
     /// has no mark: no index tick, or the newest is older than `MARK_INDEX_MAX_AGE_MS`.
     ///
     /// # Errors

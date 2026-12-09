@@ -24,9 +24,14 @@
 //! flat, the realized `PnL` of all members sums to zero (RSK-4, RSK-40).
 //!
 //! - [`MarkPricer`]: the mark price of a symbol, index + EMA of the book basis capped to a band
-//!   around the index, one step per 250 ms grid time (RSK-1, RSK-6).
+//!   around the index, one step per 250 ms grid time (RSK-1, RSK-8).
 //!
-//! Margin, liquidation and funding build on these types in later phases (RSK-3, RSK-20, RSK-30).
+//! - Isolated margin ([`Isolated`], FUT-2): [`MarginTiers`] brackets with max leverage and MMR
+//!   (RSK-6), [`order_margin`] / [`check_order`] (FUT-5, RSK-7), [`Isolated::set_leverage`],
+//!   [`Isolated::add_margin`], [`Isolated::remove_margin`] (RSK-10, RSK-11), [`free_collateral`]
+//!   (RSK-12), the [`MarginRatio`] (RSK-3) and the liquidation and bankruptcy prices (RSK-13).
+//!
+//! Liquidation and funding build on these types in later phases (RSK-20, RSK-30).
 //! Ideas from lfest-rs (MIT/Apache, OSS-3); no code copied.
 //!
 //! [`Trade`]: oxb_engine_matching::Trade
@@ -35,6 +40,7 @@
 #![deny(missing_docs)]
 
 mod book;
+mod margin;
 mod mark;
 mod position;
 
@@ -42,6 +48,11 @@ pub use book::{PositionBook, PositionChange};
 pub use mark::{
     BasisSource, EMA_SCALE, MARK_BASIS_CAP_BPS, MARK_EMA_WINDOW_MS, MARK_TICK_MS, MarkConfig,
     MarkError, MarkInput, MarkPrice, MarkPricer,
+};
+pub use margin::{
+    Bracket, DEFAULT_MAX_LEVERAGE, DEFAULT_MMR_BPS, Isolated, Leverage, LeverageChange,
+    MarginRatio, MarginTiers, OrderMargin, OrderRequest, check_order, fee_on, free_collateral,
+    initial_margin, opening_lots, order_margin,
 };
 pub use oxb_engine_matching::{Lots, MemberId, Side, Ticks};
 pub use oxb_kernel_money::Amount;
@@ -66,4 +77,23 @@ pub enum RiskError {
     /// value, an open one with a non-positive entry value).
     #[error("position size and entry value disagree")]
     InvalidPosition,
+    /// A leverage of zero.
+    #[error("leverage must be at least 1")]
+    InvalidLeverage,
+    /// A leverage above the max of the position's notional bracket (RSK-6, RSK-10).
+    #[error("leverage above the bracket's max")]
+    LeverageTooHigh,
+    /// Free collateral or removable margin does not cover the request, or the position is
+    /// liquidatable (FUT-5, RSK-10..12).
+    #[error("insufficient margin")]
+    InsufficientMargin,
+    /// A margin change on a flat position.
+    #[error("no open position")]
+    NoPosition,
+    /// A margin amount of zero or below.
+    #[error("amount must be above zero")]
+    ZeroAmount,
+    /// A bracket table that breaks the rules of RSK-6.
+    #[error("invalid margin brackets")]
+    InvalidTiers,
 }
