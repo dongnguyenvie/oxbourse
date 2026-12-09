@@ -68,5 +68,6 @@ MKD-3, MKD-5 (unchanged with defaults).
 ## Notes
 
 - htx (OXB-12.5): `fixtures/htx_trades.jsonl` decodes to BTCUSDT 64000.10 @ 1700000000090, ETHUSDT 3200.55 @ 1700000000185, ETHUSDT 3200.60 @ 1700000000190; the ack, the `{"ping":..}` and the `rep` frame yield none. Subscribe is one `{"sub":"market.<pair>.trade.detail","id":"<pair>"}` per pair. The driver module already holds a contract test.
+- kucoin (OXB-12.3), fixture `kucoin_trades.jsonl`: expected ticks BTCUSDT 64000.1 @ 1700000000123, ETHUSDT 3200.55 @ 1700000000200, ETHUSDT 3200.60 @ 1700000000210 (ts_ms = time ns / 1 000 000); the server sends `welcome` first, then the client's subscribe is `/market/match:BTC-USDT,ETH-USDT`; the driver's own contract test is in `kucoin.rs`.
 
 ## Log
