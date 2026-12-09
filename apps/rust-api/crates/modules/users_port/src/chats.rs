@@ -6,7 +6,10 @@ use serde::{Deserialize, Serialize};
 /// the first name and locale shown in a chat.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChatMember {
+    /// Status.
     pub status: String,
+    /// First name.
     pub first_name: Option<String>,
+    /// Locale.
     pub locale: String,
 }

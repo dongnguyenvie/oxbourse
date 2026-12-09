@@ -6,14 +6,12 @@ use std::sync::{Arc, OnceLock};
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use oxb_kernel_core::AppError;
-use oxb_kernel_core::enums::{FacebookTokenKind, Locale};
+use oxb_kernel_core::enums::Locale;
 use oxb_kernel_db::Conn;
 use oxb_kernel_platform::Deps;
-use oxb_mod_auth::port::{BanListQuery, OtpChallenge, ParsedPhone, UserIdentity, VerifiedIdentity};
+use oxb_mod_auth::port::{BanListQuery, OtpChallenge, UserIdentity, VerifiedIdentity};
 use oxb_mod_auth::{AccountsProvider, ConsentProvider};
-use oxb_mod_users::{
-    Accounts, AppleGrant, AuthPayload, ClientMeta, ConsentCheck, DeviceInput, UserSession,
-};
+use oxb_mod_users::{Accounts, AuthPayload, ClientMeta, ConsentCheck, DeviceInput, UserSession};
 
 use super::{AuthAppConfig, AuthUsers, NoSanctions};
 
@@ -77,58 +75,12 @@ impl Accounts for UsersAuth {
         self.accounts().start_session(user_id, device, meta).await
     }
 
-    async fn apple_grant_of(&self, user_id: &str) -> Result<Option<AppleGrant>, AppError> {
-        let g = self
-            .accounts()
-            .apple_grant_of(self.deps.db.conn(), user_id)
-            .await?;
-        Ok(g.map(|(refresh_token_enc, client_id)| AppleGrant {
-            refresh_token_enc,
-            client_id,
-        }))
-    }
-
-    async fn revoke_apple_grant(
-        &self,
-        refresh_token_enc: &str,
-        client_id: &str,
-    ) -> Result<(), AppError> {
-        self.accounts()
-            .revoke_apple_grant(refresh_token_enc, client_id)
-            .await
-    }
-
     async fn purge_member(&self, conn: Conn<'_>, user_id: &str) -> Result<(), AppError> {
         self.accounts().purge_member(conn, user_id).await
     }
 
     async fn verify_google(&self, id_token: &str) -> Result<VerifiedIdentity, AppError> {
         self.accounts().verify_google(id_token).await
-    }
-
-    async fn verify_apple(
-        &self,
-        identity_token: &str,
-        raw_nonce: &str,
-    ) -> Result<VerifiedIdentity, AppError> {
-        self.accounts()
-            .verify_apple(identity_token, raw_nonce)
-            .await
-    }
-
-    async fn verify_facebook(
-        &self,
-        token: &str,
-        kind: FacebookTokenKind,
-        nonce: &str,
-    ) -> Result<VerifiedIdentity, AppError> {
-        self.accounts().verify_facebook(token, kind, nonce).await
-    }
-
-    async fn store_apple_grant(&self, subject: &str, authorization_code: &str, client_id: &str) {
-        self.accounts()
-            .store_apple_grant(subject, authorization_code, client_id)
-            .await;
     }
 
     async fn request_email_otp(
@@ -142,29 +94,6 @@ impl Accounts for UsersAuth {
 
     async fn verify_email_otp(&self, challenge_id: &str, code: &str) -> Result<String, AppError> {
         self.accounts().verify_email_otp(challenge_id, code).await
-    }
-
-    fn parse_phone(&self, raw: &str, country: &str) -> Result<ParsedPhone, AppError> {
-        self.accounts().parse_phone(raw, country)
-    }
-
-    async fn request_phone_otp(
-        &self,
-        phone: &ParsedPhone,
-        locale: Locale,
-        ip: &str,
-    ) -> Result<OtpChallenge, AppError> {
-        self.accounts().request_phone_otp(phone, locale, ip).await
-    }
-
-    async fn verify_phone_otp(&self, challenge_id: &str, code: &str) -> Result<String, AppError> {
-        self.accounts().verify_phone_otp(challenge_id, code).await
-    }
-
-    async fn send_phone_changed_notice(&self, previous_e164: &str, new_e164: &str, locale: Locale) {
-        self.accounts()
-            .send_phone_changed_notice(previous_e164, new_e164, locale)
-            .await;
     }
 
     async fn is_banned(&self, q: &BanListQuery) -> Result<bool, AppError> {
@@ -234,18 +163,6 @@ impl Accounts for UsersAuth {
             .await
     }
 
-    async fn set_phone_identity(
-        &self,
-        conn: Conn<'_>,
-        user_id: &str,
-        phone: &str,
-        now: DateTime<Utc>,
-    ) -> Result<String, AppError> {
-        self.accounts()
-            .set_phone_identity(conn, user_id, phone, now)
-            .await
-    }
-
     async fn email_taken(
         &self,
         conn: Conn<'_>,
@@ -253,14 +170,5 @@ impl Accounts for UsersAuth {
         email: &str,
     ) -> Result<bool, AppError> {
         self.accounts().email_taken(conn, user_id, email).await
-    }
-
-    async fn phone_taken(
-        &self,
-        conn: Conn<'_>,
-        user_id: &str,
-        phone: &str,
-    ) -> Result<bool, AppError> {
-        self.accounts().phone_taken(conn, user_id, phone).await
     }
 }

@@ -40,7 +40,7 @@ Area specs: [Ledger](/specs/oxbourse/ledger), [Wallet](/specs/oxbourse/wallet),
 | EXC-1 | Releases in order: binary MVP → spot → futures v1 (one-way, isolated) → copy trading (futures) → futures v2 (cross, hedge, ADL, risk tiers). A later product never blocks an earlier one's release. |
 | EXC-2 | Members sign in with email OTP or Google only (ACC rules of the foundation); other providers are removed by OXB-1. |
 | EXC-3 | Locales EN (default) and VI. Trading times, rounds, funding and candles are in **UTC**; `PRODUCT_TIME_ZONE` is `UTC`. |
-| EXC-4 | Apps: `apps/rust-api` and `apps/web` (member area + admin console). No mobile app, no store subscriptions. |
+| EXC-4 | Apps: `apps/rust-api` and `apps/web` (member area + admin console). No mobile app and no app-store money. |
 | EXC-5 | Every product can run in **paper mode** (play balances, same engines) ([PAP](/specs/oxbourse/paper)). Paper and real balances never mix: separate ledger books. |
 
 ## Money and numbers

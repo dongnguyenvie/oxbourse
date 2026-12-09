@@ -5,26 +5,13 @@ import { defineConfig } from 'orval';
  * (`pnpm --filter rust-api openapi`). Two outputs: the member app (member tags) and
  * the admin console (`admin-*` tags). Features call only the generated tag modules.
  */
-const MEMBER_TAGS = [
-  'auth',
-  'users',
-  'photos',
-  'chats',
-  'realtime',
-  'safety',
-  'moderation',
-  'notifications',
-  'support',
-  'appconfig',
-];
+const MEMBER_TAGS = ['auth', 'users', 'realtime', 'notifications', 'support', 'appconfig'];
 const ADMIN_TAGS = [
   'admin-accounts',
   'admin-appconfig',
   'admin-audit',
   'admin-auth',
   'admin-metrics',
-  'admin-moderation',
-  'admin-notifications',
   'admin-support',
   'admin-users',
 ];

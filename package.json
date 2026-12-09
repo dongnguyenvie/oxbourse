@@ -6,6 +6,7 @@
   "author": "The Oxbourse contributors",
   "license": "MIT",
   "scripts": {
+    "prepare": "node scripts/install-hooks.mjs",
     "dev": "turbo run dev",
     "build": "turbo run build",
     "build:packages": "turbo run build --filter='./packages/*'",
@@ -43,13 +44,14 @@
     "gates:email": "pnpm --filter @repo/email check-types && pnpm --filter @repo/email export:rust && pnpm format:check",
     "gates:spec": "pnpm lint:spec && pnpm check:docs",
     "gates:docs": "pnpm check:docs && pnpm lint:spec",
-    "gates:rust": "pnpm check:rust && pnpm lint:names && pnpm format:check",
+    "gates:rust": "pnpm check:rust && pnpm --filter rust-api check:lint-profile && pnpm --filter rust-api check:deny && pnpm lint:names && pnpm format:check",
     "gates:infra": "pnpm gen:check && pnpm lint:names && pnpm format:check && pnpm task check"
   },
   "devDependencies": {
     "@ls-lint/ls-lint": "^2.3.1",
     "@repo/eslint-config": "workspace:*",
     "@repo/typescript-config": "workspace:*",
+    "lefthook": "2.2.4",
     "napi-postinstall": "^0.3.4",
     "playwright-core": "1.64.1",
     "prettier": "^3.2.5",

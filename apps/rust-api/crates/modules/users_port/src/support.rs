@@ -7,5 +7,6 @@ use serde::{Deserialize, Serialize};
 pub struct SupportMember {
     /// `None` when the account has none.
     pub email: Option<String>,
+    /// First name.
     pub first_name: Option<String>,
 }

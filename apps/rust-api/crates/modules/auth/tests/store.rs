@@ -267,7 +267,7 @@ async fn identities() {
         .unwrap();
     assert_eq!(found.id, g.id);
     assert!(
-        s.find_identity(db.conn(), "APPLE", &subject)
+        s.find_identity(db.conn(), "EMAIL", &subject)
             .await
             .unwrap()
             .is_none()
@@ -284,13 +284,13 @@ async fn identities() {
     let (verified, unverified) = (email("v"), email("u"));
     s.create_identity(
         db.conn(),
-        &identity(&a, "APPLE", &h(), Some(&verified), true),
+        &identity(&a, "EMAIL", &h(), Some(&verified), true),
     )
     .await
     .unwrap();
     s.create_identity(
         db.conn(),
-        &identity(&b, "FACEBOOK", &h(), Some(&unverified), false),
+        &identity(&b, "EMAIL", &h(), Some(&unverified), false),
     )
     .await
     .unwrap();
@@ -333,16 +333,6 @@ async fn contact_identities() {
         !s.email_taken(db.conn(), &a, &e2).await.unwrap(),
         "own address is not taken"
     );
-    let phone = format!("+84{}", ids::new().as_u128() % 1_000_000_000_000);
-    assert_eq!(
-        s.set_phone_identity(db.conn(), &a, &phone, now)
-            .await
-            .unwrap(),
-        ""
-    );
-    assert!(s.phone_taken(db.conn(), &b, &phone).await.unwrap());
-    assert!(!s.phone_taken(db.conn(), &a, &phone).await.unwrap());
-    assert!(s.apple_grant_of(db.conn(), &a).await.unwrap().is_none());
 }
 
 #[tokio::test]

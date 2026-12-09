@@ -41,8 +41,11 @@ impl MigrationState {
 /// One row of [`status`].
 #[derive(Clone, Debug)]
 pub struct MigrationStatus {
+    /// Version.
     pub version: i64,
+    /// Description.
     pub description: String,
+    /// State.
     pub state: MigrationState,
 }
 
