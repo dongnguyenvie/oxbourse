@@ -859,5 +859,25 @@
       "INVALID_REQUEST": "Nhập số lượng lớn hơn 0, đúng số chữ số thập phân của tài sản.",
       "IDEMPOTENCY_CONFLICT": "Khóa này đã dùng cho một giao dịch chuyển khác. Hãy đóng hộp thoại và thử lại."
     }
+  },
+  "spotMarket": {
+    "colorBlind": "Màu cho người mù màu",
+    "retry": "Thử lại",
+    "book": {
+      "title": "Sổ lệnh",
+      "group": "Gộp",
+      "price": "Giá",
+      "size": "Khối lượng",
+      "total": "Tổng",
+      "spread": "Chênh lệch",
+      "asks": "Lệnh bán",
+      "bids": "Lệnh mua",
+      "loading": "Đang tải sổ lệnh…",
+      "failed": "Không tải được sổ lệnh."
+    },
+    "trades": {
+      "title": "Giao dịch gần đây",
+      "empty": "Chưa có giao dịch."
+    }
   }
 }

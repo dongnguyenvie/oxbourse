@@ -859,5 +859,25 @@
       "INVALID_REQUEST": "Enter an amount above zero, within the asset's decimals.",
       "IDEMPOTENCY_CONFLICT": "This key was already used for a different transfer. Close the dialog and try again."
     }
+  },
+  "spotMarket": {
+    "colorBlind": "Colour-blind colours",
+    "retry": "Retry",
+    "book": {
+      "title": "Order book",
+      "group": "Group",
+      "price": "Price",
+      "size": "Size",
+      "total": "Total",
+      "spread": "Spread",
+      "asks": "Asks (sell orders)",
+      "bids": "Bids (buy orders)",
+      "loading": "Loading the order book…",
+      "failed": "The order book could not load."
+    },
+    "trades": {
+      "title": "Recent trades",
+      "empty": "No trades yet."
+    }
   }
 }

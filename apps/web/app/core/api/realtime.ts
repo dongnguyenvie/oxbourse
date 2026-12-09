@@ -12,7 +12,7 @@ import { getAccessToken, refreshSession, signOut } from '~/core/session/session'
 /** A frame of the stream; no event type is published yet, so `type` is any string. */
 export type RealtimeEvent = { type: string; data?: unknown };
 export type RealtimeEventType = RealtimeEvent['type'];
-export type RealtimeEventOf<T extends RealtimeEventType> = Extract<RealtimeEvent, { type: T }>;
+export type RealtimeEventOf<T extends RealtimeEventType> = Omit<RealtimeEvent, 'type'> & { type: T };
 
 const PROTOCOL = 'oxb.realtime.v1';
 const BACKOFF_MS = [500, 1000, 2000, 5000, 10_000, 30_000];
@@ -40,6 +40,13 @@ let lastOpenAt = 0;
 let refetchOnOpen = false;
 const listeners = new Set<Listener>();
 const reconnectListeners = new Set<() => void>();
+/** Public streams (MKD-20) with the number of holders; re-sent on every open. */
+const streamRefs = new Map<string, number>();
+
+function sendOp(op: 'subscribe' | 'unsubscribe', streams: string[]) {
+  if (!streams.length || !socket || socket.readyState !== WebSocket.OPEN) return;
+  socket.send(JSON.stringify({ op, streams }));
+}
 
 async function connect() {
   if (!running || socket) return;
@@ -52,6 +59,7 @@ async function connect() {
     attempt = 0;
     refetchOnOpen = false;
     lastOpenAt = Date.now();
+    sendOp('subscribe', [...streamRefs.keys()]);
     // Events missed while offline are not replayed: listeners refetch what they show.
     if (recovered) reconnectListeners.forEach((listener) => listener());
   };
@@ -148,6 +156,38 @@ export function useRealtimeEvent<T extends RealtimeEventType>(
   const dispose = () => {
     listeners.delete(listener);
     if (onReconnect) reconnectListeners.delete(onReconnect);
+  };
+  if (getCurrentInstance()) onScopeDispose(dispose);
+  return dispose;
+}
+
+/**
+ * Subscribes the socket to public streams (MKD-20, e.g. `depth.BTCUSDT`) until the calling scope
+ * ends; a reconnect subscribes again. Returns the unsubscribe.
+ */
+export function subscribeStreams(streams: string[]) {
+  const fresh: string[] = [];
+  for (const name of streams) {
+    const count = streamRefs.get(name) ?? 0;
+    streamRefs.set(name, count + 1);
+    if (count === 0) fresh.push(name);
+  }
+  sendOp('subscribe', fresh);
+  let active = true;
+  const dispose = () => {
+    if (!active) return;
+    active = false;
+    const gone: string[] = [];
+    for (const name of streams) {
+      const count = (streamRefs.get(name) ?? 1) - 1;
+      if (count <= 0) {
+        streamRefs.delete(name);
+        gone.push(name);
+      } else {
+        streamRefs.set(name, count);
+      }
+    }
+    sendOp('unsubscribe', gone);
   };
   if (getCurrentInstance()) onScopeDispose(dispose);
   return dispose;
