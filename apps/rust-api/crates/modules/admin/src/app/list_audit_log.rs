@@ -1,4 +1,4 @@
-//! `adminAuditLog`: the append-only log, newest first (MOD-26: nothing here updates or deletes).
+//! `adminAuditLog`: the append-only log, newest first (nothing here updates or deletes).
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};

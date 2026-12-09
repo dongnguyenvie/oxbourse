@@ -317,7 +317,7 @@ impl UseCases {
     }
 }
 
-/// Adds the appeal offer to a refusal (MOD-81); a failed lookup leaves the bare refusal.
+/// Adds the appeal offer to a refusal; a failed lookup leaves the bare refusal.
 fn with_appeal(refusal: AppError, offer: Result<AppealOffer, AppError>) -> AppError {
     match offer {
         Ok(o) => refusal

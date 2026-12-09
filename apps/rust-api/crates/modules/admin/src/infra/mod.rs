@@ -2,7 +2,6 @@
 
 mod audit_events;
 mod daily_metrics;
-mod moderation_reads;
 mod staff_accounts;
 mod store;
 
