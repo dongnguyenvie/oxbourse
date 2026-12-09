@@ -14,9 +14,9 @@
 //! one amount from one account to another, so the entry balances by construction (LED-3) and the
 //! insurance fund's change is exactly the liquidation fee and the remainder it takes less the
 //! losses it covers (RSK-21, RSK-25). A cover larger than the fund holds is a
-//! [`FillSettlement::shortfall`]: the fund (a system account, LED-6) goes below zero and the symbol
-//! turns reduce-only for all (RSK-22); v2 reduces opposite positions instead (ADL, RSK-52), the
-//! [`ShortfallPolicy`] hook.
+//! [`FillSettlement::shortfall`]: the fund (a system account, LED-6) goes below zero and staff are
+//! alerted (RSK-22); the [`ShortfallPolicy`] of v2 is ADL (RSK-52): a market close the fund
+//! cannot cover is replaced by reducing the opposite positions in profit ([`crate::needs_adl`]).
 
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
@@ -45,13 +45,16 @@ pub const fn is_liquidation_order(id: OrderId) -> bool {
     id.0 & LIQUIDATION_ORDER_BIT != 0
 }
 
-/// What happens when the insurance fund cannot cover a loss (RSK-22).
+/// What happens when the insurance fund cannot cover a loss (RSK-22, RSK-52).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ShortfallPolicy {
-    /// v1: the fund covers it below zero, the symbol turns reduce-only for all and staff are
-    /// alerted. v2 adds auto-deleveraging of opposite profitable positions (RSK-52).
+    /// v2: a liquidation's market close whose deficit at mark the fund does not hold is replaced
+    /// by auto-deleveraging the opposite positions in profit at the bankruptcy price
+    /// ([`crate::needs_adl`], RSK-52); a cover that still finds the fund short (a fill past the
+    /// mark, a member fill, funding) posts below zero and alerts staff. It replaces v1's
+    /// reduce-only pause of the symbol.
     #[default]
-    PauseReduceOnly,
+    Adl,
 }
 
 /// Liquidation parameters of one symbol (RSK-21, RSK-24).
@@ -70,7 +73,7 @@ impl Default for LiquidationConfig {
         Self {
             fee_bps: DEFAULT_LIQUIDATION_FEE_BPS,
             partial_bps: DEFAULT_PARTIAL_LIQUIDATION_BPS,
-            shortfall: ShortfallPolicy::PauseReduceOnly,
+            shortfall: ShortfallPolicy::Adl,
         }
     }
 }

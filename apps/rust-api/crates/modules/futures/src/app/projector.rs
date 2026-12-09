@@ -4,13 +4,13 @@
 //! row lock: any number of processes may run it, each record is applied once, in order. Each
 //! fill side settles its position (RSK-4, RSK-5) and posts one balanced `trade` entry keyed
 //! `perp:<shard>:<seq>:<event>:<maker|taker>` (LED-20); an order that ends releases what its hold
-//! has left; a loss or fee cover the insurance fund does not hold turns the market reduce-only
-//! (RSK-22). The member's `orders`, `trades` and `positions` frames go out after the commit.
+//! has left; a loss or fee cover the insurance fund does not hold alerts staff (RSK-22; the
+//! market keeps trading, ADL covers the next bankrupt positions, RSK-52). The member's `orders`, `trades` and `positions` frames go out after the commit.
 //!
 //! A fill side of a liquidation order (bit 63 of its id, RSK-24) settles by RSK-25 instead: one
 //! `liquidation` entry keyed `liquidation:<symbol>:<shard>:<seq>:<event>` between the position
-//! margin, `pnl:<SYMBOL>`, `fees` and `insurance:<ASSET>`; a fund shortfall turns the market
-//! reduce-only (RSK-22). After a member order's fill, the member's resting reduce-only orders the
+//! margin, `pnl:<SYMBOL>`, `fees` and `insurance:<ASSET>`; a fund shortfall alerts staff (RSK-22).
+//! After a member order's fill, the member's resting reduce-only orders the
 //! new position leaves too large are cancelled once the record is committed (FUT-10).
 
 use std::collections::BTreeSet;
@@ -475,7 +475,7 @@ impl Projector {
     }
 
     /// Settles one fill side of a liquidation order (RSK-25): the position and one `liquidation`
-    /// entry; a shortfall of the fund turns the market reduce-only and alerts staff (RSK-22).
+    /// entry; a shortfall of the fund alerts staff (RSK-22).
     #[allow(clippy::too_many_arguments)]
     async fn settle_liquidation(
         &self,
@@ -602,7 +602,7 @@ impl Projector {
             expire_armed_tp_sl(self.funds.as_ref(), tx, outbox, member, &market.symbol, now)
                 .await?;
         }
-        insurance_shortfall(tx, &market.symbol, s.shortfall, now).await?;
+        insurance_shortfall(&market.symbol, s.shortfall);
         Ok(Some(SideSettled {
             fee: trading_fee,
             pnl: s.realized_pnl,
@@ -774,7 +774,7 @@ impl Projector {
                     .with_margin_type(MarginType::of(cross)),
             )
             .await?;
-        insurance_shortfall(tx, &market.symbol, shortfall, now).await?;
+        insurance_shortfall(&market.symbol, shortfall);
         Ok((effect.realized_pnl, settled.take))
     }
 
@@ -842,20 +842,14 @@ impl Projector {
 }
 
 /// RSK-22 on a fund shortfall of `shortfall` minor units (RSK-26), in the transaction that posted
-/// the cover: the market's status turns `reduce_only` (a halted or paused market stays as it is)
-/// and staff are alerted by an error line `alert=insurance_shortfall` (log alerting, OBS), one per
-/// shortfall. Nothing when `shortfall` is zero.
-pub(super) async fn insurance_shortfall(
-    tx: &mut Tx<'_>,
-    symbol: &str,
-    shortfall: i128,
-    now: chrono::DateTime<chrono::Utc>,
-) -> Result<(), AppError> {
+/// the cover: staff are alerted by an error line `alert=insurance_shortfall` (log alerting, OBS),
+/// one per shortfall. The symbol keeps trading: v2 replaces v1's reduce-only pause by ADL
+/// (RSK-52), so while the fund is short every liquidation's market close is deleveraged instead.
+/// Nothing when `shortfall` is zero.
+pub(super) fn insurance_shortfall(symbol: &str, shortfall: i128) {
     if shortfall <= 0 {
-        return Ok(());
+        return;
     }
-    let paused = infra::pause_reduce_only(tx, symbol, now).await?;
-    tracing::error!(alert = "insurance_shortfall", symbol, shortfall = %shortfall, paused,
-        "futures: insurance fund shortfall; market reduce-only");
-    Ok(())
+    tracing::error!(alert = "insurance_shortfall", symbol, shortfall = %shortfall,
+        "futures: insurance fund shortfall; liquidations past bankruptcy deleverage (ADL)");
 }

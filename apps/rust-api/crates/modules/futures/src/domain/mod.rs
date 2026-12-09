@@ -1,6 +1,7 @@
 //! Entities and rules of the futures module (no IO): perp markets and their filters, orders and
 //! their state, isolated positions and the ledger flows of a fill (FUT-1..5, FUT-11..17).
 
+pub mod adl;
 pub mod cross;
 pub mod engine;
 pub mod hedge;
@@ -10,6 +11,7 @@ pub mod position;
 pub mod risk_loop;
 pub mod trigger;
 
+pub use adl::{AdlApplied, AdlExecution, AdlLeg};
 pub use cross::{MarginType, WalletCover, cross_funding_effect, wallet_cover};
 pub use engine::{
     Answer, BPS_DENOM, EngineEvent, EngineOrder, Fill, MarketSpec, OrderKind, Outcome,

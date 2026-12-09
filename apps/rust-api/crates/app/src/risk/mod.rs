@@ -20,11 +20,18 @@
 //!
 //! - cross margin (RSK-51): a member's cross positions are weighed as one account on each mark
 //!   tick ([`cross`]); the account's worst position is liquidated first, until it is safe.
+//! - ADL (RSK-52, [`adl`]): a market-close stage whose deficit at mark the insurance fund does not
+//!   hold is replaced by reducing the opposite positions in profit at the bankruptcy price,
+//!   applied by the futures module ([`UseCases::apply_adl`]).
+//! - the decision log (RSK-54): each liquidation and ADL is appended to `evt.risk_<symbol>.0`
+//!   with the mark tick and the marks of the other symbols its cross verdicts used, before its
+//!   commands, so a replay decides from the recorded marks.
 //!
 //! The liquidator holds no snapshot in v1: a restart starts each symbol with no episode, its
 //! order ids from a sequence that starts at the start time in ms × 2¹⁶ (unique across restarts,
 //! below `LIQUIDATION_ORDER_BIT`), and reads the mark and event logs from their ends.
 
+mod adl;
 mod hedge;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -39,8 +46,9 @@ use oxb_engine_matching::{
 };
 use oxb_engine_risk::{
     Conditional, ContractUnits, Execution, FundingConfig, Isolated, Liquidation, LiquidationConfig,
-    Liquidator, MarginTiers, MarkConfig, OrderSize, PositionBook, PriceTick, ShortfallPolicy,
-    TriggerAction, TriggerBook, TriggerCancel, TriggerKind, WorkingType, is_liquidation_order,
+    LiquidationStage, Liquidator, MarginTiers, MarkConfig, OrderSize, PositionBook, PriceTick,
+    ShortfallPolicy, TriggerAction, TriggerBook, TriggerCancel, TriggerKind, WorkingType,
+    is_liquidation_order,
 };
 use oxb_infra_eventlog::{EventLog, Subject};
 use oxb_infra_index::IndexLog;
@@ -49,8 +57,8 @@ use oxb_kernel_config::Config;
 use oxb_kernel_core::AppError;
 use oxb_mod_futures::app::{Engine, RiskMarket, UseCases};
 use oxb_mod_futures::domain::{
-    FundingApplication, FundingPayment, OrderType, Side as FutSide, TimeInForce, TriggerDecision,
-    TriggerExpiry, TriggerOrder, TriggerTick, WorkingType as FutWorking,
+    FundingApplication, FundingPayment, OrderType, PositionSide, Side as FutSide, TimeInForce,
+    TriggerDecision, TriggerExpiry, TriggerOrder, TriggerTick, WorkingType as FutWorking,
 };
 use tokio::sync::{Mutex, watch};
 use uuid::Uuid;
@@ -81,9 +89,9 @@ struct LiqSymbol {
     tiers: MarginTiers,
     units: ContractUnits,
     liquidator: Liquidator,
-    /// The newest mark tick the service has run, for the cross accounts of the other symbols
-    /// (RSK-51).
-    last_mark: Option<Ticks>,
+    /// The newest mark tick the service has run and its sequence, for the cross accounts of the
+    /// other symbols (RSK-51, RSK-54).
+    last_mark: Option<cross::RecordedMark>,
     /// The liquidators of the hedge positions (RSK-53).
     hedge: hedge::HedgeLiquidators,
 }
@@ -261,7 +269,7 @@ pub async fn run(
     let config = LiquidationConfig {
         fee_bps: cfg.engine.liq_fee_bps,
         partial_bps: cfg.engine.liq_partial_bps,
-        shortfall: ShortfallPolicy::PauseReduceOnly,
+        shortfall: ShortfallPolicy::Adl,
     };
     let first_seq = now_ms().checked_shl(16).unwrap_or(0) & !oxb_engine_risk::LIQUIDATION_ORDER_BIT;
     let mut state = BTreeMap::new();
@@ -362,9 +370,14 @@ async fn follow_marks(
         let Some(s) = state.get_mut(symbol) else {
             return Ok(());
         };
-        s.last_mark = Some(Ticks(tick.mark_price));
-        // the cross accounts weighed as a whole (RSK-51)
-        let cross = cross::verdicts(&state, symbol, &holders)?;
+        s.last_mark = Some(cross::RecordedMark {
+            mark: tick.mark_price,
+            seq: record.seq,
+        });
+        // the cross accounts weighed as a whole (RSK-51), at the marks recorded with every
+        // decision of the tick (RSK-54)
+        let marks = cross::mark_set(&state);
+        let cross = cross::verdicts(&state, symbol, &holders, &marks)?;
         let Some(s) = state.get_mut(symbol) else {
             return Ok(());
         };
@@ -373,7 +386,7 @@ async fn follow_marks(
             price: Ticks(tick.mark_price),
             seq: record.seq,
         };
-        let mut liquidations = s
+        let mut liquidations: Vec<(PositionSide, Liquidation)> = s
             .liquidator
             .on_mark_with(
                 price_tick,
@@ -383,17 +396,69 @@ async fn follow_marks(
                 &cross.both,
                 &mut triggers,
             )
-            .map_err(AppError::internal)?;
+            .map_err(AppError::internal)?
+            .into_iter()
+            .map(|l| (PositionSide::Both, l))
+            .collect();
         liquidations.extend(
             s.hedge
                 .on_mark(price_tick, &s.tiers, s.units, &hedged, &cross)?,
         );
-        for l in &liquidations {
+        let decisions = adl::DecisionLog { log: log.as_ref() };
+        // the fund as the tick's market closes would draw on it (RSK-52), read once if needed
+        let mut fund: Option<i128> = None;
+        for (side, l) in &liquidations {
             if !l.cancelled_triggers.is_empty() {
                 cases
                     .expire_member_triggers(symbol, Uuid::from_u128(l.member.0))
                     .await?;
             }
+            let mut weighed = None;
+            if l.stage == LiquidationStage::FullMarket {
+                let held = match fund {
+                    Some(f) => f,
+                    None => cases.insurance_balance(symbol).await?,
+                };
+                let w = adl::decide(s, &marks, *side, l, &positions, &hedged, &cross, held)?;
+                // a market close draws its deficit from the fund; an ADL nothing
+                fund = Some(if w.adl.is_some() {
+                    held
+                } else {
+                    held - w.deficit
+                });
+                weighed = Some(w);
+            }
+            let is_cross = match side {
+                PositionSide::Both => cross.both.contains_key(&l.member),
+                PositionSide::Long => cross.long.contains_key(&l.member),
+                PositionSide::Short => cross.short.contains_key(&l.member),
+            };
+            if let Some((execution, record)) = weighed.and_then(|w| w.adl) {
+                decisions.append(&record).await?;
+                append_adl_cancel(log.as_ref(), s, l).await?;
+                // no order goes to the book: the episode goes on at the next tick
+                match side {
+                    PositionSide::Both => {
+                        s.liquidator.on_order_ended(l.order_id);
+                    }
+                    _ => s.hedge.end(*side, l.order_id),
+                }
+                match cases.apply_adl(&execution).await {
+                    Ok(applied) => {
+                        tracing::warn!(%symbol, member = l.member.0, side = side.as_str(),
+                        lots = applied.map_or(0, |a| a.lots), "risk: auto-deleveraged")
+                    }
+                    // decided again on the next tick from the positions as they are then
+                    Err(e) => tracing::error!(%symbol, id = %execution.id, err = %e,
+                        "risk: ADL not applied"),
+                }
+                continue;
+            }
+            decisions
+                .append(&adl::RiskDecision::liquidation(
+                    symbol, &marks, *side, l, is_cross,
+                ))
+                .await?;
             append_liquidation(log.as_ref(), s, l).await?;
         }
         run_triggers(cases, symbol, s.units, &positions, triggers, price_tick).await?;
@@ -542,6 +607,25 @@ async fn run_triggers(
         seq: tick.seq,
     };
     cases.apply_triggers(symbol, tick, &decisions).await
+}
+
+/// Appends the `CancelAll` of a liquidation an ADL replaced (RSK-52), under the liquidation's
+/// cancel message id; its close is not sent.
+async fn append_adl_cancel(
+    log: &dyn EventLog,
+    s: &LiqSymbol,
+    l: &Liquidation,
+) -> Result<(), AppError> {
+    let subject = Subject::cmd(PERP_ENGINE, s.shard).map_err(AppError::internal)?;
+    let bytes = codec::encode_command(&ShardCommand::Book {
+        symbol: s.symbol.clone(),
+        command: l.cancel,
+    })
+    .map_err(AppError::internal)?;
+    log.append(&subject, &l.cancel_msg_id(s.symbol.as_str()), &bytes, None)
+        .await
+        .map_err(AppError::internal)?;
+    Ok(())
 }
 
 /// Appends a liquidation's `CancelAll` then its close to `cmd.perp.<shard>` (RSK-24).

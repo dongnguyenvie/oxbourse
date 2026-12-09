@@ -878,24 +878,6 @@ pub async fn set_cursor(
 
 // ---- Risk service loop (RSK-22, RSK-28, RSK-34, FUT-10).
 
-/// Turns a `trading` market `reduce_only` (RSK-22); true when it changed.
-pub async fn pause_reduce_only(
-    tx: &mut Tx<'_>,
-    symbol: &str,
-    now: DateTime<Utc>,
-) -> Result<bool, DbError> {
-    sqlx::query(
-        "UPDATE futures_markets SET status = 'reduce_only', updated_at = $2 \
-         WHERE symbol = $1 AND status = 'trading'",
-    )
-    .bind(symbol)
-    .bind(now)
-    .execute(tx.executor())
-    .await
-    .map(|r| r.rows_affected() > 0)
-    .map_err(DbError::from_sqlx)
-}
-
 /// The open positions of `symbol`, by member id and side (RSK-23, RSK-53).
 pub async fn open_positions_of_symbol(
     conn: Conn<'_>,
@@ -975,6 +957,42 @@ pub async fn mark_funding_applied(
     .await
     .map(|r| r.rows_affected() > 0)
     .map_err(DbError::from_sqlx)
+}
+
+/// Records ADL decision `id` as applied (RSK-52) in the transaction that applies it; false when
+/// it was applied before.
+pub async fn mark_adl_applied(
+    tx: &mut Tx<'_>,
+    id: &str,
+    symbol: &str,
+    (price_ticks, lots, reductions): (i64, i64, i32),
+    now: DateTime<Utc>,
+) -> Result<bool, DbError> {
+    sqlx::query(
+        "INSERT INTO futures_adl_applied (id, symbol, price_ticks, lots, reductions, applied_at) \
+         VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (id) DO NOTHING",
+    )
+    .bind(id)
+    .bind(symbol)
+    .bind(price_ticks)
+    .bind(lots)
+    .bind(reductions)
+    .bind(now)
+    .execute(tx.executor())
+    .await
+    .map(|r| r.rows_affected() > 0)
+    .map_err(DbError::from_sqlx)
+}
+
+/// Sets the lots of ADL decision `id` to what it closed once applied (RSK-52).
+pub async fn set_adl_lots(tx: &mut Tx<'_>, id: &str, lots: i64) -> Result<(), DbError> {
+    sqlx::query("UPDATE futures_adl_applied SET lots = $2 WHERE id = $1")
+        .bind(id)
+        .bind(lots)
+        .execute(tx.executor())
+        .await
+        .map(|_| ())
+        .map_err(DbError::from_sqlx)
 }
 
 // ---- Conditional orders (FUT-8, FUT-18, FUT-19).

@@ -226,6 +226,8 @@ pub struct FuturesPosition {
     pub margin_type: &'static str,
     /// The position side: `both` (one-way), `long` or `short` (hedge mode, RSK-53).
     pub position_side: PositionSide,
+    /// The ADL queue quintile (RSK-52): 5 first in line .. 1 last, 0 outside the queue.
+    pub adl_quintile: u8,
 }
 
 impl FuturesPosition {
@@ -272,7 +274,15 @@ impl FuturesPosition {
             updated_at,
             margin_type: MarginType::Isolated.as_api(),
             position_side: PositionSide::Both,
+            adl_quintile: 0,
         }
+    }
+
+    /// The position at its ADL queue quintile (RSK-52).
+    #[must_use]
+    pub(crate) fn with_adl_quintile(mut self, quintile: u8) -> Self {
+        self.adl_quintile = quintile;
+        self
     }
 
     /// The position under `margin_type` (RSK-51): a cross position has no liquidation price of
