@@ -4,3 +4,4 @@ pub mod errors;
 pub mod jobs;
 pub mod orders;
 pub mod rounds;
+pub mod settlement;

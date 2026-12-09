@@ -2,7 +2,7 @@
 //! of each enabled symbol created, opens the rounds whose time came, locks the rounds past
 //! `locks_at` on the index at lock and moves the rounds past `settles_at` to `settling` on the
 //! index at settle; a round without a valid index price at either boundary becomes `void`.
-//! Settlement of `settling` and `void` rounds is OXB-5.4.
+//! Then it settles the `settling` rounds and refunds the `void` ones (BIN-23, `settle_rounds`).
 
 use oxb_infra_queue::{JobError, JobResult};
 use oxb_kernel_db::DbError;
@@ -71,7 +71,8 @@ impl UseCases {
         for round in due {
             self.price_round(&round, Boundary::Settle, now).await?;
         }
-        Ok(())
+
+        self.settle_rounds(now).await
     }
 
     /// Locks or settles one round on the first index tick at or after its boundary (BIN-3), voids

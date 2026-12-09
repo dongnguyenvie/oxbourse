@@ -1,5 +1,6 @@
-//! `oxb_mod_binary` consumes the ledger (ENG-583): the quote asset and the stake entry, from the
-//! member's `binary` wallet to the `binary_pool` system account of the same book (BIN-10, PAP-7).
+//! `oxb_mod_binary` consumes the ledger (ENG-583): the quote asset, the stake entry from the
+//! member's `binary` wallet to the `binary_pool` system account of the same book (BIN-10, PAP-7),
+//! and the settlement entries back from the pool to the wallet (BIN-12, BIN-23).
 
 use std::sync::Arc;
 
@@ -9,9 +10,9 @@ use oxb_kernel_db::{Conn, Tx};
 use oxb_kernel_platform::Deps;
 use oxb_mod_binary::ledger_port::{
     AccountKey, Amount, AssetRef, EntryKind, NewEntry, NewPosting, Owner, Side, SubBalance,
-    WalletType,
+    Uuid, WalletType,
 };
-use oxb_mod_binary::{ASSET_CODE, BinaryLedger, POOL_ACCOUNT, StakeEntry};
+use oxb_mod_binary::{ASSET_CODE, BinaryLedger, POOL_ACCOUNT, Payout, StakeEntry};
 use oxb_mod_ledger::{Ledger, LedgerModule};
 
 /// The ledger as the binary module's [`BinaryLedger`].
@@ -72,6 +73,52 @@ impl BinaryLedger for BinaryLedgerAdapter {
                             account_id: pool,
                             side: Side::Credit,
                             amount,
+                        },
+                    ],
+                },
+            )
+            .await?;
+        Ok(())
+    }
+
+    async fn asset_id(&self, conn: Conn<'_>, code: &str) -> Result<Option<Uuid>, AppError> {
+        Ok(self.ledger.asset_by_code(conn, code).await?.map(|a| a.id))
+    }
+
+    async fn post_payout(&self, tx: &mut Tx<'_>, payout: &Payout) -> Result<(), AppError> {
+        let key = |owner| AccountKey {
+            owner,
+            asset_id: payout.asset_id,
+            book: payout.book,
+            wallet_type: WalletType::Binary,
+            sub_balance: SubBalance::Available,
+        };
+        let pool = self
+            .ledger
+            .account(tx, &key(Owner::System(POOL_ACCOUNT.to_owned())))
+            .await?;
+        let member = self
+            .ledger
+            .account(tx, &key(Owner::Member(payout.member_id)))
+            .await?;
+        self.ledger
+            .post(
+                tx,
+                &NewEntry {
+                    idempotency_key: payout.idempotency_key.clone(),
+                    kind: EntryKind::BinaryPayout,
+                    reference: Some(payout.reference.clone()),
+                    reverses_entry_id: None,
+                    postings: vec![
+                        NewPosting {
+                            account_id: pool,
+                            side: Side::Debit,
+                            amount: payout.amount,
+                        },
+                        NewPosting {
+                            account_id: member,
+                            side: Side::Credit,
+                            amount: payout.amount,
                         },
                     ],
                 },

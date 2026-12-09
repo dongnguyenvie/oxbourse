@@ -6,6 +6,7 @@ mod advance_rounds_job;
 mod place_binary_order;
 
 pub use place_binary_order::{PlaceBinaryOrder, PlacedBinaryOrder};
+mod settle_rounds;
 
 use std::sync::Arc;
 
@@ -16,11 +17,13 @@ use oxb_infra_queue::Queue;
 use oxb_kernel_core::{AppError, Clock};
 use oxb_kernel_db::{Conn, Db, DbError, Tx};
 use oxb_kernel_http::{GuardState, Guards};
+use oxb_kernel_money::{Amount, Decimal};
 use oxb_mod_ledger_port::{AssetRef, Book};
 use uuid::Uuid;
 
 use crate::domain::orders::Side;
 use crate::domain::rounds::{IndexTick, RoundTimes};
+use crate::domain::settlement::{OrderSide, OrderStatus};
 
 /// What the module needs of market data: the index ticks of a symbol (MKD-2, MKD-4).
 #[async_trait]
@@ -212,7 +215,22 @@ pub struct StakeEntry {
     pub reference: String,
 }
 
-/// What the module needs of the ledger: the quote asset and the stake entry.
+/// One settlement entry to post (BIN-12, BIN-23): `amount` from the `binary_pool` system account
+/// to the member's `binary` wallet, `available`, in `book` and the asset of `asset_id`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Payout {
+    pub member_id: Uuid,
+    pub book: Book,
+    pub asset_id: Uuid,
+    /// Minor units, > 0.
+    pub amount: Amount,
+    /// `binary:<roundId>:<orderId>` (LED-20).
+    pub idempotency_key: String,
+    /// The order id.
+    pub reference: String,
+}
+
+/// What the module needs of the ledger: the quote asset, the stake entry and the payout entry.
 #[async_trait]
 pub trait BinaryLedger: Send + Sync {
     /// The quote asset (`USDT`); an internal error when the registry has none.
@@ -221,6 +239,76 @@ pub trait BinaryLedger: Send + Sync {
     /// Posts the `binary_stake` entry on the caller's transaction (LED-2, LED-20); a short wallet
     /// → `INSUFFICIENT_FUNDS` (LED-6).
     async fn post_stake(&self, tx: &mut Tx<'_>, entry: &StakeEntry) -> Result<(), AppError>;
+
+    /// The id of the enabled asset with `code` (WAL-2), `None` when the registry has none.
+    async fn asset_id(&self, conn: Conn<'_>, code: &str) -> Result<Option<Uuid>, AppError>;
+
+    /// Posts the payout as one `binary_payout` entry on the caller's transaction; a key posted
+    /// before with the same payload writes nothing (LED-20).
+    async fn post_payout(&self, tx: &mut Tx<'_>, payout: &Payout) -> Result<(), AppError>;
+}
+
+/// A round with orders to settle: `settling`, or `void` with `open` orders (BIN-23).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RoundToSettle {
+    pub id: Uuid,
+    pub symbol_code: String,
+    pub void: bool,
+    pub open_price: Option<Decimal>,
+    pub close_price: Option<Decimal>,
+}
+
+/// An `open` order of a round as settlement reads it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpenOrder {
+    pub id: Uuid,
+    pub user_id: Uuid,
+    pub book: Book,
+    pub side: OrderSide,
+    pub stake: Amount,
+    pub payout_rate: Decimal,
+}
+
+/// The rows settlement reads and writes (`binary_rounds`, `binary_orders`, BIN-13). Every write is
+/// guarded on the status it leaves, so a repeated or concurrent run settles an order once.
+#[async_trait]
+pub trait SettlementRepository: Send + Sync {
+    /// `settling` rounds and `void` rounds with `open` orders, oldest first.
+    async fn rounds_to_settle(
+        &self,
+        conn: Conn<'_>,
+        limit: i64,
+    ) -> Result<Vec<RoundToSettle>, DbError>;
+
+    /// Up to `limit` `open` orders of the round, oldest first.
+    async fn open_orders(
+        &self,
+        conn: Conn<'_>,
+        round_id: Uuid,
+        limit: i64,
+    ) -> Result<Vec<OpenOrder>, DbError>;
+
+    /// Locks the order until the transaction ends if it is still `open`; false when it is not, or
+    /// another run holds it.
+    async fn lock_open_order(&self, tx: &mut Tx<'_>, order_id: Uuid) -> Result<bool, DbError>;
+
+    /// `open` → `status` with `payout` and `settled_at`; false when the order was not `open`.
+    async fn close_order(
+        &self,
+        tx: &mut Tx<'_>,
+        order_id: Uuid,
+        status: OrderStatus,
+        payout: Amount,
+        now: DateTime<Utc>,
+    ) -> Result<bool, DbError>;
+
+    /// `settling` → `settled` once the round has no `open` order (BIN-13); false otherwise.
+    async fn finish_round(
+        &self,
+        conn: Conn<'_>,
+        round_id: Uuid,
+        now: DateTime<Utc>,
+    ) -> Result<bool, DbError>;
 }
 
 /// The use cases of the module on their shared components.
@@ -236,6 +324,7 @@ pub struct UseCases {
     pub(crate) orders: Arc<dyn OrderRepository>,
     pub(crate) ledger: Arc<dyn BinaryLedger>,
     index: Arc<dyn IndexTicks>,
+    settlement: Arc<dyn SettlementRepository>,
 }
 
 impl UseCases {
@@ -251,6 +340,7 @@ impl UseCases {
         orders: Arc<dyn OrderRepository>,
         ledger: Arc<dyn BinaryLedger>,
         index: Arc<dyn IndexTicks>,
+        settlement: Arc<dyn SettlementRepository>,
     ) -> Self {
         Self {
             db,
@@ -262,6 +352,7 @@ impl UseCases {
             orders,
             ledger,
             index,
+            settlement,
         }
     }
 }
