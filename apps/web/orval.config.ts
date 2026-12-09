@@ -17,7 +17,6 @@ const MEMBER_TAGS = [
   'marketdata',
   'futures',
   'spot',
-  'futures',
 ];
 const ADMIN_TAGS = [
   'admin-accounts',
