@@ -101,6 +101,7 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         rt.deps.cache.clone(),
         rt.deps.ratelimit.clone(),
         rt.deps.guards.clone(),
+        std::sync::Arc::new(oxb_app::adapters::ApikeysUsers::new(&rt.deps)),
     );
     let mut accounts = Vec::new();
     for _ in 0..2 {

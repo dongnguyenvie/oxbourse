@@ -5,6 +5,7 @@ use std::fmt::Write as _;
 use std::net::IpAddr;
 use std::time::Duration;
 
+use oxb_kernel_core::enums::MemberStatus;
 use oxb_kernel_core::{AppError, codes};
 
 /// Longest label after trimming (XAP-6, `packages/core` `API_KEY_LABEL`).
@@ -96,9 +97,33 @@ pub fn check_timestamp(now_ms: i64, timestamp: i64, window: i64) -> Result<(), A
     Ok(())
 }
 
+/// Whether a member of this status may not use API keys (ACC-72, XAP-7): the statuses the session
+/// check refuses (ACC-36).
+pub fn member_refused(status: &str) -> bool {
+    [
+        MemberStatus::Deleted,
+        MemberStatus::Suspended,
+        MemberStatus::Banned,
+    ]
+    .iter()
+    .any(|s| s.as_str() == status)
+}
+
 #[cfg(test)]
 mod tests {
+    use super::member_refused;
+
     #[test]
     #[ignore = "test ticket: unit: label, allow-list, recvWindow and timestamp rules (XAP-6, XAP-7)"]
     fn rules() {}
+
+    #[test]
+    fn banned_suspended_deleted_members_are_refused() {
+        for s in ["BANNED", "SUSPENDED", "DELETED"] {
+            assert!(member_refused(s), "{s}");
+        }
+        for s in ["ACTIVE", "ONBOARDING", "PAUSED"] {
+            assert!(!member_refused(s), "{s}");
+        }
+    }
 }

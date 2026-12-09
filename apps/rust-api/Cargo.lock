@@ -3689,6 +3689,7 @@ dependencies = [
 name = "oxb_mod_apikeys"
 version = "0.0.0"
 dependencies = [
+ "async-trait",
  "axum",
  "chrono",
  "oxb_infra_cache",
