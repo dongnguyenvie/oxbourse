@@ -12,6 +12,7 @@ use crate::domain::stats::SortColumn;
 use uuid::Uuid;
 
 pub mod moderation;
+pub mod my_activity;
 
 /// One `copy_lead_applications` row.
 #[derive(Debug, Clone, sqlx::FromRow)]

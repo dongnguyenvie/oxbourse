@@ -12,33 +12,35 @@ mod admin_set_lead_portfolio_caps;
 mod admin_set_lead_portfolio_hidden;
 mod admin_suspend_lead_portfolio;
 mod apply_lead_trader;
+mod audit;
 mod cancel_all_my_lead_portfolio_orders;
 mod cancel_my_lead_portfolio_order;
 mod close_my_lead_portfolio_position;
+mod compute_stats_job;
 mod copy_wallet;
 mod follow_lead_trader;
+mod get_lead_trader;
 mod get_my_lead_application;
 mod get_my_lead_portfolio;
 mod get_my_lead_portfolio_balance;
 mod lead_desk;
+mod list_leaderboard;
+mod list_my_copy_mirrors;
+mod list_my_copy_profit_shares;
 mod list_my_copy_wallets;
 mod list_my_lead_portfolio_open_orders;
 mod list_my_lead_portfolio_order_history;
 mod list_my_lead_portfolio_positions;
 mod list_my_lead_portfolio_transfers;
 mod mirror;
+mod moderate_portfolio;
 mod place_my_lead_portfolio_order;
-mod set_my_lead_portfolio_leverage;
-mod transfer_my_lead_portfolio_funds;
 mod profit_share;
+mod set_my_lead_portfolio_leverage;
 mod settle_profit_shares_job;
+mod transfer_my_lead_portfolio_funds;
 mod unfollow_lead_trader;
 mod update_my_copy_wallet;
-mod audit;
-mod compute_stats_job;
-mod get_lead_trader;
-mod list_leaderboard;
-mod moderate_portfolio;
 mod update_my_lead_portfolio;
 
 pub use admin_approve_lead_application::{
@@ -58,6 +60,7 @@ pub use admin_set_lead_portfolio_hidden::{
 };
 pub use admin_suspend_lead_portfolio::{AdminSuspendLeadPortfolio, AdminSuspendLeadPortfolioInput};
 pub use apply_lead_trader::{ApplyLeadTrader, ApplyLeadTraderInput};
+pub use audit::{Audit, Meta};
 pub use cancel_all_my_lead_portfolio_orders::CancelAllMyLeadPortfolioOrders;
 pub use cancel_my_lead_portfolio_order::CancelMyLeadPortfolioOrder;
 pub use close_my_lead_portfolio_position::{
@@ -65,17 +68,20 @@ pub use close_my_lead_portfolio_position::{
 };
 pub use copy_wallet::{CopyAccounts, CopyWallet};
 pub use follow_lead_trader::{FollowLeadTrader, FollowLeadTraderInput};
+pub use get_lead_trader::{GetLeadTrader, StatsLine};
 pub use get_my_lead_application::GetMyLeadApplication;
 pub use get_my_lead_portfolio::GetMyLeadPortfolio;
 pub use get_my_lead_portfolio_balance::GetMyLeadPortfolioBalance;
 pub use lead_desk::{
     DeskBalance, DeskCanceled, DeskOrder, DeskOrderRequest, DeskPlaced, DeskPosition, LeadDesk,
 };
+pub use list_leaderboard::{LeaderboardEntry, ListLeaderboardInput};
 pub use list_my_lead_portfolio_open_orders::ListMyLeadPortfolioOpenOrders;
 pub use list_my_lead_portfolio_order_history::ListMyLeadPortfolioOrderHistory;
 pub use list_my_lead_portfolio_positions::ListMyLeadPortfolioPositions;
 pub use list_my_lead_portfolio_transfers::ListMyLeadPortfolioTransfers;
 pub use mirror::{CopyOrder, CopyPlaced, MirrorEngine, MirrorVenue, VenueFill, VenueMarket};
+pub use oxb_mod_admin_port::StaffAction;
 pub use place_my_lead_portfolio_order::{
     PlaceMyLeadPortfolioOrder, PlaceMyLeadPortfolioOrderInput,
 };
@@ -87,10 +93,6 @@ pub use transfer_my_lead_portfolio_funds::{
 };
 pub use unfollow_lead_trader::{UnfollowLeadTrader, UnfollowLeadTraderInput};
 pub use update_my_copy_wallet::{UpdateMyCopyWallet, UpdateMyCopyWalletInput};
-pub use audit::{Audit, Meta};
-pub use get_lead_trader::{GetLeadTrader, StatsLine};
-pub use list_leaderboard::{LeaderboardEntry, ListLeaderboardInput};
-pub use oxb_mod_admin_port::StaffAction;
 pub use update_my_lead_portfolio::{UpdateMyLeadPortfolio, UpdateMyLeadPortfolioInput};
 
 use std::sync::Arc;
@@ -105,6 +107,8 @@ use uuid::Uuid;
 use crate::domain::Visibility;
 pub use crate::domain::stats::DayFacts;
 use crate::infra::{ApplicationRow, PortfolioRow};
+pub use list_my_copy_mirrors::ListMyCopyMirrors;
+pub use list_my_copy_profit_shares::ListMyCopyProfitShares;
 
 /// What the requirements of CPY-1 are checked against, read from the other modules by an adapter
 /// in `oxb_app` (ENG-583).
@@ -242,6 +246,7 @@ pub struct UseCases {
 
 impl UseCases {
     /// Binds the use cases to their components.
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         db: Db,
         clock: Arc<dyn Clock>,
