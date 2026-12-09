@@ -8,7 +8,11 @@
  * where they are needed, so the barrel stays cheap and cycle-free.
  */
 export { default as WalletBalances } from './components/wallet-balances.vue';
+export { default as WalletDepositDialog } from './components/wallet-deposit-dialog.vue';
+export { default as WalletWithdrawDialog } from './components/wallet-withdraw-dialog.vue';
+export { default as WalletWithdrawals } from './components/wallet-withdrawals.vue';
 export { default as WalletTransferDialog } from './components/wallet-transfer-dialog.vue';
 export { useWallet } from './composables/use-wallet';
+export { useWithdrawals } from './composables/use-withdrawals';
 export { WALLET_TYPES } from './wallet-types';
 export type { WalletAsset, WalletBalanceRow, WalletType } from './wallet-types';

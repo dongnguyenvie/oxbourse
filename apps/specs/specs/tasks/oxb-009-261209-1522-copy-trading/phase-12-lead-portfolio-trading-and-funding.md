@@ -39,7 +39,7 @@ commit (ENG-531).
 
 ## Files owned
 
-- Create: `apps/rust-api/migrations/20261210011200_copytrading_lead_portfolio_trading.sql`,
+- Create: `apps/rust-api/migrations/20261210181200_copytrading_lead_portfolio_trading.sql`,
   copytrading `app/lead_desk.rs`, `domain/lead_desk.rs`, `infra/lead_transfers.rs`,
   `http/lead_desk_schemas.rs`, and per operation `app/<op>.rs` + `http/<op>.rs` for
   `transferMyLeadPortfolioFunds`, `listMyLeadPortfolioTransfers`, `getMyLeadPortfolioBalance`,
@@ -57,7 +57,7 @@ commit (ENG-531).
 
 ## Steps
 
-1. `pnpm gen rust:migration copytrading lead_portfolio_trading` (renamed to `20261210011200`):
+1. `pnpm gen rust:migration copytrading lead_portfolio_trading` (renamed to `20261210181200`):
    `copy_lead_portfolios.max_slippage_bps`, `copy_mirrors.slippage_bps`, `copy_lead_transfers`.
 2. `pnpm gen rust:operation copytrading <op> ...` for the eleven operations (tag `copytrading`,
    paths under `/copy/lead-portfolio/me/`), then the use cases on the `LeadDesk` port the module

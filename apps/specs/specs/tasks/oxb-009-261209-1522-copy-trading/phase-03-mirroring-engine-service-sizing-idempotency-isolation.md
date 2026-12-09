@@ -37,7 +37,7 @@ CPY-20, CPY-21, CPY-22, CPY-23, CPY-25; rules not yet specified are written into
 <!-- Only these change. Shared wiring: per-owner files (one registration file per module) rather than
      one list two phases append to; a shared root file (package.json scripts, lockfile) names its owner. -->
 
-- Create: `apps/rust-api/migrations/20261210010300_copytrading_mirroring.sql`,
+- Create: `apps/rust-api/migrations/20261210180300_copytrading_mirroring.sql`,
   `apps/rust-api/crates/modules/copytrading/src/domain/mirror.rs`,
   `apps/rust-api/crates/modules/copytrading/src/app/mirror.rs`,
   `apps/rust-api/crates/modules/copytrading/src/infra/mirrors.rs`,
@@ -50,7 +50,7 @@ CPY-20, CPY-21, CPY-22, CPY-23, CPY-25; rules not yet specified are written into
 
 ## Steps
 
-1. `pnpm gen rust:migration copytrading mirroring` (renamed to `20261210010300`): `copy_mirror_cursors`,
+1. `pnpm gen rust:migration copytrading mirroring` (renamed to `20261210180300`): `copy_mirror_cursors`,
    `copy_lead_positions`, `copy_mirrors`.
 2. Domain `mirror`: split of a lead fill into reducing and opening parts, sizing per mode, lot and tick
    rounding, slippage cap, TP/SL prices, max loss test.

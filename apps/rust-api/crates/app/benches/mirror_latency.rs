@@ -4,16 +4,19 @@
 //! What is real: the fan-out transaction, the `copy_mirrors` queue, the copier batches as the
 //! engine's dispatcher runs them (batches of `BATCH` wallets, at most half the pool or
 //! `MAX_BATCHES` at once, each one prepare transaction, the orders at once, one record statement),
-//! the pool. What is simulated ([`BenchVenue`]): the futures side. `fund` runs one
-//! ledger-like insert on the copier's transaction (so the transaction holds a connection as the
-//! real margin transfer does); `place` waits `BENCH_PLACE_MS` (default 1 ms) for the futures
-//! engine round trip; the other reads are answered from memory.
+//! the pool, and the ledger through the futures-side adapter (`CopytradingMirror`): every copy
+//! reads its wallet's funds and futures balances on the ledger, moves its margin out of
+//! `copy:<walletId>` (`copy-margin:` entries) and sweeps it back once flat. The fills alternate
+//! an open and a close, so every fill moves money for every copier. What is simulated
+//! ([`BenchVenue`]): the lead's fills, the symbol and the futures order path; `place` waits
+//! `BENCH_PLACE_MS` (default 1 ms) for the futures engine round trip and fills in full.
 //!
 //! Knobs: `BENCH_COPIERS` (1000), `BENCH_FILLS` (20, after 2 warm-up fills), `BENCH_PLACE_MS`
-//! (1), `BENCH_POOL` (20, `DbOptions` default), `BENCH_FAILING` (0: copiers whose margin
+//! (1), `BENCH_POOL` (20, `DB_MAX_OPEN_CONNS` default), `BENCH_FAILING` (0: copiers whose margin
 //! transfer fails with a database error that aborts the transaction, to measure the cost of the
-//! batch splitting down to them; their copies must end `failed` after the retries, every other
-//! copy `placed`). Exits non-zero when the p99 exceeds 200 ms.
+//! batch splitting down to them; their opening copies must end `failed` after the retries, every
+//! other copy `placed`). Exits non-zero when the p99 exceeds 200 ms; panics when a copy wallet
+//! does not end with its funds.
 
 #![allow(
     missing_docs,
@@ -25,29 +28,39 @@
     clippy::expect_used
 )]
 
-use std::sync::Arc;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
-use oxb_kernel_core::paging::{Page, PageInput};
-use oxb_kernel_core::{AppError, SystemClock, ids};
-use oxb_kernel_db::{Db, DbOptions, Tx};
-use oxb_kernel_http::Guards;
+use oxb_app::Runtime;
+use oxb_app::adapters::{
+    CopytradingAccounts, CopytradingAudit, CopytradingDesk, CopytradingEligibility,
+    CopytradingMirror, CopytradingStats,
+};
+use oxb_kernel_config::{Config, Vars};
+use oxb_kernel_core::{AppError, ids};
+use oxb_kernel_db::{Db, Tx};
 use oxb_mod_copytrading::app::{
-    Audit, BATCH, CopierBook, CopyAccounts, CopyOrder, CopyPlaced, DayFacts, DeskBalance,
-    DeskCanceled, DeskOrder, DeskOrderRequest, DeskPlaced, DeskPosition, LeadDesk, LeadEligibility,
-    LeadFacts, MAX_BATCHES, MirrorEngine, MirrorVenue, StaffAction, StatsSource, UseCases,
-    VenueFill, VenueMarket,
+    BATCH, CopyOrder, CopyPlaced, Funding, MAX_BATCHES, MirrorEngine, MirrorVenue, MoneyQuery,
+    Sweep, UseCases, VenueFill, VenueMarket, WalletMoney,
 };
 use oxb_mod_copytrading::domain::mirror::{MarketRules, Side};
 use oxb_mod_copytrading::infra::mirrors::CursorRow;
+use oxb_mod_ledger::Ledger;
+use oxb_mod_ledger_port::{
+    AccountKey, Amount, Book, EntryKind, NewEntry, NewPosting, Owner, Side as LedgerSide,
+    SubBalance, WalletType,
+};
 use rust_decimal::Decimal;
 use uuid::Uuid;
 
 /// CPY-24: p99 lead fill to mirrored order accepted.
 const TARGET_P99: Duration = Duration::from_millis(200);
 const SYMBOL: &str = "BTCUSDT";
+/// One USDT in minor units (settle scale 6).
+const USDT: i128 = 1_000_000;
 
 fn env<T: std::str::FromStr>(name: &str, default: T) -> T {
     std::env::var(name)
@@ -56,13 +69,29 @@ fn env<T: std::str::FromStr>(name: &str, default: T) -> T {
         .unwrap_or(default)
 }
 
+/// The real futures-side adapter for the ledger; the lead's fills, the symbol and the order path
+/// simulated.
 struct BenchVenue {
+    real: CopytradingMirror,
     asset: Uuid,
     place_delay: Duration,
-    /// Wallets whose `fund` fails and aborts the transaction (CPY-23 isolation).
-    failing: std::collections::HashSet<Uuid>,
-    /// The last seq of the lead stream the bench published.
+    /// Wallets whose margin transfer fails and aborts the transaction (CPY-23 isolation).
+    failing: HashSet<Uuid>,
+    /// The last seq of the lead stream the bench published; odd seqs buy, even ones sell.
     head: AtomicI64,
+    /// The copy positions the simulated order path built, by wallet.
+    positions: Mutex<HashMap<Uuid, Decimal>>,
+}
+
+impl BenchVenue {
+    fn position(&self, wallet: Uuid) -> Decimal {
+        self.positions
+            .lock()
+            .unwrap()
+            .get(&wallet)
+            .copied()
+            .unwrap_or_default()
+    }
 }
 
 #[async_trait]
@@ -82,7 +111,7 @@ impl MirrorVenue for BenchVenue {
                 event_index: 0,
                 maker: false,
                 symbol: SYMBOL.to_owned(),
-                side: Side::Buy,
+                side: if seq % 2 == 1 { Side::Buy } else { Side::Sell },
                 quantity: Decimal::ONE,
                 price: Decimal::from(50_000),
                 at: chrono::Utc::now(),
@@ -109,34 +138,33 @@ impl MirrorVenue for BenchVenue {
     }
 
     async fn balance(&self, _account: Uuid, _asset: Uuid) -> Result<i128, AppError> {
-        Ok(1_000_000_000_000)
+        // the lead's equity: only the copier's own controls size its copy (fixed amount)
+        Ok(1_000_000 * USDT)
     }
 
-    async fn free(&self, _account: Uuid, _asset: Uuid) -> Result<i128, AppError> {
-        Ok(0)
+    async fn free(&self, account: Uuid, asset: Uuid) -> Result<i128, AppError> {
+        self.real.free(account, asset).await
     }
 
     async fn unrealized(&self, _account: Uuid) -> Result<i128, AppError> {
         Ok(0)
     }
 
-    async fn position(&self, _account: Uuid, _symbol: &str) -> Result<Decimal, AppError> {
-        Ok(Decimal::ZERO)
-    }
-
-    async fn funds(&self, _tx: &mut Tx<'_>, _wallet: Uuid, _asset: Uuid) -> Result<i128, AppError> {
-        Ok(1_000_000_000)
-    }
-
-    async fn fund(
+    async fn money(
         &self,
         tx: &mut Tx<'_>,
-        wallet: Uuid,
-        _asset: Uuid,
-        amount: i128,
-        key: &str,
-    ) -> Result<(), AppError> {
-        if self.failing.contains(&wallet) {
+        wallets: &[MoneyQuery<'_>],
+    ) -> Result<Vec<WalletMoney>, AppError> {
+        // the ledger is real, the positions are the simulated order path's
+        let mut money = self.real.money(tx, wallets).await?;
+        for (m, q) in money.iter_mut().zip(wallets) {
+            m.position = self.position(q.wallet);
+        }
+        Ok(money)
+    }
+
+    async fn fund(&self, tx: &mut Tx<'_>, moves: &[Funding]) -> Result<(), AppError> {
+        if moves.iter().any(|m| self.failing.contains(&m.wallet)) {
             // a database error aborts the transaction, as a broken ledger account would
             let e = sqlx::query("SELECT 1 / 0")
                 .execute(tx.executor())
@@ -144,21 +172,17 @@ impl MirrorVenue for BenchVenue {
                 .expect_err("division by zero");
             return Err(AppError::internal(e));
         }
-        // one ledger-like write on the copier's transaction
-        sqlx::query(
-            "INSERT INTO bench_ledger (wallet_id, key, amount) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
-        )
-        .bind(wallet)
-        .bind(key)
-        .bind(i64::try_from(amount).unwrap_or(i64::MAX))
-        .execute(tx.executor())
-        .await
-        .map_err(AppError::internal)?;
-        Ok(())
+        self.real.fund(tx, moves).await
     }
 
-    async fn sweep(&self, _wallet: Uuid, _asset: Uuid, _key: &str) -> Result<(), AppError> {
-        Ok(())
+    async fn sweep(&self, sweeps: &[Sweep]) -> Result<(), AppError> {
+        // a wallet holding a simulated position is not flat
+        let flat: Vec<Sweep> = sweeps
+            .iter()
+            .filter(|s| self.position(s.wallet).is_zero())
+            .cloned()
+            .collect();
+        self.real.sweep(&flat).await
     }
 
     async fn set_leverage(
@@ -171,151 +195,24 @@ impl MirrorVenue for BenchVenue {
         Ok(())
     }
 
-    async fn place(&self, _order: &CopyOrder) -> Result<CopyPlaced, AppError> {
+    async fn place(&self, order: &CopyOrder) -> Result<CopyPlaced, AppError> {
         tokio::time::sleep(self.place_delay).await;
+        let signed = match order.side {
+            Side::Buy => order.quantity,
+            Side::Sell => -order.quantity,
+        };
+        *self
+            .positions
+            .lock()
+            .unwrap()
+            .entry(order.wallet)
+            .or_default() += signed;
         Ok(CopyPlaced {
             order_id: 1,
             answered: true,
             status: "filled".to_owned(),
-            executed: Decimal::new(2, 2),
+            executed: order.quantity,
         })
-    }
-}
-
-struct NoEligibility;
-
-#[async_trait]
-impl LeadEligibility for NoEligibility {
-    async fn facts(&self, _member: Uuid) -> Result<LeadFacts, AppError> {
-        Err(AppError::internal("not used by the bench"))
-    }
-}
-
-struct NoStats;
-
-#[async_trait]
-impl StatsSource for NoStats {
-    async fn daily_facts(&self, _: Uuid) -> Result<Vec<DayFacts>, AppError> {
-        Err(AppError::internal("not used by the bench"))
-    }
-    async fn equity(&self, _: Uuid) -> Result<i64, AppError> {
-        Err(AppError::internal("not used by the bench"))
-    }
-    async fn copier_book(&self, _: Uuid) -> Result<CopierBook, AppError> {
-        Err(AppError::internal("not used by the bench"))
-    }
-}
-
-struct NoDesk;
-
-#[async_trait]
-impl LeadDesk for NoDesk {
-    async fn settlement(&self) -> Result<(Uuid, u32), AppError> {
-        Err(AppError::internal("not used by the bench"))
-    }
-    async fn balance(&self, _: Uuid, _: Uuid) -> Result<DeskBalance, AppError> {
-        Err(AppError::internal("not used by the bench"))
-    }
-    async fn transfer(
-        &self,
-        _: &mut Tx<'_>,
-        _: Uuid,
-        _: Uuid,
-        _: Uuid,
-        _: i64,
-        _: bool,
-        _: &str,
-    ) -> Result<(), AppError> {
-        Err(AppError::internal("not used by the bench"))
-    }
-    async fn place(&self, _: Uuid, _: DeskOrderRequest, _: &str) -> Result<DeskPlaced, AppError> {
-        Err(AppError::internal("not used by the bench"))
-    }
-    async fn cancel(&self, _: Uuid, _: i64) -> Result<DeskPlaced, AppError> {
-        Err(AppError::internal("not used by the bench"))
-    }
-    async fn cancel_all(&self, _: Uuid, _: Option<String>) -> Result<DeskCanceled, AppError> {
-        Err(AppError::internal("not used by the bench"))
-    }
-    async fn set_leverage(
-        &self,
-        _: Uuid,
-        _: &str,
-        _: u32,
-        _: &str,
-    ) -> Result<DeskPosition, AppError> {
-        Err(AppError::internal("not used by the bench"))
-    }
-    async fn positions(&self, _: Uuid, _: Option<&str>) -> Result<Vec<DeskPosition>, AppError> {
-        Err(AppError::internal("not used by the bench"))
-    }
-    async fn open_orders(
-        &self,
-        _: Uuid,
-        _: Option<&str>,
-        _: &PageInput,
-    ) -> Result<Page<DeskOrder>, AppError> {
-        Err(AppError::internal("not used by the bench"))
-    }
-    async fn order_history(
-        &self,
-        _: Uuid,
-        _: Option<&str>,
-        _: &PageInput,
-    ) -> Result<Page<DeskOrder>, AppError> {
-        Err(AppError::internal("not used by the bench"))
-    }
-}
-
-struct NoAudit;
-
-#[async_trait]
-impl Audit for NoAudit {
-    async fn record(&self, _: &mut Tx<'_>, _: StaffAction) -> Result<(), AppError> {
-        Err(AppError::internal("not used by the bench"))
-    }
-}
-
-struct NoAccounts;
-
-#[async_trait]
-impl CopyAccounts for NoAccounts {
-    async fn settlement_asset(&self) -> Result<Uuid, AppError> {
-        Err(AppError::internal("not used by the bench"))
-    }
-    async fn held(&self, _: Uuid, _: Uuid) -> Result<(i128, i128), AppError> {
-        Ok((0, 0))
-    }
-    async fn fund(
-        &self,
-        _: &mut Tx<'_>,
-        _: Uuid,
-        _: Uuid,
-        _: Uuid,
-        _: i64,
-        _: &str,
-    ) -> Result<(), AppError> {
-        Err(AppError::internal("not used by the bench"))
-    }
-    async fn available(&self, _: &mut Tx<'_>, _: Uuid, _: Uuid) -> Result<i128, AppError> {
-        Err(AppError::internal("not used by the bench"))
-    }
-    async fn refund(
-        &self,
-        _: &mut Tx<'_>,
-        _: Uuid,
-        _: Uuid,
-        _: Uuid,
-        _: i64,
-        _: &str,
-    ) -> Result<(), AppError> {
-        Err(AppError::internal("not used by the bench"))
-    }
-    async fn open_positions(&self, _: &mut Tx<'_>, _: Uuid) -> Result<i64, AppError> {
-        Err(AppError::internal("not used by the bench"))
-    }
-    async fn close_positions(&self, _: &mut Tx<'_>, _: Uuid) -> Result<(), AppError> {
-        Err(AppError::internal("not used by the bench"))
     }
 }
 
@@ -328,12 +225,27 @@ fn ms(d: Duration) -> f64 {
     d.as_secs_f64() * 1000.0
 }
 
-async fn seed(db: &Db, portfolio: Uuid, asset: Uuid, copiers: usize) -> Vec<Uuid> {
+fn futures_key(owner: Owner, asset: Uuid) -> AccountKey {
+    AccountKey {
+        owner,
+        asset_id: asset,
+        book: Book::Real,
+        wallet_type: WalletType::Futures,
+        sub_balance: SubBalance::Available,
+    }
+}
+
+/// The portfolio and `copiers` fixed-amount wallets (10 USDT a copy at 10×), each with 100 USDT
+/// in `copy:<walletId>` from the bench's faucet account.
+async fn seed(
+    db: &Db,
+    ledger: &Ledger,
+    faucet: &str,
+    portfolio: Uuid,
+    asset: Uuid,
+    copiers: usize,
+) -> Vec<Uuid> {
     let pool = db.pool();
-    sqlx::query("CREATE TABLE IF NOT EXISTS bench_ledger (wallet_id UUID NOT NULL, key TEXT NOT NULL, amount BIGINT NOT NULL, PRIMARY KEY (wallet_id, key))")
-        .execute(pool)
-        .await
-        .expect("bench ledger");
     sqlx::query("INSERT INTO copy_lead_portfolios (id, member_id, nickname) VALUES ($1, $2, $3)")
         .bind(portfolio)
         .bind(ids::new())
@@ -341,22 +253,74 @@ async fn seed(db: &Db, portfolio: Uuid, asset: Uuid, copiers: usize) -> Vec<Uuid
         .execute(pool)
         .await
         .expect("portfolio");
+    sqlx::query("UPDATE copy_lead_portfolios SET max_copiers = $2 WHERE id = $1")
+        .bind(portfolio)
+        .bind(i32::try_from(copiers).unwrap_or(i32::MAX))
+        .execute(pool)
+        .await
+        .expect("max copiers");
     let wallets: Vec<Uuid> = (0..copiers).map(|_| ids::new()).collect();
     for chunk in wallets.chunks(500) {
         let copier_ids: Vec<Uuid> = chunk.iter().map(|_| ids::new()).collect();
         sqlx::query(
-            "INSERT INTO copy_wallets (id, copier_id, portfolio_id, asset_id, mode, fixed_margin, leverage, invested, high_water_mark)
-             SELECT w, c, $3, $4, 'fixed_amount', 100000000, 10, 1000000000, 1000000000
+            "INSERT INTO copy_wallets (id, copier_id, portfolio_id, asset_id, mode, fixed_margin, \
+             leverage, invested, high_water_mark, profit_share_bps, created_at) \
+             SELECT w, c, $3, $4, 'fixed_amount', $5, 10, $6, $6, 1000, now() - interval '1 minute' \
              FROM UNNEST($1::uuid[], $2::uuid[]) AS t(w, c)",
         )
         .bind(chunk)
         .bind(&copier_ids)
         .bind(portfolio)
         .bind(asset)
+        .bind(i64::try_from(10 * USDT).unwrap_or(i64::MAX))
+        .bind(i64::try_from(100 * USDT).unwrap_or(i64::MAX))
         .execute(pool)
         .await
         .expect("wallets");
     }
+    let mut tx = db.begin().await.expect("begin");
+    let from = ledger
+        .account(
+            &mut tx,
+            &futures_key(Owner::System(faucet.to_owned()), asset),
+        )
+        .await
+        .expect("faucet");
+    for w in &wallets {
+        let to = ledger
+            .account(
+                &mut tx,
+                &futures_key(Owner::System(format!("copy:{w}")), asset),
+            )
+            .await
+            .expect("funds account");
+        let amount = Amount::from_minor(100 * USDT);
+        ledger
+            .post(
+                &mut tx,
+                &NewEntry {
+                    idempotency_key: format!("{faucet}:{w}"),
+                    kind: EntryKind::Transfer,
+                    reference: None,
+                    reverses_entry_id: None,
+                    postings: vec![
+                        NewPosting {
+                            account_id: from,
+                            side: LedgerSide::Debit,
+                            amount,
+                        },
+                        NewPosting {
+                            account_id: to,
+                            side: LedgerSide::Credit,
+                            amount,
+                        },
+                    ],
+                },
+            )
+            .await
+            .expect("fund the copy wallet");
+    }
+    tx.commit().await.expect("commit");
     wallets
 }
 
@@ -371,36 +335,56 @@ async fn main() {
     let warmup = 2usize;
     let place_ms: u64 = env("BENCH_PLACE_MS", 1);
     let failing: usize = env("BENCH_FAILING", 0);
-    let mut opts = DbOptions::new(url);
-    opts.max_connections = env("BENCH_POOL", opts.max_connections);
-    opts.min_connections = opts.max_connections;
-    let pool_size = opts.max_connections;
-    let db = Db::connect_lazy(&opts).expect("BENCH_DATABASE_URL");
+    let pool_size: u32 = env("BENCH_POOL", 20);
+    let pool_text = pool_size.to_string();
+    let pairs = vec![
+        ("DATABASE_URL", url.as_str()),
+        ("DB_MAX_OPEN_CONNS", pool_text.as_str()),
+        ("AUTH_OTP_SECRET", "otp-secret-otp-secret-otp-secret"),
+        ("SMTP_HOST", ""),
+        (
+            "APP_ENCRYPTION_KEY",
+            "MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=",
+        ),
+    ];
+    let cfg = Config::from_vars(&Vars::from_pairs(pairs)).expect("config");
+    let rt = Runtime::build(cfg).await.expect("runtime");
+    let deps = rt.deps.clone();
+    let db = deps.db.clone();
     oxb_kernel_db::migrate_up(&db).await.expect("migrate");
 
+    let asset: Uuid = sqlx::query_scalar("SELECT id FROM assets WHERE code = 'USDT'")
+        .fetch_one(db.pool())
+        .await
+        .expect("the USDT asset (migrations seed it)");
+    let ledger = Ledger::new(deps.clock.clone());
+    let faucet = format!(
+        "bench_faucet:{}",
+        ids::new().simple().to_string()[..12].to_uppercase()
+    );
     let portfolio = ids::new();
-    let asset = ids::new();
-    let wallets = seed(&db, portfolio, asset, copiers).await;
+    let wallets = seed(&db, &ledger, &faucet, portfolio, asset, copiers).await;
     let venue = Arc::new(BenchVenue {
+        real: CopytradingMirror::new(&deps),
         asset,
         place_delay: Duration::from_millis(place_ms),
         failing: wallets.iter().take(failing).copied().collect(),
         head: AtomicI64::new(0),
+        positions: Mutex::default(),
     });
-    let clock = Arc::new(SystemClock);
     let cases = Arc::new(UseCases::new(
         db.clone(),
-        clock.clone(),
-        Arc::new(NoEligibility),
-        Arc::new(NoAccounts),
-        Arc::new(NoDesk),
-        Arc::new(NoStats),
-        Arc::new(Guards::new()),
-        Arc::new(NoAudit),
+        deps.clock.clone(),
+        Arc::new(CopytradingEligibility::new(&deps)),
+        Arc::new(CopytradingAccounts::new(&deps)),
+        Arc::new(CopytradingDesk::new(&deps)),
+        Arc::new(CopytradingStats::new(&deps)),
+        deps.guards.clone(),
+        Arc::new(CopytradingAudit::new(&deps)),
     ));
     let engine = Arc::new(MirrorEngine::new(
         db.clone(),
-        clock,
+        deps.clock.clone(),
         cases,
         venue.clone(),
         50,
@@ -420,7 +404,7 @@ async fn main() {
         assert_eq!(woken.len(), copiers, "every wallet got a copy");
         // what the dispatcher does: batches of `BATCH` wallets, a bounded number at once; a
         // copier's order is accepted when its outcome is recorded
-        let done = Arc::new(std::sync::Mutex::new(Vec::with_capacity(copiers)));
+        let done = Arc::new(Mutex::new(Vec::with_capacity(copiers)));
         let mut set = tokio::task::JoinSet::new();
         for chunk in woken.chunks(BATCH) {
             let engine = Arc::clone(&engine);
@@ -449,9 +433,10 @@ async fn main() {
         }
     }
     let failing_ids: Vec<Uuid> = wallets.iter().take(failing).copied().collect();
+    // a failing copier never opens, so its closing copies have nothing to reduce and are placed
     let (wrong_ok, wrong_failing): (i64, i64) = sqlx::query_as(
         "SELECT count(*) FILTER (WHERE NOT wallet_id = ANY($2) AND status <> 'placed'), \
-         count(*) FILTER (WHERE wallet_id = ANY($2) AND status <> 'failed') \
+         count(*) FILTER (WHERE wallet_id = ANY($2) AND lead_side = 'buy' AND status <> 'failed') \
          FROM copy_mirrors WHERE portfolio_id = $1",
     )
     .bind(portfolio)
@@ -462,7 +447,29 @@ async fn main() {
     assert_eq!(wrong_ok, 0, "every copy of a working copier ended `placed`");
     assert_eq!(
         wrong_failing, 0,
-        "every copy of a failing copier ended `failed`"
+        "every opening copy of a failing copier ended `failed`"
+    );
+    // the money moved and came back: no copy wallet lost or gained any (no fee or PnL is
+    // simulated), and after the last fill (a close) each holds it all in `copy:<walletId>`
+    let keys: Vec<AccountKey> = wallets
+        .iter()
+        .flat_map(|w| {
+            [
+                futures_key(Owner::System(format!("copy:{w}")), asset),
+                futures_key(Owner::Member(*w), asset),
+            ]
+        })
+        .collect();
+    let held: i128 = ledger
+        .balances_of(db.conn(), &keys)
+        .await
+        .expect("balances")
+        .into_iter()
+        .sum();
+    assert_eq!(
+        held,
+        100 * USDT * copiers as i128,
+        "every copy wallet holds its 100 USDT"
     );
 
     all.sort();
@@ -471,7 +478,7 @@ async fn main() {
     let p50 = percentile(&all, 0.50);
     let p99 = percentile(&all, 0.99);
     println!(
-        "CPY-24 mirroring latency: {copiers} copiers ({failing} failing), {fills} fills, pool {pool_size}, place {place_ms} ms"
+        "CPY-24 mirroring latency, real ledger: {copiers} copiers ({failing} failing), {fills} fills, pool {pool_size}, place {place_ms} ms"
     );
     println!(
         "  fan-out commit        p50 {:7.1} ms  p99 {:7.1} ms",

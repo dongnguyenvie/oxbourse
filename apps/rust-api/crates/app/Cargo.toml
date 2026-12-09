@@ -10,6 +10,7 @@ workspace = true
 
 # The wiring turns on every driver feature: the env picks one at boot (ENG-587).
 [dependencies]
+rustls = { workspace = true }
 oxb_kernel_config = { path = "../kernel/config" }
 oxb_kernel_core = { path = "../kernel/core" }
 oxb_kernel_db = { path = "../kernel/db" }
@@ -19,6 +20,7 @@ oxb_infra_audit = { path = "../infra/audit" }
 oxb_infra_cache = { path = "../infra/cache", features = ["memory", "redis"] }
 oxb_infra_events = { path = "../infra/events", features = ["postgres"] }
 oxb_infra_eventlog = { path = "../infra/eventlog", features = ["memory", "jetstream"] }
+oxb_infra_feeds = { path = "../infra/feeds", features = ["replay", "all"] }
 oxb_infra_mailer = { path = "../infra/mailer", features = ["smtp"] }
 oxb_infra_observability = { path = "../infra/observability" }
 oxb_infra_pubsub = { path = "../infra/pubsub", features = ["memory", "redis"] }
@@ -28,6 +30,8 @@ oxb_infra_ratelimit = { path = "../infra/ratelimit", default-features = false }
 oxb_infra_realtime = { path = "../infra/realtime" }
 oxb_infra_security = { path = "../infra/security" }
 oxb_infra_storage = { path = "../infra/storage", features = ["s3"] }
+# The wallet signer and its drivers (WAL-30, WAL-31).
+oxb_infra_signer = { path = "../infra/signer", features = ["mock", "remote"] }
 oxb_mod_appconfig = { path = "../modules/appconfig" }
 oxb_mod_users = { path = "../modules/users" }
 oxb_mod_auth = { path = "../modules/auth" }
@@ -39,6 +43,8 @@ oxb_mod_notifications = { path = "../modules/notifications" }
 oxb_mod_assets = { path = "../modules/assets" }
 oxb_mod_ledger = { path = "../modules/ledger" }
 oxb_mod_ledger_port = { path = "../modules/ledger_port" }
+oxb_mod_wallet = { path = "../modules/wallet" }
+oxb_mod_faucet = { path = "../modules/faucet" }
 oxb_mod_spot = { path = "../modules/spot" }
 oxb_mod_apikeys = { path = "../modules/apikeys" }
 oxb_mod_marketdata = { path = "../modules/marketdata" }
@@ -46,9 +52,11 @@ oxb_mod_futures = { path = "../modules/futures" }
 oxb_mod_copytrading = { path = "../modules/copytrading" }
 oxb_engine_matching = { path = "../engines/matching" }
 oxb_engine_risk = { path = "../engines/risk" }
-oxb_infra_index = { path = "../infra/index" }
-async-trait.workspace = true
+oxb_mod_paper = { path = "../modules/paper" }
+oxb_mod_binary = { path = "../modules/binary" }
+oxb_infra_index = { path = "../infra/index", features = ["eventlog"] }
 rust_decimal.workspace = true
+async-trait.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 uuid.workspace = true
@@ -76,3 +84,11 @@ tokio-tungstenite = "=0.29.0"
 futures-util.workspace = true
 jsonwebtoken.workspace = true
 base64.workspace = true
+# The anvil end-to-end suite reads the chain through the wallet's JSON-RPC transport (OXB-6.11).
+oxb_infra_chain = { path = "../infra/chain" }
+
+# CPY-24 / EXC-27: `BENCH_DATABASE_URL=postgres://… cargo bench -p oxb_app --bench mirror_latency`;
+# a custom main, on the real ledger adapter.
+[[bench]]
+name = "mirror_latency"
+harness = false

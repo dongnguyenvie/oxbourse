@@ -363,7 +363,6 @@ async fn lead_applications_and_their_review() {
 /// a suspended portfolio takes no follow and its moderation reason is on the staff list; hiding
 /// keeps the copiers; caps lower `maxCopiers`.
 #[tokio::test]
-#[ignore = "OXB-9.15, OXB-9.16: copy wallets cannot be funded (ledger account name) and follow deadlocks"]
 async fn portfolio_moderation() {
     let h = harness!();
     let admin = h.app.staff("admin").await;
@@ -639,7 +638,6 @@ async fn portfolio_settings() {
 /// CPY-10, CPY-15..CPY-18, CPY-76: follow funds the wallet in one entry and refuses what CPY-17
 /// lists; the reads show equity and PnL; update and unfollow; the refund minus the share.
 #[tokio::test]
-#[ignore = "OXB-9.15, OXB-9.16: copy wallets cannot be funded (ledger account name) and follow deadlocks"]
 async fn copy_wallet_lifecycle() {
     let h = harness!();
     let lead = h.lead(1_000).await;
@@ -909,7 +907,6 @@ async fn copy_wallet_lifecycle() {
 
 /// CPY-10, CPY-17: a copier follows at most 10 portfolios.
 #[tokio::test]
-#[ignore = "OXB-9.15, OXB-9.16: copy wallets cannot be funded (ledger account name) and follow deadlocks"]
 async fn at_most_ten_follows() {
     let h = harness!();
     let c = h.member(1_000).await;
@@ -930,7 +927,6 @@ async fn at_most_ten_follows() {
 /// refused short or beyond the withdrawal limit (which keeps `LEAD_MIN_BALANCE` while copiers
 /// follow); the balance and the transfer list read the portfolio's account.
 #[tokio::test]
-#[ignore = "OXB-9.15, OXB-9.16: copy wallets cannot be funded (ledger account name) and follow deadlocks"]
 async fn lead_desk_transfers_and_withdrawal_limit() {
     let h = harness!();
     let lead = h.lead(0).await;

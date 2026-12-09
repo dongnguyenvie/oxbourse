@@ -37,7 +37,7 @@ CPY-50; rules not yet specified are written into the spec in the same commit (EN
 <!-- Only these change. Shared wiring: per-owner files (one registration file per module) rather than
      one list two phases append to; a shared root file (package.json scripts, lockfile) names its owner. -->
 
-- Create: `apps/rust-api/migrations/20261210010800_copytrading_add_moderation_reason.sql`; in `crates/modules/copytrading`: `src/infra/moderation.rs`, `src/app/{audit,moderate_portfolio,admin_*}.rs`, `src/http/{admin_schemas,admin_*}.rs`; `crates/app/src/adapters/copytrading_audit.rs`; `apps/web/app/features/admin-copy-trading/`, `apps/web/app/views/admin/copy-trading/`, `apps/web/app/pages/admin/copy-trading.vue`
+- Create: `apps/rust-api/migrations/20261210180800_copytrading_add_moderation_reason.sql`; in `crates/modules/copytrading`: `src/infra/moderation.rs`, `src/app/{audit,moderate_portfolio,admin_*}.rs`, `src/http/{admin_schemas,admin_*}.rs`; `crates/app/src/adapters/copytrading_audit.rs`; `apps/web/app/features/admin-copy-trading/`, `apps/web/app/views/admin/copy-trading/`, `apps/web/app/pages/admin/copy-trading.vue`
 - Modify: copytrading `lib.rs`, `app/mod.rs`, `http/mod.rs`, `http/schemas.rs`, `infra/mod.rs`, `Cargo.toml`; `crates/app` adapters `mod.rs` and `modules/copytrading.rs`; permission `exchange:copy_write` in `packages/core` (`permission.enum.ts`, `rbac.constant.ts`), `kernel/core/src/enums.rs`, `admin_port` table; code `LEAD_APPLICATION_DECIDED` (core, `codes.rs`); `apps/web` `orval.config.ts`, `nuxt.config.ts`, `routes.ts`, EN and VI locales; spec `copy-trading.md` (CPY-51..53), `trading-admin.md` (XAD-1)
 
 ## Steps

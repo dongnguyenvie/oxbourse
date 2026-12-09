@@ -31,8 +31,3 @@ tracing.workspace = true
 [dev-dependencies]
 oxb_kernel_http = { path = "../../kernel/http" }
 proptest = { version = "=1.12.0", default-features = false, features = ["std"] }
-
-# CPY-24 / EXC-27: `BENCH_DATABASE_URL=postgres://… cargo bench -p oxb_mod_copytrading`; a custom main.
-[[bench]]
-name = "mirror_latency"
-harness = false
