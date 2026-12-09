@@ -34,7 +34,7 @@ RSK-50; rules not yet specified are written into the spec in the same commit (EN
 
 ## Files owned
 
-- Create: `apps/rust-api/migrations/20261209191001_futures_market_brackets.sql`
+- Create: `apps/rust-api/migrations/20261210000100_futures_market_brackets.sql`
 - Modify: `apps/specs/specs/oxbourse/futures.md` (FUT-11, RSK-6, RSK-7, RSK-50);
   `apps/rust-api/crates/modules/futures/src/{domain/market.rs,domain/mod.rs,domain/position.rs,infra/mod.rs,app/gateway.rs,app/view.rs,app/mod.rs,http/schemas.rs,http/compat/trade.rs,http/compat/public.rs}`;
   `apps/rust-api/crates/app/src/adapters/futures_risk.rs`
