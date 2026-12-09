@@ -1,0 +1,83 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { sandbox } from './sandbox.mjs';
+
+// check:enums and check:schema-names must pass on a good fixture and fail on a
+// deliberately broken one (RB-1.31). check:structure has its own file.
+
+const ENUM_TS = `export enum Role {\n  Admin = 'ADMIN',\n  User = 'USER',\n}\n`;
+const ENUM_RS = (extra = '') =>
+  `pub enum Role {\n    #[serde(rename = "ADMIN")]\n    Admin,\n    #[serde(rename = "USER")]\n    User,${extra}\n}\n`;
+const CODES_TS = `export const ErrorCode = {\n  NotFound: 'NOT_FOUND',\n} as const\n`;
+const CODES_RS = (id = 'NOT_FOUND', val = 'NOT_FOUND') => `pub const ${id}: &str = "${val}";\n`;
+
+function enums({ ts = ENUM_TS, rs = ENUM_RS(), codesTs = CODES_TS, codesRs = CODES_RS() } = {}) {
+  const sb = sandbox();
+  sb.write('packages/core/src/enums/role.enum.ts', ts);
+  sb.write('packages/core/src/constants/error-code.constant.ts', codesTs);
+  sb.write('apps/rust-api/crates/kernel/core/src/enums.rs', rs);
+  sb.write('apps/rust-api/crates/kernel/core/src/codes.rs', codesRs);
+  try {
+    return sb.run('check_enums', 'check-enums.mjs');
+  } finally {
+    sb.done();
+  }
+}
+
+test('check:enums passes when Rust mirrors core', () => {
+  const r = enums();
+  assert.equal(r.status, 0, r.out);
+  assert.match(r.out, /1 enum\(s\) and 1 error code\(s\) match/);
+});
+
+test('check:enums fails on a missing value, an extra Rust enum, a missing enum and bad codes', () => {
+  let r = enums({ rs: ENUM_RS().replace('    #[serde(rename = "USER")]\n    User,\n', '') });
+  assert.equal(r.status, 1);
+  assert.match(r.out, /Role values differ/);
+  r = enums({ rs: `${ENUM_RS()}pub enum Extra {\n    #[serde(rename = "X")]\n    X,\n}\n` });
+  assert.match(r.out, /Extra is not an enum of packages\/core/);
+  r = enums({ rs: '' });
+  assert.match(r.out, /enum Role of packages\/core is not mirrored/);
+  r = enums({ codesRs: CODES_RS('NOT_FOUND', 'MISSING') });
+  assert.equal(r.status, 1);
+  assert.match(r.out, /is not in ErrorCode/);
+  assert.match(r.out, /named by its value/);
+  r = enums({ codesTs: 'export const nothing = 1;\n' });
+  assert.match(r.out, /ErrorCode not found/);
+});
+
+function schemas(files) {
+  const sb = sandbox();
+  for (const [f, t] of Object.entries(files)) sb.write(`apps/rust-api/crates/${f}`, t);
+  try {
+    return sb.run('check_schema_names', 'check-schema-names.mjs');
+  } finally {
+    sb.done();
+  }
+}
+const schema = (name, attr = '') =>
+  `#[derive(Debug, ToSchema)]\n${attr}pub struct ${name} {\n    pub id: u32,\n}\n`;
+
+test('check:schema-names passes without a collision and counts schemas', () => {
+  const r = schemas({ 'modules/a/src/a.rs': schema('A'), 'modules/b/src/b.rs': schema('B') });
+  assert.equal(r.status, 0, r.out);
+  assert.match(r.out, /2 OpenAPI schema name\(s\), no collision/);
+});
+
+test('check:schema-names fails on two types with one name, and on an alias collision', () => {
+  let r = schemas({ 'modules/a/src/a.rs': schema('Page'), 'modules/b/src/b.rs': schema('Page') });
+  assert.equal(r.status, 1);
+  assert.match(r.out, /Page: .*a\.rs:\d+, .*b\.rs:\d+/);
+  r = schemas({
+    'modules/a/src/a.rs': schema('A'),
+    'modules/b/src/b.rs': schema('Other', '#[schema(as = a::A)]\n'),
+  });
+  assert.equal(r.status, 1);
+  assert.match(r.out, /- A:/);
+  // An alias that separates two same-named types is not a collision.
+  r = schemas({
+    'modules/a/src/a.rs': schema('Page'),
+    'modules/b/src/b.rs': schema('Page', '#[schema(as = BPage)]\n'),
+  });
+  assert.equal(r.status, 0, r.out);
+});

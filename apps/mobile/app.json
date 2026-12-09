@@ -1,0 +1,47 @@
+{
+  "expo": {
+    "name": "Boilerplate",
+    "slug": "go-ts-boilerplate",
+    "owner": "dongnguyenvie",
+    "scheme": "boilerplate",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "userInterfaceStyle": "automatic",
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 160,
+          "resizeMode": "contain",
+          "backgroundColor": "#4F46E5"
+        }
+      ],
+      "expo-localization",
+      "expo-secure-store",
+      "expo-web-browser",
+      "expo-apple-authentication",
+      "expo-iap",
+      "@sentry/react-native/expo",
+      "expo-image-picker",
+      ["expo-notifications", { "color": "#4F46E5", "defaultChannel": "messages" }]
+    ],
+    "experiments": { "typedRoutes": true },
+    "ios": {
+      "bundleIdentifier": "com.example.boilerplate",
+      "supportsTablet": false,
+      "usesAppleSignIn": true
+    },
+    "android": {
+      "package": "com.example.boilerplate",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/adaptive-icon.png",
+        "monochromeImage": "./assets/images/adaptive-icon-monochrome.png",
+        "backgroundColor": "#4F46E5"
+      }
+    },
+    "extra": { "eas": { "projectId": "2ba3f5c0-36f5-4f63-abfb-958996d08eaf" } }
+  }
+}

@@ -1,0 +1,125 @@
+/**
+ * Term list for `pnpm check:strip` (scripts/check-strip.mjs, ENG-561): what a fork of this repo
+ * must not keep once the boilerplate's demo is stripped (docs/new-project.md §6).
+ *
+ * ┌──────────────────────────────────────────────────────────────────────────────────────────┐
+ * │ FORK: EDIT THIS FILE. It lists the Boilerplate itself (its names) and its demo modules    │
+ * │ (chats, photos, safety, moderation, store subscriptions). In this repo the check fails by │
+ * │ design: it lists what is here.                                                            │
+ * │ - Drop a term or a prefix when the fork keeps that module (docs/new-project.md §2).       │
+ * │ - A hit you reviewed and keep goes in ALLOW with a reason, never a deleted term.          │
+ * └──────────────────────────────────────────────────────────────────────────────────────────┘
+ *
+ * A group:
+ *   name      shown in the report and selected with `--group <name>`
+ *   paths     git pathspecs to scan (tracked files); default: the whole repo
+ *   exclude   globs skipped for this group, on top of EXCLUDE
+ *   words     true: every pattern is matched as a word or a camelCase / snake_case part, ignoring
+ *             case (`gallery` hits `GalleryGrid`, `getGallery`, `GALLERY_LIMIT`, not `Galleria`);
+ *             false: the pattern is a plain JS regex source, case-sensitive unless it says `(?i:…)`
+ *   advisory  true: hits are listed for review but do not fail the check
+ *   patterns  JS regex sources; file paths are matched as well as file contents
+ */
+
+/** Never scanned: this list, the guide that names every term, lockfile, generated code. */
+export const EXCLUDE = [
+  'scripts/strip-terms.mjs',
+  'docs/new-project.md',
+  'pnpm-lock.yaml',
+  '**/__generated__/**',
+  'apps/rust-api/openapi.yaml',
+  'apps/rust-api/crates/infra/mailer/templates/gen/**',
+  // The strip plan that made this repo is named after the old product.
+  'apps/specs/specs/tasks/**',
+];
+
+/** Reviewed hits that stay: { path: '<glob>', line: '<regex source, optional>', why: '<reason>' }. */
+export const ALLOW = [
+  {
+    path: 'apps/rust-api/migrations/*_baseline.sql',
+    why: 'an applied migration is never edited (ENG-400); the fork writes its own baseline (docs/new-project.md §3.7)',
+  },
+  {
+    path: 'packages/repo-skills/IMPROVEMENTS.md',
+    why: 'retrospective of past plans: it names the product those plans built (history, not code)',
+  },
+  // Withdrawn sections keep their heading and a one-line note (ENG-562): the anchors stay valid.
+  ...[
+    ['apps/specs/specs/boilerplate/subscriptions.md', '^## Promo codes|^## Consumable packs'],
+    ['apps/specs/specs/boilerplate/web.md', '^## Matches, likes you'],
+  ].map(([path, line]) => ({ path, line, why: 'withdrawn section kept as a stub (ENG-562)' })),
+  {
+    path: 'apps/mobile/src/features/subscriptions/purchase-sync.tsx',
+    line: 'isConsumable',
+    why: 'expo-iap `finishTransaction` option name (subscriptions are not consumed), not a demo term',
+  },
+];
+
+export const GROUPS = [
+  {
+    name: 'names',
+    // docs/new-project.md §6: the boilerplate's own names, which the rename of §3.3 replaces.
+    words: false,
+    patterns: [
+      '(?i:go-ts-boilerplate)',
+      '(?i:rust-ts-boilerplate)',
+      'com\\.example\\.boilerplate',
+      'specs/boilerplate',
+      '(?<![A-Za-z0-9])BP-[0-9]+',
+    ],
+  },
+  {
+    name: 'prefixes',
+    // Rule prefixes of the demo modules' spec files, cited in code: CHA (chat), PHO (photos),
+    // SAF (safety), MOD (moderation), SUB (subscriptions). Drop the prefix of a module you keep.
+    paths: ['apps', 'packages', 'scripts'],
+    exclude: ['apps/specs/specs/**'],
+    words: false,
+    patterns: ['(?<![A-Za-z])(?:CHA|PHO|SAF|MOD|SUB)-[0-9]+'],
+  },
+  {
+    name: 'terms',
+    // The demo modules' vocabulary. Drop the lines of a module the fork keeps.
+    words: true,
+    patterns: [
+      // chats
+      'conversations?',
+      'chat[ _-]?messages?',
+      'send[ _-]?message',
+      'message[ _-]?(?:added|removed|sent|input|list)',
+      'typing[ _-]?indicators?',
+      'read[ _-]?receipts?',
+      'conversation[ _-]?gate',
+      // photos
+      'photos?',
+      'gallery',
+      'galleries',
+      // safety
+      'block[ _-]?(?:list|ed[ _-]?members?|member|user)s?',
+      'blocked[ _-]?members?',
+      'report[ _-]?(?:reasons?|sheet|member|snapshots?)',
+      'underage',
+      // moderation
+      'moderation',
+      'suspend(?:ed|s)?',
+      'suspension',
+      'ban[ _-]?list',
+      'appeals?',
+      // subscriptions
+      'subscriptions?',
+      'entitlements?',
+      'store[ _-]?(?:products?|transactions?|notifications?)',
+      'paywall',
+      'expo[ _-]?iap',
+    ],
+  },
+  {
+    name: 'review',
+    // Generic words other products also use. Listed, not failed; a fork that is done reviews every
+    // hit and moves the ones that stay to ALLOW.
+    paths: ['apps', 'packages', 'scripts', 'docs'],
+    words: true,
+    advisory: true,
+    patterns: ['demo', 'sandbox', 'directory', 'safety', 'chats?', 'reports?', 'blocks?'],
+  },
+];

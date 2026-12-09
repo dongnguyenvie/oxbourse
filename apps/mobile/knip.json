@@ -1,0 +1,7 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": ["app/**/*.{ts,tsx}", "index.ts", "app.config.ts", "scripts/*.{js,mjs}", "orval.config.ts"],
+  "project": ["app/**/*.{ts,tsx}", "src/**/*.{ts,tsx}"],
+  "ignore": ["src/core/api/__generated__/**", "src/shared/ui/**"],
+  "ignoreDependencies": ["@expo/router-server"]
+}

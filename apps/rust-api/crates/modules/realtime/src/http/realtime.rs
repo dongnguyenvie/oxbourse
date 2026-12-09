@@ -1,0 +1,92 @@
+//! `realtime`: `GET /v1/realtime`, the member WebSocket.
+
+use std::sync::Arc;
+
+use axum::extract::State;
+use axum::extract::ws::WebSocketUpgrade;
+use axum::extract::ws::rejection::WebSocketUpgradeRejection;
+use axum::http::{HeaderMap, header};
+use axum::response::{IntoResponse, Response};
+use rb_infra_realtime::Member;
+use rb_infra_realtime::upgrade::{bearer_token, move_protocol_token};
+use rb_kernel_http::HttpResult;
+use rb_mod_realtime_port::{Event, Schemas};
+use utoipa::openapi::path::Operation;
+use utoipa::openapi::schema::OneOfBuilder;
+use utoipa::openapi::{Content, OpenApi, RefOr, ResponseBuilder};
+
+use crate::app::UseCases;
+
+#[utoipa::path(
+    get,
+    path = "/realtime",
+    operation_id = "realtime",
+    tag = "realtime",
+    summary = "Realtime events (WebSocket)",
+    description = "Upgrades to a WebSocket that pushes the member's events, replacing the GraphQL subscriptions. Authenticate with the `Authorization: Bearer <access token>` header or, from a browser, by offering the subprotocols `app.realtime.v1` and `bearer.<access token>` (`Sec-WebSocket-Protocol`); the server selects `app.realtime.v1`. The token is never read from the query string. The server pings every 30 s. Every frame is a JSON envelope `{ type, data }` (the oneOf of the 101 response); events go to the member's own connections, other devices included, and a client watching one conversation filters by `conversationId`. The session is re-checked on every ping. Close codes: `1001` the server is shutting down (reconnect); `4001` the session ended (sign-out, revocation, ban, suspension or an expired token: refresh the token or sign out, never reconnect blindly); `4008` the client was too slow and missed events (reconnect and refetch); `4029` the member has too many open sockets (default 10); `1011` the server lost the socket's subscription (reconnect with backoff and refetch). Clients send no messages: a data frame closes with `1003`, a frame above 4 KiB with `1009`.",
+    security(("memberBearer" = [])),
+    responses(
+        (status = 101, description = "Switching protocols; then one of these frames at a time"),
+        (status = 401, description = "Unauthenticated", content_type = "application/problem+json", body = rb_kernel_http::openapi::ProblemSchema),
+    )
+)]
+pub(super) async fn realtime(
+    State(cases): State<Arc<UseCases>>,
+    mut headers: HeaderMap,
+    ws: Result<WebSocketUpgrade, WebSocketUpgradeRejection>,
+) -> HttpResult<Response> {
+    // The token offered as a subprotocol moves into Authorization, so the member guard reads it
+    // (a request that has an Authorization header keeps it).
+    move_protocol_token(&mut headers);
+    let authorization = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok());
+    let me = cases.guards.member(authorization).await?;
+    let ws = match ws {
+        Ok(ws) => ws,
+        Err(rejection) => return Ok(rejection.into_response()),
+    };
+    let member = Member {
+        user_id: me.user_id,
+        session_id: me.session_id,
+        token: bearer_token(&headers),
+    };
+    Ok(cases.hub.upgrade(ws, &headers, member))
+}
+
+/// Documents the events: the 101 response is a oneOf of their frames, the schemas join the
+/// components.
+pub(super) fn document_events(doc: &mut OpenApi, events: &[Event]) {
+    let mut schemas: Schemas = Vec::new();
+    let refs: Vec<RefOr<_>> = events.iter().map(|e| e.register(&mut schemas)).collect();
+    let components = doc.components.get_or_insert_with(Default::default);
+    for (name, schema) in schemas {
+        components.schemas.entry(name).or_insert(schema);
+    }
+    let mut one_of = OneOfBuilder::new();
+    for r in refs {
+        one_of = one_of.item(r);
+    }
+    let Some(op) = doc
+        .paths
+        .paths
+        .get_mut("/realtime")
+        .and_then(|p| p.get.as_mut())
+    else {
+        return;
+    };
+    set_101(op, one_of.build());
+}
+
+fn set_101(op: &mut Operation, one_of: utoipa::openapi::schema::OneOf) {
+    let response = ResponseBuilder::new()
+        .description("Switching protocols; then one of these frames at a time")
+        .content(
+            "application/json",
+            Content::new(Some(RefOr::T(utoipa::openapi::Schema::OneOf(one_of)))),
+        )
+        .build();
+    op.responses
+        .responses
+        .insert("101".to_owned(), RefOr::T(response));
+}

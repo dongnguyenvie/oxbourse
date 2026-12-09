@@ -1,0 +1,71 @@
+ls:
+  apps/rust-api/crates:
+    # Rust conventions (RB-1 Design): crate folders and .rs files snake_case.
+    .dir: snakecase
+    .rs: snakecase
+
+  apps/mobile/src:
+    .dir: kebab-case
+    .ts: kebab-case
+    .tsx: kebab-case
+    .css: kebab-case
+
+  apps/mobile/app:
+    # Expo Router syntax, not naming choices: route groups (tabs), dynamic
+    # segments [id] / [...slug], and the _layout / +not-found special files.
+    .dir: kebab-case | regex:^\(.*\)$ | regex:^\[.*\]$
+    .ts: kebab-case | regex:^_layout$ | regex:^\+[a-z-]+$ | regex:^\[.*\]$
+    .tsx: kebab-case | regex:^_layout$ | regex:^\+[a-z-]+$ | regex:^\[.*\]$
+
+  apps/web/app:
+    # [id] / [theme] are Nuxt dynamic segments (pages/ and the matching views/ folders).
+    .dir: kebab-case | regex:^\[.*\]$
+    .ts: kebab-case
+    .vue: kebab-case | regex:^\[.*\]$
+    .css: kebab-case
+
+  apps/web/server:
+    .dir: kebab-case
+    .ts: kebab-case | regex:^[a-z-]+\.(get|post|put|delete)$ | regex:^[a-z-]+\.xml$ | regex:^[a-z-]+\.txt$
+
+  apps/specs/src:
+    .dir: kebab-case
+    .ts: kebab-case
+    .tsx: kebab-case
+    .css: kebab-case
+
+  apps/specs/specs:
+    .dir: kebab-case
+    .md: kebab-case | regex:^_index$
+
+  packages/core/src:
+    .dir: kebab-case
+    .ts: kebab-case
+
+  packages/repo-skills/scripts:
+    .dir: kebab-case
+    .mjs: kebab-case
+
+  packages/repo-skills/skills:
+    .dir: kebab-case
+
+  packages/email/src:
+    .dir: kebab-case
+    .ts: kebab-case
+    .tsx: kebab-case
+
+ignore:
+  - node_modules
+  - dist
+  - .next
+  - .turbo
+  - .claude
+  - .opencode
+  - .git
+  - .worktrees
+  - apps/mobile/.expo
+  - apps/rust-api/target
+  - apps/mobile/src/core/api/__generated__
+  - apps/web/app/core/api/__generated__
+  # shadcn-vue CLI output (PascalCase .vue files, kept as generated, ENG-263)
+  - apps/web/app/shared/ui
