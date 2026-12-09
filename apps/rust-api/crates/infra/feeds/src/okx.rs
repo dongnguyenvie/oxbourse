@@ -1,14 +1,14 @@
-//! The `okx` driver of `oxb_infra_feeds`: the public trades stream of one exchange (MKD-1). No API
-//! key: the `trades` channel of the public endpoint needs none. This file is the only place the
-//! source is named.
+//! The `okx` driver of `oxb_infra_feeds`: the public `trades` WebSocket stream of one exchange
+//! (MKD-1). No API key: public channels only. The source name appears only here.
 
-use std::collections::HashMap;
+use std::collections::VecDeque;
+use std::str::FromStr;
+use std::time::Duration;
 
 use async_trait::async_trait;
 use futures_util::{SinkExt, StreamExt};
 use rust_decimal::Decimal;
 use serde::Deserialize;
-use std::collections::VecDeque;
 use tokio::net::TcpStream;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async};
@@ -16,18 +16,57 @@ use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async};
 use crate::{FeedError, PriceFeed, Result, Tick};
 
 /// Public WebSocket endpoint.
-pub const OKX_PUBLIC_URL: &str = "wss://ws.okx.com:8443/ws/v5/public";
+pub const URL: &str = "wss://ws.okx.com:8443/ws/v5/public";
 /// Source name carried by the ticks.
 pub const SOURCE: &str = "okx";
+/// The server closes a channel that is silent for 30 s; a text `ping` keeps it open.
+const PING_EVERY: Duration = Duration::from_secs(20);
+
+type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
+
+/// Trade stream of a list of symbols (exchange-neutral names such as `BTCUSDT`).
+pub struct OkxFeed {
+    url: String,
+    symbols: Vec<String>,
+    socket: Option<Socket>,
+    pending: VecDeque<Tick>,
+}
+
+impl OkxFeed {
+    /// A feed of `symbols` on the public endpoint.
+    pub fn new(symbols: &[&str]) -> Self {
+        Self::with_url(URL, symbols)
+    }
+
+    /// A feed on another endpoint (tests, mirrors).
+    pub fn with_url(url: &str, symbols: &[&str]) -> Self {
+        Self {
+            url: url.to_owned(),
+            symbols: symbols.iter().map(|s| (*s).to_owned()).collect(),
+            socket: None,
+            pending: VecDeque::new(),
+        }
+    }
+}
+
+/// `BTCUSDT` to `BTC-USDT`; only USDT, USDC and USD quotes are known.
+fn to_inst_id(symbol: &str) -> Option<String> {
+    ["USDT", "USDC", "USD"].iter().find_map(|q| {
+        symbol
+            .strip_suffix(q)
+            .filter(|b| !b.is_empty())
+            .map(|b| format!("{b}-{q}"))
+    })
+}
+
+fn from_inst_id(inst: &str) -> String {
+    inst.replace('-', "")
+}
 
 #[derive(Deserialize)]
-struct Envelope {
+struct Frame {
     #[serde(default)]
     data: Vec<Trade>,
-    #[serde(default)]
-    event: Option<String>,
-    #[serde(default)]
-    msg: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -38,79 +77,29 @@ struct Trade {
     ts: String,
 }
 
-/// `BTCUSDT` -> `BTC-USDT` (quote currencies the exchange lists against).
-fn to_inst_id(symbol: &str) -> String {
-    for quote in ["USDT", "USDC", "USD"] {
-        if let Some(base) = symbol.strip_suffix(quote) {
-            return format!("{base}-{quote}");
-        }
-    }
-    symbol.to_string()
-}
-
-/// Decodes one text message into ticks; subscription acknowledgements and pongs give none.
-/// `symbols` maps an instrument id (`BTC-USDT`) back to the neutral symbol.
-pub fn decode(text: &str, symbols: &HashMap<String, String>) -> Result<Vec<Tick>> {
+/// Decodes one text message into ticks. Acks, errors-free events and `pong` yield none.
+pub fn decode(text: &str) -> Result<Vec<Tick>> {
     if text == "pong" {
         return Ok(Vec::new());
     }
-    let env: Envelope =
+    let frame: Frame =
         serde_json::from_str(text).map_err(|e| FeedError::Protocol(format!("okx: {e}")))?;
-    if env.event.as_deref() == Some("error") {
-        return Err(FeedError::Connection(format!(
-            "okx: {}",
-            env.msg.unwrap_or_default()
-        )));
-    }
-    env.data
+    frame
+        .data
         .into_iter()
         .map(|t| {
-            let price: Decimal =
-                t.px.parse()
-                    .map_err(|e| FeedError::Protocol(format!("okx: price {}: {e}", t.px)))?;
-            let ts_ms: i64 =
-                t.ts.parse()
-                    .map_err(|e| FeedError::Protocol(format!("okx: ts {}: {e}", t.ts)))?;
-            let symbol = symbols
-                .get(&t.inst_id)
-                .cloned()
-                .unwrap_or_else(|| t.inst_id.replace('-', ""));
             Ok(Tick {
-                source: SOURCE.into(),
-                symbol,
-                price,
-                ts_ms,
+                source: SOURCE.to_owned(),
+                symbol: from_inst_id(&t.inst_id),
+                price: Decimal::from_str(&t.px)
+                    .map_err(|e| FeedError::Protocol(format!("okx price {}: {e}", t.px)))?,
+                ts_ms: t
+                    .ts
+                    .parse()
+                    .map_err(|e| FeedError::Protocol(format!("okx ts {}: {e}", t.ts)))?,
             })
         })
         .collect()
-}
-
-/// Live trades of a list of symbols.
-pub struct OkxFeed {
-    url: String,
-    symbols: HashMap<String, String>,
-    socket: Option<WebSocketStream<MaybeTlsStream<TcpStream>>>,
-    queue: VecDeque<Tick>,
-}
-
-impl OkxFeed {
-    /// A feed of `symbols` (neutral names such as `BTCUSDT`) on the public endpoint.
-    pub fn new(symbols: &[&str]) -> Self {
-        Self::with_url(OKX_PUBLIC_URL, symbols)
-    }
-
-    /// Same, on another endpoint (a local test server).
-    pub fn with_url(url: &str, symbols: &[&str]) -> Self {
-        Self {
-            url: url.into(),
-            symbols: symbols
-                .iter()
-                .map(|s| (to_inst_id(s), (*s).to_string()))
-                .collect(),
-            socket: None,
-            queue: VecDeque::new(),
-        }
-    }
 }
 
 #[async_trait]
@@ -120,15 +109,20 @@ impl PriceFeed for OkxFeed {
     }
 
     async fn connect(&mut self) -> Result<()> {
-        self.queue.clear();
+        self.pending.clear();
+        self.socket = None;
+        let args: Vec<_> = self
+            .symbols
+            .iter()
+            .map(|s| {
+                to_inst_id(s)
+                    .map(|id| serde_json::json!({ "channel": "trades", "instId": id }))
+                    .ok_or_else(|| FeedError::Input(format!("okx: unsupported symbol {s}")))
+            })
+            .collect::<Result<_>>()?;
         let (mut socket, _) = connect_async(self.url.as_str())
             .await
             .map_err(|e| FeedError::Connection(e.to_string()))?;
-        let args: Vec<_> = self
-            .symbols
-            .keys()
-            .map(|id| serde_json::json!({ "channel": "trades", "instId": id }))
-            .collect();
         let sub = serde_json::json!({ "op": "subscribe", "args": args }).to_string();
         socket
             .send(Message::text(sub))
@@ -140,40 +134,30 @@ impl PriceFeed for OkxFeed {
 
     async fn next_tick(&mut self) -> Result<Option<Tick>> {
         loop {
-            if let Some(t) = self.queue.pop_front() {
+            if let Some(t) = self.pending.pop_front() {
                 return Ok(Some(t));
             }
             let socket = self
                 .socket
                 .as_mut()
                 .ok_or_else(|| FeedError::Connection("not connected".into()))?;
-            match socket.next().await {
-                Some(Ok(Message::Text(text))) => {
-                    self.queue.extend(decode(text.as_str(), &self.symbols)?);
-                }
-                Some(Ok(Message::Ping(p))) => {
+            let msg = match tokio::time::timeout(PING_EVERY, socket.next()).await {
+                Err(_) => {
                     socket
-                        .send(Message::Pong(p))
+                        .send(Message::text("ping"))
                         .await
                         .map_err(|e| FeedError::Connection(e.to_string()))?;
+                    continue;
                 }
-                Some(Ok(Message::Close(_))) | None => {
-                    self.socket = None;
-                    return Err(FeedError::Connection("stream closed".into()));
-                }
-                Some(Ok(_)) => {}
-                Some(Err(e)) => {
-                    self.socket = None;
-                    return Err(FeedError::Connection(e.to_string()));
-                }
+                Ok(None) => return Err(FeedError::Connection("stream closed".into())),
+                Ok(Some(Err(e))) => return Err(FeedError::Connection(e.to_string())),
+                Ok(Some(Ok(m))) => m,
+            };
+            match msg {
+                Message::Text(text) => self.pending.extend(decode(text.as_str())?),
+                Message::Close(_) => return Err(FeedError::Connection("closed by peer".into())),
+                _ => {}
             }
         }
     }
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: okx passes the shared contract suite against recorded messages"]
-    fn okx_contract() {}
 }
