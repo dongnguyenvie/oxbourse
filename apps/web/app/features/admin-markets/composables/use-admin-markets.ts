@@ -34,7 +34,7 @@ export function useAdminMarkets() {
     ]);
     loading.value = false;
     failure.value = marketResult.failure ?? assetResult.failure;
-    if (!marketResult.failure) markets.value = marketResult.data.data ?? [];
+    if (!marketResult.failure) markets.value = marketResult.data.markets ?? [];
     if (!assetResult.failure) assets.value = assetResult.data.assets ?? [];
   }
 
@@ -54,12 +54,14 @@ export function useAdminMarkets() {
     return result.failure;
   }
 
-  const halt = (symbol: string) => change(symbol, () => adminCall(() => adminHaltSpotMarket(symbol)));
-  const resume = (symbol: string) => change(symbol, () => adminCall(() => adminResumeSpotMarket(symbol)));
+  const halt = (symbol: string) =>
+    change(symbol, () => adminCall(async () => (await adminHaltSpotMarket(symbol)).market));
+  const resume = (symbol: string) =>
+    change(symbol, () => adminCall(async () => (await adminResumeSpotMarket(symbol)).market));
 
   /** Creates a market; the dialog shows the failure itself, so the list's failure is left alone. */
   async function create(input: AdminMarketInput): Promise<ActionResult<AdminMarketRow>> {
-    const result = await adminCall(() => adminCreateSpotMarket(input));
+    const result = await adminCall(async () => (await adminCreateSpotMarket(input)).market);
     if (result.data) {
       markets.value = [...markets.value, result.data].sort((a, b) => a.symbol.localeCompare(b.symbol));
     }
