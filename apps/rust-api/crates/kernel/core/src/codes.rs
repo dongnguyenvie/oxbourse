@@ -239,6 +239,22 @@ pub const ENGINE_BUSY: &str = "ENGINE_BUSY";
 /// `ENGINE_UNAVAILABLE`: the event log refused the command.
 pub const ENGINE_UNAVAILABLE: &str = "ENGINE_UNAVAILABLE";
 
+// ---- Futures (FUT-5, FUT-9, RSK-10, RSK-11, RSK-22).
+/// `INSUFFICIENT_MARGIN`: free collateral or removable margin does not cover the request.
+pub const INSUFFICIENT_MARGIN: &str = "INSUFFICIENT_MARGIN";
+/// `LEVERAGE_TOO_HIGH`: above the max leverage of the notional's bracket.
+pub const LEVERAGE_TOO_HIGH: &str = "LEVERAGE_TOO_HIGH";
+/// `REDUCE_ONLY_REJECTED`: a reduce-only order that would not reduce the position.
+pub const REDUCE_ONLY_REJECTED: &str = "REDUCE_ONLY_REJECTED";
+/// `NO_POSITION`: a margin change on a flat position.
+pub const NO_POSITION: &str = "NO_POSITION";
+/// `MARKET_REDUCE_ONLY`: an order that opens on a market paused to reduce-only (RSK-22).
+pub const MARKET_REDUCE_ONLY: &str = "MARKET_REDUCE_ONLY";
+/// `NO_MARK_PRICE`: no mark or last price to value the position yet.
+pub const NO_MARK_PRICE: &str = "NO_MARK_PRICE";
+/// `WOULD_IMMEDIATELY_TRIGGER`: a conditional order whose condition already holds (FUT-9).
+pub const WOULD_IMMEDIATELY_TRIGGER: &str = "WOULD_IMMEDIATELY_TRIGGER";
+
 // ---- API keys and signed requests (XAP-6, XAP-7).
 /// `API_KEY_LIMIT`: the member already has the most live keys.
 pub const API_KEY_LIMIT: &str = "API_KEY_LIMIT";

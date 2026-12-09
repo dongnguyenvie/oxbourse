@@ -213,4 +213,39 @@ pub const REGISTRY: &[DataFate] = &[
             "Short-lived stream credentials: expire 60 minutes after the last keepalive (XAP-31) and hold no personal data.",
         ),
     },
+    // futures
+    DataFate {
+        table: "futures_listen_keys",
+        fate: Fate::Keep(
+            "Short-lived stream credentials: expire 60 minutes after the last keepalive (XAP-31) and hold no personal data.",
+        ),
+    },
+    DataFate {
+        table: "futures_orders",
+        fate: Fate::Keep(
+            "Trading records: the order behind each ledger trade entry, kept with the ledger (LED-4).",
+        ),
+    },
+    DataFate {
+        table: "futures_trades",
+        fate: Fate::Keep(
+            "Trading records: the fills behind the ledger trade entries, kept with the ledger (LED-4).",
+        ),
+    },
+    DataFate {
+        table: "futures_positions",
+        fate: Fate::Keep(
+            "Trading records: the position whose margin the ledger holds, kept with the ledger (LED-4).",
+        ),
+    },
+    DataFate {
+        table: "futures_margin_changes",
+        fate: Fate::Keep(
+            "Trading records: the leverage and margin changes behind ledger transfers (LED-4).",
+        ),
+    },
+    DataFate {
+        table: "futures_stream_seqs",
+        fate: Fate::Keep("A private stream message counter (XAP-21), no personal data."),
+    },
 ];

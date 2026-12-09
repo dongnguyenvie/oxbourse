@@ -22,6 +22,7 @@ mod auth;
 mod binary;
 mod faucet;
 mod files;
+mod futures;
 mod ledger;
 mod marketdata;
 mod notifications;
@@ -55,6 +56,7 @@ pub fn build(deps: &Deps) -> Result<Vec<Box<dyn Module>>, AppRunError> {
         marketdata::module(deps),
         spot::module(deps),
         apikeys::module(deps),
+        futures::module(deps),
     ])
 }
 

@@ -3,18 +3,21 @@ title: "OXB-8.10 Web: positions tab, liquidation price, close and margin dialogs
 id: OXB-8.10
 kind: phase
 plan: OXB-8
-status: todo
+status: done
 area: web
 model: sonnet
 brainstorm: no
 priority: P1
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-8-10
 blocked_by: [OXB-8.7]
 specs: [XUI-5]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-09"
 order: 10
+started: "2026-12-09"
+finished: "2026-12-09"
+minutes: 4
 ---
 
 # OXB-8.10 Web: positions tab, liquidation price, close and margin dialogs
@@ -53,3 +56,9 @@ XUI-5; rules not yet specified are written into the spec in the same commit (ENG
 ## Notes
 
 ## Log
+
+- 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 4m: features/futures-positions: positions table with liquidation price, close-at-market and add/remove margin dialogs, EN/VI, XUI-14; futures tag added to orval
+
+- Not wired into a screen: the futures page and view belong to OXB-8.9; mount `FuturesPositionsTable` (props: `state` from `useFuturesPositions()`, `symbol`, `settleCode`, `settleScale`, `availableMinor` of the futures wallet, `signedIn`) from `~/features/futures-positions`.
+- Outside the owned files: `apps/web/orval.config.ts` (added the `futures` member tag; OXB-8.9 needs the same line), spec rule XUI-14 (trading-web.md; 8.9 should not reuse the id), i18n namespace `futuresPositions`.

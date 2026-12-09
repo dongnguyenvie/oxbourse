@@ -589,6 +589,8 @@ pub enum PermissionKey {
     ExchangeBinaryWrite,
     #[serde(rename = "exchange:markets_write")]
     ExchangeMarketsWrite,
+    #[serde(rename = "exchange:risk_read")]
+    ExchangeRiskRead,
 }
 
 impl PermissionKey {
@@ -617,6 +619,7 @@ impl PermissionKey {
         PermissionKey::ExchangeFaucetGrant,
         PermissionKey::ExchangeBinaryWrite,
         PermissionKey::ExchangeMarketsWrite,
+        PermissionKey::ExchangeRiskRead,
     ];
 
     /// The persisted string.
@@ -645,6 +648,7 @@ impl PermissionKey {
             PermissionKey::ExchangeFaucetGrant => "exchange:faucet_grant",
             PermissionKey::ExchangeBinaryWrite => "exchange:binary_write",
             PermissionKey::ExchangeMarketsWrite => "exchange:markets_write",
+            PermissionKey::ExchangeRiskRead => "exchange:risk_read",
         }
     }
 }

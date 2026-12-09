@@ -58,4 +58,6 @@ export enum PermissionKey {
   EXCHANGE_BINARY_WRITE = 'exchange:binary_write',
   /** Create, halt and resume markets (XAD-21). */
   EXCHANGE_MARKETS_WRITE = 'exchange:markets_write',
+  /** Risk pages: positions near liquidation, liquidations, funding history, insurance fund (XAD-32). */
+  EXCHANGE_RISK_READ = 'exchange:risk_read',
 }
