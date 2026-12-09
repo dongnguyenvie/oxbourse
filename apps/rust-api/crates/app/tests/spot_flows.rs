@@ -84,8 +84,8 @@ impl Faulty {
 
 #[async_trait]
 impl Matching for Faulty {
-    async fn backlog(&self, shard: u32) -> Result<u64, AppError> {
-        self.inner.backlog(shard).await
+    async fn busy(&self, shard: u32, max_inflight: usize) -> Result<bool, AppError> {
+        self.inner.busy(shard, max_inflight).await
     }
     async fn head(&self, shard: u32) -> Result<u64, AppError> {
         self.inner.head(shard).await

@@ -6,22 +6,23 @@
 //! take parts of open holds found by their reference, and an event may release what a hold has
 //! left when its order leaves the engine (LED-13).
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
 use oxb_infra_eventlog::{EventLog, Record, Subject};
 use oxb_kernel_core::{AppError, Clock};
 use oxb_kernel_db::{Db, Tx};
 use oxb_mod_ledger_port::{
-    AccountKey, Amount, EntryKind, HoldCapture, NewEntry, NewPosting, Owner, Side, SubBalance,
+    AccountKey, Amount, EntryKind, HoldCapture, NewEntry, NewPosting, Owner, Side, SubBalance, Uuid,
 };
 use tokio::sync::mpsc;
 
 use crate::app::Ledger;
 use crate::infra;
 
-/// Most events applied in one transaction (LED-21).
-pub const BATCH_MAX: usize = 500;
+/// Most events applied in one transaction (LED-21): small, so the shared rows a batch locks (a
+/// member's balances, the `fees` account) are held only briefly.
+pub const BATCH_MAX: usize = 100;
 
 /// The account of an engine posting (LED-13, LED-22).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -169,21 +170,30 @@ impl LedgerWriter {
         Ok(())
     }
 
-    /// Applies one batch in one transaction: every entry of every event, then the cursor.
+    /// Applies one batch in one transaction: every entry of every event, then the cursor. The
+    /// events are decoded first and every hold and balance row the batch touches is locked up
+    /// front in the global order of LED-21 (open holds by id, then balances by account id), so a
+    /// batch never waits on a row while holding one a member posting (`place_hold`, a release)
+    /// needs before it.
     async fn apply(&self, batch: &[Record], name: &str) -> Result<(), AppError> {
         let Some(last) = batch.last().map(|r| r.seq) else {
             return Ok(());
         };
-        let mut tx = self.db.begin().await?;
-        let mut applied = 0usize;
+        let mut decoded = Vec::with_capacity(batch.len());
         for record in batch {
             let ops = self.decoder.ops(&record.payload).inspect_err(|err| {
                 tracing::error!(subject = name, seq = record.seq, error = %err, "ledger-writer could not decode an engine event");
             })?;
+            decoded.push((record.seq, ops));
+        }
+        let mut tx = self.db.begin().await?;
+        self.lock_batch(&mut tx, &decoded).await?;
+        let mut applied = 0usize;
+        for (seq, ops) in decoded {
             for (index, op) in ops.into_iter().enumerate() {
-                let key = entry_key(&self.subject, record.seq, index);
+                let key = entry_key(&self.subject, seq, index);
                 self.apply_op(&mut tx, op, key).await.inspect_err(|err| {
-                    tracing::error!(subject = name, seq = record.seq, error = %err, "ledger-writer refused an engine event");
+                    tracing::error!(subject = name, seq, error = %err, "ledger-writer refused an engine event");
                 })?;
                 applied += 1;
             }
@@ -197,6 +207,84 @@ impl LedgerWriter {
             ops = applied,
             "ledger-writer batch"
         );
+        Ok(())
+    }
+
+    /// Locks, in the LED-21 order, the open holds the batch names and then the balance rows of
+    /// every account its operations will post to (opening accounts first used). A hold not open
+    /// is skipped here: [`Self::apply_op`] refuses or skips it as before.
+    async fn lock_batch(
+        &self,
+        tx: &mut Tx<'_>,
+        decoded: &[(u64, Vec<EngineOp>)],
+    ) -> Result<(), AppError> {
+        let mut references: BTreeSet<String> = BTreeSet::new();
+        for op in decoded.iter().flat_map(|(_, ops)| ops) {
+            match op {
+                EngineOp::Post(e) => {
+                    for p in &e.postings {
+                        match &p.account {
+                            EngineAccount::Key(_) => {}
+                            EngineAccount::Hold(r) | EngineAccount::BesideHold { hold: r, .. } => {
+                                references.insert(r.clone());
+                            }
+                        }
+                    }
+                }
+                EngineOp::Release(r) => {
+                    references.insert(r.clone());
+                }
+            }
+        }
+        let references: Vec<String> = references.into_iter().collect();
+        let holds: HashMap<String, infra::OpenHold> =
+            infra::lock_open_holds_by_references(tx, &references)
+                .await?
+                .into_iter()
+                .collect();
+        let mut accounts: BTreeSet<Uuid> = BTreeSet::new();
+        for op in decoded.iter().flat_map(|(_, ops)| ops) {
+            match op {
+                EngineOp::Post(e) => {
+                    for p in &e.postings {
+                        match &p.account {
+                            EngineAccount::Key(key) => {
+                                accounts.insert(self.ledger.account(tx, key).await?);
+                            }
+                            EngineAccount::Hold(r) => {
+                                if let Some(open) = holds.get(r) {
+                                    accounts.insert(open.hold.locked_account_id);
+                                }
+                            }
+                            EngineAccount::BesideHold {
+                                hold,
+                                owner,
+                                sub_balance,
+                            } => {
+                                if let Some(open) = holds.get(hold) {
+                                    let key = AccountKey {
+                                        owner: owner.clone(),
+                                        asset_id: open.asset_id,
+                                        book: open.book,
+                                        wallet_type: open.wallet_type,
+                                        sub_balance: *sub_balance,
+                                    };
+                                    accounts.insert(self.ledger.account(tx, &key).await?);
+                                }
+                            }
+                        }
+                    }
+                }
+                EngineOp::Release(r) => {
+                    if let Some(open) = holds.get(r) {
+                        accounts.insert(open.hold.available_account_id);
+                        accounts.insert(open.hold.locked_account_id);
+                    }
+                }
+            }
+        }
+        let accounts: Vec<Uuid> = accounts.into_iter().collect();
+        infra::lock_balances(tx, &accounts).await?;
         Ok(())
     }
 

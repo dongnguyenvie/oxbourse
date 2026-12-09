@@ -67,7 +67,7 @@ export function usePlaceSpotOrder() {
       const fingerprint = JSON.stringify(body);
       if (keyBody !== null && keyBody !== fingerprint) key = crypto.randomUUID();
       keyBody = fingerprint;
-      const order = await placeSpotOrder(body, { headers: { 'Idempotency-Key': key } });
+      const { order } = await placeSpotOrder(body, { headers: { 'Idempotency-Key': key } });
       renewKey();
       return order;
     } catch (e) {
