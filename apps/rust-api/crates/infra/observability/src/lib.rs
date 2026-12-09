@@ -10,6 +10,7 @@
 //! - [`sentry_setup`]: Sentry, off without a DSN, with the `sentry-tower` layers for HTTP.
 //! - [`analytics`]: the [`Analytics`] trait, a no-op driver and PostHog over `reqwest`.
 
+#![deny(missing_docs)]
 pub mod analytics;
 pub mod logging;
 pub mod metrics;

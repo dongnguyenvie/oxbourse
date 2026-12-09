@@ -4,20 +4,16 @@ import { callRest, issueSession, routeError, type ApiAuthPayload } from '~/core/
 import { SIGN_IN_METHODS, type SignInMethod, type SignInRequest } from '~/core/session/session-types';
 import { useRuntimeConfig } from '#imports';
 
-/** Sign-in methods and the REST operation each one maps to (ACC-10, ACC-13, ACC-103, ACC-150). */
+/** Sign-in methods and the REST operation each one maps to (ACC-10, ACC-13, ACC-103). */
 const SIGN_IN_PATHS: Record<SignInMethod, string> = {
   emailOtp: '/v1/auth/email-otp/verify',
-  phoneOtp: '/v1/auth/phone-otp/verify',
   google: '/v1/auth/google',
-  apple: '/v1/auth/apple',
-  facebook: '/v1/auth/facebook',
   /** ACC-103: the `restoreToken` from an `ACCOUNT_PENDING_DELETION` sign-in. */
   restore: '/v1/account-restores',
 };
 
 /**
- * POST /api/session/sign-in — finishes a member sign-in (verified email / phone OTP, Google, Apple
- * or Facebook token) through the matching API operation, keeps the refresh token in the cookie and
+ * POST /api/session/sign-in — finishes a member sign-in (verified email OTP or Google token) through the matching API operation, keeps the refresh token in the cookie and
  * returns the access token.
  */
 export default defineEventHandler(async (event) => {

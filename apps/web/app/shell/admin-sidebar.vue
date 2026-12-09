@@ -2,8 +2,7 @@
 import { ADMIN_NAV, ROUTES } from '~/core/navigation/routes';
 import { ADMIN_NAV_ICONS } from '~/core/navigation/nav-icons';
 import { useAdminPermissions } from '~/features/admin';
-import { fetchQueueCounts, type QueueCounts, openReportCount } from '~/features/admin-queues';
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed } from 'vue';
 import { useRoute } from '#imports';
 import { NuxtLink } from '#components';
 import SharedAppLogo from '~/shared/components/app-logo.vue';
@@ -16,24 +15,19 @@ const route = useRoute();
 const { can } = useAdminPermissions();
 
 type NavItem = (typeof ADMIN_NAV)[number];
-type Group = 'queues' | 'manage' | 'setup';
+type Group = 'manage' | 'setup';
 
 /** ADM-7a: the sidebar's groups (mockup section 06); the dashboard sits above them. */
 const GROUP_OF: Partial<Record<NavItem['to'], Group>> = {
-  [ROUTES.admin.reports]: 'queues',
-  [ROUTES.admin.appeals]: 'queues',
-  [ROUTES.admin.flags]: 'queues',
   [ROUTES.admin.users]: 'manage',
-  [ROUTES.admin.banList]: 'manage',
   [ROUTES.admin.support]: 'manage',
-  [ROUTES.admin.campaigns]: 'manage',
   [ROUTES.admin.metrics]: 'manage',
   [ROUTES.admin.audit]: 'manage',
   [ROUTES.admin.settings]: 'setup',
   [ROUTES.admin.legal]: 'setup',
   [ROUTES.admin.admins]: 'setup',
 };
-const GROUPS: Group[] = ['queues', 'manage', 'setup'];
+const GROUPS: Group[] = ['manage', 'setup'];
 
 /** Only the screens the admin's role can open (ADM-7). */
 const items = computed(() => ADMIN_NAV.filter((item) => can(item.permission)));
@@ -43,36 +37,6 @@ const groups = computed(() =>
     (group) => group.items.length,
   ),
 );
-
-/**
- * ADM-7a: open items per queue as a count pill, rose when it is urgent
- * (auto-hidden members waiting in reports, any open flag). Refetched on every
- * navigation, so a decided item drops off once the moderator moves on.
- */
-const counts = ref<QueueCounts | null>(null);
-async function loadCounts() {
-  counts.value = await fetchQueueCounts();
-}
-onMounted(loadCounts);
-watch(() => route.path, loadCounts);
-
-function pill(path: string): { count: number; hot: boolean } | null {
-  const value = counts.value;
-  if (!value) return null;
-  const entry = (() => {
-    switch (path) {
-      case ROUTES.admin.reports:
-        return { count: openReportCount(value), hot: value.autoHidden > 0 };
-      case ROUTES.admin.appeals:
-        return { count: value.pendingAppeals, hot: false };
-      case ROUTES.admin.flags:
-        return { count: value.openFlags, hot: true };
-      default:
-        return null;
-    }
-  })();
-  return entry && entry.count > 0 ? entry : null;
-}
 
 /** The dashboard is `/admin` itself, so only an exact match counts for it. */
 function isActive(path: string) {
@@ -115,25 +79,6 @@ function isActive(path: string) {
           <!-- sr-only rather than v-if: a collapsed icon-only link still needs
                an accessible name. -->
           <span :class="collapsed ? 'sr-only' : 'min-w-0 flex-1 truncate'">{{ $t(item.labelKey) }}</span>
-          <template v-if="pill(item.to)">
-            <span
-              v-if="collapsed"
-              class="absolute right-1.5 top-1.5 size-2 rounded-full"
-              :class="pill(item.to)!.hot ? 'bg-destructive' : 'bg-primary'"
-              aria-hidden="true"
-            />
-            <span
-              v-else
-              class="rounded-full px-2 py-0.5 text-2xs font-extrabold tabular-nums"
-              :class="
-                pill(item.to)!.hot
-                  ? 'bg-destructive/12 text-destructive'
-                  : 'bg-plum-50 text-accent-foreground'
-              "
-            >
-              {{ pill(item.to)!.count }}
-            </span>
-          </template>
         </NuxtLink>
       </template>
     </nav>

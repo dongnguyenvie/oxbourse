@@ -67,6 +67,7 @@
 //! }
 //! ```
 
+#![deny(missing_docs)]
 mod conn;
 mod error;
 mod ids;
