@@ -3,18 +3,21 @@ title: "OXB-14.23 Exposure: internal /metrics, staff-only generic upload"
 id: OXB-14.23
 kind: phase
 plan: OXB-14
-status: todo
+status: done
 area: rust
 model: haiku
 brainstorm: no
 priority: P2
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-14-23
 blocked_by: []
 specs: [ENG-70, OBS-1]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-10"
 order: 23
+started: "2026-12-10"
+finished: "2026-12-10"
+minutes: 0
 ---
 
 # OXB-14.23 Exposure: internal /metrics, staff-only generic upload
@@ -61,3 +64,6 @@ From the round 1 review ([review](./review)), each checked in the code:
 ## Notes
 
 ## Log
+
+- 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 0m: Generic presign is staff-only (AdminAuth, ENG-70); /metrics leaves the public port for an internal METRICS_PORT listener (ENG-40). Gates and the changed integration tests pass.

@@ -87,6 +87,8 @@ pub trait Repository: Send + Sync {
         document: &str,
         version: &str,
     ) -> Result<bool, DbError>;
+    /// The consents of a member, oldest first.
+    async fn list_consents(&self, conn: Conn<'_>, user_id: &str) -> Result<Vec<Consent>, DbError>;
     /// Inserts consent rows.
     async fn create_consents(&self, conn: Conn<'_>, rows: &[Consent]) -> Result<(), DbError>;
     /// The member ids of the identities whose provider subject is `subject`.

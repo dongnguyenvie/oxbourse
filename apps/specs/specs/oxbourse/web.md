@@ -206,6 +206,13 @@ Every date on the web is formatted in the current UI language (ENG-143), never i
 - A calendar day the API stores as UTC midnight (a legal document's publish date, a metrics day `YYYY-MM-DD`) is formatted in UTC (`calendarDate`), so it never moves to the day before west of Greenwich.
 - Day boundaries that are product rules (the daily like reset, metrics days) are computed by the API or `@repo/core` in `PRODUCT_TIME_ZONE`; the web only shows the timestamp it receives, counting down to it with `useCountdown`.
 
+## Accessibility
+
+| ID | Rule |
+|---|---|
+| WEB-73 | A table row that opens on click (an admin list row) is reachable by Tab (`tabindex="0"`) and opens with Enter or Space as with a click; the focused row shows a visible focus state. |
+| WEB-74 | A region with an accessible name (`aria-label`) carries a landmark role (`region`); a state (status, drift, open or closed) is shown by text or an icon, never by colour alone. |
+
 ## What the web does not do (MVP)
 
 - No push notifications.
