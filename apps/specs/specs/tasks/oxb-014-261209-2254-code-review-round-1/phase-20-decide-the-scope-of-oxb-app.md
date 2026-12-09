@@ -3,7 +3,7 @@ title: "OXB-14.20 Decide the scope of oxb_app: services, money rules and adapter
 id: OXB-14.20
 kind: phase
 plan: OXB-14
-status: in-progress
+status: done
 area: spec
 model: opus
 brainstorm: yes
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-10"
 order: 20
 started: "2026-12-10"
-started_at: "2026-12-09T18:31:41.200Z"
+finished: "2026-12-10"
+minutes: 126
 ---
 
 # OXB-14.20 Decide the scope of oxb_app: services, money rules and adapters
@@ -68,6 +69,10 @@ Either amend ENG-580/583 (a `services` group, what an adapter may do) or open fo
 - [x] `pnpm format:check`
 ## Notes
 
+- Coordinator additions (2026-12-10): the ledger's `asset_by_code` read of `assets` (a `TABLE_EXCEPTIONS` line from OXB-14.19) and OXB-14.37 (wallet and faucet reading `assets` / `asset_networks`) are done here. The ledger never used the asset in its own rules, so it declares no trait: the binary and paper consumers already ask for their asset in their own traits, and their adapters read it through `LedgerAssets` (assets reader). Wallet declares `AssetRegistry` and faucet `Assets` in their `app/`; `oxb_app` adapts the assets reader (`WalletAssets`, `FaucetAssets`); the assets port publishes the wallet's thresholds (withdrawal limits, `sweep_min`, `hot_wallet_max`); wallet's views of the registry are pure functions (`domain/registry.rs`) with the old queries' filters and order; the sweep query joins the registry networks as `unnest` arrays; withdrawals store their asset code and scale (migration `20261210172000_wallet_withdrawals_asset_snapshot`). WAL-2 states the ownership; `TABLE_EXCEPTIONS` is empty.
+- Follow-up phases renumbered OXB-14.38..40 after the plan merge (34..37 were taken).
+
 ## Log
 
 - 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 2h 6m: ENG-580/583/584: oxb_app wiring only; follow-ups OXB-14.38..40; ledger, wallet and faucet read the asset registry through consumer traits (TABLE_EXCEPTIONS empty)

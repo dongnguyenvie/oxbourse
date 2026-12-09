@@ -13,7 +13,7 @@ use uuid::Uuid;
 use super::chain_reader::chain_err;
 use super::{EvmChain, PgStore, decode};
 use crate::app::{ChainWriter, SendOutcome, SendStore, TxReceipt};
-use crate::domain::{NetworkKind, SendNetwork, SignedWithdrawal, parse_status};
+use crate::domain::{SignedWithdrawal, parse_status};
 
 fn hex_bytes(s: &str) -> Result<Vec<u8>, AppError> {
     let body = s
@@ -133,13 +133,6 @@ fn db_nonce(v: u64) -> Result<i64, DbError> {
 }
 
 #[derive(sqlx::FromRow)]
-struct NetworkRow {
-    kind: String,
-    contract_address: Option<String>,
-    confirmations: i32,
-}
-
-#[derive(sqlx::FromRow)]
 struct SignedRow {
     id: Uuid,
     chain_id: i64,
@@ -179,34 +172,6 @@ impl SendStore for PgStore {
                     .ok_or_else(|| decode("bad withdrawal status"))
             })
             .collect()
-    }
-
-    async fn send_network(
-        &self,
-        conn: Conn<'_>,
-        network_id: Uuid,
-    ) -> Result<Option<SendNetwork>, DbError> {
-        let mut c = conn.acquire().await?;
-        let row: Option<NetworkRow> = sqlx::query_as(
-            "SELECT kind, contract_address, confirmations FROM asset_networks WHERE id = $1",
-        )
-        .bind(network_id)
-        .fetch_optional(&mut *c)
-        .await
-        .map_err(DbError::from_sqlx)?;
-        row.map(|r| {
-            let kind = match (r.kind.as_str(), r.contract_address) {
-                ("native", _) => NetworkKind::Native,
-                ("erc20", Some(contract)) => NetworkKind::Erc20 { contract },
-                _ => return Err(decode("bad network kind")),
-            };
-            Ok(SendNetwork {
-                kind,
-                confirmations: u32::try_from(r.confirmations)
-                    .map_err(|_| decode("negative confirmations"))?,
-            })
-        })
-        .transpose()
     }
 
     async fn lock_nonce(

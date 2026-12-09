@@ -337,12 +337,9 @@ for (const [name, c] of crates) {
 // ---- Rule: table ownership (ENG-567, ENG-581, ENG-129) ---------------------------------------
 
 // Known breaches, each one a follow-up that removes its line (the check fails on any other).
-// wallet and faucet (from master's wallet plan) read the asset registry directly (OXB-14.37).
-const TABLE_EXCEPTIONS = new Set([
-  'oxb_mod_wallet:assets',
-  'oxb_mod_wallet:asset_networks',
-  'oxb_mod_faucet:assets',
-]);
+// None stands: ledger, wallet and faucet read the asset registry through the assets reader
+// (OXB-14.20, OXB-14.37).
+const TABLE_EXCEPTIONS = new Set([]);
 const CREATE_TABLE = /CREATE TABLE (?:IF NOT EXISTS )?(?:"?public"?\.)?"?(\w+)"?\s*\(/gi;
 const PARTITION_OF = /CREATE TABLE (?:IF NOT EXISTS )?(?:"?public"?\.)?"?\w+"?\s+PARTITION OF/i;
 const TABLE_USE =

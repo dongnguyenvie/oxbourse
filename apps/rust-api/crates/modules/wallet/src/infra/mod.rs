@@ -195,8 +195,8 @@ impl TryFrom<WithdrawalRow> for Withdrawal {
     }
 }
 
-const WITHDRAWAL_COLUMNS: &str = "w.id, w.user_id, w.asset_id, a.code AS asset_code, \
-     a.scale AS asset_scale, w.network_id, w.chain_id, w.address, w.amount::text AS amount, \
+const WITHDRAWAL_COLUMNS: &str = "w.id, w.user_id, w.asset_id, w.asset_code, w.asset_scale, \
+     w.network_id, w.chain_id, w.address, w.amount::text AS amount, \
      w.fee::text AS fee, w.chain_amount::text AS chain_amount, w.hold_id, w.idempotency_key, \
      w.status::text AS status, w.review_required, w.dual_required, w.risk_flags, \
      w.first_approver_id, w.first_approved_at, w.approved_by, w.approved_at, w.rejected_by, \
@@ -208,31 +208,6 @@ fn rows(rows: Vec<WithdrawalRow>) -> Result<Vec<Withdrawal>, DbError> {
 
 #[async_trait]
 impl Repository for PgStore {
-    async fn asset_network(
-        &self,
-        conn: Conn<'_>,
-        asset_code: &str,
-        chain_id: i64,
-    ) -> Result<Option<AssetNetwork>, DbError> {
-        let mut c = conn.acquire().await?;
-        let row: Option<AssetNetworkRow> = sqlx::query_as(
-            "SELECT a.id AS asset_id, n.id AS network_id, a.code, a.scale, a.enabled AS asset_enabled, \
-             n.chain_id, n.decimals, n.min_withdraw::text AS min_withdraw, \
-             n.max_withdraw::text AS max_withdraw, n.withdraw_fee::text AS withdraw_fee, \
-             n.withdraw_enabled, a.withdraw_daily_limit::text AS daily_limit, \
-             a.withdraw_review_threshold::text AS review_threshold, \
-             a.withdraw_dual_threshold::text AS dual_threshold \
-             FROM assets a JOIN asset_networks n ON n.asset_id = a.id \
-             WHERE a.code = $1 AND n.chain_id = $2",
-        )
-        .bind(asset_code)
-        .bind(chain_id)
-        .fetch_optional(&mut *c)
-        .await
-        .map_err(DbError::from_sqlx)?;
-        row.map(AssetNetwork::try_from).transpose()
-    }
-
     async fn settings(&self, conn: Conn<'_>, user_id: Uuid) -> Result<WithdrawSettings, DbError> {
         let mut c = conn.acquire().await?;
         let row: Option<SettingsRow> = sqlx::query_as(
@@ -353,17 +328,6 @@ impl Repository for PgStore {
         Ok(found)
     }
 
-    async fn chain_known(&self, conn: Conn<'_>, chain_id: i64) -> Result<bool, DbError> {
-        let mut c = conn.acquire().await?;
-        let (found,): (bool,) =
-            sqlx::query_as("SELECT EXISTS (SELECT 1 FROM asset_networks WHERE chain_id = $1)")
-                .bind(chain_id)
-                .fetch_one(&mut *c)
-                .await
-                .map_err(DbError::from_sqlx)?;
-        Ok(found)
-    }
-
     async fn whitelist_count(&self, conn: Conn<'_>, user_id: Uuid) -> Result<i64, DbError> {
         let mut c = conn.acquire().await?;
         let (n,): (i64,) =
@@ -420,7 +384,7 @@ impl Repository for PgStore {
     ) -> Result<Option<Withdrawal>, DbError> {
         let mut c = conn.acquire().await?;
         let row: Option<WithdrawalRow> = sqlx::query_as(&format!(
-            "SELECT {WITHDRAWAL_COLUMNS} FROM wallet_withdrawals w JOIN assets a ON a.id = w.asset_id \
+            "SELECT {WITHDRAWAL_COLUMNS} FROM wallet_withdrawals w \
              WHERE w.user_id = $1 AND w.idempotency_key = $2"
         ))
         .bind(user_id)
@@ -459,9 +423,10 @@ impl Repository for PgStore {
         sqlx::query(
             "INSERT INTO wallet_withdrawals (id, user_id, asset_id, network_id, chain_id, address, \
              amount, fee, chain_amount, hold_id, idempotency_key, status, review_required, \
-             dual_required, risk_flags, approved_at, created_at, updated_at) \
+             dual_required, risk_flags, approved_at, created_at, updated_at, asset_code, \
+             asset_scale) \
              VALUES ($1, $2, $3, $4, $5, $6, $7::numeric, $8::numeric, $9::numeric, $10, $11, \
-             $12::wallet_withdrawal_status, $13, $14, $15, $16, $17, $18)",
+             $12::wallet_withdrawal_status, $13, $14, $15, $16, $17, $18, $19, $20)",
         )
         .bind(w.id)
         .bind(w.user_id)
@@ -481,6 +446,8 @@ impl Repository for PgStore {
         .bind(w.approved_at)
         .bind(w.created_at)
         .bind(w.updated_at)
+        .bind(&w.asset_code)
+        .bind(i16::from(w.asset_scale))
         .execute(&mut *c)
         .await
         .map_err(DbError::from_sqlx)?;
@@ -494,7 +461,7 @@ impl Repository for PgStore {
     ) -> Result<Option<Withdrawal>, DbError> {
         let mut c = conn.acquire().await?;
         let row: Option<WithdrawalRow> = sqlx::query_as(&format!(
-            "SELECT {WITHDRAWAL_COLUMNS} FROM wallet_withdrawals w JOIN assets a ON a.id = w.asset_id \
+            "SELECT {WITHDRAWAL_COLUMNS} FROM wallet_withdrawals w \
              WHERE w.id = $1 FOR UPDATE OF w"
         ))
         .bind(id)
@@ -538,7 +505,7 @@ impl Repository for PgStore {
     ) -> Result<Vec<Withdrawal>, DbError> {
         let mut c = conn.acquire().await?;
         let found: Vec<WithdrawalRow> = sqlx::query_as(&format!(
-            "SELECT {WITHDRAWAL_COLUMNS} FROM wallet_withdrawals w JOIN assets a ON a.id = w.asset_id \
+            "SELECT {WITHDRAWAL_COLUMNS} FROM wallet_withdrawals w \
              WHERE w.user_id = $1 AND ($2::uuid IS NULL OR w.id < $2) ORDER BY w.id DESC LIMIT $3"
         ))
         .bind(user_id)
@@ -559,7 +526,7 @@ impl Repository for PgStore {
     ) -> Result<Vec<Withdrawal>, DbError> {
         let mut c = conn.acquire().await?;
         let found: Vec<WithdrawalRow> = sqlx::query_as(&format!(
-            "SELECT {WITHDRAWAL_COLUMNS} FROM wallet_withdrawals w JOIN assets a ON a.id = w.asset_id \
+            "SELECT {WITHDRAWAL_COLUMNS} FROM wallet_withdrawals w \
              WHERE ($1::text IS NULL OR w.status::text = $1) AND ($2::uuid IS NULL OR w.id > $2) \
              ORDER BY w.id ASC LIMIT $3"
         ))

@@ -47,19 +47,13 @@ use oxb_kernel_money::Amount;
 use oxb_mod_ledger_port::NewHold;
 use uuid::Uuid;
 
-use crate::domain::{AssetNetwork, DepositKeys, WhitelistAddress, WithdrawSettings, Withdrawal};
+use crate::domain::{
+    DepositKeys, Registry, RegistryAsset, WhitelistAddress, WithdrawSettings, Withdrawal,
+};
 
-/// The tables of the module (`wallet_*`) and the asset registry it reads (WAL-2). `conn` is the
-/// pool or the open transaction.
+/// The tables of the module (`wallet_*`). `conn` is the pool or the open transaction.
 #[async_trait]
 pub trait Repository: Send + Sync {
-    /// The asset by code and its network on `chain_id`, with the asset's limits (WAL-28).
-    async fn asset_network(
-        &self,
-        conn: Conn<'_>,
-        asset_code: &str,
-        chain_id: i64,
-    ) -> Result<Option<AssetNetwork>, DbError>;
     /// The member's settings, the default when there is no row.
     async fn settings(&self, conn: Conn<'_>, user_id: Uuid) -> Result<WithdrawSettings, DbError>;
     /// Creates the member's settings row when missing and locks it `FOR UPDATE`: a member's
@@ -100,8 +94,6 @@ pub trait Repository: Send + Sync {
         address: &str,
         now: DateTime<Utc>,
     ) -> Result<bool, DbError>;
-    /// Whether a network of the registry runs on `chain_id` (WAL-2).
-    async fn chain_known(&self, conn: Conn<'_>, chain_id: i64) -> Result<bool, DbError>;
     /// How many addresses the member has.
     async fn whitelist_count(&self, conn: Conn<'_>, user_id: Uuid) -> Result<i64, DbError>;
     /// Adds an address; `false` when the member already has it on that chain.
@@ -226,8 +218,17 @@ pub trait Staff: Send + Sync {
     fn grants(&self, role: &str, permission: PermissionKey) -> bool;
 }
 
+/// What the module asks of the assets module: the asset registry with its networks (WAL-2), in
+/// the wallet's words (ENG-567, ENG-583). The wallet never queries `assets` or `asset_networks`.
+#[async_trait]
+pub trait AssetRegistry: Send + Sync {
+    /// Every asset with its networks, assets by code, networks by chain then id.
+    async fn assets(&self) -> Result<Vec<RegistryAsset>, AppError>;
+}
+
 /// The adapters of the other modules, built by `oxb_app` (ENG-583).
 pub struct Providers {
+    pub assets: Arc<dyn AssetRegistry>,
     pub funds: Arc<dyn Funds>,
     pub step_up: Arc<dyn StepUp>,
     pub members: Arc<dyn Members>,
@@ -315,6 +316,7 @@ pub struct UseCases {
     members: Arc<dyn Members>,
     trades: Arc<dyn Trades>,
     staff: Arc<dyn Staff>,
+    assets: Arc<dyn AssetRegistry>,
 }
 
 impl UseCases {
@@ -345,7 +347,13 @@ impl UseCases {
             members: c.providers.members,
             trades: c.providers.trades,
             staff: c.providers.staff,
+            assets: c.providers.assets,
         }
+    }
+
+    /// The asset registry, read once for the caller's run (WAL-2).
+    pub(crate) async fn registry(&self) -> Result<Registry, AppError> {
+        Ok(Registry(self.assets.assets().await?))
     }
 
     /// Refuses with 403 `PERMISSION_REQUIRED` unless the staff role grants `permission`.
