@@ -3,18 +3,20 @@ title: "OXB-8.9 Web: futures order form with leverage and TP/SL"
 id: OXB-8.9
 kind: phase
 plan: OXB-8
-status: todo
+status: in-progress
 area: web
 model: sonnet
 brainstorm: no
 priority: P1
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-8-9
 blocked_by: [OXB-8.7]
 specs: [XUI-5]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-09"
 order: 9
+started: "2026-12-09"
+started_at: "2026-12-09T12:53:29.935Z"
 ---
 
 # OXB-8.9 Web: futures order form with leverage and TP/SL
@@ -53,3 +55,5 @@ XUI-5; rules not yet specified are written into the spec in the same commit (ENG
 ## Notes
 
 ## Log
+
+- 2026-12-09 todo → in-progress (Dong Nguyen)
