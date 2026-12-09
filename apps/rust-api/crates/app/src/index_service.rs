@@ -9,7 +9,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use oxb_infra_feeds::{BACKOFF_BASE, BACKOFF_MAX, Backoff, HEARTBEAT_TIMEOUT, PriceFeed, Tick};
+use oxb_infra_feeds::Tick;
 use oxb_infra_index::eventlog::EventLogIndex;
 use oxb_infra_index::service::{Outputs, run as run_index};
 use oxb_infra_index::{INDEX_TICK_MS, IndexConfig, IndexLog, IndexMetrics, IndexTick};
@@ -47,30 +47,29 @@ pub(crate) async fn run(
     let (tick_tx, tick_rx) = mpsc::channel::<Tick>(FEED_BUFFER);
     let symbols: Vec<&str> = market.index_symbols.iter().map(String::as_str).collect();
     let mut feeds = JoinSet::new();
-    for name in &market.index_feeds {
-        match name.as_str() {
-            "okx" => feeds.spawn(drive(
-                oxb_infra_feeds::okx::OkxFeed::new(&symbols),
-                tick_tx.clone(),
-            )),
-            "binance" => feeds.spawn(drive(
-                oxb_infra_feeds::binance::BinanceFeed::new(&symbols),
-                tick_tx.clone(),
-            )),
-            "bybit" => feeds.spawn(drive(
-                oxb_infra_feeds::bybit::BybitFeed::new(&symbols),
-                tick_tx.clone(),
-            )),
-            other => {
-                tracing::warn!(feed = other, "marketdata: unknown feed skipped");
-                continue;
-            }
-        };
+    let feed_names: Vec<String> = if market.index_feeds.is_empty() {
+        oxb_infra_feeds::names()
+            .into_iter()
+            .map(str::to_owned)
+            .collect()
+    } else {
+        market.index_feeds.clone()
+    };
+    for name in &feed_names {
+        if !oxb_infra_feeds::spawn(name, &symbols, tick_tx.clone(), &mut feeds) {
+            return Err(AppRunError::component(
+                "marketdata",
+                format!(
+                    "INDEX_FEEDS: {name} is not one of {}",
+                    oxb_infra_feeds::names().join(", ")
+                ),
+            ));
+        }
     }
     // The index sees its input end once every feed task ends.
     drop(tick_tx);
     tracing::info!(
-        feeds = ?market.index_feeds,
+        feeds = ?feed_names,
         symbols = ?market.index_symbols,
         "marketdata: index running"
     );
@@ -99,15 +98,6 @@ pub(crate) async fn run(
         tracing::warn!("marketdata: fan-out cut at the shutdown grace");
     }
     Ok(())
-}
-
-/// One feed until it ends or the index stops listening; a connection failure is retried with
-/// backoff inside `oxb_infra_feeds::run`, a bad input stops the feed.
-async fn drive<F: PriceFeed>(mut feed: F, out: mpsc::Sender<Tick>) {
-    let mut backoff = Backoff::new(BACKOFF_BASE, BACKOFF_MAX);
-    if let Err(e) = oxb_infra_feeds::run(&mut feed, &out, HEARTBEAT_TIMEOUT, &mut backoff).await {
-        tracing::error!(source = feed.source(), error = %e, "marketdata: feed stopped");
-    }
 }
 
 /// Folds each index tick into the index candles of its symbol and sends it on `index.<symbol>`.

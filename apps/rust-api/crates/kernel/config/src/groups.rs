@@ -253,13 +253,11 @@ pub struct Realtime {
     pub anon_max_total: u32,
 }
 
-/// The price sources `INDEX_FEEDS` accepts (MKD-1).
-pub const INDEX_FEED_NAMES: [&str; 3] = ["okx", "binance", "bybit"];
-
 /// The index of the `marketdata` service (MKD-1..5); its event log is the engines' (`Engine`).
 #[derive(Debug, Clone)]
 pub struct Market {
-    /// INDEX_FEEDS: the sources the index is built from, comma separated (MKD-1); empty = none.
+    /// INDEX_FEEDS: the sources the index is built from, comma separated (MKD-1); empty = every
+    /// feed compiled into `oxb_infra_feeds`.
     pub index_feeds: Vec<String>,
     /// INDEX_SYMBOLS: the index symbols the feeds subscribe to, such as `BTCUSDT` (MKD-2).
     pub index_symbols: Vec<String>,
@@ -539,16 +537,8 @@ impl Realtime {
 
 impl Market {
     pub(crate) fn read(r: &mut Reader) -> Self {
-        let index_feeds = r.list("INDEX_FEEDS", "okx,binance,bybit");
-        for feed in &index_feeds {
-            if !INDEX_FEED_NAMES.contains(&feed.as_str()) {
-                r.push(crate::ConfigError::Invalid {
-                    var: "INDEX_FEEDS",
-                    value: feed.clone(),
-                    reason: format!("is not one of {}", INDEX_FEED_NAMES.join(", ")),
-                });
-            }
-        }
+        // Which names exist is the feeds crate's to say: the marketdata engine refuses an unknown one.
+        let index_feeds = r.list("INDEX_FEEDS", "");
         Self {
             index_feeds,
             index_symbols: r.list("INDEX_SYMBOLS", "BTCUSDT,ETHUSDT"),
