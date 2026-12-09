@@ -23,6 +23,9 @@
 //! `PnL` over a position's life equals its exact cash flows and, once every position of a symbol is
 //! flat, the realized `PnL` of all members sums to zero (RSK-4, RSK-40).
 //!
+//! - [`MarkPricer`]: the mark price of a symbol, index + EMA of the book basis capped to a band
+//!   around the index, one step per 250 ms grid time (RSK-1, RSK-6).
+//!
 //! Margin, liquidation and funding build on these types in later phases (RSK-3, RSK-20, RSK-30).
 //! Ideas from lfest-rs (MIT/Apache, OSS-3); no code copied.
 //!
@@ -32,9 +35,14 @@
 #![deny(missing_docs)]
 
 mod book;
+mod mark;
 mod position;
 
 pub use book::{PositionBook, PositionChange};
+pub use mark::{
+    BasisSource, EMA_SCALE, MARK_BASIS_CAP_BPS, MARK_EMA_WINDOW_MS, MARK_TICK_MS, MarkConfig,
+    MarkError, MarkInput, MarkPrice, MarkPricer,
+};
 pub use oxb_engine_matching::{Lots, MemberId, Side, Ticks};
 pub use oxb_kernel_money::Amount;
 pub use position::{ContractUnits, Direction, FillEffect, Position};

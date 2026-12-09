@@ -39,7 +39,11 @@ oxb_mod_notifications = { path = "../modules/notifications" }
 oxb_mod_assets = { path = "../modules/assets" }
 oxb_mod_ledger = { path = "../modules/ledger" }
 oxb_engine_matching = { path = "../engines/matching" }
+oxb_engine_risk = { path = "../engines/risk" }
+oxb_infra_index = { path = "../infra/index" }
 async-trait.workspace = true
+rust_decimal.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 chrono.workspace = true
 thiserror.workspace = true
