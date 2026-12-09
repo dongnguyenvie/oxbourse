@@ -25,8 +25,11 @@ struct Level {
 /// Aggregate of one price level, as depth reads it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LevelView {
+    /// The price of the level.
     pub price: Ticks,
+    /// Total remaining size at the level.
     pub total: Lots,
+    /// Number of resting orders at the level.
     pub count: usize,
 }
 
@@ -123,15 +126,14 @@ impl OrderBook {
             next: None,
         });
         let levels = self.levels_mut(order.side);
-        let old_tail = match levels.get_mut(&order.price) {
-            Some(level) => {
-                let old = level.tail;
-                level.tail = slot;
-                level.total = Lots(level.total.0.saturating_add(order.remaining.0));
-                level.count += 1;
-                Some(old)
-            }
-            None => {
+        let old_tail = if let Some(level) = levels.get_mut(&order.price) {
+            let old = level.tail;
+            level.tail = slot;
+            level.total = Lots(level.total.0.saturating_add(order.remaining.0));
+            level.count += 1;
+            Some(old)
+        } else {
+            {
                 levels.insert(
                     order.price,
                     Level {
