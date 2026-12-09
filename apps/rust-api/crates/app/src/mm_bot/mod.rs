@@ -25,7 +25,7 @@ use rust_decimal::Decimal;
 use crate::adapters::{SpotAssets, SpotAudit, SpotDepth, SpotLedger, SpotMatching};
 use crate::{AppRunError, Runtime};
 
-pub use config::{ConfigError, MmConfig};
+pub use config::{ConfigError, DEFAULT_KILL_FILE, MmConfig};
 pub use quote::{Filters, Params, Quote, QuoteSide, ladder, moved};
 
 const COMPONENT: &str = "mm-bot";
