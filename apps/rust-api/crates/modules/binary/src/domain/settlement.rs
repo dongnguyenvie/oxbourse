@@ -251,12 +251,22 @@ mod tests {
     #[test]
     fn round_result_compares_close_with_open() {
         let (a, b) = (Some(dec("64000.10")), Some(dec("64000.1000")));
-        assert_eq!(round_result(false, a, Some(dec("64000.11"))), RoundResult::Up);
-        assert_eq!(round_result(false, a, Some(dec("64000.09"))), RoundResult::Down);
+        assert_eq!(
+            round_result(false, a, Some(dec("64000.11"))),
+            RoundResult::Up
+        );
+        assert_eq!(
+            round_result(false, a, Some(dec("64000.09"))),
+            RoundResult::Down
+        );
         // equal values at another scale are a tie (EXC-96)
         assert_eq!(round_result(false, a, b), RoundResult::Tie);
         assert_eq!(
-            round_result(false, Some(dec("0.000000000000000001")), Some(dec("0.000000000000000002"))),
+            round_result(
+                false,
+                Some(dec("0.000000000000000001")),
+                Some(dec("0.000000000000000002"))
+            ),
             RoundResult::Up
         );
     }

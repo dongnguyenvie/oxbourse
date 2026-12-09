@@ -90,7 +90,14 @@ async fn claim_paper_funds_http() {
     assert!((86_000..=86_400).contains(&wait), "{wait}");
     let r = a.call("GET", "/v1/paper/account", t, None).await;
     assert_eq!(available(&r.body, "funding"), FAUCET);
-    assert_eq!(r.body["nextClaimAt"].as_str().unwrap().parse::<DateTime<Utc>>().unwrap(), next);
+    assert_eq!(
+        r.body["nextClaimAt"]
+            .as_str()
+            .unwrap()
+            .parse::<DateTime<Utc>>()
+            .unwrap(),
+        next
+    );
 
     // two claims at once credit once
     let (_, token) = member(&a).await;
@@ -191,8 +198,10 @@ async fn reset_is_refused_while_a_paper_binary_stake_is_open() {
             "POST",
             "/v1/binary/orders",
             t,
-            body(json!({"symbol": code, "roundId": open, "side": "UP", "stake": "500",
-                        "idempotencyKey": "p1", "book": "paper"})),
+            body(
+                json!({"symbol": code, "roundId": open, "side": "UP", "stake": "500",
+                        "idempotencyKey": "p1", "book": "paper"}),
+            ),
         )
         .await;
     assert_eq!(r.status, 200, "{:?}", r.body);
@@ -220,7 +229,10 @@ async fn router_operations() {
     for (path, item) in v["paths"].as_object().unwrap() {
         for (method, op) in item.as_object().unwrap() {
             assert_eq!(op["tags"], json!(["paper"]), "{path}");
-            ops.push(format!("{method} {path} {}", op["operationId"].as_str().unwrap()));
+            ops.push(format!(
+                "{method} {path} {}",
+                op["operationId"].as_str().unwrap()
+            ));
         }
     }
     ops.sort();

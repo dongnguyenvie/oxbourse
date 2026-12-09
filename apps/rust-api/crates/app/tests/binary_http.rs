@@ -42,7 +42,12 @@ async fn binary_rounds_http() {
 
     // public: no token; newest opens_at first
     let r = a
-        .call("GET", &format!("/v1/binary/rounds?symbol={code}"), None, None)
+        .call(
+            "GET",
+            &format!("/v1/binary/rounds?symbol={code}"),
+            None,
+            None,
+        )
         .await;
     assert_eq!(r.status, 200, "{:?}", r.body);
     let ids: Vec<&str> = r.body["data"]
@@ -59,8 +64,19 @@ async fn binary_rounds_http() {
     assert_eq!(
         keys(item),
         set(&[
-            "id", "symbol", "status", "opensAt", "locksAt", "settlesAt", "payoutRate",
-            "openPrice", "openTickId", "closePrice", "closeTickId", "upStake", "downStake"
+            "id",
+            "symbol",
+            "status",
+            "opensAt",
+            "locksAt",
+            "settlesAt",
+            "payoutRate",
+            "openPrice",
+            "openTickId",
+            "closePrice",
+            "closeTickId",
+            "upStake",
+            "downStake"
         ])
     );
     assert_eq!(item["symbol"], code);
@@ -122,7 +138,10 @@ async fn binary_rounds_http() {
             r.status,
             r.body
         );
-        assert!(r.content_type.starts_with("application/problem+json"), "{q}");
+        assert!(
+            r.content_type.starts_with("application/problem+json"),
+            "{q}"
+        );
     }
     let r = a.call("GET", "/v1/binary/rounds?first=0", None, None).await;
     assert_eq!((r.status, r.code()), (422, "VALIDATION_FAILED"));
@@ -170,8 +189,16 @@ async fn place_binary_order_http() {
     assert_eq!(
         keys(&r.body),
         set(&[
-            "id", "symbol", "roundId", "side", "stake", "payoutRate", "status", "book",
-            "createdAt", "replayed"
+            "id",
+            "symbol",
+            "roundId",
+            "side",
+            "stake",
+            "payoutRate",
+            "status",
+            "book",
+            "createdAt",
+            "replayed"
         ])
     );
     assert_eq!(r.body["symbol"], code);
@@ -194,7 +221,10 @@ async fn place_binary_order_http() {
         )
         .await;
     assert_eq!(r.status, 200);
-    assert_eq!((r.body["id"].clone(), r.body["replayed"].clone()), (first, json!(true)));
+    assert_eq!(
+        (r.body["id"].clone(), r.body["replayed"].clone()),
+        (first, json!(true))
+    );
     // another order on the key
     let r = a
         .call(
@@ -208,28 +238,87 @@ async fn place_binary_order_http() {
 
     // problems of the body
     let bad: Vec<(Value, u16, &str)> = vec![
-        (order_body(&code, open, "UP", "0", "k2"), 422, "VALIDATION_FAILED"),
-        (order_body(&code, open, "UP", "-5", "k2"), 422, "VALIDATION_FAILED"),
-        (order_body(&code, open, "UP", "1.5", "k2"), 422, "VALIDATION_FAILED"),
-        (order_body(&code, open, "UP", "+5", "k2"), 422, "VALIDATION_FAILED"),
-        (order_body(&code, open, "UP", "10", ""), 422, "VALIDATION_FAILED"),
-        (order_body(&code, open, "UP", "10", &"k".repeat(129)), 422, "VALIDATION_FAILED"),
-        (order_body(&code, open, "UP", "10", "tab\tkey"), 422, "VALIDATION_FAILED"),
+        (
+            order_body(&code, open, "UP", "0", "k2"),
+            422,
+            "VALIDATION_FAILED",
+        ),
+        (
+            order_body(&code, open, "UP", "-5", "k2"),
+            422,
+            "VALIDATION_FAILED",
+        ),
+        (
+            order_body(&code, open, "UP", "1.5", "k2"),
+            422,
+            "VALIDATION_FAILED",
+        ),
+        (
+            order_body(&code, open, "UP", "+5", "k2"),
+            422,
+            "VALIDATION_FAILED",
+        ),
+        (
+            order_body(&code, open, "UP", "10", ""),
+            422,
+            "VALIDATION_FAILED",
+        ),
+        (
+            order_body(&code, open, "UP", "10", &"k".repeat(129)),
+            422,
+            "VALIDATION_FAILED",
+        ),
+        (
+            order_body(&code, open, "UP", "10", "tab\tkey"),
+            422,
+            "VALIDATION_FAILED",
+        ),
         (
             json!({"symbol": code, "roundId": "nope", "side": "UP", "stake": "10", "idempotencyKey": "k2"}),
             422,
             "VALIDATION_FAILED",
         ),
-        (order_body(&code, Uuid::now_v7(), "UP", "10", "k2"), 404, "NOT_FOUND"),
-        (order_body("BTC-USDT-1M", open, "UP", "10", "k2"), 404, "NOT_FOUND"),
-        (order_body(&code, settled, "UP", "10", "k2"), 409, "ROUND_NOT_OPEN"),
-        (order_body(&code, open, "UP", "9", "k2"), 422, "STAKE_OUT_OF_LIMITS"),
-        (order_body(&code, open, "UP", "1000001", "k2"), 422, "STAKE_OUT_OF_LIMITS"),
-        (order_body(&code, open, "DOWN", "901", "k2"), 422, "INSUFFICIENT_FUNDS"),
+        (
+            order_body(&code, Uuid::now_v7(), "UP", "10", "k2"),
+            404,
+            "NOT_FOUND",
+        ),
+        (
+            order_body("BTC-USDT-1M", open, "UP", "10", "k2"),
+            404,
+            "NOT_FOUND",
+        ),
+        (
+            order_body(&code, settled, "UP", "10", "k2"),
+            409,
+            "ROUND_NOT_OPEN",
+        ),
+        (
+            order_body(&code, open, "UP", "9", "k2"),
+            422,
+            "STAKE_OUT_OF_LIMITS",
+        ),
+        (
+            order_body(&code, open, "UP", "1000001", "k2"),
+            422,
+            "STAKE_OUT_OF_LIMITS",
+        ),
+        (
+            order_body(&code, open, "DOWN", "901", "k2"),
+            422,
+            "INSUFFICIENT_FUNDS",
+        ),
     ];
     for (b, status, code_want) in bad {
-        let r = a.call("POST", "/v1/binary/orders", t, body(b.clone())).await;
-        assert_eq!((r.status, r.code()), (status, code_want), "{b} → {:?}", r.body);
+        let r = a
+            .call("POST", "/v1/binary/orders", t, body(b.clone()))
+            .await;
+        assert_eq!(
+            (r.status, r.code()),
+            (status, code_want),
+            "{b} → {:?}",
+            r.body
+        );
         assert!(r.content_type.starts_with("application/problem+json"));
     }
     // a side or a field outside the contract is refused before the use case
@@ -238,7 +327,9 @@ async fn place_binary_order_http() {
         json!({"symbol": code, "roundId": open, "side": "UP", "stake": "10", "idempotencyKey": "k3", "x": 1}),
         json!({"symbol": code, "roundId": open, "side": "UP", "stake": "10", "idempotencyKey": "k3", "book": "demo"}),
     ] {
-        let r = a.call("POST", "/v1/binary/orders", t, body(b.clone())).await;
+        let r = a
+            .call("POST", "/v1/binary/orders", t, body(b.clone()))
+            .await;
         assert!((400..500).contains(&r.status), "{b} → {}", r.status);
     }
     // the refused orders took nothing: 1 000 − 100 left
@@ -294,18 +385,29 @@ async fn my_binary_orders_http() {
     assert_eq!(
         keys(item),
         set(&[
-            "id", "symbol", "roundId", "side", "stake", "payoutRate", "status", "payout",
-            "book", "createdAt", "settledAt", "roundStatus", "locksAt", "settlesAt",
-            "openPrice", "closePrice"
+            "id",
+            "symbol",
+            "roundId",
+            "side",
+            "stake",
+            "payoutRate",
+            "status",
+            "payout",
+            "book",
+            "createdAt",
+            "settledAt",
+            "roundStatus",
+            "locksAt",
+            "settlesAt",
+            "openPrice",
+            "closePrice"
         ])
     );
     assert_eq!(item["payout"], Value::Null, "null while open");
     assert_eq!(item["roundStatus"], "open");
     assert_eq!(item["book"], "real");
     // paper
-    let r = a
-        .call("GET", "/v1/binary/orders?book=paper", t, None)
-        .await;
+    let r = a.call("GET", "/v1/binary/orders?book=paper", t, None).await;
     assert_eq!(r.body["data"].as_array().unwrap().len(), 1);
     assert_eq!(r.body["data"][0]["id"], placed[2]);
     // filters and paging
@@ -319,9 +421,7 @@ async fn my_binary_orders_http() {
         .await;
     assert_eq!(r.body["data"].as_array().unwrap().len(), 1);
     assert_eq!(r.body["pageInfo"]["hasNextPage"], true);
-    let r = a
-        .call("GET", "/v1/binary/orders?status=won", t, None)
-        .await;
+    let r = a.call("GET", "/v1/binary/orders?status=won", t, None).await;
     assert_eq!(r.body["data"], json!([]));
     // another member sees none of them
     let r = a
@@ -366,8 +466,16 @@ async fn admin_binary_symbols_http() {
         assert_eq!(
             keys(&mine),
             set(&[
-                "id", "code", "indexSymbol", "roundSeconds", "payoutRate", "minStake",
-                "maxStake", "maxExposure", "enabled", "updatedAt"
+                "id",
+                "code",
+                "indexSymbol",
+                "roundSeconds",
+                "payoutRate",
+                "minStake",
+                "maxStake",
+                "maxExposure",
+                "enabled",
+                "updatedAt"
             ])
         );
         assert_eq!(mine["id"], sym.to_string());
@@ -448,7 +556,9 @@ async fn admin_update_binary_symbol_http() {
         json!({"minStake": "2000000"}),
         json!({"maxStake": "-1"}),
     ] {
-        let r = a.call("PATCH", &path, Some(&admin.token), body(b.clone())).await;
+        let r = a
+            .call("PATCH", &path, Some(&admin.token), body(b.clone()))
+            .await;
         assert_eq!((r.status, r.code()), (422, "VALIDATION_FAILED"), "{b}");
     }
     let r = a
@@ -509,8 +619,19 @@ async fn admin_binary_rounds_http() {
     assert_eq!(
         keys(&data[1]),
         set(&[
-            "id", "symbol", "status", "opensAt", "locksAt", "settlesAt", "payoutRate",
-            "openPrice", "closePrice", "upStake", "downStake", "upPotential", "downPotential"
+            "id",
+            "symbol",
+            "status",
+            "opensAt",
+            "locksAt",
+            "settlesAt",
+            "payoutRate",
+            "openPrice",
+            "closePrice",
+            "upStake",
+            "downStake",
+            "upPotential",
+            "downPotential"
         ])
     );
     let r = a
@@ -638,16 +759,41 @@ async fn router_operations() {
     }
     ops.sort();
     let op = |m: &str, p: &str, id: &str, tag: &str| {
-        (m.to_owned(), p.to_owned(), id.to_owned(), json!([tag]).to_string())
+        (
+            m.to_owned(),
+            p.to_owned(),
+            id.to_owned(),
+            json!([tag]).to_string(),
+        )
     };
     let mut want = vec![
         op("post", "/v1/binary/orders", "placeBinaryOrder", "binary"),
         op("get", "/v1/binary/orders", "myBinaryOrders", "binary"),
         op("get", "/v1/binary/rounds", "binaryRounds", "binary"),
-        op("get", "/v1/admin/binary/symbols", "adminBinarySymbols", "admin-binary"),
-        op("patch", "/v1/admin/binary/symbols/{id}", "adminUpdateBinarySymbol", "admin-binary"),
-        op("get", "/v1/admin/binary/rounds", "adminBinaryRounds", "admin-binary"),
-        op("get", "/v1/admin/binary/pool", "adminBinaryPool", "admin-binary"),
+        op(
+            "get",
+            "/v1/admin/binary/symbols",
+            "adminBinarySymbols",
+            "admin-binary",
+        ),
+        op(
+            "patch",
+            "/v1/admin/binary/symbols/{id}",
+            "adminUpdateBinarySymbol",
+            "admin-binary",
+        ),
+        op(
+            "get",
+            "/v1/admin/binary/rounds",
+            "adminBinaryRounds",
+            "admin-binary",
+        ),
+        op(
+            "get",
+            "/v1/admin/binary/pool",
+            "adminBinaryPool",
+            "admin-binary",
+        ),
     ];
     want.sort();
     assert_eq!(ops, want);
