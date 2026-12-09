@@ -79,7 +79,10 @@
       "assets": "Assets and networks",
       "ledger": "Ledger",
       "markets": "Markets",
-      "binary": "Binary options"
+      "binary": "Binary options",
+      "withdrawals": "Withdrawals",
+      "faucet": "Demo faucet",
+      "futuresRisk": "Futures risk"
     }
   },
   "auth": {
@@ -210,7 +213,14 @@
       "ADJUSTMENT_DECIDED": "This adjustment was already decided. Reload to see the outcome.",
       "INSUFFICIENT_FUNDS": "The member's available balance is too low for this debit.",
       "MARKET_EXISTS": "A market with this symbol already exists.",
-      "UNKNOWN_SYMBOL": "This market no longer exists. Reload the list."
+      "UNKNOWN_SYMBOL": "This market no longer exists. Reload the list.",
+      "WITHDRAWAL_NOT_PENDING": "This withdrawal was already decided. Reload to see the outcome.",
+      "SECOND_APPROVER_REQUIRED": "A different staff member has to give the second approval.",
+      "FAUCET_DISABLED": "The faucet is off on this deploy.",
+      "FAUCET_PAUSED": "The faucet is paused.",
+      "FAUCET_ASSET_UNAVAILABLE": "This asset is not available for the faucet.",
+      "FAUCET_LIMIT_EXCEEDED": "Over the per-top-up maximum ({limit}, smallest units).",
+      "IDEMPOTENCY_CONFLICT": "This key was already used for a different grant. Change a field and try again."
     },
     "roles": {
       "admin": "Admin",
@@ -767,7 +777,8 @@
           "funding": "Funding",
           "liquidation": "Liquidation",
           "insurance": "Insurance",
-          "adjustment": "Adjustment"
+          "adjustment": "Adjustment",
+          "faucet": "Faucet"
         }
       }
     },
@@ -877,6 +888,158 @@
         "openStake": "Open stake",
         "total": "Total",
         "hint": "P&L = settled stake − paid out; positive means the pool gained. USDT."
+      }
+    },
+    "withdrawals": {
+      "title": "Withdrawals",
+      "hint": "Requests at or above the review threshold wait here. Above the dual threshold a second staff member approves.",
+      "allStatuses": "All states",
+      "empty": "No withdrawals in this state.",
+      "awaitingSecond": "Awaiting second approver",
+      "approve": "Approve",
+      "reject": "Reject",
+      "approveTitle": "Approve withdrawal",
+      "rejectTitle": "Reject withdrawal",
+      "reason": "Reason (shown to the member)",
+      "dualHint": "a second approver is still needed",
+      "columns": {
+        "requested": "Requested",
+        "member": "Member",
+        "amount": "Amount",
+        "to": "To",
+        "risk": "Risk flags",
+        "approvals": "Approvals",
+        "status": "Status"
+      },
+      "enums": {
+        "status": {
+          "REQUESTED": "Requested",
+          "APPROVED": "Approved",
+          "SIGNING": "Signing",
+          "BROADCAST": "Broadcast",
+          "CONFIRMED": "Confirmed",
+          "REJECTED": "Rejected",
+          "FAILED": "Failed"
+        },
+        "risk": {
+          "NEW_ACCOUNT": "New account",
+          "SECURITY_CHANGE": "Security change",
+          "UNTRADED_DEPOSIT": "Deposit not traded"
+        }
+      }
+    },
+    "faucet": {
+      "title": "Demo faucet",
+      "description": "Test-fund top-ups from the faucet system account. Every grant and pause is audited.",
+      "flag": "Server flag DEMO_FAUCET_ENABLED",
+      "on": "On",
+      "off": "Off",
+      "pause": "Pause member top-ups",
+      "pausedBy": "Paused by {by} at {at}",
+      "disabledNote": "The faucet is off on this deploy (the flag changes with a restart). Totals stay readable; grants are refused.",
+      "empty": "No grants yet.",
+      "loading": "Loading…",
+      "granted": "Granted. The audit entry faucet.grant was written.",
+      "columns": {
+        "asset": "Asset",
+        "issued": "Issued",
+        "member": "By members",
+        "staff": "By staff",
+        "grants": "Grants",
+        "perRequest": "Max per top-up",
+        "daily": "Max per member per day"
+      },
+      "grant": {
+        "title": "Grant test funds",
+        "member": "Member id",
+        "asset": "Asset",
+        "amount": "Amount",
+        "hint": "A grant is capped by the per-top-up maximum and not by the daily cap.",
+        "submit": "Grant"
+      }
+    },
+    "futuresRisk": {
+      "title": "Futures risk",
+      "refresh": "Refresh",
+      "allSymbols": "All symbols",
+      "tabs": {
+        "positions": "Positions",
+        "liquidations": "Liquidations",
+        "funding": "Funding",
+        "insurance": "Insurance fund",
+        "params": "Risk parameters"
+      },
+      "columns": {
+        "symbol": "Symbol",
+        "member": "Member",
+        "direction": "Side",
+        "quantity": "Quantity",
+        "entry": "Entry",
+        "mark": "Mark",
+        "liquidation": "Liquidation price",
+        "margin": "Margin",
+        "leverage": "Leverage",
+        "ratio": "Margin ratio",
+        "date": "Date",
+        "reference": "Reference",
+        "volume": "Moved",
+        "fundDelta": "Fund change",
+        "kind": "Kind",
+        "fundingTime": "Funding time",
+        "rate": "Rate",
+        "markTicks": "Mark (ticks)",
+        "skipped": "Skipped",
+        "status": "Status",
+        "maxLeverage": "Max leverage",
+        "mmr": "Maintenance margin",
+        "fees": "Maker / taker fee",
+        "last": "Last price"
+      },
+      "positions": {
+        "hint": "Open positions, the highest margin ratio first. A ratio of 1 or more is liquidated.",
+        "empty": "No open positions."
+      },
+      "liquidations": {
+        "hint": "Liquidation entries of the ledger, newest first. Amounts are in the settle asset's minor units.",
+        "empty": "No liquidations yet."
+      },
+      "funding": {
+        "next": "Next funding: {time}",
+        "empty": "No funding times yet."
+      },
+      "insurance": {
+        "balance": "Insurance fund ({asset}), minor units",
+        "scale": "1 unit = 10^-{scale} of the asset. Negative means the fund could not cover a loss.",
+        "paused": "Paused to reduce-only:",
+        "none": "none",
+        "flows": "Fund entries",
+        "empty": "No fund entries yet."
+      },
+      "params": {
+        "hint": "Risk parameters of each perp market. Changes are made in the market configuration.",
+        "empty": "No perp markets."
+      },
+      "enums": {
+        "direction": {
+          "LONG": "Long",
+          "SHORT": "Short",
+          "FLAT": "Flat"
+        },
+        "kind": {
+          "liquidation": "Liquidation",
+          "funding": "Funding",
+          "insurance": "Insurance",
+          "adjustment": "Adjustment"
+        },
+        "skipped": {
+          "noMark": "No mark price",
+          "noSamples": "No premium samples"
+        },
+        "marketStatus": {
+          "TRADING": "Trading",
+          "REDUCE_ONLY": "Reduce only",
+          "HALTED": "Halted"
+        }
       }
     }
   },
@@ -1155,6 +1318,11 @@
         "detail": {
           "title": "Binary {symbol}"
         }
+      },
+      "futures": {
+        "detail": {
+          "title": "Futures trading"
+        }
       }
     }
   },
@@ -1184,7 +1352,64 @@
     "errors": {
       "INSUFFICIENT_FUNDS": "Your available balance is too low for this amount.",
       "INVALID_REQUEST": "Enter an amount above zero, within the asset's decimals.",
-      "IDEMPOTENCY_CONFLICT": "This key was already used for a different transfer. Close the dialog and try again."
+      "IDEMPOTENCY_CONFLICT": "This key was already used for a different transfer. Close the dialog and try again.",
+      "STEP_UP_REQUIRED": "Confirm with the email code to continue.",
+      "OTP_INVALID": "That code is not right. Try again.",
+      "OTP_EXPIRED": "The code expired. Go back and request a new one.",
+      "OTP_LOCKED": "Too many wrong codes. Go back and request a new one.",
+      "OTP_COOLDOWN": "Wait a moment before asking for another code.",
+      "INVALID_ADDRESS": "Enter a valid address: 0x and 40 hex characters.",
+      "WITHDRAW_DISABLED": "Withdrawals of this asset are off right now.",
+      "AMOUNT_PRECISION": "Too many decimals for this asset.",
+      "AMOUNT_OUT_OF_RANGE": "The amount is outside the allowed range for this network.",
+      "WITHDRAW_LIMIT_EXCEEDED": "This is above your daily withdrawal limit.",
+      "ADDRESS_NOT_WHITELISTED": "This address is not on your whitelist, or it is not usable yet (24 hours after adding).",
+      "DEPOSIT_DISABLED": "Deposits of this asset are off right now.",
+      "DEPOSIT_UNAVAILABLE": "Deposit addresses are unavailable right now. Try again later.",
+      "WITHDRAWALS_DISABLED_DEMO": "Withdrawals are disabled while demo mode is on."
+    },
+    "deposit": {
+      "open": "Deposit",
+      "title": "Deposit",
+      "description": "Send funds to your personal deposit address. They reach your funding wallet after the network confirmations.",
+      "warning": "Sepolia test network only. Send only test assets on Sepolia to this address; anything sent on another network or chain is lost.",
+      "copy": "Copy address",
+      "copied": "Address copied.",
+      "qrAlt": "QR code of your deposit address",
+      "network": "Chain {chain}: credited after {confirmations} confirmations"
+    },
+    "withdraw": {
+      "open": "Withdraw",
+      "title": "Withdraw",
+      "description": "Send funds from your funding wallet to an address on Sepolia. The network fee is held on top of the amount.",
+      "codeSent": "We emailed you a 6-digit code to confirm this withdrawal.",
+      "network": "Network",
+      "chain": "Chain {chain}",
+      "address": "Destination address",
+      "feeNote": "The network fee is held in addition to this amount. Large or flagged withdrawals wait for staff review.",
+      "continue": "Continue",
+      "back": "Back",
+      "submit": "Confirm withdrawal",
+      "codeLabel": "6-digit code",
+      "done": "Withdrawal requested."
+    },
+    "history": {
+      "title": "Withdrawals",
+      "empty": "No withdrawals yet.",
+      "time": "Requested",
+      "to": "To",
+      "status": "Status",
+      "inReview": "Waiting for staff review",
+      "more": "Load more",
+      "statuses": {
+        "REQUESTED": "Requested",
+        "APPROVED": "Approved",
+        "SIGNING": "Signing",
+        "BROADCAST": "Broadcast",
+        "CONFIRMED": "Confirmed",
+        "REJECTED": "Rejected",
+        "FAILED": "Failed"
+      }
     }
   },
   "chart": {
@@ -1414,5 +1639,180 @@
       "RATE_LIMITED": "Paper funds can be claimed once every 24 hours."
     },
     "asset": "USDT"
+  },
+  "faucet": {
+    "banner": "Demo mode: test funds. Balances come from the faucet and have no value; withdrawals are off.",
+    "paused": "The faucet is paused by staff. Top-ups are unavailable for now.",
+    "withdrawOff": "Withdrawals are disabled while demo mode is on: faucet funds cannot leave the exchange.",
+    "topup": {
+      "open": "Top up (demo)",
+      "title": "Top up from the demo faucet",
+      "description": "Credits test funds to your funding wallet. They have no value and cannot be withdrawn.",
+      "asset": "Asset",
+      "amount": "Amount",
+      "perRequest": "Max per top-up",
+      "daily": "Max per day",
+      "to": "Credited to",
+      "submit": "Top up",
+      "cancel": "Cancel",
+      "done": "Test funds added to your funding wallet."
+    },
+    "errors": {
+      "FAUCET_DISABLED": "The demo faucet is not available on this deploy.",
+      "FAUCET_PAUSED": "The faucet is paused by staff. Try again later.",
+      "FAUCET_ASSET_UNAVAILABLE": "This asset cannot be topped up right now.",
+      "FAUCET_LIMIT_EXCEEDED": "Over the limit. The limit is {limit} and {remaining} is left today (smallest units).",
+      "RATE_LIMITED": "Too many top-ups. Try again in {seconds} seconds.",
+      "IDEMPOTENCY_CONFLICT": "This request was already used with a different amount. Close the dialog and try again.",
+      "INVALID_REQUEST": "Enter an amount above zero, within the asset's decimals."
+    }
+  },
+  "futuresTrade": {
+    "title": "{symbol} perpetual futures",
+    "market": "Market",
+    "lastPrice": "Last",
+    "markPrice": "Mark",
+    "maxLeverage": "Max leverage",
+    "halted": "Halted",
+    "unknown": "This market doesn't exist",
+    "unknownHint": "There is no perpetual market called {symbol}. Pick one from the list above.",
+    "positions": "Positions",
+    "form": {
+      "title": "Order form",
+      "side": {
+        "BUY": "Buy / Long",
+        "SELL": "Sell / Short"
+      },
+      "type": "Type",
+      "kind": {
+        "LIMIT": "Limit",
+        "MARKET": "Market",
+        "STOP_MARKET": "Stop market",
+        "STOP_LIMIT": "Stop limit"
+      },
+      "tif": "Time in force",
+      "tifs": {
+        "GTC": "Good till cancelled",
+        "IOC": "Immediate or cancel",
+        "FOK": "Fill or kill",
+        "POST_ONLY": "Post only"
+      },
+      "leverage": "Leverage",
+      "available": "Available in the futures wallet",
+      "price": "Price ({asset})",
+      "quantity": "Quantity ({asset})",
+      "percent": "Share of available margin",
+      "reduceOnly": "Reduce only",
+      "stopPrice": "Stop price ({asset})",
+      "working": "Trigger on",
+      "workings": {
+        "MARK": "Mark price",
+        "LAST": "Last price"
+      },
+      "takeProfit": "Take profit",
+      "stopLoss": "Stop loss",
+      "tpslHint": "Optional: a take-profit and a stop-loss close the position at market once this order has filled.",
+      "marginNeeded": "Margin needed (estimate)",
+      "minNotional": "Minimum order value",
+      "fees": "Fees (maker / taker)",
+      "feesValue": "{maker}% / {taker}%",
+      "halted": "This market is halted: you can cancel orders and reduce positions but not open new ones.",
+      "sending": "Sending…",
+      "submit": {
+        "BUY": "Buy / Long {asset}",
+        "SELL": "Sell / Short {asset}"
+      },
+      "signIn": "Sign in to trade.",
+      "placed": "Order sent.",
+      "issues": {
+        "PRICE_REQUIRED": "Enter a price.",
+        "QUANTITY_REQUIRED": "Enter a quantity.",
+        "TICK_OFF": "The price must be a multiple of {tick}.",
+        "LOT_OFF": "The quantity must be a multiple of {step}.",
+        "BELOW_MINIMUM": "The order value is below the minimum of {min}.",
+        "LEVERAGE_OFF": "Leverage must be a whole number from 1 to {max}.",
+        "NOT_ENOUGH": "Your available futures balance is too low for this margin.",
+        "STOP_REQUIRED": "Enter a stop price.",
+        "STOP_TICK_OFF": "The stop price must be a multiple of {tick}.",
+        "TP_TICK_OFF": "The take-profit price must be a multiple of {tick}.",
+        "SL_TICK_OFF": "The stop-loss price must be a multiple of {tick}.",
+        "TP_SIDE": "A take-profit must be above the order price for a buy and below it for a sell.",
+        "SL_SIDE": "A stop-loss must be below the order price for a buy and above it for a sell."
+      }
+    },
+    "errors": {
+      "INSUFFICIENT_FUNDS": "Your available futures balance is too low for this order.",
+      "INVALID_TICK": "The price doesn't fit the market's price step.",
+      "INVALID_LOT": "The quantity doesn't fit the market's size step.",
+      "MIN_NOTIONAL": "The order value is below the market's minimum.",
+      "PRICE_BAND": "The price is too far from the mark price.",
+      "MARKET_HALTED": "This market is halted. You can cancel orders but not place new ones.",
+      "UNKNOWN_SYMBOL": "This market doesn't exist.",
+      "ENGINE_BUSY": "The market is busy. Try again in a moment.",
+      "ENGINE_UNAVAILABLE": "The market is not reachable. Try again in a moment.",
+      "IDEMPOTENCY_CONFLICT": "This order key was already used for a different order. Try again."
+    }
+  },
+  "futuresPositions": {
+    "title": "Positions",
+    "signIn": "Sign in to see your positions.",
+    "empty": "No open positions.",
+    "cancel": "Cancel",
+    "sending": "Sending…",
+    "col": {
+      "symbol": "Contract",
+      "side": "Side",
+      "size": "Size",
+      "entry": "Entry price",
+      "mark": "Mark price",
+      "liquidation": "Liq. price",
+      "margin": "Margin",
+      "pnl": "Unrealized PnL"
+    },
+    "direction": {
+      "LONG": "Long",
+      "SHORT": "Short",
+      "FLAT": "Flat"
+    },
+    "close": {
+      "action": "Close",
+      "title": "Close {symbol} at market",
+      "body": "This sends a reduce-only market order for the whole position. It fills at the best prices available, which can differ from the mark price.",
+      "confirm": "Close position",
+      "sent": "Close order sent."
+    },
+    "margin": {
+      "action": "Margin",
+      "title": "Margin of {symbol}",
+      "body": "Add margin to move the liquidation price away, or remove the part you don't need. Unrealized profit can't be removed.",
+      "add": "Add",
+      "remove": "Remove",
+      "available": "Available in the futures wallet",
+      "amount": "Amount ({asset})",
+      "confirm": {
+        "ADD": "Add margin",
+        "REMOVE": "Remove margin"
+      },
+      "done": {
+        "ADD": "Margin added.",
+        "REMOVE": "Margin removed."
+      },
+      "issues": {
+        "AMOUNT_REQUIRED": "Enter an amount.",
+        "AMOUNT_INVALID": "Enter an amount above zero with at most {scale} decimals.",
+        "NOT_ENOUGH": "Your available balance is too low."
+      }
+    },
+    "errors": {
+      "NO_POSITION": "This position is already closed.",
+      "INSUFFICIENT_FUNDS": "Your available balance is too low.",
+      "INSUFFICIENT_MARGIN": "That amount is more than the position allows.",
+      "NO_MARK_PRICE": "There is no mark price yet. Try again in a moment.",
+      "WOULD_IMMEDIATELY_TRIGGER": "The stop price would trigger at once. Choose another stop price.",
+      "MARKET_HALTED": "This market is halted.",
+      "ENGINE_BUSY": "The market is busy. Try again in a moment.",
+      "ENGINE_UNAVAILABLE": "The market is not reachable. Try again in a moment.",
+      "IDEMPOTENCY_CONFLICT": "This request key was already used for a different request. Try again."
+    }
   }
 }

@@ -1,0 +1,70 @@
+//! The HTTP layer: one file per operation, named after its `operationId` in snake_case, each with
+//! its handler and its query / path / body DTOs. `router` lists them; `oxb_app` nests the result
+//! under `/v1`.
+
+mod adjust_futures_margin;
+mod admin_futures_funding_rates;
+mod admin_futures_insurance_flows;
+mod admin_futures_insurance_fund;
+mod admin_futures_liquidations;
+mod admin_futures_positions;
+mod cancel_all_futures_orders;
+mod cancel_futures_order;
+pub mod compat;
+mod get_futures_depth;
+mod get_futures_order;
+mod list_futures_funding_rates;
+mod list_futures_markets;
+mod list_futures_my_trades;
+mod list_futures_open_orders;
+mod list_futures_order_history;
+mod list_futures_positions;
+mod place_futures_order;
+mod schemas;
+mod set_futures_leverage;
+pub mod streams;
+
+use std::sync::Arc;
+
+use oxb_kernel_http::{ModuleRouter, OpenApiRouter, routes};
+
+use crate::app::UseCases;
+
+/// The module's routes and their contract, the use cases applied as state.
+pub fn router(cases: Arc<UseCases>) -> ModuleRouter {
+    OpenApiRouter::new()
+        .routes(routes!(list_futures_markets::list_futures_markets))
+        .routes(routes!(place_futures_order::place_futures_order))
+        .routes(routes!(get_futures_order::get_futures_order))
+        .routes(routes!(cancel_futures_order::cancel_futures_order))
+        .routes(routes!(
+            cancel_all_futures_orders::cancel_all_futures_orders
+        ))
+        .routes(routes!(list_futures_open_orders::list_futures_open_orders))
+        .routes(routes!(
+            list_futures_order_history::list_futures_order_history
+        ))
+        .routes(routes!(list_futures_my_trades::list_futures_my_trades))
+        .routes(routes!(list_futures_positions::list_futures_positions))
+        .routes(routes!(set_futures_leverage::set_futures_leverage))
+        .routes(routes!(adjust_futures_margin::adjust_futures_margin))
+        .routes(routes!(
+            list_futures_funding_rates::list_futures_funding_rates
+        ))
+        .routes(routes!(admin_futures_positions::admin_futures_positions))
+        .routes(routes!(
+            admin_futures_funding_rates::admin_futures_funding_rates
+        ))
+        .routes(routes!(
+            admin_futures_insurance_fund::admin_futures_insurance_fund
+        ))
+        .routes(routes!(
+            admin_futures_insurance_flows::admin_futures_insurance_flows
+        ))
+        .routes(routes!(
+            admin_futures_liquidations::admin_futures_liquidations
+        ))
+        .routes(routes!(get_futures_depth::get_futures_depth))
+        // gen:operations
+        .with_state(cases)
+}

@@ -9,6 +9,8 @@
 //! - [`engine_busy`]: the gateway's `ENGINE_BUSY` test (EXC-28).
 //! - [`ledger`]: the spot decoder of the ledger-writer and its service (SPT-27, LED-22).
 //!
+//! Perp symbols run the same service under engine name [`PERP_ENGINE`] (FUT-6).
+//!
 //! The books themselves are the pure `oxb_engine_matching` crate; this module is its IO.
 
 pub mod ledger;
@@ -24,6 +26,9 @@ use oxb_engine_matching::Symbol;
 
 /// Engine name of spot in subjects and snapshot keys (`cmd.spot.0`).
 pub const SPOT_ENGINE: &str = "spot";
+/// Engine name of perps in subjects and snapshot keys (`cmd.perp.0`): perp symbols run on the same
+/// matching engine in their own shards (FUT-6).
+pub const PERP_ENGINE: &str = "perp";
 /// Default `SNAPSHOT_EVERY` (EXC-24).
 pub const DEFAULT_SNAPSHOT_EVERY: u64 = 10_000;
 /// Default `ENGINE_MAX_INFLIGHT` (EXC-28).
@@ -55,6 +60,14 @@ impl ShardSettings {
             snapshot_every: DEFAULT_SNAPSHOT_EVERY,
             max_inflight: DEFAULT_MAX_INFLIGHT,
             book_queue: BOOK_QUEUE,
+        }
+    }
+
+    /// Perp shard `shard` with the defaults (FUT-6).
+    pub fn perp(shard: u32) -> Self {
+        Self {
+            engine: PERP_ENGINE.to_owned(),
+            ..Self::spot(shard)
         }
     }
 }

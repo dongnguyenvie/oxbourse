@@ -174,7 +174,7 @@ impl App {
     pub async fn step_up(&self, m: &Member) {
         let t = Some(m.access.as_str());
         let r = self
-            .call("POST", "/v1/auth/step-up/email-otp", t, Some(json!({})))
+            .call("POST", "/v1/auth/step-up/otp", t, Some(json!({})))
             .await;
         assert_eq!(r.status, 200, "requestStepUpOtp {:?}", r.body);
         let challenge = r.body["challenge"]["challengeId"]
@@ -190,14 +190,19 @@ impl App {
                 Some(json!({"challengeId": challenge, "code": code})),
             )
             .await;
-        assert_eq!(r.status, 200, "verifyStepUp {:?}", r.body);
-        assert!(r.body["expiresAt"].is_string(), "{:?}", r.body);
+        assert_eq!(r.status, 200, "verifyStepUpOtp {:?}", r.body);
+        assert!(r.body["stepUpExpiresAt"].is_string(), "{:?}", r.body);
     }
 
     /// Signs a new member in through the email OTP operations, accepting the current legal
     /// documents when `consent` is set.
     pub async fn sign_in(&self, tag: &str) -> Member {
-        let email = oxb_kernel_testkit::email(tag);
+        self.sign_in_as(oxb_kernel_testkit::email(tag)).await
+    }
+
+    /// Opens a new session of the member of `email` (created on its first sign-in).
+    pub async fn sign_in_as(&self, email: String) -> Member {
+        self.reset_cooldown(&email).await;
         let r = self
             .call(
                 "POST",
@@ -642,7 +647,7 @@ async fn create_api_key_needs_a_step_up() {
     );
     // a wrong step-up code gives no proof
     let r = app
-        .call("POST", "/v1/auth/step-up/email-otp", t, Some(json!({})))
+        .call("POST", "/v1/auth/step-up/otp", t, Some(json!({})))
         .await;
     let challenge = ok(&r)["challenge"]["challengeId"]
         .as_str()
@@ -674,6 +679,29 @@ async fn create_api_key_needs_a_step_up() {
         403,
         "STEP_UP_REQUIRED",
     );
+}
+
+/// SEC-9: a step-up mark belongs to the session that verified the code; another session of the
+/// same member (a hijacked one, say) is still refused.
+#[tokio::test]
+async fn a_step_up_does_not_pass_on_another_session_of_the_member() {
+    let Some(app) = app().await else { return };
+    let first = app.sign_in("stepup-session").await;
+    let second = app.sign_in_as(first.email.clone()).await;
+    assert_eq!(first.id, second.id);
+    assert_ne!(first.access, second.access);
+    app.step_up(&first).await;
+    let body = json!({"label": "bot", "scopes": ["READ"]});
+    refused(
+        &app.call("POST", "/v1/api-keys", Some(&second.access), Some(body.clone()))
+            .await,
+        403,
+        "STEP_UP_REQUIRED",
+    );
+    let r = app
+        .call("POST", "/v1/api-keys", Some(&first.access), Some(body))
+        .await;
+    assert_eq!(r.status, 201, "{:?}", r.body);
 }
 
 /// ACC-72, XAP-7: a key of a banned member is refused like a revoked one (401 `API_KEY_INVALID`).

@@ -15,6 +15,10 @@ export interface WalletAsset {
   code: string;
   name: string;
   scale: number;
+  /** Chain ids that take deposits (WAL-10). */
+  depositChains: number[];
+  /** Chain ids that take withdrawals (WAL-20). */
+  withdrawChains: number[];
 }
 
 /** One balance line, amounts already formatted from decimal strings (XUI-7, EXC-12). */
