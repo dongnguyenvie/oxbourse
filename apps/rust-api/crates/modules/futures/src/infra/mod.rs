@@ -1043,3 +1043,29 @@ pub async fn unsent_triggered(conn: Conn<'_>, symbol: &str) -> Result<Vec<OrderR
     .await
     .map_err(DbError::from_sqlx)
 }
+
+/// Records a record of `shard` that was parked instead of applied (FUT-13).
+pub async fn park_answer(
+    tx: &mut Tx<'_>,
+    shard: i32,
+    seq: i64,
+    symbol: Option<&str>,
+    code: &str,
+    reason: &str,
+    now: DateTime<Utc>,
+) -> Result<(), DbError> {
+    sqlx::query(
+        "INSERT INTO futures_parked_answers (shard, seq, symbol, code, reason, parked_at) \
+         VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING",
+    )
+    .bind(shard)
+    .bind(seq)
+    .bind(symbol)
+    .bind(code)
+    .bind(reason)
+    .bind(now)
+    .execute(tx.executor())
+    .await
+    .map(|_| ())
+    .map_err(DbError::from_sqlx)
+}
