@@ -3,7 +3,7 @@ title: "OXB-2.1 Secrets: .gitignore patterns, env example audit, gitleaks allowl
 id: OXB-2.1
 kind: phase
 plan: OXB-2
-status: in-progress
+status: blocked
 area: infra
 model: haiku
 brainstorm: no
@@ -16,7 +16,7 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 1
 started: "2026-12-09"
-started_at: "2026-12-09T08:49:48.107Z"
+minutes: 20
 ---
 
 # OXB-2.1 Secrets: .gitignore patterns, env example audit, gitleaks allowlist of the public test mnemonic
@@ -80,3 +80,4 @@ SEC-1, SEC-2, SEC-4; rules not yet specified are written into the spec in the sa
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → blocked (Dong Nguyen): Code is done and committed (0a6233d), but pnpm gates:infra fails at setup (pnpm generate): the admin OpenAPI has unresolved refs ReportsSectionData and Action, from plan/oxb-2 head (b71ad1c) which I merged. My four files cannot cause that. Needs a plan-branch fix (moderation schemas) before the gates pass; gitleaks git and the clean-export gitleaks dir are clean.
