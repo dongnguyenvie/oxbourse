@@ -3,18 +3,21 @@ title: "OXB-7.15 Admin MM kill-switch (XAD-22) and dev seed funding the system:m
 id: OXB-7.15
 kind: phase
 plan: OXB-7
-status: todo
+status: done
 area: rust
 model: sonnet
 brainstorm: no
 priority: P1
-owner:
-branch:
+owner: Dong Nguyen
+branch: dongnguyenvie/oxb-7-15
 blocked_by: []
 specs: [apps/specs/specs/oxbourse/trading-admin.md]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-09"
 order: 15
+started: "2026-12-09"
+finished: "2026-12-09"
+minutes: 15
 ---
 
 # OXB-7.15 Admin MM kill-switch (XAD-22) and dev seed funding the system:mm member
@@ -58,3 +61,6 @@ Plan: [OXB-7](./plan)
 ## Notes
 
 ## Log
+
+- 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 15m: adminGetMmBot, adminStartMmBot, adminStopMmBot (kill file, audited, exchange:markets_write); seed funds the MM member via balanced transfer entries from system:mm, verified idempotent on Postgres

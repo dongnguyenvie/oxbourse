@@ -97,10 +97,3 @@ pub(super) async fn admin_ledger_entries(
         .await?;
     Ok(Json(PageLedgerHistoryItemBody::of(page)))
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket OXB-3.11: http: GET /v1/admin/ledger/entries needs exchange:ledger_read"]
-    fn admin_ledger_entries_http() {}
-}

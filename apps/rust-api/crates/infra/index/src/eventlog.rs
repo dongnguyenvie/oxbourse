@@ -103,8 +103,58 @@ impl IndexLog for EventLogIndex {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
+    use std::sync::Arc;
+
+    use oxb_infra_eventlog::memory::MemoryEventLog;
+
+    use super::*;
+    use crate::contract;
+
+    fn make() -> std::pin::Pin<Box<dyn std::future::Future<Output = Box<dyn IndexLog>> + Send>> {
+        Box::pin(async {
+            Box::new(EventLogIndex::new(Arc::new(MemoryEventLog::new()))) as Box<dyn IndexLog>
+        })
+    }
+
+    #[tokio::test]
+    async fn eventlog_contract() {
+        contract::append_then_read(&make, "CTRAPPENDBTC").await;
+        contract::append_is_idempotent(&make, "CTRIDEMBTC").await;
+        contract::first_at_or_after_searches(&make, "CTRSEARCHBTC").await;
+        contract::symbols_are_separate(&make, "CTRAAA", "CTRBBB").await;
+    }
+
     #[test]
-    #[ignore = "test ticket OXB-4.9: eventlog passes the shared contract suite on the memory log"]
-    fn eventlog_contract() {}
+    fn subject_is_lowercase_per_symbol() {
+        assert_eq!(
+            subject("BTCUSDT").unwrap().to_string(),
+            "evt.index_btcusdt.0"
+        );
+        assert!(subject("btc-usdt").is_err());
+        assert!(subject("").is_err());
+    }
+
+    #[tokio::test]
+    async fn stored_tick_json_is_the_event_shape() {
+        let log = Arc::new(MemoryEventLog::new());
+        let idx = EventLogIndex::new(log.clone());
+        let t = contract::tick("BTCUSDT", 1250, "64000.1");
+        idx.append(&t).await.unwrap();
+        let s = subject("BTCUSDT").unwrap();
+        let rec = log
+            .read(&s, 1)
+            .await
+            .unwrap()
+            .next()
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(rec.msg_id, "index.BTCUSDT.1250");
+        let v: serde_json::Value = serde_json::from_slice(&rec.payload).unwrap();
+        assert_eq!(v["atMs"], 1250);
+        assert_eq!(v["price"], "64000.1");
+        assert_eq!(v["sources"][0]["status"], "used");
+    }
 }

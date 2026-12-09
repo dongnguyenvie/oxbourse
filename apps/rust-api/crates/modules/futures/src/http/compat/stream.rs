@@ -44,15 +44,16 @@ fn bad_key() -> Fail {
     Fail::new(400, -1125, "This listenKey does not exist.")
 }
 
-/// `POST` creates (or extends the live one), `PUT` keeps alive, `DELETE` closes. Signed with the
-/// `TRADE` scope: the key header alone does not authenticate here (XAP-36).
+/// `POST` creates (or extends the live one), `PUT` keeps alive, `DELETE` closes. Authenticated by
+/// the API key header alone with the `TRADE` scope, unsigned as the layout's clients send them
+/// (XAP-35, XAP-37); `PUT` and `DELETE` only reach a key of the same member.
 pub async fn listen_key(State(c): State<Arc<Compat>>, ctx: RequestContext, req: Request) -> Reply {
     let method = req.method().clone();
     let scope = ApiKeyScope::Trade;
     if !matches!(method, Method::POST | Method::PUT | Method::DELETE) {
         return Err(Fail::new(405, -1000, "Method not allowed."));
     }
-    let call = c.signed(&ctx, req, RateClass::Other, scope).await?;
+    let call = c.keyed(&ctx, req, RateClass::Other, scope).await?;
     let member = call.member()?;
     let now = c.cases.clock().now();
     let expires = now + KEY_TTL;

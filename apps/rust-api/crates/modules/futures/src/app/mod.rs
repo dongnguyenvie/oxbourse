@@ -63,7 +63,7 @@ pub use get_futures_depth::GetFuturesDepth;
 use oxb_infra_realtime::Sender;
 use oxb_kernel_core::{AppError, Clock};
 use oxb_kernel_db::{Db, Tx};
-pub use oxb_mod_apikeys_port::{ApiPrincipal, SignedRequest};
+pub use oxb_mod_apikeys_port::{ApiPrincipal, KeyRequest, SignedRequest};
 pub use oxb_mod_ledger_port::{EntryKind, NewHold, Side as LedgerSide};
 use uuid::Uuid;
 
@@ -342,6 +342,10 @@ pub trait Depth: Send + Sync {
 pub trait Signer: Send + Sync {
     /// Verifies `req` and counts it against the rate limits; the principal it acts for.
     async fn verify(&self, req: &SignedRequest) -> Result<ApiPrincipal, AppError>;
+
+    /// Authenticates `req` by its API key alone, with no signature (XAP-35, XAP-37: the listen
+    /// key calls), and counts it against the rate limits; the principal it acts for.
+    async fn verify_key(&self, req: &KeyRequest) -> Result<ApiPrincipal, AppError>;
 }
 
 /// The engine side of the gateway: the shards and their layout (EXC-23, EXC-28).

@@ -20,7 +20,9 @@ use std::sync::Arc;
 
 use oxb_kernel_platform::{BackgroundTask, Deps, Module, ModuleRouter};
 
-use crate::app::{Assets, Audit, Depth, Engine, Funds, Matching, Signer, UseCases, Wallet};
+use crate::app::{
+    Assets, Audit, Depth, Engine, Funds, Matching, MmControl, Notify, Signer, UseCases, Wallet,
+};
 use crate::http::compat::Compat;
 
 /// What the module consumes of other modules (ENG-583).
@@ -35,10 +37,14 @@ pub struct Providers {
     pub audit: Arc<dyn Audit>,
     /// The public depth of the books (MKD-12, MKD-13).
     pub depth: Arc<dyn Depth>,
+    /// Private realtime frames to a member (XAP-20, SPT-29).
+    pub notify: Arc<dyn Notify>,
     /// The check of signed compat requests (XAP-7, XAP-30).
     pub signer: Arc<dyn Signer>,
     /// Balances and asset codes for the compat API (XAP-30).
     pub wallet: Arc<dyn Wallet>,
+    /// The kill switch of the market-maker bot (XAD-22).
+    pub mm: Arc<dyn MmControl>,
 }
 
 /// The module name: the tag of its operations and its job lane.
@@ -53,23 +59,27 @@ pub struct SpotModule {
 impl SpotModule {
     /// Wires the use cases on the shared components.
     pub fn new(deps: &Deps, providers: Providers) -> Self {
-        let (signer, wallet) = (providers.signer, providers.wallet);
-        let cases = Arc::new(UseCases::new(
-            deps.db.clone(),
-            deps.clock.clone(),
-            deps.jobs.clone(),
-            deps.events.clone(),
-            providers.funds,
-            Engine {
-                matching: providers.matching,
-                depth: providers.depth,
-                shards: deps.config.engine.shards.clone(),
-                max_inflight: deps.config.engine.max_inflight,
-            },
-            deps.guards.clone(),
-            providers.assets,
-            providers.audit,
-        ));
+        let (signer, wallet, mm) = (providers.signer, providers.wallet, providers.mm);
+        let cases = Arc::new(
+            UseCases::new(
+                deps.db.clone(),
+                deps.clock.clone(),
+                deps.jobs.clone(),
+                deps.events.clone(),
+                providers.funds,
+                providers.notify,
+                Engine {
+                    matching: providers.matching,
+                    depth: providers.depth,
+                    shards: deps.config.engine.shards.clone(),
+                    max_inflight: deps.config.engine.max_inflight,
+                },
+                deps.guards.clone(),
+                providers.assets,
+                providers.audit,
+            )
+            .with_mm_control(mm),
+        );
         Self {
             compat: Arc::new(Compat {
                 cases: cases.clone(),

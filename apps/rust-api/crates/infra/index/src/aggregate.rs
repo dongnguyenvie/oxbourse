@@ -173,16 +173,187 @@ fn is_outlier(price: Decimal, reference: Decimal, bps: u32) -> bool {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
-    #[test]
-    #[ignore = "test ticket OXB-4.9: median of 3, mean of 2, degraded on 1, absent on 0"]
-    fn median_and_degraded() {}
+    use std::str::FromStr;
+
+    use super::*;
+
+    fn d(s: &str) -> Decimal {
+        Decimal::from_str(s).unwrap()
+    }
+
+    fn tick(source: &str, price: &str, ts_ms: i64) -> Tick {
+        Tick {
+            source: source.into(),
+            symbol: "BTCUSDT".into(),
+            price: d(price),
+            ts_ms,
+        }
+    }
+
+    fn agg(ticks: &[Tick]) -> Aggregator {
+        let mut a = Aggregator::new(IndexConfig::default());
+        for t in ticks {
+            assert!(a.apply(t));
+        }
+        a
+    }
 
     #[test]
-    #[ignore = "test ticket OXB-4.9: a source over INDEX_OUTLIER_BPS from the others is excluded"]
-    fn outlier_excluded() {}
+    fn median_and_degraded() {
+        // Three sources: the middle one.
+        let a = agg(&[
+            tick("a", "100", 1000),
+            tick("b", "100.4", 1000),
+            tick("c", "99.8", 1000),
+        ]);
+        let t = a.compute("BTCUSDT", 1000).tick.unwrap();
+        assert_eq!(t.price, d("100"));
+        assert!(!t.degraded);
+        assert_eq!(t.id, "index.BTCUSDT.1000");
+
+        // Two sources: the mean (no outlier check below three, MKD-3).
+        let a = agg(&[tick("a", "100", 1000), tick("b", "103", 1000)]);
+        let t = a.compute("BTCUSDT", 1000).tick.unwrap();
+        assert_eq!(t.price, d("101.5"));
+        assert!(!t.degraded);
+
+        // Two far apart sources both stay: no majority to tell which is wrong.
+        let a = agg(&[tick("a", "100", 1000), tick("b", "200", 1000)]);
+        let t = a.compute("BTCUSDT", 1000).tick.unwrap();
+        assert_eq!(t.price, d("150"));
+        assert!(t.sources.iter().all(|s| s.status == SourceStatus::Used));
+
+        // One source: degraded.
+        let a = agg(&[tick("a", "100", 1000)]);
+        let t = a.compute("BTCUSDT", 1000).tick.unwrap();
+        assert_eq!(t.price, d("100"));
+        assert!(t.degraded);
+
+        // None: no tick, also for an unknown symbol.
+        assert!(
+            Aggregator::default()
+                .compute("BTCUSDT", 1000)
+                .tick
+                .is_none()
+        );
+        assert!(a.compute("ETHUSDT", 1000).tick.is_none());
+    }
 
     #[test]
-    #[ignore = "test ticket OXB-4.9: a price older than INDEX_STALE_MS is stale"]
-    fn stale_source() {}
+    fn median_of_four_is_mean_of_middle_two() {
+        let a = agg(&[
+            tick("a", "100.0", 1000),
+            tick("b", "100.2", 1000),
+            tick("c", "100.4", 1000),
+            tick("d", "100.6", 1000),
+        ]);
+        assert_eq!(a.compute("BTCUSDT", 1000).tick.unwrap().price, d("100.3"));
+    }
+
+    #[test]
+    fn outlier_excluded() {
+        // 100 bps is the default: `d` is 50 % away from the median of the others.
+        let a = agg(&[
+            tick("a", "100", 1000),
+            tick("b", "100.1", 1000),
+            tick("c", "100.2", 1000),
+            tick("d", "150", 1000),
+        ]);
+        let c = a.compute("BTCUSDT", 1000);
+        assert_eq!(c.outliers, vec!["d".to_owned()]);
+        let t = c.tick.unwrap();
+        assert_eq!(t.price, d("100.1"));
+        assert!(!t.degraded);
+        let status = |name: &str| t.sources.iter().find(|s| s.source == name).unwrap().status;
+        assert_eq!(status("d"), SourceStatus::Outlier);
+        assert_eq!(status("a"), SourceStatus::Used);
+
+        // With three sources each is measured against the mean of the other two, so one at 1.4 %
+        // is excluded and the two close ones stay.
+        let a = agg(&[
+            tick("a", "100", 1000),
+            tick("b", "100.2", 1000),
+            tick("c", "101.5", 1000),
+        ]);
+        let c = a.compute("BTCUSDT", 1000);
+        assert_eq!(c.outliers, vec!["c".to_owned()]);
+        assert_eq!(c.tick.unwrap().price, d("100.1"));
+
+        // MKD-3: a tick where every fresh source is an outlier is not published.
+        let a = agg(&[
+            tick("a", "100", 1000),
+            tick("b", "100.2", 1000),
+            tick("c", "105", 1000),
+        ]);
+        let c = a.compute("BTCUSDT", 1000);
+        assert_eq!(c.outliers.len(), 3);
+        assert!(c.tick.is_none());
+
+        // Exactly at the threshold stays in (strictly greater excludes).
+        let a = agg(&[
+            tick("a", "100", 1000),
+            tick("b", "100", 1000),
+            tick("c", "101", 1000),
+        ]);
+        assert!(a.compute("BTCUSDT", 1000).outliers.is_empty());
+        let a = agg(&[
+            tick("a", "100", 1000),
+            tick("b", "100", 1000),
+            tick("c", "101.01", 1000),
+        ]);
+        assert_eq!(a.compute("BTCUSDT", 1000).outliers, vec!["c".to_owned()]);
+    }
+
+    #[test]
+    fn stale_source() {
+        let a = agg(&[
+            tick("a", "100", 1000),
+            tick("b", "100", 4000),
+            tick("c", "100", 4000),
+        ]);
+        // At the limit (3000 ms) the price is still fresh.
+        let t = a.compute("BTCUSDT", 4000).tick.unwrap();
+        assert!(t.sources.iter().all(|s| s.status == SourceStatus::Used));
+        // One ms later `a` is stale and out of the median, but still listed.
+        let t = a.compute("BTCUSDT", 4001).tick.unwrap();
+        let sa = t.sources.iter().find(|s| s.source == "a").unwrap();
+        assert_eq!(sa.status, SourceStatus::Stale);
+        assert_eq!(t.sources.len(), 3);
+        // Everything stale: nothing is published (MKD-2).
+        assert!(a.compute("BTCUSDT", 7001).tick.is_none());
+        // Stale ones do not take part in the outlier check: two fresh sources, no exclusion.
+        let a = agg(&[
+            tick("a", "100", 1000),
+            tick("b", "150", 4000),
+            tick("c", "100", 4000),
+        ]);
+        assert!(a.compute("BTCUSDT", 4001).outliers.is_empty());
+    }
+
+    #[test]
+    fn apply_ignores_older_and_non_positive() {
+        let mut a = Aggregator::default();
+        assert!(a.apply(&tick("a", "100", 2000)));
+        assert!(!a.apply(&tick("a", "90", 1000)), "older than the held one");
+        assert!(!a.apply(&tick("a", "0", 3000)));
+        assert!(!a.apply(&tick("a", "-1", 3000)));
+        assert!(a.apply(&tick("a", "101", 2000)), "same timestamp replaces");
+        assert_eq!(a.compute("BTCUSDT", 2000).tick.unwrap().price, d("101"));
+    }
+
+    #[test]
+    fn same_ticks_in_any_source_order_give_the_same_index() {
+        let ticks = [
+            tick("c", "99", 1000),
+            tick("a", "100", 1000),
+            tick("b", "101", 1000),
+        ];
+        let fwd = agg(&ticks);
+        let mut rev = ticks.to_vec();
+        rev.reverse();
+        let rev = agg(&rev);
+        assert_eq!(fwd.compute("BTCUSDT", 1200), rev.compute("BTCUSDT", 1200));
+    }
 }

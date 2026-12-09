@@ -67,10 +67,3 @@ impl UseCases {
         })
     }
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: listBalances rules (LED-5)"]
-    fn list_balances_rules() {}
-}

@@ -26,7 +26,7 @@ use std::sync::Arc;
 use oxb_infra_events::{Delivery, listen};
 use oxb_kernel_core::AppError;
 use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
-use oxb_mod_apikeys_port::{ApiPrincipal, SignedRequest};
+use oxb_mod_apikeys_port::{ApiPrincipal, KeyRequest, SignedRequest};
 use oxb_mod_users_port::{DELETED, Deleted, PURGED, Purged};
 
 use crate::app::UseCases;
@@ -110,6 +110,15 @@ impl SignedRequests {
     /// `SCOPE_REQUIRED`), or a server error.
     pub async fn verify(&self, req: &SignedRequest) -> Result<ApiPrincipal, AppError> {
         self.cases.verify_signed(req).await
+    }
+
+    /// Authenticates a request by its API key header alone, with no signature (XAP-35), and
+    /// counts it against the rate limits; the principal it acts for.
+    ///
+    /// # Errors
+    /// `API_KEY_INVALID`, `IP_NOT_ALLOWED`, `RATE_LIMITED`, `SCOPE_REQUIRED`, or a server error.
+    pub async fn verify_key(&self, req: &KeyRequest) -> Result<ApiPrincipal, AppError> {
+        self.cases.verify_key(req).await
     }
 }
 

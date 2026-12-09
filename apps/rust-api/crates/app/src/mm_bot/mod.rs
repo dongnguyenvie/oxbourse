@@ -22,10 +22,10 @@ use oxb_mod_spot::app::{CancelAllSpotOrdersInput, Engine, PlaceSpotOrderInput, U
 use oxb_mod_spot::domain::{Market, OrderRequest, OrderType, Side, TimeInForce};
 use rust_decimal::Decimal;
 
-use crate::adapters::{SpotAssets, SpotAudit, SpotDepth, SpotLedger, SpotMatching};
+use crate::adapters::{SpotAssets, SpotAudit, SpotDepth, SpotLedger, SpotMatching, SpotNotify};
 use crate::{AppRunError, Runtime};
 
-pub use config::{ConfigError, MmConfig};
+pub use config::{ConfigError, DEFAULT_KILL_FILE, MmConfig};
 pub use quote::{Filters, Params, Quote, QuoteSide, ladder, moved};
 
 const COMPONENT: &str = "mm-bot";
@@ -95,6 +95,7 @@ pub async fn run(
         deps.jobs.clone(),
         deps.events.clone(),
         Arc::new(SpotLedger::new(deps)),
+        Arc::new(SpotNotify::new(deps)),
         Engine {
             matching: Arc::new(SpotMatching::new(deps)),
             shards: cfg.engine.shards.clone(),

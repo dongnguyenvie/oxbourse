@@ -37,7 +37,8 @@ fn backend(e: impl std::fmt::Display) -> PubSubError {
 struct Topic {
     /// Topic name without the prefix, as handed to subscribers.
     topic: String,
-    subs: HashMap<u64, mpsc::Sender<Message>>,
+    /// Each local subscriber's buffer and the count of messages it refused (MKD-28).
+    subs: HashMap<u64, (mpsc::Sender<Message>, Arc<AtomicU64>)>,
 }
 
 #[derive(Default)]
@@ -210,6 +211,7 @@ impl PubSub for RedisPubSub {
     async fn subscribe(&self, topic: &str) -> Result<Subscription> {
         let channel = format!("{}{topic}", self.prefix);
         let (tx, rx) = mpsc::channel(self.buffer);
+        let dropped = Arc::new(AtomicU64::new(0));
         let id = {
             let mut s = lock(&self.state);
             if s.closed {
@@ -224,12 +226,13 @@ impl PubSub for RedisPubSub {
                     subs: HashMap::new(),
                 })
                 .subs
-                .insert(id, tx);
+                .insert(id, (tx, dropped.clone()));
             id
         };
         // From here on, an early return or a cancelled call drops the guard and cleans up.
         let sub = Subscription::new(
             rx,
+            dropped,
             SubGuard {
                 state: self.state.clone(),
                 cmds: self.cmds.clone(),
@@ -398,12 +401,15 @@ async fn read(
     while let Some(m) = stream.next().await {
         let s = lock(&state);
         if let Some(t) = s.topics.get(m.get_channel_name()) {
-            for tx in t.subs.values() {
-                // A full buffer drops the message (at most once).
-                let _ = tx.try_send(Message {
+            for (tx, dropped) in t.subs.values() {
+                // A full buffer drops the message (at most once) and counts it for the
+                // subscriber's next `Lagged` (MKD-28).
+                if let Err(mpsc::error::TrySendError::Full(_)) = tx.try_send(Message {
                     topic: t.topic.clone(),
                     payload: m.get_payload_bytes().to_vec(),
-                });
+                }) {
+                    dropped.fetch_add(1, Ordering::Relaxed);
+                }
             }
         }
     }

@@ -56,10 +56,3 @@ pub(super) async fn admin_create_asset(
         .await?;
     Ok((StatusCode::CREATED, Json(out.asset.into())))
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: POST /v1/admin/assets answers its contract and the problem codes"]
-    fn admin_create_asset_http() {}
-}

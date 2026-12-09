@@ -3,18 +3,21 @@ title: OXB-7.16 Private order/trade/balance realtime frames for spot tabs and na
 id: OXB-7.16
 kind: phase
 plan: OXB-7
-status: todo
+status: done
 area: web
 model: sonnet
 brainstorm: no
 priority: P1
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-7-16
 blocked_by: []
 specs: [SPT-1, SPT-4, EXC-22, XAP-30]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-09"
 order: 16
+started: "2026-12-09"
+finished: "2026-12-09"
+minutes: 0
 ---
 
 # OXB-7.16 Private order/trade/balance realtime frames for spot tabs and nav link to the spot screen
@@ -58,3 +61,6 @@ Plan: [OXB-7](./plan)
 ## Notes
 
 ## Log
+
+- 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 0m: Spot projector sends private orders/trades/balances frames to the member (SPT-29, SpotNotify); spot tabs reload on them; Trade nav item to the spot screen (XUI-11)

@@ -135,8 +135,88 @@ impl PriceFeed for BinanceFeed {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
+    use super::*;
+    use crate::contract::{self, After, Server};
+
+    const FIXTURE: &str = include_str!("../fixtures/binance_trades.jsonl");
+
+    fn expected() -> Vec<Tick> {
+        vec![
+            Tick {
+                source: "binance".into(),
+                symbol: "BTCUSDT".into(),
+                price: Decimal::from_str("64000.10").unwrap(),
+                ts_ms: 1000,
+            },
+            Tick {
+                source: "binance".into(),
+                symbol: "ETHUSDT".into(),
+                price: Decimal::from_str("3200.55").unwrap(),
+                ts_ms: 1020,
+            },
+            Tick {
+                source: "binance".into(),
+                symbol: "ETHUSDT".into(),
+                price: Decimal::from_str("3200.60").unwrap(),
+                ts_ms: 1021,
+            },
+        ]
+    }
+
     #[test]
-    #[ignore = "test ticket: binance passes the shared contract suite against recorded messages"]
-    fn binance_contract() {}
+    fn decode_recorded_messages() {
+        let got: Vec<Tick> = contract::lines(FIXTURE)
+            .iter()
+            .flat_map(|l| decode(l).unwrap())
+            .collect();
+        assert_eq!(got, expected());
+    }
+
+    #[test]
+    fn decode_rejects_bad_input() {
+        assert!(matches!(decode("not json"), Err(FeedError::Protocol(_))));
+        let bad_price = r#"{"e":"trade","s":"BTCUSDT","p":"abc","T":1}"#;
+        assert!(matches!(decode(bad_price), Err(FeedError::Protocol(_))));
+        let missing = r#"{"e":"trade","s":"BTCUSDT"}"#;
+        assert!(matches!(decode(missing), Err(FeedError::Protocol(_))));
+        assert!(decode("{}").unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn binance_contract() {
+        // Closed by the peer after the script: ticks in order, then a connection error.
+        let mut server = Server::start(contract::lines(FIXTURE), After::Close).await;
+        let mut feed = BinanceFeed::with_url(&server.url(), &["BTCUSDT", "ETHUSDT"]);
+        contract::yields_ticks_in_order(&mut feed, &expected(), true).await;
+        let sub: serde_json::Value =
+            serde_json::from_str(&server.subscriptions.recv().await.unwrap()).unwrap();
+        assert_eq!(sub["method"], "SUBSCRIBE");
+        assert_eq!(
+            sub["params"],
+            serde_json::json!(["btcusdt@trade", "ethusdt@trade"])
+        );
+
+        // A dropped connection without a close frame is an error too, not a hang.
+        let server = Server::start(contract::lines(FIXTURE), After::Drop).await;
+        let mut feed = BinanceFeed::with_url(&server.url(), &["BTCUSDT", "ETHUSDT"]);
+        contract::yields_ticks_in_order(&mut feed, &expected(), true).await;
+
+        // `run` reconnects and plays the script again.
+        let server = Server::start(contract::lines(FIXTURE), After::Close).await;
+        let mut feed = BinanceFeed::with_url(&server.url(), &["BTCUSDT", "ETHUSDT"]);
+        contract::run_reconnects(&mut feed, expected().len()).await;
+    }
+
+    #[tokio::test]
+    async fn unreachable_endpoint_is_a_connection_error() {
+        let mut feed = BinanceFeed::with_url("ws://127.0.0.1:1", &["BTCUSDT", "ETHUSDT"]);
+        let err = feed.connect().await.unwrap_err();
+        assert!(matches!(err, FeedError::Connection(_)), "{err}");
+        assert!(matches!(
+            feed.next_tick().await,
+            Err(FeedError::Connection(_))
+        ));
+    }
 }

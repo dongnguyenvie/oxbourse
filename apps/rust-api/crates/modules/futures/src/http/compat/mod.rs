@@ -25,7 +25,8 @@ use axum::extract::Request;
 use axum::routing::{any, get, post};
 use oxb_kernel_http::RequestContext;
 use oxb_mod_apikeys_port::{
-    ApiKeyScope, ApiPrincipal, HEADER_API_KEY, RateClass, SignedRequest, compat_payload,
+    ApiKeyScope, ApiPrincipal, HEADER_API_KEY, KeyRequest, RateClass, SignedRequest,
+    compat_payload,
 };
 use serde_json::Value;
 
@@ -62,6 +63,39 @@ impl Call {
 }
 
 impl Compat {
+    /// Reads a request authenticated by the API key header alone (XAP-35, XAP-37: the listen key
+    /// calls, which the layout's clients send unsigned): the key must be live, allow the IP and
+    /// hold `scope`; the rate limits of `class` apply. Any `timestamp` or `signature` sent is
+    /// ignored.
+    pub(crate) async fn keyed(
+        &self,
+        ctx: &RequestContext,
+        req: Request,
+        class: RateClass,
+        scope: ApiKeyScope,
+    ) -> Result<Call, Fail> {
+        let api_key = req
+            .headers()
+            .get(HEADER_API_KEY)
+            .and_then(|v| v.to_str().ok())
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
+            .ok_or_else(|| Fail::new(401, -2014, "API-key format invalid."))?
+            .to_owned();
+        let mut call = Self::open(req).await?;
+        let principal = self
+            .signer
+            .verify_key(&KeyRequest {
+                api_key,
+                client_ip: ctx.client.ip.clone(),
+                class,
+                scope,
+            })
+            .await?;
+        call.principal = Some(principal);
+        Ok(call)
+    }
+
     /// Reads the parameters of an unsigned request.
     pub(crate) async fn open(req: Request) -> Result<Call, Fail> {
         let (parts, body) = req.into_parts();
