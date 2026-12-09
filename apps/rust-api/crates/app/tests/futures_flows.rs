@@ -11,6 +11,8 @@
 //! - RSK-31, RSK-34: a funding event is applied once, margin and ledger in one transaction.
 //! - RSK-10, FUT-16: a leverage change re-holds the open orders.
 //! - FUT-10: a position change cancels the resting reduce-only orders it leaves too large.
+//! - FUT-20, MKD-12: the depth snapshot follows the book, best first, 20 levels a side.
+//! - FUT-9, FUT-12, FUT-18: a conditional order is held `untriggered` with its margin, or refused.
 //!
 //! Integer money only: amounts are settle minor units (scale 6), 1 USDT = 1 000 000.
 
@@ -33,7 +35,7 @@ use oxb_kernel_core::AppError;
 use oxb_kernel_db::Db;
 use oxb_kernel_testkit::{Arg, exec, fetch_i64, fetch_string};
 use oxb_mod_futures::app::{
-    Engine, EntryKind, Feeds, FundingRateRow, Funds, FundsAccount, FundsEntry, FundsPosting,
+    Depth, Engine, EntryKind, Feeds, FundingRateRow, Funds, FundsAccount, FundsEntry, FundsPosting,
     LedgerSide, Matching, PlaceFuturesOrderInput, SetFuturesLeverageInput, UseCases,
 };
 use oxb_mod_futures::domain::{
@@ -150,6 +152,10 @@ async fn harness_on(symbol: Option<String>) -> Option<H> {
     let funds = Arc::new(FuturesLedger::new(&rt.deps));
     let matching = Arc::new(FuturesMatching::new(&rt.deps));
     let feeds = Arc::new(TestFeeds::default());
+    let depth = Arc::new(FuturesDepth::new(&rt.deps));
+    for feed in depth.feeds(&[shard]) {
+        tasks.push(tokio::spawn(feed));
+    }
     let cases = Arc::new(UseCases::new(
         db.clone(),
         rt.deps.clock.clone(),
@@ -164,7 +170,7 @@ async fn harness_on(symbol: Option<String>) -> Option<H> {
         feeds.clone(),
         Arc::new(FuturesAudit::new(&rt.deps)),
         Arc::new(FuturesBook::new(&rt.deps)),
-        Arc::new(FuturesDepth::new(&rt.deps)),
+        depth,
         rt.deps.realtime.clone(),
         rt.deps.guards.clone(),
     ));
@@ -295,6 +301,22 @@ impl H {
             .await
             .unwrap();
         self.settle().await;
+    }
+
+    /// The depth once `ready` holds of it (the feed runs on its own task, so the snapshot trails
+    /// the log by a moment).
+    async fn snapshot_until(
+        &self,
+        ready: impl Fn(&oxb_mod_futures::app::GetFuturesDepth) -> bool,
+    ) -> oxb_mod_futures::app::GetFuturesDepth {
+        for _ in 0..400 {
+            let d = self.cases.get_futures_depth(&self.symbol).await.unwrap();
+            if ready(&d) {
+                return d;
+            }
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        }
+        panic!("the depth feed did not catch up");
     }
 
     /// Waits until matching answered every command and the projector applied every record, and
@@ -817,4 +839,138 @@ async fn a_market_with_a_twenty_character_symbol_settles() {
         .unwrap();
     assert_eq!(h.position(a).await, (0, 0, 0, 1_000 * USDT));
     assert_eq!(h.pnl().await, 0);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_depth_snapshot_follows_the_book() {
+    // FUT-20, MKD-12: bids and asks best first as (price in ticks, lots), 20 levels a side, with
+    // a lastUpdateId that moves with the book; an unknown symbol is refused.
+    let Some(mut h) = harness().await else { return };
+    let (a, b) = (h.member(1_000_000).await, h.member(1_000_000).await);
+    h.set_mark(50_000);
+    assert_eq!(
+        h.cases
+            .get_futures_depth("NOPEPERP")
+            .await
+            .unwrap_err()
+            .code(),
+        "UNKNOWN_SYMBOL"
+    );
+    let empty = h.cases.get_futures_depth(&h.symbol).await.unwrap();
+    assert_eq!(
+        (empty.last_update_id, empty.bids.len(), empty.asks.len()),
+        (0, 0, 0)
+    );
+
+    for (side, price, qty) in [
+        (Side::Buy, "49000", "1"),
+        (Side::Buy, "49500", "0.5"),
+        (Side::Sell, "51000", "2"),
+        (Side::Sell, "50500", "0.25"),
+    ] {
+        let m = if side == Side::Buy { a } else { b };
+        h.place(m, side, price, qty, TimeInForce::Gtc, false)
+            .await
+            .unwrap();
+    }
+    let d = h
+        .snapshot_until(|d| d.bids.len() == 2 && d.asks.len() == 2)
+        .await;
+    assert_eq!(d.bids, vec![(495_000, 500), (490_000, 1_000)]);
+    assert_eq!(d.asks, vec![(505_000, 250), (510_000, 2_000)]);
+    let first = d.last_update_id;
+    // a second order at a held level adds to it, and the id moves on
+    h.place(a, Side::Buy, "49500", "0.5", TimeInForce::Gtc, false)
+        .await
+        .unwrap();
+    let d = h
+        .snapshot_until(|d| {
+            d.bids
+                .first()
+                .is_some_and(|l| l.1 == 1_000 && l.0 == 495_000)
+        })
+        .await;
+    assert_eq!(d.bids[0], (495_000, 1_000));
+    assert!(d.last_update_id > first);
+    // 22 more levels: only the best 20 a side
+    for i in 0..22_u32 {
+        let price = format!("{}", 48_000 + i * 10);
+        h.place(a, Side::Buy, &price, "0.001", TimeInForce::Gtc, false)
+            .await
+            .unwrap();
+    }
+    let d = h
+        .snapshot_until(|d| d.bids.len() == 20 && d.bids.last().is_some_and(|l| l.0 == 480_400))
+        .await;
+    assert_eq!(d.bids.len(), 20);
+    assert_eq!(d.bids[0].0, 495_000);
+    assert!(d.bids.windows(2).all(|w| w[0].0 > w[1].0));
+    assert_eq!(d.asks.len(), 2);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn conditional_orders_are_held_untriggered_with_their_margin_or_refused() {
+    // FUT-9, FUT-12, FUT-18: a stop order is held `untriggered` with a margin hold and never
+    // reaches the book; one whose stop is already reached, and a TP/SL on a flat position are refused, and a repeated key returns the same order.
+    let Some(mut h) = harness().await else { return };
+    let a = h.member(20_000).await;
+    h.set_mark(50_000);
+    let stop = |order_type: OrderType, side: Side, stop_price: Option<&str>| {
+        let (price, tif) = if order_type == OrderType::StopLimit {
+            (Some(dec("51500")), Some(TimeInForce::Gtc))
+        } else {
+            (None, None)
+        };
+        PlaceFuturesOrderInput {
+            member_id: a,
+            symbol: h.symbol.clone(),
+            request: OrderRequest {
+                side,
+                order_type,
+                time_in_force: tif,
+                price,
+                quantity: Some(dec("1")),
+                reduce_only: false,
+                stop_price: stop_price.map(dec),
+                working_type: None,
+                close_position: false,
+                take_profit_price: None,
+                stop_loss_price: None,
+            },
+            client_order_id: None,
+            idempotency_key: Uuid::new_v4().to_string(),
+        }
+    };
+    // a buy stop at or below the mark would fire at once
+    let err = h
+        .cases
+        .place_futures_order(stop(OrderType::StopMarket, Side::Buy, Some("49000")))
+        .await
+        .unwrap_err();
+    assert_eq!(err.code(), "WOULD_IMMEDIATELY_TRIGGER");
+    assert_eq!(h.available(a).await, 20_000 * USDT);
+    // above the mark it is held: untriggered, margin on hold, nothing on the engine's book
+    let input = stop(OrderType::StopLimit, Side::Buy, Some("51000"));
+    let placed = h.cases.place_futures_order(input.clone()).await.unwrap();
+    assert!(placed.answered);
+    let id = placed.order.id;
+    h.settle().await;
+    let (status, hold, _) = h.order(id).await;
+    assert_eq!(status, "untriggered");
+    assert!(hold > 0);
+    assert_eq!(h.available(a).await + h.locked(a).await, 20_000 * USDT);
+    assert!(h.locked(a).await >= hold);
+    let d = h.cases.get_futures_depth(&h.symbol).await.unwrap();
+    assert!(d.bids.is_empty() && d.asks.is_empty());
+    // the same key again: the same order, not a second hold
+    let again = h.cases.place_futures_order(input).await.unwrap();
+    assert_eq!(again.order.id, id);
+    assert_eq!(h.locked(a).await, hold);
+    // a take-profit on a flat position closes nothing
+    let err = h
+        .cases
+        .place_futures_order(stop(OrderType::TakeProfit, Side::Sell, Some("60000")))
+        .await
+        .unwrap_err();
+    assert_eq!(err.code(), "REDUCE_ONLY_REJECTED");
 }
