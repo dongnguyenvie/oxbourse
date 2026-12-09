@@ -122,6 +122,7 @@ export default defineNuxtConfig({
       'app/home': false,
       'admin/ledger': false,
       'app/wallet': false,
+      'app/trade/binary/[symbol]': false,
       'admin/markets': false,
       'app/trade/spot/[symbol]': false,
       'admin/futures-risk': false,

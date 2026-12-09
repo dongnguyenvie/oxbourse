@@ -35,7 +35,7 @@ pub const CANDLE_INTERVALS: [&str; 6] = ["1m", "5m", "15m", "1h", "4h", "1d"];
 /// How a stream behaves on a full client queue (MKD-21).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StreamClass {
-    /// `trades.<symbol>`: dropped oldest-first with a `gap` notice.
+    /// `trades.<symbol>` and `binary.round.<symbol>`: dropped oldest-first with a `gap` notice.
     Trades,
     /// `depth`, `ticker`, `candles`, `index`, `mark`: only the newest pending frame is kept.
     Conflated,
@@ -50,8 +50,12 @@ fn valid_symbol(s: &str) -> bool {
 
 /// The class of a public stream name, `None` for a name that is not one (MKD-20):
 /// `trades.<symbol>`, `depth.<symbol>`, `ticker.<symbol>`, `candles.<symbol>.<interval>`,
-/// `index.<symbol>`, `mark.<symbol>`; a symbol is 1..=32 of `A-Z0-9`.
+/// `index.<symbol>`, `mark.<symbol>`, `binary.round.<symbol>` (BIN-16); a symbol is 1..=32 of
+/// `A-Z0-9`. Round changes are events, not snapshots: like trades they are never conflated.
 pub fn stream_class(stream: &str) -> Option<StreamClass> {
+    if let Some(symbol) = stream.strip_prefix("binary.round.") {
+        return valid_symbol(symbol).then_some(StreamClass::Trades);
+    }
     let mut parts = stream.split('.');
     let kind = parts.next()?;
     let symbol = parts.next()?;

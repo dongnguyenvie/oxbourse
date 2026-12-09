@@ -583,6 +583,8 @@ pub enum PermissionKey {
     ExchangeLedgerRead,
     #[serde(rename = "exchange:ledger_adjust")]
     ExchangeLedgerAdjust,
+    #[serde(rename = "exchange:binary_write")]
+    ExchangeBinaryWrite,
     #[serde(rename = "exchange:markets_write")]
     ExchangeMarketsWrite,
     #[serde(rename = "exchange:risk_read")]
@@ -612,6 +614,7 @@ impl PermissionKey {
         PermissionKey::ExchangeWalletApprove,
         PermissionKey::ExchangeLedgerRead,
         PermissionKey::ExchangeLedgerAdjust,
+        PermissionKey::ExchangeBinaryWrite,
         PermissionKey::ExchangeMarketsWrite,
         PermissionKey::ExchangeRiskRead,
     ];
@@ -639,6 +642,7 @@ impl PermissionKey {
             PermissionKey::ExchangeWalletApprove => "exchange:wallet_approve",
             PermissionKey::ExchangeLedgerRead => "exchange:ledger_read",
             PermissionKey::ExchangeLedgerAdjust => "exchange:ledger_adjust",
+            PermissionKey::ExchangeBinaryWrite => "exchange:binary_write",
             PermissionKey::ExchangeMarketsWrite => "exchange:markets_write",
             PermissionKey::ExchangeRiskRead => "exchange:risk_read",
         }

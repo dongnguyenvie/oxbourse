@@ -20,6 +20,7 @@ const USAGE: &str = "usage: oxb_bin_cli <command>\n\ncommands:\n  openapi       
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
+    oxb_app::install_tls_provider();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let arg = |i: usize| args.get(i).map(String::as_str).unwrap_or_default();
     match (arg(0), arg(1)) {

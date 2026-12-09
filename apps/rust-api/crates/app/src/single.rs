@@ -11,9 +11,9 @@ use oxb_kernel_http::shutdown_signal;
 use tokio::sync::watch;
 use tokio::task::JoinSet;
 
-use crate::run::stopped;
+use crate::run::{run_on, stopped};
 use crate::service::engine;
-use crate::{AppRunError, MetricsSet, Role, Service, run_until};
+use crate::{AppRunError, MetricsSet, Role, Runtime, Service, check_deploy};
 
 /// Runs `api` and every engine service in this process until SIGTERM / Ctrl-C. The optional
 /// services (`mm-bot`) run only when `with_optional`.
@@ -40,23 +40,25 @@ pub async fn run_single(cfg: Config, with_optional: bool) -> Result<(), AppRunEr
         let _ = signal_tx.send(true);
     });
 
-    let mut tasks: JoinSet<(&'static str, Result<(), AppRunError>)> = JoinSet::new();
+    // One runtime for every task: the engines share the api's pub/sub, so the public frames of
+    // the marketdata engine (MKD-20) reach the api's sockets; the event log is the process's one
+    // log (BIN-20).
+    let role = Role::api(true);
+    check_deploy(&cfg, role.worker)?;
     let engine_cfg = cfg.clone();
-    tasks.spawn(
-        run_until(
-            cfg,
-            Role::api(true),
-            metrics.clone(),
-            stopped(stop_rx.clone()),
-        )
-        .map_named("api"),
-    );
+    let rt = Runtime::build(cfg).await?;
+    let deps = rt.deps.clone();
+    let mut tasks: JoinSet<(&'static str, Result<(), AppRunError>)> = JoinSet::new();
+    tasks.spawn(run_on(rt, role, metrics.clone(), stopped(stop_rx.clone())).map_named("api"));
     for s in services {
         let m = metrics
             .get(s.name())
             .cloned()
             .ok_or_else(|| AppRunError::component("metrics", "missing registry"))?;
-        tasks.spawn(engine(s, engine_cfg.clone(), m, stopped(stop_rx.clone())).map_named(s.name()));
+        let d = s.needs_deps().then(|| deps.clone());
+        tasks.spawn(
+            engine(s, engine_cfg.clone(), m, d, stopped(stop_rx.clone())).map_named(s.name()),
+        );
     }
     tracing::info!(services = names.len(), "single: all services started");
 

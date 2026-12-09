@@ -4,7 +4,14 @@
 // (XUI-8); the library is loaded in the browser only.
 import { onBeforeUnmount, onMounted, shallowRef, watch } from 'vue';
 import { useColorMode } from '#imports';
-import type { CandlestickData, HistogramData, IChartApi, ISeriesApi, UTCTimestamp } from 'lightweight-charts';
+import type {
+  CandlestickData,
+  HistogramData,
+  IChartApi,
+  IPriceLine,
+  ISeriesApi,
+  UTCTimestamp,
+} from 'lightweight-charts';
 import { useErrorMessage } from '~/core/api/composables/use-error-message';
 import SharedFormError from '~/shared/components/form-error.vue';
 import { Button } from '~/shared/ui/button';
@@ -21,8 +28,12 @@ const props = withDefaults(
     kind?: CandleKind;
     /** Shows the interval switcher; the interval is the model either way. */
     intervals?: readonly CandleInterval[];
+    /** A horizontal reference line (the binary open price, XUI-3); null for none. */
+    strike?: number | null;
+    /** The strike line's label. */
+    strikeTitle?: string;
   }>(),
-  { kind: 'market', intervals: () => CANDLE_INTERVALS },
+  { kind: 'market', intervals: () => CANDLE_INTERVALS, strike: null, strikeTitle: '' },
 );
 const interval = defineModel<CandleInterval>('interval', { default: '1m' });
 
@@ -33,6 +44,7 @@ let chart: IChartApi | null = null;
 let candleSeries: ISeriesApi<'Candlestick'> | null = null;
 let volumeSeries: ISeriesApi<'Histogram'> | null = null;
 let colors: ChartColors | null = null;
+let strikeLine: IPriceLine | null = null;
 /** Held until the library is loaded, so history that arrives first is not lost. */
 let pending: ChartCandle[] | null = null;
 
@@ -71,6 +83,23 @@ const { loading, failure, refresh } = useCandleFeed(
   { onHistory: showHistory, onCandle: showCandle },
 );
 
+function applyStrike() {
+  if (!candleSeries) return;
+  if (strikeLine) candleSeries.removePriceLine(strikeLine);
+  strikeLine = null;
+  if (props.strike === null) return;
+  strikeLine = candleSeries.createPriceLine({
+    price: props.strike,
+    color: colors?.text ?? '#8f74ff',
+    lineWidth: 1,
+    lineStyle: 2,
+    axisLabelVisible: true,
+    title: props.strikeTitle,
+  });
+}
+
+watch(() => [props.strike, props.strikeTitle] as const, applyStrike);
+
 function applyColors() {
   if (!host.value || !chart || !candleSeries) return;
   colors = readChartColors(host.value);
@@ -105,6 +134,7 @@ onMounted(async () => {
   });
   chart.priceScale('volume').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
   applyColors();
+  applyStrike();
   if (pending) {
     showHistory(pending);
     pending = null;
@@ -122,6 +152,7 @@ onBeforeUnmount(() => {
   chart = null;
   candleSeries = null;
   volumeSeries = null;
+  strikeLine = null;
 });
 </script>
 
