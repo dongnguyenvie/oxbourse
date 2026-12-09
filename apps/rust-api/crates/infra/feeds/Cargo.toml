@@ -13,10 +13,11 @@ replay = ["dep:serde_json"]
 contract = ["dep:tokio-tungstenite", "dep:futures-util", "dep:serde_json"]
 binance = ["dep:tokio-tungstenite", "dep:futures-util", "dep:serde_json"]
 bybit = ["dep:tokio-tungstenite", "dep:futures-util", "dep:serde_json"]
+cryptocom = ["dep:tokio-tungstenite", "dep:futures-util", "dep:serde_json"]
 okx = ["dep:tokio-tungstenite", "dep:futures-util", "dep:serde_json"]
 kraken = ["dep:tokio-tungstenite", "dep:futures-util", "dep:serde_json"]
 # Every public trade feed of this crate; the registry ([`names`], [`spawn`]) lists what is compiled.
-all = ["binance", "bybit", "gate", "kraken", "okx"]
+all = ["binance", "bybit", "cryptocom", "gate", "kraken", "okx"]
 gate = ["dep:tokio-tungstenite", "dep:futures-util", "dep:serde_json"]
 # Every public trade feed of this crate; the registry ([`names`], [`spawn`]) lists what is compiled.
 
