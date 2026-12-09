@@ -198,11 +198,13 @@ mod tests {
             "mySessions",
             "refreshSession",
             "requestEmailOtp",
+            "requestStepUpOtp",
             "revokeSession",
             "signInWithGoogle",
             "signOut",
             "signOutEverywhere",
             "verifyEmailOtp",
+            "verifyStepUpOtp",
         ];
         assert_eq!(ops.len(), want.len(), "{ops:?}");
         for w in want {

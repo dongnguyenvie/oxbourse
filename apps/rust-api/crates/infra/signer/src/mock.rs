@@ -155,14 +155,27 @@ mod tests {
     use super::*;
 
     #[tokio::test]
-    #[ignore = "test ticket OXB-6.11: the hot wallet is Anvil account 0"]
     async fn hot_is_anvil_account_0() {
         let s = MockSigner::new().unwrap();
         let a = s.address(KeyRef::Hot).await.unwrap();
         assert_eq!(a.to_string(), "0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266");
     }
 
-    #[test]
-    #[ignore = "test ticket OXB-6.11: mock passes the shared contract suite"]
-    fn mock_contract() {}
+    #[tokio::test]
+    async fn mock_contract() {
+        crate::contract::suite(&MockSigner::new().unwrap()).await;
+    }
+
+    #[tokio::test]
+    async fn deposit_keys_differ_from_the_hot_wallet_and_stop_at_2_31() {
+        let s = MockSigner::new().unwrap();
+        let hot = s.address(KeyRef::Hot).await.unwrap();
+        let d0 = s.address(KeyRef::Deposit(0)).await.unwrap();
+        assert_ne!(d0, hot);
+        assert_ne!(d0, s.address(KeyRef::Deposit(1)).await.unwrap());
+        assert!(matches!(
+            s.address(KeyRef::Deposit(HARDENED)).await,
+            Err(SignerError::KeyRef(_))
+        ));
+    }
 }

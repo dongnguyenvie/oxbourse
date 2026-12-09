@@ -9,7 +9,7 @@
 
 use async_trait::async_trait;
 
-#[cfg(feature = "contract")]
+#[cfg(any(test, feature = "contract"))]
 pub mod contract;
 #[cfg(feature = "mock")]
 pub mod mock;
@@ -101,7 +101,6 @@ mod tests {
     use super::*;
 
     #[test]
-    #[ignore = "test ticket OXB-6.11: production refuses mock, other chain ids are refused"]
     fn refusals() {
         assert!(matches!(
             ensure_allowed("mock", true),
@@ -110,5 +109,7 @@ mod tests {
         assert!(ensure_allowed("remote", true).is_ok());
         assert!(ensure_chain_id(1).is_err());
         assert!(ensure_chain_id(11155111).is_ok());
+        assert!(ensure_chain_id(31337).is_ok());
+        assert!(ensure_allowed("mock", false).is_ok());
     }
 }

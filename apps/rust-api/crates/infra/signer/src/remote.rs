@@ -222,8 +222,130 @@ impl Signer for RemoteSigner {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
-    #[test]
-    #[ignore = "test ticket OXB-6.11: remote passes the shared contract suite against a stub server"]
-    fn remote_contract() {}
+    use std::io::{BufRead, BufReader, Read, Write};
+    use std::net::{TcpListener, TcpStream};
+
+    use k256::ecdsa::SigningKey;
+    use serde_json::{Value, json};
+
+    use super::*;
+    use crate::tx::address_of;
+
+    const SECRET: &[u8] = b"stub-request-secret-stub-request";
+
+    /// A stub of the external signer on a key made at run time: it checks the request signature
+    /// and answers `/v1/address` and `/v1/sign` as the module doc describes.
+    fn stub() -> (String, Address) {
+        let mut bytes = [0u8; 32];
+        aws_lc_rs::rand::fill(&mut bytes).unwrap();
+        let key = SigningKey::from_slice(&bytes).unwrap();
+        let address = address_of(key.verifying_key());
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            for conn in listener.incoming() {
+                let Ok(conn) = conn else { continue };
+                serve(conn, &key, address);
+            }
+        });
+        (url, address)
+    }
+
+    fn serve(mut conn: TcpStream, key: &SigningKey, address: Address) {
+        let mut reader = BufReader::new(conn.try_clone().unwrap());
+        let mut line = String::new();
+        reader.read_line(&mut line).unwrap();
+        let path = line.split(' ').nth(1).unwrap_or("").to_owned();
+        let (mut len, mut ts, mut sig) = (0usize, String::new(), String::new());
+        loop {
+            let mut h = String::new();
+            reader.read_line(&mut h).unwrap();
+            let h = h.trim_end();
+            if h.is_empty() {
+                break;
+            }
+            let (name, value) = h.split_once(':').unwrap();
+            let value = value.trim().to_owned();
+            match name.to_ascii_lowercase().as_str() {
+                "content-length" => len = value.parse().unwrap(),
+                "x-signer-timestamp" => ts = value,
+                "x-signer-signature" => sig = value,
+                _ => {}
+            }
+        }
+        let mut body = vec![0u8; len];
+        reader.read_exact(&mut body).unwrap();
+        let mut signed = format!("{ts}.").into_bytes();
+        signed.extend_from_slice(&body);
+        let expected =
+            to_hex(hmac::sign(&hmac::Key::new(hmac::HMAC_SHA256, SECRET), &signed).as_ref());
+        let (status, answer) = if sig != expected {
+            ("401 Unauthorized", json!({}))
+        } else {
+            let req: Value = serde_json::from_slice(&body).unwrap();
+            match path.as_str() {
+                "/v1/address" => ("200 OK", json!({"address": address.to_string()})),
+                "/v1/sign" => {
+                    let hash = from_hex(req["signingHash"].as_str().unwrap()).unwrap();
+                    let (mut sig, mut recid) = key.sign_prehash_recoverable(&hash).unwrap();
+                    if let Some(low) = sig.normalize_s() {
+                        sig = low;
+                        recid =
+                            k256::ecdsa::RecoveryId::new(!recid.is_y_odd(), recid.is_x_reduced());
+                    }
+                    let r: [u8; 32] = sig.r().to_bytes().into();
+                    let s: [u8; 32] = sig.s().to_bytes().into();
+                    (
+                        "200 OK",
+                        json!({"yParity": u8::from(recid.is_y_odd()), "r": to_hex(&r), "s": to_hex(&s)}),
+                    )
+                }
+                _ => ("404 Not Found", json!({})),
+            }
+        };
+        let body = answer.to_string();
+        write!(
+            conn,
+            "HTTP/1.1 {status}\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+            body.len()
+        )
+        .unwrap();
+    }
+
+    fn remote(url: String, secret: &[u8]) -> RemoteSigner {
+        RemoteSigner::new(RemoteOptions {
+            url,
+            secret: secret.to_vec(),
+            timeout: Duration::from_secs(5),
+        })
+        .unwrap()
+    }
+
+    #[tokio::test]
+    async fn remote_contract() {
+        let (url, address) = stub();
+        let signer = remote(url, SECRET);
+        assert_eq!(signer.address(KeyRef::Hot).await.unwrap(), address);
+        crate::contract::suite(&signer).await;
+    }
+
+    #[tokio::test]
+    async fn remote_refuses_an_unsigned_answer_and_an_empty_secret() {
+        let (url, _) = stub();
+        let wrong = remote(url, b"another-secret-another-secret-12");
+        assert!(matches!(
+            wrong.address(KeyRef::Hot).await,
+            Err(SignerError::Backend(_))
+        ));
+        assert!(
+            RemoteSigner::new(RemoteOptions {
+                url: "http://127.0.0.1:1".into(),
+                secret: Vec::new(),
+                timeout: Duration::from_secs(1),
+            })
+            .is_err()
+        );
+    }
 }

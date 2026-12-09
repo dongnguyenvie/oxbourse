@@ -194,9 +194,5 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: integration: a hot balance short of the ledger liabilities by more than the tolerance raises one alert and one outbox event; back within clears it"]
-    fn run_chain_reconcile_alerts() {}
-}
+// Integration on Anvil: `crates/app/tests/wallet_anvil.rs` (a drift above the tolerance, either
+// way, raises one alert and one outbox event; back within clears it).
