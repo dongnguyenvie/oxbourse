@@ -511,14 +511,22 @@ async fn ses_webhook_refuses_without_topic_or_signature() {
 
 impl Rig {
     async fn staff(&self, role: &str) -> String {
+        self.staff_with_email(role).await.0
+    }
+
+    /// A staff account and its access token, and the address it was created with (a test that
+    /// needs the address reads it from here, never from the newest row of a table the other
+    /// suites of the process write to as well).
+    async fn staff_with_email(&self, role: &str) -> (String, String) {
         let db = &self.rt.deps.db;
         let id = oxb_kernel_core::ids::new_string();
+        let address = email("staff");
         sqlx::query(
             "INSERT INTO admin_accounts (id, email, password_hash, role, status, totp_enabled_at, \
              created_at, updated_at) VALUES ($1::uuid, $2, 'x', $3, 'ACTIVE', now(), now(), now())",
         )
         .bind(&id)
-        .bind(email("staff"))
+        .bind(&address)
         .bind(role)
         .execute(db.pool())
         .await
@@ -534,7 +542,8 @@ impl Rig {
         .execute(db.pool())
         .await
         .unwrap();
-        self.rt
+        let token = self
+            .rt
             .deps
             .tokens
             .issue(
@@ -542,7 +551,8 @@ impl Rig {
                 chrono::Duration::hours(1),
             )
             .unwrap()
-            .value
+            .value;
+        (token, address)
     }
 
     async fn opt(&self, uid: &str, opt_in: bool) {
@@ -1234,12 +1244,7 @@ async fn support_request_mails_the_inbox_and_the_requester_and_the_close_reply()
 #[tokio::test]
 async fn campaign_test_send_goes_to_the_admins_own_address() {
     let r = rig!();
-    let admin = r.staff("admin").await;
-    let to: String =
-        sqlx::query_scalar("SELECT email FROM admin_accounts ORDER BY created_at DESC LIMIT 1")
-            .fetch_one(r.rt.deps.db.pool())
-            .await
-            .unwrap();
+    let (admin, to) = r.staff_with_email("admin").await;
     let id = r.campaign(&admin, "test-send").await;
     let resp = r
         .call(
