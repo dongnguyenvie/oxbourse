@@ -1090,7 +1090,63 @@
     "errors": {
       "INSUFFICIENT_FUNDS": "Your available balance is too low for this amount.",
       "INVALID_REQUEST": "Enter an amount above zero, within the asset's decimals.",
-      "IDEMPOTENCY_CONFLICT": "This key was already used for a different transfer. Close the dialog and try again."
+      "IDEMPOTENCY_CONFLICT": "This key was already used for a different transfer. Close the dialog and try again.",
+      "STEP_UP_REQUIRED": "Confirm with the email code to continue.",
+      "OTP_INVALID": "That code is not right. Try again.",
+      "OTP_EXPIRED": "The code expired. Go back and request a new one.",
+      "OTP_LOCKED": "Too many wrong codes. Go back and request a new one.",
+      "OTP_COOLDOWN": "Wait a moment before asking for another code.",
+      "INVALID_ADDRESS": "Enter a valid address: 0x and 40 hex characters.",
+      "WITHDRAW_DISABLED": "Withdrawals of this asset are off right now.",
+      "AMOUNT_PRECISION": "Too many decimals for this asset.",
+      "AMOUNT_OUT_OF_RANGE": "The amount is outside the allowed range for this network.",
+      "WITHDRAW_LIMIT_EXCEEDED": "This is above your daily withdrawal limit.",
+      "ADDRESS_NOT_WHITELISTED": "This address is not on your whitelist, or it is not usable yet (24 hours after adding).",
+      "DEPOSIT_DISABLED": "Deposits of this asset are off right now.",
+      "DEPOSIT_UNAVAILABLE": "Deposit addresses are unavailable right now. Try again later."
+    },
+    "deposit": {
+      "open": "Deposit",
+      "title": "Deposit",
+      "description": "Send funds to your personal deposit address. They reach your funding wallet after the network confirmations.",
+      "warning": "Sepolia test network only. Send only test assets on Sepolia to this address; anything sent on another network or chain is lost.",
+      "copy": "Copy address",
+      "copied": "Address copied.",
+      "qrAlt": "QR code of your deposit address",
+      "network": "Chain {chain}: credited after {confirmations} confirmations"
+    },
+    "withdraw": {
+      "open": "Withdraw",
+      "title": "Withdraw",
+      "description": "Send funds from your funding wallet to an address on Sepolia. The network fee is held on top of the amount.",
+      "codeSent": "We emailed you a 6-digit code to confirm this withdrawal.",
+      "network": "Network",
+      "chain": "Chain {chain}",
+      "address": "Destination address",
+      "feeNote": "The network fee is held in addition to this amount. Large or flagged withdrawals wait for staff review.",
+      "continue": "Continue",
+      "back": "Back",
+      "submit": "Confirm withdrawal",
+      "codeLabel": "6-digit code",
+      "done": "Withdrawal requested."
+    },
+    "history": {
+      "title": "Withdrawals",
+      "empty": "No withdrawals yet.",
+      "time": "Requested",
+      "to": "To",
+      "status": "Status",
+      "inReview": "Waiting for staff review",
+      "more": "Load more",
+      "statuses": {
+        "REQUESTED": "Requested",
+        "APPROVED": "Approved",
+        "SIGNING": "Signing",
+        "BROADCAST": "Broadcast",
+        "CONFIRMED": "Confirmed",
+        "REJECTED": "Rejected",
+        "FAILED": "Failed"
+      }
     }
   }
 }
