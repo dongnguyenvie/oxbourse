@@ -18,9 +18,10 @@ const dropTable = /DROP TABLE (?:IF EXISTS )?(?:"?public"?\.)?"?(\w+)"?/gi;
 const addColumn =
   /ALTER TABLE (?:ONLY )?(?:"?public"?\.)?"?(\w+)"? ADD COLUMN (?:IF NOT EXISTS )?"?(\w+)"?\s+UUID/gi;
 const uuidColumn = /^\s*"?(\w+)"?\s+UUID\b/gim;
-// A uuid column that points at a member: `user_id`, `owner_user_id`, `swiper_id`, ...
-const memberColumn =
-  /^(user_id|\w+_user_id|owner_id|(swiper|target|blocker|blocked|reporter|reported|viewer|candidate|inviter|invitee|caller|callee|sender|user_low|user_high)_id)$/;
+// A uuid column that points at a member (ENG-129): `user_id`, `member_id`, `owner_user_id`,
+// `maker_member_id`. Exchange tables name the member `member_id`; the sign-in and
+// account tables `user_id`. A `*_id` column that holds another kind of id never matches.
+const memberColumn = /^(user_id|member_id|owner_id|\w+_user_id|\w+_member_id)$/;
 const registryRow = /table:\s*"(\w+)"/g;
 
 /** Every table the migrations leave in place, with its member-reference columns. */
