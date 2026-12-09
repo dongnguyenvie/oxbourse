@@ -50,8 +50,8 @@ const ADMIN: &[PermissionKey] = &[
     PermissionKey::ExchangeFaucetGrant,
     PermissionKey::ExchangeMarketsWrite,
     PermissionKey::ExchangeRiskRead,
-    PermissionKey::ExchangeBinaryWrite,
     PermissionKey::ExchangeCopyWrite,
+    PermissionKey::ExchangeBinaryWrite,
 ];
 
 /// The role of a stored name; `None` for an unknown one (which grants nothing).
