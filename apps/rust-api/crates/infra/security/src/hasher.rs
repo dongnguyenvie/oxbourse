@@ -26,9 +26,13 @@ pub enum HasherError {
 pub struct Params {
     /// KiB.
     pub memory: u32,
+    /// Time.
     pub time: u32,
+    /// Threads.
     pub threads: u32,
+    /// Salt len.
     pub salt_len: usize,
+    /// Key len.
     pub key_len: usize,
 }
 
@@ -48,6 +52,7 @@ impl Default for Params {
 /// Hashes and verifies passwords. CPU- and memory-heavy: async code goes through
 /// [`crate::PasswordHashing`] ([`crate::BoundedHasher`]), never `spawn_blocking` on its own.
 pub trait Hasher: Send + Sync {
+    /// Hashes a password into a self-describing string.
     fn hash(&self, password: &str) -> Result<String, HasherError>;
     /// `Ok(false)` for a wrong password, `Err(Malformed)` for a stored value that is no hash.
     fn verify(&self, password: &str, encoded: &str) -> Result<bool, HasherError>;
@@ -60,6 +65,7 @@ pub struct Argon2idHasher {
 }
 
 impl Argon2idHasher {
+    /// Creates a new instance.
     pub fn new(params: Params) -> Self {
         Self { params }
     }

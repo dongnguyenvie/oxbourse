@@ -4,8 +4,7 @@ import { getCurrentScope, onScopeDispose } from 'vue';
  * Events one feature raises and another reacts to, so the feature graph stays
  * one-way (ENG-459): the feature that owns an event declares it by augmenting
  * `AppEvents` next to its types; any feature emits or listens without importing
- * the owner. Client-side handles at module scope only (ENG-410), like
- * `features/chat/chat-events.ts`.
+ * the owner. Client-side handles at module scope only (ENG-410).
  */
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface AppEvents {}

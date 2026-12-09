@@ -1,4 +1,4 @@
-//! The shared step of the four email / phone change use cases: the pending change kept in the cache
+//! The shared step of the two email change use cases: the pending change kept in the cache
 //! for [`CONTACT_CHANGE_TTL`] and the availability checks.
 
 use chrono::{DateTime, Utc};
@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use super::UseCases;
 use crate::domain::{account_banned, canonical_email, identity_in_use};
 
-/// A pending change of email or phone.
+/// A pending change of email.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ContactChangeRequest {
     pub resend_available_at: DateTime<Utc>,
@@ -28,10 +28,6 @@ pub(super) struct PendingChange {
 
 pub(super) fn email_change_key(user_id: &str) -> String {
     format!("email-change:{user_id}")
-}
-
-pub(super) fn phone_change_key(user_id: &str) -> String {
-    format!("phone-change:{user_id}")
 }
 
 /// The requested locale, else the member's own, as one of the two supported.
@@ -101,26 +97,6 @@ impl UseCases {
         }
         Ok(())
     }
-
-    /// The number must not be banned or belong to another member (ACC-156, ACC-157).
-    pub(super) async fn assert_phone_available(
-        &self,
-        user_id: &str,
-        phone: &str,
-    ) -> Result<(), AppError> {
-        let accounts = &self.consumers.accounts;
-        let q = BanListQuery {
-            phone: phone.to_owned(),
-            ..Default::default()
-        };
-        if accounts.is_banned(&q).await? {
-            return Err(account_banned());
-        }
-        if accounts.phone_taken(self.db.conn(), user_id, phone).await? {
-            return Err(identity_in_use());
-        }
-        Ok(())
-    }
 }
 
 #[cfg(test)]
@@ -176,44 +152,5 @@ mod tests {
             .await
             .unwrap_err();
         assert_eq!(e.code(), oxb_kernel_core::codes::IDENTITY_IN_USE);
-    }
-
-    #[tokio::test]
-    async fn phone_available() {
-        let h = Harness::new();
-        h.cases
-            .assert_phone_available("u1", "+84900000001")
-            .await
-            .unwrap();
-
-        h.accounts
-            .banned_phones
-            .lock()
-            .unwrap()
-            .insert("+84900000002".into());
-        let e = h
-            .cases
-            .assert_phone_available("u1", "+84900000002")
-            .await
-            .unwrap_err();
-        assert_eq!(
-            (e.status(), e.code()),
-            (403, oxb_kernel_core::codes::ACCOUNT_BANNED)
-        );
-
-        h.accounts
-            .taken_phones
-            .lock()
-            .unwrap()
-            .insert("+84900000003".into());
-        let e = h
-            .cases
-            .assert_phone_available("u1", "+84900000003")
-            .await
-            .unwrap_err();
-        assert_eq!(
-            (e.status(), e.code()),
-            (409, oxb_kernel_core::codes::IDENTITY_IN_USE)
-        );
     }
 }

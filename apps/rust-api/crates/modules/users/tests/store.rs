@@ -74,18 +74,10 @@ async fn find_and_fields() {
     s.set_locale(db.conn(), &id, "vi", now).await.unwrap();
     let new_mail = email("find2");
     s.set_email(db.conn(), &id, &new_mail, now).await.unwrap();
-    s.set_phone(db.conn(), &id, "+84901234567", now)
-        .await
-        .unwrap();
     let u = s.find_user(db.conn(), &id).await.unwrap().unwrap();
     assert_eq!(
-        (
-            u.first_name.as_deref(),
-            u.locale.as_str(),
-            u.email.as_str(),
-            u.phone.as_deref()
-        ),
-        (Some("Linh"), "vi", new_mail.as_str(), Some("+84901234567"))
+        (u.first_name.as_deref(), u.locale.as_str(), u.email.as_str(),),
+        (Some("Linh"), "vi", new_mail.as_str())
     );
     // Conflicts are unique violations; email_taken ignores the member's own address.
     let err = s
@@ -95,13 +87,13 @@ async fn find_and_fields() {
     assert_eq!(err.constraint_kind(), Some(ConstraintKind::Unique));
     assert!(s.email_taken(db.conn(), &other, &new_mail).await.unwrap());
     assert!(!s.email_taken(db.conn(), &id, &new_mail).await.unwrap());
-    // Unlink: email set, phone cleared.
+    // Unlink: email set.
     let unlinked = email("find3");
-    s.set_contact_after_unlink(db.conn(), &id, Some(&unlinked), true, now)
+    s.set_contact_after_unlink(db.conn(), &id, Some(&unlinked), now)
         .await
         .unwrap();
     let u = s.find_user(db.conn(), &id).await.unwrap().unwrap();
-    assert_eq!((u.email.as_str(), u.phone), (unlinked.as_str(), None));
+    assert_eq!(u.email.as_str(), unlinked.as_str());
     assert_eq!(
         s.mail_member_id_by_email(db.conn(), &unlinked.to_uppercase())
             .await

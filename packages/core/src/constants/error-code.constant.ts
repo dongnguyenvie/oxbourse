@@ -134,6 +134,7 @@ export const ErrorCode = {
   // Ledger (LED-3, LED-6).
   LEDGER_UNBALANCED: 'LEDGER_UNBALANCED',
   INSUFFICIENT_FUNDS: 'INSUFFICIENT_FUNDS',
+  IDEMPOTENCY_CONFLICT: 'IDEMPOTENCY_CONFLICT',
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];

@@ -3,6 +3,7 @@
 //! ENG-488, ENG-569, ENG-576). There is no global: `Config::load()` returns the value and the
 //! caller passes it down.
 
+#![deny(missing_docs)]
 mod error;
 mod groups;
 mod secret;
@@ -12,7 +13,7 @@ mod vars;
 pub use error::{ConfigError, ConfigErrors};
 pub use groups::{
     App, Auth, Db, DeployMode, Driver, Drivers, Http, Limits, Mail, Observability, Push, Realtime,
-    Redis, Sms, SmsProvider, Storage,
+    Redis, Storage,
 };
 pub use secret::Secret;
 pub use vars::{Reader, Vars};
@@ -20,18 +21,29 @@ pub use vars::{Reader, Vars};
 /// Every variable of the process, grouped.
 #[derive(Debug, Clone)]
 pub struct Config {
+    /// App.
     pub app: App,
+    /// Http.
     pub http: Http,
+    /// Db.
     pub db: Db,
+    /// Redis.
     pub redis: Redis,
+    /// Drivers.
     pub drivers: Drivers,
+    /// Auth.
     pub auth: Auth,
+    /// Mail.
     pub mail: Mail,
-    pub sms: Sms,
+    /// Push.
     pub push: Push,
+    /// Storage.
     pub storage: Storage,
+    /// Observability.
     pub observability: Observability,
+    /// Realtime.
     pub realtime: Realtime,
+    /// Limits.
     pub limits: Limits,
 }
 
@@ -53,7 +65,6 @@ impl Config {
             drivers: Drivers::read(&mut r),
             auth: Auth::read(&mut r),
             mail: Mail::read(&mut r),
-            sms: Sms::read(&mut r),
             push: Push::read(&mut r),
             storage: Storage::read(&mut r),
             observability: Observability::read(&mut r),
@@ -152,7 +163,6 @@ mod tests {
             ("JWT_PRIVATE_KEY", "priv"),
             ("JWT_PUBLIC_KEY", "pub"),
             ("BAN_LIST_SECRET", "s"),
-            ("SMS_PROVIDER", "twilio"),
             ("SMTP_HOST", "smtp.example.com"),
         ]
     }
@@ -240,17 +250,10 @@ mod tests {
             "JWT_PRIVATE_KEY",
             "JWT_PUBLIC_KEY",
             "BAN_LIST_SECRET",
-            "SMS_PROVIDER",
         ] {
             assert!(v.contains(&var), "{var} in {v:?}");
         }
         // SMTP_HOST defaults to localhost when empty, so it is satisfied.
-        for provider in ["stub", "email"] {
-            let mut p = prod();
-            p.push(("SMS_PROVIDER", provider));
-            let err = cfg(&p).unwrap_err();
-            assert_eq!(vars_of(&err), ["SMS_PROVIDER"], "{provider}");
-        }
         // NODE_ENV alone selects production when APP_ENV is unset
         let mut p = prod();
         p.retain(|(k, _)| *k != "APP_ENV");

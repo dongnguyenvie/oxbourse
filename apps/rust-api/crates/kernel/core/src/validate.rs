@@ -16,16 +16,6 @@ pub fn email(s: &str) -> bool {
         && s.validate_email()
 }
 
-/// A phone number in E.164 form (`+84901234567`).
-pub fn e164(s: &str) -> bool {
-    let Some(digits) = s.strip_prefix('+') else {
-        return false;
-    };
-    (7..=15).contains(&digits.len())
-        && digits.bytes().all(|b| b.is_ascii_digit())
-        && !digits.starts_with('0')
-}
-
 /// A `MAJOR.MINOR.PATCH` app version.
 pub fn version(s: &str) -> bool {
     let mut parts = s.split('.');
@@ -62,22 +52,6 @@ mod tests {
         }
         assert!(!email(&format!("{}@example.com", "a".repeat(250))));
         assert_eq!(normalize_email("  Foo@Bar.COM "), "foo@bar.com");
-
-        for ok in ["+84901234567", "+14155552671", "+1234567"] {
-            assert!(e164(ok), "{ok}");
-        }
-        for bad in [
-            "84901234567",
-            "+0123456789",
-            "+123456",
-            "+1234567890123456",
-            "+84 901234567",
-            "+84a01234567",
-            "+",
-            "",
-        ] {
-            assert!(!e164(bad), "{bad:?}");
-        }
 
         for ok in ["1.0.0", "10.20.30", "0.0.1"] {
             assert!(version(ok), "{ok}");

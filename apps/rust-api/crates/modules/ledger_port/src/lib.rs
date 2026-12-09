@@ -3,52 +3,75 @@
 //! through `oxb_mod_ledger::Ledger` (`post`, `place_hold`, `release_hold`, `capture_hold`), which a
 //! consumer reaches through the trait it declares in its own crate.
 
+#![deny(missing_docs)]
+
 pub use oxb_kernel_money::Amount;
 pub use uuid::Uuid;
 
 /// The book of an account (LED-1): real money or paper trading.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Book {
+    /// Real money.
     Real,
+    /// Paper trading.
     Paper,
 }
 
 /// The wallet an account belongs to (LED-1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum WalletType {
+    /// Spot trading wallet.
     Spot,
+    /// USDT-M perpetuals wallet.
     Futures,
+    /// Binary options wallet.
     Binary,
+    /// Funding wallet: deposits and withdrawals.
     Funding,
 }
 
 /// The sub-balance of a member's wallet (LED-1, LED-10).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum SubBalance {
+    /// Free to spend.
     Available,
+    /// Held by an open hold (LED-10).
     Locked,
 }
 
 /// The side of a posting, and the normal side of an account (LED-1, LED-2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Side {
+    /// Left side.
     Debit,
+    /// Right side.
     Credit,
 }
 
 /// The kind of a journal entry (LED-2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum EntryKind {
+    /// A deposit credited.
     Deposit,
+    /// A withdrawal debited.
     Withdrawal,
+    /// A move between a member's wallets.
     Transfer,
+    /// A matched trade settled.
     Trade,
+    /// A fee charged.
     Fee,
+    /// A binary options stake.
     BinaryStake,
+    /// A binary options payout.
     BinaryPayout,
+    /// A perpetual funding payment.
     Funding,
+    /// A liquidation.
     Liquidation,
+    /// An insurance fund movement.
     Insurance,
+    /// A staff adjustment.
     Adjustment,
 }
 
@@ -56,83 +79,137 @@ pub enum EntryKind {
 /// `hot_wallet:USDT`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Owner {
+    /// A member, by user id.
     Member(Uuid),
+    /// A system account by name.
     System(String),
 }
 
 /// What identifies one account (LED-1); the ledger finds or opens it.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct AccountKey {
+    /// Who owns the account.
     pub owner: Owner,
+    /// The asset the account holds.
     pub asset_id: Uuid,
+    /// Real or paper.
     pub book: Book,
+    /// The wallet of the account.
     pub wallet_type: WalletType,
+    /// Available or locked.
     pub sub_balance: SubBalance,
 }
 
 /// One posting of an entry to post (LED-2): `amount` in minor units, > 0.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NewPosting {
+    /// The account posted to.
     pub account_id: Uuid,
+    /// Debit or credit.
     pub side: Side,
+    /// Minor units, > 0.
     pub amount: Amount,
 }
 
 /// An entry to post (LED-2, LED-3): ≥ 2 postings that balance per asset.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NewEntry {
+    /// Replays with the same key and payload write nothing (LED-20).
     pub idempotency_key: String,
+    /// The kind of entry.
     pub kind: EntryKind,
+    /// An opaque reference to the cause (an order, a withdrawal).
     pub reference: Option<String>,
+    /// The entry this one reverses, if any.
     pub reverses_entry_id: Option<Uuid>,
+    /// The postings, balanced per asset.
     pub postings: Vec<NewPosting>,
 }
 
 /// A stored entry.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PostedEntry {
+    /// The entry id.
     pub id: Uuid,
+    /// When the entry was stored, in Unix milliseconds.
     pub created_at_unix_ms: i64,
+    /// True when the idempotency key was already used with the same payload: this is the first
+    /// entry and nothing new was written (LED-20).
+    pub replayed: bool,
 }
 
 /// A hold to place (LED-10): `amount` moves from the member's `available` account of the wallet
 /// to its `locked` account.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NewHold {
+    /// The member whose funds are held.
     pub member_id: Uuid,
+    /// The asset held.
     pub asset_id: Uuid,
+    /// Real or paper.
     pub book: Book,
+    /// The wallet of the hold.
     pub wallet_type: WalletType,
+    /// Minor units moved to `locked`.
     pub amount: Amount,
+    /// Replays with the same key write nothing (LED-20).
     pub idempotency_key: String,
+    /// The kind of the placing entry.
     pub kind: EntryKind,
+    /// An opaque reference to the cause.
     pub reference: Option<String>,
 }
 
 /// The state of a hold (LED-11).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HoldStatus {
+    /// Placed and not closed.
     Open,
+    /// Closed by returning the amount to `available`.
     Released,
+    /// Closed by spending the amount.
     Captured,
 }
 
 /// A hold and the entry that closed it, if any (LED-11).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Hold {
+    /// The hold id.
     pub id: Uuid,
+    /// The `available` account funds came from.
     pub available_account_id: Uuid,
+    /// The `locked` account funds sit in.
     pub locked_account_id: Uuid,
+    /// Minor units held.
     pub amount: Amount,
+    /// Open, released or captured.
     pub status: HoldStatus,
+    /// The entry that placed the hold.
     pub place_entry_id: Uuid,
+    /// The entry that closed the hold, if any.
     pub close_entry_id: Option<Uuid>,
 }
 
 /// A balance read (LED-5): the cached value of one account and its version.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Balance {
+    /// The account read.
     pub account_id: Uuid,
+    /// Cached balance in minor units.
     pub balance: Amount,
+    /// Version of the cached value.
     pub version: i64,
+}
+
+/// Topic `ledger.reconciliationDrifted` (LED-50, LED-53): a reconciliation run recorded drift. The
+/// staff alert; a listener reads the run's drift through the ledger, not from the payload.
+pub const RECONCILIATION_DRIFTED: &str = "ledger.reconciliationDrifted";
+
+/// The payload of `ledger.reconciliationDrifted`: ids, not entities (ENG-483). Delivery is at least
+/// once.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReconciliationDrifted {
+    /// The reconciliation run that recorded drift.
+    pub run_id: Uuid,
 }
