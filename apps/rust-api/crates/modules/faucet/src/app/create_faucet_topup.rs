@@ -7,7 +7,9 @@ use oxb_kernel_money::Amount;
 
 use super::issue::{IssueRequest, Issued};
 use super::{UseCases, principal_uuid};
-use crate::domain::{FAUCET_RATE_LIMIT, FAUCET_RATE_WINDOW, faucet_disabled, faucet_paused};
+use crate::domain::{
+    FAUCET_RATE_LIMIT, FAUCET_RATE_WINDOW, faucet_disabled, faucet_paused, rate_limited,
+};
 
 /// What `createFaucetTopup` takes.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -86,7 +88,7 @@ impl UseCases {
                 } else {
                     o.retry_after
                 };
-                Err(AppError::rate_limited_for(wait))
+                Err(rate_limited(wait))
             }
             Ok(_) => Ok(()),
             Err(e) => {

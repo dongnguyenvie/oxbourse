@@ -24,7 +24,7 @@ pub struct AdminDisableAccountPath {
     post,
     path = "/admin/accounts/{id}/disable",
     operation_id = "adminDisableAccount",
-    tag = "admin-accounts",
+    tag = "admin",
     summary = "Disable an account and end its sessions",
     security(("adminBearer" = [])),
     params(AdminDisableAccountPath),

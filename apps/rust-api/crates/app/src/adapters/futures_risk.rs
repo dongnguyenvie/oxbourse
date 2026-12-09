@@ -4,10 +4,10 @@
 
 use oxb_engine_matching::{MemberId, OrderId, RestingOrder, Seq};
 use oxb_engine_risk::{
-    Amount, ContractUnits, Direction, Isolated, Leverage, LiqAccount as EngineLiqAccount,
+    Amount, Bracket, ContractUnits, Direction, Isolated, Leverage, LiqAccount as EngineLiqAccount,
     LiquidationFill as EngineLiquidationFill, Lots, MarginTiers, OrderRequest, Position, RiskError,
-    Side as EngineSide, Ticks, check_order, order_margin, reduce_only_excess,
-    settle_liquidation_fill,
+    Side as EngineSide, Ticks, adl_quintile, adl_ranking, check_order, order_margin,
+    reduce_only_excess, settle_cross_liquidation_fill, settle_liquidation_fill,
 };
 use oxb_kernel_core::{AppError, FieldError, codes};
 use oxb_mod_futures::app::Risk;
@@ -56,12 +56,21 @@ pub(crate) fn units(spec: &RiskSpec) -> Result<ContractUnits, AppError> {
     ContractUnits::new(spec.quote_per_tick_lot).map_err(refused)
 }
 
+/// The market's tier table as the engine's (RSK-6, RSK-50); a stored table that breaks RSK-6 is
+/// an internal error.
 pub(crate) fn tiers(spec: &RiskSpec) -> Result<MarginTiers, AppError> {
-    MarginTiers::single(
-        Leverage::new(spec.max_leverage).map_err(refused)?,
-        spec.mmr_bps,
-    )
-    .map_err(refused)
+    let brackets = spec
+        .brackets
+        .iter()
+        .map(|b| {
+            Ok(Bracket {
+                notional_cap: b.notional_cap.map(Amount::from_minor),
+                max_leverage: Leverage::new(b.max_leverage).map_err(refused)?,
+                mmr_bps: b.mmr_bps,
+            })
+        })
+        .collect::<Result<Vec<_>, AppError>>()?;
+    MarginTiers::new(brackets).map_err(refused)
 }
 
 fn position(p: &PositionState) -> Result<Position, AppError> {
@@ -232,23 +241,37 @@ impl Risk for FuturesRisk {
         p: &PositionState,
         fill: &LiquidationFill,
     ) -> Result<LiquidationSettled, AppError> {
-        let s = settle_liquidation_fill(
-            &isolated(p)?,
-            units(spec)?,
-            EngineLiquidationFill {
-                price: Ticks(fill.ticks),
-                size: Lots(fill.lots),
-                trading_fee: Amount::from_minor(fill.trading_fee),
-            },
-            fill.fee_bps,
-            Amount::from_minor(fill.insurance_balance),
-        )
+        let engine_fill = EngineLiquidationFill {
+            price: Ticks(fill.ticks),
+            size: Lots(fill.lots),
+            trading_fee: Amount::from_minor(fill.trading_fee),
+        };
+        let fund = Amount::from_minor(fill.insurance_balance);
+        // a cross position (RSK-51): the wallet pays before the fund
+        let s = match fill.wallet {
+            Some(wallet) => settle_cross_liquidation_fill(
+                &isolated(p)?,
+                units(spec)?,
+                engine_fill,
+                fill.fee_bps,
+                Amount::from_minor(wallet),
+                fund,
+            ),
+            None => settle_liquidation_fill(
+                &isolated(p)?,
+                units(spec)?,
+                engine_fill,
+                fill.fee_bps,
+                fund,
+            ),
+        }
         .map_err(refused)?;
         let account = |a: EngineLiqAccount| match a {
             EngineLiqAccount::PositionMargin => LiqAccount::PositionMargin,
             EngineLiqAccount::Counterparty => LiqAccount::Counterparty,
             EngineLiqAccount::Fees => LiqAccount::Fees,
             EngineLiqAccount::Insurance => LiqAccount::Insurance,
+            EngineLiqAccount::Wallet => LiqAccount::Wallet,
         };
         Ok(LiquidationSettled {
             size: signed(&s.after.position)?,
@@ -266,6 +289,32 @@ impl Risk for FuturesRisk {
                 .collect(),
             shortfall: s.shortfall.minor(),
         })
+    }
+
+    fn adl_quintiles(
+        &self,
+        spec: &RiskSpec,
+        positions: &[PositionState],
+        mark: u64,
+    ) -> Result<Vec<u8>, AppError> {
+        let units = units(spec)?;
+        let mut out = vec![0; positions.len()];
+        // one queue per direction (RSK-52)
+        for long in [true, false] {
+            let side: Vec<(usize, Isolated)> = positions
+                .iter()
+                .enumerate()
+                .filter(|(_, p)| p.size != 0 && (p.size > 0) == long)
+                .map(|(i, p)| Ok((i, isolated(p)?)))
+                .collect::<Result<_, AppError>>()?;
+            let ranked = adl_ranking(side, units, Ticks(mark)).map_err(refused)?;
+            for (place, (i, _, _)) in ranked.iter().enumerate() {
+                if let Some(q) = out.get_mut(*i) {
+                    *q = adl_quintile(place, ranked.len());
+                }
+            }
+        }
+        Ok(out)
     }
 
     fn reduce_only_excess(

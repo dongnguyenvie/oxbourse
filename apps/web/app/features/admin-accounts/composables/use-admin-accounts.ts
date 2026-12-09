@@ -6,7 +6,7 @@ import {
   adminEnableAccount,
   adminResetTotp,
   adminSetAccountRole,
-} from '~/core/api/__generated__/admin/admin-accounts/admin-accounts';
+} from '~/core/api/__generated__/admin/admin/admin';
 import type { RoleName } from '@repo/core';
 import type { ActionResult, ApiFailure } from '~/core/api/api-errors';
 import { adminCall } from '~/features/admin';

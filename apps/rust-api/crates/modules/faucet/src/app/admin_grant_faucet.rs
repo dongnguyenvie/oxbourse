@@ -9,7 +9,7 @@ use uuid::Uuid;
 
 use super::issue::{IssueRequest, Issued};
 use super::{Meta, UseCases, principal_uuid};
-use crate::domain::{Grant, faucet_disabled};
+use crate::domain::{Grant, faucet_disabled, member_not_found};
 
 /// The audit action and entity of a staff grant.
 const AUDIT_GRANT: &str = "faucet.grant";
@@ -57,7 +57,7 @@ impl UseCases {
         }
         let (asset, caps) = self.issuable(code).await?;
         if !self.members.exists(input.member_id).await? {
-            return Err(AppError::not_found("member not found"));
+            return Err(member_not_found());
         }
         let audit = move |g: &Grant| AuditEvent {
             actor_id: Some(staff),
