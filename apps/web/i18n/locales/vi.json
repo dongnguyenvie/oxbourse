@@ -74,7 +74,8 @@
         "manage": "Quản lý",
         "setup": "Cấu hình"
       },
-      "assets": "Tài sản và mạng"
+      "assets": "Tài sản và mạng",
+      "ledger": "Sổ cái"
     }
   },
   "auth": {
@@ -194,7 +195,10 @@
       "ALREADY_CLOSED": "Yêu cầu này đã được đóng.",
       "INVALID_RANGE": "Chọn khoảng từ 1 đến 366 ngày, không kết thúc sau hôm nay.",
       "CAMPAIGN_NOT_EDITABLE": "Không thể sửa chiến dịch này nữa. Hãy tải lại để xem trạng thái hiện tại.",
-      "INVALID_SCHEDULE": "Hãy chọn thời điểm từ bây giờ đến tối đa 30 ngày tới."
+      "INVALID_SCHEDULE": "Hãy chọn thời điểm từ bây giờ đến tối đa 30 ngày tới.",
+      "FOUR_EYES_REQUIRED": "Một nhân viên khác phải duyệt hoặc từ chối yêu cầu của chính bạn.",
+      "ADJUSTMENT_DECIDED": "Điều chỉnh này đã được quyết định. Tải lại để xem kết quả.",
+      "INSUFFICIENT_FUNDS": "Số dư khả dụng của thành viên không đủ cho khoản trừ này."
     },
     "roles": {
       "admin": "Quản trị viên",
@@ -627,6 +631,130 @@
         "assetBody": "{asset} sẽ bị ẩn khỏi thành viên và không dùng được nữa. Các thao tác đang chờ vẫn hoàn tất.",
         "networkBody": "{flag} trên {asset} (chuỗi {chain}) sẽ từ chối yêu cầu mới. Các yêu cầu đang chờ vẫn hoàn tất.",
         "action": "Tắt"
+      }
+    },
+    "ledger": {
+      "title": "Sổ cái",
+      "tabs": {
+        "member": "Thành viên",
+        "reconciliation": "Đối soát",
+        "adjustments": "Điều chỉnh"
+      },
+      "memberId": "ID thành viên",
+      "assetId": "ID tài sản",
+      "idPlaceholder": "UUID",
+      "search": "Tra cứu",
+      "refresh": "Làm mới",
+      "loading": "Đang tải…",
+      "invalidMember": "Nhập ID thành viên dạng UUID.",
+      "memberHint": "Nhập ID thành viên để xem số dư và các bút toán sổ cái.",
+      "balances": "Số dư",
+      "entries": "Bút toán",
+      "minorUnits": "Số tiền tính bằng đơn vị nhỏ nhất của tài sản.",
+      "noBalances": "Thành viên này chưa có số dư trong sổ này.",
+      "noEntries": "Chưa có bút toán nào.",
+      "columns": {
+        "date": "Ngày",
+        "asset": "Tài sản",
+        "wallet": "Ví",
+        "book": "Sổ",
+        "available": "Khả dụng",
+        "locked": "Đang khóa",
+        "kind": "Loại",
+        "side": "Bên",
+        "amount": "Số tiền",
+        "entry": "Bút toán",
+        "trigger": "Khởi chạy",
+        "status": "Trạng thái",
+        "drifts": "Dòng lệch",
+        "finished": "Kết thúc",
+        "check": "Kiểm tra",
+        "account": "Tài khoản",
+        "expected": "Kỳ vọng",
+        "actual": "Thực tế",
+        "drift": "Độ lệch",
+        "member": "Thành viên",
+        "reason": "Lý do"
+      },
+      "reconciliation": {
+        "hint": "Chạy mỗi giờ và khi được yêu cầu. Một lần chạy ghi nhận độ lệch và cảnh báo; không bao giờ tự sửa số dư.",
+        "runNow": "Chạy ngay",
+        "empty": "Chưa có lần đối soát nào.",
+        "runTitle": "Lần đối soát",
+        "noDrift": "Mọi kiểm tra đều khớp."
+      },
+      "adjustments": {
+        "hint": "Mỗi yêu cầu cần một nhân viên thứ hai duyệt hoặc từ chối.",
+        "new": "Yêu cầu điều chỉnh",
+        "empty": "Không có điều chỉnh nào.",
+        "allStatuses": "Mọi trạng thái",
+        "approve": "Duyệt",
+        "reject": "Từ chối",
+        "approveTitle": "Duyệt và ghi sổ điều chỉnh này?",
+        "rejectTitle": "Từ chối điều chỉnh này?",
+        "note": "Ghi chú (không bắt buộc)",
+        "awaitingSecond": "Đang chờ nhân viên thứ hai",
+        "requestHint": "Không có gì được ghi sổ cho đến khi một nhân viên khác duyệt. Lý do được lưu trong nhật ký kiểm toán.",
+        "amountMinor": "Số tiền (đơn vị nhỏ nhất)",
+        "submit": "Gửi yêu cầu"
+      },
+      "enums": {
+        "book": {
+          "real": "Thật",
+          "paper": "Thử nghiệm"
+        },
+        "wallet": {
+          "spot": "Spot",
+          "futures": "Hợp đồng tương lai",
+          "binary": "Quyền chọn nhị phân",
+          "funding": "Nạp rút"
+        },
+        "subBalance": {
+          "available": "khả dụng",
+          "locked": "đang khóa"
+        },
+        "side": {
+          "debit": "Nợ",
+          "credit": "Có"
+        },
+        "adjustmentSide": {
+          "credit": "Cộng cho thành viên",
+          "debit": "Trừ của thành viên"
+        },
+        "adjustmentStatus": {
+          "pending": "Chờ duyệt",
+          "approved": "Đã duyệt",
+          "rejected": "Đã từ chối"
+        },
+        "trigger": {
+          "schedule": "Hằng giờ",
+          "staff": "Nhân viên"
+        },
+        "runStatus": {
+          "queued": "Đang chờ",
+          "running": "Đang chạy",
+          "ok": "Khớp",
+          "drift": "Lệch",
+          "failed": "Lỗi"
+        },
+        "check": {
+          "book_net": "Cân đối sổ",
+          "balance_cache": "Số dư lưu đệm",
+          "locked_holds": "Khóa so với giữ tiền"
+        },
+        "kind": {
+          "deposit": "Nạp",
+          "withdrawal": "Rút",
+          "transfer": "Chuyển",
+          "trade": "Giao dịch",
+          "fee": "Phí",
+          "binary_stake": "Đặt cược nhị phân",
+          "binary_payout": "Trả thưởng nhị phân",
+          "funding": "Funding",
+          "liquidation": "Thanh lý",
+          "insurance": "Bảo hiểm",
+          "adjustment": "Điều chỉnh"
+        }
       }
     }
   },

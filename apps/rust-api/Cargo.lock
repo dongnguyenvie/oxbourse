@@ -3619,6 +3619,7 @@ dependencies = [
 name = "oxb_mod_ledger"
 version = "0.0.0"
 dependencies = [
+ "async-trait",
  "axum",
  "chrono",
  "oxb_infra_eventlog",
@@ -3629,6 +3630,7 @@ dependencies = [
  "oxb_kernel_http",
  "oxb_kernel_money",
  "oxb_kernel_platform",
+ "oxb_mod_admin_port",
  "oxb_mod_ledger_port",
  "prometheus",
  "serde",

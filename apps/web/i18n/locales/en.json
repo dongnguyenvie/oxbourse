@@ -74,7 +74,8 @@
         "manage": "Manage",
         "setup": "Setup"
       },
-      "assets": "Assets and networks"
+      "assets": "Assets and networks",
+      "ledger": "Ledger"
     }
   },
   "auth": {
@@ -194,7 +195,10 @@
       "ALREADY_CLOSED": "This request is already closed.",
       "INVALID_RANGE": "Choose a range of 1 to 366 days that does not end after today.",
       "CAMPAIGN_NOT_EDITABLE": "This campaign can no longer be changed. Reload to see its current state.",
-      "INVALID_SCHEDULE": "Choose a time from now up to 30 days ahead."
+      "INVALID_SCHEDULE": "Choose a time from now up to 30 days ahead.",
+      "FOUR_EYES_REQUIRED": "Another staff member has to approve or reject your own request.",
+      "ADJUSTMENT_DECIDED": "This adjustment was already decided. Reload to see the outcome.",
+      "INSUFFICIENT_FUNDS": "The member's available balance is too low for this debit."
     },
     "roles": {
       "admin": "Admin",
@@ -627,6 +631,130 @@
         "assetBody": "{asset} will be hidden from members and no longer usable. Pending operations finish.",
         "networkBody": "{flag} on {asset} (chain {chain}) will be refused for new requests. Pending ones finish.",
         "action": "Switch off"
+      }
+    },
+    "ledger": {
+      "title": "Ledger",
+      "tabs": {
+        "member": "Member",
+        "reconciliation": "Reconciliation",
+        "adjustments": "Adjustments"
+      },
+      "memberId": "Member ID",
+      "assetId": "Asset ID",
+      "idPlaceholder": "UUID",
+      "search": "Look up",
+      "refresh": "Refresh",
+      "loading": "Loading…",
+      "invalidMember": "Enter a member ID in UUID form.",
+      "memberHint": "Enter a member ID to read their balances and ledger entries.",
+      "balances": "Balances",
+      "entries": "Entries",
+      "minorUnits": "Amounts are in the asset's minor units.",
+      "noBalances": "This member has no balances in this book.",
+      "noEntries": "No ledger entries yet.",
+      "columns": {
+        "date": "Date",
+        "asset": "Asset",
+        "wallet": "Wallet",
+        "book": "Book",
+        "available": "Available",
+        "locked": "Locked",
+        "kind": "Kind",
+        "side": "Side",
+        "amount": "Amount",
+        "entry": "Entry",
+        "trigger": "Trigger",
+        "status": "Status",
+        "drifts": "Drift rows",
+        "finished": "Finished",
+        "check": "Check",
+        "account": "Account",
+        "expected": "Expected",
+        "actual": "Actual",
+        "drift": "Drift",
+        "member": "Member",
+        "reason": "Reason"
+      },
+      "reconciliation": {
+        "hint": "Runs every hour and on request. A run records drift and alerts; it never corrects a balance.",
+        "runNow": "Run now",
+        "empty": "No reconciliation runs yet.",
+        "runTitle": "Reconciliation run",
+        "noDrift": "Every check matched."
+      },
+      "adjustments": {
+        "hint": "A second staff member approves or rejects each request.",
+        "new": "Request adjustment",
+        "empty": "No adjustments.",
+        "allStatuses": "All statuses",
+        "approve": "Approve",
+        "reject": "Reject",
+        "approveTitle": "Approve and post this adjustment?",
+        "rejectTitle": "Reject this adjustment?",
+        "note": "Note (optional)",
+        "awaitingSecond": "Waiting for a second staff member",
+        "requestHint": "Nothing is posted until another staff member approves it. The reason is kept in the audit log.",
+        "amountMinor": "Amount (minor units)",
+        "submit": "Submit request"
+      },
+      "enums": {
+        "book": {
+          "real": "Real",
+          "paper": "Paper"
+        },
+        "wallet": {
+          "spot": "Spot",
+          "futures": "Futures",
+          "binary": "Binary",
+          "funding": "Funding"
+        },
+        "subBalance": {
+          "available": "available",
+          "locked": "locked"
+        },
+        "side": {
+          "debit": "Debit",
+          "credit": "Credit"
+        },
+        "adjustmentSide": {
+          "credit": "Credit member",
+          "debit": "Debit member"
+        },
+        "adjustmentStatus": {
+          "pending": "Pending",
+          "approved": "Approved",
+          "rejected": "Rejected"
+        },
+        "trigger": {
+          "schedule": "Hourly",
+          "staff": "Staff"
+        },
+        "runStatus": {
+          "queued": "Queued",
+          "running": "Running",
+          "ok": "OK",
+          "drift": "Drift",
+          "failed": "Failed"
+        },
+        "check": {
+          "book_net": "Book net",
+          "balance_cache": "Balance cache",
+          "locked_holds": "Locked vs holds"
+        },
+        "kind": {
+          "deposit": "Deposit",
+          "withdrawal": "Withdrawal",
+          "transfer": "Transfer",
+          "trade": "Trade",
+          "fee": "Fee",
+          "binary_stake": "Binary stake",
+          "binary_payout": "Binary payout",
+          "funding": "Funding",
+          "liquidation": "Liquidation",
+          "insurance": "Insurance",
+          "adjustment": "Adjustment"
+        }
       }
     }
   },

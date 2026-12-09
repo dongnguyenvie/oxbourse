@@ -47,4 +47,8 @@ export enum PermissionKey {
   EXCHANGE_ASSETS_WRITE = 'exchange:assets_write',
   /** Approve or reject withdrawals above the threshold (XAD-30). */
   EXCHANGE_WALLET_APPROVE = 'exchange:wallet_approve',
+  /** Member balances, ledger entries, reconciliation runs and adjustments (XAD-31). */
+  EXCHANGE_LEDGER_READ = 'exchange:ledger_read',
+  /** Run reconciliation; request, approve and reject four-eyes adjustments (XAD-31). */
+  EXCHANGE_LEDGER_ADJUST = 'exchange:ledger_adjust',
 }
