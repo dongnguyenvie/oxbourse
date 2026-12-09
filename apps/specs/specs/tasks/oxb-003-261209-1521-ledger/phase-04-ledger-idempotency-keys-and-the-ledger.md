@@ -3,7 +3,7 @@ title: OXB-3.4 Ledger idempotency keys and the ledger-writer batch consumer of e
 id: OXB-3.4
 kind: phase
 plan: OXB-3
-status: in-progress
+status: done
 area: rust
 model: opus
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 4
 started: "2026-12-09"
-started_at: "2026-12-09T09:32:15.014Z"
+finished: "2026-12-09"
+minutes: 6
 ---
 
 # OXB-3.4 Ledger idempotency keys and the ledger-writer batch consumer of engine events
@@ -62,3 +63,4 @@ LED-20, LED-21; rules not yet specified are written into the spec in the same co
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 6m: ledger_idempotency_keys (book+key, fingerprint, 409 IDEMPOTENCY_CONFLICT, hold replay), LedgerWriter + EventDecoder (500-event batches with cursor, <engine>:<shard>:<seq> keys), LED-22
