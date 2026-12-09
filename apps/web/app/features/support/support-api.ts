@@ -14,7 +14,7 @@ import {
   type ActionResult,
   type ApiFailure,
 } from '~/core/api/api-errors';
-import { putWithProgress } from '~/features/photos';
+import { putWithProgress } from './put-with-progress';
 
 /** APP-20b: presign, PUT and confirm the screenshot; the id goes on the request. A failed PUT reads as `NETWORK`. */
 export async function uploadSupportScreenshot(file: File): Promise<ActionResult<string>> {

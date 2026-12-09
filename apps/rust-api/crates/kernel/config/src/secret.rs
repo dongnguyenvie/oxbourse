@@ -7,6 +7,7 @@ use std::fmt;
 pub struct Secret<T>(T);
 
 impl<T> Secret<T> {
+    /// Creates a new instance.
     pub fn new(value: T) -> Self {
         Self(value)
     }

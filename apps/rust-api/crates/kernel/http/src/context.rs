@@ -24,7 +24,7 @@ pub struct Client {
     pub user_agent: String,
 }
 
-/// Per-request values set by [`request_context`]. The signed-in member or admin is not here: the
+/// Per-request values set by `request_context`. The signed-in member or admin is not here: the
 /// auth module plan adds its own extractors (`CurrentMember`, `CurrentAdmin`).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RequestContext {
