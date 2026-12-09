@@ -30,6 +30,12 @@
 //! - [`MarkPricer`]: the mark price of a symbol, index + EMA of the book basis capped to a band
 //!   around the index, one step per 250 ms grid time (RSK-1, RSK-8).
 //!
+//! - Perp orders on matching ([`admit_order`], FUT-3..5, FUT-8, FUT-9): reduce-only against the
+//!   position, margin by [`check_order`]; conditional orders (stop, TP/SL) wait in a
+//!   [`TriggerBook`] and fire on mark or last [`PriceTick`]s as matching commands carrying the
+//!   tick (FUT-6, FUT-7); [`reduce_only_excess`] cancels resting reduce-only orders a position
+//!   change left too large (FUT-10).
+//!
 //! Liquidation and funding build on these types in later phases (RSK-20, RSK-30).
 //! Ideas from lfest-rs (MIT/Apache, OSS-3); no code copied.
 //!
@@ -41,6 +47,7 @@
 mod book;
 mod margin;
 mod mark;
+mod orders;
 mod position;
 
 pub use book::{PositionBook, PositionChange};
@@ -52,6 +59,11 @@ pub use margin::{
 pub use mark::{
     BasisSource, EMA_SCALE, MARK_BASIS_CAP_BPS, MARK_EMA_WINDOW_MS, MARK_TICK_MS, MarkConfig,
     MarkError, MarkInput, MarkPrice, MarkPricer,
+};
+pub use orders::{
+    Admission, Admitted, Conditional, Execution, OrderSize, PerpOrder, PerpOrderKind, PriceTick,
+    TriggerAction, TriggerBook, TriggerCancel, TriggerCondition, TriggerKind, TriggeredOrder,
+    WorkingType, admit_order, reduce_only_excess,
 };
 pub use oxb_engine_matching::{Lots, MemberId, Side, Ticks};
 pub use oxb_kernel_money::Amount;
@@ -95,4 +107,21 @@ pub enum RiskError {
     /// A bracket table that breaks the rules of RSK-6.
     #[error("invalid margin brackets")]
     InvalidTiers,
+    /// A reduce-only, TP/SL or close-position order on a flat position or one on its own side
+    /// (FUT-4, FUT-9).
+    #[error("reduce-only order would not reduce the position")]
+    ReduceOnlyRejected,
+    /// A conditional order whose trigger condition already holds at placement (FUT-9).
+    #[error("order would trigger immediately")]
+    WouldTrigger,
+    /// An order combination FUT-3 / FUT-8 does not allow (close-position on a non-market or
+    /// non-conditional order, a parent on a non-TP/SL order).
+    #[error("invalid order")]
+    InvalidOrder,
+    /// An order id already held, or a second take-profit or stop-loss in one TP/SL group (FUT-8).
+    #[error("duplicate order")]
+    DuplicateOrder,
+    /// A cancel of an order that is not held for the member (SPT-8 `ORDER_NOT_OPEN`).
+    #[error("order not open")]
+    OrderNotOpen,
 }
