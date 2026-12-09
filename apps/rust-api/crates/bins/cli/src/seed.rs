@@ -96,7 +96,7 @@ async fn app_config(db: &Db) -> anyhow::Result<()> {
 async fn spot_markets(db: &Db) -> anyhow::Result<()> {
     // (symbol, base, quote, tick, step, min notional)
     const MARKETS: [(&str, &str, &str, &str, &str, &str); 2] = [
-        ("BTCUSDT", "BTC", "USDT", "0.01", "0.00001", "5"),
+        ("BTCUSDT", "BTC", "USDT", "0.01", "0.0001", "5"),
         ("ETHUSDT", "ETH", "USDT", "0.01", "0.0001", "5"),
     ];
     let mut created = 0;
