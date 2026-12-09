@@ -37,7 +37,7 @@ LED-1, LED-2, LED-3, LED-4, LED-40, LED-41, WAL-2; rules not yet specified are w
 <!-- Only these change. Shared wiring: per-owner files (one registration file per module) rather than
      one list two phases append to; a shared root file (package.json scripts, lockfile) names its owner. -->
 
-- Create: `apps/rust-api/migrations/20261209160000_ledger_assets_and_ledger.sql`
+- Create: `apps/rust-api/migrations/20261209170000_ledger_assets_and_ledger.sql`
 - Modify: `apps/rust-api/crates/modules/users/src/domain/registry.rs` (ledger_accounts row), `apps/specs/specs/oxbourse/ledger.md` (LED-3, LED-4, LED-40 detail)
 
 ## Steps
