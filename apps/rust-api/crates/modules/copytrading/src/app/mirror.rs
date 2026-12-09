@@ -136,7 +136,7 @@ pub struct MoneyQuery<'a> {
 }
 
 /// A margin move of a copy: `amount` from `copy:<walletId>` to the wallet's futures `available`,
-/// keyed `key` (LED-20).
+/// keyed `key`, `copy-margin:<walletId>:<leadFillKey>:<amount>` (CPY-28, LED-20).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Funding {
     pub wallet: Uuid,
@@ -746,14 +746,33 @@ impl MirrorEngine {
     /// Sizes the copies of a batch and moves their margin on its transaction (CPY-21, CPY-24):
     /// each symbol is read once, the wallets' money in one call ([`MirrorVenue::money`]) and the
     /// margins move in one ([`MirrorVenue::fund`]), so a batch costs a few round trips, not a few
-    /// per copier. Returns what each copy needs, in order.
+    /// per copier. The plan of each copy that places orders is written on it in the same
+    /// transaction (CPY-27): a copy that already has one (worked before, its outcome not recorded)
+    /// places that plan again and moves no margin, so its order keys meet the same payload
+    /// whatever its wallet holds now. Returns what each copy needs, in order.
     async fn prepare(
         &self,
         tx: &mut Tx<'_>,
-        copies: &[(&WalletState, &MirrorRow)],
+        all: &[(&WalletState, &MirrorRow)],
     ) -> Result<Vec<Prepared>, AppError> {
+        let mut out: Vec<Option<Prepared>> = Vec::with_capacity(all.len());
+        let mut copies = Vec::with_capacity(all.len());
+        for (state, row) in all {
+            match &row.plan {
+                Some(plan) => out.push(Some(Prepared::Place(
+                    serde_json::from_value(plan.clone()).map_err(AppError::internal)?,
+                ))),
+                None => {
+                    out.push(None);
+                    copies.push((*state, *row));
+                }
+            }
+        }
+        if copies.is_empty() {
+            return Ok(out.into_iter().flatten().collect());
+        }
         let mut markets: HashMap<&str, Option<VenueMarket>> = HashMap::new();
-        for (_, row) in copies {
+        for (_, row) in &copies {
             if !markets.contains_key(row.symbol.as_str()) {
                 markets.insert(&row.symbol, self.venue.market(&row.symbol).await?);
             }
@@ -773,17 +792,33 @@ impl MirrorEngine {
             ));
         }
         let mut moves = Vec::new();
-        let mut out = Vec::with_capacity(copies.len());
+        let mut plans = Vec::new();
+        let mut sized = Vec::with_capacity(copies.len());
         for ((state, row), money) in copies.iter().zip(money) {
             let market = markets.get(row.symbol.as_str()).copied().flatten();
             let (prepared, funding) = size(state, row, market, money)?;
+            if let Prepared::Place(job) = &prepared {
+                plans.push((
+                    row.id,
+                    serde_json::to_value(job).map_err(AppError::internal)?,
+                ));
+            }
             moves.extend(funding);
-            out.push(prepared);
+            sized.push(prepared);
         }
         if !moves.is_empty() {
             self.venue.fund(tx, &moves).await?;
         }
-        Ok(out)
+        if !plans.is_empty() {
+            mirrors::set_plans(tx.conn(), &plans).await?;
+        }
+        let mut sized = sized.into_iter();
+        out.into_iter()
+            .map(|p| {
+                p.or_else(|| sized.next())
+                    .ok_or_else(|| AppError::internal("a copy was not sized"))
+            })
+            .collect()
     }
 
     /// Places the orders of a sized copy: the reduction first, then the opening part.
@@ -817,7 +852,7 @@ impl MirrorEngine {
             outcome.reduce_quantity = Some(text(r.quantity));
             outcome.reduce_order_id = Some(placed.order_id);
         }
-        match (plan.open, job.open_skip) {
+        match (plan.open, job.open_skip()) {
             (Ok(Some(open)), None) => {
                 if let Some(leverage) = job.set_leverage {
                     let key = format!("copy-leverage:{}:{}", row.wallet_id, row.lead_fill_key);
@@ -1029,7 +1064,7 @@ fn size(
     let plan = mirror::plan(&fill, &copier, &market.rules);
     let mut job = Job {
         plan,
-        open_skip: None,
+        margin_short: false,
         set_leverage: None,
     };
     let mut funding = None;
@@ -1037,25 +1072,25 @@ fn size(
         let shortfall = open.margin - money.free;
         if shortfall > 0 {
             if money.funds < shortfall {
-                job.open_skip = Some("skipped_margin");
+                job.margin_short = true;
             } else {
                 funding = Some(Funding {
                     wallet: state.id,
                     asset: state.asset_id,
                     amount: shortfall,
-                    key: format!("copy-margin:{}:{}", state.id, row.lead_fill_key),
+                    key: format!("copy-margin:{}:{}:{shortfall}", state.id, row.lead_fill_key),
                 });
             }
         }
         let closes = plan
             .reduce
             .is_some_and(|r| r.quantity >= copier.position.abs());
-        if job.open_skip.is_none() && (copier.position.is_zero() || closes) {
+        if !job.margin_short && (copier.position.is_zero() || closes) {
             job.set_leverage = Some(open.leverage);
         }
     }
     if plan.reduce.is_none() {
-        let done = match (plan.open, job.open_skip) {
+        let done = match (plan.open, job.open_skip()) {
             (Ok(None), _) => Some(Outcome {
                 status: "placed",
                 reduce_quantity: None,
@@ -1095,14 +1130,22 @@ fn settle(row: &MirrorRow, outcome: Result<Outcome<'static>, AppError>) -> Settl
     }
 }
 
-/// A sized copy ready to place.
-#[derive(Debug, Clone, Copy)]
+/// A sized copy ready to place; written on the copy (`copy_mirrors.plan`) with its margin move,
+/// so a copy worked again places the same orders (CPY-27).
+#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
 struct Job {
     plan: Plan,
-    /// The opening part skipped (`skipped_margin`) after sizing.
-    open_skip: Option<&'static str>,
+    /// The opening part skipped (`skipped_margin`) after sizing: the wallet lacked its margin.
+    margin_short: bool,
     /// The leverage to set before opening from flat.
     set_leverage: Option<u32>,
+}
+
+impl Job {
+    /// The status of the opening part skipped after sizing.
+    fn open_skip(&self) -> Option<&'static str> {
+        self.margin_short.then_some("skipped_margin")
+    }
 }
 
 /// What sizing a copy decided.

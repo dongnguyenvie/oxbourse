@@ -4,6 +4,7 @@
 
 use rust_decimal::Decimal;
 use rust_decimal::prelude::ToPrimitive;
+use serde::{Deserialize, Serialize};
 
 use super::copy_wallet::CopyMode;
 
@@ -20,7 +21,8 @@ pub const MAX_SLIPPAGE_BPS: u32 = 1_000;
 const BPS: u32 = 10_000;
 
 /// A side of a fill or an order.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Side {
     Buy,
     Sell,
@@ -100,7 +102,7 @@ pub struct Copier {
 }
 
 /// The opening part of a copy.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Open {
     pub quantity: Decimal,
     pub leverage: u32,
@@ -113,14 +115,15 @@ pub struct Open {
 }
 
 /// The reducing part of a copy: a reduce-only IOC order.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Reduce {
     pub quantity: Decimal,
     pub limit_price: Decimal,
 }
 
 /// Why a part of a copy was not placed (CPY-21).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Skip {
     /// The size rounded to the lot is zero or below the symbol's min notional.
     MinNotional,
@@ -129,7 +132,7 @@ pub enum Skip {
 }
 
 /// What a lead fill asks of a copy wallet, on the fill's side.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Plan {
     pub side: Side,
     pub reduce: Option<Reduce>,

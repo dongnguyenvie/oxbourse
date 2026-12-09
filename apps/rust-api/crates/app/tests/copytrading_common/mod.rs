@@ -54,6 +54,12 @@ pub enum Behaviour {
     ServerError,
     /// Answers `rejected`.
     Reject,
+    /// Accepts and fills the order, then answers a server error: the order exists, the engine
+    /// does not know it (its answer was lost).
+    AcceptThenFail,
+    /// Accepts and fills the order, then never answers: the batch is cancelled (the process
+    /// stops) before the outcome is recorded.
+    AcceptThenHang,
 }
 
 /// The futures side of the engine: the real adapter, with the order path in memory.
@@ -64,7 +70,9 @@ pub struct TestVenue {
     /// Every order the engine placed, in order; a key repeated on one account is placed once, as
     /// the futures idempotency keys are per account (CPY-22, XAP-2).
     pub orders: Mutex<Vec<CopyOrder>>,
-    by_key: Mutex<HashMap<(Uuid, String), CopyPlaced>>,
+    /// The order and answer of each key: the same key with another payload is
+    /// `IDEMPOTENCY_CONFLICT`, as `placeFuturesOrder` answers (XAP-2).
+    by_key: Mutex<HashMap<(Uuid, String), (CopyOrder, CopyPlaced)>>,
     /// Leverage changes asked of the venue (wallet, symbol, leverage).
     pub leverages: Mutex<Vec<(Uuid, String, u32)>>,
     pub behaviour: Mutex<HashMap<Uuid, Behaviour>>,
@@ -233,12 +241,18 @@ impl MirrorVenue for TestVenue {
         if behaviour == Behaviour::ServerError {
             return Err(AppError::internal("the futures engine is down"));
         }
-        if let Some(p) = self
+        if let Some((first, p)) = self
             .by_key
             .lock()
             .unwrap()
             .get(&(order.wallet, order.key.clone()))
         {
+            if first != order {
+                return Err(AppError::conflict(
+                    "IDEMPOTENCY_CONFLICT",
+                    "the key was used with another payload",
+                ));
+            }
             return Ok(p.clone());
         }
         self.orders.lock().unwrap().push(order.clone());
@@ -268,11 +282,15 @@ impl MirrorVenue for TestVenue {
             status: status.to_owned(),
             executed,
         };
-        self.by_key
-            .lock()
-            .unwrap()
-            .insert((order.wallet, order.key.clone()), placed.clone());
-        Ok(placed)
+        self.by_key.lock().unwrap().insert(
+            (order.wallet, order.key.clone()),
+            (order.clone(), placed.clone()),
+        );
+        match behaviour {
+            Behaviour::AcceptThenFail => Err(AppError::internal("the answer was lost")),
+            Behaviour::AcceptThenHang => std::future::pending().await,
+            _ => Ok(placed),
+        }
     }
 }
 

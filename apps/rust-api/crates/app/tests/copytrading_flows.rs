@@ -273,6 +273,171 @@ async fn fan_out_and_work_are_idempotent() {
     h.assert_ledger_balanced().await;
 }
 
+/// The `copy-margin` ledger entries of a wallet (CPY-28), by idempotency key.
+async fn margin_entries(h: &H, wallet: Uuid) -> Vec<String> {
+    sqlx::query_scalar(
+        "SELECT idempotency_key FROM ledger_entries WHERE idempotency_key LIKE $1 ORDER BY created_at",
+    )
+    .bind(format!("copy-margin:{wallet}:%"))
+    .fetch_all(h.pool())
+    .await
+    .unwrap()
+}
+
+/// Asserts the one margin entry of `wallet` for the lead fill `key` is keyed
+/// `copy-margin:<walletId>:<leadFillKey>:<amount>` (CPY-28).
+async fn assert_one_margin(h: &H, wallet: Uuid, key: &str) {
+    let entries = margin_entries(h, wallet).await;
+    assert_eq!(entries.len(), 1, "one margin move: {entries:?}");
+    let prefix = format!("copy-margin:{wallet}:{key}:");
+    let amount = entries[0]
+        .strip_prefix(&prefix)
+        .unwrap_or_else(|| panic!("{entries:?}"));
+    assert!(amount.parse::<i64>().unwrap() > 0, "{entries:?}");
+}
+
+/// CPY-22, CPY-27, CPY-28 (OXB-9.23): an order accepted whose answer is lost (the order path
+/// answers a server error after placing it) leaves its copy pending; the copy worked again places
+/// the plan written with its margin move, not one sized again from the wallet's new position, so
+/// its order key meets the same payload: one order, one margin entry, the copy `placed`.
+#[tokio::test]
+async fn an_accepted_order_whose_answer_is_lost_replays_its_plan() {
+    let h = harness!();
+    let lead = h.lead(10_000).await;
+    h.venue
+        .lead_leverage
+        .lock()
+        .unwrap()
+        .insert(lead.portfolio, 10);
+    let c = h.member(2_000).await;
+    let w = h.follow_ratio(&c, lead.portfolio, 1_000).await;
+
+    // the opening order is accepted, its answer lost: the try is counted, the copy stays
+    // pending with its plan, and the next try of the batch meets the order under its key
+    h.venue.behave(w, Behaviour::AcceptThenFail);
+    let seq = h.lead_fill(lead.portfolio, "buy", "1", "50000").await;
+    let open_key = format!("perp:{}:{seq}:0:t", h.shard);
+    assert_eq!(h.mirror(lead.portfolio).await, vec![w]);
+    let copy = &h.copies(w).await[0];
+    assert_eq!(
+        (copy.status.as_str(), copy.attempts),
+        ("placed", 2),
+        "{copy:?}"
+    );
+    assert_eq!(copy.open_quantity.as_deref().map(dec), Some(dec("0.1")));
+    assert_eq!(
+        h.venue.orders_of(w).len(),
+        1,
+        "the order is not placed twice"
+    );
+    assert_one_margin(&h, w, &open_key).await;
+    let planned: bool =
+        sqlx::query_scalar("SELECT plan IS NOT NULL FROM copy_mirrors WHERE wallet_id = $1")
+            .bind(w)
+            .fetch_one(h.pool())
+            .await
+            .unwrap();
+    assert!(planned, "the plan is written with the margin move");
+
+    // a reduction whose answer is lost: the position it halved would size another reduction
+    // (0.025) under the same key, which the order path answers IDEMPOTENCY_CONFLICT
+    h.lead_fill(lead.portfolio, "sell", "0.5", "51000").await;
+    assert_eq!(h.mirror(lead.portfolio).await, vec![w]);
+    let copies = h.copies(w).await;
+    assert_eq!(
+        copies[1].status, "placed",
+        "no IDEMPOTENCY_CONFLICT: {copies:?}"
+    );
+    assert_eq!(copies[1].attempts, 2);
+    assert_eq!(
+        copies[1].reduce_quantity.as_deref().map(dec),
+        Some(dec("0.05"))
+    );
+    let o = h.venue.orders_of(w);
+    assert_eq!(o.len(), 2, "one reduce order: {o:?}");
+    assert!(o[1].reduce_only && o[1].quantity == dec("0.05"));
+    assert_eq!(h.venue.position(w, &h.symbol), dec("0.05"));
+    assert_one_margin(&h, w, &open_key).await;
+    h.assert_ledger_balanced().await;
+}
+
+/// CPY-22, CPY-27, CPY-28 (OXB-9.23): a batch cancelled after its orders are accepted and
+/// before their outcomes are recorded (the process stops) leaves its copies pending with their
+/// plans; worked again, each places its plan under the same keys and ends `placed` with one
+/// order and one margin entry.
+#[tokio::test]
+async fn a_batch_cancelled_after_its_orders_are_accepted_replays_its_plan() {
+    let h = harness!();
+    let lead = h.lead(10_000).await;
+    h.venue
+        .lead_leverage
+        .lock()
+        .unwrap()
+        .insert(lead.portfolio, 10);
+    let c = h.member(2_000).await;
+    let w = h.follow_ratio(&c, lead.portfolio, 1_000).await;
+
+    // an opening order accepted, then the batch is cancelled
+    h.venue.behave(w, Behaviour::AcceptThenHang);
+    let seq = h.lead_fill(lead.portfolio, "buy", "1", "50000").await;
+    let open_key = format!("perp:{}:{seq}:0:t", h.shard);
+    assert_eq!(h.fan_out(lead.portfolio).await, vec![w]);
+    let cancelled = tokio::time::timeout(
+        std::time::Duration::from_millis(500),
+        h.engine.work_chunk(&[w], &|_| {}),
+    )
+    .await;
+    assert!(cancelled.is_err(), "the batch was cancelled in flight");
+    let copy = &h.copies(w).await[0];
+    assert_eq!((copy.status.as_str(), copy.attempts), ("pending", 0));
+    assert_eq!(h.venue.orders_of(w).len(), 1);
+    assert_one_margin(&h, w, &open_key).await;
+    h.venue.behave(w, Behaviour::Fill);
+    h.work(&[w]).await;
+    let copy = &h.copies(w).await[0];
+    assert_eq!(copy.status, "placed", "{copy:?}");
+    assert_eq!(
+        h.venue.orders_of(w).len(),
+        1,
+        "the order is not placed twice"
+    );
+    assert_one_margin(&h, w, &open_key).await;
+
+    // a reduction accepted, then the batch is cancelled: the position it halved would size
+    // another reduction under the same key
+    h.venue.behave(w, Behaviour::AcceptThenHang);
+    h.lead_fill(lead.portfolio, "sell", "0.5", "51000").await;
+    assert_eq!(h.fan_out(lead.portfolio).await, vec![w]);
+    let cancelled = tokio::time::timeout(
+        std::time::Duration::from_millis(500),
+        h.engine.work_chunk(&[w], &|_| {}),
+    )
+    .await;
+    assert!(cancelled.is_err());
+    assert_eq!(
+        h.venue.position(w, &h.symbol),
+        dec("0.05"),
+        "the reduction filled"
+    );
+    assert_eq!(h.copies(w).await[1].status, "pending");
+    h.venue.behave(w, Behaviour::Fill);
+    h.work(&[w]).await;
+    let copies = h.copies(w).await;
+    assert_eq!(
+        copies[1].status, "placed",
+        "no IDEMPOTENCY_CONFLICT: {copies:?}"
+    );
+    assert_eq!(
+        copies[1].reduce_quantity.as_deref().map(dec),
+        Some(dec("0.05"))
+    );
+    let o = h.venue.orders_of(w);
+    assert_eq!(o.len(), 2, "one reduce order: {o:?}");
+    assert_eq!(h.venue.position(w, &h.symbol), dec("0.05"));
+    assert_one_margin(&h, w, &open_key).await;
+    h.assert_ledger_balanced().await;
+}
+
 /// CPY-21, CPY-27, CPY-74: below the lot or min notional, short of margin, a symbol outside
 /// `allowedSymbols`, no lead balance, and an IOC filled short of its size are recorded on the copy;
 /// the portfolio's own slippage cap prices the limits and is written on the copy.

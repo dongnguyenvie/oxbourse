@@ -3,18 +3,21 @@ title: "OXB-9.23 Fix: a mirror batch cancelled after its order is accepted repla
 id: OXB-9.23
 kind: phase
 plan: OXB-9
-status: todo
+status: done
 area: rust
 model: opus
 brainstorm: no
 priority: P1
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-9-23
 blocked_by: []
 specs: [CPY-22, CPY-23, CPY-27, CPY-28]
 created: 2026-12-10
-updated: 2026-12-10
+updated: "2026-12-10"
 order: 23
+started: "2026-12-10"
+finished: "2026-12-10"
+minutes: 2
 ---
 
 # OXB-9.23 Fix: a mirror batch cancelled after its order is accepted replays with another plan and hits IDEMPOTENCY_CONFLICT
@@ -48,12 +51,15 @@ CPY-22, CPY-23, CPY-27, CPY-28 (found while merging OXB-9.22; the spec must say 
 
 ## Acceptance
 
-- [ ] a copy interrupted after its order was accepted replays to `placed` with one order and one margin entry; no `IDEMPOTENCY_CONFLICT` on replay.
+- [x] a copy interrupted after its order was accepted replays to `placed` with one order and one margin entry; no `IDEMPOTENCY_CONFLICT` on replay.
 
 ## Gates
 
-- [ ] `pnpm gates:rust`
+- [x] `pnpm gates:rust`
 
 ## Notes
 
 ## Log
+
+- 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 2m: plan jsonb on copy_mirrors (migration 20261210181201) written with the margin move; a copy with a plan replays it and moves no margin; margin key copy-margin:<walletId>:<leadFillKey>:<amount> built by the engine; CPY-27 says the plan is fixed once the margin moves; tests: answer lost and batch cancelled after the order, both replay to placed with one order and one margin entry
