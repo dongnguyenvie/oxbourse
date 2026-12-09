@@ -55,6 +55,7 @@
     },
     "app": {
       "label": "App",
+      "trade": "Trade",
       "home": "Home",
       "settings": "Settings",
       "wallet": "Wallet"
@@ -76,6 +77,7 @@
       },
       "assets": "Assets and networks",
       "ledger": "Ledger",
+      "markets": "Markets",
       "withdrawals": "Withdrawals",
       "faucet": "Demo faucet"
     }
@@ -201,6 +203,8 @@
       "FOUR_EYES_REQUIRED": "Another staff member has to approve or reject your own request.",
       "ADJUSTMENT_DECIDED": "This adjustment was already decided. Reload to see the outcome.",
       "INSUFFICIENT_FUNDS": "The member's available balance is too low for this debit.",
+      "MARKET_EXISTS": "A market with this symbol already exists.",
+      "UNKNOWN_SYMBOL": "This market no longer exists. Reload the list.",
       "WITHDRAWAL_NOT_PENDING": "This withdrawal was already decided. Reload to see the outcome.",
       "SECOND_APPROVER_REQUIRED": "A different staff member has to give the second approval.",
       "FAUCET_DISABLED": "The faucet is off on this deploy.",
@@ -767,6 +771,55 @@
         }
       }
     },
+    "markets": {
+      "title": "Markets",
+      "empty": "No spot markets yet.",
+      "notServed": "No engine shard",
+      "columns": {
+        "symbol": "Market",
+        "tickSize": "Tick",
+        "stepSize": "Step",
+        "minNotional": "Min notional",
+        "fees": "Maker / taker bps",
+        "lastPrice": "Last price",
+        "status": "Status",
+        "actions": "Actions"
+      },
+      "status": {
+        "TRADING": "Trading",
+        "HALTED": "Halted"
+      },
+      "fields": {
+        "baseAsset": "Base asset",
+        "quoteAsset": "Quote asset",
+        "symbol": "Symbol",
+        "tickSize": "Tick size (quote per base)",
+        "stepSize": "Step size (base)",
+        "minNotional": "Min notional (quote)",
+        "makerFeeBps": "Maker fee (bps)",
+        "takerFeeBps": "Taker fee (bps)",
+        "priceBandBps": "Price band (bps)",
+        "marketMaxSlippageBps": "Max slippage (bps)"
+      },
+      "create": {
+        "button": "New market",
+        "title": "New spot market",
+        "body": "Pick the base and quote assets of the registry. Sizes must make whole minor units; the market starts trading.",
+        "submit": "Create market",
+        "done": "{symbol} created."
+      },
+      "halt": {
+        "button": "Halt",
+        "title": "Halt {symbol}?",
+        "body": "New orders are refused until you resume it. Members can still cancel; the book is kept as it is.",
+        "confirm": "Halt market",
+        "done": "{symbol} halted."
+      },
+      "resume": {
+        "button": "Resume",
+        "done": "{symbol} resumed."
+      }
+    },
     "withdrawals": {
       "title": "Withdrawals",
       "hint": "Requests at or above the review threshold wait here. Above the dual threshold a second staff member approves.",
@@ -1099,6 +1152,13 @@
     },
     "wallet": {
       "title": "Wallet"
+    },
+    "trade": {
+      "spot": {
+        "detail": {
+          "title": "Spot trading"
+        }
+      }
     }
   },
   "wallet": {
@@ -1185,6 +1245,147 @@
         "REJECTED": "Rejected",
         "FAILED": "Failed"
       }
+    }
+  },
+  "chart": {
+    "interval": "Interval",
+    "label": "{symbol} candlestick chart",
+    "retry": "Retry",
+    "intervals": {
+      "1m": "1m",
+      "5m": "5m",
+      "15m": "15m",
+      "1h": "1h",
+      "4h": "4h",
+      "1d": "1D"
+    }
+  },
+  "spotMarket": {
+    "colorBlind": "Colour-blind colours",
+    "retry": "Retry",
+    "book": {
+      "title": "Order book",
+      "group": "Group",
+      "price": "Price",
+      "size": "Size",
+      "total": "Total",
+      "spread": "Spread",
+      "asks": "Asks (sell orders)",
+      "bids": "Bids (buy orders)",
+      "loading": "Loading the order book…",
+      "failed": "The order book could not load."
+    },
+    "trades": {
+      "title": "Recent trades",
+      "empty": "No trades yet."
+    }
+  },
+  "spotTrade": {
+    "title": "{symbol} spot trading",
+    "market": "Market",
+    "lastPrice": "Last price",
+    "halted": "Halted",
+    "unknown": "This market doesn't exist",
+    "unknownHint": "There is no spot market called {symbol}. Pick one from the list above.",
+    "form": {
+      "title": "Order form",
+      "side": {
+        "BUY": "Buy",
+        "SELL": "Sell"
+      },
+      "type": "Type",
+      "kind": {
+        "LIMIT": "Limit",
+        "MARKET": "Market"
+      },
+      "tif": "Time in force",
+      "tifs": {
+        "GTC": "Good till cancelled",
+        "IOC": "Immediate or cancel",
+        "FOK": "Fill or kill",
+        "POST_ONLY": "Post only"
+      },
+      "stopSoon": "Stop orders are not available yet.",
+      "available": "Available",
+      "price": "Price ({asset})",
+      "spend": "Amount to spend ({asset})",
+      "quantity": "Quantity ({asset})",
+      "percent": "Share of balance",
+      "total": "Total",
+      "minNotional": "Minimum order value",
+      "fees": "Fees (maker / taker)",
+      "feesValue": "{maker}% / {taker}%",
+      "halted": "This market is halted: you can cancel orders but not place new ones.",
+      "sending": "Sending…",
+      "submit": {
+        "BUY": "Buy {asset}",
+        "SELL": "Sell {asset}"
+      },
+      "signIn": "Sign in to trade.",
+      "placed": "Order sent.",
+      "issues": {
+        "PRICE_REQUIRED": "Enter a price.",
+        "QUANTITY_REQUIRED": "Enter a quantity.",
+        "QUOTE_REQUIRED": "Enter the amount to spend.",
+        "TICK_OFF": "The price must be a multiple of {tick}.",
+        "LOT_OFF": "The quantity must be a multiple of {step}.",
+        "INVALID_QUOTE": "Enter an amount above zero, within the asset's decimals.",
+        "BELOW_MINIMUM": "The order value is below the minimum of {min}.",
+        "NOT_ENOUGH": "Your available balance is too low for this order."
+      }
+    },
+    "orders": {
+      "title": "Orders",
+      "open": "Open orders",
+      "history": "Order history",
+      "trades": "Trade history",
+      "balances": "Balances",
+      "signIn": "Sign in to see your orders.",
+      "emptyOpen": "No open orders.",
+      "emptyHistory": "No orders yet.",
+      "emptyTrades": "No trades yet.",
+      "time": "Time",
+      "side": "Side",
+      "type": "Type",
+      "price": "Price",
+      "quantity": "Quantity",
+      "filled": "Filled",
+      "status": "Status",
+      "total": "Total",
+      "fee": "Fee",
+      "role": "Role",
+      "maker": "Maker",
+      "taker": "Taker",
+      "asset": "Asset",
+      "available": "Available",
+      "locked": "In orders",
+      "cancel": "Cancel",
+      "cancelAll": "Cancel all",
+      "cancelled": "Order cancelled.",
+      "cancelledAll": "Orders cancelled.",
+      "more": "Load more",
+      "statuses": {
+        "PENDING": "Pending",
+        "NEW": "Open",
+        "PARTIALLY_FILLED": "Partly filled",
+        "FILLED": "Filled",
+        "CANCELED": "Cancelled",
+        "EXPIRED": "Expired",
+        "REJECTED": "Rejected"
+      }
+    },
+    "errors": {
+      "INSUFFICIENT_FUNDS": "Your available balance is too low for this order.",
+      "INVALID_TICK": "The price doesn't fit the market's price step.",
+      "INVALID_LOT": "The quantity doesn't fit the market's size step.",
+      "MIN_NOTIONAL": "The order value is below the market's minimum.",
+      "PRICE_BAND": "The price is too far from the last price.",
+      "MARKET_HALTED": "This market is halted. You can cancel orders but not place new ones.",
+      "UNKNOWN_SYMBOL": "This market doesn't exist.",
+      "ORDER_NOT_OPEN": "That order is no longer open.",
+      "ENGINE_BUSY": "The market is busy. Try again in a moment.",
+      "ENGINE_UNAVAILABLE": "The market is not reachable. Try again in a moment.",
+      "IDEMPOTENCY_CONFLICT": "This order key was already used for a different order. Try again."
     }
   },
   "faucet": {

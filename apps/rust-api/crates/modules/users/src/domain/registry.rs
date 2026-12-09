@@ -169,4 +169,28 @@ pub const REGISTRY: &[DataFate] = &[
             "Financial records: each credited deposit is a ledger entry and is kept with the ledger (LED-4, WAL-11, WAL-27).",
         ),
     },
+    // apikeys: revoked on users.deleted, deleted on users.purged (XAP-6).
+    DataFate {
+        table: "api_keys",
+        fate: Fate::Purge("apikeys"),
+    },
+    // spot
+    DataFate {
+        table: "spot_orders",
+        fate: Fate::Keep(
+            "Trading records: the order behind each ledger trade entry, kept with the ledger (LED-4).",
+        ),
+    },
+    DataFate {
+        table: "spot_trades",
+        fate: Fate::Keep(
+            "Trading records: the fills behind the ledger trade entries, kept with the ledger (LED-4).",
+        ),
+    },
+    DataFate {
+        table: "spot_listen_keys",
+        fate: Fate::Keep(
+            "Short-lived stream credentials: expire 60 minutes after the last keepalive (XAP-31) and hold no personal data.",
+        ),
+    },
 ];
