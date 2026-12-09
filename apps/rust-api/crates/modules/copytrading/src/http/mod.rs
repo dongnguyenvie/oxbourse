@@ -27,6 +27,8 @@ mod list_my_lead_portfolio_order_history;
 mod list_my_lead_portfolio_positions;
 mod list_my_lead_portfolio_transfers;
 mod place_my_lead_portfolio_order;
+mod get_lead_trader;
+mod list_leaderboard;
 mod schemas;
 mod set_my_lead_portfolio_leverage;
 mod transfer_my_lead_portfolio_funds;
@@ -84,6 +86,8 @@ pub fn router(cases: Arc<UseCases>) -> ModuleRouter {
         .routes(routes!(
             list_my_lead_portfolio_order_history::list_my_lead_portfolio_order_history
         ))
+        .routes(routes!(list_leaderboard::list_leaderboard))
+        .routes(routes!(get_lead_trader::get_lead_trader))
         .routes(routes!(admin_lead_applications::admin_lead_applications))
         .routes(routes!(
             admin_approve_lead_application::admin_approve_lead_application

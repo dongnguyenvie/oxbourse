@@ -7,7 +7,7 @@ use oxb_mod_copytrading::CopytradingModule;
 
 use crate::adapters::{
     CopytradingAccounts, CopytradingAudit, CopytradingDesk, CopytradingEligibility,
-    CopytradingMirror,
+    CopytradingMirror, CopytradingStats,
 };
 
 pub(super) fn module(deps: &Deps) -> Box<dyn Module> {
@@ -17,6 +17,7 @@ pub(super) fn module(deps: &Deps) -> Box<dyn Module> {
         Arc::new(CopytradingAccounts::new(deps)),
         Arc::new(CopytradingMirror::new(deps)),
         Arc::new(CopytradingDesk::new(deps)),
+        Arc::new(CopytradingStats::new(deps)),
         Arc::new(CopytradingAudit::new(deps)),
     ))
 }
