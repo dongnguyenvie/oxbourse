@@ -1,0 +1,123 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue';
+import { toDisplay } from '@repo/core';
+import { useI18n } from '#imports';
+import { useErrorMessage } from '~/core/api/composables/use-error-message';
+import { pushAlert } from '~/core/shell/alerts-store';
+import SharedFormError from '~/shared/components/form-error.vue';
+import { Button } from '~/shared/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '~/shared/ui/dialog';
+import { Input } from '~/shared/ui/input';
+import { Label } from '~/shared/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~/shared/ui/select';
+import { useFaucetTopup } from '../composables/use-faucet-topup';
+import { useFaucetStore } from '../faucet-store';
+
+/**
+ * FCT-10: top up the funding wallet from the demo faucet. The caps come from `faucetStatus`
+ * (FCT-5); the server stays the judge of the daily total (`FAUCET_LIMIT_EXCEEDED` carries what
+ * is left). `scaleOf` gives an asset's decimals from the wallet's asset list.
+ */
+const props = defineProps<{ scaleOf: (assetId: string) => number | null }>();
+const emit = defineEmits<{ done: [] }>();
+const open = defineModel<boolean>('open', { required: true });
+
+const { t } = useI18n();
+const faucetError = useErrorMessage('faucet');
+const faucet = useFaucetStore();
+const topup = useFaucetTopup();
+
+const code = ref('');
+const amount = ref('');
+
+const asset = computed(() => faucet.assets.find((a) => a.asset === code.value) ?? null);
+const scale = computed(() => (asset.value ? props.scaleOf(asset.value.assetId) : null));
+const perRequest = computed(() =>
+  asset.value && scale.value !== null ? toDisplay(BigInt(asset.value.perRequestMax), scale.value) : '',
+);
+const daily = computed(() =>
+  asset.value && scale.value !== null ? toDisplay(BigInt(asset.value.dailyMax), scale.value) : '',
+);
+const message = computed(() => faucetError(topup.failure.value));
+const canSubmit = computed(
+  () => !!asset.value && scale.value !== null && amount.value.trim() !== '' && !topup.submitting.value,
+);
+
+watch(open, (isOpen) => {
+  if (!isOpen) return;
+  code.value = faucet.assets[0]?.asset ?? '';
+  amount.value = '';
+  topup.reset();
+});
+
+async function submit() {
+  if (!asset.value || scale.value === null) return;
+  const ok = await topup.submit({ asset: asset.value.asset, scale: scale.value, amount: amount.value });
+  if (!ok) return;
+  open.value = false;
+  pushAlert(t('faucet.topup.done'), { status: 'success' });
+  emit('done');
+}
+</script>
+
+<template>
+  <Dialog v-model:open="open">
+    <DialogContent class="max-w-md rounded-xl">
+      <DialogHeader>
+        <DialogTitle>{{ $t('faucet.topup.title') }}</DialogTitle>
+        <DialogDescription>{{ $t('faucet.topup.description') }}</DialogDescription>
+      </DialogHeader>
+
+      <form class="flex flex-col gap-4" @submit.prevent="submit">
+        <div class="flex flex-col gap-2">
+          <Label>{{ $t('faucet.topup.asset') }}</Label>
+          <Select v-model="code">
+            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem v-for="a in faucet.assets" :key="a.asset" :value="a.asset">{{
+                a.asset
+              }}</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div class="flex flex-col gap-2">
+          <Label for="faucet-topup-amount">{{ $t('faucet.topup.amount') }}</Label>
+          <Input
+            id="faucet-topup-amount"
+            v-model="amount"
+            inputmode="decimal"
+            autocomplete="off"
+            class="font-mono tabular-nums"
+            placeholder="0.00"
+          />
+        </div>
+
+        <dl v-if="asset" class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm text-muted-foreground">
+          <dt>{{ $t('faucet.topup.perRequest') }}</dt>
+          <dd class="font-mono tabular-nums">{{ perRequest }} {{ asset.asset }}</dd>
+          <dt>{{ $t('faucet.topup.daily') }}</dt>
+          <dd class="font-mono tabular-nums">{{ daily }} {{ asset.asset }}</dd>
+          <dt>{{ $t('faucet.topup.to') }}</dt>
+          <dd>{{ $t('wallet.types.funding') }}</dd>
+        </dl>
+
+        <SharedFormError :message="message" />
+
+        <DialogFooter>
+          <Button type="button" variant="outline" @click="open = false">{{
+            $t('faucet.topup.cancel')
+          }}</Button>
+          <Button type="submit" :disabled="!canSubmit">{{ $t('faucet.topup.submit') }}</Button>
+        </DialogFooter>
+      </form>
+    </DialogContent>
+  </Dialog>
+</template>

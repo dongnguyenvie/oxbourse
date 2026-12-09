@@ -1,0 +1,5 @@
+{"id":1,"method":"subscribe","code":0}
+{"id":-1,"method":"subscribe","code":0,"result":{"channel":"trade","subscription":"trade.BTC_USDT","instrument_name":"BTC_USDT","data":[{"d":"100001","t":1000,"p":"64000.1","q":"0.001","s":"BUY","i":"BTC_USDT"}]}}
+{"id":42,"method":"public/heartbeat","code":0}
+{"id":-1,"method":"subscribe","code":0,"result":{"channel":"trade","subscription":"trade.ETH_USDT","instrument_name":"ETH_USDT","data":[{"d":"200001","t":1020,"p":"3200.55","q":"0.5","s":"SELL","i":"ETH_USDT"},{"d":"200002","t":1021,"p":"3200.60","q":"0.1","s":"BUY","i":"ETH_USDT"}]}}
+{"id":-1,"method":"subscribe","code":0,"result":{"channel":"ticker","subscription":"ticker.BTC_USDT","instrument_name":"BTC_USDT","data":[{"a":"64001.0"}]}}

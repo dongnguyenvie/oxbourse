@@ -1,5 +1,7 @@
 import {
+  ArrowUpFromLine,
   Coins,
+  Droplets,
   BookOpenCheck,
   CandlestickChart,
   FileText,
@@ -20,9 +22,9 @@ import type { ADMIN_NAV, APP_NAV } from '~/core/navigation/routes';
 /** Resolves the icon names in APP_NAV — shared by the tab bar and the rail. */
 export const APP_NAV_ICONS: Record<(typeof APP_NAV)[number]['icon'], Component> = {
   House,
+  CandlestickChart,
   Wallet,
   Settings,
-  CandlestickChart,
   Users,
 };
 
@@ -39,5 +41,7 @@ export const ADMIN_NAV_ICONS: Record<(typeof ADMIN_NAV)[number]['icon'], Compone
   UserCog,
   Coins,
   BookOpenCheck,
+  ArrowUpFromLine,
+  Droplets,
   CandlestickChart,
 };

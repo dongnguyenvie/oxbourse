@@ -1,0 +1,58 @@
+//! `setWithdrawWhitelist`: `PUT /v1/wallet/withdraw-whitelist` (WAL-29, SEC-9).
+
+use std::sync::Arc;
+
+use axum::extract::State;
+use chrono::{DateTime, Utc};
+use oxb_kernel_http::{HttpResult, Json, MemberAuth};
+use serde::{Deserialize, Serialize};
+use utoipa::ToSchema;
+
+use crate::app::UseCases;
+
+// The body of `setWithdrawWhitelist`.
+#[derive(Debug, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SetWithdrawWhitelistInputBody {
+    enabled: bool,
+}
+
+// The response of `setWithdrawWhitelist`.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SetWithdrawWhitelistOutputBody {
+    whitelist_enabled: bool,
+    #[schema(required = true)]
+    whitelist_changed_at: Option<DateTime<Utc>>,
+}
+
+#[utoipa::path(
+    put,
+    path = "/wallet/withdraw-whitelist",
+    operation_id = "setWithdrawWhitelist",
+    tag = "wallet",
+    summary = "Turn the withdrawal whitelist on or off (needs a fresh step-up)",
+    security(("memberBearer" = [])),
+    request_body = SetWithdrawWhitelistInputBody,
+    responses((status = 200, description = "OK", body = SetWithdrawWhitelistOutputBody))
+)]
+pub(super) async fn set_withdraw_whitelist(
+    State(cases): State<Arc<UseCases>>,
+    MemberAuth(member): MemberAuth,
+    Json(body): Json<SetWithdrawWhitelistInputBody>,
+) -> HttpResult<Json<SetWithdrawWhitelistOutputBody>> {
+    let s = cases
+        .set_withdraw_whitelist(&member.user_id, body.enabled)
+        .await?;
+    Ok(Json(SetWithdrawWhitelistOutputBody {
+        whitelist_enabled: s.whitelist_enabled,
+        whitelist_changed_at: s.whitelist_changed_at,
+    }))
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    #[ignore = "test ticket: http: PUT /v1/wallet/withdraw-whitelist answers its contract and the problem codes"]
+    fn set_withdraw_whitelist_http() {}
+}
