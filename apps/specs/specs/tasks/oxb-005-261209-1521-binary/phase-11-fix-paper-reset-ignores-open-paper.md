@@ -3,19 +3,22 @@ title: "OXB-5.11 Fix: Paper reset ignores open paper binary stakes"
 id: OXB-5.11
 kind: phase
 plan: OXB-5
-status: todo
+status: done
 area: rust
 model: opus
 brainstorm: no
 priority: P0
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-5-11
 blocked_by: []
 fixes: OXB-5.10
 specs: [BIN-1, BIN-12, PAP-1]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-09"
 order: 11
+started: "2026-12-09"
+finished: "2026-12-09"
+minutes: 2
 ---
 
 # OXB-5.11 Fix: Paper reset ignores open paper binary stakes
@@ -46,3 +49,6 @@ Plan: [OXB-5](./plan) · found by [OXB-5.10](./phase-10-test-settlement-table-te
 ## Notes
 
 ## Log
+
+- 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 2m: resetPaperAccount now refuses with 409 OPERATION_IN_PROGRESS while a paper binary stake is open, checked in the reset transaction after the balance rows lock (PaperStakes port, PAP-6 updated)
