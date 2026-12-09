@@ -4,13 +4,22 @@
 //! `get_my_lead_portfolio` and `update_my_lead_portfolio` (CPY-1..3).
 
 mod apply_lead_trader;
+mod copy_wallet;
+mod follow_lead_trader;
 mod get_my_lead_application;
 mod get_my_lead_portfolio;
+mod list_my_copy_wallets;
+mod unfollow_lead_trader;
+mod update_my_copy_wallet;
 mod update_my_lead_portfolio;
 
 pub use apply_lead_trader::{ApplyLeadTrader, ApplyLeadTraderInput};
+pub use copy_wallet::{CopyAccounts, CopyWallet};
+pub use follow_lead_trader::{FollowLeadTrader, FollowLeadTraderInput};
 pub use get_my_lead_application::GetMyLeadApplication;
 pub use get_my_lead_portfolio::GetMyLeadPortfolio;
+pub use unfollow_lead_trader::{UnfollowLeadTrader, UnfollowLeadTraderInput};
+pub use update_my_copy_wallet::{UpdateMyCopyWallet, UpdateMyCopyWalletInput};
 pub use update_my_lead_portfolio::{UpdateMyLeadPortfolio, UpdateMyLeadPortfolioInput};
 
 use std::sync::Arc;
@@ -127,6 +136,7 @@ pub struct UseCases {
     db: Db,
     clock: Arc<dyn Clock>,
     eligibility: Arc<dyn LeadEligibility>,
+    accounts: Arc<dyn CopyAccounts>,
     guards: Arc<Guards>,
 }
 
@@ -136,12 +146,14 @@ impl UseCases {
         db: Db,
         clock: Arc<dyn Clock>,
         eligibility: Arc<dyn LeadEligibility>,
+        accounts: Arc<dyn CopyAccounts>,
         guards: Arc<Guards>,
     ) -> Self {
         Self {
             db,
             clock,
             eligibility,
+            accounts,
             guards,
         }
     }
