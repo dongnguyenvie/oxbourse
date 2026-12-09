@@ -210,7 +210,6 @@ impl Runtime {
             realtime: Arc::clone(&hub) as Arc<dyn oxb_infra_realtime::Sender>,
             realtime_closer: Arc::clone(&hub) as Arc<dyn oxb_infra_realtime::Closer>,
             hub,
-            images: Arc::new(oxb_infra_imageproc::ImageRsProcessor::new()),
             guards: Arc::new(oxb_kernel_http::Guards::new()),
         };
         Ok(Self {
