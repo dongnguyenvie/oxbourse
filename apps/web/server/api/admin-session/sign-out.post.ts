@@ -1,10 +1,10 @@
+import { adminSignOut } from '~/core/api/__generated__/server/admin-auth/admin-auth';
 import { defineEventHandler } from 'h3';
 import {
   clearAdminRefreshCookie,
   readAdminRefreshToken,
 } from '~/features/admin/session/server/admin-session-api';
-import { callRest } from '~/core/session/server/session-api';
-import { useRuntimeConfig } from '#imports';
+import { callApi } from '~/core/session/server/session-api';
 
 /**
  * POST /api/admin-session/sign-out — ends this admin session. The browser
@@ -17,7 +17,7 @@ export default defineEventHandler(async (event) => {
   if (!hadSession) return { ok: true };
 
   try {
-    await callRest(event, useRuntimeConfig(event), 'POST', '/v1/admin/auth/sign-out');
+    await callApi(event, (options) => adminSignOut(options));
   } catch {
     // Already expired or revoked: signed out either way.
   }

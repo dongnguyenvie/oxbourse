@@ -3,18 +3,21 @@ title: OXB-14.13 Web session server routes call the generated auth services
 id: OXB-14.13
 kind: phase
 plan: OXB-14
-status: todo
+status: done
 area: web
 model: sonnet
 brainstorm: no
 priority: P1
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-14-13
 blocked_by: []
 specs: [ENG-66, ENG-131]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-09"
 order: 13
+started: "2026-12-09"
+finished: "2026-12-09"
+minutes: 4
 ---
 
 # OXB-14.13 Web session server routes call the generated auth services
@@ -59,3 +62,6 @@ Server routes use the generated `auth` / `admin-auth` functions with a server-si
 ## Notes
 
 ## Log
+
+- 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 4m: Session routes call generated server output (auth, users, admin-auth) via serverFetch; gate walks apps/web/server, exemption dropped; ENG-431 (4) updated
