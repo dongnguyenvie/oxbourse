@@ -7,8 +7,8 @@ use std::sync::Arc;
 use oxb_kernel_core::{AppError, Clock, codes, ids};
 use oxb_kernel_db::{Conn, Tx};
 use oxb_mod_ledger_port::{
-    AccountKey, Amount, Balance, EntryKind, Hold, HoldStatus, NewEntry, NewHold, NewPosting, Owner,
-    PostedEntry, Side, SubBalance, Uuid,
+    AccountKey, Amount, Balance, EntryKind, Hold, HoldCapture, HoldStatus, NewEntry, NewHold,
+    NewPosting, Owner, PostedEntry, Side, SubBalance, Uuid,
 };
 
 use crate::domain::{self, LedgerError, sql};
@@ -143,6 +143,74 @@ impl Ledger {
         })
     }
 
+    /// Posts `entry` and takes each part of `captures` from its open hold (LED-13): the entry
+    /// debits each hold's `locked` account by at least the parts taken from it, a part is > 0 and at
+    /// most what the hold has left, and a hold with nothing left closes `captured` with this entry.
+    /// A replayed entry (LED-20) changes no hold.
+    ///
+    /// # Errors
+    /// As [`Ledger::post`]; an unknown or closed hold, a part above what is left or not covered by
+    /// the entry's debits is a caller bug (internal error).
+    pub async fn post_capturing(
+        &self,
+        tx: &mut Tx<'_>,
+        entry: &NewEntry,
+        captures: &[HoldCapture],
+    ) -> Result<PostedEntry, AppError> {
+        let mut holds: Vec<(Hold, i128)> = Vec::with_capacity(captures.len());
+        for c in captures {
+            if c.amount.minor() <= 0 {
+                return Err(AppError::internal("a hold capture is > 0"));
+            }
+            if let Some((_, part)) = holds.iter_mut().find(|(h, _)| h.id == c.hold_id) {
+                *part = part
+                    .checked_add(c.amount.minor())
+                    .ok_or(LedgerError::Overflow)?;
+                continue;
+            }
+            let hold = infra::lock_hold(tx, c.hold_id)
+                .await?
+                .filter(|h| h.status == HoldStatus::Open)
+                .ok_or_else(|| AppError::internal(format!("hold {} is not open", c.hold_id)))?;
+            holds.push((hold, c.amount.minor()));
+        }
+        let mut debited: HashMap<Uuid, i128> = HashMap::new();
+        for p in entry.postings.iter().filter(|p| p.side == Side::Debit) {
+            let d = debited.entry(p.account_id).or_insert(0);
+            *d = d
+                .checked_add(p.amount.minor())
+                .ok_or(LedgerError::Overflow)?;
+        }
+        for (hold, part) in &holds {
+            let left = hold.amount.minor() - hold.captured.minor();
+            if *part > left {
+                return Err(AppError::internal(format!(
+                    "hold {} has {left} left, {part} asked",
+                    hold.id
+                )));
+            }
+            let covered = debited.entry(hold.locked_account_id).or_insert(0);
+            if *covered < *part {
+                return Err(AppError::internal(format!(
+                    "the entry does not debit the locked account of hold {}",
+                    hold.id
+                )));
+            }
+            *covered -= *part;
+        }
+        let posted = self.post(tx, entry).await?;
+        if posted.replayed {
+            return Ok(posted);
+        }
+        let now = self.clock.now();
+        for (hold, part) in holds {
+            let total = hold.captured.minor() + part;
+            let close = (total == hold.amount.minor()).then_some(posted.id);
+            infra::set_hold_captured(tx, hold.id, Amount::from_minor(total), close, now).await?;
+        }
+        Ok(posted)
+    }
+
     /// Places a hold (LED-10): an entry from the member's `available` account of the wallet to its
     /// `locked` account, refused with `INSUFFICIENT_FUNDS` when available is short.
     ///
@@ -192,6 +260,7 @@ impl Ledger {
             available_account_id: available,
             locked_account_id: locked,
             amount: hold.amount,
+            captured: Amount::ZERO,
             status: HoldStatus::Open,
             place_entry_id: posted.id,
             close_entry_id: None,
@@ -200,8 +269,8 @@ impl Ledger {
         Ok(placed)
     }
 
-    /// Releases a hold back to available (LED-11). An unknown hold → `None`; a closed one is
-    /// returned as it is, with no new entry.
+    /// Releases a hold back to available (LED-11): what it has left after its captured parts
+    /// (LED-13). An unknown hold → `None`; a closed one is returned as it is, with no new entry.
     ///
     /// # Errors
     /// As [`Ledger::post`].
@@ -215,8 +284,8 @@ impl Ledger {
             .await
     }
 
-    /// Captures a hold (LED-11): the locked amount moves to `to_account` (same asset) in an entry
-    /// of `kind`. An unknown hold → `None`; a closed one is returned as it is.
+    /// Captures a hold (LED-11): what the locked amount has left after its captured parts (LED-13)
+    /// moves to `to_account` (same asset) in an entry of `kind`. An unknown hold → `None`; a closed one is returned as it is.
     ///
     /// # Errors
     /// As [`Ledger::post`].
@@ -246,6 +315,10 @@ impl Ledger {
         if hold.status != HoldStatus::Open {
             return Ok(Some(hold));
         }
+        let left = hold
+            .amount
+            .checked_sub(hold.captured)
+            .map_err(|_| LedgerError::Overflow)?;
         let (to, status) = match capture_to {
             Some(to) => (to, HoldStatus::Captured),
             None => (hold.available_account_id, HoldStatus::Released),
@@ -262,12 +335,12 @@ impl Ledger {
                         NewPosting {
                             account_id: hold.locked_account_id,
                             side: Side::Debit,
-                            amount: hold.amount,
+                            amount: left,
                         },
                         NewPosting {
                             account_id: to,
                             side: Side::Credit,
-                            amount: hold.amount,
+                            amount: left,
                         },
                     ],
                 },

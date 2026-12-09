@@ -156,10 +156,32 @@ impl Config {
             "DB_CONN_MAX_LIFETIME_S",
             !self.db.conn_max_lifetime.is_zero(),
         );
+        positive(errs, "SNAPSHOT_EVERY", self.engine.snapshot_every > 0);
+        positive(errs, "ENGINE_MAX_INFLIGHT", self.engine.max_inflight > 0);
+        if self.engine.eventlog_driver == crate::EventLogDriver::Jetstream
+            && self.engine.nats_url.is_none()
+        {
+            errs.push(ConfigError::Required {
+                var: "NATS_URL",
+                when: "when EVENTLOG_DRIVER is jetstream",
+            });
+        }
         positive(
             errs,
             "REALTIME_MAX_SOCKETS_PER_MEMBER",
             self.realtime.max_sockets_per_member > 0,
+        );
+        positive(errs, "WS_CLIENT_QUEUE", self.realtime.client_queue > 0);
+        positive(errs, "WS_SLOW_MS", !self.realtime.slow_after.is_zero());
+        positive(
+            errs,
+            "REALTIME_ANON_MAX_PER_IP",
+            self.realtime.anon_max_per_ip > 0,
+        );
+        positive(
+            errs,
+            "REALTIME_ANON_MAX_TOTAL",
+            self.realtime.anon_max_total > 0,
         );
         if self.limits.shutdown_drain >= self.limits.shutdown_timeout {
             errs.push(ConfigError::Refused {
