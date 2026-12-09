@@ -1,0 +1,11 @@
+# Scrape config of the demo compose (OBS-3, OBS-4). `oxb_bin_single` serves one /metrics for every
+# service registry, each under its own `service` label; in a split deploy add one target per binary.
+global:
+  scrape_interval: 10s
+  evaluation_interval: 10s
+
+scrape_configs:
+  - job_name: oxbourse
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['exchange:7001']

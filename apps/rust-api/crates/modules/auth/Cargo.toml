@@ -2,6 +2,7 @@
 name = "oxb_mod_auth"
 version = "0.0.0"
 edition = "2024"
+rust-version.workspace = true
 publish = false
 
 [lints]
@@ -33,9 +34,7 @@ jsonwebtoken.workspace = true
 reqwest.workspace = true
 oxb_kernel_config = { path = "../../kernel/config" }
 oxb_infra_mailer = { path = "../../infra/mailer", default-features = false }
-oxb_infra_sms = { path = "../../infra/sms", default-features = false }
 oxb_infra_observability = { path = "../../infra/observability" }
-phonenumber.workspace = true
 
 [dev-dependencies]
 oxb_kernel_testkit = { path = "../../kernel/testkit" }

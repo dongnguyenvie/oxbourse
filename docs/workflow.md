@@ -139,12 +139,12 @@ No `build`, no dev server and no tests in feature work; tests run only in test t
 ## 6. Commit (ENG-533)
 
 ```
-api(chats): open a conversation once per pair
+api(users): restore an account once
 
 RB-12.1
 ```
 
-- `<area>: <what>`, area = app and module (`api(chats)`, `web(admin-users)`,
+- `<area>: <what>`, area = app and module (`api(users)`, `web(admin-users)`,
   `spec(engineering)`, `docs`, `scripts(gen)`).
 - The task id on its own line (`RB-12.1`); older commits cite Linear keys (`NOL-123`).
 - Never a `Co-Authored-By` or other AI attribution line, in a commit or a PR description.

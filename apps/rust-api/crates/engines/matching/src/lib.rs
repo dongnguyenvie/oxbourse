@@ -18,6 +18,8 @@
 
 #![deny(clippy::float_arithmetic)]
 
+#![deny(missing_docs)]
+
 mod book;
 mod command;
 mod event;

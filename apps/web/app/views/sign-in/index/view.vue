@@ -7,7 +7,6 @@ import {
   AuthCodeStep,
   AuthEmailStep,
   AuthLegalNote,
-  AuthPhoneStep,
   AuthProviderButtons,
 } from '~/features/auth';
 import { ref } from 'vue';
@@ -21,9 +20,7 @@ useHead({ title: () => t('auth.signInTitle') });
 /** Email first, then the code sent to it (ACC-122). */
 const challenge = ref<CodeChallenge | null>(null);
 const lastEmail = ref('');
-/** ACC-150: the phone form replaces the email form until the member goes back. */
-const usePhone = ref(false);
-/** The "or" divider only separates two things: social buttons and the email / phone form. */
+/** The "or" divider only separates two things: the Google button and the email form. */
 const providers = useSocialProviders();
 
 function onSent(next: CodeChallenge) {
@@ -49,15 +46,7 @@ function onSent(next: CodeChallenge) {
         <span>{{ $t('auth.or') }}</span>
         <Separator class="flex-1" />
       </div>
-      <AuthPhoneStep v-if="usePhone" @sent="onSent" />
-      <AuthEmailStep v-else :initial-email="lastEmail" @sent="onSent" />
-      <button
-        type="button"
-        class="mx-auto mt-4 rounded-full px-2 text-sm font-bold text-primary hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/45 focus-visible:outline-none"
-        @click="usePhone = !usePhone"
-      >
-        {{ usePhone ? $t('auth.phone.useEmail') : $t('auth.phone.usePhone') }}
-      </button>
+      <AuthEmailStep :initial-email="lastEmail" @sent="onSent" />
     </div>
     <template #footer>
       <AuthLegalNote />

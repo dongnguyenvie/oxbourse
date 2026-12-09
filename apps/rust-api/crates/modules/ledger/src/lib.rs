@@ -17,10 +17,15 @@ pub mod infra;
 
 use std::sync::Arc;
 
-use oxb_kernel_platform::{Deps, Module, ModuleRouter};
+use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
 
 pub use crate::app::Ledger;
 use crate::app::UseCases;
+use crate::domain::jobs::{
+    PARTITION_MAINTENANCE, PARTITION_MAINTENANCE_CRON, PARTITION_MAINTENANCE_SCHEDULE, RECONCILE,
+    RECONCILE_CRON, RECONCILE_SCHEDULE, ReconcilePayload,
+};
+use oxb_infra_queue::HandlerOptions;
 
 /// The module name: the tag of its operations and its job lane.
 pub const NAME: &str = "ledger";
@@ -34,14 +39,17 @@ pub struct LedgerModule {
 impl LedgerModule {
     /// Wires the use cases on the shared components.
     pub fn new(deps: &Deps) -> Self {
+        let ledger = Arc::new(Ledger::new(deps.clock.clone()));
         Self {
             cases: Arc::new(UseCases::new(
                 deps.db.clone(),
                 deps.clock.clone(),
                 deps.jobs.clone(),
                 deps.events.clone(),
+                ledger.clone(),
+                deps.guards.clone(),
             )),
-            ledger: Arc::new(Ledger::new(deps.clock.clone())),
+            ledger,
         }
     }
 
@@ -58,6 +66,46 @@ impl Module for LedgerModule {
 
     fn router(&self) -> ModuleRouter {
         http::router(self.cases.clone())
+    }
+
+    fn jobs(&self, jobs: &mut JobRegistry, _outbox: &dyn EventRouter) -> Result<(), QueueError> {
+        {
+            let cases = self.cases.clone();
+            jobs.register_typed(
+                RECONCILE,
+                HandlerOptions::default(),
+                move |payload: ReconcilePayload, _job| {
+                    let cases = cases.clone();
+                    async move { cases.run_reconcile(payload).await }
+                },
+            )?;
+            // LED-50: hourly; a staff request queues the same job with its run id.
+            jobs.schedule(
+                RECONCILE_SCHEDULE,
+                RECONCILE_CRON,
+                RECONCILE,
+                &ReconcilePayload::default(),
+            )?;
+        }
+        {
+            let cases = self.cases.clone();
+            jobs.register_typed(
+                PARTITION_MAINTENANCE,
+                HandlerOptions::default(),
+                move |_payload: serde_json::Value, _job| {
+                    let cases = cases.clone();
+                    async move { cases.run_partition_maintenance().await }
+                },
+            )?;
+            jobs.schedule(
+                PARTITION_MAINTENANCE_SCHEDULE,
+                PARTITION_MAINTENANCE_CRON,
+                PARTITION_MAINTENANCE,
+                &serde_json::json!({}),
+            )?;
+        }
+        // gen:jobs
+        Ok(())
     }
 }
 

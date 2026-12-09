@@ -14,6 +14,7 @@
 //! - [`router`]: [`build`] (module routers under `/v1` plus the probes and the middleware stack).
 //! - [`server`]: [`serve`] with the HTTP steps of the ENG-575 shutdown, and [`shutdown_signal`].
 
+#![deny(missing_docs)]
 pub mod ack;
 pub mod context;
 pub mod error;
