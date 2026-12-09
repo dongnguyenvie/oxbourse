@@ -12,8 +12,8 @@ mod vars;
 
 pub use error::{ConfigError, ConfigErrors};
 pub use groups::{
-    App, Auth, Db, DeployMode, Driver, Drivers, Engine, EventLogDriver, Http, Limits, Mail, Market,
-    Observability, Push, Realtime, Redis, Storage,
+    App, Auth, Chain, Db, DeployMode, Driver, Drivers, Engine, EventLogDriver, Http, Limits, Mail,
+    Market, Observability, Push, Realtime, Redis, Signer, SignerDriver, Storage,
 };
 pub use secret::Secret;
 pub use vars::{Reader, Vars};
@@ -35,6 +35,10 @@ pub struct Config {
     pub auth: Auth,
     /// Mail.
     pub mail: Mail,
+    /// Signer.
+    pub signer: Signer,
+    /// Chain.
+    pub chain: Chain,
     /// Push.
     pub push: Push,
     /// Storage.
@@ -87,6 +91,8 @@ impl Config {
             drivers: Drivers::read(&mut r),
             auth: Auth::read(&mut r),
             mail: Mail::read(&mut r),
+            signer: Signer::read(&mut r),
+            chain: Chain::read(&mut r),
             push: Push::read(&mut r),
             storage: Storage::read(&mut r),
             engine: Engine::read(&mut r),
@@ -191,13 +197,27 @@ mod tests {
             ("JWT_PUBLIC_KEY", "pub"),
             ("BAN_LIST_SECRET", "s"),
             ("SMTP_HOST", "smtp.example.com"),
+            ("SIGNER", "remote"),
+            ("SIGNER_REMOTE_URL", "https://signer.example.com"),
+            ("SIGNER_REMOTE_SECRET", "s"),
         ]
     }
 
     #[test]
     fn defaults_match_env_example() {
-        let from_example = Config::from_vars(&example_vars()).expect("the example boots");
+        let mut from_example = Config::from_vars(&example_vars()).expect("the example boots");
         let from_empty = cfg(&[]).expect("an empty environment boots on defaults");
+        // The one value the example sets on purpose: the dev xpub of the mock signer's deposit
+        // keys (WAL-10); unset, deposit addresses are off.
+        assert!(
+            from_example
+                .signer
+                .deposit_xpub
+                .as_deref()
+                .is_some_and(|x| x.starts_with("xpub")),
+        );
+        assert_eq!(from_empty.signer.deposit_xpub, None);
+        from_example.signer.deposit_xpub = None;
         assert_eq!(format!("{from_example:?}"), format!("{from_empty:?}"));
         assert_eq!(from_empty.http.port, 7001);
         assert_eq!(from_empty.db.statement_timeout.as_millis(), 10_000);
@@ -283,10 +303,21 @@ mod tests {
             "JWT_PRIVATE_KEY",
             "JWT_PUBLIC_KEY",
             "BAN_LIST_SECRET",
+            "SIGNER",
         ] {
             assert!(v.contains(&var), "{var} in {v:?}");
         }
         // SMTP_HOST defaults to localhost when empty, so it is satisfied.
+        // WAL-31: production refuses the mock signer; remote needs its URL and secret.
+        let mut p = prod();
+        p.push(("SIGNER", "mock"));
+        assert_eq!(vars_of(&cfg(&p).unwrap_err()), ["SIGNER"]);
+        let mut p = prod();
+        p.retain(|(k, _)| !k.starts_with("SIGNER_REMOTE"));
+        assert_eq!(
+            vars_of(&cfg(&p).unwrap_err()),
+            ["SIGNER_REMOTE_URL", "SIGNER_REMOTE_SECRET"]
+        );
         // NODE_ENV alone selects production when APP_ENV is unset
         let mut p = prod();
         p.retain(|(k, _)| *k != "APP_ENV");
