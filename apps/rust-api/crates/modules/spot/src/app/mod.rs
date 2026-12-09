@@ -6,6 +6,7 @@
 mod cancel_all_spot_orders;
 mod cancel_spot_order;
 mod gateway;
+mod get_spot_depth;
 mod get_spot_order;
 mod list_spot_markets;
 mod list_spot_my_trades;
@@ -30,10 +31,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
+pub use get_spot_depth::GetSpotDepth;
 use oxb_infra_events::Publisher;
 use oxb_infra_queue::Queue;
 use oxb_kernel_core::{AppError, Clock};
 use oxb_kernel_db::{Db, Tx};
+use oxb_kernel_platform::BackgroundTask;
 pub use oxb_mod_ledger_port::NewHold;
 use uuid::Uuid;
 
@@ -94,6 +97,18 @@ pub trait Matching: Send + Sync {
     async fn answers(&self, shard: u32, from: u64) -> Result<Box<dyn Answers>, AppError>;
 }
 
+/// The public depth of the books (MKD-12, MKD-13): the feed that reads the event records and the
+/// snapshot it serves. `oxb_app` implements it over `oxb_app::marketdata` (ENG-581, ENG-583).
+#[async_trait]
+pub trait Depth: Send + Sync {
+    /// The top levels of `symbol`; `None` while the feed has not seen the symbol.
+    async fn snapshot(&self, symbol: &str) -> Result<Option<GetSpotDepth>, AppError>;
+
+    /// The feed of each shard in `shards`: it builds the books from the event records and
+    /// publishes `depth.<symbol>`, `trades.<symbol>` and `ticker.<symbol>` (MKD-20).
+    fn feeds(&self, shards: &[u32]) -> Vec<BackgroundTask>;
+}
+
 /// A reader of event records ([`Matching::answers`]).
 #[async_trait]
 pub trait Answers: Send {
@@ -105,6 +120,8 @@ pub trait Answers: Send {
 pub struct Engine {
     /// The matching shards.
     pub matching: Arc<dyn Matching>,
+    /// The public depth of the books (MKD-12, MKD-13).
+    pub depth: Arc<dyn Depth>,
     /// `ENGINE_SHARDS`: symbol → shard.
     pub shards: BTreeMap<String, u32>,
     /// `ENGINE_MAX_INFLIGHT`.
@@ -147,6 +164,14 @@ impl UseCases {
             guards,
             opened: Mutex::new(BTreeSet::new()),
         }
+    }
+
+    /// The public market-data feed of each shard of `ENGINE_SHARDS` (MKD-13).
+    pub fn feeds(&self) -> Vec<BackgroundTask> {
+        let shards: BTreeSet<u32> = self.engine.shards.values().copied().collect();
+        self.engine
+            .depth
+            .feeds(&shards.into_iter().collect::<Vec<_>>())
     }
 
     /// One projector per shard of `ENGINE_SHARDS` (SPT-13).

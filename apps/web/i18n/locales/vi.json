@@ -829,6 +829,13 @@
     },
     "wallet": {
       "title": "Ví"
+    },
+    "trade": {
+      "spot": {
+        "detail": {
+          "title": "Spot trading (cần dịch)"
+        }
+      }
     }
   },
   "wallet": {
@@ -891,6 +898,114 @@
       "1h": "1g",
       "4h": "4g",
       "1d": "1N"
+    }
+  },
+  "spotTrade": {
+    "title": "Giao dịch spot {symbol}",
+    "market": "Thị trường",
+    "lastPrice": "Giá gần nhất",
+    "halted": "Tạm dừng",
+    "unknown": "Thị trường này không tồn tại",
+    "unknownHint": "Không có thị trường spot nào tên {symbol}. Hãy chọn một thị trường trong danh sách ở trên.",
+    "form": {
+      "title": "Đặt lệnh",
+      "side": {
+        "BUY": "Mua",
+        "SELL": "Bán"
+      },
+      "type": "Loại lệnh",
+      "kind": {
+        "LIMIT": "Giới hạn",
+        "MARKET": "Thị trường"
+      },
+      "tif": "Hiệu lực lệnh",
+      "tifs": {
+        "GTC": "Đến khi hủy",
+        "IOC": "Khớp ngay hoặc hủy",
+        "FOK": "Khớp hết hoặc hủy",
+        "POST_ONLY": "Chỉ đặt chờ"
+      },
+      "stopSoon": "Lệnh dừng chưa được hỗ trợ.",
+      "available": "Khả dụng",
+      "price": "Giá ({asset})",
+      "spend": "Số tiền chi ({asset})",
+      "quantity": "Khối lượng ({asset})",
+      "percent": "Tỷ lệ số dư",
+      "total": "Tổng",
+      "minNotional": "Giá trị lệnh tối thiểu",
+      "fees": "Phí (maker / taker)",
+      "feesValue": "{maker}% / {taker}%",
+      "halted": "Thị trường đang tạm dừng: bạn chỉ có thể hủy lệnh, không đặt lệnh mới.",
+      "sending": "Đang gửi…",
+      "submit": {
+        "BUY": "Mua {asset}",
+        "SELL": "Bán {asset}"
+      },
+      "signIn": "Đăng nhập để giao dịch.",
+      "placed": "Đã gửi lệnh.",
+      "issues": {
+        "PRICE_REQUIRED": "Nhập giá.",
+        "QUANTITY_REQUIRED": "Nhập khối lượng.",
+        "QUOTE_REQUIRED": "Nhập số tiền chi.",
+        "TICK_OFF": "Giá phải là bội số của {tick}.",
+        "LOT_OFF": "Khối lượng phải là bội số của {step}.",
+        "INVALID_QUOTE": "Nhập số tiền lớn hơn 0, đúng số chữ số thập phân của tài sản.",
+        "BELOW_MINIMUM": "Giá trị lệnh thấp hơn mức tối thiểu {min}.",
+        "NOT_ENOUGH": "Số dư khả dụng không đủ cho lệnh này."
+      }
+    },
+    "orders": {
+      "title": "Lệnh",
+      "open": "Lệnh đang mở",
+      "history": "Lịch sử lệnh",
+      "trades": "Lịch sử giao dịch",
+      "balances": "Số dư",
+      "signIn": "Đăng nhập để xem lệnh của bạn.",
+      "emptyOpen": "Chưa có lệnh đang mở.",
+      "emptyHistory": "Chưa có lệnh nào.",
+      "emptyTrades": "Chưa có giao dịch.",
+      "time": "Thời gian",
+      "side": "Chiều",
+      "type": "Loại",
+      "price": "Giá",
+      "quantity": "Khối lượng",
+      "filled": "Đã khớp",
+      "status": "Trạng thái",
+      "total": "Tổng",
+      "fee": "Phí",
+      "role": "Vai trò",
+      "maker": "Maker",
+      "taker": "Taker",
+      "asset": "Tài sản",
+      "available": "Khả dụng",
+      "locked": "Đang trong lệnh",
+      "cancel": "Hủy",
+      "cancelAll": "Hủy tất cả",
+      "cancelled": "Đã hủy lệnh.",
+      "cancelledAll": "Đã hủy các lệnh.",
+      "more": "Tải thêm",
+      "statuses": {
+        "PENDING": "Đang chờ",
+        "NEW": "Đang mở",
+        "PARTIALLY_FILLED": "Khớp một phần",
+        "FILLED": "Đã khớp",
+        "CANCELED": "Đã hủy",
+        "EXPIRED": "Hết hạn",
+        "REJECTED": "Bị từ chối"
+      }
+    },
+    "errors": {
+      "INSUFFICIENT_FUNDS": "Số dư khả dụng không đủ cho lệnh này.",
+      "INVALID_TICK": "Giá không khớp với bước giá của thị trường.",
+      "INVALID_LOT": "Khối lượng không khớp với bước khối lượng của thị trường.",
+      "MIN_NOTIONAL": "Giá trị lệnh thấp hơn mức tối thiểu của thị trường.",
+      "PRICE_BAND": "Giá lệch quá xa giá gần nhất.",
+      "MARKET_HALTED": "Thị trường đang tạm dừng. Bạn chỉ có thể hủy lệnh, không đặt lệnh mới.",
+      "UNKNOWN_SYMBOL": "Thị trường này không tồn tại.",
+      "ORDER_NOT_OPEN": "Lệnh này không còn mở.",
+      "ENGINE_BUSY": "Thị trường đang bận. Hãy thử lại sau giây lát.",
+      "ENGINE_UNAVAILABLE": "Không kết nối được thị trường. Hãy thử lại sau giây lát.",
+      "IDEMPOTENCY_CONFLICT": "Khóa lệnh này đã dùng cho một lệnh khác. Hãy thử lại."
     }
   }
 }

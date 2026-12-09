@@ -829,6 +829,13 @@
     },
     "wallet": {
       "title": "Wallet"
+    },
+    "trade": {
+      "spot": {
+        "detail": {
+          "title": "Spot trading"
+        }
+      }
     }
   },
   "wallet": {
@@ -891,6 +898,114 @@
       "1h": "1h",
       "4h": "4h",
       "1d": "1D"
+    }
+  },
+  "spotTrade": {
+    "title": "{symbol} spot trading",
+    "market": "Market",
+    "lastPrice": "Last price",
+    "halted": "Halted",
+    "unknown": "This market doesn't exist",
+    "unknownHint": "There is no spot market called {symbol}. Pick one from the list above.",
+    "form": {
+      "title": "Order form",
+      "side": {
+        "BUY": "Buy",
+        "SELL": "Sell"
+      },
+      "type": "Type",
+      "kind": {
+        "LIMIT": "Limit",
+        "MARKET": "Market"
+      },
+      "tif": "Time in force",
+      "tifs": {
+        "GTC": "Good till cancelled",
+        "IOC": "Immediate or cancel",
+        "FOK": "Fill or kill",
+        "POST_ONLY": "Post only"
+      },
+      "stopSoon": "Stop orders are not available yet.",
+      "available": "Available",
+      "price": "Price ({asset})",
+      "spend": "Amount to spend ({asset})",
+      "quantity": "Quantity ({asset})",
+      "percent": "Share of balance",
+      "total": "Total",
+      "minNotional": "Minimum order value",
+      "fees": "Fees (maker / taker)",
+      "feesValue": "{maker}% / {taker}%",
+      "halted": "This market is halted: you can cancel orders but not place new ones.",
+      "sending": "Sending…",
+      "submit": {
+        "BUY": "Buy {asset}",
+        "SELL": "Sell {asset}"
+      },
+      "signIn": "Sign in to trade.",
+      "placed": "Order sent.",
+      "issues": {
+        "PRICE_REQUIRED": "Enter a price.",
+        "QUANTITY_REQUIRED": "Enter a quantity.",
+        "QUOTE_REQUIRED": "Enter the amount to spend.",
+        "TICK_OFF": "The price must be a multiple of {tick}.",
+        "LOT_OFF": "The quantity must be a multiple of {step}.",
+        "INVALID_QUOTE": "Enter an amount above zero, within the asset's decimals.",
+        "BELOW_MINIMUM": "The order value is below the minimum of {min}.",
+        "NOT_ENOUGH": "Your available balance is too low for this order."
+      }
+    },
+    "orders": {
+      "title": "Orders",
+      "open": "Open orders",
+      "history": "Order history",
+      "trades": "Trade history",
+      "balances": "Balances",
+      "signIn": "Sign in to see your orders.",
+      "emptyOpen": "No open orders.",
+      "emptyHistory": "No orders yet.",
+      "emptyTrades": "No trades yet.",
+      "time": "Time",
+      "side": "Side",
+      "type": "Type",
+      "price": "Price",
+      "quantity": "Quantity",
+      "filled": "Filled",
+      "status": "Status",
+      "total": "Total",
+      "fee": "Fee",
+      "role": "Role",
+      "maker": "Maker",
+      "taker": "Taker",
+      "asset": "Asset",
+      "available": "Available",
+      "locked": "In orders",
+      "cancel": "Cancel",
+      "cancelAll": "Cancel all",
+      "cancelled": "Order cancelled.",
+      "cancelledAll": "Orders cancelled.",
+      "more": "Load more",
+      "statuses": {
+        "PENDING": "Pending",
+        "NEW": "Open",
+        "PARTIALLY_FILLED": "Partly filled",
+        "FILLED": "Filled",
+        "CANCELED": "Cancelled",
+        "EXPIRED": "Expired",
+        "REJECTED": "Rejected"
+      }
+    },
+    "errors": {
+      "INSUFFICIENT_FUNDS": "Your available balance is too low for this order.",
+      "INVALID_TICK": "The price doesn't fit the market's price step.",
+      "INVALID_LOT": "The quantity doesn't fit the market's size step.",
+      "MIN_NOTIONAL": "The order value is below the market's minimum.",
+      "PRICE_BAND": "The price is too far from the last price.",
+      "MARKET_HALTED": "This market is halted. You can cancel orders but not place new ones.",
+      "UNKNOWN_SYMBOL": "This market doesn't exist.",
+      "ORDER_NOT_OPEN": "That order is no longer open.",
+      "ENGINE_BUSY": "The market is busy. Try again in a moment.",
+      "ENGINE_UNAVAILABLE": "The market is not reachable. Try again in a moment.",
+      "IDEMPOTENCY_CONFLICT": "This order key was already used for a different order. Try again."
     }
   }
 }
