@@ -4,11 +4,12 @@ use std::sync::Arc;
 
 use axum::extract::State;
 use axum::http::StatusCode;
-use oxb_kernel_http::{HttpResult, Json, MemberAuth};
+use oxb_kernel_http::{HttpResult, Json};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use super::schemas::{answered_status, member_id, symbol};
+use super::native::OrderJson;
+use super::schemas::{answered_status, symbol};
 use crate::app::{CancelAllSpotOrdersInput, UseCases};
 
 // The body of `cancelAllSpotOrders` (SPT-8).
@@ -44,12 +45,11 @@ pub struct CancelAllSpotOrdersOutputBody {
 )]
 pub(super) async fn cancel_all_spot_orders(
     State(cases): State<Arc<UseCases>>,
-    auth: MemberAuth,
-    Json(body): Json<CancelAllSpotOrdersInputBody>,
+    OrderJson(member, body): OrderJson<CancelAllSpotOrdersInputBody>,
 ) -> HttpResult<(StatusCode, Json<CancelAllSpotOrdersOutputBody>)> {
     let out = cases
         .cancel_all_spot_orders(CancelAllSpotOrdersInput {
-            member_id: member_id(&auth)?,
+            member_id: member,
             symbol: symbol("body.symbol", body.symbol)?,
         })
         .await?;

@@ -121,6 +121,31 @@ impl UseCases {
         Ok(row)
     }
 
+    /// Counts one request of `class` against the member's limit (every key of the member and the
+    /// member's bearer calls together) and the IP's (XAP-4).
+    ///
+    /// # Errors
+    /// 429 `RATE_LIMITED` with `Retry-After`, or a cache error.
+    pub async fn limit(
+        &self,
+        member_id: uuid::Uuid,
+        client_ip: &str,
+        class: RateClass,
+    ) -> Result<(), AppError> {
+        let rule = rule(class);
+        let class = class_name(class);
+        for key in [
+            format!("apikeys:{class}:member:{member_id}"),
+            format!("apikeys:{class}:ip:{client_ip}"),
+        ] {
+            let out = self.limiter.allow(&key, rule).await.map_err(cache)?;
+            if !out.allowed {
+                return Err(AppError::rate_limited_for(out.retry_after));
+            }
+        }
+        Ok(())
+    }
+
     /// The last checks of an authenticated key: the rate limits of `class` per member and per IP,
     /// then `scope`; marks the key used.
     async fn admit(
@@ -131,17 +156,7 @@ impl UseCases {
         scope: ApiKeyScope,
         now: chrono::DateTime<chrono::Utc>,
     ) -> Result<ApiPrincipal, AppError> {
-        let rule = rule(class);
-        let class = class_name(class);
-        for key in [
-            format!("apikeys:{class}:member:{}", row.member_id),
-            format!("apikeys:{class}:ip:{client_ip}"),
-        ] {
-            let out = self.limiter.allow(&key, rule).await.map_err(cache)?;
-            if !out.allowed {
-                return Err(AppError::rate_limited_for(out.retry_after));
-            }
-        }
+        self.limit(row.member_id, client_ip, class).await?;
 
         let scopes = scopes_of(&row.scopes);
         if !grants(&scopes, scope) {

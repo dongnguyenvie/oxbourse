@@ -120,6 +120,21 @@ impl SignedRequests {
     pub async fn verify_key(&self, req: &KeyRequest) -> Result<ApiPrincipal, AppError> {
         self.cases.verify_key(req).await
     }
+
+    /// Counts one request of `class` for a member authenticated some other way (a bearer session
+    /// on an order operation, XAP-4) against the member's and the IP's limits, the same counters
+    /// the signed requests use.
+    ///
+    /// # Errors
+    /// `RATE_LIMITED` with `Retry-After`, or a server error.
+    pub async fn limit(
+        &self,
+        member_id: uuid::Uuid,
+        client_ip: &str,
+        class: oxb_mod_apikeys_port::RateClass,
+    ) -> Result<(), AppError> {
+        self.cases.limit(member_id, client_ip, class).await
+    }
 }
 
 #[cfg(test)]

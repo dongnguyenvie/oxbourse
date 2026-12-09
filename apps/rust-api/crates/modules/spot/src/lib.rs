@@ -66,6 +66,7 @@ impl SpotModule {
     /// Wires the use cases on the shared components.
     pub fn new(deps: &Deps, providers: Providers) -> Self {
         let (signer, wallet, mm) = (providers.signer, providers.wallet, providers.mm);
+        let order_signer = signer.clone();
         let cases = Arc::new(
             UseCases::new(
                 deps.db.clone(),
@@ -84,7 +85,8 @@ impl SpotModule {
                 providers.assets,
                 providers.audit,
             )
-            .with_mm_control(mm),
+            .with_mm_control(mm)
+            .with_signer(order_signer),
         );
         Self {
             compat: Arc::new(Compat {

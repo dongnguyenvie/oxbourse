@@ -49,7 +49,7 @@ use oxb_kernel_core::{AppError, Clock};
 use oxb_kernel_db::{Db, Tx};
 use oxb_kernel_platform::BackgroundTask;
 pub use oxb_mod_admin_port::StaffAction;
-pub use oxb_mod_apikeys_port::{ApiPrincipal, KeyRequest, SignedRequest};
+pub use oxb_mod_apikeys_port::{ApiPrincipal, KeyRequest, RateClass, SignedRequest};
 pub use oxb_mod_ledger_port::NewHold;
 use uuid::Uuid;
 
@@ -106,6 +106,15 @@ pub trait Signer: Send + Sync {
     /// Authenticates `req` by its API key alone, with no signature (XAP-35: the listen key
     /// calls), and counts it against the rate limits; the principal it acts for.
     async fn verify_key(&self, req: &KeyRequest) -> Result<ApiPrincipal, AppError>;
+
+    /// Counts one request of `class` of a bearer-session member against the member's and the IP's
+    /// limits (XAP-4), the counters signed requests share.
+    async fn limit(
+        &self,
+        member_id: uuid::Uuid,
+        client_ip: &str,
+        class: RateClass,
+    ) -> Result<(), AppError>;
 }
 
 /// One asset balance of a member, in whole units as decimal text.
@@ -273,6 +282,8 @@ pub struct UseCases {
     assets: Arc<dyn Assets>,
     audit: Arc<dyn Audit>,
     mm: Arc<dyn MmControl>,
+    /// The check of native signed order requests and their rate limits (XAP-4, XAP-7).
+    signer: Option<Arc<dyn Signer>>,
     /// Symbols this process has sent `Open` for (SPT-14).
     opened: Mutex<BTreeSet<String>>,
 }
@@ -314,6 +325,7 @@ impl UseCases {
             assets,
             audit,
             mm: Arc::new(NoMm),
+            signer: None,
             opened: Mutex::new(BTreeSet::new()),
         }
     }
@@ -323,6 +335,19 @@ impl UseCases {
     pub fn with_mm_control(mut self, mm: Arc<dyn MmControl>) -> Self {
         self.mm = mm;
         self
+    }
+
+    /// Wires the check of native signed order requests (XAP-4, XAP-7); without it the order
+    /// operations accept only a bearer session and count no limit.
+    #[must_use]
+    pub fn with_signer(mut self, signer: Arc<dyn Signer>) -> Self {
+        self.signer = Some(signer);
+        self
+    }
+
+    /// The signer, when wired.
+    pub(crate) fn signer(&self) -> Option<&Arc<dyn Signer>> {
+        self.signer.as_ref()
     }
 
     /// The public market-data feed of each shard of `ENGINE_SHARDS` (MKD-13).
