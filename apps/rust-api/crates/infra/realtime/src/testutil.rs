@@ -33,6 +33,9 @@ pub(crate) fn hub(ps: &Arc<dyn PubSub>, max: usize) -> Arc<Hub> {
     hub_with(ps, max, Duration::ZERO)
 }
 
+/// Send-queue bound of the test hubs: small, so a slow reader fills it quickly.
+pub(crate) const TEST_CLIENT_QUEUE: usize = 64;
+
 /// A hub with its own ping period (zero = default).
 pub(crate) fn hub_with(ps: &Arc<dyn PubSub>, max: usize, ping_every: Duration) -> Arc<Hub> {
     Hub::new(
@@ -40,6 +43,7 @@ pub(crate) fn hub_with(ps: &Arc<dyn PubSub>, max: usize, ping_every: Duration) -
         HubConfig {
             max_sockets_per_member: max,
             ping_every,
+            client_queue: TEST_CLIENT_QUEUE,
             ..HubConfig::default()
         },
     )
