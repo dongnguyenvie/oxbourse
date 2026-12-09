@@ -21,7 +21,10 @@ use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, 
 
 pub use crate::app::Ledger;
 use crate::app::UseCases;
-use crate::domain::jobs::{RECONCILE, RECONCILE_CRON, RECONCILE_SCHEDULE, ReconcilePayload};
+use crate::domain::jobs::{
+    PARTITION_MAINTENANCE, PARTITION_MAINTENANCE_CRON, PARTITION_MAINTENANCE_SCHEDULE, RECONCILE,
+    RECONCILE_CRON, RECONCILE_SCHEDULE, ReconcilePayload,
+};
 use oxb_infra_queue::HandlerOptions;
 
 /// The module name: the tag of its operations and its job lane.
@@ -79,6 +82,23 @@ impl Module for LedgerModule {
                 RECONCILE_CRON,
                 RECONCILE,
                 &ReconcilePayload::default(),
+            )?;
+        }
+        {
+            let cases = self.cases.clone();
+            jobs.register_typed(
+                PARTITION_MAINTENANCE,
+                HandlerOptions::default(),
+                move |_payload: serde_json::Value, _job| {
+                    let cases = cases.clone();
+                    async move { cases.run_partition_maintenance().await }
+                },
+            )?;
+            jobs.schedule(
+                PARTITION_MAINTENANCE_SCHEDULE,
+                PARTITION_MAINTENANCE_CRON,
+                PARTITION_MAINTENANCE,
+                &serde_json::json!({}),
             )?;
         }
         // gen:jobs

@@ -2,7 +2,10 @@
 //! wire as text (`numeric(39,0)` ↔ `i128`), enums as their labels.
 
 pub mod metrics;
+mod partitions;
 pub mod reconcile;
+
+pub use partitions::{PartitionReport, ensure_partitions};
 
 use chrono::{DateTime, Utc};
 use oxb_kernel_db::{Conn, DbError, Tx};
