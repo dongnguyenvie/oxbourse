@@ -17,8 +17,8 @@ other modules move money only through `ledger_port`. Ideas from cala-ledger (Apa
 |---|---|
 | LED-1 | An **account** has id, owner (member id or `system:<name>`), asset, book (`real` or `paper`), wallet type (`spot`, `futures`, `binary`, `funding`), sub-balance (`available` or `locked`) and normal side (debit/credit); a member's balances are keyed by (member, asset, wallet type, sub-balance). Assets come from the registry (WAL-2); one asset on several chains is one ledger asset (WAL-3). System accounts: `fees`, `insurance:<asset>`, `binary_pool`, `hot_wallet:<asset>`, `cold_wallet:<asset>`, `deposits_pending`, `withdrawals_pending`, `mm`. |
 | LED-2 | A **journal entry** has id, idempotency key, kind (`deposit`, `withdrawal`, `transfer`, `trade`, `fee`, `binary_stake`, `binary_payout`, `funding`, `liquidation`, `insurance`, `adjustment`), reference (order/trade/round id), created_at, and ≥ 2 **postings** (account, amount in minor units, debit or credit). |
-| LED-3 | **Conservation**: in every entry, per asset, the sum of debits equals the sum of credits. An entry that does not balance is rejected before write (`LEDGER_UNBALANCED`) and never stored. Checked again by a Postgres constraint trigger at commit. |
-| LED-4 | Append-only: postings and entries are never updated or deleted (no `UPDATE`/`DELETE` grants on those tables for the app role). A mistake is fixed by a reversing entry of kind `adjustment` that cites the original. |
+| LED-3 | **Conservation**: in every entry, per asset, the sum of debits equals the sum of credits. An entry that does not balance is rejected before write (`LEDGER_UNBALANCED`) and never stored. Checked again by a deferred Postgres constraint trigger at commit, which also rejects an entry with fewer than 2 postings and a posting whose asset is not its account's asset. |
+| LED-4 | Append-only: postings and entries are never updated or deleted (no `UPDATE`/`DELETE` grants on those tables for the app role). A `BEFORE UPDATE OR DELETE` / `TRUNCATE` trigger refuses those statements for every role, the owner included (`LEDGER_APPEND_ONLY`). A mistake is fixed by a reversing entry of kind `adjustment` that cites the original (`reverses_entry_id`). |
 | LED-5 | An account's balance = Σ credits − Σ debits (credit-normal) of its postings; a cached `balances` row per account is updated in the same transaction with an optimistic version, so balance reads are O(1). |
 | LED-6 | Member accounts never go negative: an entry that would make available < 0 is rejected (`INSUFFICIENT_FUNDS`). System accounts may (e.g. `hot_wallet` mirrors chain). |
 
@@ -47,7 +47,7 @@ other modules move money only through `ledger_port`. Ideas from cala-ledger (Apa
 
 | ID | Rule |
 |---|---|
-| LED-40 | `ledger_postings` and `ledger_entries` are range-partitioned by month on `created_at`; partitions are created ahead by a scheduled job (3 months), and old partitions stay online (no deletion of ledger history). |
+| LED-40 | `ledger_postings` and `ledger_entries` are range-partitioned by month on `created_at`; a posting carries its entry's `created_at`, so both land in the same month; partitions (`<table>_YYYYMM`, UTC months) are created ahead by `ledger_ensure_partitions(months)`, which a scheduled job calls (3 months), and old partitions stay online (no deletion of ledger history). |
 | LED-41 | Amount columns are `numeric(39,0)` with `CHECK (amount > 0)`; the side is a separate enum column. |
 | LED-42 | `pnpm --filter rust-api check:user-data` lists ledger tables: a purged member's ledger rows are kept (legal record), owner id stays, PII lives elsewhere. |
 
