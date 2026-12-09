@@ -3,6 +3,7 @@
 //! Values are copied in and out, a zero ttl means no expiry. Drivers sit behind cargo features:
 //! `memory` (moka, default) and `redis` (deadpool-redis, one Lua script for `incr`).
 
+#![deny(missing_docs)]
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -28,6 +29,7 @@ pub enum CacheError {
     Backend(String),
 }
 
+/// Result of this crate's fallible operations.
 pub type Result<T> = std::result::Result<T, CacheError>;
 
 /// Stores bytes by key.

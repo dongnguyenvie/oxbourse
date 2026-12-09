@@ -52,6 +52,7 @@ impl std::fmt::Debug for JobRegistry {
 }
 
 impl JobRegistry {
+    /// Creates a new instance.
     pub fn new() -> Self {
         Self::default()
     }

@@ -34,7 +34,9 @@ pub enum CryptoError {
 
 /// Encrypts short strings (TOTP secrets, tokens) for storage.
 pub trait Cipher: Send + Sync {
+    /// Encrypts a plaintext into a portable string.
     fn encrypt(&self, plaintext: &str) -> Result<String, CryptoError>;
+    /// Decrypts a string made by `encrypt`.
     fn decrypt(&self, ciphertext: &str) -> Result<String, CryptoError>;
 }
 

@@ -30,13 +30,16 @@ const CANCEL_TTL_SECS: u64 = 7 * DAY_SECS;
 /// Redis driver settings (`REDIS_URL`, `REDIS_KEY_PREFIX`).
 #[derive(Debug, Clone)]
 pub struct RedisOptions {
+    /// Url.
     pub url: String,
+    /// Key prefix.
     pub key_prefix: String,
     /// How often an idle worker polls for due jobs.
     pub poll_interval: Duration,
 }
 
 impl RedisOptions {
+    /// Creates a new instance.
     pub fn new(url: impl Into<String>, key_prefix: impl Into<String>) -> Self {
         Self {
             url: url.into(),

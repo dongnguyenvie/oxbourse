@@ -53,7 +53,7 @@ Security reports: [SECURITY.md](SECURITY.md).
 
 - Node.js >= 24 (see `.nvmrc`: v24.22.1)
 - pnpm 10 (`packageManager` in `package.json`, 10.34.8); run `corepack enable` once so `pnpm` is that version
-- Rust stable via rustup (`apps/rust-api/rust-toolchain.toml`)
+- Rust 1.99.1 via rustup (`apps/rust-api/rust-toolchain.toml`); it is the MSRV, the same value as `rust-version` in `apps/rust-api/Cargo.toml` (OSS-8). `cargo install cargo-deny --locked` for the dependency gate (SEC-10)
 - Docker (for Postgres, Redis and Mailpit in dev; MinIO only for the offline fallback)
 
 ## Setup
