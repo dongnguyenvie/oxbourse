@@ -26,7 +26,7 @@ use axum::extract::Request;
 use axum::routing::{any, get, post};
 use oxb_kernel_http::RequestContext;
 use oxb_mod_apikeys_port::{
-    ApiKeyScope, ApiPrincipal, HEADER_API_KEY, RateClass, SignedRequest, compat_payload,
+    ApiKeyScope, ApiPrincipal, HEADER_API_KEY, KeyRequest, RateClass, SignedRequest, compat_payload,
 };
 use serde_json::Value;
 
@@ -93,14 +93,7 @@ impl Compat {
             .map_err(|_| Fail::new(400, -1100, "The request body is too large."))?;
         let body = String::from_utf8_lossy(&body).into_owned();
         let query = parts.uri.query().unwrap_or("").to_owned();
-        let api_key = parts
-            .headers
-            .get(HEADER_API_KEY)
-            .and_then(|v| v.to_str().ok())
-            .map(str::trim)
-            .filter(|v| !v.is_empty())
-            .ok_or_else(|| Fail::new(401, -2014, "API-key format invalid."))?
-            .to_owned();
+        let api_key = api_key(&parts.headers)?;
         // parameters in the query, or all of them in a form body (XAP-7: the signed payload is
         // the query without `signature` followed by the body)
         let (payload, signature) = if query.is_empty() {
@@ -134,6 +127,42 @@ impl Compat {
             principal: Some(principal),
         })
     }
+
+    /// Reads a request authenticated by the API key header alone (XAP-35: the listen key calls,
+    /// which the layout's clients send unsigned): the key must be live, allow the IP and hold
+    /// `scope`; the rate limits of `class` apply. Any `timestamp` or `signature` sent is ignored.
+    pub(crate) async fn keyed(
+        &self,
+        ctx: &RequestContext,
+        req: Request,
+        class: RateClass,
+        scope: ApiKeyScope,
+    ) -> Result<Call, Fail> {
+        let api_key = api_key(req.headers())?;
+        let mut call = Self::open(req).await?;
+        let principal = self
+            .signer
+            .verify_key(&KeyRequest {
+                api_key,
+                client_ip: ctx.client.ip.clone(),
+                class,
+                scope,
+            })
+            .await?;
+        call.principal = Some(principal);
+        Ok(call)
+    }
+}
+
+/// The API key header, trimmed; 401 `-2014` when absent or empty.
+fn api_key(headers: &axum::http::HeaderMap) -> Result<String, Fail> {
+    headers
+        .get(HEADER_API_KEY)
+        .and_then(|v| v.to_str().ok())
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+        .map(str::to_owned)
+        .ok_or_else(|| Fail::new(401, -2014, "API-key format invalid."))
 }
 
 /// The compat routes, the state applied.
