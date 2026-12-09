@@ -30,6 +30,10 @@ secrets/
 *.pfx
 *.jks
 *.keystore
+keystore/
+*.jwk
+*.mnemonic
+mnemonic*.txt
 *.mobileprovision
 google-services.json
 GoogleService-Info.plist
