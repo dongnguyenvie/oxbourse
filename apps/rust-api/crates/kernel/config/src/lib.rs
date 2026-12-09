@@ -212,6 +212,109 @@ mod tests {
         ]
     }
 
+    /// The variable names `groups.rs` reads: its upper-case literals with an underscore inside
+    /// (`"MM_"` is a prefix, `"UTC"` a default).
+    fn config_var_names() -> Vec<String> {
+        include_str!("groups.rs")
+            .split('"')
+            .skip(1)
+            .step_by(2)
+            .filter(|t| {
+                t.len() > 2
+                    && t.contains('_')
+                    && !t.ends_with('_')
+                    && t.chars()
+                        .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+            })
+            .map(str::to_owned)
+            .collect()
+    }
+
+    #[test]
+    fn env_example_lists_every_config_var() {
+        // ENG-73 (OXB-14.9): `LOG_FORMAT` was read but missing from the example.
+        let listed: std::collections::BTreeSet<&str> = EXAMPLE
+            .lines()
+            .map(|l| l.trim().trim_start_matches('#').trim())
+            .filter_map(|l| l.split_once('=').map(|(k, _)| k))
+            .collect();
+        let names = config_var_names();
+        assert!(names.len() > 50, "{names:?}");
+        let missing: Vec<&String> = names
+            .iter()
+            .filter(|n| !listed.contains(n.as_str()))
+            .collect();
+        assert!(missing.is_empty(), "not in .env.example: {missing:?}");
+        for n in [
+            "LOG_FORMAT",
+            "OTEL_EXPORTER_OTLP_ENDPOINT",
+            "MM_ENABLED",
+            "MARKET_FEED",
+        ] {
+            assert!(listed.contains(n), "{n}");
+        }
+    }
+
+    /// `(file, variable)` for each `env::var("X")` outside this crate, outside tests, where `X`
+    /// is a variable the typed Config reads (or an `MM_*` one).
+    fn direct_reads() -> Vec<(String, String)> {
+        fn walk(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+            for e in std::fs::read_dir(dir).unwrap().flatten() {
+                let p = e.path();
+                let name = e.file_name().to_string_lossy().into_owned();
+                if p.is_dir() {
+                    if !["tests", "examples", "benches", "target"].contains(&name.as_str()) {
+                        walk(&p, out);
+                    }
+                } else if name.ends_with(".rs") && name != "build.rs" {
+                    out.push(p);
+                }
+            }
+        }
+        let names = config_var_names();
+        let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut files = Vec::new();
+        walk(&crates, &mut files);
+        let mut found = Vec::new();
+        for f in files {
+            let shown = f
+                .strip_prefix(&crates)
+                .unwrap()
+                .to_string_lossy()
+                .replace('\\', "/");
+            if shown.starts_with("kernel/config/") {
+                continue;
+            }
+            let text = std::fs::read_to_string(&f).unwrap();
+            let live = text.split("#[cfg(test)]").next().unwrap_or_default();
+            for part in live.split("env::var(\"").skip(1) {
+                let var = part.split('"').next().unwrap_or_default();
+                if var.starts_with("MM_") || names.iter().any(|n| n == var) {
+                    found.push((shown.clone(), var.to_owned()));
+                }
+            }
+        }
+        found
+    }
+
+    #[test]
+    fn config_vars_are_read_through_the_typed_config() {
+        // OXB-14.9: `Vars::from_process` never writes the environment, so a direct
+        // `std::env::var` misses a value set only in `.env` (MM_ENABLED, LOG_FORMAT, OTLP).
+        let found: Vec<_> = direct_reads()
+            .into_iter()
+            // OXB-14.35 fixes this one; `seed_reads_mm_member_id_through_config` waits for it.
+            .filter(|(f, v)| !(f.ends_with("bins/cli/src/seed.rs") && v == "MM_MEMBER_ID"))
+            .collect();
+        assert!(found.is_empty(), "read past the typed Config: {found:?}");
+    }
+
+    #[test]
+    #[ignore = "OXB-14.35: the seed CLI reads MM_MEMBER_ID with std::env::var, so a value only in .env is skipped"]
+    fn seed_reads_mm_member_id_through_config() {
+        assert!(direct_reads().is_empty(), "{:?}", direct_reads());
+    }
+
     #[test]
     fn dotenv_only_values_reach_log_otel_and_mm_bot() {
         let c = cfg(&[
