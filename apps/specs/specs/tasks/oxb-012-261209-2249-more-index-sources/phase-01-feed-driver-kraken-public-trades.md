@@ -33,9 +33,6 @@ of the feed-adapter table in `market-data.md`.
 
 ## Files owned
 
-Base: `origin/master` (plan 5 brought the feeds registry; the plan branch carries it). Merge
-`plan/oxb-12` into the phase branch before starting.
-
 - Create: `apps/rust-api/crates/infra/feeds/src/kraken.rs`,
   `apps/rust-api/crates/infra/feeds/fixtures/kraken_trades.jsonl` (recorded messages for the contract
   tests of OXB-12.7).
@@ -47,11 +44,11 @@ Base: `origin/master` (plan 5 brought the feeds registry; the plan branch carrie
     `#[cfg(feature = "kraken")]`
   - `apps/rust-api/crates/infra/feeds/Cargo.toml`: one feature `kraken = [...]` and `"kraken"` added to
     `all`
-  - the `INDEX_FEEDS` comment in `apps/rust-api/.env.example` only if it lists names (it does not
-    today: leave it).
 
 ## Steps
 
+0. The plan branch is based on master after plan 5 (feeds registry `oxb_infra_feeds::registry`,
+   feature `all`, `INDEX_FEEDS`); merge the plan branch into the phase branch first.
 1. Read `okx.rs` (closest shape: text ping, JSON trades) and `contract.rs`; copy the layout: `pub const URL`,
    `pub const SOURCE: &str = "kraken"`, a `KrakenFeed` with `new(symbols)` and `with_url(url, symbols)`,
    `PriceFeed` (`connect` subscribes, `next_tick` drains a `VecDeque<Tick>`), a pure
