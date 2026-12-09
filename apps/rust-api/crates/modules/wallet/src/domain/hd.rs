@@ -132,9 +132,23 @@ fn base58_decode(s: &str) -> Option<Vec<u8>> {
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    #[ignore = "test ticket OXB-6.11: the dev xpub of .env.example derives the mock signer's deposit addresses (KeyRef::Deposit(i))"]
-    fn xpub_matches_mock_signer() {}
+    /// The dev xpub of `.env.example`.
+    const DEV_XPUB: &str = "xpub6EFHUEbYV13535ChA9yg5xZTWowwFCmFoWnhLbwkd91xHoirGu89GTZwBSUBnBpFeY5EV2cgof8yuyDnkeGALcD8DgGYJSiQfkxKpunWTX1";
+
+    #[tokio::test]
+    #[allow(clippy::unwrap_used)]
+    async fn xpub_matches_mock_signer() {
+        use oxb_infra_signer::{KeyRef, Signer, mock::MockSigner};
+        let keys = super::DepositKeys::parse(DEV_XPUB).unwrap();
+        let signer = MockSigner::new().unwrap();
+        for i in [0u32, 1, 2, 19, 1000, 0x7fff_ffff] {
+            assert_eq!(
+                keys.address(i).unwrap().to_lowercase(),
+                signer.address(KeyRef::Deposit(i)).await.unwrap().to_hex(),
+                "index {i}"
+            );
+        }
+    }
 
     #[test]
     #[ignore = "test ticket: unit: xprv, bad checksum, another depth and a hardened index are refused"]

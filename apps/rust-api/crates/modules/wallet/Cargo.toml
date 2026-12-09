@@ -38,3 +38,7 @@ uuid.workspace = true
 aws-lc-rs.workspace = true
 k256.workspace = true
 tracing.workspace = true
+
+[dev-dependencies]
+# The mock signer's deposit keys against the dev xpub (OXB-6.11).
+oxb_infra_signer = { path = "../../infra/signer", default-features = false, features = ["mock"] }

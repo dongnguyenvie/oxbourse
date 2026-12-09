@@ -5,7 +5,7 @@ use chrono::{DateTime, Utc};
 use oxb_kernel_money::Amount;
 use uuid::Uuid;
 
-use super::{NATIVE_TRANSFER_GAS, NetworkKind};
+use super::NetworkKind;
 
 /// Deposit addresses one pass of `wallet.sweep` considers, oldest unswept deposit first.
 pub const SWEEP_BATCH: i64 = 20;
@@ -149,9 +149,9 @@ pub fn gas_budget(gas: u64, max_fee: u128) -> u128 {
 
 /// The value a native sweep sends: the address's balance less the most its gas can cost, so the
 /// transaction always pays for itself; `None` when nothing would be left.
-pub fn native_sweep_value(balance: u128, max_fee: u128) -> Option<u128> {
+pub fn native_sweep_value(balance: u128, gas: u64, max_fee: u128) -> Option<u128> {
     balance
-        .checked_sub(gas_budget(NATIVE_TRANSFER_GAS, max_fee))
+        .checked_sub(gas_budget(gas, max_fee))
         .filter(|v| *v > 0)
 }
 

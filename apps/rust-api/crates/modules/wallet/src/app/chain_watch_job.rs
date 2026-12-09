@@ -512,9 +512,5 @@ fn new_deposit(
     })
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: integration (Anvil): a deposit is seen, credited once after its confirmations, dropped on a reorg before crediting, flagged and alerted after"]
-    fn chain_watch_deposits() {}
-}
+// Integration on Anvil: `crates/app/tests/wallet_anvil.rs` (a deposit is seen, credited once after
+// its confirmations, dropped on a reorg before crediting, flagged and alerted after).
