@@ -9,6 +9,11 @@ import SharedLanguageSwitcher from '~/shared/components/language-switcher.vue';
 
 const route = useRoute();
 
+/** The path a nav item is active under: `match` when the item links to one page of a section. */
+function navPath(item: { to: string; match?: string }) {
+  return item.match ?? item.to;
+}
+
 function isActive(path: string) {
   return route.path === path || route.path.startsWith(`${path}/`);
 }
@@ -27,11 +32,11 @@ function isActive(path: string) {
             :to="item.to"
             class="flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-bold transition-colors"
             :class="
-              isActive(item.to)
+              isActive(navPath(item))
                 ? 'bg-accent text-accent-foreground'
                 : 'text-soft-foreground hover:bg-muted hover:text-foreground'
             "
-            :aria-current="isActive(item.to) ? 'page' : undefined"
+            :aria-current="isActive(navPath(item)) ? 'page' : undefined"
           >
             <component :is="APP_NAV_ICONS[item.icon]" class="size-5" />
             {{ $t(item.labelKey) }}
