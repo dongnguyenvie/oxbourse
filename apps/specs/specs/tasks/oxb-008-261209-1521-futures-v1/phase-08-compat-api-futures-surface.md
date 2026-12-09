@@ -3,7 +3,7 @@ title: OXB-8.8 Compat API futures surface
 id: OXB-8.8
 kind: phase
 plan: OXB-8
-status: in-progress
+status: done
 area: rust
 model: sonnet
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 8
 started: "2026-12-09"
-started_at: "2026-12-09T12:36:07.779Z"
+finished: "2026-12-09"
+minutes: 7
 ---
 
 # OXB-8.8 Compat API futures surface
@@ -66,3 +67,4 @@ XAP-30, XAP-31; rules not yet specified are written into the spec in the same co
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 7m: Compat futures API: /fapi/v1 public and signed endpoints, listenKey and /fapi/ws socket (ORDER_TRADE_UPDATE, ACCOUNT_UPDATE, MARGIN_CALL), XAP-36..38, futures_listen_keys migration
