@@ -1,6 +1,6 @@
 ---
-title: "OXB-8.14 Trigger orders (stop, stop-limit, TP/SL) and futures depth"
-id: OXB-8.14
+title: "OXB-8.17 Trigger orders (stop, stop-limit, TP/SL) and futures depth"
+id: OXB-8.17
 kind: phase
 plan: OXB-8
 status: in-progress
@@ -14,12 +14,12 @@ blocked_by: [OXB-8.9]
 specs: [FUT-3, FUT-7, FUT-8, FUT-9, FUT-12, FUT-17, RSK-24, RSK-28]
 created: 2026-12-09
 updated: "2026-12-09"
-order: 14
+order: 17
 started: "2026-12-09"
 started_at: "2026-12-09T13:22:45.178Z"
 ---
 
-# OXB-8.14 Trigger orders (stop, stop-limit, TP/SL) and futures depth
+# OXB-8.17 Trigger orders (stop, stop-limit, TP/SL) and futures depth
 
 Plan: [OXB-8](./plan)
 
@@ -36,7 +36,7 @@ MKD ids on the branch (ENG-531).
 
 ## Files owned
 
-- Create: `apps/rust-api/migrations/<ts>_futures_trigger_orders.sql`,
+- Create: `apps/rust-api/migrations/20261209181701_futures_trigger_orders.sql`,
   `apps/rust-api/crates/modules/futures/src/app/triggers.rs`,
   `apps/rust-api/crates/modules/futures/src/{app,http}/get_futures_depth.rs`,
   `apps/rust-api/crates/app/src/adapters/futures_depth.rs`, web order book panel under
@@ -70,7 +70,7 @@ MKD ids on the branch (ENG-531).
    shards.
 8. Web: stop / stop-limit types and TP/SL fields in `features/futures-trade`, order book panel on
    the futures page (EN, VI).
-9. Spec, then `pnpm task done OXB-8.13 --note "triggers moved to OXB-8.14"`.
+9. Spec, then `pnpm task done OXB-8.13 --note "triggers moved to OXB-8.17"`.
 
 ## Acceptance
 
