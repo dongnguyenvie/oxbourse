@@ -9,6 +9,7 @@ const MEMBER_TAGS = ['auth', 'users', 'realtime', 'notifications', 'support', 'a
 const ADMIN_TAGS = [
   'admin-accounts',
   'admin-appconfig',
+  'admin-assets',
   'admin-audit',
   'admin-auth',
   'admin-metrics',
