@@ -19,9 +19,9 @@ pub mod infra;
 
 use std::sync::Arc;
 
-use oxb_kernel_platform::{Deps, Module, ModuleRouter};
+use oxb_kernel_platform::{BackgroundTask, Deps, Module, ModuleRouter};
 
-use crate::app::{CopyAccounts, LeadEligibility, UseCases};
+use crate::app::{CopyAccounts, LeadEligibility, MirrorEngine, MirrorVenue, UseCases};
 
 /// The module name: the tag of its operations and its job lane.
 pub const NAME: &str = "copytrading";
@@ -29,6 +29,8 @@ pub const NAME: &str = "copytrading";
 /// The copytrading module, built once at boot by `oxb_app::modules::copytrading`.
 pub struct CopytradingModule {
     cases: Arc<UseCases>,
+    /// The mirroring engine (CPY-20..CPY-28), run as background tasks.
+    mirror: Arc<MirrorEngine>,
 }
 
 impl CopytradingModule {
@@ -37,16 +39,22 @@ impl CopytradingModule {
         deps: &Deps,
         eligibility: Arc<dyn LeadEligibility>,
         accounts: Arc<dyn CopyAccounts>,
+        venue: Arc<dyn MirrorVenue>,
     ) -> Self {
-        Self {
-            cases: Arc::new(UseCases::new(
-                deps.db.clone(),
-                deps.clock.clone(),
-                eligibility,
-                accounts,
-                deps.guards.clone(),
-            )),
-        }
+        let cases = Arc::new(UseCases::new(
+            deps.db.clone(),
+            deps.clock.clone(),
+            eligibility,
+            accounts,
+            deps.guards.clone(),
+        ));
+        let mirror = Arc::new(MirrorEngine::new(
+            deps.db.clone(),
+            deps.clock.clone(),
+            cases.clone(),
+            venue,
+        ));
+        Self { cases, mirror }
     }
 }
 
@@ -57,6 +65,12 @@ impl Module for CopytradingModule {
 
     fn router(&self) -> ModuleRouter {
         http::router(self.cases.clone())
+    }
+
+    /// The mirroring engine: the fan-out of lead fills and the housekeeping loop; the copier
+    /// tasks start from them (CPY-20, CPY-23).
+    fn background(&self) -> Vec<BackgroundTask> {
+        self.mirror.tasks()
     }
 }
 
