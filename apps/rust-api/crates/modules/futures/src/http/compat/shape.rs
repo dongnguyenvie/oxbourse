@@ -108,7 +108,7 @@ pub fn order(o: &FuturesOrder) -> Value {
         "type": order_type(o),
         "origType": order_type(o),
         "side": o.side.to_uppercase(),
-        "positionSide": "BOTH",
+        "positionSide": o.position_side.as_compat(),
         "reduceOnly": o.reduce_only,
         "closePosition": o.close_position,
         "stopPrice": stop_price(o),

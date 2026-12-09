@@ -46,12 +46,12 @@ impl PositionState {
     }
 }
 
-/// What the risk math needs of a market (FUT-1, RSK-6, v1 single bracket).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// What the risk math needs of a market (FUT-1, RSK-6, RSK-50): its units, its tier table
+/// (never empty) and its taker fee.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RiskSpec {
     pub quote_per_tick_lot: u128,
-    pub max_leverage: u32,
-    pub mmr_bps: u32,
+    pub brackets: Vec<super::market::MarketBracket>,
     pub taker_fee_bps: u32,
 }
 
