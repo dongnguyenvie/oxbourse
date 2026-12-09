@@ -97,7 +97,7 @@ impl UseCases {
         &self,
         symbol: &str,
     ) -> Result<Vec<(Uuid, PositionState)>, AppError> {
-        infra::open_positions(self.db.conn(), symbol)
+        infra::open_positions_of_symbol(self.db.conn(), symbol)
             .await?
             .iter()
             .map(|r| Ok((r.member_id, position_of(r)?)))
