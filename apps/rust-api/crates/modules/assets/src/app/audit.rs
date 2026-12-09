@@ -55,10 +55,7 @@ impl UseCases {
                 .await;
             match r {
                 Ok(()) => tx.commit().await.map_err(AppError::from),
-                Err(e) => {
-                    let _ = tx.rollback().await;
-                    Err(e)
-                }
+                Err(e) => Err(e),
             }
         };
         if let Err(e) = write.await {

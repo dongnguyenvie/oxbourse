@@ -1,7 +1,8 @@
 //! A member order: the checks before the engine and the worst-case hold (SPT-3, SPT-11), and its
 //! state from the engine events (SPT-7, SPT-12).
 
-use oxb_kernel_core::{AppError, FieldError};
+use super::errors::{field, filter};
+use oxb_kernel_core::AppError;
 use rust_decimal::Decimal;
 
 use super::engine::{EngineEvent, MarketSpec, OrderKind};
@@ -136,14 +137,6 @@ pub struct Checked {
     pub hold_asset: HoldAsset,
     /// Minor units of the hold asset, > 0.
     pub hold_amount: u128,
-}
-
-fn filter(code: &'static str, message: &str) -> AppError {
-    AppError::bad_request(code, message.to_owned())
-}
-
-fn field(location: &str, message: &str) -> AppError {
-    AppError::validation([FieldError::new(location, message)])
 }
 
 impl OrderRequest {

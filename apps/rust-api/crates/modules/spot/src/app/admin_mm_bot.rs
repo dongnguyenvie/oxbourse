@@ -108,7 +108,6 @@ impl UseCases {
             match r {
                 Ok(()) => tx.commit().await.map_err(AppError::internal)?,
                 Err(e) => {
-                    let _ = tx.rollback().await;
                     return Err(e);
                 }
             }

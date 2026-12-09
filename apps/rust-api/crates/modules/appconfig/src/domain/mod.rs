@@ -2,6 +2,7 @@
 
 mod changes;
 mod constants;
+pub mod errors;
 mod legal;
 mod maintenance;
 mod settings;
