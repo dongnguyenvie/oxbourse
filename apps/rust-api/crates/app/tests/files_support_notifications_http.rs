@@ -189,8 +189,7 @@ macro_rules! app {
     };
 }
 
-const MEMBER_OPS: [(&str, &str); 12] = [
-    ("POST", "/v1/files/uploads"),
+const MEMBER_OPS: [(&str, &str); 10] = [
     (
         "POST",
         "/v1/files/00000000-0000-7000-8000-000000000001/confirm",
@@ -206,11 +205,11 @@ const MEMBER_OPS: [(&str, &str); 12] = [
     ("DELETE", "/v1/push-tokens?token=x"),
     ("GET", "/v1/marketing-email-consent"),
     ("PUT", "/v1/marketing-email-consent"),
-    ("POST", "/v1/files/uploads"),
     ("GET", "/v1/notification-preferences"),
 ];
 
-const ADMIN_OPS: [(&str, &str); 11] = [
+const ADMIN_OPS: [(&str, &str); 12] = [
+    ("POST", "/v1/files/uploads"),
     ("GET", "/v1/admin/support-requests"),
     (
         "GET",
@@ -278,12 +277,19 @@ async fn admin_operations_refuse_a_missing_bad_or_member_token() {
 
 #[tokio::test]
 async fn presigned_upload_and_confirm_refusals() {
+    // ENG-70: the generic upload is staff-only; a member token is refused and members upload
+    // through their feature's own operation
     let app = app!();
     let (_, tok) = app.member().await;
+    let admin = app.staff("admin").await;
     let body = json!({"filename": "a.jpg", "contentType": "image/jpeg", "fileSize": 1000,
         "featureType": "PROFILE_PHOTO", "isPublic": true});
+    unauthenticated(
+        &app.call("POST", "/v1/files/uploads", Some(&tok), Some(body.clone()))
+            .await,
+    );
     let r = app
-        .call("POST", "/v1/files/uploads", Some(&tok), Some(body))
+        .call("POST", "/v1/files/uploads", Some(&admin), Some(body))
         .await;
     assert_eq!(r.status, 201, "{:?}", r.body);
     let up = &r.body["upload"];
@@ -325,7 +331,7 @@ async fn presigned_upload_and_confirm_refusals() {
             .call(
                 "POST",
                 "/v1/files/uploads",
-                Some(&tok),
+                Some(&admin),
                 Some(json!({"filename": "a", "contentType": ct, "fileSize": size,
                     "featureType": "PROFILE_PHOTO"})),
             )
@@ -340,7 +346,7 @@ async fn presign_rate_limit_sends_retry_after() {
     // ENG-54, ENG-603: the 31st presign in the hour is 429 RATE_LIMITED with retryAfterSeconds in
     // the body and the same seconds in the Retry-After header
     let app = app!();
-    let (_, tok) = app.member().await;
+    let tok = app.staff("admin").await;
     let body = json!({"filename": "a.jpg", "contentType": "image/jpeg", "fileSize": 1000,
         "featureType": "PROFILE_PHOTO"});
     let hour = || Utc::now().timestamp() / 3600;

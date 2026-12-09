@@ -48,6 +48,8 @@ pub struct App {
 pub struct Http {
     /// Port.
     pub port: u16,
+    /// Port of the internal listener that serves `GET /metrics` (ENG-40); None = not served.
+    pub metrics_port: Option<u16>,
     /// Cors allowed origins.
     pub cors_allowed_origins: Vec<String>,
     /// Public web url.
@@ -370,6 +372,7 @@ impl Http {
     pub(crate) fn read(r: &mut Reader) -> Self {
         Self {
             port: r.parse("PORT", "7001"),
+            metrics_port: r.parse_opt("METRICS_PORT"),
             cors_allowed_origins: r.list(
                 "CORS_ALLOWED_ORIGINS",
                 "http://localhost:3000,http://localhost:3001",
