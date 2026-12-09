@@ -3270,6 +3270,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "oxb_infra_chain"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "tracing",
+]
+
+[[package]]
 name = "oxb_infra_eventlog"
 version = "0.0.0"
 dependencies = [
