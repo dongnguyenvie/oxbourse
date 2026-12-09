@@ -2,8 +2,8 @@ import { defineConfig } from 'orval';
 
 /**
  * Service layer for the Rust API, generated from `apps/rust-api/openapi.yaml`
- * (`pnpm --filter rust-api openapi`). Two outputs: the member app (member tags) and
- * the admin console (`admin-*` tags). Features call only the generated tag modules.
+ * (`pnpm --filter rust-api openapi`). Three outputs: the member app (member tags), the admin
+ * console (`admin-*` tags) and the Nuxt session server routes (`server`, ENG-431). Features call only the generated tag modules.
  */
 const MEMBER_TAGS = [
   'auth',
@@ -49,7 +49,16 @@ function fixSpec(spec: any) {
   return spec;
 }
 
-function output(target: string, tags: string[], mutator: string) {
+/** Tags the Nuxt session server routes call (ENG-431): sign-in, refresh, restore and the admin session steps. */
+const SERVER_TAGS = ['auth', 'users', 'admin-auth'];
+
+const MUTATORS = {
+  client: { path: './app/core/api/client.ts', name: 'apiFetch' },
+  'admin-fetch': { path: './app/features/admin/admin-fetch.ts', name: 'adminFetch' },
+  'server-fetch': { path: './app/core/api/server-fetch.ts', name: 'serverFetch' },
+};
+
+function output(target: string, tags: string[], mutator: keyof typeof MUTATORS) {
   return {
     input: { target: INPUT, filters: { tags }, override: { transformer: fixSpec } },
     output: {
@@ -60,10 +69,7 @@ function output(target: string, tags: string[], mutator: string) {
       httpClient: 'fetch' as const,
       clean: true,
       override: {
-        mutator: {
-          path: mutator === 'client' ? './app/core/api/client.ts' : './app/features/admin/admin-fetch.ts',
-          name: mutator === 'client' ? 'apiFetch' : 'adminFetch',
-        },
+        mutator: MUTATORS[mutator],
         fetch: { includeHttpResponseReturnType: false },
       },
     },
@@ -73,4 +79,5 @@ function output(target: string, tags: string[], mutator: string) {
 export default defineConfig({
   member: output('member', MEMBER_TAGS, 'client'),
   admin: output('admin', ADMIN_TAGS, 'admin-fetch'),
+  server: output('server', SERVER_TAGS, 'server-fetch'),
 });

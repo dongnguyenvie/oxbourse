@@ -1,15 +1,20 @@
 import { defineEventHandler, readBody } from 'h3';
+import { signInWithGoogle, verifyEmailOtp } from '~/core/api/__generated__/server/auth/auth';
+import { restoreAccount } from '~/core/api/__generated__/server/users/users';
+import type { SessionOutputBody } from '~/core/api/__generated__/server/models';
 import { WebErrorCode } from '~/core/api/api-errors';
-import { callRest, issueSession, routeError, type ApiAuthPayload } from '~/core/session/server/session-api';
+import { callApi, issueSession, routeError } from '~/core/session/server/session-api';
 import { SIGN_IN_METHODS, type SignInMethod, type SignInRequest } from '~/core/session/session-types';
-import { useRuntimeConfig } from '#imports';
 
-/** Sign-in methods and the REST operation each one maps to (ACC-10, ACC-13, ACC-103). */
-const SIGN_IN_PATHS: Record<SignInMethod, string> = {
-  emailOtp: '/v1/auth/email-otp/verify',
-  google: '/v1/auth/google',
-  /** ACC-103: the `restoreToken` from an `ACCOUNT_PENDING_DELETION` sign-in. */
-  restore: '/v1/account-restores',
+/**
+ * Sign-in methods and the generated function each one calls (ACC-10, ACC-13, ACC-103). The body's
+ * `input` is untrusted JSON; the API validates it against the operation's input type.
+ * `restore` takes the `restoreToken` from an `ACCOUNT_PENDING_DELETION` sign-in (ACC-103).
+ */
+const SIGN_IN: Record<SignInMethod, (input: never, options: RequestInit) => Promise<SessionOutputBody>> = {
+  emailOtp: verifyEmailOtp,
+  google: signInWithGoogle,
+  restore: restoreAccount,
 };
 
 /**
@@ -27,13 +32,6 @@ export default defineEventHandler(async (event) => {
     throw routeError(400, WebErrorCode.INVALID_REQUEST);
   }
 
-  // The body's `input` is untrusted JSON; the API validates it against the operation's input type.
-  const result = await callRest<{ session: ApiAuthPayload }>(
-    event,
-    useRuntimeConfig(event),
-    'POST',
-    SIGN_IN_PATHS[body.method],
-    body.input,
-  );
+  const result = await callApi(event, (options) => SIGN_IN[body.method](body.input as never, options));
   return issueSession(event, result.session);
 });
