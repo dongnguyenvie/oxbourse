@@ -1,7 +1,7 @@
 //! `oxb_mod_futures`: the native USDT-M perpetual futures operations and the member's perp orders,
 //! trades and isolated positions (futures.md FUT-1..5, FUT-11..17, RSK-10, RSK-11, RSK-32;
 //! trading-api.md XAP-2, XAP-5, XAP-20, XAP-21): the market filters and margin admission, the
-//! commands to the perp matching shards (`oxb_app::matching`, engine `perp`), the projection and
+//! commands to the perp matching shards (`oxb_mod_spot::app::matching_service`, engine `perp`), the projection and
 //! settlement of their events into positions and the ledger, leverage and margin changes, and the
 //! private `orders`, `trades` and `positions` streams.
 //!

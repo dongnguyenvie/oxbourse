@@ -17,6 +17,10 @@ mod list_spot_markets;
 mod list_spot_my_trades;
 mod list_spot_open_orders;
 mod list_spot_order_history;
+pub mod matching_ledger;
+pub mod matching_service;
+mod matching_shard;
+mod matching_store;
 mod place_spot_order;
 pub mod projector;
 mod sweep_pending_orders_job;
@@ -154,7 +158,7 @@ pub trait Notify: Send + Sync {
 #[async_trait]
 pub trait Matching: Send + Sync {
     /// True when `shard` lags `max_inflight` or more commands behind (EXC-28): the one busy
-    /// check, `oxb_app::matching::engine_busy`.
+    /// check, `oxb_mod_spot::app::matching_service::engine_busy`.
     async fn busy(&self, shard: u32, max_inflight: usize) -> Result<bool, AppError>;
 
     /// The sequence of the last command appended to `shard` (0 when none): every place command

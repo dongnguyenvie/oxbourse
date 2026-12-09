@@ -12,8 +12,6 @@
 //!   the steps of ENG-575.
 //! - [`service`]: the engine services of EXC-20 and [`run_service`], one per binary; `marketdata`
 //!   runs the feeds, the index, the index candles and the public `index.<symbol>` stream.
-//! - [`matching`]: the spot matching service: shards over the event log, one thread per book,
-//!   snapshots and replay, backpressure (EXC-23, EXC-24, EXC-28).
 //! - [`funding`]: perp funding from the recorded marks: premium samples, 8 h rate, payments as
 //!   ledger entries once per (symbol, funding time) (RSK-30..33).
 //! - [`risk`]: the risk service loop: mark, funding and liquidation of the perp markets
@@ -30,7 +28,6 @@ pub mod drivers;
 mod error;
 pub mod funding;
 pub mod mark;
-pub mod matching;
 pub mod metrics;
 pub mod mm_bot;
 pub mod modules;

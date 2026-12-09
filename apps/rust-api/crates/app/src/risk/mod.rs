@@ -70,10 +70,10 @@ use crate::funding::{
     FundingEvent, FundingFeed, FundingFeedError, FundingPositions, FundingSymbol,
 };
 use crate::mark::{MARK_INDEX_MAX_AGE_MS, MarkFeed, MarkLog, MarkSymbol, MarkTick};
-use crate::matching::PERP_ENGINE;
 use crate::{AppRunError, Runtime};
 use oxb_mod_marketdata::MarketdataModule;
 use oxb_mod_marketdata::app::{MarketBoard, follow_board};
+use oxb_mod_spot::app::matching_service::PERP_ENGINE;
 
 const COMPONENT: &str = "risk";
 

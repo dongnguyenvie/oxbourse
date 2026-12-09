@@ -1,6 +1,6 @@
 //! `oxb_mod_spot`: the spot order gateway and the member's orders and trades (spot.md SPT-3,
 //! SPT-8..14, trading-api.md XAP-2, XAP-5): the market filters, the worst-case hold, the commands
-//! to the matching shards (`oxb_app::matching`) and the projection of their events.
+//! to the matching shards (`oxb_mod_spot::app::matching_service`) and the projection of their events.
 //!
 //! Layout every module follows (RB-1 Design):
 //! - [`domain`]: entities and rules, no IO.
