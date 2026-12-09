@@ -37,3 +37,20 @@ ticker price; 22px stats; 28px page titles.
   trade buttons 40px.
 - Wallet and admin: left section nav 200–220px, content column (horizontal tabs on phones).
 - Tables scroll sideways in their own wrapper; secondary columns hide on phones.
+
+## Wallet and token management
+
+`oxbourse-wallet-admin.html`: one interactive page with a section nav (`#assets`, `#wallets`,
+`#deposits`, `#sweeps`, `#withdrawals`, `#recon`, `#signer`, `#wallet`), Sepolia sample data only,
+fake `0xAbC…` placeholders, no key material. Same tokens, type and EN/VI switch as above.
+Artifact: https://claude.ai/artifact/PiZu7iax8uvtXWDamEUYHh (private to the owner).
+
+- Admin: assets & tokens (WAL-2, WAL-8; per-network edit with audited reason), hot / cold wallets
+  (HOT_WALLET_MAX gauge, cold address read-only, nonce allocator), deposit addresses and deposits
+  (HD path, confirmations, reorged / credited / swept), sweeps (gas top-up, signed tx before
+  broadcast, retry), withdrawals queue (four-eyes, step-up, risk flags, explorer link), chain
+  reconciliation (drift vs RECON_TOLERANCE), signer status (mock / remote, WAL-30..32).
+- Member: wallet balances across funding / spot / futures / binary, transfer, deposit, withdraw
+  with whitelist and OTP, whitelist management, history.
+- Marked "proposed": per-network `sweep_min` / `hot_wallet_max` (config values in WAL-23/24 today)
+  and signer latency.
