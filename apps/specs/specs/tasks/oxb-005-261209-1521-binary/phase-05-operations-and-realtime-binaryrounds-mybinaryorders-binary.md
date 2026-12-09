@@ -3,7 +3,7 @@ title: "OXB-5.5 Operations and realtime: binaryRounds, myBinaryOrders, binary.ro
 id: OXB-5.5
 kind: phase
 plan: OXB-5
-status: in-progress
+status: done
 area: rust
 model: sonnet
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 5
 started: "2026-12-09"
-started_at: "2026-12-09T11:38:04.144Z"
+finished: "2026-12-09"
+minutes: 14
 ---
 
 # OXB-5.5 Operations and realtime: binaryRounds, myBinaryOrders, binary.round, binary.order
@@ -91,3 +92,4 @@ BIN-16, XAP-20, XAP-21; rules not yet specified are written into the spec in the
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 14m: binaryRounds (public) and myBinaryOrders (paged), binary.round.<SYMBOL> public stream and binary.order with per-member seq; Deps::eventlog (EVENTLOG_DRIVER memory/jetstream), IndexLogTicks replaces NoIndexTicks, marketdata engine runs okx/binance/bybit feeds into the index service (log, metrics, index candles, index.<symbol>), single shares one runtime; spec BIN-24, BIN-25, MKD-6
