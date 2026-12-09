@@ -259,7 +259,11 @@ mod tests {
         );
         let body = h.storage.get(&key).await.unwrap();
         let mut zip = zip::ZipArchive::new(std::io::Cursor::new(body)).unwrap();
-        let mut names: Vec<String> = zip.file_names().map(str::to_owned).collect();
+        let mut names: Vec<String> = zip
+            .file_names()
+            .filter_map(Result::ok)
+            .map(|n| n.into_owned())
+            .collect();
         names.sort();
         assert_eq!(names, ["README.txt", "account.json", "consents.json",]);
         let mut consents = String::new();
