@@ -301,16 +301,11 @@ mod tests {
     fn config_vars_are_read_through_the_typed_config() {
         // OXB-14.9: `Vars::from_process` never writes the environment, so a direct
         // `std::env::var` misses a value set only in `.env` (MM_ENABLED, LOG_FORMAT, OTLP).
-        let found: Vec<_> = direct_reads()
-            .into_iter()
-            // OXB-14.35 fixes this one; `seed_reads_mm_member_id_through_config` waits for it.
-            .filter(|(f, v)| !(f.ends_with("bins/cli/src/seed.rs") && v == "MM_MEMBER_ID"))
-            .collect();
+        let found = direct_reads();
         assert!(found.is_empty(), "read past the typed Config: {found:?}");
     }
 
     #[test]
-    #[ignore = "OXB-14.35: the seed CLI reads MM_MEMBER_ID with std::env::var, so a value only in .env is skipped"]
     fn seed_reads_mm_member_id_through_config() {
         assert!(direct_reads().is_empty(), "{:?}", direct_reads());
     }

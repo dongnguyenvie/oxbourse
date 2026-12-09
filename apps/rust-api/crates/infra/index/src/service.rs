@@ -135,9 +135,16 @@ pub async fn run(
     tokio::pin!(stop);
     loop {
         let wait = u64::try_from(next.saturating_sub(now_ms())).unwrap_or(0);
+        // `biased`, the grid before the ticks: a source that is always ready (a replay at speed 0,
+        // looped) must not keep the grid from publishing, and the stop is looked at first.
         tokio::select! {
             biased;
             () = &mut stop => return,
+            () = tokio::time::sleep(Duration::from_millis(wait)) => {
+                let at = grid_floor(now_ms(), tick_ms).max(next);
+                out.step(&agg, &mut breaker, at).await;
+                next = at.saturating_add(tick_ms);
+            }
             t = ticks.recv(), if open => match t {
                 Some(t) => {
                     if ts_in_range(t.ts_ms) {
@@ -151,11 +158,6 @@ pub async fn run(
                     open = false;
                 }
             },
-            () = tokio::time::sleep(Duration::from_millis(wait)) => {
-                let at = grid_floor(now_ms(), tick_ms).max(next);
-                out.step(&agg, &mut breaker, at).await;
-                next = at.saturating_add(tick_ms);
-            }
         }
     }
 }
@@ -384,6 +386,45 @@ mod tests {
             .map(|t| serde_json::to_string(t).unwrap())
             .collect::<Vec<_>>()
             .join("\n")
+    }
+
+    /// OXB-14.31: ticks that are always ready (a replay at `MARKET_REPLAY_SPEED=0`, looped) must not
+    /// keep the grid from publishing: the index still steps and sends its ticks.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_flood_of_ready_ticks_does_not_starve_the_grid() {
+        let (tx, rx) = mpsc::channel::<Tick>(1_024);
+        let (fan_tx, mut fan_rx) = broadcast::channel(64);
+        let log: Arc<dyn IndexLog> = Arc::new(EventLogIndex::new(Arc::new(MemoryEventLog::new())));
+        let index = tokio::spawn(run(
+            rx,
+            IndexConfig::default(),
+            Outputs {
+                log,
+                metrics: None,
+                fanout: Some(fan_tx),
+            },
+            std::future::pending(),
+        ));
+        let flood = tokio::spawn(async move {
+            loop {
+                let tick = Tick {
+                    source: "alpha".into(),
+                    symbol: "BTCUSDT".into(),
+                    price: Decimal::new(6_400_000, 2),
+                    ts_ms: now_ms(),
+                };
+                if tx.send(tick).await.is_err() {
+                    return;
+                }
+            }
+        });
+        let first = tokio::time::timeout(Duration::from_secs(3), fan_rx.recv())
+            .await
+            .expect("the grid publishes within 3 s under a flood of ready ticks")
+            .unwrap();
+        assert_eq!(first.symbol, "BTCUSDT");
+        flood.abort();
+        index.abort();
     }
 
     #[test]
