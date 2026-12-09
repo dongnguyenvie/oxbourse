@@ -215,11 +215,48 @@ pub struct Engine {
     pub max_inflight: usize,
 }
 
+/// The market-maker bot's raw `MM_*` variables (PAP-10, ENG-591). The bot validates and types
+/// them (`MmConfig`); they are kept here so a value set only in `.env` reaches it.
+#[derive(Debug, Clone, Default)]
+pub struct MmBot {
+    vars: std::collections::BTreeMap<String, String>,
+}
+
+impl MmBot {
+    pub(crate) fn read(r: &mut Reader) -> Self {
+        Self {
+            vars: r.with_prefix("MM_"),
+        }
+    }
+
+    /// The raw value of an `MM_*` variable.
+    pub fn get(&self, name: &str) -> Option<String> {
+        self.vars.get(name).cloned()
+    }
+
+    /// Settings from pairs, for tests.
+    pub fn from_pairs<I, K, V>(pairs: I) -> Self
+    where
+        I: IntoIterator<Item = (K, V)>,
+        K: Into<String>,
+        V: Into<String>,
+    {
+        Self {
+            vars: pairs
+                .into_iter()
+                .map(|(k, v)| (k.into(), v.into()))
+                .collect(),
+        }
+    }
+}
+
 /// Observability.
 #[derive(Debug, Clone)]
 pub struct Observability {
     /// Log level.
     pub log_level: String,
+    /// `LOG_FORMAT` (`json` or `pretty`); unset follows `APP_ENV` (OBS-1).
+    pub log_format: Option<String>,
     /// Otlp endpoint.
     pub otlp_endpoint: Option<String>,
     /// Service name.
@@ -511,6 +548,7 @@ impl Observability {
     pub(crate) fn read(r: &mut Reader) -> Self {
         Self {
             log_level: r.string("LOG_LEVEL", "info"),
+            log_format: r.opt("LOG_FORMAT"),
             otlp_endpoint: r.opt("OTEL_EXPORTER_OTLP_ENDPOINT"),
             service_name: r.string("OTEL_SERVICE_NAME", "api"),
             sentry_dsn: r.secret("SENTRY_DSN"),

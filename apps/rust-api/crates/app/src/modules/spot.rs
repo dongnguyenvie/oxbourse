@@ -22,7 +22,7 @@ pub(super) fn module(deps: &Deps) -> Box<dyn Module> {
             depth: Arc::new(SpotDepth::new(deps)),
             signer: Arc::new(SpotSigner::new(deps)),
             wallet: Arc::new(SpotWallet::new(deps)),
-            mm: Arc::new(SpotMmControl::new()),
+            mm: Arc::new(SpotMmControl::new(&deps.config)),
         },
     ))
 }
