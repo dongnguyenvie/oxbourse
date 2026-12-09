@@ -47,10 +47,3 @@ pub(super) async fn admin_run_reconciliation(
         .await?;
     Ok(Json(AdminRunReconciliationOutputBody { run: run.into() }))
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket OXB-3.11: http: POST /v1/admin/ledger/reconciliation-runs needs exchange:ledger_adjust"]
-    fn admin_run_reconciliation_http() {}
-}
