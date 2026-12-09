@@ -16,11 +16,13 @@ oxb_kernel_platform = { path = "../../kernel/platform" }
 oxb_infra_events = { path = "../../infra/events", default-features = false }
 oxb_infra_queue = { path = "../../infra/queue", default-features = false }
 oxb_infra_realtime = { path = "../../infra/realtime" }
+oxb_mod_apikeys_port = { path = "../apikeys_port" }
 oxb_mod_ledger_port = { path = "../ledger_port" }
 oxb_mod_realtime_port = { path = "../realtime_port" }
 async-trait.workspace = true
-axum.workspace = true
+axum = { workspace = true, features = ["ws"] }
 chrono.workspace = true
+rand.workspace = true
 rust_decimal.workspace = true
 serde.workspace = true
 serde_json.workspace = true
