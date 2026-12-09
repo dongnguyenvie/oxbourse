@@ -1,6 +1,6 @@
 /**
  * `m:ss`, or `h:mm:ss` from one hour. `hours: false` keeps counting minutes
- * past the hour and `padMinutes` gives `mm:ss` (a call's length, CHA-114).
+ * past the hour and `padMinutes` gives `mm:ss`.
  * `round: 'up'` suits a countdown or what is left of a clip: it reads `0:00`
  * only at the very end.
  */

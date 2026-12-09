@@ -231,8 +231,6 @@ pub struct Storage {
     pub presign_ttl: Duration,
     /// Public url.
     pub public_url: Option<String>,
-    /// When set, photo URLs are `<PHOTO_CDN_URL>/<key>` instead of presigned.
-    pub photo_cdn_url: Option<String>,
 }
 
 /// Observability.
@@ -484,7 +482,6 @@ impl Storage {
             key_prefix: r.plain("S3_KEY_PREFIX"),
             presign_ttl: r.seconds("S3_PRESIGN_TTL_S", 900),
             public_url: r.opt("S3_PUBLIC_URL"),
-            photo_cdn_url: r.opt("PHOTO_CDN_URL"),
         }
     }
 }

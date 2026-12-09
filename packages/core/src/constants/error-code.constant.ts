@@ -27,15 +27,12 @@ export const ErrorCode = {
   PERMISSION_REQUIRED: 'PERMISSION_REQUIRED',
   RESOURCE_VERSION_CONFLICT: 'RESOURCE_VERSION_CONFLICT',
   ONBOARDING_REQUIRED: 'ONBOARDING_REQUIRED',
-  ENTITLEMENT_REQUIRED: 'ENTITLEMENT_REQUIRED',
   TEXT_CONTACT_INFO: 'TEXT_CONTACT_INFO',
   NOTE_REQUIRED: 'NOTE_REQUIRED',
   INVALID_TARGET: 'INVALID_TARGET',
 
   // Accounts: member sign-in and the account itself.
   INVALID_EMAIL: 'INVALID_EMAIL',
-  INVALID_PHONE: 'INVALID_PHONE',
-  PHONE_COUNTRY_NOT_ALLOWED: 'PHONE_COUNTRY_NOT_ALLOWED',
   OTP_EXPIRED: 'OTP_EXPIRED',
   OTP_INVALID: 'OTP_INVALID',
   OTP_LOCKED: 'OTP_LOCKED',
@@ -83,32 +80,6 @@ export const ErrorCode = {
   FILE_UNAVAILABLE: 'FILE_UNAVAILABLE',
   FILE_ATTACHED: 'FILE_ATTACHED',
 
-  // Photos.
-  PHOTOS_MAX: 'PHOTOS_MAX',
-  PHOTO_INVALID: 'PHOTO_INVALID',
-  INVALID_ORDER: 'INVALID_ORDER',
-
-  // Chat.
-  MESSAGE_EMPTY: 'MESSAGE_EMPTY',
-  MESSAGE_TOO_LONG: 'MESSAGE_TOO_LONG',
-  PHOTO_UNSUPPORTED: 'PHOTO_UNSUPPORTED',
-  UNSEND_EXPIRED: 'UNSEND_EXPIRED',
-  CHAT_NOT_ALLOWED: 'CHAT_NOT_ALLOWED',
-
-  // Safety.
-  DETAILS_REQUIRED: 'DETAILS_REQUIRED',
-
-  // Moderation and appeals.
-  INVALID_DURATION: 'INVALID_DURATION',
-  ACTION_REQUIRED: 'ACTION_REQUIRED',
-  ALREADY_RESOLVED: 'ALREADY_RESOLVED',
-  REASON_REQUIRED: 'REASON_REQUIRED',
-  CLAIMED: 'CLAIMED',
-  NOT_ELIGIBLE: 'NOT_ELIGIBLE',
-  APPEAL_TOKEN_INVALID: 'APPEAL_TOKEN_INVALID',
-  ALREADY_APPEALED: 'ALREADY_APPEALED',
-  MESSAGE_LENGTH: 'MESSAGE_LENGTH',
-
   // Notifications and marketing.
   INVALID_PUSH_TOKEN: 'INVALID_PUSH_TOKEN',
   CAMPAIGN_NOT_FOUND: 'CAMPAIGN_NOT_FOUND',
@@ -116,13 +87,6 @@ export const ErrorCode = {
   INVALID_SCHEDULE: 'INVALID_SCHEDULE',
   INVALID_UNSUBSCRIBE_TOKEN: 'INVALID_UNSUBSCRIBE_TOKEN',
   NO_TEST_RECIPIENT: 'NO_TEST_RECIPIENT',
-
-  // Subscriptions.
-  INVALID_PURCHASE: 'INVALID_PURCHASE',
-  UNKNOWN_PRODUCT: 'UNKNOWN_PRODUCT',
-  PURCHASE_BELONGS_TO_ANOTHER_ACCOUNT: 'PURCHASE_BELONGS_TO_ANOTHER_ACCOUNT',
-  STORE_UNAVAILABLE: 'STORE_UNAVAILABLE',
-  STORE_NOT_SUPPORTED: 'STORE_NOT_SUPPORTED',
 
   // Support requests.
   EMAIL_REQUIRED: 'EMAIL_REQUIRED',
@@ -135,8 +99,13 @@ export const ErrorCode = {
   LEDGER_UNBALANCED: 'LEDGER_UNBALANCED',
   INSUFFICIENT_FUNDS: 'INSUFFICIENT_FUNDS',
   IDEMPOTENCY_CONFLICT: 'IDEMPOTENCY_CONFLICT',
+  /** A ledger adjustment is approved by a staff member other than its requester (XAD-31). */
+  FOUR_EYES_REQUIRED: 'FOUR_EYES_REQUIRED',
+  /** The ledger adjustment was already approved or rejected (XAD-31). */
+  ADJUSTMENT_DECIDED: 'ADJUSTMENT_DECIDED',
 
   // Wallet withdrawals and step-up (WAL-3, WAL-20..29, XAD-30, SEC-9).
+  REASON_REQUIRED: 'REASON_REQUIRED',
   STEP_UP_REQUIRED: 'STEP_UP_REQUIRED',
   INVALID_ADDRESS: 'INVALID_ADDRESS',
   INVALID_AMOUNT: 'INVALID_AMOUNT',
@@ -168,8 +137,6 @@ const E = ErrorCode;
 
 export const AuthErrorCode = errorCodes(
   E.INVALID_EMAIL,
-  E.INVALID_PHONE,
-  E.PHONE_COUNTRY_NOT_ALLOWED,
   E.OTP_EXPIRED,
   E.OTP_INVALID,
   E.OTP_LOCKED,
@@ -242,48 +209,6 @@ export const FileErrorCode = errorCodes(
 );
 export type FileErrorCode = (typeof FileErrorCode)[keyof typeof FileErrorCode];
 
-export const PhotoErrorCode = errorCodes(
-  E.PHOTOS_MAX,
-  E.PHOTO_INVALID,
-  E.INVALID_ORDER,
-  E.NOT_FOUND,
-  E.FILE_UNAVAILABLE,
-);
-export type PhotoErrorCode = (typeof PhotoErrorCode)[keyof typeof PhotoErrorCode];
-
-export const ChatErrorCode = errorCodes(
-  E.NOT_FOUND,
-  E.MESSAGE_EMPTY,
-  E.MESSAGE_TOO_LONG,
-  E.PHOTO_UNSUPPORTED,
-  E.RATE_LIMITED,
-  E.UNSEND_EXPIRED,
-  E.INVALID_TARGET,
-  E.CHAT_NOT_ALLOWED,
-);
-export type ChatErrorCode = (typeof ChatErrorCode)[keyof typeof ChatErrorCode];
-
-export const SafetyErrorCode = errorCodes(E.NOT_FOUND, E.INVALID_TARGET, E.DETAILS_REQUIRED, E.RATE_LIMITED);
-export type SafetyErrorCode = (typeof SafetyErrorCode)[keyof typeof SafetyErrorCode];
-
-export const ModerationErrorCode = errorCodes(
-  E.NOT_FOUND,
-  E.NOTE_REQUIRED,
-  E.INVALID_DURATION,
-  E.ACTION_REQUIRED,
-  E.ALREADY_RESOLVED,
-  E.INVALID_TARGET,
-  E.REASON_REQUIRED,
-  E.CLAIMED,
-  E.NOT_ELIGIBLE,
-  E.APPEAL_TOKEN_INVALID,
-  E.ALREADY_APPEALED,
-  E.MESSAGE_LENGTH,
-  E.RATE_LIMITED,
-  E.PERMISSION_REQUIRED,
-);
-export type ModerationErrorCode = (typeof ModerationErrorCode)[keyof typeof ModerationErrorCode];
-
 export const NotificationErrorCode = errorCodes(E.INVALID_PUSH_TOKEN);
 export type NotificationErrorCode = (typeof NotificationErrorCode)[keyof typeof NotificationErrorCode];
 
@@ -296,15 +221,6 @@ export const MarketingErrorCode = errorCodes(
 );
 export type MarketingErrorCode = (typeof MarketingErrorCode)[keyof typeof MarketingErrorCode];
 
-export const SubscriptionErrorCode = errorCodes(
-  E.INVALID_PURCHASE,
-  E.UNKNOWN_PRODUCT,
-  E.PURCHASE_BELONGS_TO_ANOTHER_ACCOUNT,
-  E.STORE_UNAVAILABLE,
-  E.STORE_NOT_SUPPORTED,
-);
-export type SubscriptionErrorCode = (typeof SubscriptionErrorCode)[keyof typeof SubscriptionErrorCode];
-
 export const SupportErrorCode = errorCodes(
   E.EMAIL_REQUIRED,
   E.NOT_FOUND,
@@ -316,3 +232,14 @@ export const SupportErrorCode = errorCodes(
   E.RATE_LIMITED,
 );
 export type SupportErrorCode = (typeof SupportErrorCode)[keyof typeof SupportErrorCode];
+
+/** The codes of the staff ledger operations (XAD-31). */
+export const AdminLedgerErrorCode = errorCodes(
+  E.NOT_FOUND,
+  E.INVALID_CURSOR,
+  E.PERMISSION_REQUIRED,
+  E.INSUFFICIENT_FUNDS,
+  E.FOUR_EYES_REQUIRED,
+  E.ADJUSTMENT_DECIDED,
+);
+export type AdminLedgerErrorCode = (typeof AdminLedgerErrorCode)[keyof typeof AdminLedgerErrorCode];

@@ -60,7 +60,7 @@ mod tests {
             folder: String::new(),
             content_type: "image/png".into(),
             file_size: size,
-            feature_type: FileFeatureType::ChatPhoto,
+            feature_type: FileFeatureType::ProfilePhoto,
             is_public: false,
             expires_in: 0,
         };

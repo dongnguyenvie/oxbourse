@@ -24,7 +24,6 @@ mod sign_in_with_google;
 mod sign_out;
 mod sign_out_everywhere;
 mod step_up;
-mod subscriptions_reads;
 #[cfg(test)]
 pub(crate) mod testing;
 mod validator;
@@ -42,7 +41,6 @@ pub use ports::{
 };
 pub use sign_in::SignInContext;
 pub use step_up::{STEP_UP_TTL, StepUpProvider};
-pub use subscriptions_reads::SubscriptionsReadsProvider;
 pub use validator::MemberTokenValidator;
 
 use std::sync::Arc;
