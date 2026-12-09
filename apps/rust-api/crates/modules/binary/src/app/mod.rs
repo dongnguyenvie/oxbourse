@@ -2,9 +2,15 @@
 //! case is one method in its own file; the traits they need are declared here, so a use case never
 //! sees sqlx or another module (ENG-583).
 
+mod admin_binary;
 mod advance_rounds_job;
 mod place_binary_order;
 
+pub use admin_binary::{
+    ACTION_SYMBOL_UPDATE, AdminMeta, AdminRepository, AdminRound, AdminSymbol,
+    ENTITY_BINARY_SYMBOL, POOL_DAYS_DEFAULT, PoolReport, PoolRow, ROUND_STATUSES, RoundCursor,
+    RoundFilter, SymbolEdit,
+};
 pub use binary_rounds::BinaryRoundsFilter;
 pub use my_binary_orders::MyBinaryOrdersFilter;
 pub use place_binary_order::{PlaceBinaryOrder, PlacedBinaryOrder};
@@ -18,6 +24,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
+use oxb_infra_audit::AuditWriter;
 use oxb_infra_events::Publisher;
 use oxb_infra_queue::Queue;
 use oxb_infra_realtime::{Sender, StreamSender};
@@ -434,6 +441,8 @@ pub struct UseCases {
     realtime: Arc<dyn Sender>,
     /// The public `binary.round.<symbol>` streams (MKD-20).
     streams: Arc<dyn StreamSender>,
+    pub(crate) admin: Arc<dyn AdminRepository>,
+    pub(crate) audit: Arc<dyn AuditWriter>,
 }
 
 impl UseCases {
@@ -453,6 +462,8 @@ impl UseCases {
         views: Arc<dyn ViewRepository>,
         realtime: Arc<dyn Sender>,
         streams: Arc<dyn StreamSender>,
+        admin: Arc<dyn AdminRepository>,
+        audit: Arc<dyn AuditWriter>,
     ) -> Self {
         Self {
             db,
@@ -468,6 +479,8 @@ impl UseCases {
             views,
             realtime,
             streams,
+            admin,
+            audit,
         }
     }
 }

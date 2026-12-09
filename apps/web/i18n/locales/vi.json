@@ -75,7 +75,8 @@
         "setup": "Cấu hình"
       },
       "assets": "Tài sản và mạng",
-      "ledger": "Sổ cái"
+      "ledger": "Sổ cái",
+      "binary": "Quyền chọn nhị phân"
     }
   },
   "auth": {
@@ -348,7 +349,8 @@
         "asset_create": "Đã thêm tài sản",
         "asset_update": "Đã cập nhật tài sản",
         "asset_network_create": "Đã thêm mạng",
-        "asset_network_update": "Đã cập nhật mạng"
+        "asset_network_update": "Đã cập nhật mạng",
+        "binary_symbol_update": "Đã sửa cặp nhị phân"
       },
       "title": "Nhật ký thao tác"
     },
@@ -572,7 +574,8 @@
       "body": "Khu quản trị Oxbourse bắt đầu từ đây."
     },
     "actions": {
-      "cancel": "Hủy"
+      "cancel": "Hủy",
+      "save": "Lưu"
     },
     "assets": {
       "title": "Tài sản và mạng",
@@ -755,6 +758,65 @@
           "insurance": "Bảo hiểm",
           "adjustment": "Điều chỉnh"
         }
+      }
+    },
+    "binary": {
+      "title": "Quyền chọn nhị phân",
+      "tabs": {
+        "symbols": "Cặp giao dịch",
+        "rounds": "Phiên",
+        "pool": "Lãi lỗ quỹ"
+      },
+      "editHint": "Thay đổi áp dụng cho các phiên mở sau; phiên đang chạy giữ tỷ lệ trả thưởng cũ. Số tiền tính bằng USDT.",
+      "saved": "Đã lưu {code}.",
+      "invalid": "Kiểm tra lại: tỷ lệ trả thưởng từ 0 đến 1 (tối đa 4 chữ số thập phân), số tiền tối đa 6 chữ số thập phân.",
+      "edit": "Sửa",
+      "enabled": "Đang bật",
+      "disabled": "Đã tắt",
+      "empty": "Chưa có dữ liệu.",
+      "allSymbols": "Mọi cặp",
+      "allStatuses": "Mọi trạng thái",
+      "fields": {
+        "code": "Cặp",
+        "index": "Chỉ số",
+        "length": "Phiên",
+        "payoutRate": "Tỷ lệ trả thưởng (vd. 0.85)",
+        "minStake": "Cược tối thiểu",
+        "maxStake": "Cược tối đa",
+        "maxExposure": "Mức rủi ro tối đa mỗi phiên",
+        "enabled": "Đang bật",
+        "actions": "Thao tác"
+      },
+      "seconds": "{count} giây",
+      "rounds": {
+        "opens": "Mở (UTC)",
+        "status": "Trạng thái",
+        "openPrice": "Giá mở",
+        "closePrice": "Giá đóng",
+        "up": "Cược Lên",
+        "down": "Cược Xuống",
+        "payout": "Trả thưởng"
+      },
+      "status": {
+        "scheduled": "Đã lên lịch",
+        "open": "Đang mở",
+        "locked": "Đã khóa",
+        "settling": "Đang thanh toán",
+        "settled": "Đã thanh toán",
+        "void": "Đã hủy"
+      },
+      "pool": {
+        "book": "Sổ",
+        "days": "{count} ngày qua",
+        "real": "Thật",
+        "paper": "Giả lập",
+        "orders": "Lệnh đã thanh toán",
+        "stake": "Tiền cược đã thanh toán",
+        "paidOut": "Đã trả",
+        "pnl": "Lãi lỗ quỹ",
+        "openStake": "Tiền cược đang mở",
+        "total": "Tổng",
+        "hint": "Lãi lỗ = tiền cược đã thanh toán − đã trả; dương nghĩa là quỹ có lãi. USDT."
       }
     }
   },

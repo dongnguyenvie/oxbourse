@@ -51,4 +51,7 @@ export enum PermissionKey {
   EXCHANGE_LEDGER_READ = 'exchange:ledger_read',
   /** Run reconciliation; request, approve and reject four-eyes adjustments (XAD-31). */
   EXCHANGE_LEDGER_ADJUST = 'exchange:ledger_adjust',
+  // Exchange
+  /** Binary symbols: payout, limits, exposure, enable (XAD-20). */
+  EXCHANGE_BINARY_WRITE = 'exchange:binary_write',
 }

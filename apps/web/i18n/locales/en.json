@@ -75,7 +75,8 @@
         "setup": "Setup"
       },
       "assets": "Assets and networks",
-      "ledger": "Ledger"
+      "ledger": "Ledger",
+      "binary": "Binary options"
     }
   },
   "auth": {
@@ -348,7 +349,8 @@
         "asset_create": "Asset added",
         "asset_update": "Asset updated",
         "asset_network_create": "Network added",
-        "asset_network_update": "Network updated"
+        "asset_network_update": "Network updated",
+        "binary_symbol_update": "Binary symbol edited"
       },
       "title": "Audit log"
     },
@@ -572,7 +574,8 @@
       "body": "The Oxbourse back office starts here."
     },
     "actions": {
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "save": "Save"
     },
     "assets": {
       "title": "Assets and networks",
@@ -755,6 +758,65 @@
           "insurance": "Insurance",
           "adjustment": "Adjustment"
         }
+      }
+    },
+    "binary": {
+      "title": "Binary options",
+      "tabs": {
+        "symbols": "Symbols",
+        "rounds": "Rounds",
+        "pool": "Pool P&L"
+      },
+      "editHint": "Changes apply to rounds that open later; a live round keeps its payout rate. Amounts in USDT.",
+      "saved": "{code} saved.",
+      "invalid": "Check the values: payout rate between 0 and 1 (up to 4 decimals), amounts as numbers with up to 6 decimals.",
+      "edit": "Edit",
+      "enabled": "Enabled",
+      "disabled": "Disabled",
+      "empty": "Nothing to show yet.",
+      "allSymbols": "All symbols",
+      "allStatuses": "All statuses",
+      "fields": {
+        "code": "Symbol",
+        "index": "Index",
+        "length": "Round",
+        "payoutRate": "Payout rate (e.g. 0.85)",
+        "minStake": "Min stake",
+        "maxStake": "Max stake",
+        "maxExposure": "Max exposure per round",
+        "enabled": "Enabled",
+        "actions": "Actions"
+      },
+      "seconds": "{count} s",
+      "rounds": {
+        "opens": "Opens (UTC)",
+        "status": "Status",
+        "openPrice": "Open price",
+        "closePrice": "Close price",
+        "up": "Up stake",
+        "down": "Down stake",
+        "payout": "Payout"
+      },
+      "status": {
+        "scheduled": "Scheduled",
+        "open": "Open",
+        "locked": "Locked",
+        "settling": "Settling",
+        "settled": "Settled",
+        "void": "Void"
+      },
+      "pool": {
+        "book": "Book",
+        "days": "Last {count} days",
+        "real": "Real",
+        "paper": "Paper",
+        "orders": "Settled orders",
+        "stake": "Settled stake",
+        "paidOut": "Paid out",
+        "pnl": "Pool P&L",
+        "openStake": "Open stake",
+        "total": "Total",
+        "hint": "P&L = settled stake − paid out; positive means the pool gained. USDT."
       }
     }
   },

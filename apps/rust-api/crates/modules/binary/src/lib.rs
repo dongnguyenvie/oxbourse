@@ -25,7 +25,8 @@ use crate::domain::jobs::{ADVANCE_ROUNDS, ADVANCE_ROUNDS_CRON, ADVANCE_ROUNDS_SC
 pub use crate::domain::orders::{ASSET_CODE, POOL_ACCOUNT};
 pub use crate::domain::rounds::IndexTick;
 use crate::infra::{
-    PgOrderRepository, PgRoundRepository, PgSettlementRepository, PgViewRepository,
+    PgAdminRepository, PgOrderRepository, PgRoundRepository, PgSettlementRepository,
+    PgViewRepository,
 };
 
 /// The ledger DTOs of the `BinaryLedger` trait, for the adapter that implements it.
@@ -58,6 +59,8 @@ impl BinaryModule {
                 Arc::new(PgViewRepository),
                 deps.realtime.clone(),
                 deps.hub.clone(),
+                Arc::new(PgAdminRepository),
+                deps.audit.clone(),
             )),
         }
     }
