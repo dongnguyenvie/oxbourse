@@ -3,19 +3,22 @@ title: "OXB-14.35 Fix: seed reads MM_MEMBER_ID through the typed Config"
 id: OXB-14.35
 kind: phase
 plan: OXB-14
-status: todo
+status: done
 area: rust
 model: haiku
 brainstorm: no
 priority: P1
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-14-35
 blocked_by: []
 fixes: OXB-14.31
 specs: [SEC-9, LED-20, SPT-14, ENG-592]
 created: 2026-12-10
-updated: 2026-12-10
+updated: "2026-12-10"
 order: 35
+started: "2026-12-10"
+finished: "2026-12-10"
+minutes: 0
 ---
 
 # OXB-14.35 Fix: seed reads MM_MEMBER_ID through the typed Config
@@ -46,3 +49,6 @@ Plan: [OXB-14](./plan) · found by [OXB-14.31](./phase-31-test-regressions-for-t
 ## Notes
 
 ## Log
+
+- 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 0m: seed reads MM_MEMBER_ID from cfg.mm_bot; seed_reads_mm_member_id_through_config un-ignored
