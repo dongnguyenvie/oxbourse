@@ -19,6 +19,7 @@ mod list_spot_open_orders;
 mod list_spot_order_history;
 mod place_spot_order;
 pub mod projector;
+mod sweep_pending_orders_job;
 mod view;
 
 pub use cancel_all_spot_orders::{CancelAllSpotOrders, CancelAllSpotOrdersInput};
@@ -31,6 +32,7 @@ pub use list_spot_open_orders::ListSpotOpenOrders;
 pub use list_spot_order_history::ListSpotOrderHistory;
 pub use place_spot_order::{PlaceSpotOrder, PlaceSpotOrderInput};
 pub use projector::Projector;
+pub use sweep_pending_orders_job::Swept;
 pub use view::{SpotOrder, SpotTrade};
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -145,6 +147,10 @@ pub trait Notify: Send + Sync {
 pub trait Matching: Send + Sync {
     /// Commands appended to `shard` and not yet answered (EXC-28).
     async fn backlog(&self, shard: u32) -> Result<u64, AppError>;
+
+    /// The sequence of the last command appended to `shard` (0 when none): every place command
+    /// stored so far is at or below it (SPT-14, the sweep of `pending` orders).
+    async fn head(&self, shard: u32) -> Result<u64, AppError>;
 
     /// Appends `Open { symbol, spec }`; returns its sequence.
     async fn open(&self, shard: u32, symbol: &str, spec: &MarketSpec) -> Result<u64, AppError>;

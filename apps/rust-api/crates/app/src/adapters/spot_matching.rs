@@ -225,6 +225,10 @@ impl Matching for SpotMatching {
         Ok(commands.saturating_sub(events))
     }
 
+    async fn head(&self, shard: u32) -> Result<u64, AppError> {
+        self.log.last_seq(&cmd(shard)?).await.map_err(down)
+    }
+
     async fn open(&self, shard: u32, symbol: &str, spec: &MarketSpec) -> Result<u64, AppError> {
         let command = ShardCommand::Open {
             symbol: Symbol::new(symbol).map_err(AppError::internal)?,
