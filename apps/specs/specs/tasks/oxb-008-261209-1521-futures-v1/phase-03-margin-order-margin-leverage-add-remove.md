@@ -3,7 +3,7 @@ title: "OXB-8.3 Margin: order margin, leverage, add/remove margin, free collater
 id: OXB-8.3
 kind: phase
 plan: OXB-8
-status: in-progress
+status: done
 area: rust
 model: opus
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 3
 started: "2026-12-09"
-started_at: "2026-12-09T11:31:55.994Z"
+finished: "2026-12-09"
+minutes: 7
 ---
 
 # OXB-8.3 Margin: order margin, leverage, add/remove margin, free collateral
@@ -78,3 +79,4 @@ FUT-5, RSK-3, RSK-10, RSK-12; rules not yet specified are written into the spec 
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 7m: oxb_engine_risk margin: Leverage, MarginTiers brackets (continuous MM), order_margin/check_order, free_collateral, Isolated set_leverage/add/remove margin, liquidation and bankruptcy price; spec RSK-6, 7, 10, 11, 13 with worked examples
