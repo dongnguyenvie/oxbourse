@@ -25,9 +25,4 @@ pub(super) async fn claim_paper_funds(
     Ok(Json(out.into()))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: POST /v1/paper/claim answers its contract and the problem codes"]
-    fn claim_paper_funds_http() {}
-}
+// Tested on the booted app in `crates/app/tests/paper_http.rs` (`claim_paper_funds_http`).

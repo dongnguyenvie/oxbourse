@@ -119,9 +119,4 @@ pub(super) async fn admin_binary_pool(
     }))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: GET /v1/admin/binary/pool answers its contract"]
-    fn admin_binary_pool_http() {}
-}
+// Tested on the booted app in `crates/app/tests/binary_http.rs` (`admin_binary_pool_http`).

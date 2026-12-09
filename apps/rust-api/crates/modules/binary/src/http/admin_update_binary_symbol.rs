@@ -100,9 +100,4 @@ pub(super) async fn admin_update_binary_symbol(
     }))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: PATCH /v1/admin/binary/symbols/{id} answers its contract, audits and refuses moderators"]
-    fn admin_update_binary_symbol_http() {}
-}
+// Tested on the booted app in `crates/app/tests/binary_http.rs` (`admin_update_binary_symbol_http`).

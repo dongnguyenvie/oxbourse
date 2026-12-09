@@ -98,9 +98,4 @@ impl Module for BinaryModule {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: router exposes the operations of the module under tag binary"]
-    fn router_operations() {}
-}
+// Tested in `crates/app/tests/binary_http.rs` (`router_operations`).

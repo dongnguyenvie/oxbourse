@@ -46,9 +46,4 @@ pub(super) async fn admin_binary_symbols(
     }))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: GET /v1/admin/binary/symbols answers its contract and permissions"]
-    fn admin_binary_symbols_http() {}
-}
+// Tested on the booted app in `crates/app/tests/binary_http.rs` (`admin_binary_symbols_http`).

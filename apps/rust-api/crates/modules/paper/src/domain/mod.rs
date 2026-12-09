@@ -98,7 +98,104 @@ pub fn reset_moves(balances: &[MemberBalance], faucet: i128) -> Result<Vec<Move>
 
 #[cfg(test)]
 mod tests {
+    use chrono::TimeZone;
+    use oxb_kernel_core::codes;
+    use oxb_mod_ledger_port::{Amount, Uuid};
+
+    use super::*;
+
+    fn bal(wallet: WalletType, sub: SubBalance, minor: i128) -> MemberBalance {
+        MemberBalance {
+            account_id: Uuid::now_v7(),
+            wallet_type: wallet,
+            sub_balance: sub,
+            balance: Amount::from_minor(minor),
+        }
+    }
+
     #[test]
-    #[ignore = "test ticket: unit: next_claim_at and reset_moves (cooldown edge, locked refusal, zeroing)"]
-    fn paper_rules() {}
+    fn faucet_is_ten_thousand_units() {
+        assert_eq!(faucet_minor(6).unwrap(), 10_000_000_000);
+        assert_eq!(faucet_minor(0).unwrap(), 10_000);
+        assert!(faucet_minor(-1).is_err());
+        assert!(faucet_minor(40).is_err());
+    }
+
+    /// PAP-1: a claim is allowed again exactly 24 h after the last one.
+    #[test]
+    fn next_claim_at_cooldown_edge() {
+        let t = Utc.with_ymd_and_hms(2026, 12, 9, 12, 0, 0).unwrap();
+        assert_eq!(next_claim_at(None, t), None);
+        assert_eq!(next_claim_at(Some(t), t), Some(t + cooldown()));
+        let edge = t + cooldown();
+        assert_eq!(
+            next_claim_at(Some(t), edge - Duration::milliseconds(1)),
+            Some(edge)
+        );
+        assert_eq!(next_claim_at(Some(t), edge), None);
+        assert_eq!(next_claim_at(Some(t), edge + Duration::seconds(1)), None);
+    }
+
+    /// PAP-6: funding available becomes the faucet amount, every other balance zero; any locked
+    /// balance refuses the reset.
+    #[test]
+    fn reset_moves_zeroing_and_locked_refusal() {
+        use SubBalance::{Available, Locked};
+        use WalletType::{Binary, Funding, Spot};
+        let faucet = 10_000_000_000;
+        let moves = reset_moves(
+            &[
+                bal(Funding, Available, 3_000),
+                bal(Binary, Available, 700),
+                bal(Spot, Available, 0),
+                bal(Spot, Locked, 0),
+            ],
+            faucet,
+        )
+        .unwrap();
+        assert_eq!(
+            moves,
+            vec![
+                Move {
+                    wallet: Funding,
+                    sub_balance: Available,
+                    delta: faucet - 3_000
+                },
+                Move {
+                    wallet: Binary,
+                    sub_balance: Available,
+                    delta: -700
+                },
+            ]
+        );
+        // above the faucet amount it is taken back
+        let moves = reset_moves(&[bal(Funding, Available, faucet + 5)], faucet).unwrap();
+        assert_eq!(moves[0].delta, -5);
+        // already at the faucet amount: nothing to post
+        assert!(reset_moves(&[bal(Funding, Available, faucet)], faucet).unwrap().is_empty());
+        // no account yet: the faucet amount is credited to funding
+        assert_eq!(
+            reset_moves(&[], faucet).unwrap(),
+            vec![Move {
+                wallet: Funding,
+                sub_balance: Available,
+                delta: faucet
+            }]
+        );
+        // a locked balance refuses
+        let e = reset_moves(
+            &[bal(Funding, Available, 1), bal(Spot, Locked, 1)],
+            faucet,
+        )
+        .unwrap_err();
+        assert_eq!((e.status(), e.code()), (409, codes::OPERATION_IN_PROGRESS));
+        // the moves always sum to faucet − total
+        let bs = [
+            bal(Funding, Available, 11),
+            bal(Binary, Available, 22),
+            bal(Spot, Available, 33),
+        ];
+        let sum: i128 = reset_moves(&bs, faucet).unwrap().iter().map(|m| m.delta).sum();
+        assert_eq!(sum, faucet - 66);
+    }
 }

@@ -198,9 +198,4 @@ pub(super) async fn my_binary_orders(
     Ok(Json(page.into()))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: GET /v1/binary/orders answers its contract and the problem codes"]
-    fn my_binary_orders_http() {}
-}
+// Tested on the booted app in `crates/app/tests/binary_http.rs` (`my_binary_orders_http`).

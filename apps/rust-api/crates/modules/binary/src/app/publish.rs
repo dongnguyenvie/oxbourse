@@ -122,7 +122,12 @@ impl UseCases {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[test]
-    #[ignore = "test ticket: unit: round_stream strips separators, BTC-USDT-1M → binary.round.BTCUSDT1M"]
-    fn round_stream_name() {}
+    fn round_stream_strips_separators() {
+        assert_eq!(round_stream("BTC-USDT-1M"), "binary.round.BTCUSDT1M");
+        assert_eq!(round_stream("eth-usdt-5m"), "binary.round.ETHUSDT5M");
+        assert_eq!(ROUND_EVENT, "binary.round");
+    }
 }

@@ -25,9 +25,4 @@ pub(super) async fn reset_paper_account(
     Ok(Json(out.into()))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: POST /v1/paper/reset answers its contract and the problem codes"]
-    fn reset_paper_account_http() {}
-}
+// Tested on the booted app in `crates/app/tests/paper_http.rs` (`reset_paper_account_http`).

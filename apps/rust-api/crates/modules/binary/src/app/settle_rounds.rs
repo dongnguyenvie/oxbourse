@@ -138,13 +138,5 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: settle_rounds pays each order once across a crash and a rerun (BIN-13)"]
-    fn settle_rounds_resumes() {}
-
-    #[test]
-    #[ignore = "test ticket: property: pool + members sum unchanged by a round (BIN-17)"]
-    fn settle_rounds_conserves() {}
-}
+// Tested on Postgres in `crates/app/tests/binary_flows.rs`: settlement resumes after a crash and pays once
+// (BIN-13), concurrent runs, and pool + members conservation (BIN-17).

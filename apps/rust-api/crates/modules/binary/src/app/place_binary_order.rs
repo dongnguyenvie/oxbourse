@@ -168,9 +168,5 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: placeBinaryOrder rules (open round, limits, exposure, replay)"]
-    fn place_binary_order_rules() {}
-}
+// Tested on Postgres in `crates/app/tests/binary_flows.rs` (`place_binary_order_rules`) and over HTTP in
+// `crates/app/tests/binary_http.rs`.

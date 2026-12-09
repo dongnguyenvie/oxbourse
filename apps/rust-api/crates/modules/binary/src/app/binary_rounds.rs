@@ -50,9 +50,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: binaryRounds pages newest first with its filters"]
-    fn binary_rounds_rules() {}
-}
+// Tested over HTTP in `crates/app/tests/binary_http.rs` (`binary_rounds_http`).

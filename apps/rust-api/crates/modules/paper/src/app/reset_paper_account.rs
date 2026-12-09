@@ -56,9 +56,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: resetPaperAccount rules (back to faucet amount, locked refusal)"]
-    fn reset_paper_account_rules() {}
-}
+// Tested on the booted app in `crates/app/tests/paper_http.rs` (`reset_paper_account_http`).
