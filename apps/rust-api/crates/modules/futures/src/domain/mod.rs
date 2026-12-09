@@ -16,7 +16,7 @@ pub use order::{
 };
 pub use position::{
     Admission, Figures, FillEffect, MarginOrder, PositionState, RiskSpec, Settlement,
-    initial_margin, settle_fill,
+    fund_shortfall, initial_margin, settle_fill,
 };
 pub use risk_loop::{
     FundingApplication, FundingEffect, FundingPayment, LiqAccount, LiqMove, LiquidationFill,

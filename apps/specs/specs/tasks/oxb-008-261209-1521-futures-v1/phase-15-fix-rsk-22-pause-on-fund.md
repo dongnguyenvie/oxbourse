@@ -3,19 +3,21 @@ title: "OXB-8.15 Fix: RSK-22 pause on fund shortfalls outside liquidation"
 id: OXB-8.15
 kind: phase
 plan: OXB-8
-status: todo
+status: in-progress
 area: rust
 model: opus
 brainstorm: no
 priority: P1
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-8-15
 blocked_by: []
 fixes: OXB-8.12
 specs: [FUT-1, RSK-1, RSK-20, RSK-30]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-09"
 order: 15
+started: "2026-12-09"
+started_at: "2026-12-09T13:46:30.765Z"
 ---
 
 # OXB-8.15 Fix: RSK-22 pause on fund shortfalls outside liquidation
@@ -46,3 +48,5 @@ Plan: [OXB-8](./plan) · found by [OXB-8.12](./phase-12-test-pnl-margin-liquidat
 ## Notes
 
 ## Log
+
+- 2026-12-09 todo → in-progress (Dong Nguyen)

@@ -13,13 +13,14 @@ use rust_decimal::Decimal;
 use uuid::Uuid;
 
 use super::gateway::{market_of, minor, position_of, risk_spec};
+use super::projector::insurance_shortfall;
 use super::streams::Outbox;
 use super::{
     EntryKind, FundsAccount, FundsEntry, FundsPosting, FuturesPosition, LedgerSide, Risk, UseCases,
 };
 use crate::domain::{
     FundingApplication, MarginOrder, Market, PositionState, RestingReduceOnly, RiskSpec, Side,
-    funding_effect, hold_reference, insurance_account,
+    fund_shortfall, funding_effect, hold_reference, insurance_account,
 };
 use crate::infra::{self, OrderRow};
 
@@ -106,8 +107,9 @@ impl UseCases {
 
     /// Applies the payments of a stored funding event once (RSK-34): in one transaction, each
     /// payment moves its position's margin (or a closed receiver's `available`) with its `funding`
-    /// entry against `insurance:<ASSET>`, and the event is recorded as applied. Returns false when
-    /// it was applied before.
+    /// entry against `insurance:<ASSET>`, and the event is recorded as applied; a payment the fund
+    /// does not hold turns the market reduce-only and alerts staff (RSK-22). Returns false when it
+    /// was applied before.
     ///
     /// # Errors
     /// `UNKNOWN_SYMBOL`, a database or ledger error; nothing is applied then.
@@ -123,7 +125,15 @@ impl UseCases {
             return Ok(false);
         }
         let leverage = i32::try_from(market.default_leverage()).map_err(AppError::internal)?;
-        let fund = FundsAccount::System(insurance_account(&market.settle_code));
+        let fund_name = insurance_account(&market.settle_code);
+        let fund = FundsAccount::System(fund_name.clone());
+        // the fund as the payments move it, for a payer's or receiver's cover it does not hold
+        // (RSK-26, RSK-22)
+        let mut fund_balance = self
+            .funds
+            .system_balance(&mut tx, &fund_name, market.settle_asset_id)
+            .await?;
+        let mut shortfall = 0_i128;
         let mut outbox = Outbox::default();
         let mut payments = event.payments.clone();
         // lock the positions in member order
@@ -148,6 +158,9 @@ impl UseCases {
             if postings.is_empty() {
                 continue;
             }
+            let cover = effect.margin.max(0) + effect.available.max(0);
+            shortfall += fund_shortfall(fund_balance, cover);
+            fund_balance += (-effect.margin).max(0) - cover;
             self.funds
                 .post(
                     &mut tx,
@@ -183,6 +196,7 @@ impl UseCases {
                     .await?;
             }
         }
+        insurance_shortfall(&mut tx, &market.symbol, shortfall, now).await?;
         tx.commit().await?;
         outbox.send(&self.realtime).await;
         Ok(true)

@@ -148,6 +148,16 @@ pub struct Settlement {
     pub margin_after: i128,
 }
 
+/// The part of `cover` the insurance fund does not hold when its balance is `fund` (RSK-26): what
+/// takes the fund below zero, at most `cover`; zero when the fund holds it all.
+#[must_use]
+pub fn fund_shortfall(fund: i128, cover: i128) -> i128 {
+    if cover <= 0 {
+        return 0;
+    }
+    cover.saturating_sub(fund.max(0)).clamp(0, cover)
+}
+
 /// The flows of one fill side (FUT-13): the reduction releases the closed share of the margin
 /// (`margin × closed / size`, floored; all of it on a full close or a flip), the realized loss is
 /// paid from the release, then from the margin that stays, then by the insurance fund; the opening
