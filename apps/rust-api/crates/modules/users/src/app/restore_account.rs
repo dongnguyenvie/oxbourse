@@ -83,10 +83,7 @@ impl UseCases {
             return Err(account_banned());
         }
         let mut tx = self.db.begin().await?;
-        if let Err(err) = self.restore_in(&mut tx, &user_id, status, now).await {
-            let _ = tx.rollback().await;
-            return Err(err);
-        }
+        self.restore_in(&mut tx, &user_id, status, now).await?;
         tx.commit().await?;
         if let Err(e) = self.jobs.cancel(&purge_job_id(&user_id, purge_after)).await {
             tracing::warn!(user_id = %user_id, error = %e, "purge job cancel failed");

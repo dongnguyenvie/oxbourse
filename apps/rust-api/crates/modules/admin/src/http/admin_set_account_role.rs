@@ -32,7 +32,7 @@ pub struct AdminSetAccountRoleRequest {
     put,
     path = "/admin/accounts/{id}/role",
     operation_id = "adminSetAccountRole",
-    tag = "admin-accounts",
+    tag = "admin",
     summary = "Change the role of an account",
     security(("adminBearer" = [])),
     params(AdminSetAccountRolePath),

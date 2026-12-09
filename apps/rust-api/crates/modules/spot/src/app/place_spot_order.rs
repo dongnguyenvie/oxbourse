@@ -1,5 +1,6 @@
+use crate::domain::errors;
 use chrono::{DateTime, Utc};
-use oxb_kernel_core::{AppError, FieldError, codes};
+use oxb_kernel_core::AppError;
 use oxb_kernel_db::{ConstraintKind, DbError};
 use oxb_mod_ledger_port::{Amount, Book, EntryKind, NewHold, WalletType};
 use rust_decimal::Decimal;
@@ -86,10 +87,9 @@ impl UseCases {
             HoldAsset::Base => market.base_asset_id,
             HoldAsset::Quote => market.quote_asset_id,
         };
-        let hold_amount =
-            Amount::from_minor(i128::try_from(checked.hold_amount).map_err(|_| {
-                AppError::bad_request(codes::INVALID_LOT, "the order is too large")
-            })?);
+        let hold_amount = Amount::from_minor(
+            i128::try_from(checked.hold_amount).map_err(|_| errors::order_too_large())?,
+        );
         let deadline = self.place_deadline()?;
         let id = match self
             .insert_with_hold(&input, &market, shard, hold_asset_id, hold_amount, deadline)
@@ -185,10 +185,7 @@ impl UseCases {
             return Ok(None);
         };
         if !same_request(&row, input) {
-            return Err(AppError::conflict(
-                codes::IDEMPOTENCY_CONFLICT,
-                "this Idempotency-Key was used for another order",
-            ));
+            return Err(errors::order_key_reused());
         }
         let order = SpotOrder::from(row);
         let answered = order.status != OrderStatus::Pending;
@@ -276,10 +273,7 @@ impl UseCases {
         if let Some(found) = self.repeat(input).await? {
             return Ok(found);
         }
-        Err(AppError::validation([FieldError::new(
-            "body.clientOrderId",
-            "already used by an open order",
-        )]))
+        Err(errors::client_order_id_in_use())
     }
 
     /// The deadline of a place command written now (SPT-14): now plus `SPOT_PLACE_TTL_S`, to the

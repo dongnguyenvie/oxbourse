@@ -1,4 +1,5 @@
-use oxb_kernel_core::{AppError, codes};
+use crate::domain::errors;
+use oxb_kernel_core::AppError;
 
 use super::UseCases;
 use crate::infra;
@@ -24,11 +25,7 @@ impl UseCases {
             .iter()
             .any(|m| m.symbol == symbol);
         if !known {
-            return Err(AppError::new(
-                404,
-                codes::UNKNOWN_SYMBOL,
-                "no such spot market",
-            ));
+            return Err(errors::unknown_symbol());
         }
         Ok(self
             .engine

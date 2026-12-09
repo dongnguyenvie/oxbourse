@@ -10,17 +10,16 @@ impl UseCases {
         self.repo
             .revoke_session(self.db.conn(), &me.session_id, self.clock.now())
             .await?;
-        let _ = self
-            .record_audit(
-                caller,
-                Audit {
-                    action: ACTION_SIGN_OUT,
-                    actor_id: Some(me.admin_id.clone()),
-                    entity_id: Some(me.admin_id.clone()),
-                    after_state: None,
-                },
-            )
-            .await;
+        self.record_audit(
+            caller,
+            Audit {
+                action: ACTION_SIGN_OUT,
+                actor_id: Some(me.admin_id.clone()),
+                entity_id: Some(me.admin_id.clone()),
+                after_state: None,
+            },
+        )
+        .await;
         Ok(())
     }
 }

@@ -23,22 +23,20 @@ use chrono::{DateTime, Utc};
 use oxb_infra_audit::AuditWriter;
 use oxb_infra_ratelimit::Limiter;
 use oxb_kernel_core::enums::{FaucetGrantSource, PermissionKey};
-use oxb_kernel_core::{AppError, Clock, codes};
+use oxb_kernel_core::{AppError, Clock};
 use oxb_kernel_db::{Conn, Db, DbError, Tx};
 use oxb_kernel_http::{AdminPrincipal, GuardState, Guards};
 use oxb_kernel_money::Amount;
 use uuid::Uuid;
 
-use crate::domain::{Asset, AssetStats, Caps, Grant, Settings};
+use crate::domain::{
+    Asset, AssetStats, Caps, Grant, Settings, invalid_principal_id, permission_required,
+};
 
 /// The tables of the module (`faucet_*`) and the asset registry it reads (WAL-2). `conn` is the
 /// pool or the open transaction.
 #[async_trait]
 pub trait Repository: Send + Sync {
-    /// The registry asset of a code.
-    async fn asset(&self, conn: Conn<'_>, code: &str) -> Result<Option<Asset>, DbError>;
-    /// The registry assets of these codes, any state.
-    async fn assets(&self, conn: Conn<'_>, codes: &[String]) -> Result<Vec<Asset>, DbError>;
     /// The pause switch (FCT-4).
     async fn settings(&self, conn: Conn<'_>) -> Result<Settings, DbError>;
     /// The pause switch, locked `FOR UPDATE`.
@@ -100,8 +98,17 @@ pub trait Staff: Send + Sync {
     fn grants(&self, role: &str, permission: PermissionKey) -> bool;
 }
 
+/// What the module asks of the assets module: registry assets by code (WAL-2), in the faucet's
+/// words (ENG-567, ENG-583). The faucet never queries `assets`.
+#[async_trait]
+pub trait Assets: Send + Sync {
+    /// The registry assets of these codes, any state, ordered by code.
+    async fn assets(&self, codes: &[String]) -> Result<Vec<Asset>, AppError>;
+}
+
 /// The adapters of the other modules, built by `oxb_app` (ENG-583).
 pub struct Providers {
+    pub assets: Arc<dyn Assets>,
     pub funds: Arc<dyn Funds>,
     pub members: Arc<dyn Members>,
     pub staff: Arc<dyn Staff>,
@@ -147,6 +154,7 @@ pub struct UseCases {
     funds: Arc<dyn Funds>,
     members: Arc<dyn Members>,
     staff: Arc<dyn Staff>,
+    assets: Arc<dyn Assets>,
 }
 
 impl UseCases {
@@ -163,6 +171,7 @@ impl UseCases {
             funds: c.providers.funds,
             members: c.providers.members,
             staff: c.providers.staff,
+            assets: c.providers.assets,
         }
     }
 
@@ -175,7 +184,7 @@ impl UseCases {
         if self.staff.grants(&admin.role, permission) {
             Ok(())
         } else {
-            Err(AppError::forbidden(codes::PERMISSION_REQUIRED, ""))
+            Err(permission_required())
         }
     }
 
@@ -187,10 +196,11 @@ impl UseCases {
             .caps(code)
             .ok_or_else(crate::domain::asset_unavailable)?;
         let asset = self
-            .repo
-            .asset(self.db.conn(), code)
+            .assets
+            .assets(&[code.to_owned()])
             .await?
-            .filter(|a| a.enabled)
+            .into_iter()
+            .find(|a| a.code == code && a.enabled)
             .ok_or_else(crate::domain::asset_unavailable)?;
         Ok((asset, caps))
     }
@@ -198,7 +208,7 @@ impl UseCases {
 
 /// A principal id as a uuid; one that does not parse is not authenticated.
 pub(crate) fn principal_uuid(id: &str) -> Result<Uuid, AppError> {
-    Uuid::parse_str(id).map_err(|_| AppError::unauthenticated("invalid principal id"))
+    Uuid::parse_str(id).map_err(|_| invalid_principal_id())
 }
 
 /// Gives the `AdminAuth` and `MemberAuth` extractors the guards of `Deps`.

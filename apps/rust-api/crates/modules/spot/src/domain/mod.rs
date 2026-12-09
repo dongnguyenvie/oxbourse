@@ -2,6 +2,7 @@
 //! state (SPT-3, SPT-10..12).
 
 pub mod engine;
+pub mod errors;
 pub mod jobs;
 pub mod market;
 pub mod order;

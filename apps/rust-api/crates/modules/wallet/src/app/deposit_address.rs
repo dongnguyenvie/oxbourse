@@ -10,20 +10,13 @@ use uuid::Uuid;
 
 use super::{UseCases, member_uuid};
 use crate::domain::{
-    DepositAsset, DepositNetwork, MemberDepositAddress, asset_not_found, deposit_disabled,
-    deposit_unavailable,
+    DepositNetwork, MemberDepositAddress, asset_not_found, deposit_disabled, deposit_unavailable,
 };
 
-/// The deposit tables of the module (`wallet_deposit_addresses`, its index sequence) and the
-/// asset registry it reads (WAL-2). `conn` is the pool or the open transaction.
+/// The deposit tables of the module (`wallet_deposit_addresses`, its index sequence). `conn` is
+/// the pool or the open transaction.
 #[async_trait]
 pub trait DepositRepository: Send + Sync {
-    /// The asset by code with every network of it; `None` for an unknown asset.
-    async fn deposit_asset(
-        &self,
-        conn: Conn<'_>,
-        asset_code: &str,
-    ) -> Result<Option<DepositAsset>, DbError>;
     /// The member's deposit address, if one was allocated.
     async fn member_deposit_address(
         &self,
@@ -65,9 +58,9 @@ impl UseCases {
     ) -> Result<DepositAddress, AppError> {
         let member = member_uuid(user_id)?;
         let found = self
-            .deposits
-            .deposit_asset(self.db.conn(), asset)
+            .registry()
             .await?
+            .deposit_asset(asset)?
             .ok_or_else(asset_not_found)?;
         let networks: Vec<DepositNetwork> = found
             .networks

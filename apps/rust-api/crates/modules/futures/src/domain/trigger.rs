@@ -4,6 +4,7 @@
 
 use uuid::Uuid;
 
+use super::hedge::PositionSide;
 use super::order::{OrderType, Side, TimeInForce, WorkingType};
 
 /// One untriggered order of a symbol (FUT-18).
@@ -25,6 +26,8 @@ pub struct TriggerOrder {
     pub parent: Option<u64>,
     /// Attached to no order, or its parent has filled (FUT-8): only armed orders fire.
     pub armed: bool,
+    /// The position side it trades (RSK-53): the trigger book of that side evaluates it.
+    pub position_side: PositionSide,
 }
 
 /// One price tick the trigger book is evaluated on (FUT-6): a mark tick of `evt.mark_<symbol>.0`

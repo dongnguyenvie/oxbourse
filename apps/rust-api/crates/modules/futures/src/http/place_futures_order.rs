@@ -9,8 +9,8 @@ use serde::Deserialize;
 use utoipa::ToSchema;
 
 use super::schemas::{
-    FuturesOrderBody, SideChoice, TifChoice, TypeChoice, WorkingTypeChoice, answered_status,
-    idempotency_key, invalid, member_id, positive, required_symbol,
+    FuturesOrderBody, PositionSideChoice, SideChoice, TifChoice, TypeChoice, WorkingTypeChoice,
+    answered_status, idempotency_key, invalid, member_id, positive, required_symbol,
 };
 use crate::app::{PlaceFuturesOrderInput, UseCases};
 use crate::domain::OrderRequest;
@@ -67,6 +67,12 @@ pub struct PlaceFuturesOrderRequest {
     #[serde(default)]
     #[schema(nullable = false, pattern = r"^[A-Za-z0-9._:-]{1,36}$")]
     client_order_id: Option<String>,
+    /// The position the order trades: absent or `BOTH` in one-way mode; `LONG` or `SHORT` in
+    /// hedge mode, where an order that closes its side is reduce-only and `reduceOnly` is not
+    /// given (RSK-53)
+    #[serde(default)]
+    #[schema(inline, nullable = false)]
+    position_side: Option<PositionSideChoice>,
 }
 
 #[utoipa::path(
@@ -132,13 +138,16 @@ pub(super) async fn place_futures_order(
             .transpose()?,
     };
     let out = cases
-        .place_futures_order(PlaceFuturesOrderInput {
-            member_id: member_id(&auth)?,
-            symbol,
-            request,
-            client_order_id: body.client_order_id,
-            idempotency_key: key,
-        })
+        .place_futures_order_on(
+            PlaceFuturesOrderInput {
+                member_id: member_id(&auth)?,
+                symbol,
+                request,
+                client_order_id: body.client_order_id,
+                idempotency_key: key,
+            },
+            body.position_side.map(Into::into),
+        )
         .await?;
     Ok((answered_status(out.answered), Json(out.order.into())))
 }

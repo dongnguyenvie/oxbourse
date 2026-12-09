@@ -10,10 +10,7 @@ impl UseCases {
     /// member's.
     pub async fn unlink_identity(&self, user_id: &str, identity_id: &str) -> Result<(), AppError> {
         let mut tx = self.db.begin().await?;
-        if let Err(e) = self.unlink_in(&mut tx, user_id, identity_id).await {
-            let _ = tx.rollback().await;
-            return Err(e);
-        }
+        self.unlink_in(&mut tx, user_id, identity_id).await?;
         tx.commit().await?;
         Ok(())
     }

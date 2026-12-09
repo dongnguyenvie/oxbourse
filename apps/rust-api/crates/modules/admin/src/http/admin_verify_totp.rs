@@ -14,7 +14,7 @@ use crate::app::{AdminVerifyTotpInput, RateKey, UseCases};
     post,
     path = "/admin/auth/totp/verify",
     operation_id = "adminVerifyTotp",
-    tag = "admin-auth",
+    tag = "admin",
     summary = "Staff sign-in, step 2: authenticator or recovery code",
     request_body = AdminTotpCodeRequest,
     responses((status = 200, description = "OK", body = SessionBody), oxb_kernel_http::openapi::ValidationFailed)

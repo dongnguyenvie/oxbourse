@@ -1,5 +1,6 @@
+use crate::domain::errors;
 use oxb_kernel_core::enums::{LegalDocumentType, Locale};
-use oxb_kernel_core::{AppError, codes, ids};
+use oxb_kernel_core::{AppError, ids};
 use serde_json::json;
 
 use super::cache::VERSIONS_KEY;
@@ -27,7 +28,7 @@ impl UseCases {
         meta: Meta,
     ) -> Result<LegalDocument, AppError> {
         if !is_legal_version(&input.version) {
-            return Err(AppError::bad_request(codes::INVALID_VERSION, ""));
+            return Err(errors::invalid_version());
         }
         let doc = LegalDocument {
             id: ids::new_string(),
@@ -39,10 +40,9 @@ impl UseCases {
         };
         let mut tx = self.db.begin().await.map_err(AppError::internal)?;
         if let Err(e) = self.repo.create_legal(tx.conn(), &doc, actor_id).await {
-            let _ = tx.rollback().await;
             return Err(
                 if e.constraint_kind() == Some(oxb_kernel_db::ConstraintKind::Unique) {
-                    AppError::bad_request(codes::VERSION_EXISTS, "")
+                    errors::version_exists()
                 } else {
                     AppError::internal(e)
                 },
@@ -53,24 +53,21 @@ impl UseCases {
             "locale": doc.locale.as_str(),
             "version": doc.version,
         });
-        if let Err(e) = self
-            .record(
-                &mut tx,
-                actor_id,
-                AUDIT_ACTION_LEGAL_PUBLISH,
-                AUDIT_ENTITY_LEGAL_DOCUMENT,
-                &doc.id,
-                None,
-                Some(after),
-                &meta,
-            )
-            .await
-        {
-            let _ = tx.rollback().await;
-            return Err(e);
-        }
+        self.record(
+            &mut tx,
+            actor_id,
+            AUDIT_ACTION_LEGAL_PUBLISH,
+            AUDIT_ENTITY_LEGAL_DOCUMENT,
+            &doc.id,
+            None,
+            Some(after),
+            &meta,
+        )
+        .await?;
         tx.commit().await.map_err(AppError::internal)?;
-        let _ = self.cache.delete(&[VERSIONS_KEY]).await;
+        if let Err(e) = self.cache.delete(&[VERSIONS_KEY]).await {
+            tracing::warn!(error = %e, "legal versions cache invalidation failed (ENG-80)");
+        }
         Ok(doc)
     }
 }
