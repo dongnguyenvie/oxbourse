@@ -19,3 +19,14 @@ pub const WITHDRAWAL_SEND: &str = "wallet.withdrawal-send";
 pub const WITHDRAWAL_SEND_SCHEDULE: &str = "wallet-withdrawal-send";
 /// The cron of [`WITHDRAWAL_SEND`], UTC, seconds first: every 15 s.
 pub const WITHDRAWAL_SEND_CRON: &str = "*/15 * * * * *";
+
+/// `wallet.sweep` (WAL-23, WAL-24, WAL-33, WAL-34): one pass of the sweep path, no payload.
+/// Follows the open sweep transactions (broadcast, rebroadcast, confirm with their gas posted),
+/// alerts when a hot wallet is above its limit, then signs the sweeps (or their gas top-ups) of
+/// deposit addresses holding at least the network's `sweep_min`. Scheduled every minute
+/// ([`SWEEP_CRON`]); a failed pass is not retried, the next one picks up the same rows.
+pub const SWEEP: &str = "wallet.sweep";
+/// Schedule id of [`SWEEP`] (a shipped id never changes, ENG-103).
+pub const SWEEP_SCHEDULE: &str = "wallet-sweep";
+/// The cron of [`SWEEP`], UTC, seconds first: every minute.
+pub const SWEEP_CRON: &str = "0 * * * * *";

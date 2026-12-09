@@ -143,6 +143,9 @@ pub struct Receipt {
     pub success: bool,
     /// Gas used.
     pub gas_used: u64,
+    /// The wei per gas the transaction paid (`effectiveGasPrice`); `None` when the node leaves
+    /// it out.
+    pub effective_gas_price: Option<u128>,
 }
 
 /// The fee market at the head (EIP-1559), wei per gas.

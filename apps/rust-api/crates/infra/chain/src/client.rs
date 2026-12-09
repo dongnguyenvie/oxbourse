@@ -185,6 +185,10 @@ impl<T: RpcTransport> ChainClient<T> {
             block_hash: Hash::parse(field(&v, "blockHash")?)?,
             success: hex::quantity(field(&v, "status")?)? == 1,
             gas_used: hex::quantity(field(&v, "gasUsed")?)?,
+            effective_gas_price: match v.get("effectiveGasPrice").and_then(Value::as_str) {
+                Some(p) => Some(hex::amount(&hex::decode(&even(p))?)?),
+                None => None,
+            },
         }))
     }
 

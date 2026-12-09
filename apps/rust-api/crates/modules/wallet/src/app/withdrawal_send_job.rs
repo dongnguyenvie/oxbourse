@@ -49,6 +49,10 @@ pub struct TxReceipt {
     pub block_number: u64,
     /// Receipt status 1; a reverted transaction moved nothing.
     pub success: bool,
+    /// Gas the transaction used (a reverted one too).
+    pub gas_used: u64,
+    /// The wei per gas it paid; `None` when the node does not report it.
+    pub effective_gas_price: Option<u128>,
 }
 
 /// How the node took a raw transaction.
@@ -86,6 +90,10 @@ pub trait ChainWriter: Send + Sync {
     async fn send_raw(&self, raw: &str) -> Result<SendOutcome, AppError>;
     /// The receipt of a mined transaction; `None` while it is not mined.
     async fn receipt(&self, tx_hash: &str) -> Result<Option<TxReceipt>, AppError>;
+    /// The coin balance of `address` at the head, wei (sweeps, WAL-33).
+    async fn native_balance(&self, address: &str) -> Result<u128, AppError>;
+    /// The ERC-20 balance of `holder` at the head of the token at `contract`, base units.
+    async fn token_balance(&self, contract: &str, holder: &str) -> Result<u128, AppError>;
 }
 
 /// The signing path's tables: `wallet_nonces` and the chain fields of `wallet_withdrawals`.
