@@ -3,7 +3,7 @@ title: "OXB-5.4 Settlement: win, lose, tie, void, idempotent resume"
 id: OXB-5.4
 kind: phase
 plan: OXB-5
-status: in-progress
+status: done
 area: rust
 model: opus
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 4
 started: "2026-12-09"
-started_at: "2026-12-09T10:45:18.232Z"
+finished: "2026-12-09"
+minutes: 6
 ---
 
 # OXB-5.4 Settlement: win, lose, tie, void, idempotent resume
@@ -79,3 +80,4 @@ BIN-12, BIN-13, BIN-14; the settlement detail is written into the spec as BIN-21
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 6m: settle_rounds in binary.advance-rounds: won/lost/tie/void per BIN-12/14, one binary_payout entry per paid order keyed binary:<roundId>:<orderId>, per-order tx with SKIP LOCKED and open-guarded close, settling->settled when no open order; BinaryLedgerAdapter (system binary_pool, wallet binary, order book); spec BIN-21
