@@ -1,0 +1,13 @@
+[package]
+name = "oxb_mod_assets_port"
+version = "0.0.0"
+edition = "2024"
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+# What other modules may use of assets: topics and payloads (DTOs) only, no storage, no HTTP (ENG-583).
+[dependencies]
+serde.workspace = true
