@@ -169,10 +169,7 @@ impl UseCases {
         if row.status == WalletStatus::Closed.as_str() {
             return Ok(CopyWallet::of(row, nickname, 0, 0, 0, shares));
         }
-        let available = self
-            .accounts
-            .available(tx, row.id, row.asset_id)
-            .await?;
+        let available = self.accounts.available(tx, row.id, row.asset_id).await?;
         let (margin, unrealized) = self.accounts.held(row.id, row.asset_id).await?;
         Ok(CopyWallet::of(
             row, nickname, available, margin, unrealized, shares,

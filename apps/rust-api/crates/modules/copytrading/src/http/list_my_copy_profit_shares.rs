@@ -11,8 +11,8 @@ use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
 
 use super::schemas::{invalid, member_id};
+use crate::app::ListMyCopyProfitShares as ShareLine;
 use crate::app::UseCases;
-use crate::infra::my_activity::ShareLine;
 
 // The query of `listMyCopyProfitShares`.
 #[derive(Debug, Deserialize, IntoParams)]

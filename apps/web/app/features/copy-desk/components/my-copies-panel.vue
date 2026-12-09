@@ -30,8 +30,8 @@ const unfollowOpen = ref(false);
 const mirrorFailure = ref<string | null>(null);
 
 /** The colour class of a signed minor-unit amount (CPY-76). */
-const pnlClass = (minor: string | null) => {
-  const t = minor === null ? 'flat' : trend(minor);
+const pnlClass = (minor: string | null | undefined) => {
+  const t = minor == null ? 'flat' : trend(minor);
   return { 'text-success': t === 'up', 'text-destructive': t === 'down' };
 };
 const statusTone = (s: string) => (s === 'active' ? 'success' : s === 'stopped' ? 'danger' : 'muted');
@@ -100,15 +100,24 @@ async function toggleMirrors(w: CopyWalletView) {
         </div>
         <div>
           <dt class="text-xs text-muted-foreground">{{ $t('copyDesk.mine.realized') }}</dt>
-          <dd class="font-mono font-semibold tabular-nums" :class="pnlClass(w.realizedPnl)">{{ w.realizedPnl === null ? '–' : usdt(w.realizedPnl) }}</dd>
+          <dd class="font-mono font-semibold tabular-nums" :class="pnlClass(w.realizedPnl)">
+            {{ w.realizedPnl == null ? '–' : usdt(w.realizedPnl) }}
+          </dd>
         </div>
         <div>
           <dt class="text-xs text-muted-foreground">{{ $t('copyDesk.mine.unrealized') }}</dt>
-          <dd class="font-mono font-semibold tabular-nums" :class="pnlClass(w.unrealizedPnl)">{{ usdt(w.unrealizedPnl) }}</dd>
+          <dd class="font-mono font-semibold tabular-nums" :class="pnlClass(w.unrealizedPnl)">
+            {{ usdt(w.unrealizedPnl) }}
+          </dd>
         </div>
         <div>
           <dt class="text-xs text-muted-foreground">{{ $t('copyDesk.mine.roi') }}</dt>
-          <dd class="font-mono font-semibold tabular-nums" :class="pnlClass(w.roiBps === null ? null : String(w.roiBps))">{{ w.roiBps === null ? '–' : percent(w.roiBps) + '%' }}</dd>
+          <dd
+            class="font-mono font-semibold tabular-nums"
+            :class="pnlClass(w.roiBps == null ? null : String(w.roiBps))"
+          >
+            {{ w.roiBps == null ? '–' : percent(w.roiBps) + '%' }}
+          </dd>
         </div>
         <div>
           <dt class="text-xs text-muted-foreground">{{ $t('copyDesk.mine.sharesPaid') }}</dt>

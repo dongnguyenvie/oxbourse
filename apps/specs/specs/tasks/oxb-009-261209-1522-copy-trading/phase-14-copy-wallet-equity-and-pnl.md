@@ -3,7 +3,7 @@ title: OXB-9.14 Copy wallet equity and PnL
 id: OXB-9.14
 kind: phase
 plan: OXB-9
-status: in-progress
+status: done
 area: rust
 model: sonnet
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-10"
 order: 14
 started: "2026-12-10"
-started_at: "2026-12-09T17:14:09.348Z"
+finished: "2026-12-10"
+minutes: 54
 ---
 
 # OXB-9.14 Copy wallet equity and PnL
@@ -65,3 +66,4 @@ CPY-76 (new), XUI-20, XUI-21 (amended).
 ## Log
 
 - 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 54m: CPY-76 equity/PnL on listMyCopyWallets+getMyCopyWallet; moderationReason shown on lead dashboard; fixed two ENG-582 imports from 9.7
