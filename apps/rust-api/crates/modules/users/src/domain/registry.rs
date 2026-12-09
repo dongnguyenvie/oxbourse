@@ -151,4 +151,10 @@ pub const REGISTRY: &[DataFate] = &[
             "Trading records: the fills behind the ledger trade entries, kept with the ledger (LED-4).",
         ),
     },
+    DataFate {
+        table: "spot_listen_keys",
+        fate: Fate::Keep(
+            "Short-lived stream credentials: expire 60 minutes after the last keepalive (XAP-31) and hold no personal data.",
+        ),
+    },
 ];
