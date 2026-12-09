@@ -3,7 +3,7 @@ title: OXB-14.40 Spot owns the trade posting rule and the matching shard runner
 id: OXB-14.40
 kind: phase
 plan: OXB-14
-status: in-progress
+status: done
 area: rust
 model: opus
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-10
 updated: "2026-12-10"
 order: 40
 started: "2026-12-10"
-started_at: "2026-12-09T20:55:01.742Z"
+finished: "2026-12-10"
+minutes: 26
 ---
 
 # OXB-14.40 Spot owns the trade posting rule and the matching shard runner
@@ -61,3 +62,4 @@ From the decision of OXB-14.20 (plan Decisions): `oxb_app` is wiring only.
 ## Log
 
 - 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 26m: spot owns trade_entry, shard runner, store; ledger engine types in ledger_port; module->engine edge
