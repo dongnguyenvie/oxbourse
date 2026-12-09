@@ -3,7 +3,7 @@ title: OXB-8.5 Liquidation and insurance fund
 id: OXB-8.5
 kind: phase
 plan: OXB-8
-status: in-progress
+status: done
 area: rust
 model: opus
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 5
 started: "2026-12-09"
-started_at: "2026-12-09T11:55:19.802Z"
+finished: "2026-12-09"
+minutes: 6
 ---
 
 # OXB-8.5 Liquidation and insurance fund
@@ -78,3 +79,4 @@ RSK-20..23, and RSK-24..27 written here; rules not yet specified are written int
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 6m: oxb_engine_risk liquidation: Liquidator on mark ticks (partial, full IOC at bankruptcy, then market; ratio order; cancels; liquidation order id bit), settle_liquidation_fill balanced flows to insurance fund with shortfall (RSK-22, ADL hook ShortfallPolicy); spec RSK-24..27
