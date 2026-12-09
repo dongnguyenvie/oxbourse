@@ -54,7 +54,7 @@ Spec: `apps/specs/specs/oxbourse/` — CPY-1, CPY-20, CPY-30 and the rules each 
 | [OXB-9.8](./phase-08-admin-lead-trader-moderation) | Admin: lead trader moderation | web | sonnet | no | OXB-9.1 |
 | [OXB-9.9](./phase-09-copy-en-and-vi-text-for) | Copy: EN and VI text for copy trading | web | haiku | no | OXB-9.6, OXB-9.7 |
 | [OXB-9.10](./phase-10-benchmark-mirroring-latency-for-1000-copiers) | Benchmark: mirroring latency for 1000 copiers | rust | sonnet | no | OXB-9.3, OXB-9.13 |
-| [OXB-9.11](./phase-11-test-mirroring-idempotency-isolation-profit-share) | Test: mirroring idempotency, isolation, profit-share property tests | test | opus | no | OXB-9.1, OXB-9.2, OXB-9.3, OXB-9.4, OXB-9.5, OXB-9.6, OXB-9.7, OXB-9.8, OXB-9.9, OXB-9.10, OXB-9.15, OXB-9.16, OXB-9.17, OXB-9.18, OXB-9.19, OXB-9.20 |
+| [OXB-9.11](./phase-11-test-mirroring-idempotency-isolation-profit-share) | Test: mirroring idempotency, isolation, profit-share property tests | test | opus | no | OXB-9.1, OXB-9.2, OXB-9.3, OXB-9.4, OXB-9.5, OXB-9.6, OXB-9.7, OXB-9.8, OXB-9.9, OXB-9.10, OXB-9.15, OXB-9.16, OXB-9.17, OXB-9.18, OXB-9.19, OXB-9.20, OXB-9.21 |
 | [OXB-9.12](./phase-12-lead-portfolio-trading-and-funding) | Lead portfolio trading and funding | rust | opus | no | OXB-9.3 |
 | [OXB-9.13](./phase-13-fix-mirroring-p99-is-414-508) | Fix: Mirroring p99 is 414-508 ms for 1000 copiers; CPY-24 requires <= 200 ms | rust | opus | no | — |
 | [OXB-9.14](./phase-14-copy-wallet-equity-and-pnl) | Copy wallet equity and PnL | rust | sonnet | no | OXB-9.7 |
@@ -64,6 +64,7 @@ Spec: `apps/specs/specs/oxbourse/` — CPY-1, CPY-20, CPY-30 and the rules each 
 | [OXB-9.18](./phase-18-fix-stats-job-binds-naivedate-min) | Fix: Stats job binds NaiveDate::MIN, Postgres date out of range | rust | haiku | no | — |
 | [OXB-9.19](./phase-19-fix-stats-read-the-lead-s) | Fix: Stats read the lead's personal account, not the portfolio's | rust | sonnet | no | — |
 | [OXB-9.20](./phase-20-fix-mirroring-p99-on-the-real) | Fix: Mirroring p99 on the real ledger adapter misses CPY-24; bench seed broken | rust | opus | no | — |
+| [OXB-9.21](./phase-21-fix-unbounded-fan-out-pass-exhausts) | Fix: Unbounded fan-out pass exhausts the pool with many portfolios | rust | sonnet | no | — |
 <!-- phases:end -->
 
 ## Success criteria

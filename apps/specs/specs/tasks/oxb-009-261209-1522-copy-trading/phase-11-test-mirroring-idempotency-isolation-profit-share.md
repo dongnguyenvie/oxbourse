@@ -3,14 +3,14 @@ title: "OXB-9.11 Test: mirroring idempotency, isolation, profit-share property t
 id: OXB-9.11
 kind: phase
 plan: OXB-9
-status: blocked
+status: done
 area: test
 model: opus
 brainstorm: no
 priority: P2
 owner: Dong Nguyen
 branch: task/oxb-9-11
-blocked_by: [OXB-9.1, OXB-9.2, OXB-9.3, OXB-9.4, OXB-9.5, OXB-9.6, OXB-9.7, OXB-9.8, OXB-9.9, OXB-9.10, OXB-9.15, OXB-9.16, OXB-9.17, OXB-9.18, OXB-9.19, OXB-9.20]
+blocked_by: [OXB-9.1, OXB-9.2, OXB-9.3, OXB-9.4, OXB-9.5, OXB-9.6, OXB-9.7, OXB-9.8, OXB-9.9, OXB-9.10, OXB-9.15, OXB-9.16, OXB-9.17, OXB-9.18, OXB-9.19, OXB-9.20, OXB-9.21]
 specs: [CPY-32, CPY-22, CPY-23]
 created: 2026-12-09
 updated: "2026-12-10"
@@ -18,6 +18,7 @@ order: 11
 started: "2026-12-10"
 rerun: yes
 minutes: 0
+finished: "2026-12-10"
 ---
 
 # OXB-9.11 Test: mirroring idempotency, isolation, profit-share property tests
@@ -90,7 +91,7 @@ states the bound the property proves (the peak cumulative net profit at a settle
   INSERT misses `slippage_bps`: no copy is ever written), OXB-9.18 (the stats job binds
   `NaiveDate::MIN`), OXB-9.19 (stats read the lead's personal account, CPY-73), OXB-9.20 (p99
   1.36 s on the real ledger adapter against CPY-24's 200 ms; the bench seed misses
-  `profit_share_bps`). With the first four fixed, the copy-trading flows above pass.
+  `profit_share_bps`), OXB-9.21 (the fan-out pass runs every portfolio at once and starves the pool: `/readyz` 503 with about 160 portfolios, so `run_boots_and_shuts_down` fails on a database the suites filled; it passes on a fresh one). With the first four fixed, the copy-trading flows above pass.
 - Not covered here: placing, cancelling and closing desk orders through a matching shard (the
   futures suites cover the order path; the desk tests check the 404s, the suspended refusal,
   `ORDER_NOT_OPEN`, leverage on the portfolio's account and the empty reads).
@@ -104,3 +105,5 @@ states the bound the property proves (the peak cumulative net profit at a settle
 - 2026-12-10 waiting for OXB-9.18 too
 - 2026-12-10 waiting for OXB-9.19 too
 - 2026-12-10 waiting for OXB-9.20 too
+- 2026-12-10 waiting for OXB-9.21 too
+- 2026-12-10 blocked → done (Dong Nguyen): suites written; 7 real bugs filed as OXB-9.15..9.21, their tests ignored naming the fix; rerun after the fixes
