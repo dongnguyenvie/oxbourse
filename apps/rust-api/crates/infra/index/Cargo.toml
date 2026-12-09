@@ -28,6 +28,8 @@ tracing.workspace = true
 
 [dev-dependencies]
 oxb_infra_eventlog = { path = "../eventlog", features = ["memory"] }
+oxb_infra_index = { path = ".", features = ["contract"] }
+oxb_infra_feeds = { path = "../feeds", features = ["replay"] }
 
 [lints]
 workspace = true

@@ -3209,6 +3209,7 @@ version = "0.0.0"
 dependencies = [
  "async-trait",
  "futures-util",
+ "oxb_infra_feeds",
  "rust_decimal",
  "serde",
  "serde_json",
@@ -3225,6 +3226,7 @@ dependencies = [
  "async-trait",
  "oxb_infra_eventlog",
  "oxb_infra_feeds",
+ "oxb_infra_index",
  "prometheus",
  "rust_decimal",
  "serde",
