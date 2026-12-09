@@ -8,11 +8,29 @@
 //! Layout: each side is a `BTreeMap` of price → [`Level`], a FIFO queue of resting orders kept as
 //! an intrusive doubly linked list inside one slot arena; an index of order id → slot makes
 //! [`OrderBook::cancel`] O(1) for the queue unlink (plus O(log levels) only when the level
-//! empties). Matching (SPT-4) is built on [`OrderBook::best`], [`OrderBook::front`] and
-//! [`OrderBook::reduce`] in OXB-7.2.
+//! empties).
+//!
+//! Matching: [`Matcher::execute`] takes a [`Command`] and appends [`Event`]s (SPT-7): `LIMIT`
+//! GTC / IOC / FOK / post-only and `MARKET` by size or quote amount with a slippage cap (SPT-2),
+//! price-time priority (SPT-4), self-trade prevention `cancel-newest` (SPT-5) and maker / taker
+//! fees in the received asset, rounded up (SPT-6, EXC-11). Money is integer minor units
+//! (EXC-10); floats are denied.
+
+#![deny(clippy::float_arithmetic)]
 
 mod book;
+mod command;
+mod event;
+mod matcher;
+mod spec;
 mod types;
 
 pub use book::{LevelView, OrderBook};
+pub use command::{Command, MarketAmount, NewOrder, OrderKind, TimeInForce};
+pub use event::{CancelReason, Event, RejectReason, Remaining, Trade};
+pub use matcher::Matcher;
+pub use spec::{
+    Asset, BPS_DENOM, DEFAULT_MAKER_FEE_BPS, DEFAULT_MARKET_MAX_SLIPPAGE_BPS,
+    DEFAULT_TAKER_FEE_BPS, Fee, SpecError, SymbolSpec, fee,
+};
 pub use types::{BookError, Lots, MemberId, OrderId, RestingOrder, Seq, Side, Ticks};

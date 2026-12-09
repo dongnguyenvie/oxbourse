@@ -192,6 +192,24 @@ impl OrderBook {
         Ok(node.order)
     }
 
+    /// Resting orders of one side in matching order: best price first, each level oldest first
+    /// (SPT-4). Used by the FOK fillability check (OXB-7.2).
+    pub fn side_orders(&self, side: Side) -> Box<dyn Iterator<Item = &RestingOrder> + '_> {
+        match side {
+            Side::Buy => Box::new(
+                self.bids
+                    .keys()
+                    .rev()
+                    .flat_map(move |&p| self.level_orders(Side::Buy, p)),
+            ),
+            Side::Sell => Box::new(
+                self.asks
+                    .keys()
+                    .flat_map(move |&p| self.level_orders(Side::Sell, p)),
+            ),
+        }
+    }
+
     /// Every resting order, bids best first then asks best first, each level in queue order;
     /// the order a snapshot writes them (EXC-24).
     pub fn orders(&self) -> impl Iterator<Item = &RestingOrder> {
