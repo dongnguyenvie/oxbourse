@@ -3,7 +3,9 @@ use crate::{BoxFuture, Sender, SmsError};
 /// Twilio settings (`TWILIO_*`).
 #[derive(Debug, Clone)]
 pub struct TwilioOptions {
+    /// Account sid.
     pub account_sid: String,
+    /// Auth token.
     pub auth_token: String,
     /// Sender number or messaging service, E.164.
     pub from: String,
@@ -16,6 +18,7 @@ pub struct TwilioSender {
 }
 
 impl TwilioSender {
+    /// Creates a new instance.
     pub fn new(options: TwilioOptions) -> Self {
         Self {
             client: reqwest::Client::new(),

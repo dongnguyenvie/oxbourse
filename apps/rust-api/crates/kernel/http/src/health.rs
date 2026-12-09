@@ -21,6 +21,7 @@ use crate::error::quiet_problem_response;
 use crate::extract::Json;
 
 // The liveness body (a plain comment: the component has no description).
+/// Healthz response.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 #[schema(as = HealthOutputBody)]

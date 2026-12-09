@@ -11,6 +11,7 @@
 //!
 //! Floats never hold money here: `clippy::float_arithmetic` is denied.
 
+#![deny(missing_docs)]
 #![deny(clippy::float_arithmetic)]
 
 mod amount;

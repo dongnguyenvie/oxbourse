@@ -6,6 +6,7 @@ use serde::Serialize;
 use utoipa::ToSchema;
 
 // The cursor state of a page.
+/// Page info body.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[schema(as = PageInfo)]
