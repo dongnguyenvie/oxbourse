@@ -55,6 +55,10 @@ async fn ws_route(
     ws: WebSocketUpgrade,
     headers: HeaderMap,
 ) -> Response {
+    // `anon=<ip>`: an anonymous socket counted under that IP.
+    if let Some(ip) = q.get("anon") {
+        return hub.upgrade_anonymous(ws, &headers, ip.clone());
+    }
     let member = Member {
         user_id: q.get("user").cloned().unwrap_or_else(|| "u1".into()),
         session_id: q.get("session").cloned().unwrap_or_else(|| "s1".into()),

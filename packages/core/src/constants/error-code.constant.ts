@@ -99,6 +99,31 @@ export const ErrorCode = {
   LEDGER_UNBALANCED: 'LEDGER_UNBALANCED',
   INSUFFICIENT_FUNDS: 'INSUFFICIENT_FUNDS',
   IDEMPOTENCY_CONFLICT: 'IDEMPOTENCY_CONFLICT',
+  /** A ledger adjustment is approved by a staff member other than its requester (XAD-31). */
+  FOUR_EYES_REQUIRED: 'FOUR_EYES_REQUIRED',
+  /** The ledger adjustment was already approved or rejected (XAD-31). */
+  ADJUSTMENT_DECIDED: 'ADJUSTMENT_DECIDED',
+
+  // Spot (SPT-3, SPT-8, SPT-9, SPT-26).
+  INVALID_TICK: 'INVALID_TICK',
+  INVALID_LOT: 'INVALID_LOT',
+  MIN_NOTIONAL: 'MIN_NOTIONAL',
+  PRICE_BAND: 'PRICE_BAND',
+  ORDER_NOT_OPEN: 'ORDER_NOT_OPEN',
+  MARKET_HALTED: 'MARKET_HALTED',
+  MARKET_EXISTS: 'MARKET_EXISTS',
+  UNKNOWN_SYMBOL: 'UNKNOWN_SYMBOL',
+  ENGINE_BUSY: 'ENGINE_BUSY',
+  ENGINE_UNAVAILABLE: 'ENGINE_UNAVAILABLE',
+
+  // API keys and signed requests (XAP-6, XAP-7).
+  API_KEY_LIMIT: 'API_KEY_LIMIT',
+  API_KEY_INVALID: 'API_KEY_INVALID',
+  IP_NOT_ALLOWED: 'IP_NOT_ALLOWED',
+  TIMESTAMP_OUT_OF_WINDOW: 'TIMESTAMP_OUT_OF_WINDOW',
+  SIGNATURE_INVALID: 'SIGNATURE_INVALID',
+  SIGNATURE_REPLAY: 'SIGNATURE_REPLAY',
+  SCOPE_REQUIRED: 'SCOPE_REQUIRED',
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
@@ -166,6 +191,8 @@ export const AdminErrorCode = errorCodes(
   E.INVALID_RANGE,
   E.PERMISSION_REQUIRED,
   E.RESOURCE_VERSION_CONFLICT,
+  E.MARKET_EXISTS,
+  E.UNKNOWN_SYMBOL,
 );
 export type AdminErrorCode = (typeof AdminErrorCode)[keyof typeof AdminErrorCode];
 
@@ -209,3 +236,27 @@ export const SupportErrorCode = errorCodes(
   E.RATE_LIMITED,
 );
 export type SupportErrorCode = (typeof SupportErrorCode)[keyof typeof SupportErrorCode];
+
+/** The codes of the staff ledger operations (XAD-31). */
+export const AdminLedgerErrorCode = errorCodes(
+  E.NOT_FOUND,
+  E.INVALID_CURSOR,
+  E.PERMISSION_REQUIRED,
+  E.INSUFFICIENT_FUNDS,
+  E.FOUR_EYES_REQUIRED,
+  E.ADJUSTMENT_DECIDED,
+);
+export type AdminLedgerErrorCode = (typeof AdminLedgerErrorCode)[keyof typeof AdminLedgerErrorCode];
+
+export const ApiKeyErrorCode = errorCodes(
+  E.API_KEY_LIMIT,
+  E.API_KEY_INVALID,
+  E.IP_NOT_ALLOWED,
+  E.TIMESTAMP_OUT_OF_WINDOW,
+  E.SIGNATURE_INVALID,
+  E.SIGNATURE_REPLAY,
+  E.SCOPE_REQUIRED,
+  E.RATE_LIMITED,
+  E.NOT_FOUND,
+);
+export type ApiKeyErrorCode = (typeof ApiKeyErrorCode)[keyof typeof ApiKeyErrorCode];

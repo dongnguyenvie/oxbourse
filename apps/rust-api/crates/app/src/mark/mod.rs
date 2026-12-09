@@ -1,4 +1,4 @@
-//! The mark price feed of the `risk` service (RSK-1, RSK-8, MKD-23): at every 250 ms grid time it
+//! The mark price feed of the `risk` service (RSK-1, RSK-8, MKD-25): at every 250 ms grid time it
 //! reads the newest index tick (MKD-5) and the perp book (the [`MarketBoard`] ticker), steps each
 //! symbol's [`MarkPricer`], appends the [`MarkTick`] to the event log (`evt.mark_<symbol>.0`, its
 //! id the message id, EXC-26) and publishes it on the `mark.<symbol>` stream (MKD-20).
@@ -63,7 +63,7 @@ pub enum MarkFeedError {
     },
 }
 
-/// One mark tick: the event `evt.mark.<symbol>` and the `mark.<symbol>` frame (MKD-23).
+/// One mark tick: the event `evt.mark.<symbol>` and the `mark.<symbol>` frame (MKD-25).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MarkTick {
@@ -100,7 +100,7 @@ impl MarkTick {
         format!("mark.{symbol}.{at_ms}")
     }
 
-    /// The `mark.<symbol>` frame data (MKD-23): `{ symbol, atMs, markPrice, indexPrice, degraded }`.
+    /// The `mark.<symbol>` frame data (MKD-25): `{ symbol, atMs, markPrice, indexPrice, degraded }`.
     #[must_use]
     pub fn to_json(&self) -> serde_json::Value {
         json!({ "symbol": self.symbol, "atMs": self.at_ms, "markPrice": self.mark_price.to_string(),

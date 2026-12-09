@@ -25,7 +25,7 @@ use oxb_engine_risk::{
 };
 use oxb_infra_eventlog::{Appended, EventLog, EventLogError, Subject};
 use oxb_kernel_core::AppError;
-use oxb_mod_ledger::app::{EngineEntry, EnginePosting, EventDecoder};
+use oxb_mod_ledger::app::{EngineAccount, EngineEntry, EngineOp, EnginePosting, EventDecoder};
 use oxb_mod_ledger_port::{AccountKey, Book, EntryKind, Owner, Side, SubBalance, WalletType};
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
@@ -445,7 +445,7 @@ fn decode(payload: &[u8]) -> Result<FundingEvent, FundingFeedError> {
 pub struct FundingDecoder;
 
 impl EventDecoder for FundingDecoder {
-    fn entries(&self, payload: &[u8]) -> Result<Vec<EngineEntry>, AppError> {
+    fn ops(&self, payload: &[u8]) -> Result<Vec<EngineOp>, AppError> {
         let event = decode(payload).map_err(AppError::internal)?;
         let account = |owner: Owner, sub_balance| AccountKey {
             owner,
@@ -476,22 +476,22 @@ impl EventDecoder for FundingDecoder {
             } else {
                 (Side::Credit, Side::Debit)
             };
-            out.push(EngineEntry {
+            out.push(EngineOp::Post(EngineEntry {
                 kind: EntryKind::Funding,
                 reference: Some(event.reference(p.member_id)),
                 postings: vec![
                     EnginePosting {
-                        account: member,
+                        account: EngineAccount::Key(member),
                         side: member_side,
                         amount: abs,
                     },
                     EnginePosting {
-                        account: fund.clone(),
+                        account: EngineAccount::Key(fund.clone()),
                         side: fund_side,
                         amount: abs,
                     },
                 ],
-            });
+            }));
         }
         Ok(out)
     }

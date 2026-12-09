@@ -2,6 +2,12 @@
 //! case is one method in its own file; the traits they need are declared here, so a use case never
 //! sees sqlx. [`Ledger`] is what other modules use, through `oxb_app` adapters (ENG-583).
 
+mod admin_approve_ledger_adjustment;
+mod admin_ledger_adjustments;
+mod admin_reject_ledger_adjustment;
+mod admin_request_ledger_adjustment;
+mod admin_run_reconciliation;
+mod audit;
 mod create_transfer;
 mod ledger;
 mod list_balances;
@@ -11,18 +17,23 @@ mod publish_reconciliation_drifted;
 mod reconcile_job;
 pub mod writer;
 
+pub use admin_ledger_adjustments::AdjustmentsFilter;
+pub use admin_request_ledger_adjustment::RequestAdjustmentInput;
+pub use audit::Meta;
 pub use create_transfer::{CreateTransfer, CreateTransferInput};
 pub use ledger::Ledger;
 pub use list_balances::{ListBalances, ListBalancesFilter};
 pub use list_ledger_entries::{ListLedgerEntries, ListLedgerEntriesFilter};
-pub use writer::{EngineEntry, EnginePosting, EventDecoder, LedgerWriter};
+pub use oxb_mod_admin_port::StaffAction;
+pub use writer::{EngineAccount, EngineEntry, EngineOp, EnginePosting, EventDecoder, LedgerWriter};
 
 use std::sync::Arc;
 
+use async_trait::async_trait;
 use oxb_infra_events::Publisher;
 use oxb_infra_queue::Queue;
-use oxb_kernel_core::Clock;
-use oxb_kernel_db::Db;
+use oxb_kernel_core::{AppError, Clock};
+use oxb_kernel_db::{Db, Tx};
 use oxb_kernel_http::{GuardState, Guards};
 
 /// The use cases of the module on their shared components.
@@ -35,6 +46,14 @@ pub struct UseCases {
     events: Arc<dyn Publisher>,
     ledger: Arc<Ledger>,
     guards: Arc<Guards>,
+    audit: Arc<dyn Audit>,
+}
+
+/// What the staff operations ask of the admin side: the audit row of a staff action, written in
+/// the caller's transaction (ENG-583; the `oxb_app` adapter forwards to the admin `AuditProvider`).
+#[async_trait]
+pub trait Audit: Send + Sync {
+    async fn record(&self, tx: &mut Tx<'_>, action: StaffAction) -> Result<(), AppError>;
 }
 
 impl UseCases {
@@ -46,6 +65,7 @@ impl UseCases {
         events: Arc<dyn Publisher>,
         ledger: Arc<Ledger>,
         guards: Arc<Guards>,
+        audit: Arc<dyn Audit>,
     ) -> Self {
         Self {
             db,
@@ -54,6 +74,7 @@ impl UseCases {
             events,
             ledger,
             guards,
+            audit,
         }
     }
 }

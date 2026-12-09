@@ -20,12 +20,14 @@ use std::sync::Arc;
 use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
 
 pub use crate::app::Ledger;
-use crate::app::UseCases;
+use crate::app::{Audit, UseCases};
 use crate::domain::jobs::{
     PARTITION_MAINTENANCE, PARTITION_MAINTENANCE_CRON, PARTITION_MAINTENANCE_SCHEDULE, RECONCILE,
     RECONCILE_CRON, RECONCILE_SCHEDULE, ReconcilePayload,
 };
 use oxb_infra_queue::HandlerOptions;
+/// The port's types, for the engine decoders `oxb_app` wires (LED-22).
+pub use oxb_mod_ledger_port as port;
 
 /// The module name: the tag of its operations and its job lane.
 pub const NAME: &str = "ledger";
@@ -37,8 +39,9 @@ pub struct LedgerModule {
 }
 
 impl LedgerModule {
-    /// Wires the use cases on the shared components.
-    pub fn new(deps: &Deps) -> Self {
+    /// Wires the use cases on the shared components; `audit` records the staff actions (the
+    /// adapter of the admin module's `AuditProvider`).
+    pub fn new(deps: &Deps, audit: Arc<dyn Audit>) -> Self {
         let ledger = Arc::new(Ledger::new(deps.clock.clone()));
         Self {
             cases: Arc::new(UseCases::new(
@@ -48,6 +51,7 @@ impl LedgerModule {
                 deps.events.clone(),
                 ledger.clone(),
                 deps.guards.clone(),
+                audit,
             )),
             ledger,
         }

@@ -56,7 +56,8 @@
     "app": {
       "label": "App",
       "home": "Home",
-      "settings": "Settings"
+      "settings": "Settings",
+      "wallet": "Wallet"
     },
     "admin": {
       "label": "Admin",
@@ -72,7 +73,10 @@
         "queues": "Queues",
         "manage": "Manage",
         "setup": "Setup"
-      }
+      },
+      "assets": "Assets and networks",
+      "ledger": "Ledger",
+      "markets": "Markets"
     }
   },
   "auth": {
@@ -192,7 +196,12 @@
       "ALREADY_CLOSED": "This request is already closed.",
       "INVALID_RANGE": "Choose a range of 1 to 366 days that does not end after today.",
       "CAMPAIGN_NOT_EDITABLE": "This campaign can no longer be changed. Reload to see its current state.",
-      "INVALID_SCHEDULE": "Choose a time from now up to 30 days ahead."
+      "INVALID_SCHEDULE": "Choose a time from now up to 30 days ahead.",
+      "FOUR_EYES_REQUIRED": "Another staff member has to approve or reject your own request.",
+      "ADJUSTMENT_DECIDED": "This adjustment was already decided. Reload to see the outcome.",
+      "INSUFFICIENT_FUNDS": "The member's available balance is too low for this debit.",
+      "MARKET_EXISTS": "A market with this symbol already exists.",
+      "UNKNOWN_SYMBOL": "This market no longer exists. Reload the list."
     },
     "roles": {
       "admin": "Admin",
@@ -338,7 +347,11 @@
         "campaign_create": "Campaign created",
         "campaign_update": "Campaign updated",
         "campaign_schedule": "Campaign scheduled",
-        "campaign_test_send": "Campaign test sent"
+        "campaign_test_send": "Campaign test sent",
+        "asset_create": "Asset added",
+        "asset_update": "Asset updated",
+        "asset_network_create": "Network added",
+        "asset_network_update": "Network updated"
       },
       "title": "Audit log"
     },
@@ -563,6 +576,238 @@
     },
     "actions": {
       "cancel": "Cancel"
+    },
+    "assets": {
+      "title": "Assets and networks",
+      "addAsset": "Add asset",
+      "addAssetHint": "The code and the decimals cannot be changed afterwards. The asset starts enabled, with no networks.",
+      "addNetwork": "Add network",
+      "addNetworkHint": "Deposits and withdrawals start off; switch them on when the chain watcher is ready.",
+      "editNetwork": "Edit network",
+      "editNetworkHint": "Chain, kind, contract and decimals are fixed. Amounts are in whole tokens.",
+      "edit": "Edit",
+      "save": "Save",
+      "empty": "No assets yet.",
+      "noNetworks": "No networks yet: members cannot deposit or withdraw this asset.",
+      "disabled": "Disabled",
+      "scale": "{n} decimals",
+      "switchedOn": "{what} switched on.",
+      "switchedOff": "{what} switched off.",
+      "kind": {
+        "native": "Native coin",
+        "erc20": "ERC-20 token"
+      },
+      "flag": {
+        "enabled": "Enabled",
+        "depositEnabled": "Deposits",
+        "withdrawEnabled": "Withdrawals"
+      },
+      "columns": {
+        "network": "Chain",
+        "contract": "Contract",
+        "decimals": "Decimals",
+        "minDeposit": "Min deposit",
+        "minWithdraw": "Min withdraw",
+        "maxWithdraw": "Max withdraw",
+        "fee": "Withdraw fee",
+        "confirmations": "Confs"
+      },
+      "fields": {
+        "code": "Code",
+        "name": "Display name",
+        "scale": "Ledger decimals",
+        "scaleHint": "Fixed for good; 0 to 36.",
+        "chainId": "Chain id",
+        "kind": "Kind",
+        "contract": "Contract address",
+        "contractHint": "Lower-case 0x address of the token on this chain.",
+        "decimals": "Token decimals",
+        "confirmations": "Confirmations",
+        "minDeposit": "Min deposit",
+        "minWithdraw": "Min withdraw",
+        "maxWithdraw": "Max withdraw",
+        "withdrawFee": "Withdraw fee",
+        "noCap": "No cap"
+      },
+      "confirm": {
+        "title": "Switch off?",
+        "assetBody": "{asset} will be hidden from members and no longer usable. Pending operations finish.",
+        "networkBody": "{flag} on {asset} (chain {chain}) will be refused for new requests. Pending ones finish.",
+        "action": "Switch off"
+      }
+    },
+    "ledger": {
+      "title": "Ledger",
+      "tabs": {
+        "member": "Member",
+        "reconciliation": "Reconciliation",
+        "adjustments": "Adjustments"
+      },
+      "memberId": "Member ID",
+      "assetId": "Asset ID",
+      "idPlaceholder": "UUID",
+      "search": "Look up",
+      "refresh": "Refresh",
+      "loading": "Loading…",
+      "invalidMember": "Enter a member ID in UUID form.",
+      "memberHint": "Enter a member ID to read their balances and ledger entries.",
+      "balances": "Balances",
+      "entries": "Entries",
+      "minorUnits": "Amounts are in the asset's minor units.",
+      "noBalances": "This member has no balances in this book.",
+      "noEntries": "No ledger entries yet.",
+      "columns": {
+        "date": "Date",
+        "asset": "Asset",
+        "wallet": "Wallet",
+        "book": "Book",
+        "available": "Available",
+        "locked": "Locked",
+        "kind": "Kind",
+        "side": "Side",
+        "amount": "Amount",
+        "entry": "Entry",
+        "trigger": "Trigger",
+        "status": "Status",
+        "drifts": "Drift rows",
+        "finished": "Finished",
+        "check": "Check",
+        "account": "Account",
+        "expected": "Expected",
+        "actual": "Actual",
+        "drift": "Drift",
+        "member": "Member",
+        "reason": "Reason"
+      },
+      "reconciliation": {
+        "hint": "Runs every hour and on request. A run records drift and alerts; it never corrects a balance.",
+        "runNow": "Run now",
+        "empty": "No reconciliation runs yet.",
+        "runTitle": "Reconciliation run",
+        "noDrift": "Every check matched."
+      },
+      "adjustments": {
+        "hint": "A second staff member approves or rejects each request.",
+        "new": "Request adjustment",
+        "empty": "No adjustments.",
+        "allStatuses": "All statuses",
+        "approve": "Approve",
+        "reject": "Reject",
+        "approveTitle": "Approve and post this adjustment?",
+        "rejectTitle": "Reject this adjustment?",
+        "note": "Note (optional)",
+        "awaitingSecond": "Waiting for a second staff member",
+        "requestHint": "Nothing is posted until another staff member approves it. The reason is kept in the audit log.",
+        "amountMinor": "Amount (minor units)",
+        "submit": "Submit request"
+      },
+      "enums": {
+        "book": {
+          "real": "Real",
+          "paper": "Paper"
+        },
+        "wallet": {
+          "spot": "Spot",
+          "futures": "Futures",
+          "binary": "Binary",
+          "funding": "Funding"
+        },
+        "subBalance": {
+          "available": "available",
+          "locked": "locked"
+        },
+        "side": {
+          "debit": "Debit",
+          "credit": "Credit"
+        },
+        "adjustmentSide": {
+          "credit": "Credit member",
+          "debit": "Debit member"
+        },
+        "adjustmentStatus": {
+          "pending": "Pending",
+          "approved": "Approved",
+          "rejected": "Rejected"
+        },
+        "trigger": {
+          "schedule": "Hourly",
+          "staff": "Staff"
+        },
+        "runStatus": {
+          "queued": "Queued",
+          "running": "Running",
+          "ok": "OK",
+          "drift": "Drift",
+          "failed": "Failed"
+        },
+        "check": {
+          "book_net": "Book net",
+          "balance_cache": "Balance cache",
+          "locked_holds": "Locked vs holds"
+        },
+        "kind": {
+          "deposit": "Deposit",
+          "withdrawal": "Withdrawal",
+          "transfer": "Transfer",
+          "trade": "Trade",
+          "fee": "Fee",
+          "binary_stake": "Binary stake",
+          "binary_payout": "Binary payout",
+          "funding": "Funding",
+          "liquidation": "Liquidation",
+          "insurance": "Insurance",
+          "adjustment": "Adjustment"
+        }
+      }
+    },
+    "markets": {
+      "title": "Markets",
+      "empty": "No spot markets yet.",
+      "notServed": "No engine shard",
+      "columns": {
+        "symbol": "Market",
+        "tickSize": "Tick",
+        "stepSize": "Step",
+        "minNotional": "Min notional",
+        "fees": "Maker / taker bps",
+        "lastPrice": "Last price",
+        "status": "Status",
+        "actions": "Actions"
+      },
+      "status": {
+        "TRADING": "Trading",
+        "HALTED": "Halted"
+      },
+      "fields": {
+        "baseAsset": "Base asset",
+        "quoteAsset": "Quote asset",
+        "symbol": "Symbol",
+        "tickSize": "Tick size (quote per base)",
+        "stepSize": "Step size (base)",
+        "minNotional": "Min notional (quote)",
+        "makerFeeBps": "Maker fee (bps)",
+        "takerFeeBps": "Taker fee (bps)",
+        "priceBandBps": "Price band (bps)",
+        "marketMaxSlippageBps": "Max slippage (bps)"
+      },
+      "create": {
+        "button": "New market",
+        "title": "New spot market",
+        "body": "Pick the base and quote assets of the registry. Sizes must make whole minor units; the market starts trading.",
+        "submit": "Create market",
+        "done": "{symbol} created."
+      },
+      "halt": {
+        "button": "Halt",
+        "title": "Halt {symbol}?",
+        "body": "New orders are refused until you resume it. Members can still cancel; the book is kept as it is.",
+        "confirm": "Halt market",
+        "done": "{symbol} halted."
+      },
+      "resume": {
+        "button": "Resume",
+        "done": "{symbol} resumed."
+      }
     }
   },
   "legal": {
@@ -825,6 +1070,186 @@
     "home": {
       "title": "Home",
       "welcome": "Welcome to Oxbourse. Pick up where you left off."
+    },
+    "wallet": {
+      "title": "Wallet"
+    },
+    "trade": {
+      "spot": {
+        "detail": {
+          "title": "Spot trading"
+        }
+      }
+    }
+  },
+  "wallet": {
+    "asset": "Asset",
+    "available": "Available",
+    "locked": "In orders",
+    "noBalances": "No funds in this wallet yet.",
+    "types": {
+      "funding": "Funding",
+      "spot": "Spot",
+      "futures": "Futures",
+      "binary": "Binary options"
+    },
+    "transfer": {
+      "open": "Transfer",
+      "title": "Transfer between wallets",
+      "description": "Move available funds between your own wallets. It takes effect at once.",
+      "from": "From",
+      "to": "To",
+      "amount": "Amount",
+      "available": "Available: {amount} {code}",
+      "submit": "Transfer",
+      "cancel": "Cancel",
+      "done": "Transfer complete."
+    },
+    "errors": {
+      "INSUFFICIENT_FUNDS": "Your available balance is too low for this amount.",
+      "INVALID_REQUEST": "Enter an amount above zero, within the asset's decimals.",
+      "IDEMPOTENCY_CONFLICT": "This key was already used for a different transfer. Close the dialog and try again."
+    }
+  },
+  "chart": {
+    "interval": "Interval",
+    "label": "{symbol} candlestick chart",
+    "retry": "Retry",
+    "intervals": {
+      "1m": "1m",
+      "5m": "5m",
+      "15m": "15m",
+      "1h": "1h",
+      "4h": "4h",
+      "1d": "1D"
+    }
+  },
+  "spotMarket": {
+    "colorBlind": "Colour-blind colours",
+    "retry": "Retry",
+    "book": {
+      "title": "Order book",
+      "group": "Group",
+      "price": "Price",
+      "size": "Size",
+      "total": "Total",
+      "spread": "Spread",
+      "asks": "Asks (sell orders)",
+      "bids": "Bids (buy orders)",
+      "loading": "Loading the order book…",
+      "failed": "The order book could not load."
+    },
+    "trades": {
+      "title": "Recent trades",
+      "empty": "No trades yet."
+    }
+  },
+  "spotTrade": {
+    "title": "{symbol} spot trading",
+    "market": "Market",
+    "lastPrice": "Last price",
+    "halted": "Halted",
+    "unknown": "This market doesn't exist",
+    "unknownHint": "There is no spot market called {symbol}. Pick one from the list above.",
+    "form": {
+      "title": "Order form",
+      "side": {
+        "BUY": "Buy",
+        "SELL": "Sell"
+      },
+      "type": "Type",
+      "kind": {
+        "LIMIT": "Limit",
+        "MARKET": "Market"
+      },
+      "tif": "Time in force",
+      "tifs": {
+        "GTC": "Good till cancelled",
+        "IOC": "Immediate or cancel",
+        "FOK": "Fill or kill",
+        "POST_ONLY": "Post only"
+      },
+      "stopSoon": "Stop orders are not available yet.",
+      "available": "Available",
+      "price": "Price ({asset})",
+      "spend": "Amount to spend ({asset})",
+      "quantity": "Quantity ({asset})",
+      "percent": "Share of balance",
+      "total": "Total",
+      "minNotional": "Minimum order value",
+      "fees": "Fees (maker / taker)",
+      "feesValue": "{maker}% / {taker}%",
+      "halted": "This market is halted: you can cancel orders but not place new ones.",
+      "sending": "Sending…",
+      "submit": {
+        "BUY": "Buy {asset}",
+        "SELL": "Sell {asset}"
+      },
+      "signIn": "Sign in to trade.",
+      "placed": "Order sent.",
+      "issues": {
+        "PRICE_REQUIRED": "Enter a price.",
+        "QUANTITY_REQUIRED": "Enter a quantity.",
+        "QUOTE_REQUIRED": "Enter the amount to spend.",
+        "TICK_OFF": "The price must be a multiple of {tick}.",
+        "LOT_OFF": "The quantity must be a multiple of {step}.",
+        "INVALID_QUOTE": "Enter an amount above zero, within the asset's decimals.",
+        "BELOW_MINIMUM": "The order value is below the minimum of {min}.",
+        "NOT_ENOUGH": "Your available balance is too low for this order."
+      }
+    },
+    "orders": {
+      "title": "Orders",
+      "open": "Open orders",
+      "history": "Order history",
+      "trades": "Trade history",
+      "balances": "Balances",
+      "signIn": "Sign in to see your orders.",
+      "emptyOpen": "No open orders.",
+      "emptyHistory": "No orders yet.",
+      "emptyTrades": "No trades yet.",
+      "time": "Time",
+      "side": "Side",
+      "type": "Type",
+      "price": "Price",
+      "quantity": "Quantity",
+      "filled": "Filled",
+      "status": "Status",
+      "total": "Total",
+      "fee": "Fee",
+      "role": "Role",
+      "maker": "Maker",
+      "taker": "Taker",
+      "asset": "Asset",
+      "available": "Available",
+      "locked": "In orders",
+      "cancel": "Cancel",
+      "cancelAll": "Cancel all",
+      "cancelled": "Order cancelled.",
+      "cancelledAll": "Orders cancelled.",
+      "more": "Load more",
+      "statuses": {
+        "PENDING": "Pending",
+        "NEW": "Open",
+        "PARTIALLY_FILLED": "Partly filled",
+        "FILLED": "Filled",
+        "CANCELED": "Cancelled",
+        "EXPIRED": "Expired",
+        "REJECTED": "Rejected"
+      }
+    },
+    "errors": {
+      "INSUFFICIENT_FUNDS": "Your available balance is too low for this order.",
+      "INVALID_TICK": "The price doesn't fit the market's price step.",
+      "INVALID_LOT": "The quantity doesn't fit the market's size step.",
+      "MIN_NOTIONAL": "The order value is below the market's minimum.",
+      "PRICE_BAND": "The price is too far from the last price.",
+      "MARKET_HALTED": "This market is halted. You can cancel orders but not place new ones.",
+      "UNKNOWN_SYMBOL": "This market doesn't exist.",
+      "ORDER_NOT_OPEN": "That order is no longer open.",
+      "ENGINE_BUSY": "The market is busy. Try again in a moment.",
+      "ENGINE_UNAVAILABLE": "The market is not reachable. Try again in a moment.",
+      "IDEMPOTENCY_CONFLICT": "This order key was already used for a different order. Try again."
     }
   }
 }
