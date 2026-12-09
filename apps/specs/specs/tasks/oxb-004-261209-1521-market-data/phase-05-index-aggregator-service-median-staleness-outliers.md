@@ -3,7 +3,7 @@ title: "OXB-4.5 Index aggregator service: median, staleness, outliers, degraded 
 id: OXB-4.5
 kind: phase
 plan: OXB-4
-status: in-progress
+status: done
 area: rust
 model: opus
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 5
 started: "2026-12-09"
-started_at: "2026-12-09T10:53:05.131Z"
+finished: "2026-12-09"
+minutes: 6
 ---
 
 # OXB-4.5 Index aggregator service: median, staleness, outliers, degraded flag, index events
@@ -77,3 +78,4 @@ replay) and the MKD-3 details (3-source minimum, metric name) written in this co
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 6m: oxb_infra_index: pure median aggregator with staleness, outlier exclusion and degraded flag, live 250 ms grid service, deterministic replay, eventlog-backed IndexLog with first_at_or_after for the binary scheduler, metrics; spec MKD-3 details and MKD-5
