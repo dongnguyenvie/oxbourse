@@ -29,6 +29,7 @@ export const TABLE_OWNERS = {
   futures: ['futures_*'],
   wallet: ['wallet_*'],
   faucet: ['faucet_*'],
+  copytrading: ['copy_*'],
   infra: ['outbox_events'],
 };
 export function ownerOf(table) {
