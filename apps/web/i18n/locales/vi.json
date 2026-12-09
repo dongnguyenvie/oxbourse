@@ -75,7 +75,8 @@
         "setup": "Cấu hình"
       },
       "assets": "Tài sản và mạng",
-      "ledger": "Sổ cái"
+      "ledger": "Sổ cái",
+      "withdrawals": "Rút tiền"
     }
   },
   "auth": {
@@ -198,7 +199,9 @@
       "INVALID_SCHEDULE": "Hãy chọn thời điểm từ bây giờ đến tối đa 30 ngày tới.",
       "FOUR_EYES_REQUIRED": "Một nhân viên khác phải duyệt hoặc từ chối yêu cầu của chính bạn.",
       "ADJUSTMENT_DECIDED": "Điều chỉnh này đã được quyết định. Tải lại để xem kết quả.",
-      "INSUFFICIENT_FUNDS": "Số dư khả dụng của thành viên không đủ cho khoản trừ này."
+      "INSUFFICIENT_FUNDS": "Số dư khả dụng của thành viên không đủ cho khoản trừ này.",
+      "WITHDRAWAL_NOT_PENDING": "Lệnh rút này đã được xử lý. Tải lại để xem kết quả.",
+      "SECOND_APPROVER_REQUIRED": "Cần một nhân viên khác duyệt lần thứ hai."
     },
     "roles": {
       "admin": "Quản trị viên",
@@ -754,6 +757,44 @@
           "liquidation": "Thanh lý",
           "insurance": "Bảo hiểm",
           "adjustment": "Điều chỉnh"
+        }
+      }
+    },
+    "withdrawals": {
+      "title": "Rút tiền",
+      "hint": "Yêu cầu từ ngưỡng xét duyệt trở lên chờ ở đây. Trên ngưỡng kép cần nhân viên thứ hai duyệt.",
+      "allStatuses": "Mọi trạng thái",
+      "empty": "Không có lệnh rút nào ở trạng thái này.",
+      "awaitingSecond": "Chờ người duyệt thứ hai",
+      "approve": "Duyệt",
+      "reject": "Từ chối",
+      "approveTitle": "Duyệt lệnh rút",
+      "rejectTitle": "Từ chối lệnh rút",
+      "reason": "Lý do (hiển thị cho thành viên)",
+      "dualHint": "vẫn cần người duyệt thứ hai",
+      "columns": {
+        "requested": "Yêu cầu lúc",
+        "member": "Thành viên",
+        "amount": "Số tiền",
+        "to": "Đến",
+        "risk": "Cờ rủi ro",
+        "approvals": "Lượt duyệt",
+        "status": "Trạng thái"
+      },
+      "enums": {
+        "status": {
+          "REQUESTED": "Chờ duyệt",
+          "APPROVED": "Đã duyệt",
+          "SIGNING": "Đang ký",
+          "BROADCAST": "Đã phát",
+          "CONFIRMED": "Đã xác nhận",
+          "REJECTED": "Đã từ chối",
+          "FAILED": "Thất bại"
+        },
+        "risk": {
+          "NEW_ACCOUNT": "Tài khoản mới",
+          "SECURITY_CHANGE": "Đổi bảo mật",
+          "UNTRADED_DEPOSIT": "Nạp chưa giao dịch"
         }
       }
     }

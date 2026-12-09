@@ -76,6 +76,8 @@ export const ROUTES = {
     assets: page('/admin/assets'),
     admins: page('/admin/admins'),
     ledger: page('/admin/ledger'),
+    /** Withdrawals queue with four-eyes (XAD-30). */
+    withdrawals: page('/admin/withdrawals'),
   },
 } as const;
 
@@ -164,5 +166,12 @@ export const ADMIN_NAV = [
     to: ROUTES.admin.ledger,
     icon: 'BookOpenCheck',
     permission: PermissionKey.EXCHANGE_LEDGER_READ,
+  },
+  {
+    labelKey: 'nav.admin.withdrawals',
+    to: ROUTES.admin.withdrawals,
+    icon: 'ArrowUpFromLine',
+    // The API gates the queue on `admin:write` until `exchange:wallet_approve` is enforced (XAD-30).
+    permission: PermissionKey.ADMIN_WRITE,
   },
 ] as const;

@@ -3,18 +3,20 @@ title: "OXB-6.10 Admin: withdrawals queue with four-eyes"
 id: OXB-6.10
 kind: phase
 plan: OXB-6
-status: todo
+status: in-progress
 area: web
 model: sonnet
 brainstorm: no
 priority: P1
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-6-10
 blocked_by: [OXB-6.5]
 specs: [XAD-30]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-09"
 order: 10
+started: "2026-12-09"
+started_at: "2026-12-09T13:26:29.866Z"
 ---
 
 # OXB-6.10 Admin: withdrawals queue with four-eyes
@@ -53,3 +55,5 @@ XAD-30; rules not yet specified are written into the spec in the same commit (EN
 ## Notes
 
 ## Log
+
+- 2026-12-09 todo → in-progress (Dong Nguyen)

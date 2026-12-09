@@ -121,6 +121,7 @@ export default defineNuxtConfig({
       'admin/users/[id]': false,
       'app/home': false,
       'admin/ledger': false,
+      'admin/withdrawals': false,
       'app/wallet': false,
     },
     langDir: 'locales',
