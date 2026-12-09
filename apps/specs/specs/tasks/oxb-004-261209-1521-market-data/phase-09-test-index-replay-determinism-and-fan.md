@@ -3,7 +3,7 @@ title: "OXB-4.9 Test: index replay determinism and fan-out load test"
 id: OXB-4.9
 kind: phase
 plan: OXB-4
-status: blocked
+status: done
 area: test
 model: sonnet
 brainstorm: no
@@ -18,6 +18,7 @@ order: 9
 started: "2026-12-09"
 rerun: yes
 minutes: 25
+finished: "2026-12-09"
 ---
 
 # OXB-4.9 Test: index replay determinism and fan-out load test
@@ -68,3 +69,4 @@ Observation, not filed (the spec allows it, MKD-3): with exactly three fresh sou
 - 2026-12-09 todo → in-progress (Dong Nguyen)
 - 2026-12-09 in-progress → blocked (Dong Nguyen): waiting for OXB-4.11
 - 2026-12-09 waiting for OXB-4.12 too
+- 2026-12-09 blocked → done (Dong Nguyen): suites pass; fanout_load teardown uses a sticky watch channel; MKD-28 renumber of the 4.11 gap rule; the 20k-socket release run needs loopback aliases (macOS got 10004 of 20000 sockets)

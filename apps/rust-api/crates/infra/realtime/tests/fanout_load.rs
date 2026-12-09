@@ -79,7 +79,17 @@ async fn connect_from(addr: SocketAddr, src: u8, mut port: u16) -> Client {
         let sock = TcpSocket::new_v4().unwrap();
         sock.set_recv_buffer_size(SOCK_BUF).unwrap();
         sock.set_send_buffer_size(SOCK_BUF).unwrap();
-        if sock.bind(SocketAddr::new(IpAddr::V4(ip), port)).is_ok()
+        // macOS has no 127.0.0.2.. alias without root: the source falls back to 127.0.0.1 (the
+        // per-IP identity of the client is the `anon` label below, not its socket address).
+        let bound = sock
+            .bind(SocketAddr::new(IpAddr::V4(ip), port))
+            .or_else(|e| match e.kind() {
+                std::io::ErrorKind::AddrNotAvailable => {
+                    sock.bind(SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), port))
+                }
+                _ => Err(e),
+            });
+        if bound.is_ok()
             && let Ok(stream) = sock.connect(addr).await
         {
             break stream;
@@ -141,10 +151,11 @@ struct Counters {
 }
 
 /// Reads a client to the end of the run, counting what arrives.
-async fn count(mut ws: Client, c: Arc<Counters>, stop: Arc<tokio::sync::Notify>) {
+async fn count(mut ws: Client, c: Arc<Counters>, stop: Arc<tokio::sync::watch::Sender<bool>>) {
+    let mut stopped = stop.subscribe();
     loop {
         tokio::select! {
-            () = stop.notified() => return,
+            _ = stopped.wait_for(|s| *s) => return,
             m = ws.next() => match m {
                 Some(Ok(Message::Text(t))) => {
                     if t.contains("\"type\":\"gap\"") {
@@ -180,7 +191,7 @@ async fn spawn_clients(
     n: usize,
     streams: &'static [&'static str],
     c: &Arc<Counters>,
-    stop: &Arc<tokio::sync::Notify>,
+    stop: &Arc<tokio::sync::watch::Sender<bool>>,
 ) -> Vec<tokio::task::JoinHandle<()>> {
     let gate = Arc::new(Semaphore::new(256));
     let per_ip = 10_000;
@@ -377,7 +388,7 @@ async fn stalled_client_is_disconnected_and_does_not_slow_the_others() {
     let mut stalled = connect(addr, 0).await;
     subscribe(&mut stalled, &["trades.BTCUSDT"]).await;
     let counters = Arc::new(Counters::default());
-    let stop = Arc::new(tokio::sync::Notify::new());
+    let stop = Arc::new(tokio::sync::watch::channel(false).0);
     let readers = spawn_clients(addr, 20, &["trades.BTCUSDT"], &counters, &stop).await;
     wait_open(&hub, 21, Duration::from_secs(10)).await;
 
@@ -417,7 +428,8 @@ async fn stalled_client_is_disconnected_and_does_not_slow_the_others() {
         "readers got {got} of {}",
         20 * sent
     );
-    stop.notify_waiters();
+    // Sticky: a reader that has not polled yet still sees it.
+    stop.send_replace(true);
     for r in readers {
         let _ = r.await;
     }
@@ -434,7 +446,7 @@ async fn fanout_load() {
     let payload: usize = env_or("LOAD_PAYLOAD", 200);
     let (hub, addr) = serve(roomy(1024)).await;
     let counters = Arc::new(Counters::default());
-    let stop = Arc::new(tokio::sync::Notify::new());
+    let stop = Arc::new(tokio::sync::watch::channel(false).0);
 
     let t0 = Instant::now();
     let readers = spawn_clients(addr, clients, &["trades.BTCUSDT"], &counters, &stop).await;
@@ -500,7 +512,8 @@ async fn fanout_load() {
     );
     assert_eq!(open, clients, "every client stayed connected");
     assert_eq!(counters.closed_other.load(Ordering::Relaxed), 0);
-    stop.notify_waiters();
+    // Sticky: a reader that has not polled yet still sees it.
+    stop.send_replace(true);
     for r in readers {
         let _ = r.await;
     }

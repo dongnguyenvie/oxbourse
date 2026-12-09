@@ -44,7 +44,7 @@ pub struct Message {
 }
 
 /// What [`Subscription::recv_delivery`] yields: a message, or how many messages this subscriber missed
-/// since the last delivery (its buffer was full), so a consumer can report the loss (MKD-27).
+/// since the last delivery (its buffer was full), so a consumer can report the loss (MKD-28).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Delivery {
     /// The next message.
@@ -109,7 +109,7 @@ impl Subscription {
     }
 
     /// The next message, or [`Delivery::Lagged`] with the count of messages this subscriber
-    /// missed before it (MKD-27); `None` once the subscription ended.
+    /// missed before it (MKD-28); `None` once the subscription ended.
     pub async fn recv_delivery(&mut self) -> Option<Delivery> {
         match &mut self.inner {
             Inner::Mpsc(rx, dropped) => {

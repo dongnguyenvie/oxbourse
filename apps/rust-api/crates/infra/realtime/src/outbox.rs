@@ -171,7 +171,7 @@ impl Outbox {
     }
 
     /// Reports `dropped` trades of `stream` lost before they reached this queue (the process's
-    /// pub/sub subscription lagged, MKD-27): they go out in the stream's next `gap` frame.
+    /// pub/sub subscription lagged, MKD-28): they go out in the stream's next `gap` frame.
     pub(crate) fn push_gap(&self, stream: &Arc<str>, dropped: u64) {
         let mut q = self.lock();
         if q.closed || dropped == 0 {
