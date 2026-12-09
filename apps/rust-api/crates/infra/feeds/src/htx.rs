@@ -321,7 +321,7 @@ mod tests {
 
     #[tokio::test]
     async fn htx_contract() {
-        let mut server = Server::start(contract::lines(FIXTURE), After::Close).await;
+        let mut server = Server::start_after_subs(contract::lines(FIXTURE), After::Close, 2).await;
         let mut feed = HtxFeed::with_url(&server.url(), &["BTCUSDT", "ETHUSDT"]);
         contract::yields_ticks_in_order(&mut feed, &expected(), true).await;
         let sub: serde_json::Value =
@@ -329,11 +329,11 @@ mod tests {
         assert_eq!(sub["sub"], "market.btcusdt.trade.detail");
         assert_eq!(sub["id"], "btcusdt");
 
-        let server = Server::start(contract::lines(FIXTURE), After::Drop).await;
+        let server = Server::start_after_subs(contract::lines(FIXTURE), After::Drop, 2).await;
         let mut feed = HtxFeed::with_url(&server.url(), &["BTCUSDT", "ETHUSDT"]);
         contract::yields_ticks_in_order(&mut feed, &expected(), true).await;
 
-        let server = Server::start(contract::lines(FIXTURE), After::Close).await;
+        let server = Server::start_after_subs(contract::lines(FIXTURE), After::Close, 2).await;
         let mut feed = HtxFeed::with_url(&server.url(), &["BTCUSDT", "ETHUSDT"]);
         contract::run_reconnects(&mut feed, expected().len()).await;
     }
@@ -399,7 +399,7 @@ mod tests {
         let logs = contract::Logs::capture();
         let mut lines = vec![REFUSED.to_owned()];
         lines.extend(contract::lines(FIXTURE));
-        let mut server = Server::start(lines, After::Close).await;
+        let mut server = Server::start_after_subs(lines, After::Close, 2).await;
         let mut feed = HtxFeed::with_url(&server.url(), &["BTCUSDT", "ETHUSDT"]);
         contract::yields_ticks_in_order(&mut feed, &expected(), true).await;
         server.subscriptions.recv().await.unwrap();
@@ -411,7 +411,7 @@ mod tests {
     /// stream on the same feed.
     #[tokio::test]
     async fn unquotable_symbol_is_skipped_not_fatal() {
-        let mut server = Server::start(contract::lines(FIXTURE), After::Close).await;
+        let mut server = Server::start_after_subs(contract::lines(FIXTURE), After::Close, 2).await;
         let mut feed = HtxFeed::with_url(&server.url(), &["BTCUSDT", "BTCUSDC", "ETHUSDT"]);
         contract::yields_ticks_in_order(&mut feed, &expected(), true).await;
         let sub: serde_json::Value =

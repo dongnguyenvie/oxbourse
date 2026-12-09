@@ -45,6 +45,22 @@ impl Server {
     /// A server that plays `frames` as given (binary frames, for a driver whose source sends
     /// compressed frames).
     pub async fn start_frames(frames: Vec<Message>, after: After) -> Self {
+        Self::start_frames_after_subs(frames, after, 1).await
+    }
+
+    /// Like [`Server::start`], for a driver that sends one subscribe message per symbol: the
+    /// server reads `subs` subscribe messages (the first goes to `subscriptions`, the rest are
+    /// dropped) before it plays `messages`, so it never closes on a client still subscribing.
+    pub async fn start_after_subs(messages: Vec<String>, after: After, subs: usize) -> Self {
+        Self::start_frames_after_subs(
+            messages.into_iter().map(Message::text).collect(),
+            after,
+            subs,
+        )
+        .await
+    }
+
+    async fn start_frames_after_subs(frames: Vec<Message>, after: After, subs: usize) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         let (sub_tx, subscriptions) = mpsc::unbounded_channel();
@@ -61,8 +77,12 @@ impl Server {
                     let Ok(mut ws) = accept_async(stream).await else {
                         return;
                     };
-                    if let Some(Ok(Message::Text(t))) = ws.next().await {
-                        let _ = sub_tx.send(t.to_string());
+                    for n in 0..subs.max(1) {
+                        if let Some(Ok(Message::Text(t))) = ws.next().await
+                            && n == 0
+                        {
+                            let _ = sub_tx.send(t.to_string());
+                        }
                     }
                     for m in frames {
                         if ws.send(m).await.is_err() {
