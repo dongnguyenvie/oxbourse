@@ -80,6 +80,8 @@ const COMPONENT: &str = "risk";
 const RETRY: Duration = Duration::from_secs(5);
 
 mod cross;
+#[cfg(test)]
+mod tests;
 
 /// The liquidation state of one symbol.
 struct LiqSymbol {
