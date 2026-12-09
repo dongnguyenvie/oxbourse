@@ -54,10 +54,3 @@ pub(super) async fn admin_approve_ledger_adjustment(
         .await?;
     Ok(Json(a.into()))
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket OXB-3.11: http: POST /v1/admin/ledger/adjustments/{adjustmentId}/approve answers FOUR_EYES_REQUIRED for the requester, ADJUSTMENT_DECIDED once decided"]
-    fn admin_approve_ledger_adjustment_http() {}
-}

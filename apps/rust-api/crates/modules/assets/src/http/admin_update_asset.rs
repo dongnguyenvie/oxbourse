@@ -65,10 +65,3 @@ pub(super) async fn admin_update_asset(
         .await?;
     Ok(Json(out.asset.into()))
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: PATCH /v1/admin/assets/{assetId} answers its contract and the problem codes"]
-    fn admin_update_asset_http() {}
-}

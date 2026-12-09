@@ -110,10 +110,3 @@ impl Module for LedgerModule {
         Ok(())
     }
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: router exposes the operations of the module under tag ledger"]
-    fn router_operations() {}
-}

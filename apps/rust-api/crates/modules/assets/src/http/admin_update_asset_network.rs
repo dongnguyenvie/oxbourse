@@ -83,10 +83,3 @@ pub(super) async fn admin_update_asset_network(
         .await?;
     Ok(Json(out.asset.into()))
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: PATCH /v1/admin/assets/{assetId}/networks/{networkId} answers its contract and the problem codes"]
-    fn admin_update_asset_network_http() {}
-}
