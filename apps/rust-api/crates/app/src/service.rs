@@ -77,6 +77,7 @@ pub(crate) async fn engine(
     match service {
         Service::Matching => matching(&cfg, stop).await?,
         Service::LedgerWriter => ledger_writer(&cfg, stop).await?,
+        Service::MmBot => crate::mm_bot::run(&cfg, stop).await?,
         _ => stop.await,
     }
     tracing::info!(service = service.name(), "stopped");
