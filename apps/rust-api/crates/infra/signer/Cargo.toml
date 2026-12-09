@@ -1,0 +1,35 @@
+[package]
+name = "oxb_infra_signer"
+version = "0.0.0"
+edition = "2024"
+rust-version.workspace = true
+publish = false
+
+# Drivers behind features (ENG-587). `contract` is the shared driver suite. No driver reads a
+# private key or mnemonic from the repo, an env file or the database (WAL-30, SEC-5).
+[features]
+default = ["mock", "remote"]
+# Deterministic keys from the public Anvil test mnemonic; refused in production (WAL-31).
+mock = []
+contract = []
+# HTTP to an external signer or KMS with HMAC-signed requests.
+remote = ["dep:reqwest", "dep:serde", "dep:serde_json"]
+
+[dependencies]
+# The one `Address` type of the wallet, shared with the chain client.
+oxb_infra_chain = { path = "../chain" }
+async-trait.workspace = true
+aws-lc-rs.workspace = true
+k256.workspace = true
+reqwest = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+sha3.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+tokio.workspace = true
