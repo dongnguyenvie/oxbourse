@@ -16,16 +16,26 @@ export function useRecentTrades(symbol: Ref<string>, scale: Ref<MarketScale>) {
   function start() {
     stopListening?.();
     trades.value = [];
-    stopListening = useRealtimeStream<TradeFrame>(`trades.${symbol.value}`, (frame) => {
-      if (trades.value.some((t) => t.id === frame.id)) return;
-      const row: TradeRow = {
-        id: frame.id,
-        price: scaleCount(frame.price, scale.value.tickSize),
-        qty: scaleCount(frame.qty, scale.value.lotSize),
-        takerSide: frame.takerSide,
-      };
-      trades.value = [row, ...trades.value].slice(0, MAX_TRADES);
-    });
+    stopListening = useRealtimeStream<TradeFrame>(
+      `trades.${symbol.value}`,
+      onFrame,
+      // XUI-8: after a reconnect the list may miss trades; restart it from the live stream
+      // (there is no public recent-trades read to seed it, so older rows are not restored).
+      () => {
+        trades.value = [];
+      },
+    );
+  }
+
+  function onFrame(frame: TradeFrame) {
+    if (trades.value.some((t) => t.id === frame.id)) return;
+    const row: TradeRow = {
+      id: frame.id,
+      price: scaleCount(frame.price, scale.value.tickSize),
+      qty: scaleCount(frame.qty, scale.value.lotSize),
+      takerSide: frame.side,
+    };
+    trades.value = [row, ...trades.value].slice(0, MAX_TRADES);
   }
 
   watch(symbol, start, { immediate: true });

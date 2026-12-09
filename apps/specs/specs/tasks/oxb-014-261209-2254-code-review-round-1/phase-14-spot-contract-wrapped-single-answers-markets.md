@@ -3,18 +3,21 @@ title: "OXB-14.14 Spot contract: wrapped single answers, markets list, unknown-s
 id: OXB-14.14
 kind: phase
 plan: OXB-14
-status: todo
+status: done
 area: rust
 model: sonnet
 brainstorm: no
 priority: P2
-owner:
-branch:
+owner: Dong Nguyen
+branch: oxb-14-14
 blocked_by: [OXB-14.1, OXB-14.6, OXB-14.8, OXB-14.11, OXB-14.12]
 specs: [ENG-58, ENG-60, ENG-61, SPT-8, SPT-28, XAD-21]
 created: 2026-12-09
-updated: "2026-12-09"
+updated: "2026-12-10"
 order: 14
+started: "2026-12-10"
+finished: "2026-12-10"
+minutes: 43
 ---
 
 # OXB-14.14 Spot contract: wrapped single answers, markets list, unknown-symbol code, one busy check
@@ -67,3 +70,6 @@ From the round 1 review ([review](./review)), each checked in the code:
 ## Notes
 
 ## Log
+
+- 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 43m: wrappers {order}/{market}/{mmBot}/{markets}, UNKNOWN_SYMBOL depth, Matching::busy via engine_busy, listCandles; SPT-30

@@ -10,8 +10,8 @@ use utoipa::ToSchema;
 
 use super::native::OrderJson;
 use super::schemas::{
-    SideChoice, SpotOrderBody, TifChoice, TypeChoice, answered_status, idempotency_key, invalid,
-    positive, symbol,
+    SideChoice, SpotOrderOutputBody, TifChoice, TypeChoice, answered_status, idempotency_key,
+    invalid, positive, symbol,
 };
 use crate::app::{PlaceSpotOrderInput, UseCases};
 use crate::domain::{OrderRequest, OrderType};
@@ -61,15 +61,15 @@ pub struct PlaceSpotOrderInputBody {
     params(("Idempotency-Key" = String, Header, description = "1 to 128 printable ASCII characters; a repeat returns the order of the first request (XAP-2)")),
     request_body = PlaceSpotOrderInputBody,
     responses(
-        (status = 200, description = "The engine answered: the order as it stands (status rejected for an engine reject)", body = SpotOrderBody),
-        (status = 202, description = "Durable on the log, not answered yet: poll getSpotOrder (XAP-5)", body = SpotOrderBody)
+        (status = 200, description = "The engine answered: the order as it stands (status rejected for an engine reject)", body = SpotOrderOutputBody),
+        (status = 202, description = "Durable on the log, not answered yet: poll getSpotOrder (XAP-5)", body = SpotOrderOutputBody)
     )
 )]
 pub(super) async fn place_spot_order(
     State(cases): State<Arc<UseCases>>,
     headers: HeaderMap,
     OrderJson(member, body): OrderJson<PlaceSpotOrderInputBody>,
-) -> HttpResult<(StatusCode, Json<SpotOrderBody>)> {
+) -> HttpResult<(StatusCode, Json<SpotOrderOutputBody>)> {
     let key = idempotency_key(&headers)?;
     let symbol = symbol("body.symbol", Some(body.symbol))?
         .ok_or_else(|| invalid("body.symbol", "required"))?;

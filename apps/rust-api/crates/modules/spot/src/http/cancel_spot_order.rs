@@ -9,7 +9,7 @@ use serde::Deserialize;
 use utoipa::IntoParams;
 
 use super::native::OrderCaller;
-use super::schemas::{SpotOrderBody, answered_status, order_id};
+use super::schemas::{SpotOrderOutputBody, answered_status, order_id};
 use crate::app::UseCases;
 
 // The path of `cancelSpotOrder`.
@@ -30,15 +30,15 @@ pub struct CancelSpotOrderPath {
     security(("memberBearer" = [])),
     params(CancelSpotOrderPath),
     responses(
-        (status = 200, description = "Cancelled", body = SpotOrderBody),
-        (status = 202, description = "Durable on the log, not answered yet: poll getSpotOrder (XAP-5)", body = SpotOrderBody)
+        (status = 200, description = "Cancelled", body = SpotOrderOutputBody),
+        (status = 202, description = "Durable on the log, not answered yet: poll getSpotOrder (XAP-5)", body = SpotOrderOutputBody)
     )
 )]
 pub(super) async fn cancel_spot_order(
     State(cases): State<Arc<UseCases>>,
     Path(path): Path<CancelSpotOrderPath>,
     OrderCaller(member): OrderCaller,
-) -> HttpResult<(StatusCode, Json<SpotOrderBody>)> {
+) -> HttpResult<(StatusCode, Json<SpotOrderOutputBody>)> {
     let id = order_id("path.orderId", &path.order_id)?;
     let out = cases.cancel_spot_order(member, id).await?;
     Ok((answered_status(out.answered), Json(out.order.into())))
