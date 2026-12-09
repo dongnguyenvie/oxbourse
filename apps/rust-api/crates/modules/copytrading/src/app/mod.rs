@@ -13,10 +13,13 @@ mod admin_set_lead_portfolio_hidden;
 mod admin_suspend_lead_portfolio;
 mod apply_lead_trader;
 mod audit;
+mod compute_stats_job;
 mod copy_wallet;
 mod follow_lead_trader;
+mod get_lead_trader;
 mod get_my_lead_application;
 mod get_my_lead_portfolio;
+mod list_leaderboard;
 mod list_my_copy_wallets;
 mod mirror;
 mod moderate_portfolio;
@@ -44,8 +47,10 @@ pub use apply_lead_trader::{ApplyLeadTrader, ApplyLeadTraderInput};
 pub use audit::{Audit, Meta};
 pub use copy_wallet::{CopyAccounts, CopyWallet};
 pub use follow_lead_trader::{FollowLeadTrader, FollowLeadTraderInput};
+pub use get_lead_trader::{GetLeadTrader, StatsLine};
 pub use get_my_lead_application::GetMyLeadApplication;
 pub use get_my_lead_portfolio::GetMyLeadPortfolio;
+pub use list_leaderboard::{LeaderboardEntry, ListLeaderboardInput};
 pub use mirror::{CopyOrder, CopyPlaced, MirrorEngine, MirrorVenue, VenueFill, VenueMarket};
 pub use oxb_mod_admin_port::StaffAction;
 pub use unfollow_lead_trader::{UnfollowLeadTrader, UnfollowLeadTraderInput};
@@ -62,6 +67,7 @@ use oxb_kernel_http::Guards;
 use uuid::Uuid;
 
 use crate::domain::Visibility;
+pub use crate::domain::stats::DayFacts;
 use crate::infra::{ApplicationRow, PortfolioRow};
 
 /// What the requirements of CPY-1 are checked against, read from the other modules by an adapter
@@ -84,6 +90,27 @@ pub trait LeadEligibility: Send + Sync {
     /// # Errors
     /// A database error.
     async fn facts(&self, member: Uuid) -> Result<LeadFacts, AppError>;
+}
+
+/// The copiers of a portfolio, summed (CPY-4); identities never leave the source.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct CopierBook {
+    /// Σ copier copy-wallet equity, minor units of USDT.
+    pub aum: i64,
+    /// Copiers with an active copy wallet.
+    pub copiers: i32,
+}
+
+/// What the stats job reads from the futures and copy books (CPY-4, CPY-8), through an adapter in
+/// `oxb_app` (ENG-583).
+#[async_trait]
+pub trait StatsSource: Send + Sync {
+    /// The lead's fills per UTC day, oldest first, one entry per day with at least one fill.
+    async fn daily_facts(&self, member: Uuid) -> Result<Vec<DayFacts>, AppError>;
+    /// The lead's futures wallet equity now (available plus locked), minor units of USDT.
+    async fn equity(&self, member: Uuid) -> Result<i64, AppError>;
+    /// AUM and copier count of a portfolio.
+    async fn copier_book(&self, portfolio: Uuid) -> Result<CopierBook, AppError>;
 }
 
 /// A lead application as the member sees it (CPY-1).
@@ -170,6 +197,7 @@ pub struct UseCases {
     clock: Arc<dyn Clock>,
     eligibility: Arc<dyn LeadEligibility>,
     accounts: Arc<dyn CopyAccounts>,
+    stats: Arc<dyn StatsSource>,
     guards: Arc<Guards>,
     audit: Arc<dyn Audit>,
 }
@@ -181,6 +209,7 @@ impl UseCases {
         clock: Arc<dyn Clock>,
         eligibility: Arc<dyn LeadEligibility>,
         accounts: Arc<dyn CopyAccounts>,
+        stats: Arc<dyn StatsSource>,
         guards: Arc<Guards>,
         audit: Arc<dyn Audit>,
     ) -> Self {
@@ -189,6 +218,7 @@ impl UseCases {
             clock,
             eligibility,
             accounts,
+            stats,
             guards,
             audit,
         }

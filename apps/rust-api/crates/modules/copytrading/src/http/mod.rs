@@ -14,8 +14,10 @@ mod admin_suspend_lead_portfolio;
 mod apply_lead_trader;
 mod copy_wallet_schemas;
 mod follow_lead_trader;
+mod get_lead_trader;
 mod get_my_lead_application;
 mod get_my_lead_portfolio;
+mod list_leaderboard;
 mod list_my_copy_wallets;
 mod schemas;
 mod unfollow_lead_trader;
@@ -39,6 +41,8 @@ pub fn router(cases: Arc<UseCases>) -> ModuleRouter {
         .routes(routes!(list_my_copy_wallets::list_my_copy_wallets))
         .routes(routes!(unfollow_lead_trader::unfollow_lead_trader))
         .routes(routes!(update_my_copy_wallet::update_my_copy_wallet))
+        .routes(routes!(list_leaderboard::list_leaderboard))
+        .routes(routes!(get_lead_trader::get_lead_trader))
         .routes(routes!(admin_lead_applications::admin_lead_applications))
         .routes(routes!(
             admin_approve_lead_application::admin_approve_lead_application
