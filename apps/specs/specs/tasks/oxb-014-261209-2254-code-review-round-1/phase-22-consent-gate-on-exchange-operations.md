@@ -3,18 +3,21 @@ title: OXB-14.22 Consent gate on exchange operations
 id: OXB-14.22
 kind: phase
 plan: OXB-14
-status: todo
+status: done
 area: rust
 model: sonnet
 brainstorm: no
 priority: P2
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-14-22
 blocked_by: [OXB-14.2, OXB-14.6]
 specs: [ACC-27, ACC-92, ENG-68]
 created: 2026-12-09
-updated: "2026-12-09"
+updated: "2026-12-10"
 order: 22
+started: "2026-12-10"
+finished: "2026-12-10"
+minutes: 7
 ---
 
 # OXB-14.22 Consent gate on exchange operations
@@ -59,3 +62,6 @@ The consent check moves into the shared member extractor (kernel/http) with an e
 ## Notes
 
 ## Log
+
+- 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 7m: MemberAuth runs the consent check via a ConsentChecker bound by auth; MemberAuthSkipConsent for acceptConsent, signOut, deleteAccount
