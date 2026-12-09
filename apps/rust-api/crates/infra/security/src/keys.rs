@@ -3,14 +3,16 @@
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as B64;
-use rsa::RsaPrivateKey;
+use rsa::PrivateKey;
 use rsa::pkcs1::EncodeRsaPrivateKey;
 use rsa::pkcs8::{EncodePublicKey, LineEnding};
 
 /// Base64 of the PEM, the format of `JWT_PRIVATE_KEY` / `JWT_PUBLIC_KEY`.
 #[derive(Clone)]
 pub struct KeyPair {
+    /// Private b64.
     pub private_b64: String,
+    /// Public b64.
     pub public_b64: String,
 }
 
@@ -22,8 +24,8 @@ impl std::fmt::Debug for KeyPair {
 
 /// Makes a 2048-bit pair (slow in debug builds: seconds).
 pub fn generate_key_pair() -> Result<KeyPair, String> {
-    let mut rng = rsa::rand_core::OsRng;
-    let private = RsaPrivateKey::new(&mut rng, 2048).map_err(|e| e.to_string())?;
+    let mut rng = rand::rngs::SysRng;
+    let private = PrivateKey::new(&mut rng, 2048).map_err(|e| e.to_string())?;
     let private_pem = private
         .to_pkcs1_pem(LineEnding::LF)
         .map_err(|e| e.to_string())?;

@@ -2,6 +2,7 @@
 //! event types and their payloads, documented on `GET /v1/realtime` so clients get generated types
 //! (ENG-36, ENG-583).
 
+#![deny(missing_docs)]
 use std::borrow::Cow;
 
 use utoipa::openapi::{Ref, RefOr, Schema};

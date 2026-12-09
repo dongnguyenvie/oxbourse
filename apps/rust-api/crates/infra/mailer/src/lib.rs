@@ -2,6 +2,7 @@
 //! driver, plus the renderer of the templates exported by `pnpm --filter @repo/email export:rust`
 //! (RB-1 Design).
 
+#![deny(missing_docs)]
 mod log;
 mod message;
 mod render;
@@ -38,7 +39,9 @@ pub enum MailError {
     /// A template file could not be read.
     #[error("mail template file {file}: {source}")]
     TemplateFile {
+        /// File.
         file: String,
+        /// Source.
         #[source]
         source: std::io::Error,
     },

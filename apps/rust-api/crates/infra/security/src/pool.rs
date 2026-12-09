@@ -25,6 +25,7 @@ pub enum HashError {
     /// Every slot stayed taken for `max_wait`: the caller answers 503 and retries later.
     #[error("password hashing is saturated")]
     Busy,
+    /// Hasher.
     #[error(transparent)]
     Hasher(#[from] HasherError),
     /// The blocking task panicked or the runtime is shutting down.
@@ -35,6 +36,7 @@ pub enum HashError {
 /// Hashes and verifies passwords from async code without blocking a worker.
 #[async_trait]
 pub trait PasswordHashing: Send + Sync {
+    /// Hashes a password into a self-describing string.
     async fn hash(&self, password: &str) -> Result<String, HashError>;
     /// `Ok(false)` for a wrong password; `Err(Hasher(Malformed))` for a stored value that is no hash.
     async fn verify(&self, password: &str, encoded: &str) -> Result<bool, HashError>;
@@ -76,6 +78,7 @@ pub struct BoundedHasher {
 }
 
 impl BoundedHasher {
+    /// Creates a new instance.
     pub fn new(inner: Arc<dyn Hasher>, bounds: Bounds) -> Self {
         Self {
             inner,

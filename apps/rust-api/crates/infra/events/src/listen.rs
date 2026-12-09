@@ -14,8 +14,11 @@ use crate::{Event, Router, job_name};
 /// an idempotent listener (a stored marker, a unique key).
 #[derive(Debug, Clone)]
 pub struct Delivery {
+    /// Event id.
     pub event_id: String,
+    /// Topic.
     pub topic: String,
+    /// Created at.
     pub created_at: DateTime<Utc>,
     /// 1 on the first run of the listener job.
     pub attempt: u32,

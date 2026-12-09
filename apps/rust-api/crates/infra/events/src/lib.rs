@@ -11,6 +11,7 @@
 //!   unrelayed rows with `FOR UPDATE SKIP LOCKED`, enqueues one job per listening lane with the id
 //!   [`job_id`]`(lane, event)` (`<lane>:on:<eventId>`, deduplicated by the queue), marks the rows
 //!   relayed and records attempts and the last error of a row whose enqueue failed.
+//! - [`forward_to_log`] relays a topic to the engines' event log under the event id (EXC-26).
 //! - [`register_sweep`] adds the daily retention sweep on the housekeeping lane (ENG-103).
 //!
 //! Delivery is at least once and once per deployment, in no promised order, so listeners are
@@ -91,12 +92,14 @@
 //! # }
 //! ```
 
+#![deny(missing_docs)]
 mod drivers;
 mod listen;
 mod relay;
 mod routes;
 #[cfg(test)]
 mod testutil;
+mod to_log;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -115,21 +118,32 @@ pub use drivers::postgres::PostgresOutbox;
 pub use listen::{Delivery, listen, listen_with};
 pub use relay::{Relay, RelayHandle};
 pub use routes::Routes;
+pub use to_log::forward_to_log;
 
 /// Errors of the events component; converted into `AppError` at the `app` boundary (ENG-585).
 #[derive(Debug, thiserror::Error)]
 pub enum EventsError {
+    /// Empty topic.
     #[error("events: empty topic")]
     EmptyTopic,
+    /// Payload.
     #[error("events: {topic}: payload: {reason}")]
-    Payload { topic: String, reason: String },
+    Payload {
+        /// The topic.
+        topic: String,
+        /// Why the payload was refused.
+        reason: String,
+    },
+    /// No queue.
     #[error("events: no queue to relay into")]
     NoQueue,
     /// One or more listener jobs of an event could not be enqueued.
     #[error("events: enqueue: {0}")]
     Enqueue(String),
+    /// Queue.
     #[error("events: queue: {0}")]
     Queue(#[from] QueueError),
+    /// Db.
     #[error("events: {0}")]
     Db(#[from] DbError),
 }
@@ -150,7 +164,9 @@ pub struct Event {
     pub id: String,
     /// `<module>.<pastTenseCamel>` (ENG-91).
     pub topic: String,
+    /// Payload.
     pub payload: serde_json::Value,
+    /// Created at.
     pub created_at: DateTime<Utc>,
 }
 

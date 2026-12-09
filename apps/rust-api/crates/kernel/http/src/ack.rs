@@ -5,6 +5,7 @@ use serde::Serialize;
 use utoipa::ToSchema;
 
 // A plain acknowledgement.
+/// Ok output body.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct OkOutputBody {
@@ -12,6 +13,7 @@ pub struct OkOutputBody {
 }
 
 impl OkOutputBody {
+    /// Creates a new instance.
     pub fn new(ok: bool) -> Self {
         Self { ok }
     }
@@ -19,6 +21,7 @@ impl OkOutputBody {
 
 // The `{ ok }` acknowledgement named `OKOutputBody` (push tokens, marketing unsubscribe, campaign
 // test send): a second schema beside `OkOutputBody`, kept so the contract matches.
+/// Ok ack output body.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 #[schema(as = OKOutputBody)]
@@ -27,6 +30,7 @@ pub struct OkAckOutputBody {
 }
 
 impl OkAckOutputBody {
+    /// Creates a new instance.
     pub fn new(ok: bool) -> Self {
         Self { ok }
     }

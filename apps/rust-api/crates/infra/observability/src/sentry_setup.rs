@@ -7,10 +7,13 @@ use std::time::Duration;
 pub struct SentryOptions {
     /// Empty = Sentry off.
     pub dsn: String,
+    /// Environment.
     pub environment: Option<String>,
+    /// Release.
     pub release: Option<String>,
     /// `None` = 0.1 in production, 1 elsewhere.
     pub traces_sample_rate: Option<f32>,
+    /// Production.
     pub production: bool,
 }
 

@@ -1,0 +1,31 @@
+[package]
+name = "oxb_kernel_money"
+version = "0.0.0"
+edition = "2024"
+rust-version.workspace = true
+publish = false
+
+# Strict profile (OSS-7): the workspace lints plus pedantic and the float / unwrap / expect / panic
+# denies. Engine, ledger and risk crates copy this block; `check:lint-profile` enforces it.
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+float_arithmetic = "deny"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+# Pedantic lints that fight the money API (listed allows, OSS-7).
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+missing_errors_doc = "allow"
+
+[dependencies]
+rust_decimal.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

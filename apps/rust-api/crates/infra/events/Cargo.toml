@@ -2,6 +2,7 @@
 name = "oxb_infra_events"
 version = "0.0.0"
 edition = "2024"
+rust-version.workspace = true
 publish = false
 
 # Drivers behind features (ENG-587). The memory driver has no extra dependency and is always
@@ -11,6 +12,7 @@ default = ["postgres"]
 postgres = ["dep:sqlx"]
 
 [dependencies]
+oxb_infra_eventlog = { path = "../eventlog", default-features = false }
 oxb_infra_queue = { path = "../queue", default-features = false }
 oxb_kernel_core = { path = "../../kernel/core" }
 oxb_kernel_db = { path = "../../kernel/db" }
@@ -25,3 +27,7 @@ uuid = { workspace = true }
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+async-trait.workspace = true
+oxb_infra_eventlog = { path = "../eventlog", features = ["memory"] }

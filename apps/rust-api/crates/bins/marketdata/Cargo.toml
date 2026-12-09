@@ -1,0 +1,14 @@
+[package]
+name = "oxb_bin_marketdata"
+version = "0.0.0"
+edition = "2024"
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+oxb_app = { path = "../../app" }
+oxb_kernel_config = { path = "../../kernel/config" }
+anyhow.workspace = true

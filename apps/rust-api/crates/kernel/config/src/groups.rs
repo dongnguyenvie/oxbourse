@@ -11,35 +11,48 @@ type Sec = Option<Secret<String>>;
 /// QUEUE_DRIVER only (apalis-sql on the app database; the tables come from a SQL migration).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Driver {
+    /// Memory.
     #[default]
     Memory,
+    /// Redis.
     Redis,
+    /// Postgres.
     Postgres,
 }
 
 /// DEPLOY_MODE (ENG-488).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum DeployMode {
+    /// Single.
     #[default]
     Single,
+    /// Cluster.
     Cluster,
 }
 
+/// App.
 #[derive(Debug, Clone)]
 pub struct App {
+    /// Node env.
     pub node_env: String,
     /// APP_ENV, falling back to NODE_ENV.
     pub app_env: String,
     /// TZ: the process time zone pin; cron schedules run in UTC whatever it is (ENG-486).
     pub tz: String,
+    /// Support inbox email.
     pub support_inbox_email: Option<String>,
 }
 
+/// Http.
 #[derive(Debug, Clone)]
 pub struct Http {
+    /// Port.
     pub port: u16,
+    /// Cors allowed origins.
     pub cors_allowed_origins: Vec<String>,
+    /// Public web url.
     pub public_web_url: String,
+    /// Public api url.
     pub public_api_url: String,
     /// Serve /docs and /openapi.* in production too.
     pub public_api_docs: bool,
@@ -47,46 +60,67 @@ pub struct Http {
     pub trust_proxy_hops: u32,
 }
 
+/// Db.
 #[derive(Debug, Clone)]
 pub struct Db {
+    /// Url.
     pub url: Secret<String>,
     /// Postgres statement_timeout of every connection (ENG-575).
     pub statement_timeout: Duration,
+    /// Max open conns.
     pub max_open_conns: u32,
+    /// Max idle conns.
     pub max_idle_conns: u32,
+    /// Conn max lifetime.
     pub conn_max_lifetime: Duration,
 }
 
+/// Redis.
 #[derive(Debug, Clone)]
 pub struct Redis {
     /// Required when any driver is redis.
     pub url: Sec,
+    /// Key prefix.
     pub key_prefix: String,
 }
 
 /// Drivers, deploy mode and the workers switch.
 #[derive(Debug, Clone)]
 pub struct Drivers {
+    /// Cache.
     pub cache: Driver,
+    /// Pubsub.
     pub pubsub: Driver,
+    /// Queue.
     pub queue: Driver,
+    /// Deploy mode.
     pub deploy_mode: DeployMode,
     /// JOBS_WORKERS=on.
     pub jobs_workers: bool,
 }
 
+/// Auth.
 #[derive(Debug, Clone)]
 pub struct Auth {
+    /// Jwt private key.
     pub jwt_private_key: Sec,
+    /// Jwt public key.
     pub jwt_public_key: Sec,
     /// JWT_EXPIRES_IN_S: admin access token lifetime.
     pub admin_access_ttl: Duration,
+    /// Access ttl.
     pub access_ttl: Duration,
+    /// Refresh ttl.
     pub refresh_ttl: Duration,
+    /// Max sessions.
     pub max_sessions: u32,
+    /// Otp secret.
     pub otp_secret: Sec,
+    /// Google client id ios.
     pub google_client_id_ios: Option<String>,
+    /// Google client id android.
     pub google_client_id_android: Option<String>,
+    /// Google client id web.
     pub google_client_id_web: Option<String>,
     /// Test seam (RB-3.16): override of the identity provider's endpoint; unset in production.
     pub idp_google_certs_url: Option<String>,
@@ -96,55 +130,89 @@ pub struct Auth {
     pub ban_list_secret: Sec,
     /// Seed only; not read by the running API.
     pub admin_email: Option<String>,
+    /// Admin password.
     pub admin_password: Sec,
 }
 
+/// Mail.
 #[derive(Debug, Clone)]
 pub struct Mail {
+    /// Smtp host.
     pub smtp_host: String,
+    /// Smtp port.
     pub smtp_port: u16,
+    /// Smtp user.
     pub smtp_user: Option<String>,
+    /// Smtp password.
     pub smtp_password: Sec,
+    /// Smtp secure.
     pub smtp_secure: bool,
+    /// From.
     pub from: String,
+    /// Marketing from.
     pub marketing_from: String,
+    /// Marketing unsubscribe secret.
     pub marketing_unsubscribe_secret: Sec,
+    /// Email webhook secret.
     pub email_webhook_secret: Sec,
+    /// Ses sns topic arns.
     pub ses_sns_topic_arns: Vec<String>,
 }
 
+/// Push.
 #[derive(Debug, Clone)]
 pub struct Push {
+    /// Expo access token.
     pub expo_access_token: Sec,
 }
 
+/// Storage.
 #[derive(Debug, Clone)]
 pub struct Storage {
+    /// Bucket.
     pub bucket: Option<String>,
+    /// Access key id.
     pub access_key_id: Option<String>,
+    /// Secret access key.
     pub secret_access_key: Sec,
+    /// Region.
     pub region: String,
+    /// Endpoint.
     pub endpoint: Option<String>,
+    /// Force path style.
     pub force_path_style: bool,
+    /// Key prefix.
     pub key_prefix: String,
+    /// Presign ttl.
     pub presign_ttl: Duration,
+    /// Public url.
     pub public_url: Option<String>,
 }
 
+/// Observability.
 #[derive(Debug, Clone)]
 pub struct Observability {
+    /// Log level.
     pub log_level: String,
+    /// Otlp endpoint.
     pub otlp_endpoint: Option<String>,
+    /// Service name.
     pub service_name: String,
+    /// Sentry dsn.
     pub sentry_dsn: Sec,
+    /// Sentry environment.
     pub sentry_environment: Option<String>,
+    /// Sentry release.
     pub sentry_release: Option<String>,
     /// None = 0.1 in production, 1 elsewhere.
     pub sentry_traces_sample_rate: Option<f64>,
+    /// Posthog key.
     pub posthog_key: Sec,
+    /// Posthog host.
     pub posthog_host: String,
 }
 
+/// Realtime.
 #[derive(Debug, Clone)]
 pub struct Realtime {
     /// Open sockets per member on one process; the next one closes with 4029 (ENG-37).
@@ -154,7 +222,9 @@ pub struct Realtime {
 /// Deadlines and shutdown budget (ENG-575).
 #[derive(Debug, Clone)]
 pub struct Limits {
+    /// Request timeout.
     pub request_timeout: Duration,
+    /// Shutdown timeout.
     pub shutdown_timeout: Duration,
     /// After SIGTERM /readyz answers 503 and the process keeps serving this long.
     pub shutdown_drain: Duration,
