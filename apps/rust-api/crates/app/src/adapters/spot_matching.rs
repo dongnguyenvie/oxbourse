@@ -22,7 +22,7 @@ use oxb_mod_spot::domain::{
 };
 use uuid::Uuid;
 
-use crate::matching::{SPOT_ENGINE, engine_busy};
+use oxb_mod_spot::app::matching_service::{SPOT_ENGINE, engine_busy};
 
 /// The event log as the spot module's [`Matching`].
 pub struct SpotMatching {

@@ -13,16 +13,14 @@ use std::time::Duration;
 
 use oxb_engine_matching::codec;
 use oxb_engine_matching::{Asset, Event, OrderId, Outcome, RejectReason, Side, Trade};
-use oxb_infra_eventlog::{EventLog, Subject};
-use oxb_kernel_core::{AppError, Clock};
-use oxb_kernel_db::Db;
-use oxb_mod_ledger::Ledger;
-use oxb_mod_ledger::app::{
-    EngineAccount, EngineEntry, EngineOp, EnginePosting, EventDecoder, LedgerWriter,
+use oxb_infra_eventlog::Subject;
+use oxb_kernel_core::AppError;
+use oxb_mod_ledger_port::{
+    Amount, EngineAccount, EngineEntry, EngineOp, EnginePosting, EntryKind, EventDecoder, Owner,
+    Side as Posting, SubBalance, Uuid,
 };
-use oxb_mod_ledger::port::{Amount, EntryKind, Owner, Side as Posting, SubBalance, Uuid};
 
-use super::SPOT_ENGINE;
+use super::matching_service::SPOT_ENGINE;
 
 /// The system account spot fees go to (LED-1, SPT-6).
 pub const FEES_ACCOUNT: &str = "fees";
@@ -34,7 +32,7 @@ pub const WRITER_RETRY: Duration = Duration::from_secs(5);
 /// engine's order id.
 #[must_use]
 pub fn hold_reference(order: OrderId) -> String {
-    oxb_mod_spot::domain::hold_reference(order.0)
+    crate::domain::hold_reference(order.0)
 }
 
 /// The spot engine's [`EventDecoder`].
@@ -186,31 +184,29 @@ pub fn trade_entry(t: &Trade) -> Result<EngineEntry, AppError> {
     })
 }
 
-/// One [`LedgerWriter`] per spot shard of `shards` (SPT-27). A writer that stops (a refused or
+/// One ledger-writer, as the process wires it (ENG-583): `oxb_app` implements it over
+/// `oxb_mod_ledger::LedgerWriter`, which reads `subject` and decodes with `decoder`.
+#[async_trait::async_trait]
+pub trait SpotWriter: Send + Sync {
+    /// Runs the writer of `subject` until the log closes or an event is refused (LED-22).
+    async fn run(&self, subject: Subject, decoder: Arc<dyn EventDecoder>) -> Result<(), AppError>;
+}
+
+/// One writer per spot shard of `shards` (SPT-27). A writer that stops (a refused or
 /// undecodable event, a log or database error) logs it and starts again from its cursor after
 /// [`WRITER_RETRY`], so no event is ever skipped; runs until the future is dropped.
 pub async fn run_spot_writers(
-    db: Db,
-    clock: Arc<dyn Clock>,
-    log: Arc<dyn EventLog>,
+    writer: Arc<dyn SpotWriter>,
     shards: impl IntoIterator<Item = u32>,
 ) -> Result<(), AppError> {
-    let ledger = Arc::new(Ledger::new(Arc::clone(&clock)));
     let decoder: Arc<dyn EventDecoder> = Arc::new(SpotDecoder);
     let mut tasks = tokio::task::JoinSet::new();
     for shard in shards {
         let subject = Subject::evt(SPOT_ENGINE, shard).map_err(AppError::internal)?;
-        let writer = LedgerWriter::new(
-            db.clone(),
-            Arc::clone(&clock),
-            Arc::clone(&ledger),
-            Arc::clone(&log),
-            subject.clone(),
-            Arc::clone(&decoder),
-        );
+        let (writer, decoder) = (Arc::clone(&writer), Arc::clone(&decoder));
         tasks.spawn(async move {
             loop {
-                match writer.run().await {
+                match writer.run(subject.clone(), Arc::clone(&decoder)).await {
                     Ok(()) => tracing::warn!(subject = %subject, "ledger-writer: log ended, reading again"),
                     Err(e) => tracing::error!(subject = %subject, err = %e, "ledger-writer stopped; starting again from its cursor"),
                 }
