@@ -793,7 +793,10 @@ pub async fn pause_reduce_only(
 }
 
 /// The open positions of `symbol`, by member id (RSK-23).
-pub async fn open_positions(conn: Conn<'_>, symbol: &str) -> Result<Vec<PositionRow>, DbError> {
+pub async fn open_positions_of_symbol(
+    conn: Conn<'_>,
+    symbol: &str,
+) -> Result<Vec<PositionRow>, DbError> {
     let mut guard = conn.acquire().await?;
     sqlx::query_as(&format!(
         "SELECT {POSITION_COLUMNS} FROM futures_positions WHERE symbol = $1 AND size_lots <> 0 \
