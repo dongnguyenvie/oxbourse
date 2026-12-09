@@ -3,7 +3,7 @@ title: "OXB-6.5 Withdrawals: request, checks, whitelist, hold, approval states"
 id: OXB-6.5
 kind: phase
 plan: OXB-6
-status: in-progress
+status: done
 area: rust
 model: opus
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 5
 started: "2026-12-09"
-started_at: "2026-12-09T10:29:02.449Z"
+finished: "2026-12-09"
+minutes: 15
 ---
 
 # OXB-6.5 Withdrawals: request, checks, whitelist, hold, approval states
@@ -113,3 +114,4 @@ four-eyes, interim permission) (ENG-531).
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 15m: wallet module: createWithdrawal (EIP-55, min/max, exact chain amount, whitelist, daily limit, hold amount+fee, idempotent), WAL-21 states with review and four-eyes approve/reject, failWithdrawal for 6.6, whitelist ops, SEC-9 step-up operations in auth; spec WAL-20/21/26/28/29, SEC-9, XAD-30
