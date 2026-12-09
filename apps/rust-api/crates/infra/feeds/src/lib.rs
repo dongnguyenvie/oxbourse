@@ -14,10 +14,10 @@ use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc;
 
-#[cfg(feature = "contract")]
-pub mod contract;
 #[cfg(feature = "bybit")]
 pub mod bybit;
+#[cfg(feature = "contract")]
+pub mod contract;
 #[cfg(feature = "okx")]
 pub mod okx;
 #[cfg(feature = "replay")]
