@@ -16,13 +16,9 @@ pub enum LogFormat {
 }
 
 impl LogFormat {
-    /// Reads `LOG_FORMAT` (`json` or `pretty`, case-insensitive); `None` when unset or unknown.
-    pub fn from_env() -> Option<Self> {
-        match std::env::var("LOG_FORMAT")
-            .ok()?
-            .to_ascii_lowercase()
-            .as_str()
-        {
+    /// Parses a `LOG_FORMAT` value (`json` or `pretty`, case-insensitive); `None` when unknown.
+    pub fn parse(value: &str) -> Option<Self> {
+        match value.trim().to_ascii_lowercase().as_str() {
             "json" => Some(Self::Json),
             "pretty" => Some(Self::Pretty),
             _ => None,
@@ -30,7 +26,7 @@ impl LogFormat {
     }
 }
 
-/// What `LOG_LEVEL` and the environment ask for.
+/// What `LOG_LEVEL` and `LOG_FORMAT` ask for.
 #[derive(Debug, Clone)]
 pub struct LogOptions {
     /// `debug`, `info`, `warn` or `error`; anything else is `info`.
@@ -40,11 +36,12 @@ pub struct LogOptions {
 }
 
 impl LogOptions {
-    /// JSON when `production`, pretty otherwise; `LOG_FORMAT` (OBS-1) overrides both.
-    pub fn for_env(level: &str, production: bool) -> Self {
+    /// JSON when `production`, pretty otherwise; `format` (the typed `LOG_FORMAT`, OBS-1, ENG-591)
+    /// overrides both.
+    pub fn for_env(level: &str, production: bool, format: Option<&str>) -> Self {
         Self {
             level: level.to_owned(),
-            format: if let Some(f) = LogFormat::from_env() {
+            format: if let Some(f) = format.and_then(LogFormat::parse) {
                 f
             } else if production {
                 LogFormat::Json
@@ -67,15 +64,19 @@ fn level_directive(level: &str) -> &'static str {
 /// Installs the global subscriber. `RUST_LOG`, when set, replaces the level.
 /// Fails when a subscriber is already installed.
 pub fn init_logging(o: &LogOptions) -> Result<(), String> {
-    init_telemetry(o, "oxb").map(|_| ())
+    init_telemetry(o, "oxb", None).map(|_| ())
 }
 
-/// Like [`init_logging`], plus the OTLP trace layer when `OTEL_EXPORTER_OTLP_ENDPOINT` is set
-/// (OBS-2). Keep the returned guard and call [`OtelGuard::shutdown`] on exit.
-pub fn init_telemetry(o: &LogOptions, service: &str) -> Result<Option<OtelGuard>, String> {
+/// Like [`init_logging`], plus the OTLP trace layer when the typed
+/// `OTEL_EXPORTER_OTLP_ENDPOINT` is given (OBS-2, ENG-591). Keep the returned guard and call [`OtelGuard::shutdown`] on exit.
+pub fn init_telemetry(
+    o: &LogOptions,
+    service: &str,
+    otlp_endpoint: Option<&str>,
+) -> Result<Option<OtelGuard>, String> {
     let filter = EnvFilter::try_from_default_env()
         .unwrap_or_else(|_| EnvFilter::new(level_directive(&o.level)));
-    let (guard, layer) = match otel::init_tracer(service)? {
+    let (guard, layer) = match otel::init_tracer(service, otlp_endpoint)? {
         Some((g, tracer)) => (
             Some(g),
             Some(tracing_opentelemetry::layer().with_tracer(tracer)),
@@ -129,13 +130,32 @@ mod tests {
     }
 
     #[test]
-    fn format_follows_environment() {
-        assert_eq!(LogOptions::for_env("info", true).format, LogFormat::Json);
+    fn log_format_override_wins() {
         assert_eq!(
-            LogOptions::for_env("debug", false).format,
+            LogOptions::for_env("info", true, Some("PRETTY")).format,
             LogFormat::Pretty
         );
-        assert_eq!(LogOptions::for_env("warn", true).level, "warn");
+        assert_eq!(
+            LogOptions::for_env("info", false, Some("json")).format,
+            LogFormat::Json
+        );
+        assert_eq!(
+            LogOptions::for_env("info", true, Some("nope")).format,
+            LogFormat::Json
+        );
+    }
+
+    #[test]
+    fn format_follows_environment() {
+        assert_eq!(
+            LogOptions::for_env("info", true, None).format,
+            LogFormat::Json
+        );
+        assert_eq!(
+            LogOptions::for_env("debug", false, None).format,
+            LogFormat::Pretty
+        );
+        assert_eq!(LogOptions::for_env("warn", true, None).level, "warn");
     }
 
     /// Child half: installs the JSON logger and writes events; run by `production_logs_json_lines`.
@@ -145,9 +165,9 @@ mod tests {
             return;
         }
         let level = std::env::var("RB_LOG_LEVEL").unwrap_or_default();
-        init_logging(&LogOptions::for_env(&level, true)).unwrap();
+        init_logging(&LogOptions::for_env(&level, true, None)).unwrap();
         assert!(
-            init_logging(&LogOptions::for_env(&level, true)).is_err(),
+            init_logging(&LogOptions::for_env(&level, true, None)).is_err(),
             "second init refused"
         );
         tracing::debug!("child-debug");

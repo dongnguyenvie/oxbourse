@@ -111,8 +111,9 @@ impl MmConfig {
         })
     }
 
-    /// The settings of the process environment.
-    pub fn from_env(app_env: &str) -> Result<Self, ConfigError> {
-        Self::from_lookup(|k| std::env::var(k).ok(), app_env)
+    /// The settings of the typed config, whose `MM_*` values come from `.env` under the process
+    /// environment (ENG-591); the app environment is the config's `APP_ENV`.
+    pub fn from_config(cfg: &oxb_kernel_config::Config) -> Result<Self, ConfigError> {
+        Self::from_lookup(|k| cfg.mm_bot.get(k), &cfg.app.app_env)
     }
 }

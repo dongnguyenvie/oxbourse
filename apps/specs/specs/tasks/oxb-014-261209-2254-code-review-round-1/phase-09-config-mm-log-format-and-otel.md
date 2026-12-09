@@ -3,7 +3,7 @@ title: "OXB-14.9 Config: MM_*, LOG_FORMAT and OTEL read through the typed Config
 id: OXB-14.9
 kind: phase
 plan: OXB-14
-status: todo
+status: done
 area: rust
 model: sonnet
 brainstorm: no
@@ -13,8 +13,9 @@ branch:
 blocked_by: []
 specs: [ENG-591]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-09"
 order: 9
+finished: "2026-12-09"
 ---
 
 # OXB-14.9 Config: MM_*, LOG_FORMAT and OTEL read through the typed Config
@@ -61,3 +62,5 @@ An `mm_bot` group and `log_format` in `Config`, passed through `Deps` / `LogOpti
 ## Notes
 
 ## Log
+
+- 2026-12-09 todo → done: MM_*, LOG_FORMAT and OTLP endpoint now read through the typed Config
