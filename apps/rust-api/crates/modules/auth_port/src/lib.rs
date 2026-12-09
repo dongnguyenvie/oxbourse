@@ -166,6 +166,21 @@ pub struct UserIdentity {
     pub updated_at: DateTime<Utc>,
 }
 
+/// A document the member accepted, as the data export lists it (ACC-140).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UserConsent {
+    /// Document.
+    pub document: String,
+    /// Version.
+    pub version: String,
+    /// Accepted at.
+    pub accepted_at: DateTime<Utc>,
+    /// Platform.
+    pub platform: Option<String>,
+    /// App version.
+    pub app_version: Option<String>,
+}
+
 /// One active session of a member as the admin detail reads it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UserSession {

@@ -9,7 +9,7 @@ use oxb_kernel_core::AppError;
 use oxb_kernel_core::enums::Locale;
 use oxb_kernel_db::Conn;
 use oxb_kernel_platform::Deps;
-use oxb_mod_auth::port::{BanListQuery, OtpChallenge, UserIdentity, VerifiedIdentity};
+use oxb_mod_auth::port::{BanListQuery, OtpChallenge, UserConsent, UserIdentity, VerifiedIdentity};
 use oxb_mod_auth::{AccountsProvider, ConsentProvider};
 use oxb_mod_users::{Accounts, AuthPayload, ClientMeta, ConsentCheck, DeviceInput, UserSession};
 
@@ -106,6 +106,10 @@ impl Accounts for UsersAuth {
         user_id: &str,
     ) -> Result<Vec<UserIdentity>, AppError> {
         self.accounts().identities(conn, user_id).await
+    }
+
+    async fn consents(&self, conn: Conn<'_>, user_id: &str) -> Result<Vec<UserConsent>, AppError> {
+        self.accounts().consents(conn, user_id).await
     }
 
     async fn user_ids_by_subject(

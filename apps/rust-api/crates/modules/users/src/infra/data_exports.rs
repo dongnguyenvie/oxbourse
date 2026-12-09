@@ -1,12 +1,10 @@
-//! The `data_exports` repository, plus the reads of the member's identities and consents the
-//! archive lists (`identities` and `consents` are shared with auth).
+//! The `data_exports` repository (ENG-567: auth's tables are read through its port).
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use oxb_kernel_core::enums::DataExportStatus;
 use oxb_kernel_db::{Conn, DbError, first};
 
-use crate::app::exports::{ExportConsent, ExportIdentity};
 use crate::app::{DataExport, DataExportRepository};
 
 /// Postgres implementation of [`DataExportRepository`]. Stateless.
@@ -39,22 +37,6 @@ impl From<ExportRow> for DataExport {
             storage_key: r.storage_key,
         }
     }
-}
-
-#[derive(sqlx::FromRow)]
-struct IdentityRow {
-    provider: String,
-    email: Option<String>,
-    created_at: DateTime<Utc>,
-}
-
-#[derive(sqlx::FromRow)]
-struct ConsentRow {
-    document: String,
-    version: String,
-    accepted_at: DateTime<Utc>,
-    platform: Option<String>,
-    app_version: Option<String>,
 }
 
 #[async_trait]
@@ -209,55 +191,5 @@ impl DataExportRepository for PgDataExports {
         .await
         .map_err(DbError::from_sqlx)?;
         Ok(())
-    }
-
-    async fn identities_of(
-        &self,
-        conn: Conn<'_>,
-        user_id: &str,
-    ) -> Result<Vec<ExportIdentity>, DbError> {
-        let mut guard = conn.acquire().await?;
-        let rows: Vec<IdentityRow> = sqlx::query_as(
-            "SELECT provider, email, created_at FROM identities WHERE user_id = $1::uuid \
-             ORDER BY identities.created_at, identities.id",
-        )
-        .bind(user_id)
-        .fetch_all(&mut *guard)
-        .await
-        .map_err(DbError::from_sqlx)?;
-        Ok(rows
-            .into_iter()
-            .map(|r| ExportIdentity {
-                provider: r.provider,
-                email: r.email,
-                created_at: r.created_at,
-            })
-            .collect())
-    }
-
-    async fn consents_of(
-        &self,
-        conn: Conn<'_>,
-        user_id: &str,
-    ) -> Result<Vec<ExportConsent>, DbError> {
-        let mut guard = conn.acquire().await?;
-        let rows: Vec<ConsentRow> = sqlx::query_as(
-            "SELECT document, version, accepted_at, platform, app_version FROM consents \
-             WHERE user_id = $1::uuid ORDER BY consents.accepted_at, consents.id",
-        )
-        .bind(user_id)
-        .fetch_all(&mut *guard)
-        .await
-        .map_err(DbError::from_sqlx)?;
-        Ok(rows
-            .into_iter()
-            .map(|r| ExportConsent {
-                document: r.document,
-                version: r.version,
-                accepted_at: r.accepted_at,
-                platform: r.platform,
-                app_version: r.app_version,
-            })
-            .collect())
     }
 }
