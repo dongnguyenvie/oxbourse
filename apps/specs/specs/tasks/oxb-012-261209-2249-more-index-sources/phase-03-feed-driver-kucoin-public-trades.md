@@ -1,0 +1,81 @@
+---
+title: "OXB-12.3 Feed driver: KuCoin public trades"
+id: OXB-12.3
+kind: phase
+plan: OXB-12
+status: todo
+area: rust
+model: sonnet
+brainstorm: no
+priority: P1
+owner:
+branch:
+blocked_by: []
+specs: [MKD-1, MKD-6, MKD-27]
+created: 2026-12-09
+updated: 2026-12-09
+order: 3
+---
+
+# OXB-12.3 Feed driver: KuCoin public trades
+
+Plan: [OXB-12](./plan)
+
+## Goal
+
+A `kucoin` driver streams `/market/match` of the configured USDT pairs as `Tick`s, behind feature
+`kucoin`; it takes the public connect token over REST on every connect (no API key).
+
+## Spec
+
+MKD-1, MKD-6, MKD-27; the source row of the feed-adapter table.
+
+## Files owned
+
+- Create: `apps/rust-api/crates/infra/feeds/src/kucoin.rs`, `apps/rust-api/crates/infra/feeds/fixtures/kucoin_trades.jsonl`
+  (recorded messages for the contract tests of OXB-12.7).
+- Modify: its own lines only in the feeds registry: the `#[cfg(feature = "kucoin")] pub mod kucoin;` line of
+  `apps/rust-api/crates/infra/feeds/src/lib.rs` and the `kucoin = [...]` feature line of
+  `apps/rust-api/crates/infra/feeds/Cargo.toml` (OXB-12.1..12.5 each add one line next to the
+  others; on a merge conflict keep every line, sorted by name).
+
+## Steps
+
+1. Read `okx.rs` (closest shape: text ping, JSON trades) and `contract.rs`; copy the layout: `pub const URL`,
+   `pub const SOURCE: &str = "kucoin"`, a `{Name}Feed` with `new(symbols)` and `with_url(url, symbols)`,
+   `PriceFeed` (`connect` subscribes, `next_tick` drains a `VecDeque<Tick>`), a pure
+   `decode(text) -> Result<Vec<Tick>>` for the tests, no API key (MKD-1).
+2. `connect`: `POST https://api.kucoin.com/api/v1/bullet-public` (empty body, no key) answers
+   `{code:"200000",data:{token,instanceServers:[{endpoint,pingInterval,pingTimeout,...}]}}`. Use the
+   HTTP client already in the workspace (`reqwest`, rustls) only if it is there; otherwise do the
+   one POST with `tokio` + `tokio-rustls` the WebSocket already pulls in, or ask the coordinator
+   (do not add an HTTP crate unasked). `with_url` takes the REST base too, so tests point both at
+   a local server.
+3. Connect `<endpoint>?token=<token>&connectId=<random>`; wait for `{"type":"welcome"}`; subscribe
+   `{"id":"<n>","type":"subscribe","topic":"/market/match:BTC-USDT,ETH-USDT","privateChannel":false,"response":true}`
+   (up to 100 symbols per topic), ack `{"type":"ack"}`. Pair map `BTCUSDT` <-> `BTC-USDT`.
+4. Data: `{"type":"message","topic":"/market/match:BTC-USDT","subject":"trade.l3match","data":{"symbol","price","size","side","time","tradeId",...}}`;
+   `time` is nanoseconds as a string: ms = ns / 1 000 000.
+5. Keepalive: `{"id":"<n>","type":"ping"}` every `pingInterval` ms (about 18 s) from the token
+   answer; `pong` counts as traffic. A token is per connection: a reconnect fetches a new one.
+   An `error` frame (bad topic) logs once.
+
+## Acceptance
+
+- [ ] Behind its feature; `cargo build -p oxb_infra_feeds --features kucoin` passes; no new crate besides the
+      ones named in the steps (exact pins, ENG-534, version already in the lockfile when possible).
+- [ ] Ticks carry the neutral symbol with its quote (`BTCUSDT`), prices parsed as `Decimal` from the
+      text (never through `f64`), `ts_ms` from the exchange's trade time (MKD-6, MKD-27).
+- [ ] The fixture holds the ack, at least three trades over two symbols, one keepalive frame and one
+      unknown frame; the expected ticks are written in the Notes of OXB-12.7 by this worker.
+- [ ] The source name appears only in this module, its fixture, its registry lines and the
+      feed-adapter table of `market-data.md`.
+
+## Gates
+
+- [ ] `pnpm gates:rust`; no tests (OXB-12.7 writes them). Before done: `git merge plan/oxb-12`
+      and run them again.
+
+## Notes
+
+## Log
