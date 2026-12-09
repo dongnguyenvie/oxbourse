@@ -37,7 +37,7 @@ WAL-2, WAL-3, WAL-4, WAL-6; rules not yet specified are written into the spec in
 <!-- Only these change. Shared wiring: per-owner files (one registration file per module) rather than
      one list two phases append to; a shared root file (package.json scripts, lockfile) names its owner. -->
 
-- Create: `crates/modules/assets`, `crates/modules/assets_port`, `crates/app/src/modules/assets.rs`, `migrations/20261209170001_assets_seed_assets.sql`
+- Create: `crates/modules/assets`, `crates/modules/assets_port`, `crates/app/src/modules/assets.rs`, `migrations/20261209170100_assets_seed_assets.sql`
 - Modify: `crates/app/src/modules/mod.rs`, `crates/app/Cargo.toml`, `Cargo.lock` (registration), `specs/oxbourse/wallet.md` (WAL-7)
 
 ## Steps
