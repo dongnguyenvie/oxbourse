@@ -171,7 +171,6 @@ export const ADMIN_NAV = [
     labelKey: 'nav.admin.withdrawals',
     to: ROUTES.admin.withdrawals,
     icon: 'ArrowUpFromLine',
-    // The API gates the queue on `admin:write` until `exchange:wallet_approve` is enforced (XAD-30).
-    permission: PermissionKey.ADMIN_WRITE,
+    permission: PermissionKey.EXCHANGE_WALLET_APPROVE,
   },
 ] as const;
