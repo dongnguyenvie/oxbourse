@@ -3,18 +3,21 @@ title: "OXB-14.19 Gates: table ownership, member_id columns, foreign keys"
 id: OXB-14.19
 kind: phase
 plan: OXB-14
-status: todo
+status: done
 area: rust
 model: sonnet
 brainstorm: no
 priority: P2
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-14-19
 blocked_by: [OXB-14.10, OXB-14.18]
 specs: [ENG-129, ENG-567, ENG-593]
 created: 2026-12-09
-updated: "2026-12-09"
+updated: "2026-12-10"
 order: 19
+started: "2026-12-10"
+finished: "2026-12-10"
+minutes: 2
 ---
 
 # OXB-14.19 Gates: table ownership, member_id columns, foreign keys
@@ -63,3 +66,6 @@ Each check fails on the cases above with a clear message.
 ## Notes
 
 ## Log
+
+- 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 2m: check:structure checks table ownership (tools/table-owners.mjs), check:user-data matches member_id columns, check:migrations fails on cross-module REFERENCES; ledger->assets read is a listed TABLE_EXCEPTION. gates:rust: clippy fails on pre-existing unused var in crates/app/tests/files_support_notifications_flows.rs (on plan/oxb-14)
