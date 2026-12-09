@@ -56,6 +56,7 @@ export const ROUTES = {
     settingsData: page('/app/settings/data'),
     wallet: page('/app/wallet'),
     tradeSpotDetail: pageWith('/app/trade/spot/:symbol()'),
+    tradeFuturesDetail: pageWith('/app/trade/futures/:symbol()'),
   },
   /** Admin console — needs a session with an admin role. */
   admin: {

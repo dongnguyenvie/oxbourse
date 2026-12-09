@@ -1079,6 +1079,11 @@
         "detail": {
           "title": "Spot trading"
         }
+      },
+      "futures": {
+        "detail": {
+          "title": "Futures trading"
+        }
       }
     }
   },
@@ -1247,6 +1252,79 @@
       "MARKET_HALTED": "This market is halted. You can cancel orders but not place new ones.",
       "UNKNOWN_SYMBOL": "This market doesn't exist.",
       "ORDER_NOT_OPEN": "That order is no longer open.",
+      "ENGINE_BUSY": "The market is busy. Try again in a moment.",
+      "ENGINE_UNAVAILABLE": "The market is not reachable. Try again in a moment.",
+      "IDEMPOTENCY_CONFLICT": "This order key was already used for a different order. Try again."
+    }
+  },
+  "futuresTrade": {
+    "title": "{symbol} perpetual futures",
+    "market": "Market",
+    "lastPrice": "Last",
+    "markPrice": "Mark",
+    "maxLeverage": "Max leverage",
+    "halted": "Halted",
+    "unknown": "This market doesn't exist",
+    "unknownHint": "There is no perpetual market called {symbol}. Pick one from the list above.",
+    "positions": "Positions",
+    "form": {
+      "title": "Order form",
+      "side": {
+        "BUY": "Buy / Long",
+        "SELL": "Sell / Short"
+      },
+      "type": "Type",
+      "kind": {
+        "LIMIT": "Limit",
+        "MARKET": "Market"
+      },
+      "tif": "Time in force",
+      "tifs": {
+        "GTC": "Good till cancelled",
+        "IOC": "Immediate or cancel",
+        "FOK": "Fill or kill",
+        "POST_ONLY": "Post only"
+      },
+      "leverage": "Leverage",
+      "available": "Available in the futures wallet",
+      "price": "Price ({asset})",
+      "quantity": "Quantity ({asset})",
+      "percent": "Share of available margin",
+      "reduceOnly": "Reduce only",
+      "takeProfit": "Take profit",
+      "stopLoss": "Stop loss",
+      "soon": "Soon",
+      "tpslSoon": "Take-profit, stop-loss and stop orders are not available yet.",
+      "marginNeeded": "Margin needed (estimate)",
+      "minNotional": "Minimum order value",
+      "fees": "Fees (maker / taker)",
+      "feesValue": "{maker}% / {taker}%",
+      "halted": "This market is halted: you can cancel orders and reduce positions but not open new ones.",
+      "sending": "Sending…",
+      "submit": {
+        "BUY": "Buy / Long {asset}",
+        "SELL": "Sell / Short {asset}"
+      },
+      "signIn": "Sign in to trade.",
+      "placed": "Order sent.",
+      "issues": {
+        "PRICE_REQUIRED": "Enter a price.",
+        "QUANTITY_REQUIRED": "Enter a quantity.",
+        "TICK_OFF": "The price must be a multiple of {tick}.",
+        "LOT_OFF": "The quantity must be a multiple of {step}.",
+        "BELOW_MINIMUM": "The order value is below the minimum of {min}.",
+        "LEVERAGE_OFF": "Leverage must be a whole number from 1 to {max}.",
+        "NOT_ENOUGH": "Your available futures balance is too low for this margin."
+      }
+    },
+    "errors": {
+      "INSUFFICIENT_FUNDS": "Your available futures balance is too low for this order.",
+      "INVALID_TICK": "The price doesn't fit the market's price step.",
+      "INVALID_LOT": "The quantity doesn't fit the market's size step.",
+      "MIN_NOTIONAL": "The order value is below the market's minimum.",
+      "PRICE_BAND": "The price is too far from the mark price.",
+      "MARKET_HALTED": "This market is halted. You can cancel orders but not place new ones.",
+      "UNKNOWN_SYMBOL": "This market doesn't exist.",
       "ENGINE_BUSY": "The market is busy. Try again in a moment.",
       "ENGINE_UNAVAILABLE": "The market is not reachable. Try again in a moment.",
       "IDEMPOTENCY_CONFLICT": "This order key was already used for a different order. Try again."
