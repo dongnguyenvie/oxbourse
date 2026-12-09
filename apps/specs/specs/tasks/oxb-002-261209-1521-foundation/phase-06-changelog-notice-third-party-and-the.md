@@ -3,7 +3,7 @@ title: "OXB-2.6 CHANGELOG, NOTICE, THIRD_PARTY and the go-public checklist"
 id: OXB-2.6
 kind: phase
 plan: OXB-2
-status: in-progress
+status: done
 area: docs
 model: haiku
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 6
 started: "2026-12-09"
-started_at: "2026-12-09T08:24:42.973Z"
+finished: "2026-12-09"
+minutes: 1
 ---
 
 # OXB-2.6 CHANGELOG, NOTICE, THIRD_PARTY and the go-public checklist
@@ -67,3 +68,4 @@ OSS-3, OSS-9, OSS-11; rules not yet specified are written into the spec in the s
 ## Log
 
 - 2026-12-09 todo → in-progress (worker)
+- 2026-12-09 in-progress → done (worker) in 1m: Shipped CHANGELOG.md (Keep a Changelog, Unreleased), THIRD_PARTY.md (OSS-3 table, empty), docs/go-public.md (OSS-11 checklist), NOTICE pointer; gates:docs and prettier pass; plan/oxb-2 merged.
