@@ -1,6 +1,7 @@
 //! Entities and rules of the ledger module (no IO): conservation (LED-3), the balance arithmetic
 //! (LED-5), the no-negative rule of member accounts (LED-6) and the SQL names of the enums.
 
+pub mod adjustment;
 pub mod jobs;
 pub mod reconcile;
 
@@ -240,6 +241,16 @@ pub mod sql {
             WalletType::Futures => "futures",
             WalletType::Binary => "binary",
             WalletType::Funding => "funding",
+        }
+    }
+
+    #[must_use]
+    pub fn parse_wallet_type(s: &str) -> WalletType {
+        match s {
+            "futures" => WalletType::Futures,
+            "binary" => WalletType::Binary,
+            "funding" => WalletType::Funding,
+            _ => WalletType::Spot,
         }
     }
 

@@ -18,7 +18,7 @@ oxb_kernel_platform = { path = "../kernel/platform" }
 oxb_infra_audit = { path = "../infra/audit" }
 oxb_infra_cache = { path = "../infra/cache", features = ["memory", "redis"] }
 oxb_infra_events = { path = "../infra/events", features = ["postgres"] }
-oxb_infra_eventlog = { path = "../infra/eventlog", features = ["memory"] }
+oxb_infra_eventlog = { path = "../infra/eventlog", features = ["memory", "jetstream"] }
 oxb_infra_mailer = { path = "../infra/mailer", features = ["smtp"] }
 oxb_infra_observability = { path = "../infra/observability" }
 oxb_infra_pubsub = { path = "../infra/pubsub", features = ["memory", "redis"] }
@@ -39,6 +39,9 @@ oxb_mod_notifications = { path = "../modules/notifications" }
 oxb_mod_assets = { path = "../modules/assets" }
 oxb_mod_ledger = { path = "../modules/ledger" }
 oxb_mod_ledger_port = { path = "../modules/ledger_port" }
+oxb_mod_spot = { path = "../modules/spot" }
+oxb_mod_apikeys = { path = "../modules/apikeys" }
+oxb_mod_marketdata = { path = "../modules/marketdata" }
 oxb_engine_matching = { path = "../engines/matching" }
 oxb_engine_risk = { path = "../engines/risk" }
 oxb_infra_index = { path = "../infra/index" }

@@ -13,7 +13,7 @@ Nuxt app `apps/web` (foundation `WEB`/`WSH` rules apply: shadcn-vue, Orval servi
 | ID | Rule |
 |---|---|
 | XUI-1 | Navigation: Markets, Binary, Spot, Futures, Wallet, History, Settings; mode badge (PAP-3). |
-| XUI-2 | Charts use TradingView **lightweight-charts** (Apache-2.0, attribution notice kept as its licence requires) fed by `candles` + realtime candles; no other charting library. |
+| XUI-2 | Charts use TradingView **lightweight-charts** (Apache-2.0, attribution notice kept as its licence requires) fed by `candles` + realtime candles; no other charting library. The web chart (`features/chart`, `CandleChart`) loads the last 500 candles of the symbol, interval and kind, subscribes to `candles.<symbol>.<interval>` (MKD-20; a frame's `data` is one candle in the shape of `candles`: `{ time, open, high, low, close, volume }`) and updates the open candle in place; a change of symbol or interval moves the subscription, a reconnect refetches the history (XUI-8), and colours come from the theme tokens, repainted when the theme flips. |
 | XUI-3 | Binary screen: symbol and round length tabs, live index chart with the open price line, countdown to lock and settle, Up/Down buttons with stake presets, payout preview, my open stakes and results. |
 | XUI-4 | Spot screen: chart, order book (depth with grouping), recent trades, order form (limit/market, % of balance slider), open orders, order and trade history. |
 | XUI-5 | Futures screen: spot layout plus leverage and margin controls, mark/index/funding countdown, TP/SL on the form, positions table with liquidation price, add/remove margin, close at market. |
@@ -21,6 +21,7 @@ Nuxt app `apps/web` (foundation `WEB`/`WSH` rules apply: shadcn-vue, Orval servi
 | XUI-7 | All numbers render from decimal strings (EXC-12) with per-symbol precision; colours for up/down are tokens, and the app supports light and dark. |
 | XUI-8 | Realtime state is applied per XAP-21 and MKD-12; on reconnect the screens resync without a page reload. |
 | XUI-9 | Every text key exists in EN and VI (ENG-84..88). |
+| XUI-10 | The spot screen is `/app/trade/spot/:symbol` (signed-in members; the `/app` guard applies). Grid `[chart 1fr \| book 288 \| form 304]` with the order tabs under the chart; at 1100px the book and the form share a row under the chart; under 760px one column with a sticky buy / sell bar that jumps to the form. The form places `LIMIT` (GTC, IOC, FOK, post-only) and `MARKET` orders (a market buy by quote amount) through `placeSpotOrder` with one `Idempotency-Key` per attempt (XAP-2); stop orders are spot v2 (SPT-2) and the form says so. Before sending it checks the price against `tickSize`, the quantity against `stepSize`, the order value against `minNotional` and the amount against the spot wallet's available balance, on scaled integers only (XUI-7); the % slider fills a size rounded down to a whole lot. Tabs: open orders (cancel one or all), order history, trade history (paged, newest first) and the spot balances of the two assets; they reload on a private `orders` / `trades` frame, after a reconnect and every 5 s. The order book loads its snapshot from `getSpotDepth` (SPT-28). |
 
 ## Parity notes
 

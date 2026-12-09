@@ -7,11 +7,13 @@
 //! - [`run_shard`]: one shard until its stop signal; [`ShardSettings`] its knobs.
 //! - [`SnapshotStore`]: where snapshots live ([`ObjectSnapshotStore`], [`MemorySnapshotStore`]).
 //! - [`engine_busy`]: the gateway's `ENGINE_BUSY` test (EXC-28).
+//! - [`ledger`]: the spot decoder of the ledger-writer and its service (SPT-27, LED-22).
 //!
 //! Perp symbols run the same service under engine name [`PERP_ENGINE`] (FUT-6).
 //!
 //! The books themselves are the pure `oxb_engine_matching` crate; this module is its IO.
 
+pub mod ledger;
 mod shard;
 mod store;
 
@@ -99,6 +101,18 @@ impl ShardMap {
             if by_symbol.insert(symbol, shard).is_some() {
                 return Err(ShardMapError::Duplicate(name.trim().to_owned()));
             }
+        }
+        Ok(Self { by_symbol })
+    }
+
+    /// The map `oxb_kernel_config` read from `ENGINE_SHARDS` (it checked the entries).
+    pub fn from_config(
+        shards: &std::collections::BTreeMap<String, u32>,
+    ) -> Result<Self, ShardMapError> {
+        let mut by_symbol = BTreeMap::new();
+        for (name, shard) in shards {
+            let symbol = Symbol::new(name).map_err(|_| ShardMapError::Entry(name.clone()))?;
+            by_symbol.insert(symbol, *shard);
         }
         Ok(Self { by_symbol })
     }

@@ -1,6 +1,7 @@
 //! The sqlx repository (runtime queries, `FromRow`, no `query!` macros, ENG-582). Amounts cross the
 //! wire as text (`numeric(39,0)` ↔ `i128`), enums as their labels.
 
+pub mod adjustments;
 pub mod history;
 pub mod metrics;
 mod partitions;
@@ -10,7 +11,7 @@ pub use partitions::{PartitionReport, ensure_partitions};
 
 use chrono::{DateTime, Utc};
 use oxb_kernel_db::{Conn, DbError, Tx};
-use oxb_mod_ledger_port::{AccountKey, Amount, Balance, Book, Hold, Owner, Uuid};
+use oxb_mod_ledger_port::{AccountKey, Amount, Balance, Book, Hold, Owner, Uuid, WalletType};
 
 use crate::domain::{AccountInfo, sql};
 
@@ -244,6 +245,7 @@ struct HoldRow {
     available_account_id: Uuid,
     locked_account_id: Uuid,
     amount: String,
+    captured: String,
     status: String,
     place_entry_id: Uuid,
     close_entry_id: Option<Uuid>,
@@ -257,6 +259,7 @@ impl TryFrom<HoldRow> for Hold {
             available_account_id: r.available_account_id,
             locked_account_id: r.locked_account_id,
             amount: amount(&r.amount)?,
+            captured: amount(&r.captured)?,
             status: sql::parse_hold_status(&r.status),
             place_entry_id: r.place_entry_id,
             close_entry_id: r.close_entry_id,
@@ -292,7 +295,8 @@ pub async fn insert_hold(
 pub async fn lock_hold(tx: &mut Tx<'_>, id: Uuid) -> Result<Option<Hold>, DbError> {
     let row: Option<HoldRow> = sqlx::query_as(
         "SELECT id, available_account_id, locked_account_id, amount::text AS amount, \
-         status::text AS status, place_entry_id, close_entry_id FROM ledger_holds WHERE id = $1 FOR UPDATE",
+         captured::text AS captured, status::text AS status, place_entry_id, close_entry_id \
+         FROM ledger_holds WHERE id = $1 FOR UPDATE",
     )
     .bind(id)
     .fetch_optional(tx.executor())
@@ -316,6 +320,81 @@ pub async fn close_hold(
     .bind(id)
     .bind(status)
     .bind(entry_id)
+    .bind(now)
+    .execute(tx.executor())
+    .await
+    .map_err(DbError::from_sqlx)?;
+    Ok(())
+}
+
+/// An open hold found by its reference, with the asset, book and wallet of its accounts.
+pub struct OpenHold {
+    pub hold: Hold,
+    pub asset_id: Uuid,
+    pub book: Book,
+    pub wallet_type: WalletType,
+}
+
+#[derive(sqlx::FromRow)]
+struct OpenHoldRow {
+    #[sqlx(flatten)]
+    hold: HoldRow,
+    asset_id: Uuid,
+    book: String,
+    wallet_type: String,
+}
+
+/// Locks the open hold whose reference is `reference` (LED-13, LED-22); `None` when no hold with
+/// that reference is open. Two open holds with one reference are refused: a caller bug.
+pub async fn lock_open_hold_by_reference(
+    tx: &mut Tx<'_>,
+    reference: &str,
+) -> Result<Option<OpenHold>, DbError> {
+    let rows: Vec<OpenHoldRow> = sqlx::query_as(
+        "SELECT h.id, h.available_account_id, h.locked_account_id, h.amount::text AS amount, \
+         h.captured::text AS captured, h.status::text AS status, h.place_entry_id, h.close_entry_id, \
+         a.asset_id, a.book::text AS book, a.wallet_type::text AS wallet_type \
+         FROM ledger_holds h JOIN ledger_accounts a ON a.id = h.locked_account_id \
+         WHERE h.reference = $1 AND h.status = 'open' ORDER BY h.id LIMIT 2 FOR UPDATE OF h",
+    )
+    .bind(reference)
+    .fetch_all(tx.executor())
+    .await
+    .map_err(DbError::from_sqlx)?;
+    if rows.len() > 1 {
+        return Err(DbError::Other(sqlx::Error::Protocol(format!(
+            "two open holds with reference {reference}"
+        ))));
+    }
+    let Some(r) = rows.into_iter().next() else {
+        return Ok(None);
+    };
+    Ok(Some(OpenHold {
+        hold: Hold::try_from(r.hold)?,
+        asset_id: r.asset_id,
+        book: sql::parse_book(&r.book),
+        wallet_type: sql::parse_wallet_type(&r.wallet_type),
+    }))
+}
+
+/// Records a part captured from an open hold (LED-13): `captured` becomes `captured`; when
+/// `close_entry` is given the hold closes `captured` with that entry.
+pub async fn set_hold_captured(
+    tx: &mut Tx<'_>,
+    id: Uuid,
+    captured: Amount,
+    close_entry: Option<Uuid>,
+    now: DateTime<Utc>,
+) -> Result<(), DbError> {
+    sqlx::query(
+        "UPDATE ledger_holds SET captured = $2::numeric, \
+         status = CASE WHEN $3::uuid IS NULL THEN status ELSE 'captured'::ledger_hold_status END, \
+         close_entry_id = $3, closed_at = CASE WHEN $3::uuid IS NULL THEN NULL ELSE $4 END \
+         WHERE id = $1 AND status = 'open'",
+    )
+    .bind(id)
+    .bind(captured.to_string())
+    .bind(close_entry)
     .bind(now)
     .execute(tx.executor())
     .await
@@ -374,7 +453,8 @@ pub async fn claim_key(
 pub async fn hold_by_place_entry(tx: &mut Tx<'_>, entry_id: Uuid) -> Result<Option<Hold>, DbError> {
     let row: Option<HoldRow> = sqlx::query_as(
         "SELECT id, available_account_id, locked_account_id, amount::text AS amount, \
-         status::text AS status, place_entry_id, close_entry_id FROM ledger_holds WHERE place_entry_id = $1",
+         captured::text AS captured, status::text AS status, place_entry_id, close_entry_id \
+         FROM ledger_holds WHERE place_entry_id = $1",
     )
     .bind(entry_id)
     .fetch_optional(tx.executor())

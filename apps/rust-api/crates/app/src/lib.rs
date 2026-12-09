@@ -16,6 +16,7 @@
 //! - [`funding`]: perp funding from the recorded marks: premium samples, 8 h rate, payments as
 //!   ledger entries once per (symbol, funding time) (RSK-30..33).
 //! - [`marketdata`]: public depth, trades and ticker from the engine events (MKD-10, MKD-12).
+//! - [`mm_bot`]: the market-maker bot service, a ladder around the index (PAP-10, PAP-11).
 //! - [`single`]: [`run_single`], every service as a task of one process (`DEPLOY_MODE=single`).
 //! - [`metrics`]: [`MetricsSet`], the `GET /metrics` of one or several services (OBS-3).
 //! - [`document`]: the contract, built offline.
@@ -30,6 +31,7 @@ pub mod mark;
 pub mod marketdata;
 pub mod matching;
 pub mod metrics;
+pub mod mm_bot;
 pub mod modules;
 mod observe;
 mod ready;

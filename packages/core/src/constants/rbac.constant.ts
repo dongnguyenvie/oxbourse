@@ -29,6 +29,11 @@ const ADMIN_PERMS: PermissionKey[] = [
   PermissionKey.APP_CONFIG_WRITE,
   PermissionKey.ADMIN_WRITE,
   PermissionKey.CAMPAIGN_WRITE,
+  PermissionKey.EXCHANGE_ASSETS_WRITE,
+  PermissionKey.EXCHANGE_WALLET_APPROVE,
+  PermissionKey.EXCHANGE_LEDGER_READ,
+  PermissionKey.EXCHANGE_LEDGER_ADJUST,
+  PermissionKey.EXCHANGE_MARKETS_WRITE,
 ];
 
 /** Role → the set of permissions it grants. */

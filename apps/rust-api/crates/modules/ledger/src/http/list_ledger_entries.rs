@@ -5,6 +5,7 @@ use std::sync::Arc;
 use axum::extract::State;
 use chrono::{DateTime, Utc};
 use oxb_kernel_core::PageInput;
+use oxb_kernel_core::paging::Page;
 use oxb_kernel_http::{HttpResult, Json, MemberAuth, PageInfoBody, Query};
 use oxb_mod_ledger_port::Book;
 use serde::{Deserialize, Serialize};
@@ -95,6 +96,16 @@ pub struct PageLedgerHistoryItemBody {
     page_info: PageInfoBody,
 }
 
+impl PageLedgerHistoryItemBody {
+    /// The body of a history page (also `adminLedgerEntries`).
+    pub(super) fn of(page: Page<ListLedgerEntries>) -> Self {
+        Self {
+            data: page.data.into_iter().map(Into::into).collect(),
+            page_info: page.page_info.into(),
+        }
+    }
+}
+
 #[utoipa::path(
     get,
     path = "/ledger/entries",
@@ -132,10 +143,7 @@ pub(super) async fn list_ledger_entries(
             },
         )
         .await?;
-    Ok(Json(PageLedgerHistoryItemBody {
-        data: page.data.into_iter().map(Into::into).collect(),
-        page_info: page.page_info.into(),
-    }))
+    Ok(Json(PageLedgerHistoryItemBody::of(page)))
 }
 
 #[cfg(test)]
