@@ -9,9 +9,13 @@ use crate::{BoxFuture, MailError, Mailer, Message};
 /// The `SMTP_*` settings.
 #[derive(Debug, Clone)]
 pub struct SmtpOptions {
+    /// Host.
     pub host: String,
+    /// Port.
     pub port: u16,
+    /// User.
     pub user: String,
+    /// Password.
     pub password: String,
     /// Implicit TLS (port 465); otherwise plain, with STARTTLS when offered.
     pub secure: bool,

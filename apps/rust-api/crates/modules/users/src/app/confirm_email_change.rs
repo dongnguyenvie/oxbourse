@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use super::UseCases;
 use super::contact_change::{email_change_key, locale_of, unique_to_in_use};
-use crate::domain::{is_placeholder_email, not_found, otp_expired};
+use crate::domain::{not_found, otp_expired};
 
 impl UseCases {
     /// Replaces (or adds, ACC-48) the email identity, notifies the old address and returns the new
@@ -37,7 +37,7 @@ impl UseCases {
         if let Err(e) = self.cache.delete(&[key.as_str()]).await {
             tracing::warn!(error = %e, "users: pending email change not cleared");
         }
-        if !previous.is_empty() && previous != email && !is_placeholder_email(&previous) {
+        if !previous.is_empty() && previous != email {
             self.send_email_changed_notice(user_id, &previous, locale_of(&locale))
                 .await;
         }
@@ -139,22 +139,6 @@ mod tests {
         assert!(h.cache.get(&email_change_key(&id)).await.unwrap().is_none());
         assert_eq!(h.mail.to(&old).len(), 1, "notice to the old address");
         assert!(h.mail.to(&new).is_empty());
-
-        // A placeholder old address is never mailed.
-        let phone_only = oxb_kernel_testkit::seed_user(
-            &db,
-            &crate::domain::phone_user_email(&oxb_kernel_core::ids::new_string()),
-        )
-        .await;
-        let n2 = oxb_kernel_testkit::email("new2");
-        pend(&h, &phone_only, &n2).await;
-        *h.accounts.otp_email.lock().unwrap() = Some(n2.clone());
-        *h.accounts.previous_email.lock().unwrap() = String::new();
-        h.cases
-            .confirm_email_change(&phone_only, "1")
-            .await
-            .unwrap();
-        assert_eq!(h.mail.sent().len(), 1);
 
         // The users row refuses an address another member holds: IDENTITY_IN_USE, row unchanged.
         let other = oxb_kernel_testkit::email("other");

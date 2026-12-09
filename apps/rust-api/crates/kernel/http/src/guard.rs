@@ -44,7 +44,9 @@ pub type ValidateFuture<'a, T> = Pin<Box<dyn Future<Output = Result<T, AppError>
 /// The signed-in member of a request.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MemberPrincipal {
+    /// User id.
     pub user_id: String,
+    /// Session id.
     pub session_id: String,
     /// The account status (`ACTIVE`, `PENDING_DELETION`, ...).
     pub status: String,
@@ -53,7 +55,9 @@ pub struct MemberPrincipal {
 /// The signed-in staff account of a request.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AdminPrincipal {
+    /// Admin id.
     pub admin_id: String,
+    /// Session id.
     pub session_id: String,
     /// The role name (`packages/core` RoleName).
     pub role: String,
@@ -62,11 +66,13 @@ pub struct AdminPrincipal {
 /// Checks a member access token (implemented by the auth module, RB-3.3). A refusal is an
 /// [`AppError`] the guard answers as is.
 pub trait MemberValidator: Send + Sync {
+    /// Validates a member access token and returns its principal.
     fn validate_member_token<'a>(&'a self, token: &'a str) -> ValidateFuture<'a, MemberPrincipal>;
 }
 
 /// Checks an admin access token (implemented by the admin module, RB-4.1).
 pub trait AdminValidator: Send + Sync {
+    /// Validates an admin access token and returns its principal.
     fn validate_admin_token<'a>(&'a self, token: &'a str) -> ValidateFuture<'a, AdminPrincipal>;
 }
 
@@ -152,6 +158,7 @@ fn bearer(header: Option<&str>) -> Option<&str> {
 
 /// A router state that gives the guard extractors the [`Guards`] of `Deps`.
 pub trait GuardState {
+    /// The guards this state exposes.
     fn guards(&self) -> &Guards;
 }
 

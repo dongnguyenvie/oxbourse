@@ -63,18 +63,18 @@ layouts → shell ↗
   types by augmenting `AppEvents`:
 
   ```ts
-  // features/safety/safety-types.ts
+  // features/orders/orders-types.ts
   declare module '~/core/events/app-events' {
     interface AppEvents {
-      'user.blocked': { userId: string };
+      'order.placed': { orderId: string };
     }
   }
-  // safety/components/host.vue:   emitAppEvent('user.blocked', { userId });
-  // chat/composables/use-message-events.ts: onAppEvent('user.blocked', ({ userId }) => …);
+  // orders/components/order-form.vue:   emitAppEvent('order.placed', { orderId });
+  // wallet/composables/use-balance-events.ts: onAppEvent('order.placed', ({ orderId }) => …);
   ```
 
-  UI that combines features is composed one level up: the members sidebar exposes a
-  `messages` slot that the app layout fills with the chat list.
+  UI that combines features is composed one level up: a feature exposes a
+  named slot that the app layout fills with another feature's component.
 
 ## Imports
 
@@ -132,7 +132,7 @@ The API contract is `apps/rust-api/openapi.yaml`, written by `pnpm --filter rust
 ENG-384). Each is one folder per OpenAPI tag, which is one API module (ENG-58): typed functions, Vue
 Query hooks and models, all calling `core/api/client.ts`, the one fetch wrapper (base URL from
 `useApiConfig()`, bearer, refresh on 401, `Accept-Language`, problem+json read into `ApiFailure` by
-`code`). To see everything the web calls on `chats`, open `__generated__/member/chats/`. The output
+`code`). To see everything the web calls on a tag, open `__generated__/member/<tag>/`. The output
 is gitignored and rebuilt by `pnpm --filter web api:generate` (part of `pnpm generate`, ENG-545).
 
 Only code outside `.vue` files calls the API (composables, `*-api.ts` files, stores, plugins, server

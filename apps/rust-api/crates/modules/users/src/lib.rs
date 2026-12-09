@@ -13,8 +13,8 @@
 
 /// The session types of `Accounts`, re-exported so the adapter in `oxb_app` names them (ENG-581).
 pub use oxb_mod_auth_port::{
-    AuthPayload, BanListQuery, ClientMeta, DeviceInput, OtpChallenge, ParsedPhone, UserIdentity,
-    UserSession, VerifiedIdentity,
+    AuthPayload, BanListQuery, ClientMeta, DeviceInput, OtpChallenge, UserIdentity, UserSession,
+    VerifiedIdentity,
 };
 
 pub mod app;
@@ -27,16 +27,15 @@ use std::sync::Arc;
 use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
 
 pub use crate::app::{
-    Accounts, AdminDirectoryProvider, AdminIndex, AdminListItem, AdminSearch, AppleGrant,
-    AuthMembersProvider, Blocks, ChatsReadsProvider, ConsentCheck, Consumers, ExportFile,
-    ExportRecord, Exports, MemberMetricsProvider, NotificationsReadsProvider, Photos, PhotosExport,
-    SafetyExport, SafetyReadsProvider, SubscriptionsReadsProvider, SupportReadsProvider,
+    Accounts, AdminDirectoryProvider, AdminIndex, AdminListItem, AdminSearch, AuthMembersProvider,
+    Blocks, ChatsReadsProvider, ConsentCheck, Consumers, ExportFile, ExportRecord, Exports,
+    MemberMetricsProvider, NotificationsReadsProvider, Photos, PhotosExport, SafetyExport,
+    SafetyReadsProvider, SubscriptionsReadsProvider, SupportReadsProvider,
 };
 use crate::app::{Components, UseCases};
 use crate::domain::jobs::{
     BUILD_DATA_EXPORT, BuildDataExportPayload, EXPORT_EXPIRY, EXPORT_RETRY_BACKOFF, EXPORT_TRIES,
     PURGE_ACCOUNT, PURGE_SWEEP, PurgeAccountPayload, RETRY_ATTEMPTS, RETRY_BACKOFF,
-    REVOKE_APPLE_GRANT, RevokeAppleGrantPayload,
 };
 use oxb_infra_queue::HandlerOptions;
 
@@ -160,19 +159,6 @@ impl Module for UsersModule {
         {
             let cases = self.cases.clone();
             jobs.register_typed(
-                REVOKE_APPLE_GRANT,
-                HandlerOptions::default()
-                    .attempts(RETRY_ATTEMPTS)
-                    .backoff(RETRY_BACKOFF),
-                move |payload: RevokeAppleGrantPayload, _job| {
-                    let cases = cases.clone();
-                    async move { cases.run_revoke_apple_grant(payload).await }
-                },
-            )?;
-        }
-        {
-            let cases = self.cases.clone();
-            jobs.register_typed(
                 BUILD_DATA_EXPORT,
                 HandlerOptions::default()
                     .attempts(EXPORT_TRIES)
@@ -231,11 +217,8 @@ mod tests {
         let mut want = [
             "completeOnboarding",
             "confirmEmailChange",
-            "confirmPhoneChange",
             "deleteAccount",
             "downloadDataExport",
-            "linkAppleIdentity",
-            "linkFacebookIdentity",
             "linkGoogleIdentity",
             "me",
             "member",
@@ -244,7 +227,6 @@ mod tests {
             "myIdentities",
             "requestDataExport",
             "requestEmailChange",
-            "requestPhoneChange",
             "restoreAccount",
             "unlinkIdentity",
             "updateLocale",

@@ -18,13 +18,13 @@ use oxb_infra_queue::{BoxFuture, EnqueueOptions, Queue, QueueError};
 use oxb_infra_ratelimit::FixedWindow;
 use oxb_kernel_core::AppError;
 pub use oxb_kernel_core::Clock;
-use oxb_kernel_core::enums::{FacebookTokenKind, Locale};
+use oxb_kernel_core::enums::Locale;
 use oxb_kernel_db::{Conn, Db, DbError, DbOptions};
 use oxb_kernel_http::Guards;
 use oxb_kernel_testkit::{CaptureMailer, MemoryStore};
 use oxb_mod_auth_port::{
-    AuthPayload, BanListQuery, ClientMeta, DeviceInput, OtpChallenge, ParsedPhone, UserIdentity,
-    UserSession, VerifiedIdentity,
+    AuthPayload, BanListQuery, ClientMeta, DeviceInput, OtpChallenge, UserIdentity, UserSession,
+    VerifiedIdentity,
 };
 use oxb_mod_users_port::AuthMember;
 use oxb_mod_users_port::notifications::{MailAudienceMember, MailAudienceQuery, MailMember};
@@ -164,21 +164,11 @@ impl Repository for FakeRepo {
     ) -> Result<(), DbError> {
         unimplemented!("set_email")
     }
-    async fn set_phone(
-        &self,
-        _: Conn<'_>,
-        _: &str,
-        _: &str,
-        _: DateTime<Utc>,
-    ) -> Result<(), DbError> {
-        unimplemented!("set_phone")
-    }
     async fn set_contact_after_unlink(
         &self,
         _: Conn<'_>,
         _: &str,
         _: Option<&str>,
-        _: bool,
         _: DateTime<Utc>,
     ) -> Result<(), DbError> {
         unimplemented!("set_contact_after_unlink")
@@ -455,36 +445,25 @@ impl oxb_infra_events::Publisher for NoEvents {
 #[derive(Default)]
 pub struct FakeAccounts {
     pub banned_emails: Mutex<HashSet<String>>,
-    pub banned_phones: Mutex<HashSet<String>>,
     pub banned_subjects: Mutex<HashSet<String>>,
-    /// Addresses and numbers held by another member's identity.
+    /// Addresses held by another member's identity.
     pub taken_emails: Mutex<HashSet<String>>,
-    pub taken_phones: Mutex<HashSet<String>>,
     pub identities: Mutex<Vec<UserIdentity>>,
     pub verified: Mutex<Option<VerifiedIdentity>>,
     pub otp_requests: Mutex<Vec<(String, Locale)>>,
-    pub parsed: Mutex<Vec<(String, String)>>,
-    pub apple_grants_stored: Mutex<Vec<(String, String, String)>>,
-    pub revoked_grants: Mutex<Vec<(String, String)>>,
-    pub fail_revoke: AtomicBool,
     pub resend_at: Mutex<Option<DateTime<Utc>>>,
     /// Postgres suites: restore token -> member id, redeemed once.
     pub restore_tokens: Mutex<HashMap<String, String>>,
     pub revoked_sessions: Mutex<Vec<String>>,
     pub started_sessions: Mutex<Vec<String>>,
-    pub apple_grant: Mutex<Option<AppleGrant>>,
     pub purged_members: Mutex<Vec<String>>,
-    /// What `verify_email_otp` / `verify_phone_otp` answer.
+    /// What `verify_email_otp` answers.
     pub otp_email: Mutex<Option<String>>,
-    pub otp_phone: Mutex<Option<String>>,
-    /// The identity address / number the upsert replaced.
+    /// The identity address the upsert replaced.
     pub previous_email: Mutex<String>,
-    pub previous_phone: Mutex<String>,
     pub email_identity_calls: Mutex<Vec<(String, String)>>,
-    pub phone_identity_calls: Mutex<Vec<(String, String)>>,
     pub identity_locks: Mutex<Vec<String>>,
     pub deleted_identities: Mutex<Vec<String>>,
-    pub phone_notices: Mutex<Vec<(String, String)>>,
 }
 
 #[async_trait]
@@ -523,43 +502,12 @@ impl Accounts for FakeAccounts {
             needs_consent: false,
         })
     }
-    async fn apple_grant_of(&self, _: &str) -> Result<Option<AppleGrant>, AppError> {
-        Ok(self.apple_grant.lock().unwrap().clone())
-    }
-    async fn revoke_apple_grant(&self, enc: &str, client_id: &str) -> Result<(), AppError> {
-        self.revoked_grants
-            .lock()
-            .unwrap()
-            .push((enc.to_owned(), client_id.to_owned()));
-        if self.fail_revoke.load(Ordering::SeqCst) {
-            return Err(AppError::internal("apple down"));
-        }
-        Ok(())
-    }
     async fn purge_member(&self, _: Conn<'_>, id: &str) -> Result<(), AppError> {
         self.purged_members.lock().unwrap().push(id.to_owned());
         Ok(())
     }
     async fn verify_google(&self, _: &str) -> Result<VerifiedIdentity, AppError> {
         Ok(self.verified.lock().unwrap().clone().unwrap())
-    }
-    async fn verify_apple(&self, _: &str, _: &str) -> Result<VerifiedIdentity, AppError> {
-        Ok(self.verified.lock().unwrap().clone().unwrap())
-    }
-    async fn verify_facebook(
-        &self,
-        _: &str,
-        _: FacebookTokenKind,
-        _: &str,
-    ) -> Result<VerifiedIdentity, AppError> {
-        Ok(self.verified.lock().unwrap().clone().unwrap())
-    }
-    async fn store_apple_grant(&self, subject: &str, code: &str, client_id: &str) {
-        self.apple_grants_stored.lock().unwrap().push((
-            subject.to_owned(),
-            code.to_owned(),
-            client_id.to_owned(),
-        ));
     }
     async fn request_email_otp(
         &self,
@@ -579,45 +527,9 @@ impl Accounts for FakeAccounts {
     async fn verify_email_otp(&self, _: &str, _: &str) -> Result<String, AppError> {
         Ok(self.otp_email.lock().unwrap().clone().unwrap())
     }
-    fn parse_phone(&self, raw: &str, country: &str) -> Result<ParsedPhone, AppError> {
-        self.parsed
-            .lock()
-            .unwrap()
-            .push((raw.to_owned(), country.to_owned()));
-        Ok(ParsedPhone {
-            e164: "+84912345678".into(),
-            country: country.to_owned(),
-            prefix: "849123".into(),
-        })
-    }
-    async fn request_phone_otp(
-        &self,
-        phone: &ParsedPhone,
-        locale: Locale,
-        _: &str,
-    ) -> Result<OtpChallenge, AppError> {
-        self.otp_requests
-            .lock()
-            .unwrap()
-            .push((phone.e164.clone(), locale));
-        Ok(OtpChallenge {
-            challenge_id: "chal-2".into(),
-            resend_available_at: self.resend_at.lock().unwrap().unwrap(),
-        })
-    }
-    async fn verify_phone_otp(&self, _: &str, _: &str) -> Result<String, AppError> {
-        Ok(self.otp_phone.lock().unwrap().clone().unwrap())
-    }
-    async fn send_phone_changed_notice(&self, previous: &str, new: &str, _: Locale) {
-        self.phone_notices
-            .lock()
-            .unwrap()
-            .push((previous.to_owned(), new.to_owned()));
-    }
     async fn is_banned(&self, q: &BanListQuery) -> Result<bool, AppError> {
         Ok(
             (!q.email.is_empty() && self.banned_emails.lock().unwrap().contains(&q.email))
-                || (!q.phone.is_empty() && self.banned_phones.lock().unwrap().contains(&q.phone))
                 || (!q.subject.is_empty()
                     && self.banned_subjects.lock().unwrap().contains(&q.subject)),
         )
@@ -680,24 +592,8 @@ impl Accounts for FakeAccounts {
             .push((user_id.to_owned(), email.to_owned()));
         Ok(self.previous_email.lock().unwrap().clone())
     }
-    async fn set_phone_identity(
-        &self,
-        _: Conn<'_>,
-        user_id: &str,
-        phone: &str,
-        _: DateTime<Utc>,
-    ) -> Result<String, AppError> {
-        self.phone_identity_calls
-            .lock()
-            .unwrap()
-            .push((user_id.to_owned(), phone.to_owned()));
-        Ok(self.previous_phone.lock().unwrap().clone())
-    }
     async fn email_taken(&self, _: Conn<'_>, _: &str, email: &str) -> Result<bool, AppError> {
         Ok(self.taken_emails.lock().unwrap().contains(email))
-    }
-    async fn phone_taken(&self, _: Conn<'_>, _: &str, phone: &str) -> Result<bool, AppError> {
-        Ok(self.taken_phones.lock().unwrap().contains(phone))
     }
 }
 

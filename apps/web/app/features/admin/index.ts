@@ -5,13 +5,6 @@
  * and `components/data-grid.vue` (AG Grid, ~670 kB) are imported by path from the grid views.
  */
 export { adminCall } from './admin-client';
-export {
-  ACTION_PERMISSION,
-  REPORT_REASON_SANCTION,
-  SANCTION_REASONS,
-  SANCTION_RULES,
-  availableActions,
-} from './admin-moderation';
 export { screenPermission } from './admin-permissions';
 export { default as AdminConfirmDialog } from './components/confirm-dialog.vue';
 export { default as AdminJsonDiff } from './components/json-diff.vue';

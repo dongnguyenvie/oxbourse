@@ -8,6 +8,8 @@ Crate names are `oxb_<group>_<name>`: `oxb_bin_*` (bins), `oxb_kernel_*`, `oxb_i
 `oxb_app`. Dependencies are pinned once, exact, in `Cargo.toml` `[workspace.dependencies]`.
 
 Commands (from the repo root): `pnpm check:rust` (fmt, clippy, check), `pnpm gates:rust`.
-Checks: `pnpm check:rust-contract`, `pnpm --filter rust-api check:enums`,
+Toolchain and MSRV: `rust-toolchain.toml` pins 1.99.1 and `Cargo.toml` `rust-version` says the same (OSS-8); raise both together.
+Dependency policy: `deny.toml` (advisories, licences, bans, sources; SEC-10), run by `pnpm --filter rust-api check:deny` (needs `cargo install cargo-deny --locked`).
+Checks: `pnpm --filter rust-api check:lint-profile` (MSRV, `missing_docs`, strict clippy profile; OSS-6..8), `pnpm check:rust-contract`, `pnpm --filter rust-api check:enums`,
 `pnpm --filter rust-api check:schema-names`, `pnpm --filter rust-api check:structure`.
 Run: `pnpm --filter rust-api dev` (memory drivers), `pnpm --filter rust-api openapi`.

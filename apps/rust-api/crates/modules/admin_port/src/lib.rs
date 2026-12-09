@@ -7,6 +7,7 @@
 //! refusal it writes the [`Denied::after_state`] row (action [`ACTION_PERMISSION_DENIED`], entity
 //! [`ENTITY_ADMIN_ACCOUNT`]) through its audit writer and answers the error.
 
+#![deny(missing_docs)]
 use oxb_kernel_core::enums::{PermissionKey, RoleName};
 use oxb_kernel_core::{AppError, codes};
 
@@ -85,7 +86,9 @@ pub fn grants(role_name: &str, perm: PermissionKey) -> bool {
 /// A refused staff call: what the caller audits before answering [`Denied::error`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct Denied {
+    /// Operation.
     pub operation: String,
+    /// Required.
     pub required: Vec<String>,
 }
 
@@ -125,12 +128,17 @@ pub struct StaffAction {
     pub actor_id: String,
     /// An action value such as `user.ban`.
     pub action: String,
+    /// Entity type.
     pub entity_type: String,
+    /// Entity id.
     pub entity_id: Option<String>,
     /// The member the action is about (uuid text), when there is one.
     pub target_user_id: Option<String>,
+    /// Before.
     pub before: Option<serde_json::Value>,
+    /// After.
     pub after: Option<serde_json::Value>,
+    /// Request id.
     pub request_id: Option<String>,
     /// Raw; hashed before it is stored.
     pub ip: Option<String>,

@@ -2,6 +2,7 @@
 //! and is shared across processes once the cache is. governor is not used: the window on the cache
 //! gives the same answer on memory and redis.
 
+#![deny(missing_docs)]
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -14,14 +15,18 @@ pub mod contract;
 /// A limit of `limit` hits per `window`.
 #[derive(Debug, Clone, Copy)]
 pub struct Rule {
+    /// Limit.
     pub limit: u32,
+    /// Window.
     pub window: Duration,
 }
 
 /// The outcome of one hit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Outcome {
+    /// Allowed.
     pub allowed: bool,
+    /// Remaining.
     pub remaining: u32,
     /// Time left in the window when refused.
     pub retry_after: Duration,
@@ -32,6 +37,7 @@ pub struct Outcome {
 #[allow(clippy::double_must_use)]
 #[async_trait]
 pub trait Limiter: Send + Sync {
+    /// Counts one hit on the key and says whether the rule still allows it.
     async fn allow(&self, key: &str, rule: Rule) -> Result<Outcome, CacheError>;
     /// Releases the limiter (and so its cache).
     async fn close(&self) -> Result<(), CacheError>;

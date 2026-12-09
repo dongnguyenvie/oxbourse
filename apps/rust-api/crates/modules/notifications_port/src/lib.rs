@@ -3,6 +3,7 @@
 //! `oxb_mod_notifications`; it declares the trait it needs in its own crate and `oxb_app` adapts
 //! `oxb_mod_notifications::NotificationsProvider` to it.
 
+#![deny(missing_docs)]
 use std::time::Duration;
 
 /// The category of a push (`NotificationType` of `packages/core`): it picks the preference that
@@ -16,8 +17,11 @@ pub const PREVIEW_MAX: usize = 80;
 /// account status) is decided when the job runs, not when it is sent.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PushRequest {
+    /// Kind.
     pub kind: NotificationType,
+    /// Recipient id.
     pub recipient_id: String,
+    /// Actor id.
     pub actor_id: String,
     /// The conversation a `new_message` push is about; empty otherwise.
     pub conversation_id: String,
