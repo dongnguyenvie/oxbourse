@@ -38,3 +38,20 @@ pub struct HotWalletOverLimit {
     /// The chain id of the network.
     pub chain_id: i64,
 }
+
+/// Topic `wallet.chainDrifted` (WAL-27, WAL-35): on one network the chain's balances (hot + cold +
+/// unswept deposit addresses) differ from the ledger's liabilities by more than `RECON_TOLERANCE`.
+/// The staff alert; published once per excursion, the amounts are read from the wallet.
+pub const CHAIN_DRIFTED: &str = "wallet.chainDrifted";
+
+/// The payload of `wallet.chainDrifted`: ids, not entities (ENG-483). Delivery is at least once.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChainDrifted {
+    /// The asset network (`asset_networks.id`) that drifted.
+    pub network_id: Uuid,
+    /// Its ledger asset.
+    pub asset_id: Uuid,
+    /// The chain id of the network.
+    pub chain_id: i64,
+}

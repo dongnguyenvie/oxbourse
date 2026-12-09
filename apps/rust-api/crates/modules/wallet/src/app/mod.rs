@@ -11,8 +11,10 @@ mod create_withdrawal;
 mod deposit_address;
 mod fail_withdrawal;
 mod my_withdrawals;
+mod publish_chain_drifted;
 mod publish_deposit_reorged;
 mod publish_hot_wallet_over_limit;
+mod recon_job;
 mod remove_withdraw_address;
 mod set_withdraw_whitelist;
 mod sweep_job;
@@ -25,6 +27,7 @@ pub use admin_withdrawals::AdminWithdrawalsInput;
 pub use chain_watch_job::{ChainReader, ChainWatchStore, DepositCredit};
 pub use create_withdrawal::CreateWithdrawalInput;
 pub use deposit_address::{DepositAddress, DepositRepository};
+pub use recon_job::{ReconFigures, ReconStore};
 pub use sweep_job::{SweepGas, SweepMark, SweepStore};
 pub use withdrawal_send_job::{ChainWriter, SendOutcome, SendStore, TxReceipt, WithdrawalCapture};
 
@@ -186,6 +189,9 @@ pub trait Funds: Send + Sync {
     /// `fees` system account to `hot_wallet:<coin>` (the coin left the addresses the exchange
     /// controls); returns the entry id. Idempotent on `sweep:<id>:gas` (LED-20).
     async fn post_sweep_gas(&self, tx: &mut Tx<'_>, gas: &SweepGas) -> Result<Uuid, AppError>;
+    /// What the exchange owes in an asset on the real book (WAL-27): members' available and
+    /// locked (pending withdrawals included) and system liabilities, ledger minor units.
+    async fn liabilities(&self, conn: Conn<'_>, asset_id: Uuid) -> Result<Amount, AppError>;
 }
 
 /// What the module asks of the auth module: the step-up mark of SEC-9.
@@ -238,6 +244,15 @@ pub struct WatchSettings {
     pub start_block: Option<u64>,
 }
 
+/// The chain reconciliation's settings (`CHAIN_COLD_ADDRESS`, `RECON_TOLERANCE`, WAL-27).
+#[derive(Debug, Clone, Default)]
+pub struct ReconSettings {
+    /// The cold storage address, when set.
+    pub cold_address: Option<String>,
+    /// The drift, in ledger minor units, above which staff are alerted.
+    pub tolerance: u64,
+}
+
 /// What [`UseCases::new`] binds the use cases to.
 pub struct Components {
     pub repo: Arc<dyn Repository>,
@@ -256,6 +271,9 @@ pub struct Components {
     pub send_store: Arc<dyn SendStore>,
     /// The sweep path's tables (`wallet_sweeps`, the hot wallet alerts, WAL-33, WAL-34).
     pub sweep_store: Arc<dyn SweepStore>,
+    /// The chain reconciliation's tables (`wallet_reconciliation_alerts`, WAL-27, WAL-35).
+    pub recon_store: Arc<dyn ReconStore>,
+    pub recon: ReconSettings,
     /// The transaction signer of `Deps` (WAL-30).
     pub signer: Arc<dyn Signer>,
     pub db: Db,
@@ -278,6 +296,8 @@ pub struct UseCases {
     writer: Arc<dyn ChainWriter>,
     send_store: Arc<dyn SendStore>,
     sweep_store: Arc<dyn SweepStore>,
+    recon_store: Arc<dyn ReconStore>,
+    recon: ReconSettings,
     signer: Arc<dyn Signer>,
     db: Db,
     clock: Arc<dyn Clock>,
@@ -307,6 +327,8 @@ impl UseCases {
             writer: c.writer,
             send_store: c.send_store,
             sweep_store: c.sweep_store,
+            recon_store: c.recon_store,
+            recon: c.recon,
             signer: c.signer,
             db: c.db,
             clock: c.clock,

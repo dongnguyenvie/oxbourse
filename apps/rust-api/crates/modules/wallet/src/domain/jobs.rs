@@ -30,3 +30,13 @@ pub const SWEEP: &str = "wallet.sweep";
 pub const SWEEP_SCHEDULE: &str = "wallet-sweep";
 /// The cron of [`SWEEP`], UTC, seconds first: every minute.
 pub const SWEEP_CRON: &str = "0 * * * * *";
+
+/// `wallet.chain-reconcile` (WAL-27, WAL-35): one reconciliation of the chain's balances against
+/// the ledger's liabilities, no payload. Scheduled hourly ([`CHAIN_RECONCILE_CRON`]); a failed run
+/// is not retried, the next hour tries again. It reads and alerts; it never corrects a balance.
+pub const CHAIN_RECONCILE: &str = "wallet.chain-reconcile";
+/// Schedule id of [`CHAIN_RECONCILE`] (a shipped id never changes, ENG-103).
+pub const CHAIN_RECONCILE_SCHEDULE: &str = "wallet-chain-reconcile";
+/// The cron of [`CHAIN_RECONCILE`], UTC, seconds first: minute 20 of every hour (the ledger's own
+/// run is at minute 5).
+pub const CHAIN_RECONCILE_CRON: &str = "0 20 * * * *";
