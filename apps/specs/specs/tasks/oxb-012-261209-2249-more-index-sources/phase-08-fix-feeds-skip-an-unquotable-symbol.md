@@ -3,19 +3,22 @@ title: "OXB-12.8 Fix: Feeds skip an unquotable symbol instead of stopping (MKD-7
 id: OXB-12.8
 kind: phase
 plan: OXB-12
-status: todo
+status: done
 area: rust
 model: sonnet
 brainstorm: no
 priority: P1
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-12-8
 blocked_by: []
 fixes: OXB-12.7
 specs: [MKD-1, MKD-2, MKD-3, MKD-5, MKD-7, MKD-8, MKD-9, MKD-14]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-10"
 order: 8
+started: "2026-12-10"
+finished: "2026-12-10"
+minutes: 2
 ---
 
 # OXB-12.8 Fix: Feeds skip an unquotable symbol instead of stopping (MKD-7)
@@ -46,3 +49,6 @@ Plan: [OXB-12](./plan) · found by [OXB-12.7](./phase-07-test-feed-contract-suit
 ## Notes
 
 ## Log
+
+- 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 2m: kraken, gate, kucoin, htx skip and warn an unquotable symbol (Input only when none is quotable); kucoin error log carries the refused topic; 4 tests un-ignored. node_modules missing so pnpm gates:rust stopped at lint:names; clippy and fmt pass.

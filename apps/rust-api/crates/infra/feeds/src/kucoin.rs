@@ -132,8 +132,14 @@ fn parse(text: &str) -> Result<Parsed> {
         serde_json::from_str(text).map_err(|e| FeedError::Protocol(format!("kucoin: {e}")))?;
     if frame.kind == "error" {
         let code = frame.code.map(|c| c.to_string()).unwrap_or_default();
+        // The refused topic is in `data`.
+        let topic = match frame.data {
+            Some(serde_json::Value::String(s)) => s,
+            Some(v) => v.to_string(),
+            None => String::new(),
+        };
         return Ok(Parsed::Error(format!(
-            "{code} {}",
+            "{code} {} {topic}",
             frame.message.unwrap_or_default()
         )));
     }
@@ -180,14 +186,18 @@ impl PriceFeed for KucoinFeed {
         self.pending.clear();
         self.socket = None;
         self.error_logged = false;
-        let pairs: Vec<String> = self
-            .symbols
-            .iter()
-            .map(|s| {
-                to_pair(s)
-                    .ok_or_else(|| FeedError::Input(format!("kucoin: unsupported symbol {s}")))
-            })
-            .collect::<Result<_>>()?;
+        let mut pairs: Vec<String> = Vec::new();
+        for s in &self.symbols {
+            match to_pair(s) {
+                Some(p) => pairs.push(p),
+                None => {
+                    tracing::warn!(source = SOURCE, symbol = %s, "no quote for symbol, not subscribed")
+                }
+            }
+        }
+        if pairs.is_empty() {
+            return Err(FeedError::Input("kucoin: no supported symbol".into()));
+        }
 
         // A token belongs to one connection: fetch a new one every time.
         let client = reqwest::Client::builder()
@@ -497,14 +507,14 @@ mod tests {
         contract::yields_ticks_in_order(&mut feed, &expected(), true).await;
         stub.subs.recv().await.unwrap();
         assert!(stub.subs.try_recv().is_err(), "one connection");
-        // Logged with its code; the refused topic (in `data`) is not in the line yet (OXB-12.8).
+        // Logged with its code and the refused topic (in `data`).
         assert!(logs.text().contains("error=404"), "{}", logs.text());
+        assert!(logs.text().contains("match:XYZ-USDT"), "{}", logs.text());
     }
 
     /// MKD-7: a symbol the source cannot quote is skipped with a warning; the others still
     /// stream on the same feed.
     #[tokio::test]
-    #[ignore = "OXB-12.8: an unsupported symbol stops the whole feed (FeedError::Input)"]
     async fn unquotable_symbol_is_skipped_not_fatal() {
         let (rest, mut subs) = start(false).await;
         let mut feed = KucoinFeed::with_url(&rest, &["BTCUSDT", "BTCEUR", "ETHUSDT"]);
