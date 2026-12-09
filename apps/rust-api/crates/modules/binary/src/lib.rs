@@ -19,11 +19,15 @@ use std::sync::Arc;
 use oxb_infra_queue::HandlerOptions;
 use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
 
-pub use crate::app::IndexTicks;
 use crate::app::UseCases;
+pub use crate::app::{BinaryLedger, IndexTicks, Payout};
 use crate::domain::jobs::{ADVANCE_ROUNDS, ADVANCE_ROUNDS_CRON, ADVANCE_ROUNDS_SCHEDULE};
 pub use crate::domain::rounds::IndexTick;
-use crate::infra::PgRoundRepository;
+pub use crate::domain::settlement::POOL_ACCOUNT;
+
+use crate::infra::{PgRoundRepository, PgSettlementRepository};
+/// The ledger DTOs of the `BinaryLedger` trait, for the adapter that implements it.
+pub use oxb_mod_ledger_port as ledger_port;
 
 /// The module name: the tag of its operations and its job lane.
 pub const NAME: &str = "binary";
@@ -34,9 +38,9 @@ pub struct BinaryModule {
 }
 
 impl BinaryModule {
-    /// Wires the use cases on the shared components and `index`, the index ticks of market data
-    /// (an adapter of `oxb_app`, ENG-583).
-    pub fn new(deps: &Deps, index: Arc<dyn IndexTicks>) -> Self {
+    /// Wires the use cases on the shared components, `index`, the index ticks of market data, and
+    /// `ledger`, the ledger settlement posts to (adapters of `oxb_app`, ENG-583).
+    pub fn new(deps: &Deps, index: Arc<dyn IndexTicks>, ledger: Arc<dyn BinaryLedger>) -> Self {
         Self {
             cases: Arc::new(UseCases::new(
                 deps.db.clone(),
@@ -45,6 +49,8 @@ impl BinaryModule {
                 deps.events.clone(),
                 Arc::new(PgRoundRepository),
                 index,
+                Arc::new(PgSettlementRepository),
+                ledger,
             )),
         }
     }

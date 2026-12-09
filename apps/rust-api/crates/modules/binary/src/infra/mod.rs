@@ -1,5 +1,9 @@
 //! The sqlx repository (runtime queries, `FromRow`, no `query!` macros, ENG-582).
 
+mod settlement;
+
+pub use settlement::PgSettlementRepository;
+
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use oxb_kernel_db::{Conn, DbError};
