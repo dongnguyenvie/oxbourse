@@ -17,10 +17,12 @@ pub mod infra;
 
 use std::sync::Arc;
 
-use oxb_kernel_platform::{Deps, Module, ModuleRouter};
+use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
 
 pub use crate::app::Ledger;
 use crate::app::UseCases;
+use crate::domain::jobs::{RECONCILE, RECONCILE_CRON, RECONCILE_SCHEDULE, ReconcilePayload};
+use oxb_infra_queue::HandlerOptions;
 
 /// The module name: the tag of its operations and its job lane.
 pub const NAME: &str = "ledger";
@@ -58,6 +60,29 @@ impl Module for LedgerModule {
 
     fn router(&self) -> ModuleRouter {
         http::router(self.cases.clone())
+    }
+
+    fn jobs(&self, jobs: &mut JobRegistry, _outbox: &dyn EventRouter) -> Result<(), QueueError> {
+        {
+            let cases = self.cases.clone();
+            jobs.register_typed(
+                RECONCILE,
+                HandlerOptions::default(),
+                move |payload: ReconcilePayload, _job| {
+                    let cases = cases.clone();
+                    async move { cases.run_reconcile(payload).await }
+                },
+            )?;
+            // LED-50: hourly; a staff request queues the same job with its run id.
+            jobs.schedule(
+                RECONCILE_SCHEDULE,
+                RECONCILE_CRON,
+                RECONCILE,
+                &ReconcilePayload::default(),
+            )?;
+        }
+        // gen:jobs
+        Ok(())
     }
 }
 

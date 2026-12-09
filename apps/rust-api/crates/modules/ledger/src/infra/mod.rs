@@ -1,6 +1,9 @@
 //! The sqlx repository (runtime queries, `FromRow`, no `query!` macros, ENG-582). Amounts cross the
 //! wire as text (`numeric(39,0)` ↔ `i128`), enums as their labels.
 
+pub mod metrics;
+pub mod reconcile;
+
 use chrono::{DateTime, Utc};
 use oxb_kernel_db::{Conn, DbError, Tx};
 use oxb_mod_ledger_port::{AccountKey, Amount, Balance, Hold, Owner, Uuid};
