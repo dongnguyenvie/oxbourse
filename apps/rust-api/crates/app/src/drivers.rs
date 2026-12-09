@@ -9,14 +9,14 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use rb_infra_events::{MemoryOutbox, Outbox, PostgresOutbox};
-use rb_infra_queue::{PostgresOptions, Queue, QueueDriver, QueueService, RedisOptions};
-use rb_infra_realtime::{Hub, HubConfig};
-use rb_infra_security::{Claims, Token, TokenError, TokenProvider};
-use rb_kernel_config::{Config, Driver, Secret, SmsProvider};
-use rb_kernel_core::{Clock, SystemClock};
-use rb_kernel_db::{Db, DbOptions};
-use rb_kernel_platform::Deps;
+use oxb_infra_events::{MemoryOutbox, Outbox, PostgresOutbox};
+use oxb_infra_queue::{PostgresOptions, Queue, QueueDriver, QueueService, RedisOptions};
+use oxb_infra_realtime::{Hub, HubConfig};
+use oxb_infra_security::{Claims, Token, TokenError, TokenProvider};
+use oxb_kernel_config::{Config, Driver, Secret};
+use oxb_kernel_core::{Clock, SystemClock};
+use oxb_kernel_db::{Db, DbOptions};
+use oxb_kernel_platform::Deps;
 use tokio::time::Instant;
 
 use crate::AppRunError;
@@ -46,26 +46,25 @@ impl std::fmt::Debug for Runtime {
 
 /// The parts that differ between the online and the offline build.
 struct Drivers {
-    cache: Arc<dyn rb_infra_cache::Cache>,
-    pubsub: Arc<dyn rb_infra_pubsub::PubSub>,
+    cache: Arc<dyn oxb_infra_cache::Cache>,
+    pubsub: Arc<dyn oxb_infra_pubsub::PubSub>,
     queue: QueueService,
     outbox: Arc<dyn Outbox>,
-    mailer: Arc<dyn rb_infra_mailer::Mailer>,
-    sms: Arc<dyn rb_infra_sms::Sender>,
-    audit: Arc<dyn rb_infra_audit::AuditWriter>,
-    analytics: Arc<dyn rb_infra_observability::Analytics>,
+    mailer: Arc<dyn oxb_infra_mailer::Mailer>,
+    audit: Arc<dyn oxb_infra_audit::AuditWriter>,
+    analytics: Arc<dyn oxb_infra_observability::Analytics>,
 }
 
 impl Runtime {
     /// The process build: each component on the driver its config names.
     pub async fn build(cfg: Config) -> Result<Self, AppRunError> {
         let db = lazy_db(&cfg)?;
-        let cache: Arc<dyn rb_infra_cache::Cache> = match cfg.drivers.cache {
-            Driver::Memory => Arc::new(rb_infra_cache::memory::MemoryCache::new(
+        let cache: Arc<dyn oxb_infra_cache::Cache> = match cfg.drivers.cache {
+            Driver::Memory => Arc::new(oxb_infra_cache::memory::MemoryCache::new(
                 MEMORY_CACHE_CAPACITY,
             )),
             Driver::Redis => Arc::new(
-                rb_infra_cache::redis_driver::RedisCache::connect(
+                oxb_infra_cache::redis_driver::RedisCache::connect(
                     redis_url(&cfg)?,
                     &cfg.redis.key_prefix,
                 )
@@ -74,15 +73,15 @@ impl Runtime {
             ),
             Driver::Postgres => return Err(unsupported("cache", "CACHE_DRIVER")),
         };
-        let pubsub: Arc<dyn rb_infra_pubsub::PubSub> = match cfg.drivers.pubsub {
-            Driver::Memory => Arc::new(rb_infra_pubsub::memory::MemoryPubSub::new(
-                rb_infra_pubsub::DEFAULT_BUFFER,
+        let pubsub: Arc<dyn oxb_infra_pubsub::PubSub> = match cfg.drivers.pubsub {
+            Driver::Memory => Arc::new(oxb_infra_pubsub::memory::MemoryPubSub::new(
+                oxb_infra_pubsub::DEFAULT_BUFFER,
             )),
             Driver::Redis => Arc::new(
-                rb_infra_pubsub::redis_driver::RedisPubSub::connect(
+                oxb_infra_pubsub::redis_driver::RedisPubSub::connect(
                     redis_url(&cfg)?,
                     &cfg.redis.key_prefix,
-                    rb_infra_pubsub::DEFAULT_BUFFER,
+                    oxb_infra_pubsub::DEFAULT_BUFFER,
                 )
                 .await
                 .map_err(|e| AppRunError::component("pubsub", e))?,
@@ -108,7 +107,6 @@ impl Runtime {
         let jobs: Arc<dyn Queue> = Arc::new(queue.clone());
         let outbox: Arc<dyn Outbox> = Arc::new(PostgresOutbox::new(db.clone(), jobs));
         let mailer = mailer(&cfg)?;
-        let sms = sms(&cfg, Arc::clone(&mailer))?;
         let analytics = analytics(&cfg)?;
         let drivers = Drivers {
             cache,
@@ -116,31 +114,29 @@ impl Runtime {
             queue,
             outbox,
             mailer,
-            sms,
-            audit: Arc::new(rb_infra_audit::PostgresAuditWriter),
+            audit: Arc::new(oxb_infra_audit::PostgresAuditWriter),
             analytics,
         };
         Self::assemble(cfg, db, drivers)
     }
 
-    /// The offline build (`rb_bin_cli openapi`, tools): memory and log drivers, a lazy pool,
+    /// The offline build (`oxb_bin_cli openapi`, tools): memory and log drivers, a lazy pool,
     /// nothing dialled, nothing sent.
     pub fn offline(cfg: Config) -> Result<Self, AppRunError> {
         let db = lazy_db(&cfg)?;
         let queue = QueueService::memory();
         let jobs: Arc<dyn Queue> = Arc::new(queue.clone());
-        let mailer: Arc<dyn rb_infra_mailer::Mailer> = Arc::new(rb_infra_mailer::LogMailer);
+        let mailer: Arc<dyn oxb_infra_mailer::Mailer> = Arc::new(oxb_infra_mailer::LogMailer);
         let drivers = Drivers {
-            cache: Arc::new(rb_infra_cache::memory::MemoryCache::new(1_000)),
-            pubsub: Arc::new(rb_infra_pubsub::memory::MemoryPubSub::new(
-                rb_infra_pubsub::DEFAULT_BUFFER,
+            cache: Arc::new(oxb_infra_cache::memory::MemoryCache::new(1_000)),
+            pubsub: Arc::new(oxb_infra_pubsub::memory::MemoryPubSub::new(
+                oxb_infra_pubsub::DEFAULT_BUFFER,
             )),
             queue,
             outbox: Arc::new(MemoryOutbox::new(Some(jobs))),
             mailer,
-            sms: Arc::new(rb_infra_sms::StubSender),
-            audit: Arc::new(rb_infra_audit::MemoryAuditWriter::new()),
-            analytics: Arc::new(rb_infra_observability::NoopAnalytics),
+            audit: Arc::new(oxb_infra_audit::MemoryAuditWriter::new()),
+            analytics: Arc::new(oxb_infra_observability::NoopAnalytics),
         };
         Self::assemble(cfg, db, drivers)
     }
@@ -155,10 +151,10 @@ impl Runtime {
                 ..HubConfig::default()
             },
         );
-        let cipher = rb_infra_security::AesGcmCipher::new(secret(&cfg.auth.encryption_key))
+        let cipher = oxb_infra_security::AesGcmCipher::new(secret(&cfg.auth.encryption_key))
             .map_err(|e| AppRunError::component("cipher", e))?;
         let push = push(&cfg)?;
-        let storage = rb_infra_storage::s3::S3Store::new(rb_infra_storage::s3::S3Options {
+        let storage = oxb_infra_storage::s3::S3Store::new(oxb_infra_storage::s3::S3Options {
             bucket: cfg.storage.bucket.clone().unwrap_or_default(),
             region: cfg.storage.region.clone(),
             access_key_id: cfg.storage.access_key_id.clone(),
@@ -171,16 +167,16 @@ impl Runtime {
             key_prefix: cfg.storage.key_prefix.clone(),
         })
         .map_err(|e| AppRunError::component("storage", e))?;
-        let mail = Arc::new(rb_infra_mailer::TemplatedMailer::new(
-            rb_infra_mailer::Renderer::embedded(),
+        let mail = Arc::new(oxb_infra_mailer::TemplatedMailer::new(
+            oxb_infra_mailer::Renderer::embedded(),
             Arc::clone(&d.mailer),
         ));
         // Argon2id behind a semaphore: bounded memory, fast 503 when saturated (ENG-602).
-        let hasher = Arc::new(rb_infra_security::BoundedHasher::new(
-            Arc::new(rb_infra_security::Argon2idHasher::new(
-                rb_infra_security::Params::default(),
+        let hasher = Arc::new(oxb_infra_security::BoundedHasher::new(
+            Arc::new(oxb_infra_security::Argon2idHasher::new(
+                oxb_infra_security::Params::default(),
             )),
-            rb_infra_security::Bounds {
+            oxb_infra_security::Bounds {
                 concurrency: cfg.limits.password_hash_concurrency,
                 max_wait: cfg.limits.password_hash_max_wait,
             },
@@ -190,28 +186,26 @@ impl Runtime {
             config: Arc::new(cfg),
             db,
             clock,
-            ratelimit: Arc::new(rb_infra_ratelimit::FixedWindow::new(
+            ratelimit: Arc::new(oxb_infra_ratelimit::FixedWindow::new(
                 Arc::clone(&d.cache),
                 "",
             )),
             cache: d.cache,
             pubsub: d.pubsub,
-            events: Arc::clone(&d.outbox) as Arc<dyn rb_infra_events::Publisher>,
+            events: Arc::clone(&d.outbox) as Arc<dyn oxb_infra_events::Publisher>,
             jobs: Arc::new(d.queue.clone()),
             hasher,
             cipher: Arc::new(cipher),
             storage: Arc::new(storage),
             mailer: d.mailer,
             mail,
-            sms: d.sms,
             push,
             audit: d.audit,
             analytics: d.analytics,
-            realtime: Arc::clone(&hub) as Arc<dyn rb_infra_realtime::Sender>,
-            realtime_closer: Arc::clone(&hub) as Arc<dyn rb_infra_realtime::Closer>,
+            realtime: Arc::clone(&hub) as Arc<dyn oxb_infra_realtime::Sender>,
+            realtime_closer: Arc::clone(&hub) as Arc<dyn oxb_infra_realtime::Closer>,
             hub,
-            images: Arc::new(rb_infra_imageproc::ImageRsProcessor::new()),
-            guards: Arc::new(rb_kernel_http::Guards::new()),
+            guards: Arc::new(oxb_kernel_http::Guards::new()),
         };
         Ok(Self {
             deps,
@@ -295,21 +289,21 @@ fn unsupported(component: &'static str, var: &str) -> AppRunError {
 /// The JWT provider. Outside production with both JWT keys empty, a throwaway RS256 pair is made at
 /// boot (ENG-576): access tokens end at restart. Otherwise without `JWT_PUBLIC_KEY` a provider that
 /// refuses every token, so the process (and `cli openapi`) boots and auth answers 401 (production
-/// refuses the empty keys in `rb_kernel_config`).
+/// refuses the empty keys in `oxb_kernel_config`).
 fn tokens(cfg: &Config) -> Result<Arc<dyn TokenProvider>, AppRunError> {
     let private = secret(&cfg.auth.jwt_private_key);
     let public = secret(&cfg.auth.jwt_public_key);
     if private.trim().is_empty() && public.trim().is_empty() && !cfg.is_production() {
-        let pair = rb_infra_security::generate_key_pair()
+        let pair = oxb_infra_security::generate_key_pair()
             .map_err(|e| AppRunError::component("tokens", e))?;
-        let provider = rb_infra_security::JwtProvider::new(&pair.private_b64, &pair.public_b64)
+        let provider = oxb_infra_security::JwtProvider::new(&pair.private_b64, &pair.public_b64)
             .map_err(|e| AppRunError::component("tokens", e))?;
         return Ok(Arc::new(provider));
     }
     if public.trim().is_empty() {
         return Ok(Arc::new(MissingKeys));
     }
-    let provider = rb_infra_security::JwtProvider::new(private, public)
+    let provider = oxb_infra_security::JwtProvider::new(private, public)
         .map_err(|e| AppRunError::component("tokens", e))?;
     Ok(Arc::new(provider))
 }
@@ -329,12 +323,12 @@ impl TokenProvider for MissingKeys {
 }
 
 /// `SMTP_HOST` empty: mail is logged (dev); otherwise SMTP.
-fn mailer(cfg: &Config) -> Result<Arc<dyn rb_infra_mailer::Mailer>, AppRunError> {
+fn mailer(cfg: &Config) -> Result<Arc<dyn oxb_infra_mailer::Mailer>, AppRunError> {
     let m = &cfg.mail;
     if m.smtp_host.trim().is_empty() {
-        return Ok(Arc::new(rb_infra_mailer::LogMailer));
+        return Ok(Arc::new(oxb_infra_mailer::LogMailer));
     }
-    let smtp = rb_infra_mailer::SmtpMailer::new(&rb_infra_mailer::SmtpOptions {
+    let smtp = oxb_infra_mailer::SmtpMailer::new(&oxb_infra_mailer::SmtpOptions {
         host: m.smtp_host.clone(),
         port: m.smtp_port,
         user: m.smtp_user.clone().unwrap_or_default(),
@@ -347,53 +341,19 @@ fn mailer(cfg: &Config) -> Result<Arc<dyn rb_infra_mailer::Mailer>, AppRunError>
 }
 
 /// The Expo push service (`EXPO_ACCESS_TOKEN`, an empty token is allowed).
-fn push(cfg: &Config) -> Result<Arc<dyn rb_infra_push::Sender>, AppRunError> {
-    let sender = rb_infra_push::ExpoSender::new(secret(&cfg.push.expo_access_token))
+fn push(cfg: &Config) -> Result<Arc<dyn oxb_infra_push::Sender>, AppRunError> {
+    let sender = oxb_infra_push::ExpoSender::new(secret(&cfg.push.expo_access_token))
         .map_err(|e| AppRunError::component("push", e))?;
     Ok(Arc::new(sender))
 }
 
-/// `SMS_PROVIDER`: stub, email (a catch-all SMTP sandbox only) or twilio.
-fn sms(
-    cfg: &Config,
-    mailer: Arc<dyn rb_infra_mailer::Mailer>,
-) -> Result<Arc<dyn rb_infra_sms::Sender>, AppRunError> {
-    let s = &cfg.sms;
-    Ok(match s.provider {
-        SmsProvider::Stub => Arc::new(rb_infra_sms::StubSender),
-        SmsProvider::Email => {
-            if !rb_infra_sms::allowed_smtp_host(&cfg.mail.smtp_host) {
-                return Err(AppRunError::component(
-                    "sms",
-                    "SMS_PROVIDER=email needs SMTP_HOST of a catch-all sandbox (Mailpit)",
-                ));
-            }
-            Arc::new(rb_infra_sms::EmailSandboxSender::new(
-                mailer,
-                &s.email_domain,
-            ))
-        }
-        SmsProvider::Twilio => Arc::new(rb_infra_sms::TwilioSender::new(
-            rb_infra_sms::TwilioOptions {
-                account_sid: s.twilio_account_sid.clone().unwrap_or_default(),
-                auth_token: secret(&s.twilio_auth_token).to_owned(),
-                from: s
-                    .twilio_messaging_service_sid
-                    .clone()
-                    .or_else(|| s.twilio_from.clone())
-                    .unwrap_or_default(),
-            },
-        )),
-    })
-}
-
 /// PostHog when `POSTHOG_KEY` is set, otherwise nothing is captured.
-fn analytics(cfg: &Config) -> Result<Arc<dyn rb_infra_observability::Analytics>, AppRunError> {
+fn analytics(cfg: &Config) -> Result<Arc<dyn oxb_infra_observability::Analytics>, AppRunError> {
     let key = secret(&cfg.observability.posthog_key);
     if key.trim().is_empty() {
-        return Ok(Arc::new(rb_infra_observability::NoopAnalytics));
+        return Ok(Arc::new(oxb_infra_observability::NoopAnalytics));
     }
-    let ph = rb_infra_observability::PostHog::new(rb_infra_observability::PostHogOptions {
+    let ph = oxb_infra_observability::PostHog::new(oxb_infra_observability::PostHogOptions {
         key: key.to_owned(),
         host: cfg.observability.posthog_host.clone(),
     })
@@ -409,7 +369,6 @@ mod tests {
     use tracing::Level;
 
     use super::{Runtime, step};
-    use crate::AppRunError;
     use crate::testutil::*;
 
     const DEAD_DB: (&str, &str) = (
@@ -451,27 +410,6 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn sms_email_refuses_real_smtp() {
-        let real = cfg(&[("SMS_PROVIDER", "email"), ("SMTP_HOST", "smtp.gmail.com")]);
-        let err = Runtime::build(real).await.unwrap_err();
-        assert!(
-            matches!(
-                &err,
-                AppRunError::Component {
-                    component: "sms",
-                    ..
-                }
-            ),
-            "{err:?}"
-        );
-        assert!(err.to_string().contains("catch-all sandbox"), "{err}");
-        // A sandbox host is accepted.
-        let sandbox = cfg(&[("SMS_PROVIDER", "email"), ("SMTP_HOST", "localhost")]);
-        let rt = Runtime::build(sandbox).await.unwrap();
-        rt.close(Instant::now() + Duration::from_secs(2)).await;
-    }
-
-    #[tokio::test]
     async fn close_reverse_order() {
         let (sub, buf) = capture(Level::DEBUG);
         let _guard = tracing::subscriber::set_default(sub);
@@ -489,8 +427,8 @@ mod tests {
         assert!(at("analytics") < at("pubsub"), "{log}");
         assert!(at("pubsub") < at("cache"), "{log}");
         assert!(at("cache") < at("db"), "{log}");
-        // A dependency may warn while building (the S3 client does); rb_app must not.
-        assert!(!log.contains("WARN rb_app"), "{log}");
+        // A dependency may warn while building (the S3 client does); oxb_app must not.
+        assert!(!log.contains("WARN oxb_app"), "{log}");
     }
 
     #[tokio::test]

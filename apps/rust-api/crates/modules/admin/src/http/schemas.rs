@@ -8,8 +8,8 @@ use axum::http::header;
 use axum::http::request::Parts;
 use axum::response::{IntoResponse, Response};
 use chrono::{DateTime, Utc};
-use rb_kernel_core::{AppError, FieldError};
-use rb_kernel_http::{HttpError, Json, RequestContext};
+use oxb_kernel_core::{AppError, FieldError};
+use oxb_kernel_http::{HttpError, Json, RequestContext};
 use serde::Serialize;
 use utoipa::ToSchema;
 

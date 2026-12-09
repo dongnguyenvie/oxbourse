@@ -1,14 +1,14 @@
-//! `rb_mod_auth` consumes the members of the users module (ENG-583).
+//! `oxb_mod_auth` consumes the members of the users module (ENG-583).
 
 use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use rb_kernel_core::AppError;
-use rb_kernel_db::Conn;
-use rb_kernel_platform::Deps;
-use rb_mod_auth::{AuthMember, CreateAuthMemberError, Members};
-use rb_mod_users::{AuthMembersProvider, UsersModule};
+use oxb_kernel_core::AppError;
+use oxb_kernel_db::Conn;
+use oxb_kernel_platform::Deps;
+use oxb_mod_auth::{AuthMember, CreateAuthMemberError, Members};
+use oxb_mod_users::{AuthMembersProvider, UsersModule};
 
 /// The users `AuthMembersProvider` as the auth module's [`Members`].
 pub struct AuthUsers {

@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use axum::extract::State;
-use rb_kernel_http::{AdminAuth, HttpResult, Json, Path, RequestContext};
+use oxb_kernel_http::{AdminAuth, HttpResult, Json, Path, RequestContext};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use utoipa::{IntoParams, ToSchema};
@@ -28,7 +28,7 @@ pub struct AdminUserPath {
 pub struct AdminUserDetailBody {
     #[schema(format = Uuid)]
     id: String,
-    /// Account, member, photos, subscription, activity, reports, sanctions, ban list and sessions: one entry per providing module
+    /// Account, member and sessions: one entry per providing module
     #[schema(value_type = UserSections)]
     sections: BTreeMap<String, Value>,
 }

@@ -7,10 +7,10 @@ use axum::extract::ws::WebSocketUpgrade;
 use axum::extract::ws::rejection::WebSocketUpgradeRejection;
 use axum::http::{HeaderMap, header};
 use axum::response::{IntoResponse, Response};
-use rb_infra_realtime::Member;
-use rb_infra_realtime::upgrade::{bearer_token, move_protocol_token};
-use rb_kernel_http::HttpResult;
-use rb_mod_realtime_port::{Event, Schemas};
+use oxb_infra_realtime::Member;
+use oxb_infra_realtime::upgrade::{bearer_token, move_protocol_token};
+use oxb_kernel_http::HttpResult;
+use oxb_mod_realtime_port::{Event, Schemas};
 use utoipa::openapi::path::Operation;
 use utoipa::openapi::schema::OneOfBuilder;
 use utoipa::openapi::{Content, OpenApi, RefOr, ResponseBuilder};
@@ -23,11 +23,11 @@ use crate::app::UseCases;
     operation_id = "realtime",
     tag = "realtime",
     summary = "Realtime events (WebSocket)",
-    description = "Upgrades to a WebSocket that pushes the member's events, replacing the GraphQL subscriptions. Authenticate with the `Authorization: Bearer <access token>` header or, from a browser, by offering the subprotocols `app.realtime.v1` and `bearer.<access token>` (`Sec-WebSocket-Protocol`); the server selects `app.realtime.v1`. The token is never read from the query string. The server pings every 30 s. Every frame is a JSON envelope `{ type, data }` (the oneOf of the 101 response); events go to the member's own connections, other devices included, and a client watching one conversation filters by `conversationId`. The session is re-checked on every ping. Close codes: `1001` the server is shutting down (reconnect); `4001` the session ended (sign-out, revocation, ban, suspension or an expired token: refresh the token or sign out, never reconnect blindly); `4008` the client was too slow and missed events (reconnect and refetch); `4029` the member has too many open sockets (default 10); `1011` the server lost the socket's subscription (reconnect with backoff and refetch). Clients send no messages: a data frame closes with `1003`, a frame above 4 KiB with `1009`.",
+    description = "Upgrades to a WebSocket that pushes the member's events. Authenticate with the `Authorization: Bearer <access token>` header or, from a browser, by offering the subprotocols `oxb.realtime.v1` and `bearer.<access token>` (`Sec-WebSocket-Protocol`); the server selects `oxb.realtime.v1`. The token is never read from the query string. The server pings every 30 s. Every frame is a JSON envelope `{ type, data }` (the oneOf of the 101 response); events go to the member's own connections, other devices included. The session is re-checked on every ping. Close codes: `1001` the server is shutting down (reconnect); `4001` the session ended (sign-out, revocation, ban, suspension or an expired token: refresh the token or sign out, never reconnect blindly); `4008` the client was too slow and missed events (reconnect and refetch); `4029` the member has too many open sockets (default 10); `1011` the server lost the socket's channel (reconnect with backoff and refetch). Clients send no messages: a data frame closes with `1003`, a frame above 4 KiB with `1009`.",
     security(("memberBearer" = [])),
     responses(
         (status = 101, description = "Switching protocols; then one of these frames at a time"),
-        (status = 401, description = "Unauthenticated", content_type = "application/problem+json", body = rb_kernel_http::openapi::ProblemSchema),
+        (status = 401, description = "Unauthenticated", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
     )
 )]
 pub(super) async fn realtime(

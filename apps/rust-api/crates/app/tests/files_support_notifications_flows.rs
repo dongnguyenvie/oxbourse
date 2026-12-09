@@ -1,6 +1,6 @@
 //! Flow tests of files, support and notifications (RB-5.7): uploads and their cleanup, the email
 //! webhooks, support mail, campaigns, push delivery and the listeners. The real modules on a
-//! Postgres migrated by `rb_bin_cli migrate` (`TEST_DATABASE_URL`, skipped when unset), the object
+//! Postgres migrated by `oxb_bin_cli migrate` (`TEST_DATABASE_URL`, skipped when unset), the object
 //! store, the push sender and the mailer replaced by the testkit doubles, driven in process.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -12,13 +12,13 @@ use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, header};
 use chrono::Utc;
-use rb_app::{Runtime, modules};
-use rb_infra_queue::QueueExt;
-use rb_infra_security::{AUDIENCE_ADMIN, AUDIENCE_MEMBER, Claims};
-use rb_kernel_config::{Config, Vars};
-use rb_kernel_http::{HttpSettings, Readiness};
-use rb_kernel_testkit::{CaptureMailer, FakePush, MemoryStore, email, seed_session, seed_user};
-use rb_mod_notifications::app::{email_hash, sign_unsubscribe_token};
+use oxb_app::{Runtime, modules};
+use oxb_infra_queue::QueueExt;
+use oxb_infra_security::{AUDIENCE_ADMIN, AUDIENCE_MEMBER, Claims};
+use oxb_kernel_config::{Config, Vars};
+use oxb_kernel_http::{HttpSettings, Readiness};
+use oxb_kernel_testkit::{CaptureMailer, FakePush, MemoryStore, email, seed_session, seed_user};
+use oxb_mod_notifications::app::{email_hash, sign_unsubscribe_token};
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
@@ -32,8 +32,8 @@ struct Rig {
     store: Arc<MemoryStore>,
     push: Arc<FakePush>,
     mailer: Arc<CaptureMailer>,
-    _workers: rb_infra_queue::Workers,
-    _relay: rb_infra_events::RelayHandle,
+    _workers: oxb_infra_queue::Workers,
+    _relay: oxb_infra_events::RelayHandle,
 }
 
 struct Resp {
@@ -69,15 +69,15 @@ async fn rig() -> Option<Rig> {
     deps.storage = store.clone();
     deps.push = push.clone();
     deps.mailer = mailer.clone();
-    deps.mail = Arc::new(rb_infra_mailer::TemplatedMailer::new(
-        rb_infra_mailer::Renderer::embedded(),
+    deps.mail = Arc::new(oxb_infra_mailer::TemplatedMailer::new(
+        oxb_infra_mailer::Renderer::embedded(),
         mailer.clone(),
     ));
     let mods = modules::build(&deps).unwrap();
     let settings = HttpSettings::from_config(&deps.config);
     let routers = mods.iter().map(|m| m.router()).collect();
-    let (router, _) = rb_kernel_http::build(&settings, routers, &Readiness::new(vec![]));
-    let mut registry = rb_infra_queue::JobRegistry::new();
+    let (router, _) = oxb_kernel_http::build(&settings, routers, &Readiness::new(vec![]));
+    let mut registry = oxb_infra_queue::JobRegistry::new();
     for m in &mods {
         m.jobs(&mut registry, &*rt.outbox).unwrap();
     }
@@ -85,14 +85,14 @@ async fn rig() -> Option<Rig> {
         .queue
         .start(
             registry,
-            rb_infra_queue::WorkerConfig {
+            oxb_infra_queue::WorkerConfig {
                 concurrency: 2,
                 shutdown_timeout: Duration::from_secs(2),
             },
         )
         .unwrap();
     let relay =
-        rb_infra_events::Relay::new(Arc::clone(&rt.outbox), Duration::from_millis(200)).start();
+        oxb_infra_events::Relay::new(Arc::clone(&rt.outbox), Duration::from_millis(200)).start();
     std::mem::forget(mods);
     Some(Rig {
         router,
@@ -118,7 +118,7 @@ macro_rules! rig {
 }
 
 fn octet() -> u8 {
-    (rb_kernel_core::ids::new().as_u128() % 250) as u8 + 1
+    (oxb_kernel_core::ids::new().as_u128() % 250) as u8 + 1
 }
 
 impl Rig {
@@ -183,8 +183,8 @@ impl Rig {
         let sid = seed_session(
             &self.rt.deps.db,
             &id,
-            &rb_kernel_core::ids::new_string(),
-            &rb_kernel_core::ids::new_string(),
+            &oxb_kernel_core::ids::new_string(),
+            &oxb_kernel_core::ids::new_string(),
             Utc::now(),
         )
         .await;
@@ -329,7 +329,7 @@ async fn cleanup_retires_old_orphans_and_their_objects() {
         .enqueue_json(
             "files.cleanup-orphans",
             &json!({}),
-            rb_infra_queue::EnqueueOptions::default(),
+            oxb_infra_queue::EnqueueOptions::default(),
         )
         .await
         .unwrap();
@@ -512,7 +512,7 @@ async fn ses_webhook_refuses_without_topic_or_signature() {
 impl Rig {
     async fn staff(&self, role: &str) -> String {
         let db = &self.rt.deps.db;
-        let id = rb_kernel_core::ids::new_string();
+        let id = oxb_kernel_core::ids::new_string();
         sqlx::query(
             "INSERT INTO admin_accounts (id, email, password_hash, role, status, totp_enabled_at, \
              created_at, updated_at) VALUES ($1::uuid, $2, 'x', $3, 'ACTIVE', now(), now(), now())",
@@ -523,14 +523,14 @@ impl Rig {
         .execute(db.pool())
         .await
         .unwrap();
-        let sid = rb_kernel_core::ids::new_string();
+        let sid = oxb_kernel_core::ids::new_string();
         sqlx::query(
             "INSERT INTO admin_sessions (id, admin_id, refresh_token_hash, expires_at) \
              VALUES ($1::uuid, $2::uuid, $3, now() + interval '1 day')",
         )
         .bind(&sid)
         .bind(&id)
-        .bind(rb_kernel_core::ids::new_string())
+        .bind(oxb_kernel_core::ids::new_string())
         .execute(db.pool())
         .await
         .unwrap();
@@ -694,7 +694,7 @@ async fn token_row(r: &Rig, uid: &str, device: &str, token: &str) {
         "INSERT INTO push_tokens (id, user_id, device_id, token, platform, locale) \
          VALUES ($1::uuid, $2::uuid, $3, $4, 'ios', 'en')",
     )
-    .bind(rb_kernel_core::ids::new_string())
+    .bind(oxb_kernel_core::ids::new_string())
     .bind(uid)
     .bind(device)
     .bind(token)
@@ -705,7 +705,7 @@ async fn token_row(r: &Rig, uid: &str, device: &str, token: &str) {
 
 async fn emit(r: &Rig, topic: &str, payload: Value) {
     sqlx::query("INSERT INTO outbox_events (id, topic, payload) VALUES ($1::uuid, $2, $3)")
-        .bind(rb_kernel_core::ids::new_string())
+        .bind(oxb_kernel_core::ids::new_string())
         .bind(topic)
         .bind(payload)
         .execute(r.rt.deps.db.pool())
@@ -714,7 +714,7 @@ async fn emit(r: &Rig, topic: &str, payload: Value) {
 }
 
 fn tok() -> String {
-    format!("ExponentPushToken[{}]", rb_kernel_core::ids::new_string())
+    format!("ExponentPushToken[{}]", oxb_kernel_core::ids::new_string())
 }
 
 #[tokio::test]
@@ -735,7 +735,7 @@ async fn listeners_drop_tokens_and_are_idempotent_on_replay() {
     token_row(&r, &uid, "d1", &tok()).await;
     token_row(&r, &uid, "d2", &tok()).await;
     let ev =
-        json!({"userId": uid, "deviceId": "d1", "sessionId": rb_kernel_core::ids::new_string()});
+        json!({"userId": uid, "deviceId": "d1", "sessionId": oxb_kernel_core::ids::new_string()});
     emit(&r, "auth.signedOut", ev.clone()).await;
     emit(&r, "auth.signedOut", ev).await; // replay
     until("d1 dropped", || async { count(uid.clone()).await == 1 }).await;
@@ -784,10 +784,10 @@ async fn listeners_drop_tokens_and_are_idempotent_on_replay() {
 mod pushrig {
     use super::*;
     use async_trait::async_trait;
-    use rb_kernel_core::AppError;
-    use rb_kernel_platform::Module;
-    use rb_mod_notifications::app::{Accounts, Admins, Blocks, Chats, MailMembers, PushAccount};
-    use rb_mod_notifications::{
+    use oxb_kernel_core::AppError;
+    use oxb_kernel_platform::Module;
+    use oxb_mod_notifications::app::{Accounts, Admins, Blocks, Chats, MailMembers, PushAccount};
+    use oxb_mod_notifications::{
         Consumers, MailAudienceMember, MailAudienceQuery, MailMember, NotificationsModule,
     };
     use std::collections::{HashMap, HashSet};
@@ -873,7 +873,7 @@ mod pushrig {
         pub rt: Runtime,
         pub push: Arc<FakePush>,
         pub world: Arc<World>,
-        pub _workers: rb_infra_queue::Workers,
+        pub _workers: oxb_infra_queue::Workers,
     }
 
     pub async fn build() -> Option<Push> {
@@ -906,13 +906,13 @@ mod pushrig {
                 admins: Arc::new(fake()),
             },
         );
-        let mut registry = rb_infra_queue::JobRegistry::new();
+        let mut registry = oxb_infra_queue::JobRegistry::new();
         module.jobs(&mut registry, &*rt.outbox).unwrap();
         let workers = rt
             .queue
             .start(
                 registry,
-                rb_infra_queue::WorkerConfig {
+                oxb_infra_queue::WorkerConfig {
                     concurrency: 2,
                     shutdown_timeout: Duration::from_secs(2),
                 },
@@ -942,7 +942,7 @@ mod pushrig {
         pub async fn job(&self, name: &str, payload: Value) {
             self.rt
                 .queue
-                .enqueue_json(name, &payload, rb_infra_queue::EnqueueOptions::default())
+                .enqueue_json(name, &payload, oxb_infra_queue::EnqueueOptions::default())
                 .await
                 .unwrap();
         }
@@ -952,9 +952,9 @@ mod pushrig {
                 "INSERT INTO push_tokens (id, user_id, device_id, token, platform, locale, last_seen_at) \
                  VALUES ($1::uuid, $2::uuid, $3, $4, 'ios', 'en', now() - make_interval(days => $5))",
             )
-            .bind(rb_kernel_core::ids::new_string())
+            .bind(oxb_kernel_core::ids::new_string())
             .bind(uid)
-            .bind(rb_kernel_core::ids::new_string())
+            .bind(oxb_kernel_core::ids::new_string())
             .bind(token)
             .bind(last_seen_days)
             .execute(self.rt.deps.db.pool())
@@ -1003,9 +1003,9 @@ macro_rules! push_rig {
 #[tokio::test]
 async fn push_is_delivered_then_receipts_disable_dead_tokens() {
     let p = push_rig!();
-    let recipient = rb_kernel_core::ids::new_string();
-    let actor = rb_kernel_core::ids::new_string();
-    let conv = rb_kernel_core::ids::new_string();
+    let recipient = oxb_kernel_core::ids::new_string();
+    let actor = oxb_kernel_core::ids::new_string();
+    let conv = oxb_kernel_core::ids::new_string();
     p.active(&recipient, "vi");
     p.active(&actor, "en");
     *p.world.unread.lock().unwrap() = 3;
@@ -1050,9 +1050,9 @@ async fn push_is_delivered_then_receipts_disable_dead_tokens() {
 #[tokio::test]
 async fn push_gate_skips_unwanted_notifications() {
     let p = push_rig!();
-    let recipient = rb_kernel_core::ids::new_string();
-    let actor = rb_kernel_core::ids::new_string();
-    let conv = rb_kernel_core::ids::new_string();
+    let recipient = oxb_kernel_core::ids::new_string();
+    let actor = oxb_kernel_core::ids::new_string();
+    let conv = oxb_kernel_core::ids::new_string();
     let t = tok();
     p.token(&recipient, &t, 0).await;
     let run = |label: &'static str| {
@@ -1143,9 +1143,9 @@ async fn push_gate_skips_unwanted_notifications() {
 #[tokio::test]
 async fn push_send_failure_is_retried_with_backoff() {
     let p = push_rig!();
-    let recipient = rb_kernel_core::ids::new_string();
-    let actor = rb_kernel_core::ids::new_string();
-    let conv = rb_kernel_core::ids::new_string();
+    let recipient = oxb_kernel_core::ids::new_string();
+    let actor = oxb_kernel_core::ids::new_string();
+    let conv = oxb_kernel_core::ids::new_string();
     p.active(&recipient, "en");
     p.active(&actor, "en");
     let t = tok();
@@ -1174,7 +1174,7 @@ async fn push_send_failure_is_retried_with_backoff() {
 #[tokio::test]
 async fn stale_tokens_are_purged_after_90_days() {
     let p = push_rig!();
-    let uid = rb_kernel_core::ids::new_string();
+    let uid = oxb_kernel_core::ids::new_string();
     let (old, fresh) = (tok(), tok());
     p.token(&uid, &old, 91).await;
     p.token(&uid, &fresh, 89).await;
@@ -1202,7 +1202,7 @@ async fn support_request_mails_the_inbox_and_the_requester_and_the_close_reply()
             "/v1/support-requests",
             Some(&tok),
             Some(
-                json!({"category": "BUG", "message": "the photo grid never loads for me",
+                json!({"category": "BUG", "message": "the chart never loads for me",
                 "locale": "vi"}),
             ),
         )

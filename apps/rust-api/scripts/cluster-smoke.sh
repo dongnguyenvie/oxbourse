@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Cluster smoke test (RB-1.34, plan RB-1 success criterion 3): DEPLOY_MODE=cluster on the redis
-# drivers boots `rb_bin_api --worker=false` beside `rb_bin_worker`, both healthy, a job enqueued
+# drivers boots `oxb_bin_api --worker=false` beside `oxb_bin_worker`, both healthy, a job enqueued
 # by the api runs in the worker, and both stop cleanly on SIGTERM (ENG-488, ENG-569, ENG-575).
 #
 # Needs a Postgres with the sqlx migrations applied (pnpm --filter rust-api db:migrate) and a Redis; no Docker here.
@@ -16,8 +16,8 @@ API_PORT="${SMOKE_API_PORT:-17134}"
 SMOKE_DIR="${SMOKE_DIR:-$(mktemp -d)}"
 mkdir -p "$SMOKE_DIR"
 TARGET="${CARGO_TARGET_DIR:-$ROOT/target}"
-API_BIN="$TARGET/debug/rb_bin_api"
-WORKER_BIN="$TARGET/debug/rb_bin_worker"
+API_BIN="$TARGET/debug/oxb_bin_api"
+WORKER_BIN="$TARGET/debug/oxb_bin_worker"
 PREFIX="smoke-$$:"
 API_PID=""
 WORKER_PID=""
@@ -40,7 +40,7 @@ cluster_env() {
   export DEPLOY_MODE=cluster CACHE_DRIVER=redis PUBSUB_DRIVER=redis QUEUE_DRIVER=redis
   export REDIS_URL DATABASE_URL REDIS_KEY_PREFIX="$PREFIX"
   export APP_ENV=development SHUTDOWN_TIMEOUT_MS=15000 SHUTDOWN_DRAIN_MS=1000
-  export RUST_LOG="${RUST_LOG:-info,rb_infra_events=debug}"
+  export RUST_LOG="${RUST_LOG:-info,oxb_infra_events=debug}"
 }
 
 # Waits until `needle` is in `file`, at most `secs` seconds.
@@ -69,7 +69,7 @@ expect_refused() {
   return 1
 }
 
-[ -x "$API_BIN" ] && [ -x "$WORKER_BIN" ] || (cd "$ROOT" && cargo build -q -p rb_bin_api -p rb_bin_worker)
+[ -x "$API_BIN" ] && [ -x "$WORKER_BIN" ] || (cd "$ROOT" && cargo build -q -p oxb_bin_api -p oxb_bin_worker)
 
 # Refusals (boot must exit non-zero within seconds, before serving anything).
 echo "refusal 1: cluster with a memory cache driver"
@@ -116,7 +116,7 @@ echo "healthy: api /healthz /readyz, worker running"
 (
   cluster_env
   cd "$ROOT"
-  cargo run -q -p rb_app --example cluster_enqueue
+  cargo run -q -p oxb_app --example cluster_enqueue
 ) | tee "$SMOKE_DIR/enqueue.log"
 grep -q "enqueued housekeeping.events-outbox-sweep" "$SMOKE_DIR/enqueue.log" || fail "enqueue"
 wait_for_log "$SMOKE_DIR/worker.log" "events: outbox sweep" 30 \

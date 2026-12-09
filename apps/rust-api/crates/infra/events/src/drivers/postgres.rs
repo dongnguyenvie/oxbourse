@@ -9,8 +9,8 @@ use chrono::{DateTime, Utc};
 use tokio::sync::Notify;
 use uuid::Uuid;
 
-use rb_infra_queue::{BoxFuture, Queue};
-use rb_kernel_db::{Db, DbError, Tx};
+use oxb_infra_queue::{BoxFuture, Queue};
+use oxb_kernel_db::{Db, DbError, Tx};
 
 use crate::{BATCH_SIZE, Event, EventsError, Outbox, Publisher, Router, Routes, check_topic};
 
@@ -67,7 +67,7 @@ impl Publisher for PostgresOutbox {
             sqlx::query(
                 "INSERT INTO outbox_events (id, topic, payload, created_at) VALUES ($1, $2, $3, $4)",
             )
-            .bind(rb_kernel_core::ids::new())
+            .bind(oxb_kernel_core::ids::new())
             .bind(topic)
             .bind(payload)
             .bind(Utc::now())
@@ -177,7 +177,7 @@ mod tests {
 
     use std::time::Duration;
 
-    use rb_kernel_db::{DbOptions, in_tx};
+    use oxb_kernel_db::{DbOptions, in_tx};
 
     use super::*;
     use crate::testutil::{Mode, RecQueue};
@@ -203,7 +203,7 @@ mod tests {
         sqlx::query("DELETE FROM outbox_events")
             .execute(db.pool())
             .await
-            .expect("outbox_events exists: run `rb_bin_cli migrate`");
+            .expect("outbox_events exists: run `oxb_bin_cli migrate`");
         Some(Rig { db, _guard: guard })
     }
 
@@ -212,7 +212,7 @@ mod tests {
             rig.db.clone(),
             q.clone() as Arc<dyn Queue>,
         ));
-        out.route("safety", "a.b");
+        out.route("audit", "a.b");
         out
     }
 
@@ -346,7 +346,7 @@ mod tests {
         names.sort();
         assert_eq!(
             names,
-            ["push.on-a-b", "safety.on-a-b"],
+            ["push.on-a-b", "audit.on-a-b"],
             "one job per listening lane"
         );
         assert_eq!(
@@ -372,7 +372,7 @@ mod tests {
     #[tokio::test]
     async fn relay_once_records_failure() {
         let Some(rig) = rig().await else { return };
-        let q = Arc::new(RecQueue::new(Mode::FailOn("safety")));
+        let q = Arc::new(RecQueue::new(Mode::FailOn("audit")));
         let out = outbox(&rig, &q);
         publish_one(&rig.db, &out, "a.b", 1).await;
 
@@ -384,7 +384,7 @@ mod tests {
                 .unwrap();
         assert!(relayed.is_none(), "the row stays");
         assert_eq!(attempts, 1);
-        assert!(err.unwrap().contains("safety.on-a-b"));
+        assert!(err.unwrap().contains("audit.on-a-b"));
         assert_eq!(out.relay_once().await.unwrap(), 0);
         assert_eq!(count(&rig.db, "attempts = 2").await, 1);
 
@@ -500,26 +500,26 @@ mod tests {
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
         relay.shutdown(Duration::from_secs(2)).await;
-        assert_eq!(q.names(), ["safety.on-a-b"]);
+        assert_eq!(q.names(), ["audit.on-a-b"]);
     }
 
     #[tokio::test]
     async fn publish_relay_listen_end_to_end() {
         let Some(rig) = rig().await else { return };
         use std::sync::Mutex;
-        let queue = rb_infra_queue::QueueService::memory();
+        let queue = oxb_infra_queue::QueueService::memory();
         let out = Arc::new(PostgresOutbox::new(
             rig.db.clone(),
             Arc::new(queue.clone()) as Arc<dyn Queue>,
         ));
         let got = Arc::new(Mutex::new(Vec::new()));
-        let mut reg = rb_infra_queue::JobRegistry::new();
+        let mut reg = oxb_infra_queue::JobRegistry::new();
         let g = Arc::clone(&got);
         listen(
             &mut reg,
             &*out,
-            "safety",
-            "chats.messageSent",
+            "audit",
+            "ledger.entryPosted",
             move |p: serde_json::Value, d| {
                 let g = Arc::clone(&g);
                 async move {
@@ -532,7 +532,7 @@ mod tests {
         )
         .unwrap();
         let workers = queue
-            .start(reg, rb_infra_queue::WorkerConfig::default())
+            .start(reg, oxb_infra_queue::WorkerConfig::default())
             .unwrap();
         let relay = Relay::new(out.clone() as Arc<dyn Outbox>, Duration::from_secs(30)).start();
 
@@ -540,7 +540,7 @@ mod tests {
             in_tx(&rig.db, |tx| {
                 let out = out.clone();
                 Box::pin(async move {
-                    out.publish_json(tx, "chats.messageSent", &serde_json::json!({ "id": id }))
+                    out.publish_json(tx, "ledger.entryPosted", &serde_json::json!({ "id": id }))
                         .await
                 })
             })

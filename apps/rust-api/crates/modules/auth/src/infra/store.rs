@@ -2,8 +2,8 @@
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use rb_kernel_core::ids;
-use rb_kernel_db::{Conn, DbError, first};
+use oxb_kernel_core::ids;
+use oxb_kernel_db::{Conn, DbError, first};
 
 use crate::app::Repository;
 use crate::domain::{Consent, Identity, Session};
@@ -374,22 +374,6 @@ impl Repository for PgStore {
         Ok(())
     }
 
-    async fn shares_device(&self, conn: Conn<'_>, a: &str, b: &str) -> Result<bool, DbError> {
-        if !ids::valid(a) || !ids::valid(b) {
-            return Ok(false);
-        }
-        let mut guard = conn.acquire().await?;
-        sqlx::query_scalar(
-            "SELECT EXISTS (SELECT 1 FROM sessions x JOIN sessions y ON y.device_id = x.device_id \
-             WHERE x.user_id = $1::uuid AND y.user_id = $2::uuid)",
-        )
-        .bind(a)
-        .bind(b)
-        .fetch_one(&mut *guard)
-        .await
-        .map_err(DbError::from_sqlx)
-    }
-
     async fn user_ids_by_subject(
         &self,
         conn: Conn<'_>,
@@ -521,54 +505,9 @@ impl Repository for PgStore {
              email_verified, created_at, updated_at) VALUES \
              ($1::uuid, $2::uuid, 'EMAIL', $3, $3, true, $4, $4)",
         )
-        .bind(rb_kernel_core::ids::new_string())
+        .bind(oxb_kernel_core::ids::new_string())
         .bind(user_id)
         .bind(email)
-        .bind(now)
-        .execute(&mut *g)
-        .await
-        .map_err(DbError::from_sqlx)?;
-        Ok(String::new())
-    }
-
-    async fn set_phone_identity(
-        &self,
-        conn: Conn<'_>,
-        user_id: &str,
-        phone: &str,
-        now: DateTime<Utc>,
-    ) -> Result<String, DbError> {
-        let mut g = conn.acquire().await?;
-        lock(&mut g, user_id).await?;
-        let current: Option<(String, String)> = sqlx::query_as(
-            "SELECT id::text, provider_user_id FROM identities WHERE user_id = $1::uuid \
-             AND provider = 'PHONE' LIMIT 1",
-        )
-        .bind(user_id)
-        .fetch_optional(&mut *g)
-        .await
-        .map_err(DbError::from_sqlx)?;
-        if let Some((id, previous)) = current {
-            sqlx::query(
-                "UPDATE identities SET provider_user_id = $1, updated_at = $2 \
-                 WHERE id = $3::uuid",
-            )
-            .bind(phone)
-            .bind(now)
-            .bind(id)
-            .execute(&mut *g)
-            .await
-            .map_err(DbError::from_sqlx)?;
-            return Ok(previous);
-        }
-        sqlx::query(
-            "INSERT INTO identities (id, user_id, provider, provider_user_id, \
-             email_verified, created_at, updated_at) VALUES \
-             ($1::uuid, $2::uuid, 'PHONE', $3, false, $4, $4)",
-        )
-        .bind(rb_kernel_core::ids::new_string())
-        .bind(user_id)
-        .bind(phone)
         .bind(now)
         .execute(&mut *g)
         .await
@@ -590,41 +529,6 @@ impl Repository for PgStore {
         .bind(user_id)
         .bind(email)
         .fetch_one(&mut *guard)
-        .await
-        .map_err(DbError::from_sqlx)
-    }
-
-    async fn phone_taken(
-        &self,
-        conn: Conn<'_>,
-        user_id: &str,
-        phone: &str,
-    ) -> Result<bool, DbError> {
-        let mut guard = conn.acquire().await?;
-        sqlx::query_scalar(
-            "SELECT EXISTS (SELECT 1 FROM identities WHERE provider = 'PHONE' AND \
-             provider_user_id = $2 AND user_id <> $1::uuid)",
-        )
-        .bind(user_id)
-        .bind(phone)
-        .fetch_one(&mut *guard)
-        .await
-        .map_err(DbError::from_sqlx)
-    }
-
-    async fn apple_grant_of(
-        &self,
-        conn: Conn<'_>,
-        user_id: &str,
-    ) -> Result<Option<(String, String)>, DbError> {
-        let mut guard = conn.acquire().await?;
-        sqlx::query_as(
-            "SELECT refresh_token_enc, client_id FROM identities WHERE user_id = $1::uuid \
-             AND provider = 'APPLE' AND refresh_token_enc IS NOT NULL AND client_id IS NOT NULL \
-             LIMIT 1",
-        )
-        .bind(user_id)
-        .fetch_optional(&mut *guard)
         .await
         .map_err(DbError::from_sqlx)
     }

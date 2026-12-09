@@ -2,9 +2,9 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use rb_kernel_db::{Conn, DbError, first};
-use rb_mod_users_port::AuthMember;
-use rb_mod_users_port::notifications::{MailAudienceMember, MailAudienceQuery, MailMember};
+use oxb_kernel_db::{Conn, DbError, first};
+use oxb_mod_users_port::AuthMember;
+use oxb_mod_users_port::notifications::{MailAudienceMember, MailAudienceQuery, MailMember};
 
 use super::notifications_reads;
 use crate::app::{AdminUserQuery, DirectoryQuery, Repository};
@@ -105,7 +105,7 @@ async fn exec(
 impl Repository for PgStore {
     async fn find_user(&self, conn: Conn<'_>, id: &str) -> Result<Option<User>, DbError> {
         // A malformed id is no row: the uuid cast would fail the query instead.
-        if !rb_kernel_core::ids::valid(id) {
+        if !oxb_kernel_core::ids::valid(id) {
             return Ok(None);
         }
         let row: Option<UserRow> = first(
@@ -119,7 +119,7 @@ impl Repository for PgStore {
     async fn find_users(&self, conn: Conn<'_>, ids: &[String]) -> Result<Vec<User>, DbError> {
         let valid: Vec<String> = ids
             .iter()
-            .filter(|id| rb_kernel_core::ids::valid(id.as_str()))
+            .filter(|id| oxb_kernel_core::ids::valid(id.as_str()))
             .cloned()
             .collect();
         if valid.is_empty() {
@@ -215,42 +215,21 @@ impl Repository for PgStore {
         Ok(())
     }
 
-    async fn set_phone(
-        &self,
-        conn: Conn<'_>,
-        id: &str,
-        phone: &str,
-        now: DateTime<Utc>,
-    ) -> Result<(), DbError> {
-        exec(
-            conn,
-            sqlx::query("UPDATE users SET phone = $2, updated_at = $3 WHERE id = $1::uuid")
-                .bind(id)
-                .bind(phone)
-                .bind(now),
-        )
-        .await?;
-        Ok(())
-    }
-
     async fn set_contact_after_unlink(
         &self,
         conn: Conn<'_>,
         id: &str,
         email: Option<&str>,
-        clear_phone: bool,
         now: DateTime<Utc>,
     ) -> Result<(), DbError> {
         exec(
             conn,
             sqlx::query(
-                "UPDATE users SET email = COALESCE($2, email), \
-                 phone = CASE WHEN $3 THEN NULL ELSE phone END, updated_at = $4 \
+                "UPDATE users SET email = COALESCE($2, email), updated_at = $3 \
                  WHERE id = $1::uuid",
             )
             .bind(id)
             .bind(email)
-            .bind(clear_phone)
             .bind(now),
         )
         .await?;
@@ -299,11 +278,9 @@ impl Repository for PgStore {
         conn: Conn<'_>,
         q: &DirectoryQuery,
     ) -> Result<Vec<User>, DbError> {
-        let mut sql = format!(
-            "SELECT {COLUMNS} FROM users WHERE status = 'ACTIVE' AND id <> $1::uuid \
-             AND id <> ALL($2::uuid[])"
-        );
-        let mut n = 2;
+        let mut sql =
+            format!("SELECT {COLUMNS} FROM users WHERE status = 'ACTIVE' AND id <> $1::uuid");
+        let mut n = 1;
         if !q.query.is_empty() {
             n += 1;
             sql.push_str(&format!(" AND first_name ILIKE ${n}"));
@@ -320,9 +297,7 @@ impl Repository for PgStore {
             " ORDER BY users.created_at DESC, users.id DESC LIMIT ${}",
             n + 1
         ));
-        let mut query = sqlx::query_as::<_, UserRow>(&sql)
-            .bind(&q.viewer_id)
-            .bind(&q.exclude);
+        let mut query = sqlx::query_as::<_, UserRow>(&sql).bind(&q.viewer_id);
         if !q.query.is_empty() {
             query = query.bind(like_contains(&q.query));
         }

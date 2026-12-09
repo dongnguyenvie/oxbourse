@@ -3,8 +3,8 @@
 use std::sync::Arc;
 
 use axum::extract::State;
-use rb_kernel_core::enums::MarketingConsentSource;
-use rb_kernel_http::{HttpResult, Json, MemberAuth, RequestContext};
+use oxb_kernel_core::enums::MarketingConsentSource;
+use oxb_kernel_http::{HttpResult, Json, MemberAuth, RequestContext};
 use serde::Deserialize;
 use utoipa::ToSchema;
 

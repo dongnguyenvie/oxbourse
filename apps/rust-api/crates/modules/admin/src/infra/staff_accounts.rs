@@ -3,9 +3,9 @@
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use rb_kernel_core::enums::{AdminStatus, RoleName};
-use rb_kernel_core::ids;
-use rb_kernel_db::{Conn, DbError};
+use oxb_kernel_core::enums::{AdminStatus, RoleName};
+use oxb_kernel_core::ids;
+use oxb_kernel_db::{Conn, DbError};
 
 use super::store::{ACCOUNT_COLUMNS, AccountRow, PgStore, run};
 use crate::app::StaffRepository;
@@ -172,7 +172,7 @@ impl StaffRepository for PgStore {
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used, clippy::expect_used)]
-    use rb_kernel_core::ids;
+    use oxb_kernel_core::ids;
 
     use super::*;
 
@@ -197,7 +197,7 @@ mod tests {
         }
     }
 
-    async fn live_sessions(db: &rb_kernel_db::Db, admin: &str) -> i64 {
+    async fn live_sessions(db: &oxb_kernel_db::Db, admin: &str) -> i64 {
         sqlx::query_scalar(
             "SELECT count(*) FROM admin_sessions WHERE admin_id = $1::uuid AND revoked_at IS NULL",
         )
@@ -209,17 +209,22 @@ mod tests {
 
     #[tokio::test]
     async fn staff_accounts_repo() {
-        let Some(db) = rb_kernel_testkit::db() else {
+        let Some(db) = oxb_kernel_testkit::db() else {
             return;
         };
         let repo = PgStore;
         let now = Utc::now();
-        let creator =
-            rb_kernel_testkit::seed_staff(&db, &rb_kernel_testkit::email("c"), "admin", "x", None)
-                .await;
+        let creator = oxb_kernel_testkit::seed_staff(
+            &db,
+            &oxb_kernel_testkit::email("c"),
+            "admin",
+            "x",
+            None,
+        )
+        .await;
 
         // create + list + duplicate email.
-        let email = rb_kernel_testkit::email("staff");
+        let email = oxb_kernel_testkit::email("staff");
         let acc = account(&email, "moderator");
         repo.create_account(db.conn(), &acc, &creator)
             .await
@@ -259,7 +264,7 @@ mod tests {
         );
 
         // disable revokes the sessions (one transaction), enable clears the lock.
-        rb_kernel_testkit::seed_staff_session(&db, &acc.id, &ids::new_string()).await;
+        oxb_kernel_testkit::seed_staff_session(&db, &acc.id, &ids::new_string()).await;
         assert_eq!(live_sessions(&db, &acc.id).await, 1);
         let mut tx = db.begin().await.unwrap();
         let d = repo
@@ -304,7 +309,7 @@ mod tests {
         .execute(db.pool())
         .await
         .unwrap();
-        rb_kernel_testkit::seed_staff_session(&db, &acc.id, &ids::new_string()).await;
+        oxb_kernel_testkit::seed_staff_session(&db, &acc.id, &ids::new_string()).await;
         let mut tx = db.begin().await.unwrap();
         let r = repo
             .reset_totp(tx.conn(), &acc.id, now)
@@ -329,7 +334,7 @@ mod tests {
             .count_other_active_admins(db.conn(), &creator)
             .await
             .unwrap();
-        let admin2 = account(&rb_kernel_testkit::email("a2"), "admin");
+        let admin2 = account(&oxb_kernel_testkit::email("a2"), "admin");
         repo.create_account(db.conn(), &admin2, &creator)
             .await
             .unwrap();
@@ -354,24 +359,5 @@ mod tests {
                 .unwrap(),
             0
         );
-
-        // staff_emails: id to email of the staff accounts among the ids; malformed ids match nothing.
-        use crate::app::StaffReads;
-        let none: [String; 0] = [];
-        assert!(
-            repo.staff_emails(db.conn(), &none)
-                .await
-                .unwrap()
-                .is_empty()
-        );
-        let wanted = [
-            creator.clone(),
-            admin2.id.clone(),
-            "nope".to_owned(),
-            ids::new_string(),
-        ];
-        let got = repo.staff_emails(db.conn(), &wanted).await.unwrap();
-        assert_eq!(got.len(), 2);
-        assert_eq!(got.get(&admin2.id), Some(&admin2.email));
     }
 }

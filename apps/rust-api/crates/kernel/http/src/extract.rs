@@ -9,7 +9,7 @@ use axum::extract::rejection::{JsonRejection, PathRejection, QueryRejection};
 use axum::extract::{FromRequest, FromRequestParts, Request};
 use axum::http::request::Parts;
 use axum::response::{IntoResponse, Response};
-use rb_kernel_core::{AppError, FieldError, problem};
+use oxb_kernel_core::{AppError, FieldError, problem};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 

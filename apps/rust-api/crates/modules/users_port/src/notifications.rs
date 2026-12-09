@@ -33,3 +33,14 @@ pub struct MailAudienceMember {
     pub email: String,
     pub locale: String,
 }
+
+/// A member as the push gate reads them: an account that is suspended, banned or deleted is never
+/// returned.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PushMember {
+    pub id: String,
+    pub status: String,
+    pub first_name: Option<String>,
+    pub locale: String,
+    pub purged: bool,
+}

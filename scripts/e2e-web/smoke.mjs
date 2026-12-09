@@ -2,8 +2,8 @@
 /**
  * `pnpm e2e:web`: browser smoke of the web app against a running local stack (README.md here).
  *
- * 0. Migrates and seeds the database with `rb_bin_cli` (sqlx migrations, ENG-400) and starts the Rust
- *    API (`rb_bin_api`) unless one already answers on `E2E_API_URL` / `PORT`; it is stopped at the end.
+ * 0. Migrates and seeds the database with `oxb_bin_cli` (sqlx migrations, ENG-400) and starts the Rust
+ *    API (`oxb_bin_api`) unless one already answers on `E2E_API_URL` / `PORT`; it is stopped at the end.
  * 1. Visits the public pages signed out.
  * 2. Signs a fresh member in by email OTP, reading the code from Mailpit (so the OTP mail is
  *    really rendered and delivered), then sets the member ACTIVE in SQL (`psql`) to skip onboarding.
@@ -20,7 +20,6 @@ import { createHmac } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { deflateSync } from 'node:zlib';
 import { chromium } from 'playwright-core';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -363,58 +362,9 @@ async function apiMember(label, { name }) {
   return { token: session.accessToken, id: set.rows[0].id, email };
 }
 
-/** Next `type` frame on a WebSocket (browser-style subprotocol auth), or null after `ms`. */
-function waitFor(ws, type, ms = 10_000) {
-  return new Promise((resolveFrame) => {
-    const timer = setTimeout(() => resolveFrame(null), ms);
-    ws.addEventListener('message', function onMessage(event) {
-      const frame = JSON.parse(String(event.data));
-      if (frame.type !== type) return;
-      clearTimeout(timer);
-      ws.removeEventListener('message', onMessage);
-      resolveFrame(frame);
-    });
-  });
-}
-
-/** A solid grey PNG of `size` x `size` px (the API wants a smallest side of 320). */
-function solidPng(size) {
-  const crcTable = Array.from({ length: 256 }, (_, n) => {
-    let c = n;
-    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    return c >>> 0;
-  });
-  const crc = (buf) => {
-    let c = 0xffffffff;
-    for (const byte of buf) c = crcTable[(c ^ byte) & 0xff] ^ (c >>> 8);
-    return (c ^ 0xffffffff) >>> 0;
-  };
-  const chunk = (type, data) => {
-    const body = Buffer.concat([Buffer.from(type), data]);
-    const out = Buffer.alloc(body.length + 8);
-    out.writeUInt32BE(data.length, 0);
-    body.copy(out, 4);
-    out.writeUInt32BE(crc(body), body.length + 4);
-    return out;
-  };
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(size, 0);
-  ihdr.writeUInt32BE(size, 4);
-  ihdr.set([8, 2, 0, 0, 0], 8); // 8-bit RGB
-  const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(size * 3, 128)]);
-  const raw = Buffer.concat(Array.from({ length: size }, () => row));
-  return Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    chunk('IHDR', ihdr),
-    chunk('IDAT', deflateSync(raw)),
-    chunk('IEND', Buffer.alloc(0)),
-  ]);
-}
-
 /**
- * Two members through the REST API: A finds B in the member directory and opens a conversation, a chat
- * message A to B arrives on B's socket, /v1/me and a support request answer.
- * Returns the steps it covered; throws on the first thing that fails.
+ * Two members through the REST API: A finds B in the member directory, /v1/me and a support request
+ * answer. Returns the steps it covered; throws on the first thing that fails.
  */
 async function restFlow() {
   const steps = [];
@@ -422,91 +372,18 @@ async function restFlow() {
   const b = await apiMember('b', { name: 'SmokeB' });
   steps.push(`two members signed in by email OTP and set ACTIVE (${a.email}, ${b.email})`);
 
-  const wsUrl = API_URL.replace(/^http/, 'ws') + '/v1/realtime';
-  const open = (token) =>
-    new Promise((res, rej) => {
-      const ws = new WebSocket(wsUrl, ['app.realtime.v1', `bearer.${token}`]);
-      ws.addEventListener('open', () => res(ws));
-      ws.addEventListener('error', () => rej(new Error('realtime socket refused')));
-    });
-  const wsA = await open(a.token);
-  const wsB = await open(b.token);
-  try {
-    const members = await api('GET', '/v1/members?first=50', { token: a.token });
-    if (!(members.data ?? []).some((m) => m.id === b.id))
-      throw new Error('GET /v1/members does not list the other active member');
-    steps.push('member directory lists the other member');
+  const members = await api('GET', '/v1/members?first=50', { token: a.token });
+  if (!(members.data ?? []).some((m) => m.id === b.id))
+    throw new Error('GET /v1/members does not list the other active member');
+  steps.push('member directory lists the other member');
 
-    const { conversation } = await api('POST', '/v1/conversations', {
-      token: a.token,
-      body: { memberId: b.id },
-    });
-    const conversationId = conversation?.id;
-    if (!conversationId) throw new Error(`No conversation opened: ${JSON.stringify(conversation)}`);
-
-    const added = waitFor(wsB, 'messageAdded');
-    const text = `hello from the smoke ${Date.now()}`;
-    await api('POST', `/v1/conversations/${conversationId}/messages`, {
-      token: a.token,
-      body: { text, clientMessageId: crypto.randomUUID() },
-    });
-    const frame = await added;
-    if (!frame) throw new Error('messageAdded did not reach B over /v1/realtime');
-    steps.push(
-      `chat message A to B delivered in realtime (${JSON.stringify(frame.data).includes(text) ? 'text matches' : 'text not in frame'})`,
-    );
-    const history = await api('GET', `/v1/conversations/${conversationId}/messages?first=10`, {
-      token: b.token,
-    });
-    if (!JSON.stringify(history).includes(text)) throw new Error('Sent message missing from the history');
-
-    await api('GET', '/v1/me', { token: a.token });
-    steps.push('settings: /v1/me answers');
-    await api('POST', '/v1/support-requests', {
-      token: a.token,
-      body: { category: 'FEEDBACK', message: 'e2e smoke support request', platform: 'WEB', locale: 'en' },
-    });
-    steps.push('support request submitted');
-
-    // Gallery upload: presign, PUT the bytes, confirm, then the photo is listed.
-    const png = solidPng(320);
-    const upload = await api('POST', '/v1/photos/uploads', {
-      token: a.token,
-      body: { contentType: 'image/png', sizeBytes: png.length },
-    });
-    const put = await fetch(upload.url, {
-      method: 'PUT',
-      headers: upload.headers ?? { 'Content-Type': 'image/png' },
-      body: png,
-    });
-    if (!put.ok)
-      throw new Error(
-        `photo PUT to the presigned URL: ${put.status} ${JSON.stringify(upload.headers) + (await put.text()).replace(/\s+/g, ' ').slice(0, 300)}`,
-      );
-    await api('POST', '/v1/photos', {
-      token: a.token,
-      body: { uploadId: upload.uploadId, width: 320, height: 320 },
-    });
-    const mine = await api('GET', '/v1/photos', { token: a.token });
-    if (!(mine.data ?? mine.photos ?? []).length)
-      throw new Error('Confirmed photo missing from GET /v1/photos');
-    steps.push('gallery: photo uploaded, confirmed and listed');
-
-    // Safety: A reports a third member (which also blocks) and blocks B.
-    const c = await apiMember('c', { name: 'SmokeC' });
-    await api('POST', '/v1/safety/reports', {
-      token: a.token,
-      body: { userId: c.id, reason: 'SPAM_SCAM', context: 'PROFILE' },
-    });
-    await api('POST', '/v1/safety/blocks', { token: a.token, body: { userId: b.id } });
-    const after = await api('GET', '/v1/members?first=50', { token: a.token });
-    if ((after.data ?? []).some((m) => m.id === b.id || m.id === c.id))
-      throw new Error('A still lists a blocked or reported member in the directory');
-    steps.push('safety: report and block accepted, both hidden from the directory');
-  } finally {
-    wsA.close();
-    wsB.close();
-  }
+  await api('GET', '/v1/me', { token: a.token });
+  steps.push('settings: /v1/me answers');
+  await api('POST', '/v1/support-requests', {
+    token: a.token,
+    body: { category: 'FEEDBACK', message: 'e2e smoke support request', platform: 'WEB', locale: 'en' },
+  });
+  steps.push('support request submitted');
   return steps;
 }
 
@@ -544,7 +421,7 @@ async function probe(path) {
 }
 
 /**
- * Migrates and seeds (`rb_bin_cli migrate up`, `rb_bin_cli seed`), then starts `rb_bin_api` when no
+ * Migrates and seeds (`oxb_bin_cli migrate up`, `oxb_bin_cli seed`), then starts `oxb_bin_api` when no
  * API answers yet and waits for `/readyz`. Returns a stop function (a no-op for an API already running).
  */
 async function startApi() {
@@ -554,8 +431,8 @@ async function startApi() {
     console.log(`API already running on ${API_URL}`);
     return () => {};
   }
-  console.log(`Starting rb_bin_api on ${API_URL} (cargo run)...`);
-  const child = spawn('cargo', ['run', '-q', '-p', 'rb_bin_api'], {
+  console.log(`Starting oxb_bin_api on ${API_URL} (cargo run)...`);
+  const child = spawn('cargo', ['run', '-q', '-p', 'oxb_bin_api'], {
     cwd: API_DIR,
     env,
     stdio: ['ignore', 'inherit', 'inherit'],
@@ -564,10 +441,10 @@ async function startApi() {
   child.on('exit', (code) => (exited = code ?? -1));
   const deadline = Date.now() + 600_000; // a first cargo build is slow
   while ((await probe('/readyz')) !== 200) {
-    if (exited !== null) throw new Error(`rb_bin_api exited (${exited}) before /readyz answered.`);
+    if (exited !== null) throw new Error(`oxb_bin_api exited (${exited}) before /readyz answered.`);
     if (Date.now() > deadline) {
       child.kill('SIGTERM');
-      throw new Error(`rb_bin_api did not answer ${API_URL}/readyz in time.`);
+      throw new Error(`oxb_bin_api did not answer ${API_URL}/readyz in time.`);
     }
     await new Promise((r) => setTimeout(r, 1_000));
   }

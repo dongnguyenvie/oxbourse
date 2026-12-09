@@ -64,7 +64,7 @@ pub(crate) async fn request_context(
         .get(HEADER_REQUEST_ID)
         .and_then(|v| v.to_str().ok())
         .filter(|id| valid_request_id(id))
-        .map_or_else(rb_kernel_core::ids::new_string, str::to_owned);
+        .map_or_else(oxb_kernel_core::ids::new_string, str::to_owned);
     let peer = req
         .extensions()
         .get::<ConnectInfo<SocketAddr>>()

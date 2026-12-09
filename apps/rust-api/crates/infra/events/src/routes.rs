@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, RwLock};
 
-use rb_infra_queue::{EnqueueOptions, Queue, QueueError};
+use oxb_infra_queue::{EnqueueOptions, Queue, QueueError};
 
 use crate::{Event, EventsError, Router, job_id, job_name};
 

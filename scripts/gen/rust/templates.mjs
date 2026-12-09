@@ -5,7 +5,7 @@ const pathSnake = (p) => snake(p);
 
 export const templates = {
   moduleCargo: (m) => `[package]
-name = "rb_mod_${m}"
+name = "oxb_mod_${m}"
 version = "0.0.0"
 edition = "2024"
 publish = false
@@ -14,19 +14,19 @@ publish = false
 workspace = true
 
 [dependencies]
-rb_kernel_core = { path = "../../kernel/core" }
-rb_kernel_db = { path = "../../kernel/db" }
-rb_kernel_http = { path = "../../kernel/http" }
-rb_kernel_platform = { path = "../../kernel/platform" }
-rb_infra_events = { path = "../../infra/events", default-features = false }
-rb_infra_queue = { path = "../../infra/queue", default-features = false }
+oxb_kernel_core = { path = "../../kernel/core" }
+oxb_kernel_db = { path = "../../kernel/db" }
+oxb_kernel_http = { path = "../../kernel/http" }
+oxb_kernel_platform = { path = "../../kernel/platform" }
+oxb_infra_events = { path = "../../infra/events", default-features = false }
+oxb_infra_queue = { path = "../../infra/queue", default-features = false }
 axum.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 utoipa.workspace = true
 `,
 
-  moduleLib: (m, P) => `//! \`rb_mod_${m}\`: TODO what the module owns (spec reference).
+  moduleLib: (m, P) => `//! \`oxb_mod_${m}\`: TODO what the module owns (spec reference).
 //!
 //! Layout every module follows (RB-1 Design):
 //! - [\`domain\`]: entities and rules, no IO.
@@ -35,7 +35,7 @@ utoipa.workspace = true
 //! - [\`http\`]: one file per operation (handler, query / path / body DTOs), plus the router.
 //!
 //! \`${P}Module::new\` only wires structs: no query, no dial (the offline build of
-//! \`rb_bin_cli openapi\` calls it).
+//! \`oxb_bin_cli openapi\` calls it).
 
 pub mod app;
 pub mod domain;
@@ -44,14 +44,14 @@ pub mod infra;
 
 use std::sync::Arc;
 
-use rb_kernel_platform::{Deps, Module, ModuleRouter};
+use oxb_kernel_platform::{Deps, Module, ModuleRouter};
 
 use crate::app::UseCases;
 
 /// The module name: the tag of its operations and its job lane.
 pub const NAME: &str = "${m}";
 
-/// The ${m} module, built once at boot by \`rb_app::modules::${m}\`.
+/// The ${m} module, built once at boot by \`oxb_app::modules::${m}\`.
 pub struct ${P}Module {
     cases: Arc<UseCases>,
 }
@@ -109,10 +109,10 @@ mod tests {
 
 use std::sync::Arc;
 
-use rb_infra_events::Publisher;
-use rb_infra_queue::Queue;
-use rb_kernel_core::Clock;
-use rb_kernel_db::Db;
+use oxb_infra_events::Publisher;
+use oxb_infra_queue::Queue;
+use oxb_kernel_core::Clock;
+use oxb_kernel_db::Db;
 
 /// The use cases of the module on their shared components.
 // The fields are read by the use cases the generators add.
@@ -147,12 +147,12 @@ impl UseCases {
 
   httpMod:
     () => `//! The HTTP layer: one file per operation, named after its \`operationId\` in snake_case, each with
-//! its handler and its query / path / body DTOs. \`router\` lists them; \`rb_app\` nests the result
+//! its handler and its query / path / body DTOs. \`router\` lists them; \`oxb_app\` nests the result
 //! under \`/v1\`.
 
 use std::sync::Arc;
 
-use rb_kernel_http::{ModuleRouter, OpenApiRouter};
+use oxb_kernel_http::{ModuleRouter, OpenApiRouter};
 
 use crate::app::UseCases;
 
@@ -164,10 +164,10 @@ pub fn router(cases: Arc<UseCases>) -> ModuleRouter {
 }
 `,
 
-  registration: (m, P) => `//! Registration of \`rb_mod_${m}\` (ENG-584).
+  registration: (m, P) => `//! Registration of \`oxb_mod_${m}\` (ENG-584).
 
-use rb_kernel_platform::{Deps, Module};
-use rb_mod_${m}::${P}Module;
+use oxb_kernel_platform::{Deps, Module};
+use oxb_mod_${m}::${P}Module;
 
 pub(super) fn module(deps: &Deps) -> Box<dyn Module> {
     Box::new(${P}Module::new(deps))
@@ -179,7 +179,7 @@ pub(super) fn module(deps: &Deps) -> Box<dyn Module> {
   operationApp: ({ op, s, P, params, body }) => {
     const args = [...params.map((p) => `${pathSnake(p)}: &str`), ...(body ? [`input: ${P}Input`] : [])];
     const used = [...params.map(pathSnake), ...(body ? ['input'] : [])];
-    return `use rb_kernel_core::AppError;
+    return `use oxb_kernel_core::AppError;
 
 use super::UseCases;
 
@@ -239,7 +239,7 @@ mod tests {
 use std::sync::Arc;
 
 use axum::extract::State;
-use rb_kernel_http::{${extractors.join(', ')}};
+use oxb_kernel_http::{${extractors.join(', ')}};
 use serde::{${body ? 'Deserialize, ' : hasPath ? 'Deserialize, ' : ''}Serialize};
 use utoipa::{${hasPath ? 'IntoParams, ' : ''}ToSchema};
 
@@ -320,7 +320,7 @@ pub struct ${P}Payload {
 
   jobApp: ({ job, s, P, C, cron }) =>
     cron
-      ? `use rb_infra_queue::JobResult;
+      ? `use oxb_infra_queue::JobResult;
 
 use super::UseCases;
 
@@ -339,8 +339,8 @@ mod tests {
     fn run_${s}_idempotent() {}
 }
 `
-      : `use rb_infra_queue::{EnqueueOptions, JobResult, QueueExt};
-use rb_kernel_core::AppError;
+      : `use oxb_infra_queue::{EnqueueOptions, JobResult, QueueExt};
+use oxb_kernel_core::AppError;
 
 use super::UseCases;
 use crate::domain::jobs::{${C}, ${P}Payload};
@@ -407,7 +407,7 @@ mod tests {
   // ----------------------------------------------------------------- event
 
   portCargo: (m) => `[package]
-name = "rb_mod_${m}_port"
+name = "oxb_mod_${m}_port"
 version = "0.0.0"
 edition = "2024"
 publish = false
@@ -422,8 +422,8 @@ serde.workspace = true
 
   portLib: (
     m,
-  ) => `//! \`rb_mod_${m}_port\`: what other modules may use of the ${m} module: event topics and payloads
-//! (ENG-583). A consumer never depends on \`rb_mod_${m}\`.
+  ) => `//! \`oxb_mod_${m}_port\`: what other modules may use of the ${m} module: event topics and payloads
+//! (ENG-583). A consumer never depends on \`oxb_mod_${m}\`.
 
 use serde::{Deserialize, Serialize};`,
 
@@ -437,10 +437,10 @@ pub struct ${P} {
     pub id: String,
 }`,
 
-  eventPublish: ({ m, name, s, P, C }) => `use rb_infra_events::PublisherExt;
-use rb_kernel_core::AppError;
-use rb_kernel_db::Tx;
-use rb_mod_${m}_port::{${C}, ${P}};
+  eventPublish: ({ m, name, s, P, C }) => `use oxb_infra_events::PublisherExt;
+use oxb_kernel_core::AppError;
+use oxb_kernel_db::Tx;
+use oxb_mod_${m}_port::{${C}, ${P}};
 
 use super::UseCases;
 
@@ -463,8 +463,8 @@ mod tests {
 }
 `,
 
-  eventListen: ({ m, name, s, P }) => `use rb_infra_queue::JobResult;
-use rb_mod_${m}_port::${P};
+  eventListen: ({ m, name, s, P }) => `use oxb_infra_queue::JobResult;
+use oxb_mod_${m}_port::${P};
 
 use super::UseCases;
 
@@ -501,7 +501,7 @@ mod tests {
   // ------------------------------------------------------------- component
 
   componentCargo: ({ name, driver }) => `[package]
-name = "rb_infra_${name}"
+name = "oxb_infra_${name}"
 version = "0.0.0"
 edition = "2024"
 publish = false
@@ -524,7 +524,7 @@ workspace = true
     name,
     driver,
     P,
-  }) => `//! \`rb_infra_${name}\`: TODO what the component does (RB-1 Design, ENG-587). Drivers sit behind cargo
+  }) => `//! \`oxb_infra_${name}\`: TODO what the component does (RB-1 Design, ENG-587). Drivers sit behind cargo
 //! features (\`${driver}\`, …); modules see the [\`${P}\`] trait only, through \`Deps\`.
 
 use async_trait::async_trait;
@@ -554,7 +554,7 @@ pub trait ${P}: Send + Sync {
 }
 `,
 
-  driverFile: ({ name, driver, P, D }) => `//! The \`${driver}\` driver of \`rb_infra_${name}\`.
+  driverFile: ({ name, driver, P, D }) => `//! The \`${driver}\` driver of \`oxb_infra_${name}\`.
 
 use async_trait::async_trait;
 
@@ -581,7 +581,7 @@ mod tests {
 
   componentContract: ({
     name,
-  }) => `//! Shared driver suite (feature \`contract\`): every driver of \`rb_infra_${name}\` runs the same cases.
+  }) => `//! Shared driver suite (feature \`contract\`): every driver of \`oxb_infra_${name}\` runs the same cases.
 //! Skipped stubs until the test ticket (ENG-441).
 
 #[cfg(test)]

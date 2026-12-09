@@ -1,8 +1,8 @@
 //! The send-time checks of a push (NTF-2, NTF-4): both members pushable, no block between them, the
 //! conversation still open and not on screen.
 
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::{MemberStatus, NotificationType};
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::{MemberStatus, NotificationType};
 
 use super::UseCases;
 use super::ports::PushAccount;
@@ -91,7 +91,7 @@ impl UseCases {
 mod tests {
     use super::*;
     use crate::app::testing::{Harness, account};
-    use rb_kernel_core::ids;
+    use oxb_kernel_core::ids;
 
     struct Rig {
         h: Harness,

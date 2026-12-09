@@ -8,16 +8,15 @@ order: 10
 
 ## Product
 
-Oxbourse is an open-source (Apache-2.0), self-hostable crypto exchange in Rust + TypeScript:
+Oxbourse is an open-source (MIT), self-hostable crypto exchange in Rust + TypeScript:
 binary options (Up/Down rounds, MVP), a spot order book and USDT-M perpetual futures on one
 double-entry ledger, with on-chain deposits and withdrawals on EVM Sepolia only, paper trading and
 a market-maker bot. Behaviour and API shapes follow mainstream exchange conventions. It is for
 education and self-hosting, not a custodial service. Start with [Exchange](/specs/oxbourse/exchange).
 
-The foundation rules below (accounts, admin, notifications, web, engineering) come from the
-boilerplate this repo started from; the demo modules (chats, photos, safety, moderation,
-subscriptions) and the mobile app are being removed by plan OXB-1, which also rewrites this file's
-principles for the exchange.
+The foundation rules (accounts, admin, notifications, web, engineering) come from the
+boilerplate this repo started from. Its demo modules and the mobile app were removed by plan OXB-1; their rule IDs stay as withdrawn
+stubs. The only client app is `apps/web`.
 
 Scope, phases and product decisions: `SUMMARY.md` at the repo root.
 
@@ -67,68 +66,52 @@ and the spec is the one to fix.
 - **Formatting.** Spec files are formatted by hand: Prettier skips `*.md` (it splits
   table cells), so `pnpm format:check` says nothing about the spec. The spec's gate
   is `pnpm lint:spec` (ENG-92, ENG-532).
-- **Single source for tiers and numbers.** Tier names and quotas are defined once
-  (SUB-2, `TIER_QUOTAS`); other rules cite SUB-2 or an entitlement. Shared numbers
-  are core exports (see [Shared constants](#shared-constants)).
+- **Single source for numbers.** A shared number is defined once as a core export and other
+  rules cite it. Shared numbers are core exports (see [Shared constants](#shared-constants)).
 
 ## Glossary
 
 | Term | Meaning |
 |---|---|
-| **Member** | A user account of the app (not an admin). States: `onboarding`, `active`, `suspended`, `banned`, `deleted`. |
-| **Admin** | A staff account (moderator or admin role) that signs in to the admin console with email + password + TOTP. Admins are not members. |
-| **Conversation** | A 1-1 chat thread between two members, opened through the conversation gate (default: allowed unless either member blocked the other). |
-| **Block** | One member hiding another permanently, in both directions. |
-| **Report** | A member flagging another member to moderators, with a reason. Also blocks. |
-| **Entitlement** | A capability the server grants after a verified store receipt; the boilerplate has one generic `PREMIUM` entitlement. |
+| **Member** | A trader: a user account of the app (not an admin). States: `onboarding`, `active`, `suspended`, `banned`, `deleted`. |
+| **Admin** | A staff account (admin role or a narrower staff role) that signs in to the admin console with email + password + TOTP. Admins are not members. |
 | **Rolling window** | A period measured back from "now", not reset at midnight (e.g. "last 12 h"). |
 
 ## Principles
 
 The principles from `SUMMARY.md`, each expanded into rules every module must obey. Numbers are
-stable; a principle the strip cut stays as a withdrawn stub (see *Spec conventions*).
+stable; a principle the strip cut stays as a withdrawn stub (see *Spec conventions*), and a new
+principle takes the next free number.
 
-### P1 — 18+ is a hard rule
+### P1 — (withdrawn)
 
-- **P1.1** (withdrawn: the boilerplate collects no date of birth; a fork that needs an age gate adds its own rule)
+- **P1.1** (withdrawn)
 
-### P2 — Block beats everything
+### P2 — (withdrawn)
 
-- **P2.1** A block is symmetric in effect: if A blocked B **or** B blocked A, the
-  pair is "blocked".
-- **P2.2** A blocked pair never appears in each other's member directory or
-  conversation list, and cannot open each other's profile or gallery (API returns
-  `NOT_FOUND`, never `FORBIDDEN`).
-- **P2.3** (withdrawn: there is no pairing to end; blocking closes the pair's conversation to new messages through the conversation gate)
+- **P2.1** (withdrawn)
+- **P2.2** (withdrawn)
+- **P2.3** (withdrawn)
 - **P2.4** (withdrawn)
-- **P2.5** Every read path that returns another member (directory, conversations,
-  profile or gallery by id, notifications) applies the block filter in the database
-  query, not after pagination.
-- **P2.6** A block cannot be undone by the member.
-- **P2.7** A block survives either account's deletion within the 30-day purge window.
+- **P2.5** (withdrawn)
+- **P2.6** (withdrawn)
+- **P2.7** (withdrawn)
 
-### P3 — Negative actions are never revealed
+### P3 — Another account is never revealed
 
-- **P3.1** No API, push, email or UI tells a member they were blocked or reported.
-- **P3.2** After a block, the other member's client simply stops seeing the
-  conversation and member on next fetch; no realtime event carries a reason.
+- **P3.1** (withdrawn)
+- **P3.2** (withdrawn)
 - **P3.3** (withdrawn)
-- **P3.4** Errors on paths touching another member use `NOT_FOUND` regardless of
-  why (blocked, deleted, banned).
-- **P3.5** Report outcomes (warned, suspended, banned) are never shown to the
-  reporter or to anyone other than the subject and admins.
+- **P3.4** Errors on paths touching another account use `NOT_FOUND` regardless of why
+  (missing, deleted, not visible to the caller).
+- **P3.5** (withdrawn)
 
-### P4 — A conversation needs the gate
+### P4 — (withdrawn)
 
-- **P4.1** A conversation is opened only through the `ConversationGate` port
-  (`CanMessage(ctx, from, to)`), has exactly two members and is returned, not
-  duplicated, when it already exists.
-- **P4.2** Sending a message requires membership of the conversation and an open
-  gate; otherwise the API returns `NOT_FOUND`.
-- **P4.3** Block, ban or deletion of either member makes the conversation
-  unreadable for both. Messages are kept for 180 days for moderation evidence,
-  then purged.
-- **P4.4** There is no message request and no message before a conversation exists.
+- **P4.1** (withdrawn)
+- **P4.2** (withdrawn)
+- **P4.3** (withdrawn)
+- **P4.4** (withdrawn)
 
 ### P5 — (withdrawn)
 
@@ -145,20 +128,43 @@ stable; a principle the strip cut stays as a withdrawn stub (see *Spec conventio
 - **P6.3** (withdrawn)
 - **P6.4** (withdrawn)
 
-### P7 — Real money goes through the app stores
+### P7 — (withdrawn)
 
-- **P7.1** The paid entitlement is sold only as an App Store / Google Play
-  auto-renewable subscription. The web app
-  sells nothing and shows "manage on your phone".
-- **P7.2** The server grants an entitlement only after verifying a receipt /
-  purchase token with Apple or Google, and updates it from store server
-  notifications (renewal, expiry, refund, revoke).
-- **P7.3** Clients never decide entitlement; every paid feature
-  is enforced by the API.
-- **P7.4** Entitlement ends at the store's expiry time; refunds and revocations
-  remove it within 5 minutes of the store notification.
-- **P7.5** One purchase is bound to one member account; a receipt already bound
-  to another account is rejected with `RECEIPT_IN_USE`.
+- **P7.1** (withdrawn)
+- **P7.2** (withdrawn)
+- **P7.3** (withdrawn)
+- **P7.4** (withdrawn)
+- **P7.5** (withdrawn)
+
+### P8 — One ledger, nothing outside it
+
+- **P8.1** Every balance change is a balanced double-entry posting on the ledger; no module
+  keeps a money balance of its own ([Ledger](/specs/oxbourse/ledger)).
+- **P8.2** Amounts are integers in an asset's minor units and rounding is explicit and against
+  the member (EXC-10, EXC-11); clients parse JSON amounts as decimal strings (EXC-12).
+
+### P9 — Engines are deterministic and replayable
+
+- **P9.1** The same commands from the same snapshot give byte-identical events; state is rebuilt
+  from the event log (EXC-21, EXC-22).
+
+### P10 — Staff actions are audited
+
+- **P10.1** Every staff action (role change, member status change, config change, manual ledger
+  or risk action) writes an audit row with actor, target and reason; the audit log is
+  append-only ([Admin](/specs/oxbourse/admin), [Exchange admin](/specs/oxbourse/trading-admin)).
+
+### P11 — A member owns their data
+
+- **P11.1** Delete and export are in the app (ACC-60, ACC-140..145), and every table with a
+  member id is listed in `apps/rust-api/crates/modules/users/src/domain/registry.rs` (ENG-129).
+  The ledger is the exception that stays: it is anonymised, never edited.
+
+### P12 — Testnet only, no custody
+
+- **P12.1** On-chain money is EVM Sepolia only; real keys never enter the repo and the signer
+  sits behind a trait (EXC-94, [Security](/specs/oxbourse/security)). The product is for
+  education and self-hosting, not a custodial service, and takes no app-store money.
 
 ## Shared constants
 
@@ -169,7 +175,6 @@ When a value changes, change the core export and this table in the same commit.
 
 | Value | Default | Core export | Rule |
 |---|---|---|---|
-| Photos per member | 2–9 (BP-1.9 may trim) | `PHOTO_LIMITS` | — |
 | OTP code length (email and SMS) | 6 digits | `OTP.codeLength` | ACC-3 |
 | OTP lifetime | 10 min | `OTP.ttlMinutes` | ACC-4 |
 | OTP wrong attempts | 5 | `OTP.maxAttempts` | ACC-6 |
@@ -188,21 +193,19 @@ one spec can cover several modules.
 
 | Module | Owns | Spec | Queue |
 |---|---|---|---|
-| `infra/*` crates | Cache, pub/sub, queue, rate limiter, token provider, hasher, crypto, upload provider (S3), mailer (OTP and account mail), SMS, push, audit log writer, realtime hub, image processing, observability; each a trait with its drivers (ENG-587) | [Engineering](/specs/oxbourse/engineering#api-structure) | `mail` |
+| `infra/*` crates | Cache, pub/sub, queue, rate limiter, token provider, hasher, crypto, upload provider (S3), mailer (OTP and account mail), SMS, push, audit log writer, realtime hub, observability; each a trait with its drivers (ENG-587) | [Engineering](/specs/oxbourse/engineering#api-structure) | `mail` |
 | `kernel/*` crates, `bins/*`, `app` | Error contract, cursor pagination, clock, ids, validation (`kernel/core`); HTTP helpers and middlewares (auth, permissions, rate limit); config, `Deps`, wiring and the module list, enums mirrored from core | [Engineering](/specs/oxbourse/engineering#rest-contract-and-pagination) | `housekeeping` (sweeps registered by each module) |
-| `auth` | Email and SMS OTP, Google / Apple / Facebook id-token sign-in, identities, sessions, member auth | [Accounts](/specs/oxbourse/accounts) | — |
-| `users` | User row, status, name onboarding, consent, delete / restore / purge, data export, last active, member directory | [Accounts](/specs/oxbourse/accounts) | `users` |
-| `photos` | Member gallery: upload, list, delete, reorder (uses `files`) | [Accounts](/specs/oxbourse/accounts) | — |
-| `files` | Presign → upload → confirm → claim, 24 h cleanup | [Chat](/specs/oxbourse/chat) | — |
-| `chats` | Conversations (through the conversation gate), text and photo messages, unsend, read receipts, typing, unread summary, retention | [Chat](/specs/oxbourse/chat) | `chats` |
-| `realtime` | The member WebSocket `/v1/realtime`: auth, per-member delivery of realtime events over `pubsub` | [Engineering](/specs/oxbourse/engineering#realtime-websocket), [Chat](/specs/oxbourse/chat) | — |
-| `safety` | Block, report with snapshots, user flags, message rate limits | [Safety](/specs/oxbourse/safety) | — |
-| `moderation` | Ban list, report and flag queues and claims, sanctions (warn, suspend, ban, restore), member notices, appeals | [Moderation](/specs/oxbourse/moderation) | `moderation` |
+| `auth` | Email OTP and Google id-token sign-in, identities, sessions, member auth | [Accounts](/specs/oxbourse/accounts) | — |
+| `users` | User row, status, name onboarding, consent, delete / restore / purge, data export, last active | [Accounts](/specs/oxbourse/accounts) | `users` |
+| `files` | Presign → upload → confirm → claim, 24 h cleanup | [Engineering](/specs/oxbourse/engineering) | — |
+| `realtime` | The member WebSocket `/v1/realtime`: auth, per-member delivery of realtime events over `pubsub` | [Engineering](/specs/oxbourse/engineering#realtime-websocket) | — |
 | `notifications` | Push tokens, push sending and receipts, per-type preferences, deep links, marketing email (`src/app/` campaign use cases) | [Notifications](/specs/oxbourse/notifications) | `notifications`, `marketing` |
-| `subscriptions` | Store receipt verification, store notifications, one generic `PREMIUM` entitlement | [Subscriptions](/specs/oxbourse/subscriptions) | — |
 | `appconfig` | Min app version, maintenance mode, tunable limits | [App settings](/specs/oxbourse/app-settings) | — |
 | `support` | Contact support / feedback, screenshot upload | [App settings](/specs/oxbourse/app-settings#support) | `support` |
 | `admin` | Admin console API: admin auth (password + TOTP), accounts and roles, user search and detail, audit log, metrics dashboard | [Admin](/specs/oxbourse/admin) | `metrics` |
 
-A module not in this table does not exist: code outside the Boilerplate spec is
-not added to the API.
+The exchange modules (ledger, wallet, market data, binary, spot, futures, copy trading, paper
+trading) are added by their own plans, each with a row here and its spec in
+[Exchange](/specs/oxbourse/exchange).
+
+A module not in this table does not exist: code outside the spec is not added to the API.

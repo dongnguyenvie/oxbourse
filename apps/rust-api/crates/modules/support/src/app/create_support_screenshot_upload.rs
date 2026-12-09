@@ -1,6 +1,6 @@
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::FileFeatureType;
-use rb_mod_files_port::{PresignRequest, UploadRef};
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::FileFeatureType;
+use oxb_mod_files_port::{PresignRequest, UploadRef};
 
 use super::UseCases;
 
@@ -35,7 +35,7 @@ impl UseCases {
 
 #[cfg(test)]
 mod tests {
-    use rb_kernel_core::enums::FileFeatureType;
+    use oxb_kernel_core::enums::FileFeatureType;
 
     use super::ScreenshotUploadInput;
     use crate::app::testing::Harness;

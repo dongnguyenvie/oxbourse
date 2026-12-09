@@ -8,11 +8,11 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use chrono::{TimeZone, Utc};
-use rb_infra_queue::{EnqueueOptions, Queue, QueueError};
-use rb_kernel_core::enums::AdminMetric;
-use rb_kernel_core::{AppError, FixedClock};
-use rb_kernel_db::{Conn, Db, DbError, Tx};
-use rb_kernel_http::Guards;
+use oxb_infra_queue::{EnqueueOptions, Queue, QueueError};
+use oxb_kernel_core::enums::AdminMetric;
+use oxb_kernel_core::{AppError, FixedClock};
+use oxb_kernel_db::{Conn, Db, DbError, Tx};
+use oxb_kernel_http::Guards;
 
 use super::{
     MetricDay, MetricSource, MetricValue, Metrics, MetricsComponents, MetricsRepository,
@@ -162,12 +162,12 @@ async fn stored(db: &Db, names: &[&str], from: &str, to: &str) -> Vec<StoredMetr
 
 #[tokio::test]
 async fn compute_day_rules() {
-    let Some(db) = rb_kernel_testkit::db() else {
+    let Some(db) = oxb_kernel_testkit::db() else {
         return;
     };
     clean(&db, 1931).await;
     let ok = FakeSource::new(&[AdminMetric::SignUps, AdminMetric::Dau], false);
-    let bad = FakeSource::new(&[AdminMetric::Messages], true);
+    let bad = FakeSource::new(&[AdminMetric::Bans], true);
     let m = metrics(
         db.clone(),
         Arc::new(PgDailyMetrics),
@@ -181,7 +181,7 @@ async fn compute_day_rules() {
     assert!(err.to_string().contains("source down"), "{err}");
     let rows = stored(
         &db,
-        &["SIGN_UPS", "DAU", "MESSAGES"],
+        &["SIGN_UPS", "DAU", "BANS"],
         "1931-03-09",
         "1931-03-09",
     )
@@ -202,7 +202,7 @@ async fn compute_day_rules() {
 
 #[tokio::test]
 async fn metrics_daily_job() {
-    let Some(db) = rb_kernel_testkit::db() else {
+    let Some(db) = oxb_kernel_testkit::db() else {
         return;
     };
     clean(&db, 1932).await;
@@ -236,7 +236,7 @@ async fn metrics_daily_job() {
 
 #[tokio::test]
 async fn metrics_backfill_job() {
-    let Some(db) = rb_kernel_testkit::db() else {
+    let Some(db) = oxb_kernel_testkit::db() else {
         return;
     };
     clean(&db, 1933).await;
@@ -276,7 +276,7 @@ async fn metrics_backfill_job() {
 
 #[tokio::test]
 async fn initial_backfill_rules() {
-    let Some(db) = rb_kernel_testkit::db() else {
+    let Some(db) = oxb_kernel_testkit::db() else {
         return;
     };
     let run = |repo: EmptyRepo, fail: bool| {

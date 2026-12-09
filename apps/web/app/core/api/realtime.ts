@@ -1,26 +1,20 @@
 import { getCurrentInstance, onScopeDispose } from 'vue';
-import type {
-  ChatConversationReadEvent,
-  ChatMessageAddedEvent,
-  ChatMessageUnsentEvent,
-  ChatTypingChangedEvent,
-} from './__generated__/member/models';
 import { getAccessToken, refreshSession, signOut } from '~/core/session/session';
 
 /**
  * The realtime client: one WebSocket to `GET /v1/realtime`, authenticated
- * with the `Sec-WebSocket-Protocol` pair `app.realtime.v1` + `bearer.<token>`, frames are
+ * with the `Sec-WebSocket-Protocol` pair `oxb.realtime.v1` + `bearer.<token>`, frames are
  * `{ type, data }` envelopes typed from the generated models. Reconnects with backoff; the token is
  * read again on each connect. Feature hooks subscribe by event `type` with `useRealtimeEvent`
  * and update the query cache or their own state.
  */
 
-export type RealtimeEvent =
-  ChatConversationReadEvent | ChatMessageAddedEvent | ChatMessageUnsentEvent | ChatTypingChangedEvent;
+/** A frame of the stream; no event type is published yet, so `type` is any string. */
+export type RealtimeEvent = { type: string; data?: unknown };
 export type RealtimeEventType = RealtimeEvent['type'];
 export type RealtimeEventOf<T extends RealtimeEventType> = Extract<RealtimeEvent, { type: T }>;
 
-const PROTOCOL = 'app.realtime.v1';
+const PROTOCOL = 'oxb.realtime.v1';
 const BACKOFF_MS = [500, 1000, 2000, 5000, 10_000, 30_000];
 
 /** Close codes of D6 (ENG-37); any other code takes the backoff path. */

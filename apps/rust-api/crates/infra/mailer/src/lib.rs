@@ -1,4 +1,4 @@
-//! `rb_infra_mailer`: the mailer trait with an SMTP driver (feature `smtp`, lettre) and a log
+//! `oxb_infra_mailer`: the mailer trait with an SMTP driver (feature `smtp`, lettre) and a log
 //! driver, plus the renderer of the templates exported by `pnpm --filter @repo/email export:rust`
 //! (RB-1 Design).
 
@@ -134,7 +134,7 @@ mod tests {
     fn renders_exported_templates() {
         let r = renderer();
         let m = manifest();
-        assert!(m.as_object().unwrap().len() >= 9);
+        assert!(m.as_object().unwrap().len() >= 5);
         for (name, e) in m.as_object().unwrap() {
             assert!(r.has(name));
             let dims: Vec<String> = e["dims"]
@@ -205,7 +205,7 @@ mod tests {
 
     #[test]
     fn missing_export_errors() {
-        let dir = std::env::temp_dir().join(format!("rb-mailer-empty-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("oxb-mailer-empty-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let empty = Renderer::new(&dir);
         assert!(matches!(
@@ -247,7 +247,7 @@ mod tests {
         let names: Vec<&str> = names.iter().map(String::as_str).collect();
         r.ensure(&names).unwrap();
         assert!(
-            Renderer::new("/nonexistent/rb-mail")
+            Renderer::new("/nonexistent/oxb-mail")
                 .ensure(&["otp-code"])
                 .is_err()
         );
@@ -306,7 +306,7 @@ mod tests {
                 user: String::new(),
                 password: String::new(),
                 secure: false,
-                from: "Boilerplate <no-reply@example.test>".into(),
+                from: "Oxbourse <no-reply@example.test>".into(),
             })
             .unwrap()
         }
@@ -329,10 +329,7 @@ mod tests {
         #[test]
         fn smtp_builds_multipart_message() {
             let w = wire(&base());
-            assert!(
-                w.contains("From: Boilerplate <no-reply@example.test>"),
-                "{w}"
-            );
+            assert!(w.contains("From: Oxbourse <no-reply@example.test>"), "{w}");
             assert!(w.contains("To: a@b.test, Bee <c@d.test>"), "{w}");
             assert!(w.contains("Reply-To: support@example.test"), "{w}");
             assert!(w.contains("Subject: Hello"), "{w}");

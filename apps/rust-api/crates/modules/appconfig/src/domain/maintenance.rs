@@ -1,5 +1,5 @@
 use chrono::{DateTime, Utc};
-use rb_kernel_core::enums::DevicePlatform;
+use oxb_kernel_core::enums::DevicePlatform;
 
 use super::{Settings, is_below};
 

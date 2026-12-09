@@ -7,7 +7,7 @@ use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, Response, StatusCode};
 use axum::routing::{get, post};
-use rb_kernel_core::{AppError, FieldError};
+use oxb_kernel_core::{AppError, FieldError};
 use serde::Deserialize;
 use serde_json::Value;
 use tower::ServiceExt;

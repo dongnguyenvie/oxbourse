@@ -1,10 +1,10 @@
 //! The `files` row and its limits (ENG-342).
 
 use chrono::{DateTime, Duration, Utc};
-use rb_kernel_core::enums::{FileFeatureType, FileStatus};
+use oxb_kernel_core::enums::{FileFeatureType, FileStatus};
 
-/// Cap of a gallery or chat photo.
-pub const PHOTO_MAX_BYTES: i64 = 10 * 1024 * 1024;
+/// Cap of an image upload.
+pub const IMAGE_MAX_BYTES: i64 = 10 * 1024 * 1024;
 /// Cap of a support screenshot.
 pub const SUPPORT_SCREENSHOT_MAX_BYTES: i64 = 5 * 1024 * 1024;
 /// Cap of any request (the contract's `fileSize` maximum).
@@ -20,10 +20,10 @@ pub const UPLOADS_PER_HOUR: u32 = 30;
 /// The presign lifetime when neither the request nor `S3_PRESIGN_TTL_S` gives one.
 pub const DEFAULT_TTL_SECS: i64 = 15 * 60;
 
-/// Content types of a photo.
-pub const PHOTO_TYPES: &[&str] = &["image/jpeg", "image/png", "image/webp", "image/heic"];
+/// Content types of an image.
+pub const IMAGE_TYPES: &[&str] = &["image/jpeg", "image/png", "image/webp", "image/heic"];
 
-/// Content types any feature accepts: photos, PDF and DOCX.
+/// Content types any feature accepts: images, PDF and DOCX.
 pub const ATTACHMENT_TYPES: &[&str] = &[
     "image/jpeg",
     "image/png",
@@ -50,17 +50,12 @@ pub fn can_be_public(feature: FileFeatureType) -> bool {
     feature == FileFeatureType::ProfilePhoto
 }
 
-/// Every feature today is a photo feature.
-pub fn is_photo_feature(_feature: FileFeatureType) -> bool {
-    true
-}
-
-/// The byte cap of a photo feature.
+/// The byte cap of a feature.
 pub fn max_bytes(feature: FileFeatureType) -> i64 {
     if feature == FileFeatureType::SupportScreenshot {
         SUPPORT_SCREENSHOT_MAX_BYTES
     } else {
-        PHOTO_MAX_BYTES
+        IMAGE_MAX_BYTES
     }
 }
 
@@ -116,7 +111,7 @@ mod tests {
 
     #[test]
     fn ext_and_key() {
-        assert_eq!(safe_ext("My Photo!.JPG"), ".JPG");
+        assert_eq!(safe_ext("My Image!.JPG"), ".JPG");
         assert_eq!(safe_ext("noext"), "");
         assert_eq!(safe_ext("a.b/c"), "");
         assert_eq!(
@@ -124,8 +119,8 @@ mod tests {
             "files/u1/profile_photo"
         );
         assert_eq!(
-            key_folder("u1", FileFeatureType::ChatPhoto, "x/y"),
-            "files/u1/chat_photo/x/y"
+            key_folder("u1", FileFeatureType::SupportScreenshot, "x/y"),
+            "files/u1/support_screenshot/x/y"
         );
     }
 }

@@ -3,7 +3,7 @@
 How to take a task from start to commit in this repo. The rules are in
 `apps/specs/specs/oxbourse/engineering.md` *Workflow* (ENG-530..539); this page is the order and
 the commands. Where code goes in each app: [`rust-api-architecture.md`](rust-api-architecture.md),
-[`web-architecture.md`](web-architecture.md), [`mobile-architecture.md`](mobile-architecture.md).
+[`web-architecture.md`](web-architecture.md).
 
 ## 1. Toolchain and setup (ENG-530)
 
@@ -21,7 +21,7 @@ the commands. Where code goes in each app: [`rust-api-architecture.md`](rust-api
 
   ```sh
   pnpm install        # when pnpm-lock.yaml changed
-  pnpm generate       # core + email dist, mail templates, openapi.yaml, web + mobile Orval
+  pnpm generate       # core + email dist, mail templates, openapi.yaml, web Orval
   ```
 
   The typechecks read `@repo/core` and `@repo/email` from their `dist`, the clients need
@@ -84,10 +84,10 @@ pnpm gen <target> <args> --dry  # the plan, nothing written
 
 Targets: `web:page` (`pnpm gen:page`), `web:feature` (`pnpm gen:feature`), `web:admin-page`,
 `web:composable`, `rust:module`, `rust:operation`, `rust:job`, `rust:event`, `rust:component`,
-`rust:migration`, `mobile:feature`, `mobile:screen`, `mobile:hook`, `core:enum`.
+`rust:migration`, `core:enum`.
 A client call starts from the API operation: write it (`pnpm gen rust:operation`), `pnpm --filter rust-api
 openapi`, `pnpm generate` (Orval), then `pnpm gen web:composable <feature> <use-name> --operation
-<operationId>` or `pnpm gen mobile:hook <feature> <use-name> --operation <operationId>`. Run the
+<operationId>`. Run the
 follow-ups each one prints under `next:` (migration, openapi, `api:generate`, spec lines), then replace the `TODO: spec reference`
 comments. A change to a generator, a structure gate or a rule a template follows also passes
 `pnpm gen:check` (ENG-516, ENG-517).
@@ -110,12 +110,11 @@ Then the typecheck of each app you touched, and `pnpm typecheck:all` before you 
 |---|---|
 | `apps/rust-api` | `pnpm gates:rust` (`check:rust`: fmt, clippy, check, structure; `lint:names`; `format:check`), plus `pnpm --filter rust-api check:enums` and `check:schema-names` when an operation or enum changes, and `pnpm check:migrations` when the schema changes (ENG-594) |
 | `apps/web` | `pnpm --filter web check-types` (runs `check:api:web` and `check:web-structure` first, ENG-386, ENG-463), `pnpm check:api:web` |
-| `apps/mobile` | `pnpm --filter mobile typecheck`, `pnpm check:api:mobile`, `pnpm --filter mobile check:structure`, `pnpm --filter mobile lint:unused` |
 | `packages/email` | `pnpm --filter @repo/email check-types` |
 | everything | `pnpm typecheck:all` (builds `@repo/core` first; adds `check:lockfile`, `check:rust`, `check:i18n`, both `check:api:*`, ENG-550..552) |
 
 A ticket's *Gates* line names one bundle per area, which is the whole gate, never a subset: `pnpm
-gates:rust`, `gates:web`, `gates:mobile`, `gates:core`, `gates:email`, `gates:spec`, `gates:docs`
+gates:rust`, `gates:web`, `gates:core`, `gates:email`, `gates:spec`, `gates:docs`
 (`check:docs` and `lint:spec`), `gates:infra` (`gen:check`, `lint:names`, `format:check`, `task check`).
 
 And when the change:
@@ -140,12 +139,12 @@ No `build`, no dev server and no tests in feature work; tests run only in test t
 ## 6. Commit (ENG-533)
 
 ```
-api(chats): open a conversation once per pair
+api(users): restore an account once
 
 RB-12.1
 ```
 
-- `<area>: <what>`, area = app and module (`api(chats)`, `web(admin-users)`, `mobile(settings)`,
+- `<area>: <what>`, area = app and module (`api(users)`, `web(admin-users)`,
   `spec(engineering)`, `docs`, `scripts(gen)`).
 - The task id on its own line (`RB-12.1`); older commits cite Linear keys (`NOL-123`).
 - Never a `Co-Authored-By` or other AI attribution line, in a commit or a PR description.
@@ -197,10 +196,7 @@ A plan run with `task-coordinate` (ENG-539) lives on `plan/bp-12`; each phase ha
   `overrides`. Bump them there, never in an app's `package.json`.
 - A dependency with an install script runs it only if it is listed in `onlyBuiltDependencies`
   (same file).
-- A native dependency in `apps/mobile` means the dev client must be rebuilt
-  (`pnpm --filter mobile ios`); say so in your report.
-- `apps/web` lists only packages it uses (`pnpm check:deps`, ENG-262); mobile's unused
-  dependencies fail `pnpm --filter mobile lint:unused` (ENG-393).
+- `apps/web` lists only packages it uses (`pnpm check:deps`, ENG-262).
 
 ## Docs (ENG-536)
 
@@ -209,7 +205,7 @@ A plan run with `task-coordinate` (ENG-539) lives on `plan/bp-12`; each phase ha
 - A doc names only commands that exist in a `package.json` or under `scripts/`.
 - A link that cites code by line, `[text](` + `../<path>:<line>)`, must resolve: `pnpm check:docs`.
 - Entry points for agents: the root `CLAUDE.md` (every session), `apps/rust-api/CLAUDE.md`,
-  `apps/web/CLAUDE.md`, `apps/mobile/CLAUDE.md` (when working in that app), `AGENTS.md` (other
+  `apps/web/CLAUDE.md` (when working in that app), `AGENTS.md` (other
   agents). Keep them short; they point here and to the architecture docs.
 
 ## Known traps
@@ -224,4 +220,3 @@ A plan run with `task-coordinate` (ENG-539) lives on `plan/bp-12`; each phase ha
 | `$fetch` imported from `.nuxt/fetch` | it is a Nuxt global; import nothing | [web](web-architecture.md#imports) |
 | Stale `@repo/core` / `@repo/email` `dist`, `openapi.yaml`, Orval output or exported mail templates after a pull | unrelated type errors everywhere, or an API that refuses to boot for missing mail templates; `pnpm generate` | ENG-530, ENG-545, ENG-601 |
 | `nuxt dev` reachable only on `::1` | an IPv4-only browser cannot open it; `pnpm --filter web dev --host 127.0.0.1` | [web](web-architecture.md#lessons) |
-| A route file moved on mobile | deep links and push `url`s break | ENG-108 |

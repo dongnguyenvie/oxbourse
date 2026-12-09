@@ -2,7 +2,7 @@
 # sqlx migrations embedded) and push it to GitHub Container Registry. Manual trigger only:
 # Actions → "API image" → Run workflow.
 #
-# Image: ghcr.io/<owner>/rust-ts-boilerplate-api. Tags come from the "tags" input (comma-separated),
+# Image: ghcr.io/<owner>/oxbourse-api. Tags come from the "tags" input (comma-separated),
 # default "latest". The build context is the repo root (the Dockerfile exports the mail templates); the layer cache lives in the Actions cache.
 name: API image
 
@@ -40,7 +40,7 @@ jobs:
 
       - id: tags
         env:
-          IMAGE: ghcr.io/${{ github.repository_owner }}/rust-ts-boilerplate-api
+          IMAGE: ghcr.io/${{ github.repository_owner }}/oxbourse-api
           TAGS: ${{ inputs.tags || 'latest' }}
         run: echo "list=$(echo "$TAGS" | tr -d ' ' | tr ',' '\n' | sed "s|^|$IMAGE:|" | paste -sd, -)" >> "$GITHUB_OUTPUT"
 

@@ -1,6 +1,6 @@
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::AuthProvider;
-use rb_mod_auth_port::AuthPayload;
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::AuthProvider;
+use oxb_mod_auth_port::AuthPayload;
 
 use super::UseCases;
 use super::sign_in::{SignInContext, VerifiedSignIn};
@@ -22,19 +22,18 @@ impl UseCases {
 mod tests {
     use crate::app::IdpSettings;
     use crate::app::testing::{Harness, sign_in_ctx};
-    use rb_mod_auth_port::VerifiedIdentity;
+    use oxb_mod_auth_port::VerifiedIdentity;
 
     fn on() -> IdpSettings {
         IdpSettings {
             google_client_ids: vec!["g".into()],
-            ..Default::default()
         }
     }
 
     #[tokio::test]
     async fn sign_in_with_google_rules() {
         // the verifier refuses (unverified or bad token): INVALID_ID_TOKEN, no member
-        let h = Harness::with(on(), vec![]);
+        let h = Harness::with(on());
         let e = h
             .cases
             .sign_in_with_google("bad", &sign_in_ctx("d1"))
@@ -49,7 +48,6 @@ mod tests {
             email: Some("a@x.io".into()),
             email_verified: true,
             name: None,
-            audience: String::new(),
         });
         let e = off
             .cases
@@ -65,7 +63,7 @@ mod tests {
             return;
         };
         h.verifier = h.verifier.clone();
-        let h2 = Harness::with(on(), vec![]);
+        let h2 = Harness::with(on());
         drop(h2);
         // rebuild with a configured Google and the database
         let url = crate::app::testing::database_url().unwrap();
@@ -76,7 +74,6 @@ mod tests {
             email: Some("a@x.io".into()),
             email_verified: true,
             name: Some("Ada".into()),
-            audience: String::new(),
         });
         let p = h
             .cases

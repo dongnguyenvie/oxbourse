@@ -1,6 +1,6 @@
 //! The settings read shared by the use cases (ENG-481): the cached settings row.
 
-use rb_kernel_core::AppError;
+use oxb_kernel_core::AppError;
 
 use super::UseCases;
 use super::cache::{self, SETTINGS_KEY, SETTINGS_TTL};

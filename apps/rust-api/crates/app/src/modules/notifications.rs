@@ -1,13 +1,11 @@
-//! Registration of `rb_mod_notifications` (ENG-584).
+//! Registration of `oxb_mod_notifications` (ENG-584).
 
 use std::sync::Arc;
 
-use rb_kernel_platform::{Deps, Module};
-use rb_mod_notifications::{Consumers, NotificationsModule};
+use oxb_kernel_platform::{Deps, Module};
+use oxb_mod_notifications::{Consumers, NotificationsModule};
 
-use crate::adapters::{
-    NotificationsAdmin, NotificationsChats, NotificationsSafety, NotificationsUsers,
-};
+use crate::adapters::{NoBlocks, NoChats, NotificationsAdmin, NotificationsUsers};
 
 pub(super) fn module(deps: &Deps) -> Box<dyn Module> {
     Box::new(NotificationsModule::new(deps, consumers(deps)))
@@ -19,8 +17,8 @@ fn consumers(deps: &Deps) -> Consumers {
     Consumers {
         members: users.clone(),
         accounts: users,
-        blocks: Arc::new(NotificationsSafety::new(deps)),
-        chats: Arc::new(NotificationsChats::new(deps)),
+        blocks: Arc::new(NoBlocks),
+        chats: Arc::new(NoChats),
         admins: Arc::new(NotificationsAdmin::new(deps)),
     }
 }

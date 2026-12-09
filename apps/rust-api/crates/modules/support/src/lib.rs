@@ -1,4 +1,4 @@
-//! `rb_mod_support`: member support and feedback requests, private screenshots, the staff queue and
+//! `oxb_mod_support`: member support and feedback requests, private screenshots, the staff queue and
 //! the support mails (APP-15..20b).
 //!
 //! Layout every module follows (RB-1 Design):
@@ -8,11 +8,11 @@
 //! - [`http`]: one file per operation (handler, query / path / body DTOs), plus the router.
 //!
 //! `SupportModule::new` only wires structs: no query, no dial (the offline build of
-//! `rb_bin_cli openapi` calls it).
+//! `oxb_bin_cli openapi` calls it).
 
-/// The port types of the traits in [`app`], re-exported so the adapters in `rb_app` name them (ENG-581).
-pub use rb_mod_files_port::{FileRef, PresignRequest, UploadRef};
-pub use rb_mod_users_port::support::SupportMember;
+/// The port types of the traits in [`app`], re-exported so the adapters in `oxb_app` name them (ENG-581).
+pub use oxb_mod_files_port::{FileRef, PresignRequest, UploadRef};
+pub use oxb_mod_users_port::support::SupportMember;
 
 pub mod app;
 pub mod domain;
@@ -21,23 +21,23 @@ pub mod infra;
 
 use std::sync::Arc;
 
-use rb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
+use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
 
 use crate::app::{Components, Files, Members, Staff, UseCases};
 use crate::domain::jobs::{MAIL, MailPayload};
-use rb_infra_queue::HandlerOptions;
+use oxb_infra_queue::HandlerOptions;
 
 /// The module name: the tag of its operations and its job lane.
 pub const NAME: &str = "support";
 
-/// What the module consumes of other modules, adapted by `rb_app` (ENG-583).
+/// What the module consumes of other modules, adapted by `oxb_app` (ENG-583).
 pub struct Providers {
     pub files: Arc<dyn Files>,
     pub members: Arc<dyn Members>,
     pub staff: Arc<dyn Staff>,
 }
 
-/// The support module, built once at boot by `rb_app::modules::support`.
+/// The support module, built once at boot by `oxb_app::modules::support`.
 pub struct SupportModule {
     cases: Arc<UseCases>,
 }
@@ -108,7 +108,7 @@ mod tests {
     #[tokio::test]
     async fn router_operations() {
         let h = crate::app::testing::Harness::new();
-        let (_, doc) = rb_kernel_http::OpenApiRouter::new()
+        let (_, doc) = oxb_kernel_http::OpenApiRouter::new()
             .nest("/v1", crate::http::router(h.cases.clone()))
             .split_for_parts();
         let v = serde_json::to_value(&doc).unwrap();

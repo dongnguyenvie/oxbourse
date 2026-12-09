@@ -1,6 +1,6 @@
 //! The listeners of the module. Deletes are idempotent, so a redelivery is harmless.
 
-use rb_infra_queue::JobResult;
+use oxb_infra_queue::JobResult;
 
 use super::{UseCases, retry};
 
@@ -39,8 +39,8 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     use crate::app::testing::{Harness, expo, tw};
-    use rb_kernel_core::enums::MarketingConsentSource;
-    use rb_kernel_core::ids;
+    use oxb_kernel_core::enums::MarketingConsentSource;
+    use oxb_kernel_core::ids;
 
     async fn live(h: &Harness, uid: &str) -> usize {
         h.cases

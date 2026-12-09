@@ -33,10 +33,10 @@ x-api-env: &api-env
   S3_PUBLIC_URL: ${S3_PUBLIC_URL:-}
 
 services:
-  # ── Rust API (apps/rust-api/Dockerfile: rb_bin_api, rb_bin_worker, rb_bin_cli) ────
-  # One-shot: applies the sqlx migrations (embedded in rb_bin_cli), then the API starts.
+  # ── Rust API (apps/rust-api/Dockerfile: oxb_bin_api, oxb_bin_worker, oxb_bin_cli) ────
+  # One-shot: applies the sqlx migrations (embedded in oxb_bin_cli), then the API starts.
   migrate:
-    image: ${DOCKER_HUB_USERNAME}/go-ts-boilerplate-api:${TAG:-latest}
+    image: ${DOCKER_HUB_USERNAME}/oxbourse-api:${TAG:-latest}
     build:
       context: .
       dockerfile: apps/rust-api/Dockerfile
@@ -49,11 +49,11 @@ services:
     environment:
       DATABASE_URL: ${DATABASE_URL}
     networks:
-      - go-ts-net
+      - oxbourse-net
 
-  # HTTP only (rb_bin_api --worker=false): enqueues jobs on Redis, never runs them.
+  # HTTP only (oxb_bin_api --worker=false): enqueues jobs on Redis, never runs them.
   api:
-    image: ${DOCKER_HUB_USERNAME}/go-ts-boilerplate-api:${TAG:-latest}
+    image: ${DOCKER_HUB_USERNAME}/oxbourse-api:${TAG:-latest}
     restart: unless-stopped
     depends_on:
       migrate:
@@ -67,12 +67,12 @@ services:
     ports:
       - '${API_PORT:-7001}:7001'
     networks:
-      - go-ts-net
+      - oxbourse-net
 
-  # Queue workers, the events relay and the schedules (rb_bin_worker), no HTTP server. Each schedule
+  # Queue workers, the events relay and the schedules (oxb_bin_worker), no HTTP server. Each schedule
   # tick runs once however many workers run (ENG-486).
   worker:
-    image: ${DOCKER_HUB_USERNAME}/go-ts-boilerplate-api:${TAG:-latest}
+    image: ${DOCKER_HUB_USERNAME}/oxbourse-api:${TAG:-latest}
     restart: unless-stopped
     depends_on:
       migrate:
@@ -83,7 +83,7 @@ services:
     environment:
       <<: *api-env
     networks:
-      - go-ts-net
+      - oxbourse-net
 
   # ── PostgreSQL ─────────────────────────────────────────────────────────────
   postgres:
@@ -92,16 +92,16 @@ services:
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-user}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
-      POSTGRES_DB: ${POSTGRES_DB:-boilerplate}
+      POSTGRES_DB: ${POSTGRES_DB:-oxbourse}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-user} -d ${POSTGRES_DB:-boilerplate}']
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-user} -d ${POSTGRES_DB:-oxbourse}']
       interval: 10s
       timeout: 5s
       retries: 5
     networks:
-      - go-ts-net
+      - oxbourse-net
 
   # ── Redis ──────────────────────────────────────────────────────────────────
   redis:
@@ -117,12 +117,12 @@ services:
       timeout: 5s
       retries: 5
     networks:
-      - go-ts-net
+      - oxbourse-net
 
 volumes:
   postgres_data:
   redis_data:
 
 networks:
-  go-ts-net:
+  oxbourse-net:
     driver: bridge

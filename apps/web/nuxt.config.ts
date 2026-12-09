@@ -14,7 +14,7 @@ export default defineNuxtConfig({
     pageTransition: { name: 'hf-page', mode: 'out-in' },
 
     head: {
-      title: 'Boilerplate',
+      title: 'Oxbourse',
       link: [{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
     },
   },
@@ -29,7 +29,6 @@ export default defineNuxtConfig({
     '/admin/**': { ssr: false },
     '/sign-in/**': { ssr: false },
     '/onboarding/**': { ssr: false },
-    '/appeal': { ssr: false },
     '/maintenance': { ssr: false },
     '/design-system': { ssr: false },
     // Legal text changes rarely; a short shared cache keeps the API out of the
@@ -76,7 +75,7 @@ export default defineNuxtConfig({
   sourcemap: { client: 'hidden' },
   sentry: {
     org: process.env.SENTRY_ORG,
-    project: process.env.SENTRY_PROJECT || 'go-ts-boilerplate-web',
+    project: process.env.SENTRY_PROJECT || 'oxbourse-web',
     authToken: process.env.SENTRY_AUTH_TOKEN,
     sourcemaps: { filesToDeleteAfterUpload: ['.output/**/*.map', '.nuxt/dist/**/*.map'] },
   },
@@ -104,37 +103,23 @@ export default defineNuxtConfig({
       'sign-in/restore': false,
       'sign-in/consent': false,
       'onboarding/index': false,
-      appeal: false,
       maintenance: false,
       'design-system': false,
       'app/index': false,
       'app/settings/index': false,
       'app/settings/data': false,
-      'app/chats/index': false,
-      'app/chats/[id]': false,
-      'app/safety': false,
       'admin/index': false,
       'admin/sign-in': false,
       'admin/account': false,
       'admin/admins': false,
       'admin/audit': false,
       'admin/metrics': false,
-      'admin/campaigns/index': false,
-      'admin/campaigns/[id]': false,
-      'admin/ban-list': false,
       'admin/settings': false,
       'admin/legal': false,
-      'admin/flags': false,
-      'admin/photos': false,
-      'admin/verifications': false,
-      'admin/appeals': false,
       'admin/support': false,
-      'admin/reports/index': false,
-      'admin/reports/[id]': false,
       'admin/users/index': false,
       'admin/users/[id]': false,
       'app/home': false,
-      'app/members': false,
     },
     langDir: 'locales',
     locales: [
@@ -162,23 +147,9 @@ export default defineNuxtConfig({
       // Anything other than 'production' closes the site to crawlers, so a
       // preview deployment cannot compete with the real one.
       siteEnv: 'development', // NUXT_PUBLIC_SITE_ENV
-      // Store listings for the landing badges; a badge without a URL shows "coming soon".
-      appStoreUrl: '', // NUXT_PUBLIC_APP_STORE_URL
-      playStoreUrl: '', // NUXT_PUBLIC_PLAY_STORE_URL
-      // Demo deployments only: a notice on the landing page that this is not a live service, where the sign-in
-      // codes land (a catch-all inbox) and who to contact. All empty (the default) hides it.
-      demoInboxUrl: '', // NUXT_PUBLIC_DEMO_INBOX_URL
-      demoContactName: '', // NUXT_PUBLIC_DEMO_CONTACT_NAME
-      demoContactEmail: '', // NUXT_PUBLIC_DEMO_CONTACT_EMAIL
-      // Demo only (ACC-155, ACC-160): mailbox domain of the API's SMS_PROVIDER=email sandbox, for the
-      // phone code hint that links the inbox; empty = SMS_SANDBOX_DEFAULT_EMAIL_DOMAIN of @repo/core.
-      demoSmsEmailDomain: '', // NUXT_PUBLIC_DEMO_SMS_EMAIL_DOMAIN
-      // Member sign-in (ACC-13): the web OAuth client id and the Apple services
-      // id + redirect URI registered for this origin. Empty hides the button.
+      // Member sign-in (ACC-13): the web Google OAuth client id.
+      // Empty hides the button.
       googleClientId: '', // NUXT_PUBLIC_GOOGLE_CLIENT_ID
-      facebookAppId: '', // NUXT_PUBLIC_FACEBOOK_APP_ID
-      appleServicesId: '', // NUXT_PUBLIC_APPLE_SERVICES_ID
-      appleRedirectUri: '', // NUXT_PUBLIC_APPLE_REDIRECT_URI
       // Observability (ENG-3, ENG-8, ENG-9). Empty DSN / key disables the tool.
       sentryDsn: '', // NUXT_PUBLIC_SENTRY_DSN
       sentryRelease: '', // NUXT_PUBLIC_SENTRY_RELEASE (git SHA)

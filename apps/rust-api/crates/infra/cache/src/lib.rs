@@ -1,4 +1,4 @@
-//! `rb_infra_cache`: a key-value cache with expiry (RB-1 Design).
+//! `oxb_infra_cache`: a key-value cache with expiry (RB-1 Design).
 //!
 //! Values are copied in and out, a zero ttl means no expiry. Drivers sit behind cargo features:
 //! `memory` (moka, default) and `redis` (deadpool-redis, one Lua script for `incr`).

@@ -18,12 +18,12 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use rb_infra_ratelimit::Limiter;
-use rb_infra_storage::ObjectStore;
-use rb_kernel_core::enums::FileStatus;
-use rb_kernel_core::{AppError, Clock};
-use rb_kernel_db::{Conn, Db, DbError};
-use rb_kernel_http::{GuardState, Guards};
+use oxb_infra_ratelimit::Limiter;
+use oxb_infra_storage::ObjectStore;
+use oxb_kernel_core::enums::FileStatus;
+use oxb_kernel_core::{AppError, Clock};
+use oxb_kernel_db::{Conn, Db, DbError};
+use oxb_kernel_http::{GuardState, Guards};
 
 use crate::domain::File;
 use crate::domain::errors::file_not_found;
@@ -136,7 +136,7 @@ impl UseCases {
 
     /// The file when `user_id` owns it, else 404.
     async fn owned(&self, id: &str, user_id: &str) -> Result<File, AppError> {
-        if !rb_kernel_core::ids::valid(id) || !rb_kernel_core::ids::valid(user_id) {
+        if !oxb_kernel_core::ids::valid(id) || !oxb_kernel_core::ids::valid(user_id) {
             return Err(file_not_found());
         }
         self.repo

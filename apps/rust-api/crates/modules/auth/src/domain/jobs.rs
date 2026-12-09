@@ -1,6 +1,6 @@
 //! Job names of the auth module (`<module>.<job-kebab>`, ENG-102) and their payloads (ENG-483).
 
-use rb_kernel_core::enums::Locale;
+use oxb_kernel_core::enums::Locale;
 use serde::{Deserialize, Serialize};
 
 /// `auth.otp-mail`: mails the code of an email challenge (ACC-12).

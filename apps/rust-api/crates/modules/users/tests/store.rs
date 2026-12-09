@@ -1,4 +1,4 @@
-//! `PgStore` and `PgDataExports` on a Postgres migrated by `rb_bin_cli migrate` (RB-3.10, ENG-593):
+//! `PgStore` and `PgDataExports` on a Postgres migrated by `oxb_bin_cli migrate` (RB-3.10, ENG-593):
 //! `TEST_DATABASE_URL`; skipped when it is not set.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -6,14 +6,14 @@
 use std::time::Duration as Std;
 
 use chrono::{Duration, Utc};
-use rb_kernel_core::ids;
-use rb_kernel_db::{ConstraintKind, Db};
-use rb_kernel_testkit::{count_of, db, email, fetch_string, seed_user, seed_user_with};
-use rb_mod_users::app::{DataExportRepository, Repository};
-use rb_mod_users::domain::purged_email;
-use rb_mod_users::infra::{PgDataExports, PgStore};
-use rb_mod_users_port::AuthMember;
-use rb_mod_users_port::notifications::MailAudienceQuery;
+use oxb_kernel_core::ids;
+use oxb_kernel_db::{ConstraintKind, Db};
+use oxb_kernel_testkit::{count_of, db, email, fetch_string, seed_user, seed_user_with};
+use oxb_mod_users::app::{DataExportRepository, Repository};
+use oxb_mod_users::domain::purged_email;
+use oxb_mod_users::infra::{PgDataExports, PgStore};
+use oxb_mod_users_port::AuthMember;
+use oxb_mod_users_port::notifications::MailAudienceQuery;
 
 fn auth_member(mail: &str) -> AuthMember {
     AuthMember {
@@ -74,18 +74,10 @@ async fn find_and_fields() {
     s.set_locale(db.conn(), &id, "vi", now).await.unwrap();
     let new_mail = email("find2");
     s.set_email(db.conn(), &id, &new_mail, now).await.unwrap();
-    s.set_phone(db.conn(), &id, "+84901234567", now)
-        .await
-        .unwrap();
     let u = s.find_user(db.conn(), &id).await.unwrap().unwrap();
     assert_eq!(
-        (
-            u.first_name.as_deref(),
-            u.locale.as_str(),
-            u.email.as_str(),
-            u.phone.as_deref()
-        ),
-        (Some("Linh"), "vi", new_mail.as_str(), Some("+84901234567"))
+        (u.first_name.as_deref(), u.locale.as_str(), u.email.as_str(),),
+        (Some("Linh"), "vi", new_mail.as_str())
     );
     // Conflicts are unique violations; email_taken ignores the member's own address.
     let err = s
@@ -95,13 +87,13 @@ async fn find_and_fields() {
     assert_eq!(err.constraint_kind(), Some(ConstraintKind::Unique));
     assert!(s.email_taken(db.conn(), &other, &new_mail).await.unwrap());
     assert!(!s.email_taken(db.conn(), &id, &new_mail).await.unwrap());
-    // Unlink: email set, phone cleared.
+    // Unlink: email set.
     let unlinked = email("find3");
-    s.set_contact_after_unlink(db.conn(), &id, Some(&unlinked), true, now)
+    s.set_contact_after_unlink(db.conn(), &id, Some(&unlinked), now)
         .await
         .unwrap();
     let u = s.find_user(db.conn(), &id).await.unwrap().unwrap();
-    assert_eq!((u.email.as_str(), u.phone), (unlinked.as_str(), None));
+    assert_eq!(u.email.as_str(), unlinked.as_str());
     assert_eq!(
         s.mail_member_id_by_email(db.conn(), &unlinked.to_uppercase())
             .await
@@ -156,36 +148,24 @@ async fn list_directory() {
     s.set_first_name(db.conn(), &hidden, &format!("Zed{tag}x"), Utc::now())
         .await
         .unwrap();
-    let q = |viewer: &str, exclude: Vec<String>, after| rb_mod_users::app::ports::DirectoryQuery {
+    let q = |viewer: &str, after| oxb_mod_users::app::ports::DirectoryQuery {
         viewer_id: viewer.to_owned(),
-        exclude,
         query: format!("zed{tag}"),
         after,
         limit: 10,
     };
     // ACTIVE only, name contains (case-insensitive), the viewer left out, newest first.
-    let all = s
-        .list_directory(db.conn(), &q(&a, vec![], None))
-        .await
-        .unwrap();
+    let all = s.list_directory(db.conn(), &q(&a, None)).await.unwrap();
     assert_eq!(
         all.iter().map(|u| u.id.clone()).collect::<Vec<_>>(),
         vec![c.clone(), b.clone()]
-    );
-    let blocked = s
-        .list_directory(db.conn(), &q(&a, vec![c.clone()], None))
-        .await
-        .unwrap();
-    assert_eq!(
-        blocked.iter().map(|u| u.id.clone()).collect::<Vec<_>>(),
-        vec![b.clone()]
     );
     // Keyset after the first row.
     let first = &all[0];
     let page2 = s
         .list_directory(
             db.conn(),
-            &q(&a, vec![], Some((first.created_at, first.id.clone()))),
+            &q(&a, Some((first.created_at, first.id.clone()))),
         )
         .await
         .unwrap();
@@ -194,7 +174,7 @@ async fn list_directory() {
         vec![b.clone()]
     );
     // `%` is literal, not a wildcard.
-    let mut lit = q(&a, vec![], None);
+    let mut lit = q(&a, None);
     lit.query = "%".into();
     assert!(
         s.list_directory(db.conn(), &lit)

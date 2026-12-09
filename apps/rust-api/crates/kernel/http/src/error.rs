@@ -5,7 +5,7 @@
 
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use rb_kernel_core::{AppError, Problem, problem};
+use oxb_kernel_core::{AppError, Problem, problem};
 
 /// What handlers return: `Result<T, HttpError>`.
 pub type HttpResult<T> = Result<T, HttpError>;
@@ -86,7 +86,7 @@ const RETRY_AFTER_SECONDS: &str = "retryAfterSeconds";
 #[cfg(test)]
 mod tests {
     use axum::response::IntoResponse;
-    use rb_kernel_core::{AppError, FieldError};
+    use oxb_kernel_core::{AppError, FieldError};
 
     use super::HttpError;
     use crate::testutil::*;

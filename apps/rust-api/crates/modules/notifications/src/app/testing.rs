@@ -10,17 +10,17 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use chrono::{DateTime, TimeZone, Utc};
-use rb_infra_audit::MemoryAuditWriter;
-use rb_infra_cache::CacheError;
-use rb_infra_cache::memory::MemoryCache;
-use rb_infra_mailer::{Renderer, TemplatedMailer};
-use rb_infra_queue::{BoxFuture, EnqueueOptions, Queue, QueueError};
-use rb_infra_ratelimit::{Limiter, Outcome, Rule};
-use rb_kernel_core::{AppError, Clock};
-use rb_kernel_db::Db;
-use rb_kernel_http::Guards;
-use rb_kernel_testkit::{CaptureMailer, FakePush};
-use rb_mod_users_port::notifications::{MailAudienceMember, MailAudienceQuery, MailMember};
+use oxb_infra_audit::MemoryAuditWriter;
+use oxb_infra_cache::CacheError;
+use oxb_infra_cache::memory::MemoryCache;
+use oxb_infra_mailer::{Renderer, TemplatedMailer};
+use oxb_infra_queue::{BoxFuture, EnqueueOptions, Queue, QueueError};
+use oxb_infra_ratelimit::{Limiter, Outcome, Rule};
+use oxb_kernel_core::{AppError, Clock};
+use oxb_kernel_db::Db;
+use oxb_kernel_http::Guards;
+use oxb_kernel_testkit::{CaptureMailer, FakePush};
+use oxb_mod_users_port::notifications::{MailAudienceMember, MailAudienceQuery, MailMember};
 
 use super::*;
 use crate::domain::campaign::{Campaign, Delivery};
@@ -257,7 +257,7 @@ pub struct Harness {
 impl Harness {
     /// Over `TEST_DATABASE_URL`; none when it is unset.
     pub fn with_db() -> Option<Self> {
-        Some(Self::build(rb_kernel_testkit::db()?, marketing()))
+        Some(Self::build(oxb_kernel_testkit::db()?, marketing()))
     }
 
     /// No database: for the use cases that never touch it (a query would fail to connect).
@@ -266,7 +266,7 @@ impl Harness {
     }
 
     pub fn offline_with(m: Marketing) -> Self {
-        let db = Db::connect_lazy(&rb_kernel_db::DbOptions::new(
+        let db = Db::connect_lazy(&oxb_kernel_db::DbOptions::new(
             "postgres://u:p@127.0.0.1:1/none",
         ))
         .unwrap();
@@ -326,7 +326,7 @@ impl Harness {
 
     /// A member id the world knows as active.
     pub fn active(&self, locale: &str) -> String {
-        let id = rb_kernel_core::ids::new_string();
+        let id = oxb_kernel_core::ids::new_string();
         self.world
             .accounts
             .lock()
@@ -336,12 +336,12 @@ impl Harness {
     }
 
     /// A DRAFT campaign (both locales filled) saved through the repository.
-    pub async fn campaign(&self, status: rb_kernel_core::enums::CampaignStatus) -> Campaign {
+    pub async fn campaign(&self, status: oxb_kernel_core::enums::CampaignStatus) -> Campaign {
         let now = self.now();
         let c = Campaign {
-            id: rb_kernel_core::ids::new_string(),
+            id: oxb_kernel_core::ids::new_string(),
             name: "Spring".into(),
-            segment: rb_kernel_core::enums::CampaignSegment::AllOptedIn,
+            segment: oxb_kernel_core::enums::CampaignSegment::AllOptedIn,
             status,
             subject_en: "Hello {firstName}".into(),
             subject_vi: "Chào {firstName}".into(),
@@ -368,7 +368,7 @@ impl Harness {
     /// A delivery of `c` to `user` in `status`, saved through the repository.
     pub async fn delivery(&self, c: &Campaign, user: &str, status: &str) -> Delivery {
         let d = Delivery {
-            id: rb_kernel_core::ids::new_string(),
+            id: oxb_kernel_core::ids::new_string(),
             campaign_id: c.id.clone(),
             user_id: user.to_owned(),
             locale: "en".into(),
@@ -391,7 +391,7 @@ impl Harness {
             .set_marketing_consent(
                 user,
                 true,
-                rb_kernel_core::enums::MarketingConsentSource::Settings,
+                oxb_kernel_core::enums::MarketingConsentSource::Settings,
                 &Meta::default(),
             )
             .await
@@ -400,7 +400,7 @@ impl Harness {
 
     /// An audience member with a unique address; opted in when `opted`.
     pub async fn audience_member(&self, opted: bool) -> MailAudienceMember {
-        let id = rb_kernel_core::ids::new_string();
+        let id = oxb_kernel_core::ids::new_string();
         let m = MailAudienceMember {
             email: format!("{id}@aud.dev"),
             id: id.clone(),
@@ -422,7 +422,7 @@ impl Harness {
 /// A token write of `user` on `device`.
 pub fn tw(user: &str, device: &str, token: &str, now: DateTime<Utc>) -> TokenWrite {
     TokenWrite {
-        id: rb_kernel_core::ids::new_string(),
+        id: oxb_kernel_core::ids::new_string(),
         user_id: user.to_owned(),
         device_id: device.to_owned(),
         token: token.to_owned(),
@@ -434,5 +434,5 @@ pub fn tw(user: &str, device: &str, token: &str, now: DateTime<Utc>) -> TokenWri
 
 /// A fresh Expo token.
 pub fn expo() -> String {
-    format!("ExponentPushToken[{}]", rb_kernel_core::ids::new_string())
+    format!("ExponentPushToken[{}]", oxb_kernel_core::ids::new_string())
 }

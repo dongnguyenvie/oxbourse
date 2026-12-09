@@ -1,7 +1,7 @@
 //! `adminCampaignAudience` (MKT-8): the members a segment would reach right now.
 
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::CampaignSegment;
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::CampaignSegment;
 
 use super::UseCases;
 
@@ -18,7 +18,7 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     use crate::app::testing::Harness;
-    use rb_kernel_core::enums::CampaignSegment;
+    use oxb_kernel_core::enums::CampaignSegment;
 
     #[tokio::test]
     async fn audience_size_rules() {

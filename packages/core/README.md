@@ -1,6 +1,6 @@
 # @repo/core
 
-Enums, constants and small pure helpers shared by `apps/web`, `apps/mobile` and
+Enums, constants and small pure helpers shared by `apps/web` and
 `packages/email`; the Rust API (`apps/rust-api`) mirrors the enums and error codes it uses in
 `crates/kernel/core` (`enums.rs`, `codes.rs`) with the same strings (`pnpm --filter rust-api
 check:enums`, ENG-574). One vocabulary, one place: a value stored in the database or sent
@@ -17,7 +17,7 @@ pnpm --filter @repo/core dev     # watch mode
 ## Usage
 
 ```ts
-import { ErrorCode, SubscriptionTier, TIER_ENTITLEMENTS, dayjs } from '@repo/core';
+import { ErrorCode, PermissionKey, ROLE_PERMISSIONS, dayjs } from '@repo/core';
 // dayjs comes pre-configured with its plugins (utc, timezone, …)
 ```
 
@@ -25,13 +25,13 @@ import { ErrorCode, SubscriptionTier, TIER_ENTITLEMENTS, dayjs } from '@repo/cor
 
 ```
 packages/core/src/
-├── constants/   # one file per domain: auth, chat, member, photo, rbac,
-│                # safety, subscription, support, error-code, analytics-event…
-├── enums/       # one file per domain: member, photo, chat, moderation,
-│                # safety, subscription, permission, role-name… Every export is an enum
+├── constants/   # one file per domain: auth, member, rbac, support, file-media,
+│                # error-code, analytics-event…
+├── enums/       # one file per domain: member, auth, support, admin, notification,
+│                # permission, role-name… Every export is an enum
 │                # (or a subset const object); the API mirrors the ones it uses in Go (ENG-104,
 │                # ENG-574)
-├── lib/         # dayjs (utc, timezone, …), time, text-rules and sms-sandbox helpers
+├── lib/         # dayjs (utc, timezone, …), time, time and text-rules helpers
 └── index.ts     # barrel export, plus `CoreEnums` = the whole enums/ barrel
 ```
 

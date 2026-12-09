@@ -1,10 +1,10 @@
-//! `rb_kernel_platform`: what a module receives (ENG-584).
+//! `oxb_kernel_platform`: what a module receives (ENG-584).
 //!
 //! - [`Deps`]: the config, the clock, the database and one `Arc<dyn Trait>` per component
-//!   (ENG-587), passed explicitly: no service locator, no `static` state. `rb_app` builds it from
+//!   (ENG-587), passed explicitly: no service locator, no `static` state. `oxb_app` builds it from
 //!   config with the driver of each component; a module keeps the fields it needs in its own
 //!   structs and never names a driver type.
-//! - [`Module`]: what `rb_app` needs from `modules/<m>`: its routes and contract
+//! - [`Module`]: what `oxb_app` needs from `modules/<m>`: its routes and contract
 //!   ([`Module::router`], [`Module::openapi`]), its job handlers, schedules and event listeners
 //!   ([`Module::jobs`]) and its seeder ([`Module::seed`]).
 //!
@@ -12,20 +12,20 @@
 //! is a plain struct of `Arc<dyn ConsumerTrait>` with non-optional fields (ENG-583): a provider the
 //! wiring forgets is a compile error, never a runtime `None`.
 //!
-//! In the offline build (`rb_bin_cli openapi`) every component is a memory or log driver and the
+//! In the offline build (`oxb_bin_cli openapi`) every component is a memory or log driver and the
 //! pool is lazy: a module's `new` and `router` must not query, enqueue or dial anything.
 
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use rb_kernel_config::Config;
-use rb_kernel_core::{AppError, Clock};
-use rb_kernel_db::Db;
+use oxb_kernel_config::Config;
+use oxb_kernel_core::{AppError, Clock};
+use oxb_kernel_db::Db;
 
-pub use rb_infra_events::Router as EventRouter;
-pub use rb_infra_queue::{JobRegistry, QueueError};
-pub use rb_kernel_http::ModuleRouter;
+pub use oxb_infra_events::Router as EventRouter;
+pub use oxb_infra_queue::{JobRegistry, QueueError};
+pub use oxb_kernel_http::ModuleRouter;
 
 /// The dependencies of every module. Cheap to clone (every field is an `Arc` or a pool handle).
 #[derive(Clone)]
@@ -35,38 +35,36 @@ pub struct Deps {
     /// The Postgres pool (lazy: built without connecting).
     pub db: Db,
     pub clock: Arc<dyn Clock>,
-    pub cache: Arc<dyn rb_infra_cache::Cache>,
+    pub cache: Arc<dyn oxb_infra_cache::Cache>,
     /// Realtime fan-out only (ENG-36); domain events go through [`Deps::events`].
-    pub pubsub: Arc<dyn rb_infra_pubsub::PubSub>,
+    pub pubsub: Arc<dyn oxb_infra_pubsub::PubSub>,
     /// Publishes domain events into the outbox on the caller's transaction (ENG-589); listeners
     /// register in [`Module::jobs`].
-    pub events: Arc<dyn rb_infra_events::Publisher>,
+    pub events: Arc<dyn oxb_infra_events::Publisher>,
     /// Enqueues background jobs (ENG-588).
-    pub jobs: Arc<dyn rb_infra_queue::Queue>,
-    pub ratelimit: Arc<dyn rb_infra_ratelimit::Limiter>,
-    pub tokens: Arc<dyn rb_infra_security::TokenProvider>,
+    pub jobs: Arc<dyn oxb_infra_queue::Queue>,
+    pub ratelimit: Arc<dyn oxb_infra_ratelimit::Limiter>,
+    pub tokens: Arc<dyn oxb_infra_security::TokenProvider>,
     /// Password hashing, bounded per process (ENG-602).
-    pub hasher: Arc<dyn rb_infra_security::PasswordHashing>,
-    pub cipher: Arc<dyn rb_infra_security::Cipher>,
-    pub storage: Arc<dyn rb_infra_storage::ObjectStore>,
+    pub hasher: Arc<dyn oxb_infra_security::PasswordHashing>,
+    pub cipher: Arc<dyn oxb_infra_security::Cipher>,
+    pub storage: Arc<dyn oxb_infra_storage::ObjectStore>,
     /// The raw mailer (one message).
-    pub mailer: Arc<dyn rb_infra_mailer::Mailer>,
+    pub mailer: Arc<dyn oxb_infra_mailer::Mailer>,
     /// Renders a template of `packages/email` and sends it through [`Deps::mailer`].
-    pub mail: Arc<rb_infra_mailer::TemplatedMailer>,
-    pub sms: Arc<dyn rb_infra_sms::Sender>,
-    pub push: Arc<dyn rb_infra_push::Sender>,
-    pub audit: Arc<dyn rb_infra_audit::AuditWriter>,
-    pub analytics: Arc<dyn rb_infra_observability::Analytics>,
+    pub mail: Arc<oxb_infra_mailer::TemplatedMailer>,
+    pub push: Arc<dyn oxb_infra_push::Sender>,
+    pub audit: Arc<dyn oxb_infra_audit::AuditWriter>,
+    pub analytics: Arc<dyn oxb_infra_observability::Analytics>,
     /// Sends realtime events to members and rooms, on every process.
-    pub realtime: Arc<dyn rb_infra_realtime::Sender>,
+    pub realtime: Arc<dyn oxb_infra_realtime::Sender>,
     /// Ends a member's sockets (sign-out, ban; ENG-37).
-    pub realtime_closer: Arc<dyn rb_infra_realtime::Closer>,
+    pub realtime_closer: Arc<dyn oxb_infra_realtime::Closer>,
     /// The hub itself: only the realtime module (the `/v1/realtime` upgrade) uses it.
-    pub hub: Arc<rb_infra_realtime::Hub>,
-    pub images: Arc<dyn rb_infra_imageproc::Processor>,
+    pub hub: Arc<oxb_infra_realtime::Hub>,
     /// The member and staff validators of the `MemberAuth` / `AdminAuth` extractors, bound late:
     /// auth binds the member one, admin the staff one.
-    pub guards: Arc<rb_kernel_http::Guards>,
+    pub guards: Arc<oxb_kernel_http::Guards>,
 }
 
 impl std::fmt::Debug for Deps {
@@ -80,17 +78,17 @@ impl std::fmt::Debug for Deps {
 /// What [`Module::seed`] returns.
 pub type SeedFuture<'a> = Pin<Box<dyn Future<Output = Result<(), AppError>> + Send + 'a>>;
 
-/// What `rb_app` needs from `modules/<m>` (ENG-582, ENG-584). Built once at boot by its
-/// registration file `rb_app::modules::<m>`.
+/// What `oxb_app` needs from `modules/<m>` (ENG-582, ENG-584). Built once at boot by its
+/// registration file `oxb_app::modules::<m>`.
 pub trait Module: Send + Sync {
     /// The module name (`appconfig`, `auth`): the tag of its operations and its job lane.
     fn name(&self) -> &'static str;
 
-    /// The module's routes and their contract, its state applied; `rb_app` nests them under `/v1`.
+    /// The module's routes and their contract, its state applied; `oxb_app` nests them under `/v1`.
     fn router(&self) -> ModuleRouter;
 
     /// Binds the module's job handlers, schedules and event listeners. `outbox` routes a listener
-    /// to the relay: pass it to `rb_infra_events::listen`.
+    /// to the relay: pass it to `oxb_infra_events::listen`.
     fn jobs(&self, _jobs: &mut JobRegistry, _outbox: &dyn EventRouter) -> Result<(), QueueError> {
         Ok(())
     }
@@ -107,7 +105,7 @@ pub trait Module: Send + Sync {
         &[]
     }
 
-    /// Writes the module's reference data (`rb_bin_cli seed`); idempotent. Most modules have none.
+    /// Writes the module's reference data (`oxb_bin_cli seed`); idempotent. Most modules have none.
     fn seed(&self) -> SeedFuture<'_> {
         Box::pin(async { Ok(()) })
     }
@@ -116,7 +114,7 @@ pub trait Module: Send + Sync {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rb_kernel_http::{OpenApiRouter, routes};
+    use oxb_kernel_http::{OpenApiRouter, routes};
 
     /// A route the test module serves, to give its router one path.
     #[utoipa::path(get, path = "/ping", responses((status = 200, description = "pong")))]

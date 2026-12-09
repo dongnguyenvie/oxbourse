@@ -1,5 +1,5 @@
 //! HTTP tests of the files, support and notifications operations (RB-5.6): the real modules on
-//! the memory drivers and a Postgres migrated by `rb_bin_cli migrate` (`TEST_DATABASE_URL`, skipped
+//! the memory drivers and a Postgres migrated by `oxb_bin_cli migrate` (`TEST_DATABASE_URL`, skipped
 //! when unset), driven in process through tower `oneshot`. Success shapes, problem codes, guard and
 //! RBAC refusals.
 
@@ -9,11 +9,11 @@ use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, header};
 use chrono::{Duration, Utc};
-use rb_app::{Runtime, modules};
-use rb_infra_security::{AUDIENCE_ADMIN, AUDIENCE_MEMBER, Claims};
-use rb_kernel_config::{Config, Vars};
-use rb_kernel_http::{HttpSettings, Readiness};
-use rb_kernel_testkit::{email, seed_session, seed_user};
+use oxb_app::{Runtime, modules};
+use oxb_infra_security::{AUDIENCE_ADMIN, AUDIENCE_MEMBER, Claims};
+use oxb_kernel_config::{Config, Vars};
+use oxb_kernel_http::{HttpSettings, Readiness};
+use oxb_kernel_testkit::{email, seed_session, seed_user};
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
@@ -39,7 +39,7 @@ impl Resp {
 async fn app() -> Option<App> {
     let _ = tracing_subscriber::fmt()
         .with_test_writer()
-        .with_env_filter("warn,rb_=debug")
+        .with_env_filter("warn,oxb_=debug")
         .try_init();
     let url = std::env::var("TEST_DATABASE_URL").ok()?;
     let pairs = [
@@ -57,7 +57,7 @@ async fn app() -> Option<App> {
     let mods = modules::build(&rt.deps).unwrap();
     let settings = HttpSettings::from_config(&rt.deps.config);
     let routers = mods.iter().map(|m| m.router()).collect();
-    let (router, _) = rb_kernel_http::build(&settings, routers, &Readiness::new(vec![]));
+    let (router, _) = oxb_kernel_http::build(&settings, routers, &Readiness::new(vec![]));
     std::mem::forget(mods);
     Some(App { router, rt })
 }
@@ -111,7 +111,7 @@ impl App {
 }
 
 fn rand_octet() -> u8 {
-    (rb_kernel_core::ids::new().as_u128() % 250) as u8 + 1
+    (oxb_kernel_core::ids::new().as_u128() % 250) as u8 + 1
 }
 
 impl App {
@@ -121,8 +121,8 @@ impl App {
         let sid = seed_session(
             &self.rt.deps.db,
             &id,
-            &rb_kernel_core::ids::new_string(),
-            &rb_kernel_core::ids::new_string(),
+            &oxb_kernel_core::ids::new_string(),
+            &oxb_kernel_core::ids::new_string(),
             Utc::now(),
         )
         .await;
@@ -138,7 +138,7 @@ impl App {
     /// A staff account of `role` (enrolled, active) with a live session and its token.
     async fn staff(&self, role: &str) -> String {
         let db = &self.rt.deps.db;
-        let id = rb_kernel_core::ids::new_string();
+        let id = oxb_kernel_core::ids::new_string();
         sqlx::query(
             "INSERT INTO admin_accounts (id, email, password_hash, role, status, totp_enabled_at, \
              created_at, updated_at) VALUES ($1::uuid, $2, 'x', $3, 'ACTIVE', now(), now(), now())",
@@ -149,14 +149,14 @@ impl App {
         .execute(db.pool())
         .await
         .unwrap();
-        let sid = rb_kernel_core::ids::new_string();
+        let sid = oxb_kernel_core::ids::new_string();
         sqlx::query(
             "INSERT INTO admin_sessions (id, admin_id, refresh_token_hash, expires_at) \
              VALUES ($1::uuid, $2::uuid, $3, now() + interval '1 day')",
         )
         .bind(&sid)
         .bind(&id)
-        .bind(rb_kernel_core::ids::new_string())
+        .bind(oxb_kernel_core::ids::new_string())
         .execute(db.pool())
         .await
         .unwrap();
@@ -315,7 +315,7 @@ async fn presigned_upload_and_confirm_refusals() {
         .await;
     assert_eq!(r.status, 404);
 
-    // too large for a photo (10 MiB cap), unsupported type, a public non-profile feature
+    // too large for an image (10 MiB cap), unsupported type, a public non-profile feature
     for (ct, size, status) in [
         ("image/jpeg", 11 * 1024 * 1024, 400),
         ("text/plain", 100, 400),
@@ -591,7 +591,7 @@ async fn push_tokens_and_preferences() {
     assert_eq!(r.body["preferences"]["newMessage"], false);
 
     // push token
-    let t = format!("ExponentPushToken[{}]", rb_kernel_core::ids::new_string());
+    let t = format!("ExponentPushToken[{}]", oxb_kernel_core::ids::new_string());
     let r = app
         .call(
             "POST",

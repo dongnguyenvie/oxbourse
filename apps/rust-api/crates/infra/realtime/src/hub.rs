@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use axum::extract::ws::{CloseFrame, Message, WebSocket};
-use rb_infra_pubsub::{PubSub, Subscription};
+use oxb_infra_pubsub::{PubSub, Subscription};
 use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
 use tokio::time::{Instant, interval_at, timeout};
@@ -29,7 +29,7 @@ const SEND_BUFFER: usize = 64;
 /// Reason of the 1001 close frame on shutdown.
 const GOING_AWAY_REASON: &str = "server shutting down";
 
-/// Hub settings (from `rb_kernel_config`: `REALTIME_MAX_SOCKETS_PER_MEMBER`, `CORS_ALLOWED_ORIGINS`).
+/// Hub settings (from `oxb_kernel_config`: `REALTIME_MAX_SOCKETS_PER_MEMBER`, `CORS_ALLOWED_ORIGINS`).
 #[derive(Debug, Clone)]
 pub struct HubConfig {
     /// Open sockets per member on this process; the next one closes with 4029. 0 = default.

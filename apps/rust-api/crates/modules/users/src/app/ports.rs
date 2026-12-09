@@ -1,18 +1,17 @@
 //! What the use cases need from storage and from other modules. The repository speaks
-//! `rb_kernel_db::Conn` (the pool or the open transaction) and `DbError`, never a sqlx type, so it
+//! `oxb_kernel_db::Conn` (the pool or the open transaction) and `DbError`, never a sqlx type, so it
 //! stays object safe and testable with a fake. The consumer traits are the ones the users module
-//! needs from modules that are not ported yet or live in other crates; `rb_app` adapts providers
+//! needs from modules that are not ported yet or live in other crates; `oxb_app` adapts providers
 //! to them in `adapters/users_<provider>.rs` (ENG-583, ENG-570).
 
-use std::collections::HashMap;
 use std::time::Duration;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use rb_kernel_core::AppError;
-use rb_kernel_db::{Conn, DbError};
-use rb_mod_users_port::AuthMember;
-use rb_mod_users_port::notifications::{MailAudienceMember, MailAudienceQuery, MailMember};
+use oxb_kernel_core::AppError;
+use oxb_kernel_db::{Conn, DbError};
+use oxb_mod_users_port::AuthMember;
+use oxb_mod_users_port::notifications::{MailAudienceMember, MailAudienceQuery, MailMember};
 
 use super::Accounts;
 use crate::domain::User;
@@ -27,12 +26,11 @@ pub struct DirectoryCursor {
     pub id: String,
 }
 
-/// One page read of the directory: ACTIVE members except `viewer_id` and `exclude`, whose first
+/// One page read of the directory: ACTIVE members except `viewer_id`, whose first
 /// name contains `query`, newest first after `after`.
 #[derive(Debug, Clone)]
 pub struct DirectoryQuery {
     pub viewer_id: String,
-    pub exclude: Vec<String>,
     pub query: String,
     pub after: Option<(DateTime<Utc>, String)>,
     pub limit: i64,
@@ -113,23 +111,13 @@ pub trait Repository: Send + Sync {
         now: DateTime<Utc>,
     ) -> Result<(), DbError>;
 
-    /// Sets `phone` and `updated_at`; a unique violation is a `DbError` of kind `Unique`.
-    async fn set_phone(
-        &self,
-        conn: Conn<'_>,
-        id: &str,
-        phone: &str,
-        now: DateTime<Utc>,
-    ) -> Result<(), DbError>;
-
-    /// Unlink keeps the row in line with the identities (ACC-23, ACC-152): sets `email` when
-    /// given, clears `phone` when asked, and stamps `updated_at`.
+    /// Unlink keeps the row in line with the identities (ACC-23): sets `email` when given and
+    /// stamps `updated_at`.
     async fn set_contact_after_unlink(
         &self,
         conn: Conn<'_>,
         id: &str,
         email: Option<&str>,
-        clear_phone: bool,
         now: DateTime<Utc>,
     ) -> Result<(), DbError>;
 
@@ -229,51 +217,9 @@ pub trait ConsentCheck: Send + Sync {
     async fn has_current_consent(&self, user_id: &str) -> Result<bool, AppError>;
 }
 
-/// The blocks of a member, either way (safety module).
-#[async_trait]
-pub trait Blocks: Send + Sync {
-    async fn blocked_ids(&self, user_id: &str) -> Result<Vec<String>, AppError>;
-}
-
-/// The first photo of members (photos module).
-#[async_trait]
-pub trait Photos: Send + Sync {
-    /// The URL of the first visible photo by member id, in one batch; a member without a photo is
-    /// absent.
-    async fn first_photo_urls(&self, ids: &[String]) -> Result<HashMap<String, String>, AppError>;
-}
-
-/// The search filters and list marks other modules own (ADM-8, ADM-9): one batch per page of
-/// members.
-#[async_trait]
-pub trait AdminIndex: Send + Sync {
-    /// The reported member of a report id (search by report id).
-    async fn reported_user_of(&self, report_id: &str) -> Result<Option<String>, AppError>;
-    /// The ids with an active or grace entitlement of `tier`; `None` is any paid tier.
-    async fn paid_among(
-        &self,
-        ids: &[String],
-        tier: Option<&str>,
-    ) -> Result<std::collections::HashSet<String>, AppError>;
-    /// The ids with an unresolved automatic flag.
-    async fn flagged_among(
-        &self,
-        ids: &[String],
-    ) -> Result<std::collections::HashSet<String>, AppError>;
-    /// The ids with an open report against them.
-    async fn open_reported_among(
-        &self,
-        ids: &[String],
-    ) -> Result<std::collections::HashSet<String>, AppError>;
-}
-
-/// The providers the users module consumes, bound at boot by `rb_app::modules::users`.
+/// The providers the users module consumes, bound at boot by `oxb_app::modules::users`.
 #[derive(Clone)]
 pub struct Consumers {
     pub accounts: std::sync::Arc<dyn Accounts>,
     pub consent: std::sync::Arc<dyn ConsentCheck>,
-    pub blocks: std::sync::Arc<dyn Blocks>,
-    pub photos: std::sync::Arc<dyn Photos>,
-    pub exports: std::sync::Arc<dyn super::Exports>,
-    pub admin_index: std::sync::Arc<dyn AdminIndex>,
 }

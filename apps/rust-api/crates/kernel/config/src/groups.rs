@@ -25,15 +25,6 @@ pub enum DeployMode {
     Cluster,
 }
 
-/// SMS_PROVIDER.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum SmsProvider {
-    #[default]
-    Stub,
-    Twilio,
-    Email,
-}
-
 #[derive(Debug, Clone)]
 pub struct App {
     pub node_env: String,
@@ -97,19 +88,8 @@ pub struct Auth {
     pub google_client_id_ios: Option<String>,
     pub google_client_id_android: Option<String>,
     pub google_client_id_web: Option<String>,
-    pub facebook_app_id: Option<String>,
-    pub facebook_app_secret: Sec,
-    pub apple_bundle_id: Option<String>,
-    pub apple_services_id: Option<String>,
-    pub apple_team_id: Option<String>,
-    pub apple_key_id: Option<String>,
-    /// Base64 of the .p8.
-    pub apple_private_key: Sec,
-    /// Test seam (RB-3.16): overrides of the identity providers' endpoints; unset in production.
+    /// Test seam (RB-3.16): override of the identity provider's endpoint; unset in production.
     pub idp_google_certs_url: Option<String>,
-    pub idp_apple_base: Option<String>,
-    pub idp_facebook_base: Option<String>,
-    pub idp_graph_base: Option<String>,
     /// AES-256-GCM key, base64 of 32 bytes.
     pub encryption_key: Sec,
     /// HMAC key of the ban list (ACC-70).
@@ -134,17 +114,6 @@ pub struct Mail {
 }
 
 #[derive(Debug, Clone)]
-pub struct Sms {
-    pub provider: SmsProvider,
-    pub allowed_countries: Vec<String>,
-    pub email_domain: String,
-    pub twilio_account_sid: Option<String>,
-    pub twilio_auth_token: Sec,
-    pub twilio_messaging_service_sid: Option<String>,
-    pub twilio_from: Option<String>,
-}
-
-#[derive(Debug, Clone)]
 pub struct Push {
     pub expo_access_token: Sec,
 }
@@ -160,8 +129,6 @@ pub struct Storage {
     pub key_prefix: String,
     pub presign_ttl: Duration,
     pub public_url: Option<String>,
-    /// When set, photo URLs are `<PHOTO_CDN_URL>/<key>` instead of presigned.
-    pub photo_cdn_url: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -197,23 +164,6 @@ pub struct Limits {
     pub password_hash_max_wait: Duration,
 }
 
-/// App Store and Google Play in-app purchases (subscriptions.md).
-#[derive(Debug, Clone)]
-pub struct Stores {
-    pub app_store_bundle_id: Option<String>,
-    pub app_store_issuer_id: Option<String>,
-    pub app_store_key_id: Option<String>,
-    pub app_store_private_key: Sec,
-    pub app_store_environment: String,
-    pub app_store_app_apple_id: Option<String>,
-    pub app_store_accept_sandbox: bool,
-    pub app_store_root_certs: Vec<String>,
-    pub google_play_package_name: Option<String>,
-    pub google_play_service_account: Sec,
-    pub google_play_pubsub_audience: Option<String>,
-    pub google_play_pubsub_service_account_email: Option<String>,
-}
-
 impl App {
     pub(crate) fn read(r: &mut Reader) -> Self {
         let node_env = r.string("NODE_ENV", "development");
@@ -247,7 +197,7 @@ impl Db {
         Self {
             url: Secret::new(r.string(
                 "DATABASE_URL",
-                "postgresql://user:password@localhost:5432/boilerplate?sslmode=disable",
+                "postgresql://user:password@localhost:5432/oxbourse?sslmode=disable",
             )),
             statement_timeout: r.millis("DB_STATEMENT_TIMEOUT_MS", 10_000),
             max_open_conns: r.parse("DB_MAX_OPEN_CONNS", "20"),
@@ -326,17 +276,7 @@ impl Auth {
             google_client_id_ios: r.opt("GOOGLE_CLIENT_ID_IOS"),
             google_client_id_android: r.opt("GOOGLE_CLIENT_ID_ANDROID"),
             google_client_id_web: r.opt("GOOGLE_CLIENT_ID_WEB"),
-            facebook_app_id: r.opt("FACEBOOK_APP_ID"),
-            facebook_app_secret: r.secret("FACEBOOK_APP_SECRET"),
-            apple_bundle_id: r.opt("APPLE_BUNDLE_ID"),
-            apple_services_id: r.opt("APPLE_SERVICES_ID"),
-            apple_team_id: r.opt("APPLE_TEAM_ID"),
-            apple_key_id: r.opt("APPLE_KEY_ID"),
-            apple_private_key: r.secret("APPLE_PRIVATE_KEY"),
             idp_google_certs_url: r.opt("IDP_GOOGLE_CERTS_URL"),
-            idp_apple_base: r.opt("IDP_APPLE_BASE_URL"),
-            idp_facebook_base: r.opt("IDP_FACEBOOK_BASE_URL"),
-            idp_graph_base: r.opt("IDP_GRAPH_BASE_URL"),
             encryption_key: r.secret("APP_ENCRYPTION_KEY"),
             ban_list_secret: r.secret("BAN_LIST_SECRET"),
             admin_email: r.opt("ADMIN_EMAIL"),
@@ -360,44 +300,14 @@ impl Mail {
             smtp_user: r.opt("SMTP_USER"),
             smtp_password: r.secret("SMTP_PASSWORD"),
             smtp_secure: r.bool("SMTP_SECURE", false),
-            from: r.string(
-                "MAIL_FROM",
-                "Boilerplate <no-reply@boilerplate.example.com>",
-            ),
+            from: r.string("MAIL_FROM", "Oxbourse <no-reply@oxbourse.example.com>"),
             marketing_from: r.string(
                 "MARKETING_MAIL_FROM",
-                "Boilerplate <hello@boilerplate.example.com>",
+                "Oxbourse <hello@oxbourse.example.com>",
             ),
             marketing_unsubscribe_secret: r.secret("MARKETING_UNSUBSCRIBE_SECRET"),
             email_webhook_secret: r.secret("EMAIL_WEBHOOK_SECRET"),
             ses_sns_topic_arns: r.list("SES_SNS_TOPIC_ARNS", ""),
-        }
-    }
-}
-
-impl Sms {
-    pub(crate) fn read(r: &mut Reader) -> Self {
-        let provider = match r.string("SMS_PROVIDER", "stub").as_str() {
-            "stub" => SmsProvider::Stub,
-            "twilio" => SmsProvider::Twilio,
-            "email" => SmsProvider::Email,
-            other => {
-                r.push(crate::ConfigError::Invalid {
-                    var: "SMS_PROVIDER",
-                    value: other.to_string(),
-                    reason: "is not one of stub, twilio, email".into(),
-                });
-                SmsProvider::Stub
-            }
-        };
-        Self {
-            provider,
-            allowed_countries: r.list("SMS_ALLOWED_COUNTRIES", "VN"),
-            email_domain: r.string("SMS_EMAIL_DOMAIN", "phone.test"),
-            twilio_account_sid: r.opt("TWILIO_ACCOUNT_SID"),
-            twilio_auth_token: r.secret("TWILIO_AUTH_TOKEN"),
-            twilio_messaging_service_sid: r.opt("TWILIO_MESSAGING_SERVICE_SID"),
-            twilio_from: r.opt("TWILIO_FROM"),
         }
     }
 }
@@ -422,7 +332,6 @@ impl Storage {
             key_prefix: r.plain("S3_KEY_PREFIX"),
             presign_ttl: r.seconds("S3_PRESIGN_TTL_S", 900),
             public_url: r.opt("S3_PUBLIC_URL"),
-            photo_cdn_url: r.opt("PHOTO_CDN_URL"),
         }
     }
 }
@@ -459,26 +368,6 @@ impl Limits {
             shutdown_drain: r.millis("SHUTDOWN_DRAIN_MS", 5_000),
             password_hash_concurrency: r.parse("PASSWORD_HASH_CONCURRENCY", "0"),
             password_hash_max_wait: r.millis("PASSWORD_HASH_MAX_WAIT_MS", 2_000),
-        }
-    }
-}
-
-impl Stores {
-    pub(crate) fn read(r: &mut Reader) -> Self {
-        Self {
-            app_store_bundle_id: r.opt("APP_STORE_BUNDLE_ID"),
-            app_store_issuer_id: r.opt("APP_STORE_ISSUER_ID"),
-            app_store_key_id: r.opt("APP_STORE_KEY_ID"),
-            app_store_private_key: r.secret("APP_STORE_PRIVATE_KEY"),
-            app_store_environment: r.string("APP_STORE_ENVIRONMENT", "Sandbox"),
-            app_store_app_apple_id: r.opt("APP_STORE_APP_APPLE_ID"),
-            app_store_accept_sandbox: r.bool("APP_STORE_ACCEPT_SANDBOX", false),
-            app_store_root_certs: r.list("APP_STORE_ROOT_CERTS", ""),
-            google_play_package_name: r.opt("GOOGLE_PLAY_PACKAGE_NAME"),
-            google_play_service_account: r.secret("GOOGLE_PLAY_SERVICE_ACCOUNT"),
-            google_play_pubsub_audience: r.opt("GOOGLE_PLAY_PUBSUB_AUDIENCE"),
-            google_play_pubsub_service_account_email: r
-                .opt("GOOGLE_PLAY_PUBSUB_SERVICE_ACCOUNT_EMAIL"),
         }
     }
 }

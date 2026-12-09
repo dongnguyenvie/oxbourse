@@ -1,5 +1,5 @@
-use rb_kernel_core::enums::{LegalDocumentType, Locale};
-use rb_kernel_core::{AppError, codes, ids};
+use oxb_kernel_core::enums::{LegalDocumentType, Locale};
+use oxb_kernel_core::{AppError, codes, ids};
 use serde_json::json;
 
 use super::cache::VERSIONS_KEY;
@@ -41,7 +41,7 @@ impl UseCases {
         if let Err(e) = self.repo.create_legal(tx.conn(), &doc, actor_id).await {
             let _ = tx.rollback().await;
             return Err(
-                if e.constraint_kind() == Some(rb_kernel_db::ConstraintKind::Unique) {
+                if e.constraint_kind() == Some(oxb_kernel_db::ConstraintKind::Unique) {
                     AppError::bad_request(codes::VERSION_EXISTS, "")
                 } else {
                     AppError::internal(e)

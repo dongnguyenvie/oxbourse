@@ -1,7 +1,7 @@
 //! The invitation mail of a new staff account (template `admin-invite`).
 
-use rb_infra_mailer::Data;
-use rb_kernel_core::AppError;
+use oxb_infra_mailer::Data;
+use oxb_kernel_core::AppError;
 
 use super::UseCases;
 

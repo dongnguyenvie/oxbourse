@@ -5,7 +5,7 @@
 pub enum AppRunError {
     /// A refusal of ENG-488 (deploy mode, workers, drivers).
     #[error("{0}")]
-    Refused(#[from] rb_kernel_config::ConfigError),
+    Refused(#[from] oxb_kernel_config::ConfigError),
     /// A component could not be built from its config.
     #[error("{component}: {reason}")]
     Component {
@@ -15,13 +15,13 @@ pub enum AppRunError {
     /// A module's jobs, schedules or listeners could not be registered, or the workers refused to
     /// start.
     #[error("{0}")]
-    Queue(#[from] rb_infra_queue::QueueError),
+    Queue(#[from] oxb_infra_queue::QueueError),
     /// The HTTP listener failed.
     #[error("http: {0}")]
     Http(#[from] std::io::Error),
     /// A module that binds a guard validator was built twice (ENG-584).
     #[error("{0}")]
-    Bind(#[from] rb_kernel_http::AlreadyBound),
+    Bind(#[from] oxb_kernel_http::AlreadyBound),
     /// A module's seeder failed.
     #[error("seed {module}: {reason}")]
     Seed {

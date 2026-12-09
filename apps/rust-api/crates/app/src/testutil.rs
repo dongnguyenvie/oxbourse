@@ -3,14 +3,14 @@
 use std::io::Write;
 use std::sync::{Arc, Mutex};
 
-use rb_kernel_config::{Config, Vars};
+use oxb_kernel_config::{Config, Vars};
 
 /// A config from the defaults plus `pairs`; a refusal fails the test.
 pub(crate) fn cfg(pairs: &[(&str, &str)]) -> Config {
     try_cfg(pairs).unwrap_or_else(|e| panic!("config refused: {e}"))
 }
 
-pub(crate) fn try_cfg(pairs: &[(&str, &str)]) -> Result<Config, rb_kernel_config::ConfigErrors> {
+pub(crate) fn try_cfg(pairs: &[(&str, &str)]) -> Result<Config, oxb_kernel_config::ConfigErrors> {
     Config::from_vars(&Vars::from_pairs(pairs.iter().copied()))
 }
 
@@ -26,7 +26,6 @@ pub(crate) const PRODUCTION: &[(&str, &str)] = &[
     ("JWT_PRIVATE_KEY", "private"),
     ("JWT_PUBLIC_KEY", "public"),
     ("BAN_LIST_SECRET", "ban-secret-ban-secret-ban-secret"),
-    ("SMS_PROVIDER", "twilio"),
     ("SMTP_HOST", "smtp.example.com"),
 ];
 

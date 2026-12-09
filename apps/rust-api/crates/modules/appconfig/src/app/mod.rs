@@ -17,18 +17,18 @@ mod update_app_config;
 
 use std::sync::Arc;
 
-use rb_infra_cache::Cache;
-use rb_kernel_core::Clock;
-use rb_kernel_db::Db;
-use rb_kernel_http::{GuardState, Guards};
+use oxb_infra_cache::Cache;
+use oxb_kernel_core::Clock;
+use oxb_kernel_db::Db;
+use oxb_kernel_http::{GuardState, Guards};
 
 pub use app_status::Status;
 pub use audit::Meta;
 pub use consent_versions::Consents;
 pub use legal_provider::LegalProvider;
+pub use oxb_mod_admin_port::StaffAction;
 pub use ports::{Audit, Repository};
 pub use publish_legal_document::PublishInput;
-pub use rb_mod_admin_port::StaffAction;
 
 /// The use cases of the module on their shared components.
 pub struct UseCases {

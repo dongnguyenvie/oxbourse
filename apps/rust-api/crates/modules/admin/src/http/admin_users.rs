@@ -4,9 +4,9 @@ use std::sync::Arc;
 
 use axum::extract::State;
 use chrono::{DateTime, Utc};
-use rb_kernel_core::enums::{MemberStatus, SubscriptionTier};
-use rb_kernel_core::{AppError, FieldError, PageInput};
-use rb_kernel_http::{AdminAuth, HttpResult, Json, PageInfoBody, Query, RequestContext};
+use oxb_kernel_core::enums::MemberStatus;
+use oxb_kernel_core::{AppError, FieldError, PageInput};
+use oxb_kernel_http::{AdminAuth, HttpResult, Json, PageInfoBody, Query, RequestContext};
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 
@@ -48,39 +48,6 @@ impl From<MemberStatusChoice> for MemberStatus {
     }
 }
 
-// `SubscriptionTier` on the wire.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, ToSchema)]
-pub enum TierChoice {
-    #[serde(rename = "FREE")]
-    Free,
-    #[serde(rename = "PREMIUM")]
-    Premium,
-}
-
-impl From<TierChoice> for SubscriptionTier {
-    fn from(t: TierChoice) -> Self {
-        match t {
-            TierChoice::Free => Self::Free,
-            TierChoice::Premium => Self::Premium,
-        }
-    }
-}
-
-// An optional boolean query parameter.
-#[derive(Debug, Clone, Copy, Deserialize, ToSchema)]
-pub enum FlagChoice {
-    #[serde(rename = "true")]
-    True,
-    #[serde(rename = "false")]
-    False,
-}
-
-impl FlagChoice {
-    fn value(self) -> bool {
-        matches!(self, Self::True)
-    }
-}
-
 // The query of `adminUsers`.
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
@@ -99,16 +66,6 @@ pub struct AdminUsersQuery {
     #[serde(default)]
     #[param(inline)]
     status: Option<MemberStatusChoice>,
-    #[serde(default)]
-    #[param(inline)]
-    tier: Option<TierChoice>,
-    /// Has an unresolved automatic flag
-    #[serde(default)]
-    #[param(inline)]
-    flagged: Option<FlagChoice>,
-    #[serde(default, rename = "hasOpenReport")]
-    #[param(inline)]
-    has_open_report: Option<FlagChoice>,
 }
 
 fn default_first() -> i64 {
@@ -130,8 +87,6 @@ pub struct UserListItemBody {
     status: MemberStatusChoice,
     deleted: bool,
     created_at: DateTime<Utc>,
-    flagged: bool,
-    has_open_report: bool,
 }
 
 // A page of members (ENG-61).
@@ -153,8 +108,6 @@ impl From<UserListItem> for UserListItemBody {
             status: status_choice(i.status),
             deleted: i.deleted,
             created_at: i.created_at,
-            flagged: i.flagged,
-            has_open_report: i.has_open_report,
         }
     }
 }
@@ -201,9 +154,6 @@ pub(super) async fn admin_users(
             UserSearch {
                 query: q.query.unwrap_or_default(),
                 status: q.status.map(Into::into),
-                tier: q.tier.map(Into::into),
-                flagged: q.flagged.map(FlagChoice::value),
-                has_open_report: q.has_open_report.map(FlagChoice::value),
                 can_see_private: false,
                 page: PageInput {
                     first: q.first,
