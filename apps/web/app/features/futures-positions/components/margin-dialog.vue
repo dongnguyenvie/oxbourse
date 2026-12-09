@@ -55,7 +55,7 @@ watch([type, amount], () => actions.reset());
 async function confirm() {
   touched.value = true;
   if (!props.position || issue.value) return;
-  const out = await actions.adjustMargin(props.position.symbol, type.value, amount.value);
+  const out = await actions.adjustMargin(props.position, type.value, amount.value);
   if (!out) return;
   pushAlert(t(`futuresPositions.margin.done.${type.value}`), { status: 'success' });
   open.value = false;

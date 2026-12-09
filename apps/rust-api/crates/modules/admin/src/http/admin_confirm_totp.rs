@@ -36,7 +36,7 @@ impl AdminTotpCodeRequest {
     post,
     path = "/admin/auth/totp/confirm",
     operation_id = "adminConfirmTotp",
-    tag = "admin-auth",
+    tag = "admin",
     summary = "First sign-in: confirms the authenticator",
     description = "Returns the session and the recovery codes (shown once).",
     request_body = AdminTotpCodeRequest,

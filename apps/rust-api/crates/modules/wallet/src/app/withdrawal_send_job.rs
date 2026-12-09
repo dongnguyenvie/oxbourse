@@ -37,6 +37,7 @@ use super::admin_approve_withdrawal::{AUDIT_ENTITY, audit_state};
 use crate::domain::{
     ERROR_MAX, NetworkKind, SEND_BATCH, SendNetwork, SignedWithdrawal, Withdrawal, address_bytes,
     can_move, fee_caps, gas_limit, is_final, next_nonce, rebroadcast_due, withdrawal_call,
+    withdrawal_not_found,
 };
 
 /// The audit action of a signed withdrawal (WAL-32).
@@ -436,7 +437,7 @@ impl UseCases {
             .repo
             .lock_withdrawal(self.db.conn(), id)
             .await?
-            .ok_or_else(|| AppError::not_found("withdrawal not found"))?;
+            .ok_or_else(withdrawal_not_found)?;
         let net = self
             .registry()
             .await?

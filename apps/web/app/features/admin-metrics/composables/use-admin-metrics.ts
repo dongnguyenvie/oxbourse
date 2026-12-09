@@ -7,7 +7,7 @@ import {
   PRODUCT_TIME_ZONE,
   todayInTimeZone,
 } from '@repo/core';
-import { adminMetrics } from '~/core/api/__generated__/admin/admin-metrics/admin-metrics';
+import { adminMetrics } from '~/core/api/__generated__/admin/admin/admin';
 import type {
   MetricResult as ApiMetricResult,
   MetricSeries as ApiMetricSeries,
