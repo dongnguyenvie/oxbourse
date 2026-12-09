@@ -37,7 +37,7 @@ MKD ids on the branch (ENG-531).
 
 ## Files owned
 
-- Create: `apps/rust-api/migrations/20261209181701_futures_trigger_orders.sql`,
+- Create: `apps/rust-api/migrations/20261209181900_futures_trigger_orders.sql`,
   `apps/rust-api/crates/modules/futures/src/app/triggers.rs`,
   `apps/rust-api/crates/modules/futures/src/{app,http}/get_futures_depth.rs`,
   `apps/web/app/features/futures-trade/futures-trade-api.ts`
@@ -90,7 +90,7 @@ MKD ids on the branch (ENG-531).
 ## Notes
 
 - Renumbered from OXB-8.14 (the test phase filed 8.14..8.16 on `task/oxb-8-12`); branch
-  `task/oxb-8-14`. Migration `20261209181701_futures_trigger_orders.sql`.
+  `task/oxb-8-14`. Migration `20261209181900_futures_trigger_orders.sql`.
 - Design: the stored `untriggered` rows are the trigger book's source of truth. The risk loop
   rebuilds `TriggerBook` per tick from them (armed = no parent or the parent filled), so a restart
   loses nothing and needs no trigger snapshot; the module applies a tick's decisions in one
@@ -102,7 +102,7 @@ MKD ids on the branch (ENG-531).
   the hold, FUT-13).
 - Depth: `SpotDepth` generalized over the engine name in `adapters/spot_depth.rs`
   (`FuturesDepth` on `perp`); the web reuses the spot `OrderBookPanel` with `fetchPerpDepth`.
-- New rules: FUT-18, FUT-19, FUT-20, XAP-39, XUI-16, MKD-27; edited FUT-12, FUT-17, RSK-28,
+- New rules: FUT-18, FUT-19, FUT-20, XAP-39, XUI-16, MKD-29; edited FUT-12, FUT-17, RSK-28,
   XAP-36, XUI-15. New code `WOULD_IMMEDIATELY_TRIGGER` (compat `-2021`).
 - Tests for OXB-8.12 to un-ignore: the 4 stop / TP-SL stubs of `oxb_engine_risk` `tests/tables.rs`,
   `getFuturesDepth` (app and http), `placeFuturesOrder` rules and http (conditional types).
