@@ -37,7 +37,7 @@ pub use drivers::Runtime;
 pub use error::AppRunError;
 pub use metrics::MetricsSet;
 pub use observe::{ObservabilityGuard, init_observability};
-pub use run::{BLOCKING_GRACE, block_on, run, run_until};
+pub use run::{BLOCKING_GRACE, block_on, install_tls_provider, run, run_until};
 pub use service::{Service, run_service};
 pub use single::run_single;
 
