@@ -45,7 +45,10 @@ const earned = computed(() =>
       <span class="text-sm text-muted-foreground">{{
         $t('copyDesk.lead.rate', { rate: percent(state.portfolio.value.profitShareBps) })
       }}</span>
-      <p v-if="state.portfolio.value.moderationReason" class="w-full rounded-lg border bg-muted/40 p-3 text-sm">
+      <p
+        v-if="state.portfolio.value.moderationReason"
+        class="w-full rounded-lg border bg-muted/40 p-3 text-sm"
+      >
         <span class="font-medium">{{ $t('copyDesk.lead.reason') }}</span>
         {{ state.portfolio.value.moderationReason }}
       </p>

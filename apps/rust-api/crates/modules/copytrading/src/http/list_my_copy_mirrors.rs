@@ -11,8 +11,8 @@ use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
 
 use super::schemas::{invalid, member_id};
+use crate::app::ListMyCopyMirrors as MirrorLine;
 use crate::app::UseCases;
-use crate::infra::my_activity::MirrorLine;
 
 // The query of `listMyCopyMirrors`.
 #[derive(Debug, Deserialize, IntoParams)]
