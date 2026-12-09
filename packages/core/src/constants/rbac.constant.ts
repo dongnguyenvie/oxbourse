@@ -33,6 +33,7 @@ const ADMIN_PERMS: PermissionKey[] = [
   PermissionKey.EXCHANGE_WALLET_APPROVE,
   PermissionKey.EXCHANGE_LEDGER_READ,
   PermissionKey.EXCHANGE_LEDGER_ADJUST,
+  PermissionKey.EXCHANGE_FAUCET_GRANT,
   PermissionKey.EXCHANGE_MARKETS_WRITE,
   PermissionKey.EXCHANGE_RISK_READ,
   PermissionKey.EXCHANGE_BINARY_WRITE,

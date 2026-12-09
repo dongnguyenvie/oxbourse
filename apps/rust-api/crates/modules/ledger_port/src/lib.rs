@@ -73,6 +73,8 @@ pub enum EntryKind {
     Insurance,
     /// A staff adjustment.
     Adjustment,
+    /// A demo faucet top-up from `system:faucet` (FCT-11).
+    Faucet,
 }
 
 /// Who owns an account (LED-1): a member, or a system account such as `fees` or

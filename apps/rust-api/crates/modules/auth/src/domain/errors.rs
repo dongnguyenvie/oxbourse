@@ -80,3 +80,9 @@ pub fn account_banned() -> AppError {
 pub fn account_pending_deletion() -> AppError {
     AppError::forbidden(codes::ACCOUNT_PENDING_DELETION, "account pending deletion")
 }
+
+/// 400 `EMAIL_REQUIRED`: a step-up code goes to the member's email, and the account has none
+/// (SEC-9).
+pub fn email_required() -> AppError {
+    AppError::bad_request(codes::EMAIL_REQUIRED, "the account has no email")
+}
