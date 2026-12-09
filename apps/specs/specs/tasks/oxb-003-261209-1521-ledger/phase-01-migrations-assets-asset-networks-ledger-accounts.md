@@ -3,7 +3,7 @@ title: "OXB-3.1 Migrations: assets, asset_networks, ledger accounts, entries, po
 id: OXB-3.1
 kind: phase
 plan: OXB-3
-status: in-progress
+status: done
 area: rust
 model: opus
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 1
 started: "2026-12-09"
-started_at: "2026-12-09T09:15:09.572Z"
+finished: "2026-12-09"
+minutes: 4
 ---
 
 # OXB-3.1 Migrations: assets, asset_networks, ledger accounts, entries, postings (partitioned), balances, conservation trigger
@@ -60,3 +61,4 @@ LED-1, LED-2, LED-3, LED-4, LED-40, LED-41, WAL-2; rules not yet specified are w
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 4m: assets, asset_networks, ledger accounts/entries/postings (monthly partitions, ledger_ensure_partitions), balances, conservation + append-only triggers; verified on local PG
