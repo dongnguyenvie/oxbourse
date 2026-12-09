@@ -60,6 +60,7 @@ export const ROUTES = {
     /** Prefix of every spot screen: the nav item stays active on any symbol. */
     tradeSpot: '/app/trade/spot',
     tradeSpotDetail: pageWith('/app/trade/spot/:symbol()'),
+    tradeFuturesDetail: pageWith('/app/trade/futures/:symbol()'),
   },
   /** Admin console — needs a session with an admin role. */
   admin: {
@@ -83,7 +84,11 @@ export const ROUTES = {
     assets: page('/admin/assets'),
     admins: page('/admin/admins'),
     ledger: page('/admin/ledger'),
+    /** Withdrawals queue with four-eyes (XAD-30). */
+    withdrawals: page('/admin/withdrawals'),
+    faucet: page('/admin/faucet'),
     markets: page('/admin/markets'),
+    futuresRisk: page('/admin/futures-risk'),
   },
 } as const;
 
@@ -190,9 +195,27 @@ export const ADMIN_NAV = [
     permission: PermissionKey.EXCHANGE_LEDGER_READ,
   },
   {
+    labelKey: 'nav.admin.withdrawals',
+    to: ROUTES.admin.withdrawals,
+    icon: 'ArrowUpFromLine',
+    permission: PermissionKey.EXCHANGE_WALLET_APPROVE,
+  },
+  {
+    labelKey: 'nav.admin.faucet',
+    to: ROUTES.admin.faucet,
+    icon: 'Droplets',
+    permission: PermissionKey.EXCHANGE_FAUCET_GRANT,
+  },
+  {
     labelKey: 'nav.admin.markets',
     to: ROUTES.admin.markets,
     icon: 'CandlestickChart',
     permission: PermissionKey.EXCHANGE_MARKETS_WRITE,
+  },
+  {
+    labelKey: 'nav.admin.futuresRisk',
+    to: ROUTES.admin.futuresRisk,
+    icon: 'ShieldAlert',
+    permission: PermissionKey.EXCHANGE_RISK_READ,
   },
 ] as const;

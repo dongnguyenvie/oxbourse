@@ -1,0 +1,30 @@
+[package]
+name = "oxb_mod_faucet"
+version = "0.0.0"
+edition = "2024"
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+oxb_kernel_core = { path = "../../kernel/core" }
+oxb_kernel_db = { path = "../../kernel/db" }
+oxb_kernel_http = { path = "../../kernel/http" }
+oxb_kernel_platform = { path = "../../kernel/platform" }
+oxb_kernel_money = { path = "../../kernel/money" }
+oxb_kernel_config = { path = "../../kernel/config" }
+# Re-exported for the `oxb_app` ledger adapter of `Funds` (FCT-11).
+oxb_mod_ledger_port = { path = "../ledger_port" }
+oxb_infra_audit = { path = "../../infra/audit" }
+oxb_infra_ratelimit = { path = "../../infra/ratelimit" }
+axum.workspace = true
+async-trait.workspace = true
+chrono.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+tracing.workspace = true
+utoipa.workspace = true
+uuid.workspace = true

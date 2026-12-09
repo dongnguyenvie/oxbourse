@@ -1,0 +1,452 @@
+//! Conditional orders after placement (FUT-8, FUT-18, FUT-19): what the risk service reads to build
+//! a symbol's trigger book, the decisions of a tick applied in one transaction (a fired order turns
+//! `pending` with the message id of its place command, the others expire), the place commands
+//! appended after the commit and sent again when one was lost, the expiry of a liquidated member's
+//! conditional orders, and the ends the projector and the cancel operations share: an untriggered
+//! order cancelled or expired with its hold released, the TP/SL of an order that ended unfilled,
+//! and the armed TP/SL of a position that went flat.
+
+use chrono::{DateTime, Utc};
+use oxb_kernel_core::AppError;
+use oxb_kernel_db::Tx;
+use uuid::Uuid;
+
+use super::risk_loop::lots_of;
+use super::streams::Outbox;
+use super::{Funds, FuturesOrder, UseCases};
+use crate::domain::{
+    EngineOrder, Market, MarketStatus, OrderKind, OrderType, Side, TimeInForce, TriggerDecision,
+    TriggerExpiry, TriggerOrder, TriggerTick, WorkingType,
+};
+use crate::infra::{self, OrderRow};
+
+/// A fired order not on the log for this long is appended again (FUT-19).
+const RESEND_AFTER_MS: i64 = 2_000;
+
+fn bad(what: &str) -> AppError {
+    AppError::internal(format!("futures: bad {what}"))
+}
+
+/// Queues the `orders` frame of order `id` (FUT-17).
+pub(crate) async fn queue(tx: &mut Tx<'_>, outbox: &mut Outbox, id: i64) -> Result<(), AppError> {
+    if let Some(row) = infra::order_for_update(tx, id).await? {
+        outbox.order(tx, &FuturesOrder::from(row)).await?;
+    }
+    Ok(())
+}
+
+/// Ends untriggered order `id` in `status` with `reason`, releases its hold and queues its frame;
+/// false when it was no longer untriggered. The TP/SL attached to it expire with it (FUT-8).
+pub(crate) async fn end_untriggered(
+    funds: &dyn Funds,
+    tx: &mut Tx<'_>,
+    outbox: &mut Outbox,
+    id: i64,
+    status: &str,
+    reason: Option<&str>,
+    now: DateTime<Utc>,
+) -> Result<bool, AppError> {
+    let Some(hold) = infra::end_untriggered(tx, id, status, reason, now).await? else {
+        return Ok(false);
+    };
+    if let Some(hold) = hold {
+        funds
+            .release(tx, hold, &format!("futures:order:{id}:release"))
+            .await?;
+    }
+    queue(tx, outbox, id).await?;
+    Box::pin(expire_children(funds, tx, outbox, id, now)).await?;
+    Ok(true)
+}
+
+/// The order `parent` ended without a fill: its untriggered TP/SL expire (FUT-8). An order that
+/// filled in part keeps them (they are armed).
+pub(crate) async fn expire_unfilled_children(
+    funds: &dyn Funds,
+    tx: &mut Tx<'_>,
+    outbox: &mut Outbox,
+    parent: i64,
+    now: DateTime<Utc>,
+) -> Result<(), AppError> {
+    let Some(row) = infra::order_for_update(tx, parent).await? else {
+        return Ok(());
+    };
+    if lots_zero(&row.executed_quantity) {
+        expire_children(funds, tx, outbox, parent, now).await?;
+    }
+    Ok(())
+}
+
+fn lots_zero(text: &str) -> bool {
+    text.trim_start_matches('0')
+        .trim_start_matches('.')
+        .trim_end_matches('0')
+        .trim_end_matches('.')
+        .is_empty()
+}
+
+async fn expire_children(
+    funds: &dyn Funds,
+    tx: &mut Tx<'_>,
+    outbox: &mut Outbox,
+    parent: i64,
+    now: DateTime<Utc>,
+) -> Result<(), AppError> {
+    for child in infra::untriggered_children(tx, parent).await? {
+        let reason = Some(TriggerExpiry::ParentEnded.as_str());
+        end_untriggered(funds, tx, outbox, child, "expired", reason, now).await?;
+    }
+    Ok(())
+}
+
+/// The member's position on `symbol` went flat: its armed TP/SL expire (FUT-8).
+pub(crate) async fn expire_armed_tp_sl(
+    funds: &dyn Funds,
+    tx: &mut Tx<'_>,
+    outbox: &mut Outbox,
+    member: Uuid,
+    symbol: &str,
+    now: DateTime<Utc>,
+) -> Result<(), AppError> {
+    for id in infra::armed_tp_sl(tx, member, symbol).await? {
+        let reason = Some(TriggerExpiry::PositionClosed.as_str());
+        end_untriggered(funds, tx, outbox, id, "expired", reason, now).await?;
+    }
+    Ok(())
+}
+
+/// The engine order of a fired row: its stored size, margin price (its limit price, or the
+/// slippage cap at the firing tick) and time in force.
+fn engine_order(market: &Market, row: &OrderRow) -> Result<EngineOrder, AppError> {
+    let side = Side::parse(&row.side).ok_or_else(|| bad("side"))?;
+    let tif = match row.time_in_force.as_deref() {
+        Some("gtc") => TimeInForce::Gtc,
+        Some("fok") => TimeInForce::Fok,
+        Some("post_only") => TimeInForce::PostOnly,
+        _ => TimeInForce::Ioc,
+    };
+    Ok(EngineOrder {
+        id: u64::try_from(row.id).map_err(AppError::internal)?,
+        member: row.member_id,
+        side,
+        kind: OrderKind::Limit {
+            ticks: u64::try_from(row.margin_price_ticks).map_err(AppError::internal)?,
+            lots: lots_of(market, &row.quantity)?,
+            tif,
+        },
+    })
+}
+
+impl UseCases {
+    /// The untriggered orders of `symbol` in id order, as the trigger book takes them (FUT-7,
+    /// FUT-19).
+    ///
+    /// # Errors
+    /// `UNKNOWN_SYMBOL`, a database error or a broken row.
+    pub async fn trigger_orders(&self, symbol: &str) -> Result<Vec<TriggerOrder>, AppError> {
+        let market = self.market(symbol).await?;
+        let ticks = |text: &str| {
+            text.parse()
+                .ok()
+                .and_then(|p| market.ticks(p))
+                .ok_or_else(|| bad("price"))
+        };
+        let mut out = Vec::new();
+        for r in infra::untriggered_orders(self.db.conn(), symbol).await? {
+            let o = &r.order;
+            let order_type = OrderType::parse(&o.order_type).ok_or_else(|| bad("type"))?;
+            let limit = if order_type.fires_limit() {
+                let tif = match o.time_in_force.as_deref() {
+                    Some("ioc") => TimeInForce::Ioc,
+                    Some("fok") => TimeInForce::Fok,
+                    Some("post_only") => TimeInForce::PostOnly,
+                    _ => TimeInForce::Gtc,
+                };
+                Some((ticks(o.price.as_deref().ok_or_else(|| bad("price"))?)?, tif))
+            } else {
+                None
+            };
+            out.push(TriggerOrder {
+                id: u64::try_from(o.id).map_err(AppError::internal)?,
+                member: o.member_id,
+                side: Side::parse(&o.side).ok_or_else(|| bad("side"))?,
+                order_type,
+                stop_ticks: ticks(o.stop_price.as_deref().ok_or_else(|| bad("stop price"))?)?,
+                working_type: o
+                    .working_type
+                    .as_deref()
+                    .and_then(WorkingType::parse)
+                    .ok_or_else(|| bad("working type"))?,
+                lots: if o.close_position {
+                    None
+                } else {
+                    Some(lots_of(&market, &o.quantity)?)
+                },
+                reduce_only: o.reduce_only,
+                limit,
+                parent: o
+                    .parent_order_id
+                    .map(u64::try_from)
+                    .transpose()
+                    .map_err(AppError::internal)?,
+                armed: r.armed,
+            });
+        }
+        Ok(out)
+    }
+
+    /// Applies the decisions of one tick of `symbol` (FUT-7, FUT-8, FUT-19): in one transaction
+    /// each fired order still untriggered turns `pending` at its fired size, a market execution
+    /// at the slippage cap around the tick's price (SPT-2), with the message id of FUT-7; each
+    /// other one expires with its hold released (an order that may open on a market paused to
+    /// reduce-only expires too, RSK-22). Then the place commands are appended under their
+    /// message ids, so a replayed tick adds none (EXC-21). A halted market fires nothing.
+    ///
+    /// # Errors
+    /// `UNKNOWN_SYMBOL`, a database or ledger error (nothing changed); a lost append is logged and
+    /// sent again by [`Self::resend_triggered`].
+    pub async fn apply_triggers(
+        &self,
+        symbol: &str,
+        tick: TriggerTick,
+        decisions: &[TriggerDecision],
+    ) -> Result<(), AppError> {
+        if decisions.is_empty() {
+            return Ok(());
+        }
+        let market = self.market(symbol).await?;
+        if market.status == MarketStatus::Halted {
+            return Ok(());
+        }
+        let shard = self.shard_of(symbol)?;
+        let now = self.clock.now();
+        let mut tx = self.db.begin().await?;
+        let mut outbox = Outbox::default();
+        let mut fired = Vec::new();
+        for d in decisions {
+            match *d {
+                TriggerDecision::Expire { id, reason } => {
+                    let id = i64::try_from(id).map_err(AppError::internal)?;
+                    end_untriggered(
+                        self.funds.as_ref(),
+                        &mut tx,
+                        &mut outbox,
+                        id,
+                        "expired",
+                        Some(reason.as_str()),
+                        now,
+                    )
+                    .await?;
+                }
+                TriggerDecision::Fire { id, lots } => {
+                    let id = i64::try_from(id).map_err(AppError::internal)?;
+                    let Some(row) = infra::order_for_update(&mut tx, id).await? else {
+                        continue;
+                    };
+                    if row.status != "untriggered" {
+                        continue;
+                    }
+                    if market.status == MarketStatus::ReduceOnly && !row.reduce_only {
+                        end_untriggered(
+                            self.funds.as_ref(),
+                            &mut tx,
+                            &mut outbox,
+                            id,
+                            "expired",
+                            Some("market_reduce_only"),
+                            now,
+                        )
+                        .await?;
+                        continue;
+                    }
+                    let order_type =
+                        OrderType::parse(&row.order_type).ok_or_else(|| bad("type"))?;
+                    let side = Side::parse(&row.side).ok_or_else(|| bad("side"))?;
+                    let ticks = if order_type.fires_limit() {
+                        row.price
+                            .as_deref()
+                            .and_then(|p| p.parse().ok())
+                            .and_then(|p| market.ticks(p))
+                            .ok_or_else(|| bad("price"))?
+                    } else {
+                        market
+                            .market_cap(side, market.price(tick.ticks))
+                            .ok_or_else(|| bad("slippage cap"))?
+                    };
+                    let msg_id = tick.msg_id(
+                        &market.symbol,
+                        u64::try_from(id).map_err(AppError::internal)?,
+                    );
+                    let Some(row) = infra::fire_order(
+                        &mut tx,
+                        id,
+                        &market.quantity(lots).to_string(),
+                        i64::try_from(ticks).map_err(AppError::internal)?,
+                        &msg_id,
+                        now,
+                    )
+                    .await?
+                    else {
+                        continue;
+                    };
+                    outbox
+                        .order(&mut tx, &FuturesOrder::from(row.clone()))
+                        .await?;
+                    fired.push((engine_order(&market, &row)?, msg_id));
+                }
+            }
+        }
+        tx.commit().await?;
+        outbox.send(&self.realtime).await;
+        if !fired.is_empty() {
+            self.ensure_open(shard, &market).await?;
+        }
+        for (order, msg_id) in fired {
+            self.send_fired(shard, &market.symbol, &order, &msg_id)
+                .await;
+        }
+        Ok(())
+    }
+
+    /// Appends the place command of a fired order under its message id and records its sequence;
+    /// a failure is logged (the order is sent again, FUT-19).
+    async fn send_fired(&self, shard: u32, symbol: &str, order: &EngineOrder, msg_id: &str) {
+        let sent = async {
+            let seq = self
+                .engine
+                .matching
+                .place_as(shard, symbol, order, msg_id)
+                .await?;
+            infra::set_command_seq(
+                self.db.conn(),
+                i64::try_from(order.id).map_err(AppError::internal)?,
+                i64::try_from(seq).map_err(AppError::internal)?,
+            )
+            .await?;
+            Ok::<_, AppError>(())
+        };
+        if let Err(e) = sent.await {
+            tracing::warn!(order = order.id, %symbol, err = %e, "futures: fired order not sent; retrying later");
+        }
+    }
+
+    /// Appends again the place command of each fired order of `symbol` that is not on the log
+    /// after [`RESEND_AFTER_MS`], under the same message id (EXC-21, FUT-19).
+    ///
+    /// # Errors
+    /// `UNKNOWN_SYMBOL`, a database error.
+    pub async fn resend_triggered(&self, symbol: &str) -> Result<(), AppError> {
+        let rows = infra::unsent_triggered(self.db.conn(), symbol).await?;
+        if rows.is_empty() {
+            return Ok(());
+        }
+        let market = self.market(symbol).await?;
+        let shard = self.shard_of(symbol)?;
+        let now = self.clock.now();
+        self.ensure_open(shard, &market).await?;
+        for row in rows {
+            if (now - row.updated_at).num_milliseconds() < RESEND_AFTER_MS {
+                continue;
+            }
+            let Some(msg_id) = row.trigger_msg_id.clone() else {
+                continue;
+            };
+            let order = engine_order(&market, &row)?;
+            self.send_fired(shard, &market.symbol, &order, &msg_id)
+                .await;
+        }
+        Ok(())
+    }
+
+    /// A liquidation of `member` on `symbol` started (RSK-24): its untriggered orders there expire
+    /// with their holds released.
+    ///
+    /// # Errors
+    /// A database or ledger error; nothing changed then.
+    pub async fn expire_member_triggers(&self, symbol: &str, member: Uuid) -> Result<(), AppError> {
+        let now = self.clock.now();
+        let mut tx = self.db.begin().await?;
+        let mut outbox = Outbox::default();
+        for id in infra::untriggered_of_member(&mut tx, member, symbol).await? {
+            end_untriggered(
+                self.funds.as_ref(),
+                &mut tx,
+                &mut outbox,
+                id,
+                "expired",
+                Some(TriggerExpiry::Liquidation.as_str()),
+                now,
+            )
+            .await?;
+        }
+        tx.commit().await?;
+        outbox.send(&self.realtime).await;
+        Ok(())
+    }
+
+    /// Cancels the member's untriggered order `id` (SPT-8): canceled, its hold released, its
+    /// attached TP/SL expired. `None` when it was no longer untriggered.
+    pub(crate) async fn cancel_untriggered(
+        &self,
+        member: Uuid,
+        id: i64,
+    ) -> Result<Option<FuturesOrder>, AppError> {
+        let now = self.clock.now();
+        let mut tx = self.db.begin().await?;
+        let mut outbox = Outbox::default();
+        let mine = infra::order_for_update(&mut tx, id)
+            .await?
+            .is_some_and(|r| r.member_id == member);
+        if !mine
+            || !end_untriggered(
+                self.funds.as_ref(),
+                &mut tx,
+                &mut outbox,
+                id,
+                "canceled",
+                None,
+                now,
+            )
+            .await?
+        {
+            tx.rollback().await?;
+            return Ok(None);
+        }
+        let row = infra::order_for_update(&mut tx, id)
+            .await?
+            .ok_or_else(|| AppError::internal("cancelled order vanished"))?;
+        tx.commit().await?;
+        outbox.send(&self.realtime).await;
+        Ok(Some(FuturesOrder::from(row)))
+    }
+
+    /// Cancels every untriggered order of the member on `symbol` (SPT-8); their ids.
+    pub(crate) async fn cancel_all_untriggered(
+        &self,
+        member: Uuid,
+        symbol: &str,
+    ) -> Result<Vec<i64>, AppError> {
+        let now = self.clock.now();
+        let mut tx = self.db.begin().await?;
+        let mut outbox = Outbox::default();
+        let mut out = Vec::new();
+        for id in infra::untriggered_of_member(&mut tx, member, symbol).await? {
+            if end_untriggered(
+                self.funds.as_ref(),
+                &mut tx,
+                &mut outbox,
+                id,
+                "canceled",
+                None,
+                now,
+            )
+            .await?
+            {
+                out.push(id);
+            }
+        }
+        tx.commit().await?;
+        outbox.send(&self.realtime).await;
+        Ok(out)
+    }
+}

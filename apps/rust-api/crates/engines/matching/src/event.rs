@@ -12,6 +12,9 @@ pub enum RejectReason {
     DuplicateOrder,
     /// Size or quote amount is zero.
     ZeroSize,
+    /// A limit order priced at zero ticks (SPT-2): nothing to fill against, and no price to
+    /// divide a quote amount by.
+    ZeroPrice,
     /// The order's worst-case amounts overflow the engine's integers.
     Overflow,
     /// A post-only order would take (SPT-4).

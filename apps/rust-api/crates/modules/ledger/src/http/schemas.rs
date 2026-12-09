@@ -67,6 +67,7 @@ pub enum KindChoice {
     Liquidation,
     Insurance,
     Adjustment,
+    Faucet,
 }
 
 impl From<KindChoice> for EntryKind {
@@ -83,6 +84,7 @@ impl From<KindChoice> for EntryKind {
             KindChoice::Liquidation => EntryKind::Liquidation,
             KindChoice::Insurance => EntryKind::Insurance,
             KindChoice::Adjustment => EntryKind::Adjustment,
+            KindChoice::Faucet => EntryKind::Faucet,
         }
     }
 }

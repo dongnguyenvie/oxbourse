@@ -25,7 +25,7 @@ use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, 
 pub use crate::app::{
     AccountsProvider, BanListChecker, ConsentGate, ConsentProvider, Consumers, Legal,
     LegalVersions, MemberTokenValidator, Members, PlatformReadsProvider, SanctionAppeals,
-    StepUpGate,
+    StepUpGate, StepUpProvider,
 };
 use crate::app::{Components, Settings, UseCases};
 use crate::domain::jobs::{OTP_MAIL, OtpMailPayload};
@@ -33,6 +33,12 @@ use crate::domain::jobs::{OTP_MAIL, OtpMailPayload};
 /// consumes (`adapters/admin_metrics.rs`).
 pub fn platform_reads(deps: &Deps) -> Arc<PlatformReadsProvider> {
     Arc::new(PlatformReadsProvider::new(deps.db.clone()))
+}
+
+/// The step-up reads alone (SEC-9), without the members or the guards: what money-moving modules
+/// consume (`adapters/wallet_auth.rs`).
+pub fn step_up_provider(deps: &Deps) -> Arc<StepUpProvider> {
+    Arc::new(StepUpProvider::new(deps.cache.clone(), deps.clock.clone()))
 }
 
 /// The DTOs and topics of the module, for `oxb_app` adapters.
@@ -126,8 +132,10 @@ impl AuthModule {
         let cases = build_cases(deps, consumers);
         deps.guards
             .bind_member(Arc::new(MemberTokenValidator::new(cases.clone())))?;
-        deps.guards
-            .bind_step_up(Arc::new(StepUpGate::new(cases.clone())))?;
+        deps.guards.bind_step_up(Arc::new(StepUpGate::new(
+            deps.cache.clone(),
+            deps.clock.clone(),
+        )))?;
         deps.guards
             .bind_consent(Arc::new(ConsentGate::new(cases.clone())))?;
         Ok(Self { cases })
@@ -203,7 +211,7 @@ mod tests {
             "signOut",
             "signOutEverywhere",
             "verifyEmailOtp",
-            "verifyStepUp",
+            "verifyStepUpOtp",
         ];
         assert_eq!(ops.len(), want.len(), "{ops:?}");
         for w in want {

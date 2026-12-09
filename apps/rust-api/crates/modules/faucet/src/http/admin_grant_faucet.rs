@@ -1,0 +1,80 @@
+//! `adminGrantFaucet`: `POST /v1/admin/faucet/grants` (FCT-20).
+
+use std::sync::Arc;
+
+use axum::extract::State;
+use axum::http::{HeaderMap, StatusCode};
+use oxb_kernel_http::{AdminAuth, HttpResult, Json, RequestContext};
+use serde::Deserialize;
+use utoipa::ToSchema;
+
+use super::FAUCET_GRANT;
+use super::schemas::{FaucetGrantOutput, asset_code, idempotency_key, invalid, positive_amount};
+use crate::app::{AdminGrantFaucetInput, Meta, UseCases};
+
+// The body of `adminGrantFaucet`.
+#[derive(Debug, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AdminGrantFaucetRequest {
+    /// The member to credit
+    #[schema(format = Uuid)]
+    member_id: String,
+    /// The asset code, e.g. USDT
+    #[schema(max_length = 12)]
+    asset: String,
+    /// Minor units to credit, digits, > 0
+    #[schema(pattern = r"^[0-9]{1,38}$")]
+    amount: String,
+}
+
+#[utoipa::path(
+    post,
+    path = "/admin/faucet/grants",
+    operation_id = "adminGrantFaucet",
+    tag = "admin-faucet",
+    summary = "Grant demo faucet money to a member (audited; works while paused)",
+    security(("adminBearer" = [])),
+    params(("Idempotency-Key" = String, Header, description = "1 to 128 printable ASCII characters; a repeat by the same staff member returns the first grant")),
+    request_body = AdminGrantFaucetRequest,
+    responses((status = 201, description = "Created", body = FaucetGrantOutput))
+)]
+pub(super) async fn admin_grant_faucet(
+    State(cases): State<Arc<UseCases>>,
+    AdminAuth(admin): AdminAuth,
+    ctx: RequestContext,
+    headers: HeaderMap,
+    Json(body): Json<AdminGrantFaucetRequest>,
+) -> HttpResult<(StatusCode, Json<FaucetGrantOutput>)> {
+    cases.require(&admin, FAUCET_GRANT)?;
+    let key = idempotency_key(&headers)?;
+    let member_id = body
+        .member_id
+        .parse()
+        .map_err(|_| invalid("body.memberId", "expected string to be RFC 4122 uuid"))?;
+    let asset = asset_code("body.asset", &body.asset)?;
+    let amount = positive_amount("body.amount", &body.amount)?;
+    let out = cases
+        .admin_grant_faucet(
+            &admin.admin_id,
+            AdminGrantFaucetInput {
+                member_id,
+                asset,
+                amount,
+                idempotency_key: key,
+            },
+            Meta {
+                ip: ctx.client.ip,
+                user_agent: ctx.client.user_agent,
+                request_id: ctx.request_id,
+            },
+        )
+        .await?;
+    Ok((StatusCode::CREATED, Json(out.into())))
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    #[ignore = "test ticket: http: POST /v1/admin/faucet/grants answers its contract and the problem codes"]
+    fn admin_grant_faucet_http() {}
+}

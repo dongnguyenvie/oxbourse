@@ -1,5 +1,5 @@
 import { ErrorCode } from '@repo/core';
-import { requestStepUpOtp, verifyStepUp } from '~/core/api/__generated__/member/auth/auth';
+import { requestStepUpOtp, verifyStepUpOtp } from '~/core/api/__generated__/member/auth/auth';
 import { RequestStepUpOtpRequestLocale } from '~/core/api/__generated__/member/models';
 import { errorFailure, type ActionResult, type ApiFailure } from '~/core/api/api-errors';
 import { ref } from 'vue';
@@ -64,7 +64,7 @@ export function useStepUp() {
   async function verifyCode(challengeId: string, code: string): Promise<ApiFailure | null> {
     pending.value = true;
     try {
-      await verifyStepUp({ challengeId, code });
+      await verifyStepUpOtp({ challengeId, code });
       finish(true);
       return null;
     } catch (e) {

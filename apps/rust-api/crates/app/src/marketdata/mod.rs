@@ -43,7 +43,7 @@ pub enum FeedError {
     /// A stream frame was refused.
     #[error("marketdata: {0}")]
     Publish(#[from] RealtimeError),
-    /// Folding a trade into the candles failed (MKD-29).
+    /// Folding a trade into the candles failed (MKD-30).
     #[error("marketdata: candles: {0}")]
     Candles(String),
     /// The log ended while the feed was running.
@@ -86,7 +86,7 @@ impl MarketBoard {
     }
 }
 
-/// What a feed publishes into: the realtime hub and, for spot, the candle fold (MKD-29).
+/// What a feed publishes into: the realtime hub and, for spot, the candle fold (MKD-30).
 #[derive(Clone)]
 pub struct Sinks {
     /// Where stream frames go.
@@ -101,7 +101,7 @@ pub struct Sinks {
 /// A depth diff goes out per record that changed a level, `trades.<symbol>` once per fill and
 /// `ticker.<symbol>` when the last price or the best bid or ask moved. With a candle fold, each fill
 /// is also folded into the symbol's candles at the record's time and `candles.<symbol>.<interval>`
-/// goes out for the candles it changed (MKD-29).
+/// goes out for the candles it changed (MKD-30).
 pub async fn run_feed(
     log: Arc<dyn EventLog>,
     sinks: Sinks,
@@ -135,6 +135,33 @@ pub async fn run_feed(
                 &update.trades,
             )
             .await?;
+        }
+    }
+}
+
+/// Reads `evt.<engine>.<shard>` from sequence `from` into `board` without publishing, until
+/// `stop` resolves or the log fails: the risk service's view of the perp books, the reference of
+/// the mark (RSK-8).
+pub async fn follow_board(
+    log: Arc<dyn EventLog>,
+    board: MarketBoard,
+    engine: &str,
+    shard: u32,
+    from: u64,
+    stop: impl std::future::Future<Output = ()>,
+) -> Result<(), FeedError> {
+    let subject = Subject::evt(engine, shard)?;
+    let mut reader = log.read(&subject, from.max(1)).await?;
+    tokio::pin!(stop);
+    loop {
+        let record = tokio::select! {
+            () = &mut stop => return Ok(()),
+            r = reader.next() => r,
+        };
+        let record = record.ok_or(FeedError::Closed)??;
+        let batch = codec::decode_batch(&record.payload)?;
+        if let (Some(symbol), Outcome::Events(events)) = (batch.symbol, batch.outcome) {
+            board.apply(&symbol, &events);
         }
     }
 }

@@ -2,8 +2,10 @@
 //! [`replay`], [`replay_feed`]) on the timestamps of recorded ticks (MKD-5).
 //!
 //! Both step the same 250 ms grid: at each grid time `t` the index of every symbol is computed
-//! from the ticks received before it, and a tick is published unless no fresh source is left. A
-//! replay of the same ticks therefore yields the same index ticks, ids included (EXC-22).
+//! from the ticks received before it and passed through its [`Breaker`] (MKD-14), and a tick is
+//! published unless no used source is left or the breaker is frozen; a trip or a reset is appended
+//! as a [`BreakerEvent`]. A replay of the same ticks therefore yields the same index ticks and
+//! breaker events, ids included (EXC-22).
 
 use std::future::Future;
 use std::sync::Arc;
@@ -12,7 +14,10 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use oxb_infra_feeds::{PriceFeed, Tick};
 use tokio::sync::{broadcast, mpsc};
 
-use crate::{Aggregator, IndexConfig, IndexLog, IndexMetrics, IndexTick};
+use crate::{
+    Aggregator, Breaker, BreakerAction, BreakerEvent, IndexConfig, IndexLog, IndexMetrics,
+    IndexRecord, IndexTick,
+};
 
 /// The latest feed timestamp accepted, ms since the Unix epoch (the end of year 9999). A tick
 /// outside `0..=MAX_TS_MS` is dropped, so stepping the grid to it is bounded (MKD-27).
@@ -62,14 +67,41 @@ pub struct Outputs {
     pub fanout: Option<broadcast::Sender<IndexTick>>,
 }
 
+/// Logs a breaker trip (the staff alert next to `oxb_index_frozen`, MKD-14) or reset.
+fn log_breaker(ev: &BreakerEvent) {
+    match ev.breaker {
+        BreakerAction::Tripped => tracing::error!(
+            symbol = %ev.symbol,
+            at_ms = ev.at_ms,
+            reason = ev.reason.as_str(),
+            "index: circuit breaker tripped, index frozen"
+        ),
+        BreakerAction::Reset => tracing::warn!(
+            symbol = %ev.symbol,
+            at_ms = ev.at_ms,
+            reason = ev.reason.as_str(),
+            "index: circuit breaker reset, index resumed"
+        ),
+    }
+}
+
 impl Outputs {
-    async fn step(&self, agg: &Aggregator, at_ms: i64) {
+    async fn step(&self, agg: &Aggregator, breaker: &mut Breaker, at_ms: i64) {
         for c in agg.compute_all(at_ms) {
+            let outliers = c.outliers.clone();
+            let symbol = c.symbol.clone();
+            let b = breaker.step(agg.config(), c);
             if let Some(m) = &self.metrics {
-                m.record(&c);
+                m.record(&symbol, &outliers, &b);
             }
-            let Some(tick) = c.tick else {
-                tracing::debug!(symbol = %c.symbol, at_ms, "index: no fresh source");
+            if let Some(ev) = &b.event {
+                log_breaker(ev);
+                if let Err(e) = self.log.append_breaker(ev).await {
+                    tracing::warn!(symbol = %ev.symbol, at_ms, error = %e, "index: breaker append failed");
+                }
+            }
+            let Some(tick) = b.tick else {
+                tracing::debug!(symbol = %symbol, at_ms, frozen = b.frozen, "index: no tick");
                 continue;
             };
             if let Err(e) = self.log.append(&tick).await {
@@ -95,15 +127,24 @@ pub async fn run(
     out: Outputs,
     stop: impl Future<Output = ()>,
 ) {
+    let tick_ms = cfg.tick_ms;
     let mut agg = Aggregator::new(cfg);
-    let mut next = grid_ceil(now_ms().saturating_add(1), cfg.tick_ms);
+    let mut breaker = Breaker::new();
+    let mut next = grid_ceil(now_ms().saturating_add(1), tick_ms);
     let mut open = true;
     tokio::pin!(stop);
     loop {
         let wait = u64::try_from(next.saturating_sub(now_ms())).unwrap_or(0);
+        // `biased`, the grid before the ticks: a source that is always ready (a replay at speed 0,
+        // looped) must not keep the grid from publishing, and the stop is looked at first.
         tokio::select! {
             biased;
             () = &mut stop => return,
+            () = tokio::time::sleep(Duration::from_millis(wait)) => {
+                let at = grid_floor(now_ms(), tick_ms).max(next);
+                out.step(&agg, &mut breaker, at).await;
+                next = at.saturating_add(tick_ms);
+            }
             t = ticks.recv(), if open => match t {
                 Some(t) => {
                     if ts_in_range(t.ts_ms) {
@@ -117,19 +158,16 @@ pub async fn run(
                     open = false;
                 }
             },
-            () = tokio::time::sleep(Duration::from_millis(wait)) => {
-                let at = grid_floor(now_ms(), cfg.tick_ms).max(next);
-                out.step(&agg, at).await;
-                next = at.saturating_add(cfg.tick_ms);
-            }
         }
     }
 }
 
-/// The deterministic driver: ticks in, index ticks out, time taken from the ticks.
+/// The deterministic driver: ticks in, index ticks and breaker events out, time taken from the
+/// ticks.
 #[derive(Debug, Clone)]
 pub struct Replayer {
     agg: Aggregator,
+    breaker: Breaker,
     next: Option<i64>,
     last_ts: i64,
 }
@@ -140,6 +178,7 @@ impl Replayer {
     pub fn new(cfg: IndexConfig) -> Self {
         Self {
             agg: Aggregator::new(cfg),
+            breaker: Breaker::new(),
             next: None,
             last_ts: i64::MIN,
         }
@@ -148,18 +187,28 @@ impl Replayer {
     /// Feeds one recorded tick: first steps every grid time before its timestamp, then applies
     /// it. Returns the index ticks of those steps.
     pub fn push(&mut self, tick: &Tick, metrics: Option<&IndexMetrics>) -> Vec<IndexTick> {
+        ticks_only(self.push_records(tick, metrics))
+    }
+
+    /// [`Replayer::push`] with the breaker events of those steps, in step order.
+    pub fn push_records(
+        &mut self,
+        tick: &Tick,
+        metrics: Option<&IndexMetrics>,
+    ) -> Vec<IndexRecord> {
         if !ts_in_range(tick.ts_ms) {
             return Vec::new();
         }
         let tick_ms = self.agg.config().tick_ms;
-        let next = self
+        let mut next = *self
             .next
             .get_or_insert_with(|| grid_ceil(tick.ts_ms, tick_ms));
         let mut out = Vec::new();
-        while *next < tick.ts_ms {
-            step(&self.agg, *next, metrics, &mut out);
-            *next = next.saturating_add(tick_ms);
+        while next < tick.ts_ms {
+            step(&self.agg, &mut self.breaker, next, metrics, &mut out);
+            next = next.saturating_add(tick_ms);
         }
+        self.next = Some(next);
         self.agg.apply(tick);
         self.last_ts = self.last_ts.max(tick.ts_ms);
         out
@@ -167,24 +216,50 @@ impl Replayer {
 
     /// Steps the grid times up to the last tick's timestamp, after the last tick.
     pub fn finish(&mut self, metrics: Option<&IndexMetrics>) -> Vec<IndexTick> {
+        ticks_only(self.finish_records(metrics))
+    }
+
+    /// [`Replayer::finish`] with the breaker events of those steps.
+    pub fn finish_records(&mut self, metrics: Option<&IndexMetrics>) -> Vec<IndexRecord> {
         let tick_ms = self.agg.config().tick_ms;
         let mut out = Vec::new();
-        if let Some(next) = self.next.as_mut() {
-            while *next <= self.last_ts {
-                step(&self.agg, *next, metrics, &mut out);
-                *next = next.saturating_add(tick_ms);
+        if let Some(mut next) = self.next {
+            while next <= self.last_ts {
+                step(&self.agg, &mut self.breaker, next, metrics, &mut out);
+                next = next.saturating_add(tick_ms);
             }
+            self.next = Some(next);
         }
         out
     }
 }
 
-fn step(agg: &Aggregator, at_ms: i64, metrics: Option<&IndexMetrics>, out: &mut Vec<IndexTick>) {
+fn ticks_only(records: Vec<IndexRecord>) -> Vec<IndexTick> {
+    records
+        .into_iter()
+        .filter_map(|r| match r {
+            IndexRecord::Tick(t) => Some(t),
+            IndexRecord::Breaker(_) => None,
+        })
+        .collect()
+}
+
+fn step(
+    agg: &Aggregator,
+    breaker: &mut Breaker,
+    at_ms: i64,
+    metrics: Option<&IndexMetrics>,
+    out: &mut Vec<IndexRecord>,
+) {
     for c in agg.compute_all(at_ms) {
+        let outliers = c.outliers.clone();
+        let symbol = c.symbol.clone();
+        let b = breaker.step(agg.config(), c);
         if let Some(m) = metrics {
-            m.record(&c);
+            m.record(&symbol, &outliers, &b);
         }
-        out.extend(c.tick);
+        out.extend(b.event.map(IndexRecord::Breaker));
+        out.extend(b.tick.map(IndexRecord::Tick));
     }
 }
 
@@ -194,12 +269,22 @@ pub fn replay(
     ticks: impl IntoIterator<Item = Tick>,
     metrics: Option<&IndexMetrics>,
 ) -> Vec<IndexTick> {
+    ticks_only(replay_records(cfg, ticks, metrics))
+}
+
+/// [`replay`] with the breaker events, each before the tick of its step (MKD-14): the records the
+/// live service appends to the index log for the same input.
+pub fn replay_records(
+    cfg: IndexConfig,
+    ticks: impl IntoIterator<Item = Tick>,
+    metrics: Option<&IndexMetrics>,
+) -> Vec<IndexRecord> {
     let mut r = Replayer::new(cfg);
-    let mut out: Vec<IndexTick> = ticks
+    let mut out: Vec<IndexRecord> = ticks
         .into_iter()
-        .flat_map(|t| r.push(&t, metrics))
+        .flat_map(|t| r.push_records(&t, metrics))
         .collect();
-    out.extend(r.finish(metrics));
+    out.extend(r.finish_records(metrics));
     out
 }
 
@@ -301,6 +386,45 @@ mod tests {
             .map(|t| serde_json::to_string(t).unwrap())
             .collect::<Vec<_>>()
             .join("\n")
+    }
+
+    /// OXB-14.31: ticks that are always ready (a replay at `MARKET_REPLAY_SPEED=0`, looped) must not
+    /// keep the grid from publishing: the index still steps and sends its ticks.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_flood_of_ready_ticks_does_not_starve_the_grid() {
+        let (tx, rx) = mpsc::channel::<Tick>(1_024);
+        let (fan_tx, mut fan_rx) = broadcast::channel(64);
+        let log: Arc<dyn IndexLog> = Arc::new(EventLogIndex::new(Arc::new(MemoryEventLog::new())));
+        let index = tokio::spawn(run(
+            rx,
+            IndexConfig::default(),
+            Outputs {
+                log,
+                metrics: None,
+                fanout: Some(fan_tx),
+            },
+            std::future::pending(),
+        ));
+        let flood = tokio::spawn(async move {
+            loop {
+                let tick = Tick {
+                    source: "alpha".into(),
+                    symbol: "BTCUSDT".into(),
+                    price: Decimal::new(6_400_000, 2),
+                    ts_ms: now_ms(),
+                };
+                if tx.send(tick).await.is_err() {
+                    return;
+                }
+            }
+        });
+        let first = tokio::time::timeout(Duration::from_secs(3), fan_rx.recv())
+            .await
+            .expect("the grid publishes within 3 s under a flood of ready ticks")
+            .unwrap();
+        assert_eq!(first.symbol, "BTCUSDT");
+        flood.abort();
+        index.abort();
     }
 
     #[test]

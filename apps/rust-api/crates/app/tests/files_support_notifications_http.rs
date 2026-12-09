@@ -118,6 +118,7 @@ impl App {
     /// A member with a live session and its access token.
     async fn member(&self) -> (String, String) {
         let id = seed_user(&self.rt.deps.db, &email("http")).await;
+        oxb_kernel_testkit::seed_consent(&self.rt.deps.db, &id).await;
         let sid = seed_session(
             &self.rt.deps.db,
             &id,
@@ -208,8 +209,12 @@ const MEMBER_OPS: [(&str, &str); 10] = [
     ("GET", "/v1/notification-preferences"),
 ];
 
-const ADMIN_OPS: [(&str, &str); 12] = [
+const ADMIN_OPS: [(&str, &str); 13] = [
     ("POST", "/v1/files/uploads"),
+    (
+        "POST",
+        "/v1/admin/files/00000000-0000-7000-8000-000000000001/confirm",
+    ),
     ("GET", "/v1/admin/support-requests"),
     (
         "GET",
