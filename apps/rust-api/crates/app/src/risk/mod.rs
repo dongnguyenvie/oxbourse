@@ -167,21 +167,25 @@ pub async fn run(
     );
     let index: Arc<dyn IndexLog> = Arc::new(EventLogIndex::new(Arc::clone(&log)));
     {
-        let (index, board, hub) = (index, board.clone(), rt.deps.hub.clone());
-        let marks = MarkLog::new(Arc::clone(&log));
+        let board = board.clone();
+        let hub: Arc<dyn oxb_infra_realtime::StreamSender> = rt.deps.hub.clone();
+        let log = Arc::clone(&log);
         let stop_rx = stop_rx.clone();
         tasks.spawn(async move {
-            if let Err(e) = crate::mark::run_mark(
-                mark_feed,
-                index,
-                board,
-                marks,
-                hub,
-                crate::run::stopped(stop_rx),
-            )
-            .await
-            {
-                tracing::error!(err = %e, "risk: mark feed stopped");
+            while !*stop_rx.borrow() {
+                let ended = crate::mark::run_mark(
+                    mark_feed.clone(),
+                    Arc::clone(&index),
+                    board.clone(),
+                    MarkLog::new(Arc::clone(&log)),
+                    Arc::clone(&hub),
+                    crate::run::stopped(stop_rx.clone()),
+                )
+                .await;
+                if let Err(e) = ended {
+                    tracing::error!(err = %e, "risk: mark feed stopped; restarting");
+                }
+                tokio::time::sleep(RETRY).await;
             }
         });
     }
