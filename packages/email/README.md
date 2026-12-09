@@ -42,6 +42,7 @@ Every template takes a `locale` prop (`en` | `vi`, default `en`); staff mail to 
 | `support-request-received` | A support request came in: full request to the support inbox, acknowledgement to the requester |
 | `support-request-reply` | A support request is closed with a note; carries the reply |
 | `admin-invite` | An admin console account was created (ADM-20) |
+| `ledger-drift-alert` | A reconciliation run recorded drift; staff with `exchange:ledger_read` (LED-53) |
 | `marketing-campaign` | An admin sends a marketing / re-engagement campaign (MKT-7) |
 
 Copy lives next to each template, keyed by locale, so a template and its

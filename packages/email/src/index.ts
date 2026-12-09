@@ -13,6 +13,11 @@ import {
 } from './templates/data-export-ready';
 import { AdminInvite, adminInviteCopy, type AdminInviteProps } from './templates/admin-invite';
 import {
+  LedgerDriftAlert,
+  ledgerDriftAlertCopy,
+  type LedgerDriftAlertProps,
+} from './templates/ledger-drift-alert';
+import {
   SupportRequestReceived,
   supportRequestReceivedSubject,
   type SupportRequestReceivedProps,
@@ -41,6 +46,7 @@ export interface EmailTemplates {
   'support-request-received': SupportRequestReceivedProps;
   'support-request-reply': SupportRequestReplyProps;
   'admin-invite': AdminInviteProps;
+  'ledger-drift-alert': LedgerDriftAlertProps;
   'data-export-ready': DataExportReadyProps;
   'marketing-campaign': MarketingCampaignProps;
 }
@@ -72,6 +78,10 @@ const registry: { [K in EmailTemplateName]: TemplateEntry<EmailTemplates[K]> } =
   'admin-invite': {
     component: AdminInvite,
     subject: (p) => adminInviteCopy[p.locale ?? 'en'].subject,
+  },
+  'ledger-drift-alert': {
+    component: LedgerDriftAlert,
+    subject: (p) => ledgerDriftAlertCopy[p.locale ?? 'en'].subject,
   },
   'data-export-ready': {
     component: DataExportReady,
@@ -144,6 +154,7 @@ export type { EmailLocale, OtpCodeProps } from './templates/otp-code';
 export type { EmailChangedNoticeProps } from './templates/email-changed-notice';
 export type { SupportRequestReceivedProps } from './templates/support-request-received';
 export type { AdminInviteProps } from './templates/admin-invite';
+export type { LedgerDriftAlertProps } from './templates/ledger-drift-alert';
 export type { DataExportReadyProps } from './templates/data-export-ready';
 export type { SupportRequestReplyProps } from './templates/support-request-reply';
 export type { MarketingCampaignProps } from './templates/marketing-campaign';
