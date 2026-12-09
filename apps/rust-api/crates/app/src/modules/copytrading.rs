@@ -5,12 +5,13 @@ use std::sync::Arc;
 use oxb_kernel_platform::{Deps, Module};
 use oxb_mod_copytrading::CopytradingModule;
 
-use crate::adapters::{CopytradingEligibility, CopytradingStats};
+use crate::adapters::{CopytradingAudit, CopytradingEligibility, CopytradingStats};
 
 pub(super) fn module(deps: &Deps) -> Box<dyn Module> {
     Box::new(CopytradingModule::new(
         deps,
         Arc::new(CopytradingEligibility::new(deps)),
         Arc::new(CopytradingStats::new(deps)),
+        Arc::new(CopytradingAudit::new(deps)),
     ))
 }

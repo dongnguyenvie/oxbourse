@@ -3,19 +3,47 @@
 //! sees sqlx. The member operations of OXB-9.1 are `apply_lead_trader`, `get_my_lead_application`,
 //! `get_my_lead_portfolio` and `update_my_lead_portfolio` (CPY-1..3).
 
+mod admin_approve_lead_application;
+mod admin_lead_applications;
+mod admin_lead_portfolios;
+mod admin_reject_lead_application;
+mod admin_restore_lead_portfolio;
+mod admin_set_lead_portfolio_caps;
+mod admin_set_lead_portfolio_hidden;
+mod admin_suspend_lead_portfolio;
 mod apply_lead_trader;
+mod audit;
 mod compute_stats_job;
 mod get_lead_trader;
 mod get_my_lead_application;
 mod get_my_lead_portfolio;
 mod list_leaderboard;
+mod moderate_portfolio;
 mod update_my_lead_portfolio;
 
+pub use admin_approve_lead_application::{
+    AdminApproveLeadApplication, AdminApproveLeadApplicationInput,
+};
+pub use admin_lead_applications::{AdminLeadApplication, AdminLeadApplications};
+pub use admin_lead_portfolios::{AdminLeadPortfolio, AdminLeadPortfolios};
+pub use admin_reject_lead_application::{
+    AdminRejectLeadApplication, AdminRejectLeadApplicationInput,
+};
+pub use admin_restore_lead_portfolio::{AdminRestoreLeadPortfolio, AdminRestoreLeadPortfolioInput};
+pub use admin_set_lead_portfolio_caps::{
+    AdminSetLeadPortfolioCaps, AdminSetLeadPortfolioCapsInput,
+};
+pub use admin_set_lead_portfolio_hidden::{
+    AdminSetLeadPortfolioHidden, AdminSetLeadPortfolioHiddenInput,
+};
+pub use admin_suspend_lead_portfolio::{AdminSuspendLeadPortfolio, AdminSuspendLeadPortfolioInput};
 pub use apply_lead_trader::{ApplyLeadTrader, ApplyLeadTraderInput};
+pub use audit::{Audit, Meta};
 pub use get_lead_trader::{GetLeadTrader, StatsLine};
 pub use get_my_lead_application::GetMyLeadApplication;
 pub use get_my_lead_portfolio::GetMyLeadPortfolio;
 pub use list_leaderboard::{LeaderboardEntry, ListLeaderboardInput};
+pub use oxb_mod_admin_port::StaffAction;
 pub use update_my_lead_portfolio::{UpdateMyLeadPortfolio, UpdateMyLeadPortfolioInput};
 
 use std::sync::Arc;
@@ -156,6 +184,7 @@ pub struct UseCases {
     eligibility: Arc<dyn LeadEligibility>,
     stats: Arc<dyn StatsSource>,
     guards: Arc<Guards>,
+    audit: Arc<dyn Audit>,
 }
 
 impl UseCases {
@@ -166,6 +195,7 @@ impl UseCases {
         eligibility: Arc<dyn LeadEligibility>,
         stats: Arc<dyn StatsSource>,
         guards: Arc<Guards>,
+        audit: Arc<dyn Audit>,
     ) -> Self {
         Self {
             db,
@@ -173,6 +203,7 @@ impl UseCases {
             eligibility,
             stats,
             guards,
+            audit,
         }
     }
 }

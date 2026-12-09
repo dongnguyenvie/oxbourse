@@ -7,8 +7,8 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::UseCases;
-use crate::domain::stats::{MIN_TRADING_DAYS, Period};
-use crate::infra::{self, LeaderboardRow, SortColumn};
+use crate::domain::stats::{MIN_TRADING_DAYS, Period, SortColumn};
+use crate::infra::{self, LeaderboardRow};
 
 /// The input of `listLeaderboard`.
 #[derive(Debug, Clone)]

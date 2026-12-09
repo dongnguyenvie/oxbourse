@@ -2,7 +2,11 @@
 
 use chrono::{DateTime, NaiveDate, Utc};
 use oxb_kernel_db::{Conn, DbError};
+
+use crate::domain::stats::SortColumn;
 use uuid::Uuid;
+
+pub mod moderation;
 
 /// One `copy_lead_applications` row.
 #[derive(Debug, Clone, sqlx::FromRow)]
@@ -363,32 +367,14 @@ pub async fn portfolio_by_id(conn: Conn<'_>, id: Uuid) -> Result<Option<Portfoli
     .map_err(DbError::from_sqlx)
 }
 
-/// What a leaderboard is ordered by (CPY-40): the column of `copy_lead_stats` and the direction
-/// that ranks first (a lower drawdown is better).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SortColumn {
-    Roi,
-    Pnl,
-    Mdd,
-    WinRate,
-    Aum,
-    Copiers,
-}
-
-impl SortColumn {
-    fn column(self) -> &'static str {
-        match self {
-            Self::Roi => "s.roi_bps",
-            Self::Pnl => "s.pnl",
-            Self::Mdd => "s.mdd_bps",
-            Self::WinRate => "s.win_rate_bps",
-            Self::Aum => "s.aum",
-            Self::Copiers => "s.copiers",
-        }
-    }
-
-    fn ascending(self) -> bool {
-        matches!(self, Self::Mdd)
+fn sort_column(sort: SortColumn) -> &'static str {
+    match sort {
+        SortColumn::Roi => "s.roi_bps",
+        SortColumn::Pnl => "s.pnl",
+        SortColumn::Mdd => "s.mdd_bps",
+        SortColumn::WinRate => "s.win_rate_bps",
+        SortColumn::Aum => "s.aum",
+        SortColumn::Copiers => "s.copiers",
     }
 }
 
@@ -422,7 +408,7 @@ pub async fn leaderboard(
     after: Option<(i64, Uuid)>,
     limit: i64,
 ) -> Result<Vec<LeaderboardRow>, DbError> {
-    let col = sort.column();
+    let col = sort_column(sort);
     let (dir, cmp) = if sort.ascending() {
         ("ASC", ">")
     } else {
