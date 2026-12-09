@@ -3114,6 +3114,7 @@ dependencies = [
  "oxb_mod_appconfig",
  "oxb_mod_auth",
  "oxb_mod_files",
+ "oxb_mod_ledger",
  "oxb_mod_notifications",
  "oxb_mod_realtime",
  "oxb_mod_support",
@@ -3703,6 +3704,35 @@ version = "0.0.0"
 dependencies = [
  "chrono",
  "oxb_kernel_core",
+]
+
+[[package]]
+name = "oxb_mod_ledger"
+version = "0.0.0"
+dependencies = [
+ "axum",
+ "chrono",
+ "oxb_infra_events",
+ "oxb_infra_queue",
+ "oxb_kernel_core",
+ "oxb_kernel_db",
+ "oxb_kernel_http",
+ "oxb_kernel_money",
+ "oxb_kernel_platform",
+ "oxb_mod_ledger_port",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "utoipa",
+ "uuid",
+]
+
+[[package]]
+name = "oxb_mod_ledger_port"
+version = "0.0.0"
+dependencies = [
+ "oxb_kernel_money",
+ "uuid",
 ]
 
 [[package]]

@@ -130,6 +130,10 @@ export const ErrorCode = {
   INVALID_CURSOR: 'INVALID_CURSOR',
   NO_RECIPIENT: 'NO_RECIPIENT',
   INVALID_ATTACHMENT: 'INVALID_ATTACHMENT',
+
+  // Ledger (LED-3, LED-6).
+  LEDGER_UNBALANCED: 'LEDGER_UNBALANCED',
+  INSUFFICIENT_FUNDS: 'INSUFFICIENT_FUNDS',
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];

@@ -1,0 +1,251 @@
+//! [`Ledger`]: the one way money moves (LED-1..11, LED-21). Every method joins the caller's
+//! transaction, so a module's own writes and its ledger entry commit together.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use oxb_kernel_core::{AppError, Clock, codes, ids};
+use oxb_kernel_db::{Conn, Tx};
+use oxb_mod_ledger_port::{
+    AccountKey, Balance, EntryKind, Hold, HoldStatus, NewEntry, NewHold, NewPosting, Owner,
+    PostedEntry, Side, SubBalance, Uuid,
+};
+
+use crate::domain::{self, LedgerError, sql};
+use crate::infra::{self, EntryRow, PostingRows};
+
+/// Posts entries and manages holds on the caller's transaction.
+pub struct Ledger {
+    clock: Arc<dyn Clock>,
+}
+
+impl Ledger {
+    /// The ledger on the shared clock.
+    pub fn new(clock: Arc<dyn Clock>) -> Self {
+        Self { clock }
+    }
+
+    /// The account of `key`, opened (with a zero balance) the first time (LED-1).
+    ///
+    /// # Errors
+    /// A database error.
+    pub async fn account(&self, tx: &mut Tx<'_>, key: &AccountKey) -> Result<Uuid, AppError> {
+        let side = sql::side(domain::normal_side(&key.owner));
+        Ok(infra::find_or_open_account(tx, key, ids::new(), side, self.clock.now()).await?)
+    }
+
+    /// The cached balances of `accounts` (LED-5), O(1) each.
+    ///
+    /// # Errors
+    /// A database error.
+    pub async fn balances(
+        &self,
+        conn: Conn<'_>,
+        accounts: &[Uuid],
+    ) -> Result<Vec<Balance>, AppError> {
+        Ok(infra::balances(conn, accounts).await?)
+    }
+
+    /// Posts one entry: checks conservation (LED-3), locks the balance rows in account-id order
+    /// (LED-21), refuses a member account going negative (LED-6), writes the entry and its
+    /// postings and updates each cached balance with its version (LED-5).
+    ///
+    /// # Errors
+    /// `LEDGER_UNBALANCED`, `INSUFFICIENT_FUNDS`, `RESOURCE_VERSION_CONFLICT`, a database error.
+    pub async fn post(&self, tx: &mut Tx<'_>, entry: &NewEntry) -> Result<PostedEntry, AppError> {
+        let mut ids_in: Vec<Uuid> = entry.postings.iter().map(|p| p.account_id).collect();
+        ids_in.sort_unstable();
+        ids_in.dedup();
+        let accounts: HashMap<Uuid, domain::AccountInfo> = infra::accounts(tx, &ids_in)
+            .await?
+            .into_iter()
+            .map(|a| (a.id, a))
+            .collect();
+        let deltas = domain::deltas(entry, &accounts)?;
+
+        let locked = infra::lock_balances(tx, &ids_in).await?;
+        let now = self.clock.now();
+        let mut next = Vec::with_capacity(locked.len());
+        for b in &locked {
+            let account = accounts
+                .get(&b.account_id)
+                .ok_or(LedgerError::UnknownAccount(b.account_id))?;
+            let delta = deltas.get(&b.account_id).copied().unwrap_or(0);
+            next.push((b, domain::apply(account, b.balance.minor(), delta)?));
+        }
+        if next.len() != ids_in.len() {
+            return Err(AppError::internal("ledger account without a balance row"));
+        }
+
+        let id = ids::new();
+        let mut rows = PostingRows::default();
+        for p in &entry.postings {
+            let account = accounts
+                .get(&p.account_id)
+                .ok_or(LedgerError::UnknownAccount(p.account_id))?;
+            rows.ids.push(ids::new());
+            rows.accounts.push(p.account_id);
+            rows.assets.push(account.asset_id);
+            rows.sides.push(sql::side(p.side).to_owned());
+            rows.amounts.push(p.amount.to_string());
+        }
+        let row = EntryRow {
+            id,
+            idempotency_key: &entry.idempotency_key,
+            kind: sql::kind(entry.kind),
+            reference: entry.reference.as_deref(),
+            reverses_entry_id: entry.reverses_entry_id,
+            created_at: now,
+        };
+        infra::insert_entry(tx, &row, &rows).await?;
+        for (b, balance) in next {
+            if !infra::set_balance(tx, b.account_id, balance, b.version, now).await? {
+                return Err(AppError::conflict(
+                    codes::RESOURCE_VERSION_CONFLICT,
+                    "ledger balance moved under its lock",
+                ));
+            }
+        }
+        Ok(PostedEntry {
+            id,
+            created_at_unix_ms: now.timestamp_millis(),
+        })
+    }
+
+    /// Places a hold (LED-10): an entry from the member's `available` account of the wallet to its
+    /// `locked` account, refused with `INSUFFICIENT_FUNDS` when available is short.
+    ///
+    /// # Errors
+    /// As [`Ledger::post`].
+    pub async fn place_hold(&self, tx: &mut Tx<'_>, hold: &NewHold) -> Result<Hold, AppError> {
+        let key = |sub_balance| AccountKey {
+            owner: Owner::Member(hold.member_id),
+            asset_id: hold.asset_id,
+            book: hold.book,
+            wallet_type: hold.wallet_type,
+            sub_balance,
+        };
+        let available = self.account(tx, &key(SubBalance::Available)).await?;
+        let locked = self.account(tx, &key(SubBalance::Locked)).await?;
+        let posted = self
+            .post(
+                tx,
+                &NewEntry {
+                    idempotency_key: hold.idempotency_key.clone(),
+                    kind: hold.kind,
+                    reference: hold.reference.clone(),
+                    reverses_entry_id: None,
+                    postings: vec![
+                        NewPosting {
+                            account_id: available,
+                            side: Side::Debit,
+                            amount: hold.amount,
+                        },
+                        NewPosting {
+                            account_id: locked,
+                            side: Side::Credit,
+                            amount: hold.amount,
+                        },
+                    ],
+                },
+            )
+            .await?;
+        let placed = Hold {
+            id: ids::new(),
+            available_account_id: available,
+            locked_account_id: locked,
+            amount: hold.amount,
+            status: HoldStatus::Open,
+            place_entry_id: posted.id,
+            close_entry_id: None,
+        };
+        infra::insert_hold(tx, &placed, hold.reference.as_deref(), self.clock.now()).await?;
+        Ok(placed)
+    }
+
+    /// Releases a hold back to available (LED-11). An unknown hold → `None`; a closed one is
+    /// returned as it is, with no new entry.
+    ///
+    /// # Errors
+    /// As [`Ledger::post`].
+    pub async fn release_hold(
+        &self,
+        tx: &mut Tx<'_>,
+        hold_id: Uuid,
+        idempotency_key: &str,
+    ) -> Result<Option<Hold>, AppError> {
+        self.close(tx, hold_id, None, EntryKind::Transfer, idempotency_key)
+            .await
+    }
+
+    /// Captures a hold (LED-11): the locked amount moves to `to_account` (same asset) in an entry
+    /// of `kind`. An unknown hold → `None`; a closed one is returned as it is.
+    ///
+    /// # Errors
+    /// As [`Ledger::post`].
+    pub async fn capture_hold(
+        &self,
+        tx: &mut Tx<'_>,
+        hold_id: Uuid,
+        to_account: Uuid,
+        kind: EntryKind,
+        idempotency_key: &str,
+    ) -> Result<Option<Hold>, AppError> {
+        self.close(tx, hold_id, Some(to_account), kind, idempotency_key)
+            .await
+    }
+
+    async fn close(
+        &self,
+        tx: &mut Tx<'_>,
+        hold_id: Uuid,
+        capture_to: Option<Uuid>,
+        kind: EntryKind,
+        idempotency_key: &str,
+    ) -> Result<Option<Hold>, AppError> {
+        let Some(mut hold) = infra::lock_hold(tx, hold_id).await? else {
+            return Ok(None);
+        };
+        if hold.status != HoldStatus::Open {
+            return Ok(Some(hold));
+        }
+        let (to, status) = match capture_to {
+            Some(to) => (to, HoldStatus::Captured),
+            None => (hold.available_account_id, HoldStatus::Released),
+        };
+        let posted = self
+            .post(
+                tx,
+                &NewEntry {
+                    idempotency_key: idempotency_key.to_owned(),
+                    kind,
+                    reference: Some(format!("hold:{hold_id}")),
+                    reverses_entry_id: None,
+                    postings: vec![
+                        NewPosting {
+                            account_id: hold.locked_account_id,
+                            side: Side::Debit,
+                            amount: hold.amount,
+                        },
+                        NewPosting {
+                            account_id: to,
+                            side: Side::Credit,
+                            amount: hold.amount,
+                        },
+                    ],
+                },
+            )
+            .await?;
+        infra::close_hold(
+            tx,
+            hold_id,
+            sql::hold_status(status),
+            posted.id,
+            self.clock.now(),
+        )
+        .await?;
+        hold.status = status;
+        hold.close_entry_id = Some(posted.id);
+        Ok(Some(hold))
+    }
+}
