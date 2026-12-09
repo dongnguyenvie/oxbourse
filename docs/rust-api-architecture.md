@@ -1,7 +1,7 @@
 # Rust API architecture
 
 Where code goes in `apps/rust-api` and why. The rules are `ENG-580..599` in
-`apps/specs/specs/boilerplate/engineering.md` (section *Rust API*); this page is the map and the
+`apps/specs/specs/oxbourse/engineering.md` (section *Rust API*); this page is the map and the
 procedure, never a second copy of a rule. Business behaviour is in the module specs: the API does
 what they say (plan RB-1 *Design* for the layout).
 
@@ -179,7 +179,7 @@ is its registration. It has no consumer traits, jobs or events; read the generat
 ## Add a module
 
 1. **Spec first** (ENG-531): the module's spec and its business rules are written (or changed) in
-   `apps/specs/specs/boilerplate/` in the same commit; `pnpm lint:spec`.
+   `apps/specs/specs/oxbourse/` in the same commit; `pnpm lint:spec`.
 2. **Contract**: decide the operations (operationId, tag, path, schemas, problem codes) by
    ENG-58..66 and ENG-592.
 3. `pnpm gen rust:module <name>`, then `pnpm gen rust:operation …` for each operation, `rust:job`

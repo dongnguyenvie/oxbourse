@@ -1,0 +1,41 @@
+---
+title: Binary options
+description: Up/Down rounds of 1m and 5m on the index price, fixed payout, stakes, settlement, pool and limits.
+order: 34
+prefixes: [BIN]
+covers: 'Binary symbols and round schedule, placing Up/Down stakes, lock and settle on index price, payout and refund, exposure limits, history'
+---
+
+# Binary options
+
+Service `binary` (`crates/modules/binary`). The flow of rounds is adapted from the owner's earlier
+project `binary-option-and-smart-contract` (no code copied unless its licence allows, OSS-3).
+MVP product (EXC-1). Binary options are restricted in many jurisdictions; operators are responsible
+for where they run it (README).
+
+## Rounds
+
+| ID | Rule |
+|---|---|
+| BIN-1 | A binary symbol (`BTC-USDT-1M`, `BTC-USDT-5M`, `ETH-USDT-1M`, …) has an underlying index (MKD-2), a round length (60 s or 300 s), payout rate (default 0.85, EXC-96), min/max stake, max open exposure, and `enabled`. Staff edit them (XAD-20). |
+| BIN-2 | Rounds are UTC-aligned: a round `R` opens for bets at `t0`, **locks** at `t0 + length` (open price = index at lock) and **settles** at `t0 + 2·length` (close price = index at settle). Betting on round R+1 runs while R is live. |
+| BIN-3 | Lock and settle prices are the first index tick at or after the boundary timestamp and within `BIN_PRICE_WINDOW_MS` (default 2000) of it; the event records the tick id (MKD-4). |
+
+## Stakes
+
+| ID | Rule |
+|---|---|
+| BIN-10 | `placeBinaryOrder { symbol, roundId, side: UP|DOWN, stake, idempotencyKey }` from the member's `binary` wallet: accepted only while the round is open for bets, stake within limits, and the round's exposure limit not exceeded; the stake moves to `binary_pool` in one ledger entry (LED-2 `binary_stake`). |
+| BIN-11 | A stake cannot be cancelled after acceptance. |
+| BIN-12 | Settlement: close > open → UP wins; close < open → DOWN wins; close == open → every stake is refunded (EXC-96). A winner receives `stake + floor(stake × payout)` from `binary_pool`; losing stakes stay in the pool. Each payout is one ledger entry keyed `binary:<roundId>:<orderId>` (LED-20). |
+| BIN-13 | Settlement is idempotent and resumable: a crash mid-round settles the rest on restart; a round is `settled` only when every order has an entry. |
+| BIN-14 | If no valid index price exists at lock or settle (MKD-2), the round is `void` and all stakes are refunded. |
+| BIN-15 | House exposure: per round, |Σ potential UP payouts − Σ potential DOWN payouts| ≤ `max open exposure`; an order that would cross it → `BINARY_EXPOSURE_LIMIT`. The `binary_pool` balance and its P&L per day are shown in the admin console. |
+| BIN-16 | `binaryRounds`, `myBinaryOrders` (paged, ENG-58..66) and realtime `binary.round` (open/lock/settle with prices) and `binary.order` (member's own results). |
+| BIN-17 | Tests: settlement table test covering win/lose/tie/void, rounding (EXC-11), replay of a recorded index file produces the same results (EXC-22), and a ledger property test that the pool + members sum is unchanged by a round. |
+
+## Parity notes
+
+Mainstream exchanges have no Up/Down round product of this shape; binary options follow the owner's earlier
+project. Only conventions carry over: UTC times, index price as settlement source, decimal
+strings, the same auth and error shapes. Out of scope: the compat API for binary (native only).

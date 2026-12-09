@@ -252,7 +252,7 @@ Gate: `pnpm task check`, `pnpm task list` (empty board).
 | What | Where |
 |---|---|
 | Root package | `package.json` `name`, `description`, `author` |
-| Spec folder | `git mv apps/specs/specs/boilerplate apps/specs/specs/acme`, then the path everywhere (below) |
+| Spec folder | `git mv apps/specs/specs/oxbourse apps/specs/specs/acme`, then the path everywhere (below) |
 | Agent and product docs | `CLAUDE.md`, `AGENTS.md`, `apps/*/CLAUDE.md`, `SUMMARY.md`, `README.md`, `docs/*.md`, `apps/specs/specs/_index.md` |
 | Containers and DB | `docker-compose.dev.yml` (`container_name`, `POSTGRES_DB`, bucket), `docker-compose.full-dev-deploy.yaml` (image, DB, network), `apps/rust-api/Dockerfile` header comments |
 | Env examples | `apps/rust-api/.env.example` (`DATABASE_URL`, `S3_BUCKET`, `MAIL_FROM`, `MARKETING_MAIL_FROM`, `SUPPORT_INBOX_EMAIL`), `apps/web/.env.example` (`SENTRY_PROJECT`), `apps/mobile/.env*.example`, `.env.deploy.example` |
@@ -265,12 +265,12 @@ Gate: `pnpm task check`, `pnpm task list` (empty board).
 | Demo deployment | A demo (`NODE_ENV=production`, `APP_ENV=staging`, SMTP = a shared Mailpit) turns on `SMS_PROVIDER=email` so phone sign-in works without Twilio (ACC-155), and sets `NUXT_PUBLIC_DEMO_INBOX_URL` / `EXPO_PUBLIC_DEMO_INBOX_URL` for the code hint (ACC-160) |
 
 ```sh
-git grep -l 'specs/boilerplate' | xargs perl -pi -e 's#specs/boilerplate#specs/acme#g'
+git grep -l 'specs/oxbourse' | xargs perl -pi -e 's#specs/oxbourse#specs/acme#g'
 pnpm check:strip --group names        # rename what is left by hand (ENG-561)
 ```
 
 The perl line also moves `SPEC_DIR` in `scripts/lint-spec.mjs` and the spec links
-(`/specs/boilerplate/...`). Containers keep fixed names and host ports: if the boilerplate's dev
+(`/specs/oxbourse/...`). Containers keep fixed names and host ports: if the boilerplate's dev
 stack runs on the same machine, rename them and change the ports.
 
 The product, not only the name, changes here, on `master` (ENG-564): the product line of `CLAUDE.md`
@@ -551,7 +551,7 @@ the Boilerplate itself and its demo modules, so it fails here by design:
 
 | Group | Finds | Fails |
 |---|---|---|
-| `names` | `go-ts-boilerplate`, `com.example.boilerplate`, `specs/boilerplate`, `BP-` task ids, in contents and paths | yes |
+| `names` | `go-ts-boilerplate`, `com.example.boilerplate`, `specs/oxbourse`, `BP-` task ids, in contents and paths | yes |
 | `prefixes` | rule prefixes `CHA`, `PHO`, `SAF`, `MOD`, `SUB` cited in `apps`, `packages`, `scripts` | yes |
 | `terms` | the demo modules' vocabulary, as words or identifier parts (`gallery` hits `GalleryGrid`, `GALLERY_LIMIT`) | yes |
 | `review` | generic words other products also use (`demo`, `sandbox`, `safety`, `reports`) | no, review every hit |
