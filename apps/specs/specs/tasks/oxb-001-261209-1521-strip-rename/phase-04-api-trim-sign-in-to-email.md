@@ -3,7 +3,7 @@ title: "OXB-1.4 API: trim sign-in to email OTP and Google"
 id: OXB-1.4
 kind: phase
 plan: OXB-1
-status: in-progress
+status: done
 area: rust
 model: sonnet
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 4
 started: "2026-12-09"
-started_at: "2026-12-09T09:09:00.080Z"
+finished: "2026-12-09"
+minutes: 1
 ---
 
 # OXB-1.4 API: trim sign-in to email OTP and Google
@@ -65,3 +66,4 @@ Left for other phases (not in this ticket's files):
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 1m: Apple, Facebook and phone OTP removed from auth, users, config, sms crate and env example; email OTP and Google remain; gates:rust passes
