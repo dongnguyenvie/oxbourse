@@ -3,19 +3,22 @@ title: "OXB-9.19 Fix: Stats read the lead's personal account, not the portfolio'
 id: OXB-9.19
 kind: phase
 plan: OXB-9
-status: todo
+status: done
 area: rust
 model: sonnet
 brainstorm: no
 priority: P2
-owner:
-branch:
+owner: Dong Nguyen
+branch: oxb-9-19
 blocked_by: []
 fixes: OXB-9.11
 specs: [CPY-1, CPY-20, CPY-30]
 created: 2026-12-10
-updated: 2026-12-10
+updated: "2026-12-10"
 order: 19
+started: "2026-12-10"
+finished: "2026-12-10"
+minutes: 0
 ---
 
 # OXB-9.19 Fix: Stats read the lead's personal account, not the portfolio's
@@ -48,3 +51,6 @@ Plan: [OXB-9](./plan) · found by [OXB-9.11](./phase-11-test-mirroring-idempoten
 - Found by OXB-9.11. Run: `TEST_DATABASE_URL=<migrated db> cargo test -p oxb_app --test copytrading_flows stats_come_from_the_portfolio_account -- --ignored`; un-ignore the tests that name only fixes now done. (also needs OXB-9.18). It passed locally with `self.stats.equity(portfolio)` and `self.stats.daily_facts(portfolio)` in `compute_stats_of`; update CPY-8 (it still names the lead's futures wallet) in the same commit.
 
 ## Log
+
+- 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 0m: stats job reads the portfolio account (equity and fills keyed by portfolio id); CPY-8 updated; stats_come_from_the_portfolio_account un-ignored and passing
