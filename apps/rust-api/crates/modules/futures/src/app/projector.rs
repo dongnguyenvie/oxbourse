@@ -5,6 +5,12 @@
 //! fill side settles its position (RSK-4, RSK-5) and posts one balanced `trade` entry keyed
 //! `perp:<shard>:<seq>:<event>:<maker|taker>` (LED-20); an order that ends releases what its hold
 //! has left. The member's `orders`, `trades` and `positions` frames go out after the commit.
+//!
+//! A fill side of a liquidation order (bit 63 of its id, RSK-24) settles by RSK-25 instead: one
+//! `liquidation` entry keyed `liquidation:<symbol>:<shard>:<seq>:<event>` between the position
+//! margin, `pnl:<SYMBOL>`, `fees` and `insurance:<ASSET>`; a fund shortfall turns the market
+//! reduce-only (RSK-22). After a member order's fill, the member's resting reduce-only orders the
+//! new position leaves too large are cancelled once the record is committed (FUT-10).
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -16,6 +22,7 @@ use oxb_kernel_db::{Db, Tx};
 use uuid::Uuid;
 
 use super::gateway::{market_of, minor, position_of, risk_spec};
+use super::risk_loop::reduce_only_excess;
 use super::streams::{Outbox, TradeUpdate};
 use super::{
     EntryKind, Funds, FundsAccount, FundsEntry, FundsPosting, FuturesOrder, FuturesPosition,
@@ -23,8 +30,9 @@ use super::{
 };
 use crate::domain::position::fee_on;
 use crate::domain::{
-    Answer, EngineEvent, FEES_ACCOUNT, Fill, Market, Outcome, PositionState, Settlement, Side,
-    hold_reference, initial_margin, insurance_account, pnl_account, settle_fill,
+    Answer, EngineEvent, FEES_ACCOUNT, Fill, LiqAccount, LiquidationFill, Market, Outcome,
+    PositionState, Settlement, Side, hold_reference, initial_margin, insurance_account,
+    is_liquidation_order, liquidation_key, pnl_account, settle_fill, stored_order_id,
 };
 use crate::infra::{self, NewTrade, OrderRow};
 
@@ -40,7 +48,12 @@ pub struct Projector {
     risk: Arc<dyn Risk>,
     realtime: Arc<dyn Sender>,
     shard: u32,
+    /// `LIQ_FEE_BPS` (RSK-27).
+    liq_fee_bps: u32,
 }
+
+/// A cancel to append once the record is committed (FUT-10): symbol, order id, member.
+type Cancel = (String, u64, Uuid);
 
 /// What one record asks for, after the cursor check.
 enum Step {
@@ -63,6 +76,7 @@ struct SideSettled {
 
 impl Projector {
     /// The projector of `shard`.
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         db: Db,
         clock: Arc<dyn Clock>,
@@ -71,6 +85,7 @@ impl Projector {
         risk: Arc<dyn Risk>,
         realtime: Arc<dyn Sender>,
         shard: u32,
+        liq_fee_bps: u32,
     ) -> Self {
         Self {
             db,
@@ -80,6 +95,7 @@ impl Projector {
             risk,
             realtime,
             shard,
+            liq_fee_bps,
         }
     }
 
@@ -119,11 +135,22 @@ impl Projector {
             return Ok(Step::Behind);
         }
         let mut outbox = Outbox::default();
-        self.project(&mut tx, &mut outbox, shard, seq, answer)
+        let mut cancels = Vec::new();
+        self.project(&mut tx, &mut outbox, &mut cancels, shard, seq, answer)
             .await?;
         infra::set_cursor(&mut tx, shard, seq, self.clock.now()).await?;
         tx.commit().await?;
         outbox.send(&self.realtime).await;
+        for (symbol, order, member) in cancels {
+            // a cancel lost here is found again at the member's next position change
+            if let Err(e) = self
+                .matching
+                .cancel(self.shard, &symbol, order, member)
+                .await
+            {
+                tracing::warn!(order, %symbol, err = %e, "futures projector: reduce-only excess cancel not sent");
+            }
+        }
         Ok(Step::Applied)
     }
 
@@ -145,6 +172,7 @@ impl Projector {
         &self,
         tx: &mut Tx<'_>,
         outbox: &mut Outbox,
+        cancels: &mut Vec<Cancel>,
         shard: i32,
         seq: i64,
         answer: &Answer,
@@ -175,6 +203,14 @@ impl Projector {
         let mut touched = BTreeSet::new();
         for (index, event) in events.iter().enumerate() {
             match *event {
+                // a liquidation order has no order row: its fills settle below (RSK-25), its
+                // end is the risk service's (RSK-24)
+                EngineEvent::Accepted { order }
+                | EngineEvent::Rejected { order, .. }
+                | EngineEvent::Rested { order }
+                | EngineEvent::Cancelled { order, .. }
+                | EngineEvent::Done { order }
+                    if is_liquidation_order(order) => {}
                 EngineEvent::Accepted { order } => {
                     infra::accept(tx, id_of(order)?, shard, seq, now).await?;
                     touched.insert(id_of(order)?);
@@ -186,10 +222,13 @@ impl Projector {
                     touched.insert(id);
                 }
                 EngineEvent::Fill(f) => {
-                    self.fill(tx, outbox, &market, shard, seq, index, &f)
+                    self.fill(tx, outbox, cancels, &market, shard, seq, index, &f)
                         .await?;
-                    touched.insert(id_of(f.maker_order)?);
-                    touched.insert(id_of(f.taker_order)?);
+                    for order in [f.maker_order, f.taker_order] {
+                        if !is_liquidation_order(order) {
+                            touched.insert(id_of(order)?);
+                        }
+                    }
                 }
                 EngineEvent::Rested { order } => {
                     infra::rest(tx, id_of(order)?, now).await?;
@@ -235,6 +274,7 @@ impl Projector {
         &self,
         tx: &mut Tx<'_>,
         outbox: &mut Outbox,
+        cancels: &mut Vec<Cancel>,
         market: &Market,
         shard: i32,
         seq: i64,
@@ -243,27 +283,25 @@ impl Projector {
     ) -> Result<(), AppError> {
         let now = self.clock.now();
         let maker = self
-            .settle_side(
+            .settle_any(
                 tx,
                 outbox,
+                cancels,
                 market,
                 f,
-                f.maker_order,
-                f.maker_member,
-                f.taker_side.opposite(),
+                (f.maker_order, f.maker_member, f.taker_side.opposite()),
                 true,
                 (shard, seq, index),
             )
             .await?;
         let taker = self
-            .settle_side(
+            .settle_any(
                 tx,
                 outbox,
+                cancels,
                 market,
                 f,
-                f.taker_order,
-                f.taker_member,
-                f.taker_side,
+                (f.taker_order, f.taker_member, f.taker_side),
                 false,
                 (shard, seq, index),
             )
@@ -276,8 +314,8 @@ impl Projector {
                 seq,
                 event_index: i32::try_from(index).map_err(AppError::internal)?,
                 symbol: &market.symbol,
-                maker_order_id: id_of(f.maker_order)?,
-                taker_order_id: id_of(f.taker_order)?,
+                maker_order_id: stored_order_id(f.maker_order),
+                taker_order_id: stored_order_id(f.taker_order),
                 maker_member_id: f.maker_member,
                 taker_member_id: f.taker_member,
                 taker_side: f.taker_side.as_str(),
@@ -329,9 +367,164 @@ impl Projector {
         Ok(())
     }
 
+    /// Settles one side of a fill: a liquidation order's by RSK-25, a member order's by FUT-13
+    /// followed by the FUT-10 check of the member's resting reduce-only orders.
+    #[allow(clippy::too_many_arguments)]
+    async fn settle_any(
+        &self,
+        tx: &mut Tx<'_>,
+        outbox: &mut Outbox,
+        cancels: &mut Vec<Cancel>,
+        market: &Market,
+        f: &Fill,
+        (order, member, side): (u64, Uuid, Side),
+        is_maker: bool,
+        at: (i32, i64, usize),
+    ) -> Result<Option<SideSettled>, AppError> {
+        if is_liquidation_order(order) {
+            return self
+                .settle_liquidation(tx, outbox, market, f, order, member, side, at)
+                .await;
+        }
+        let settled = self
+            .settle_side(tx, outbox, market, f, order, member, side, is_maker, at)
+            .await?;
+        if settled.is_some() {
+            let row = infra::lock_position(tx, member, &market.symbol, 1).await?;
+            let position = position_of(&row)?;
+            for id in reduce_only_excess(tx, self.risk.as_ref(), market, &position, member).await? {
+                cancels.push((market.symbol.clone(), id, member));
+            }
+        }
+        Ok(settled)
+    }
+
+    /// Settles one fill side of a liquidation order (RSK-25): the position and one `liquidation`
+    /// entry; a shortfall of the fund turns the market reduce-only and alerts staff (RSK-22).
+    #[allow(clippy::too_many_arguments)]
+    async fn settle_liquidation(
+        &self,
+        tx: &mut Tx<'_>,
+        outbox: &mut Outbox,
+        market: &Market,
+        f: &Fill,
+        order_id: u64,
+        member: Uuid,
+        side: Side,
+        (shard, seq, index): (i32, i64, usize),
+    ) -> Result<Option<SideSettled>, AppError> {
+        let spec = risk_spec(market)?;
+        let leverage = i32::try_from(market.default_leverage()).map_err(AppError::internal)?;
+        let row = infra::lock_position(tx, member, &market.symbol, leverage).await?;
+        let before = position_of(&row)?;
+        if before.side() != Some(side.opposite()) {
+            tracing::error!(order_id, %member, symbol = %market.symbol, "futures projector: liquidation fill on a position it does not close");
+            return Ok(None);
+        }
+        let lots = f.lots.min(before.lots());
+        if lots < f.lots {
+            tracing::error!(order_id, %member, symbol = %market.symbol, "futures projector: liquidation fill larger than the position");
+        }
+        let overflow = || AppError::internal("futures liquidation overflow");
+        let quote = market
+            .spec()
+            .map_err(|e| AppError::internal(format!("{}: {e}", market.symbol)))?
+            .value(f.ticks, lots)
+            .ok_or_else(overflow)?;
+        let trading_fee = fee_on(quote, market.taker_fee_bps).ok_or_else(overflow)?;
+        let fund = insurance_account(&market.settle_code);
+        let insurance_balance = self
+            .funds
+            .system_balance(tx, &fund, market.settle_asset_id)
+            .await?;
+        let s = self.risk.settle_liquidation(
+            &spec,
+            &before,
+            &LiquidationFill {
+                ticks: f.ticks,
+                lots,
+                trading_fee,
+                fee_bps: self.liq_fee_bps,
+                insurance_balance,
+            },
+        )?;
+        let account = |a: LiqAccount| match a {
+            LiqAccount::PositionMargin => FundsAccount::Locked(member),
+            LiqAccount::Counterparty => FundsAccount::System(pnl_account(&market.symbol)),
+            LiqAccount::Fees => FundsAccount::System(FEES_ACCOUNT.to_owned()),
+            LiqAccount::Insurance => FundsAccount::System(fund.clone()),
+        };
+        let mut postings = Vec::with_capacity(s.moves.len() * 2);
+        for m in &s.moves {
+            postings.push(FundsPosting {
+                account: account(m.from),
+                side: LedgerSide::Debit,
+                amount: m.amount,
+            });
+            postings.push(FundsPosting {
+                account: account(m.to),
+                side: LedgerSide::Credit,
+                amount: m.amount,
+            });
+        }
+        if !postings.is_empty() {
+            self.funds
+                .post(
+                    tx,
+                    &FundsEntry {
+                        idempotency_key: liquidation_key(&market.symbol, shard, seq, index),
+                        kind: EntryKind::Liquidation,
+                        reference: Some(format!(
+                            "liquidation:{}:{}",
+                            market.symbol,
+                            order_id & crate::domain::MAX_ORDER_ID
+                        )),
+                        asset_id: market.settle_asset_id,
+                        postings,
+                    },
+                )
+                .await?;
+        }
+        let now = self.clock.now();
+        let after = PositionState {
+            size: s.size,
+            entry_value: s.entry_value,
+            margin: s.margin,
+            leverage: before.leverage,
+            realized_pnl: before.realized_pnl + s.realized_pnl,
+        };
+        infra::set_position(
+            tx,
+            member,
+            &market.symbol,
+            after.size,
+            &after.entry_value.to_string(),
+            &after.margin.to_string(),
+            i32::try_from(after.leverage).map_err(AppError::internal)?,
+            &after.realized_pnl.to_string(),
+            now,
+        )
+        .await?;
+        outbox
+            .position(
+                tx,
+                member,
+                &FuturesPosition::of(market, &after, None, None, now),
+            )
+            .await?;
+        if s.shortfall > 0 && infra::pause_reduce_only(tx, &market.symbol, now).await? {
+            // RSK-22: staff are alerted by this error line (log alerting, OBS)
+            tracing::error!(alert = "insurance_shortfall", symbol = %market.symbol, shortfall = %s.shortfall,
+                "futures: insurance fund shortfall; market paused to reduce-only");
+        }
+        Ok(Some(SideSettled {
+            fee: trading_fee,
+            pnl: s.realized_pnl,
+        }))
+    }
+
     /// Settles one side of a fill: the position, the order's fill and hold, and the ledger entry.
-    /// `None` for an order the module did not place (a liquidation order, RSK-24: its settlement
-    /// is the risk service's, RSK-25).
+    /// `None` for an order the module has no row of.
     #[allow(clippy::too_many_arguments)]
     async fn settle_side(
         &self,

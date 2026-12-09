@@ -2,14 +2,18 @@
 //! RSK-2..13) through its `Risk` port (ENG-581, ENG-583): the module's integer types in, the
 //! engine's rules out, each refusal mapped to its API code.
 
+use oxb_engine_matching::{MemberId, OrderId, RestingOrder, Seq};
 use oxb_engine_risk::{
-    Amount, ContractUnits, Direction, Isolated, Leverage, Lots, MarginTiers, OrderRequest,
-    Position, RiskError, Side as EngineSide, Ticks, check_order,
+    Amount, ContractUnits, Direction, Isolated, Leverage, LiqAccount as EngineLiqAccount,
+    LiquidationFill as EngineLiquidationFill, Lots, MarginTiers, OrderRequest, Position, RiskError,
+    Side as EngineSide, Ticks, check_order, order_margin, reduce_only_excess,
+    settle_liquidation_fill,
 };
 use oxb_kernel_core::{AppError, FieldError, codes};
 use oxb_mod_futures::app::Risk;
 use oxb_mod_futures::domain::{
-    Admission, Figures, FillEffect, MarginOrder, PositionState, RiskSpec, Side,
+    Admission, Figures, FillEffect, LiqAccount, LiqMove, LiquidationFill, LiquidationSettled,
+    MarginOrder, PositionState, RestingReduceOnly, RiskSpec, Side,
 };
 
 /// The risk engine as the futures module's [`Risk`].
@@ -48,11 +52,11 @@ fn side(s: Side) -> EngineSide {
     }
 }
 
-fn units(spec: &RiskSpec) -> Result<ContractUnits, AppError> {
+pub(crate) fn units(spec: &RiskSpec) -> Result<ContractUnits, AppError> {
     ContractUnits::new(spec.quote_per_tick_lot).map_err(refused)
 }
 
-fn tiers(spec: &RiskSpec) -> Result<MarginTiers, AppError> {
+pub(crate) fn tiers(spec: &RiskSpec) -> Result<MarginTiers, AppError> {
     MarginTiers::single(
         Leverage::new(spec.max_leverage).map_err(refused)?,
         spec.mmr_bps,
@@ -69,7 +73,7 @@ fn position(p: &PositionState) -> Result<Position, AppError> {
     Position::restore(direction, Lots(p.lots()), Amount::from_minor(p.entry_value)).map_err(refused)
 }
 
-fn isolated(p: &PositionState) -> Result<Isolated, AppError> {
+pub(crate) fn isolated(p: &PositionState) -> Result<Isolated, AppError> {
     Ok(Isolated {
         position: position(p)?,
         margin: Amount::from_minor(p.margin),
@@ -77,7 +81,7 @@ fn isolated(p: &PositionState) -> Result<Isolated, AppError> {
     })
 }
 
-fn signed(p: &Position) -> Result<i64, AppError> {
+pub(crate) fn signed(p: &Position) -> Result<i64, AppError> {
     let size = i64::try_from(p.size().0).map_err(AppError::internal)?;
     Ok(match p.direction() {
         Some(Direction::Short) => -size,
@@ -197,5 +201,98 @@ impl Risk for FuturesRisk {
                 .map(|t| t.0),
             bankruptcy_ticks: iso.bankruptcy_price(units).map_err(refused)?.map(|t| t.0),
         })
+    }
+
+    fn order_margin(
+        &self,
+        spec: &RiskSpec,
+        p: &PositionState,
+        order: &MarginOrder,
+        leverage: u32,
+    ) -> Result<i128, AppError> {
+        let margin = order_margin(
+            units(spec)?,
+            &position(p)?,
+            &OrderRequest {
+                side: side(order.side),
+                price: Ticks(order.ticks),
+                size: Lots(order.lots),
+                leverage: Leverage::new(leverage).map_err(refused)?,
+                taker_fee_bps: spec.taker_fee_bps,
+                reduce_only: order.reduce_only,
+            },
+        )
+        .map_err(refused)?;
+        Ok(margin.total().map_err(refused)?.minor())
+    }
+
+    fn settle_liquidation(
+        &self,
+        spec: &RiskSpec,
+        p: &PositionState,
+        fill: &LiquidationFill,
+    ) -> Result<LiquidationSettled, AppError> {
+        let s = settle_liquidation_fill(
+            &isolated(p)?,
+            units(spec)?,
+            EngineLiquidationFill {
+                price: Ticks(fill.ticks),
+                size: Lots(fill.lots),
+                trading_fee: Amount::from_minor(fill.trading_fee),
+            },
+            fill.fee_bps,
+            Amount::from_minor(fill.insurance_balance),
+        )
+        .map_err(refused)?;
+        let account = |a: EngineLiqAccount| match a {
+            EngineLiqAccount::PositionMargin => LiqAccount::PositionMargin,
+            EngineLiqAccount::Counterparty => LiqAccount::Counterparty,
+            EngineLiqAccount::Fees => LiqAccount::Fees,
+            EngineLiqAccount::Insurance => LiqAccount::Insurance,
+        };
+        Ok(LiquidationSettled {
+            size: signed(&s.after.position)?,
+            entry_value: s.after.position.entry_value().minor(),
+            margin: s.after.margin.minor(),
+            realized_pnl: s.realized_pnl.minor(),
+            moves: s
+                .postings
+                .iter()
+                .map(|m| LiqMove {
+                    from: account(m.from),
+                    to: account(m.to),
+                    amount: m.amount.minor(),
+                })
+                .collect(),
+            shortfall: s.shortfall.minor(),
+        })
+    }
+
+    fn reduce_only_excess(
+        &self,
+        p: &PositionState,
+        orders: &[RestingReduceOnly],
+    ) -> Result<Vec<u64>, AppError> {
+        // one member: the member id only groups the orders
+        let member = MemberId(0);
+        let resting: Vec<RestingOrder> = orders
+            .iter()
+            .enumerate()
+            .map(|(i, o)| RestingOrder {
+                id: OrderId(o.id),
+                member,
+                side: side(o.side),
+                price: Ticks(1),
+                remaining: Lots(o.remaining),
+                seq: Seq(u64::try_from(i).unwrap_or(u64::MAX)),
+            })
+            .collect();
+        Ok(reduce_only_excess(&position(p)?, member, &resting)
+            .into_iter()
+            .filter_map(|c| match c {
+                oxb_engine_matching::Command::Cancel { id, .. } => Some(id.0),
+                _ => None,
+            })
+            .collect())
     }
 }

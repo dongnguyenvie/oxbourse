@@ -25,8 +25,8 @@ impl UseCases {
     /// Sets the member's leverage on a symbol (RSK-10, FUT-15, FUT-16): 1× up to the max of the
     /// bracket of the notional at mark; refused on a liquidatable position; lowering it tops the
     /// margin up to ⌈entry value / leverage⌉ from free collateral, in the same transaction as the
-    /// position. A repeated key returns the position as it is now. Orders already open keep the
-    /// margin they hold.
+    /// position. A repeated key returns the position as it is now. The member's open orders on the
+    /// symbol are re-held at the new leverage in the same transaction (RSK-10).
     ///
     /// # Errors
     /// `UNKNOWN_SYMBOL`, `VALIDATION_FAILED`, `LEVERAGE_TOO_HIGH`, `INSUFFICIENT_MARGIN`,
@@ -128,6 +128,15 @@ impl UseCases {
             leverage,
             &position.realized_pnl.to_string(),
             now,
+        )
+        .await?;
+        self.rehold_orders(
+            &mut tx,
+            &market,
+            &position,
+            input.member_id,
+            input.leverage,
+            &input.idempotency_key,
         )
         .await?;
         let view = self.position_view(&market, &position, now).await?;

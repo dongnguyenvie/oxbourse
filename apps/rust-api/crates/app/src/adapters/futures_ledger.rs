@@ -116,4 +116,25 @@ impl Funds for FuturesLedger {
         }
         Ok(())
     }
+
+    async fn system_balance(
+        &self,
+        tx: &mut Tx<'_>,
+        name: &str,
+        asset_id: Uuid,
+    ) -> Result<i128, AppError> {
+        let account = self
+            .ledger
+            .account(
+                tx,
+                &key(
+                    Owner::System(name.to_owned()),
+                    asset_id,
+                    SubBalance::Available,
+                ),
+            )
+            .await?;
+        let balances = self.ledger.balances(tx.conn(), &[account]).await?;
+        Ok(balances.first().map_or(0, |b| b.balance.minor()))
+    }
 }
