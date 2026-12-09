@@ -9,14 +9,10 @@ use oxb_kernel_core::enums::{DevicePlatform, LegalDocumentType, Locale};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use oxb_kernel_core::{AppError, FieldError};
-
 use crate::domain::{self, Maintenance as DomainMaintenance};
 
 /// A 422 for one refused field.
-pub fn invalid(location: &str, message: &str) -> AppError {
-    AppError::validation([FieldError::new(location, message)])
-}
+pub use oxb_kernel_core::validate::invalid;
 
 // `DevicePlatform` on the wire.
 #[derive(Debug, Clone, Copy, Deserialize, ToSchema)]
@@ -205,7 +201,7 @@ impl From<domain::Settings> for AppConfig {
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 #[serde(rename_all = "camelCase")]
-pub struct AdminAppConfigOutputBody {
+pub struct AdminAppConfigResponse {
     pub app_config: AppConfig,
 }
 

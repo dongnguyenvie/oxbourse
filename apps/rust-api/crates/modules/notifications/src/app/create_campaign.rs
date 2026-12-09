@@ -6,7 +6,7 @@ use oxb_kernel_core::{AppError, ids};
 use super::UseCases;
 use super::campaign::{AdminMeta, name_and_segment};
 use crate::domain::campaign::{
-    AUDIT_ACTION_CREATE, Campaign, CampaignContent, CampaignView, blank,
+    AUDIT_ACTION_CREATE, Campaign, CampaignContentRequest, CampaignView, blank,
 };
 
 impl UseCases {
@@ -14,7 +14,7 @@ impl UseCases {
     pub async fn admin_create_campaign(
         &self,
         actor_id: &str,
-        content: CampaignContent,
+        content: CampaignContentRequest,
         meta: AdminMeta,
     ) -> Result<CampaignView, AppError> {
         let now = self.clock.now();
@@ -65,8 +65,8 @@ mod tests {
     use crate::domain::campaign::AUDIT_ENTITY_CAMPAIGN;
     use oxb_kernel_core::enums::CampaignSegment;
 
-    pub fn content(name: &str) -> CampaignContent {
-        CampaignContent {
+    pub fn content(name: &str) -> CampaignContentRequest {
+        CampaignContentRequest {
             name: name.into(),
             segment: CampaignSegment::AllOptedIn,
             subject_en: "Subject en".into(),

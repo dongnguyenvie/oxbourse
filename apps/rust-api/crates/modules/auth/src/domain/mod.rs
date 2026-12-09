@@ -111,9 +111,7 @@ pub fn new_opaque_token() -> String {
 }
 
 /// `None` for an empty string.
-pub fn non_empty(s: &str) -> Option<String> {
-    (!s.is_empty()).then(|| s.to_owned())
-}
+pub use oxb_kernel_core::validate::non_empty;
 
 /// The user agent as stored: at most [`USER_AGENT_MAX`] bytes, cut at a character boundary.
 pub fn clip_user_agent(ua: &str) -> String {

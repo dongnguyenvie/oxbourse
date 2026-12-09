@@ -42,9 +42,7 @@ pub struct ListLedgerEntriesQuery {
     kind: Option<KindChoice>,
 }
 
-fn default_first() -> i64 {
-    20
-}
+use oxb_kernel_core::paging::default_first;
 
 // One posting of the member's history with its entry.
 #[derive(Debug, Serialize, ToSchema)]

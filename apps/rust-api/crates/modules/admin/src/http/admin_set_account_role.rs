@@ -23,7 +23,7 @@ pub struct AdminSetAccountRolePath {
 // The body of `adminSetAccountRole`.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct SetRoleBody {
+pub struct AdminSetAccountRoleRequest {
     #[schema(inline)]
     role: RoleChoice,
 }
@@ -36,7 +36,7 @@ pub struct SetRoleBody {
     summary = "Change the role of an account",
     security(("adminBearer" = [])),
     params(AdminSetAccountRolePath),
-    request_body = SetRoleBody,
+    request_body = AdminSetAccountRoleRequest,
     responses((status = 200, description = "OK", body = AccountBody))
 )]
 pub(super) async fn admin_set_account_role(
@@ -44,7 +44,7 @@ pub(super) async fn admin_set_account_role(
     ctx: RequestContext,
     AdminAuth(admin): AdminAuth,
     Path(path): Path<AdminSetAccountRolePath>,
-    Json(body): Json<SetRoleBody>,
+    Json(body): Json<AdminSetAccountRoleRequest>,
 ) -> HttpResult<Json<AccountBody>> {
     let caller = caller(&ctx);
     cases

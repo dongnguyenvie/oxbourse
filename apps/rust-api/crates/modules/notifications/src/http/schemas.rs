@@ -1,15 +1,17 @@
 //! DTOs shared by the operations of the module.
 
 use chrono::{DateTime, Utc};
+use oxb_kernel_core::AppError;
 use oxb_kernel_core::enums::{CampaignSegment, CampaignStatus};
-use oxb_kernel_core::{AppError, FieldError};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 use crate::domain::Preferences;
-use crate::domain::campaign::{CampaignContent as Content, CampaignStats as Stats, CampaignView};
+use crate::domain::campaign::{
+    CampaignContentRequest as Content, CampaignStats as Stats, CampaignView,
+};
 
-pub use oxb_kernel_http::OkAckOutputBody;
+pub use oxb_kernel_http::OkAckResponse;
 
 /// Push toggles per notification type (NTF-13).
 #[derive(Debug, Serialize, ToSchema)]
@@ -19,11 +21,11 @@ pub struct NotificationPreferences {
 }
 
 #[derive(Debug, Serialize, ToSchema)]
-pub struct NotificationPreferencesOutputBody {
+pub struct NotificationPreferencesResponse {
     preferences: NotificationPreferences,
 }
 
-impl From<Preferences> for NotificationPreferencesOutputBody {
+impl From<Preferences> for NotificationPreferencesResponse {
     fn from(p: Preferences) -> Self {
         Self {
             preferences: NotificationPreferences {
@@ -33,9 +35,7 @@ impl From<Preferences> for NotificationPreferencesOutputBody {
     }
 }
 
-fn invalid(location: &str, message: &str) -> AppError {
-    AppError::validation([FieldError::new(location, message)])
-}
+use oxb_kernel_core::validate::invalid;
 
 /// `CampaignSegment` on the wire.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, ToSchema)]
@@ -102,7 +102,7 @@ impl From<CampaignStatus> for CampaignStatusChoice {
 /// The content of a campaign (MKT-7).
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct CampaignContent {
+pub struct CampaignContentRequest {
     #[schema(min_length = 1, max_length = 120)]
     name: String,
     #[schema(inline)]
@@ -170,7 +170,7 @@ fn is_uri(v: &str) -> bool {
     }
 }
 
-impl CampaignContent {
+impl CampaignContentRequest {
     /// Checks the limits of the contract; the first failure is the answer.
     pub fn into_domain(self) -> Result<Content, AppError> {
         len_between("body.name", &self.name, 1, 120)?;
@@ -297,11 +297,11 @@ impl From<CampaignView> for Campaign {
 /// The response of the operations that answer one campaign.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct AdminCampaignOutputBody {
+pub struct AdminCampaignResponse {
     pub(super) campaign: Campaign,
 }
 
-impl From<CampaignView> for AdminCampaignOutputBody {
+impl From<CampaignView> for AdminCampaignResponse {
     fn from(v: CampaignView) -> Self {
         Self { campaign: v.into() }
     }

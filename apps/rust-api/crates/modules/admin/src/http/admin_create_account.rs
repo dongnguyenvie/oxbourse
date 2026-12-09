@@ -16,7 +16,7 @@ use crate::app::UseCases;
 // The body of `adminCreateAccount`.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct CreateAccountBody {
+pub struct AdminCreateAccountRequest {
     #[schema(format = "email", max_length = 254)]
     email: String,
     #[schema(inline)]
@@ -40,14 +40,14 @@ pub struct Invitation {
     tag = "admin-accounts",
     summary = "Invite a staff member with a temporary password",
     security(("adminBearer" = [])),
-    request_body = CreateAccountBody,
+    request_body = AdminCreateAccountRequest,
     responses((status = 201, description = "Created", body = Invitation))
 )]
 pub(super) async fn admin_create_account(
     State(cases): State<Arc<UseCases>>,
     ctx: RequestContext,
     AdminAuth(admin): AdminAuth,
-    Json(body): Json<CreateAccountBody>,
+    Json(body): Json<AdminCreateAccountRequest>,
 ) -> HttpResult<(StatusCode, Json<Invitation>)> {
     let caller = caller(&ctx);
     cases

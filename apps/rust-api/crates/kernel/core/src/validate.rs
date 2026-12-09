@@ -3,6 +3,18 @@
 
 use validator::ValidateEmail;
 
+use crate::error::{AppError, FieldError};
+
+/// A 422 `VALIDATION_FAILED` naming the failing `location` (`body.email`, `query.first`) (ENG-61).
+pub fn invalid(location: &str, message: &str) -> AppError {
+    AppError::validation([FieldError::new(location, message)])
+}
+
+/// `Some(s)` unless `s` is empty (an absent request-meta field is stored as null).
+pub fn non_empty(s: &str) -> Option<String> {
+    (!s.is_empty()).then(|| s.to_owned())
+}
+
 /// Trims and lower-cases an address.
 pub fn normalize_email(s: &str) -> String {
     s.trim().to_lowercase()

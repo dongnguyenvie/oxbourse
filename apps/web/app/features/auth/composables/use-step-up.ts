@@ -1,6 +1,6 @@
 import { ErrorCode } from '@repo/core';
 import { requestStepUpOtp, verifyStepUp } from '~/core/api/__generated__/member/auth/auth';
-import { RequestStepUpOtpInputLocale } from '~/core/api/__generated__/member/models';
+import { RequestStepUpOtpRequestLocale } from '~/core/api/__generated__/member/models';
 import { errorFailure, type ActionResult, type ApiFailure } from '~/core/api/api-errors';
 import { ref } from 'vue';
 import { useI18n } from '#imports';
@@ -50,7 +50,7 @@ export function useStepUp() {
     pending.value = true;
     try {
       const { challenge } = await requestStepUpOtp({
-        locale: locale.value === 'vi' ? RequestStepUpOtpInputLocale.vi : RequestStepUpOtpInputLocale.en,
+        locale: locale.value === 'vi' ? RequestStepUpOtpRequestLocale.vi : RequestStepUpOtpRequestLocale.en,
       });
       return { data: challenge, failure: null };
     } catch (e) {

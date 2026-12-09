@@ -3,8 +3,8 @@ import { computed, reactive, ref, watch } from 'vue';
 import { useAdminErrorMessage } from '~/features/admin';
 import { formatUnits, parseUnits, type AdminAsset } from '~/features/admin-assets';
 import type {
-  AdminCreateAssetNetworkInputBody,
-  AdminUpdateAssetNetworkInputBody,
+  AdminCreateAssetNetworkRequest,
+  AdminUpdateAssetNetworkRequest,
   NetworkBody,
 } from '~/core/api/__generated__/admin/models';
 import type { ApiFailure } from '~/core/api/api-errors';
@@ -30,11 +30,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~
 const props = defineProps<{
   asset: AdminAsset;
   network: NetworkBody | null;
-  create: (assetId: string, body: AdminCreateAssetNetworkInputBody) => Promise<ApiFailure | null>;
+  create: (assetId: string, body: AdminCreateAssetNetworkRequest) => Promise<ApiFailure | null>;
   update: (
     assetId: string,
     networkId: string,
-    body: AdminUpdateAssetNetworkInputBody,
+    body: AdminUpdateAssetNetworkRequest,
   ) => Promise<ApiFailure | null>;
   saving: boolean;
 }>();

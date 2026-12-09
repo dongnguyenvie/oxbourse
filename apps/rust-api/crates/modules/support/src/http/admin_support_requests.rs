@@ -34,14 +34,12 @@ pub struct AdminSupportRequestsQuery {
     category: Option<CategoryChoice>,
 }
 
-fn default_first() -> i64 {
-    20
-}
+use oxb_kernel_core::paging::default_first;
 
 // The response of `adminSupportRequests`: a page (ENG-61).
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct AdminSupportRequestsOutputBody {
+pub struct AdminSupportRequestsResponse {
     #[schema(nullable = true)]
     data: Vec<SupportRequest>,
     page_info: PageInfoBody,
@@ -57,13 +55,13 @@ pub struct AdminSupportRequestsOutputBody {
     summary = "Support inbox: SAFETY first, then oldest first",
     security(("adminBearer" = [])),
     params(AdminSupportRequestsQuery),
-    responses((status = 200, description = "OK", body = AdminSupportRequestsOutputBody))
+    responses((status = 200, description = "OK", body = AdminSupportRequestsResponse))
 )]
 pub(super) async fn admin_support_requests(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
     Query(q): Query<AdminSupportRequestsQuery>,
-) -> HttpResult<Json<AdminSupportRequestsOutputBody>> {
+) -> HttpResult<Json<AdminSupportRequestsResponse>> {
     cases.require(&admin, PermissionKey::SupportRead)?;
     if !(1..=FIRST_MAX).contains(&q.first) {
         return Err(invalid("query.first", "expected number between 1 and 50").into());
@@ -80,7 +78,7 @@ pub(super) async fn admin_support_requests(
             },
         })
         .await?;
-    Ok(Json(AdminSupportRequestsOutputBody {
+    Ok(Json(AdminSupportRequestsResponse {
         data: page.rows.into_iter().map(Into::into).collect(),
         page_info: page.page_info.into(),
         total_count: page.total_count,

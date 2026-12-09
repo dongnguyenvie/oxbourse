@@ -1,5 +1,8 @@
 import { ErrorCode, formatMinor, fromDisplay } from '@repo/core';
-import type { CreateTransferBodyFrom, CreateTransferBodyTo } from '~/core/api/__generated__/member/models';
+import type {
+  CreateTransferRequestFrom,
+  CreateTransferRequestTo,
+} from '~/core/api/__generated__/member/models';
 import { createTransfer } from '~/core/api/__generated__/member/ledger/ledger';
 import { apiFailure, errorFailure, type ApiFailure } from '~/core/api/api-errors';
 import { ref } from 'vue';
@@ -58,8 +61,8 @@ export function useWalletTransfer() {
         {
           assetId: input.asset.id,
           amount: formatMinor(minor),
-          from: input.from as CreateTransferBodyFrom,
-          to: input.to as CreateTransferBodyTo,
+          from: input.from as CreateTransferRequestFrom,
+          to: input.to as CreateTransferRequestTo,
         },
         { headers: { 'Idempotency-Key': key } },
       );

@@ -1,4 +1,4 @@
-//! `adminConfirmTotp`: `POST /v1/admin/auth/totp/confirm`, public, 10 per minute per IP. `CodeBody`
+//! `adminConfirmTotp`: `POST /v1/admin/auth/totp/confirm`, public, 10 per minute per IP. `AdminTotpCodeRequest`
 //! is declared here and shared with `adminVerifyTotp`.
 
 use std::sync::Arc;
@@ -15,7 +15,7 @@ use crate::app::{AdminConfirmTotpInput, RateKey, UseCases};
 // The challenge and an authenticator code.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct CodeBody {
+pub struct AdminTotpCodeRequest {
     /// From signIn
     #[schema(min_length = 1)]
     pub(super) challenge_id: String,
@@ -24,7 +24,7 @@ pub struct CodeBody {
     pub(super) code: String,
 }
 
-impl CodeBody {
+impl AdminTotpCodeRequest {
     /// The field checks of the body.
     pub(super) fn check(&self) -> Result<(), oxb_kernel_core::AppError> {
         check_len("body.challengeId", &self.challenge_id, 1, None)?;
@@ -39,13 +39,13 @@ impl CodeBody {
     tag = "admin-auth",
     summary = "First sign-in: confirms the authenticator",
     description = "Returns the session and the recovery codes (shown once).",
-    request_body = CodeBody,
+    request_body = AdminTotpCodeRequest,
     responses((status = 200, description = "OK", body = SessionBody))
 )]
 pub(super) async fn admin_confirm_totp(
     State(cases): State<Arc<UseCases>>,
     ctx: RequestContext,
-    Json(body): Json<CodeBody>,
+    Json(body): Json<AdminTotpCodeRequest>,
 ) -> Response {
     if let Some(res) = limited(&cases, RateKey::TotpConfirm, &ctx).await {
         return res;

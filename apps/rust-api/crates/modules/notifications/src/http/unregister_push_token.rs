@@ -8,7 +8,7 @@ use oxb_kernel_http::{HttpResult, Json, MemberAuth, Query};
 use serde::Deserialize;
 use utoipa::IntoParams;
 
-use super::schemas::OkAckOutputBody;
+use super::schemas::OkAckResponse;
 use crate::app::UseCases;
 use crate::domain::constants::TOKEN_MAX;
 
@@ -27,13 +27,13 @@ pub struct UnregisterPushTokenQuery {
     summary = "Remove a push token",
     params(UnregisterPushTokenQuery),
     security(("memberBearer" = [])),
-    responses((status = 200, description = "OK", body = OkAckOutputBody))
+    responses((status = 200, description = "OK", body = OkAckResponse))
 )]
 pub(super) async fn unregister_push_token(
     State(cases): State<Arc<UseCases>>,
     MemberAuth(m): MemberAuth,
     Query(q): Query<UnregisterPushTokenQuery>,
-) -> HttpResult<Json<OkAckOutputBody>> {
+) -> HttpResult<Json<OkAckResponse>> {
     // An empty `token=` is no token (empty query values are skipped).
     let token = q.token.unwrap_or_default();
     if token.chars().count() > TOKEN_MAX {
@@ -44,5 +44,5 @@ pub(super) async fn unregister_push_token(
         .into());
     }
     cases.unregister_push_token(&m.user_id, &token).await?;
-    Ok(Json(OkAckOutputBody::new(true)))
+    Ok(Json(OkAckResponse::new(true)))
 }

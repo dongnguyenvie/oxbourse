@@ -24,7 +24,7 @@ use crate::extract::Json;
 /// Healthz response.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-#[schema(as = HealthOutputBody)]
+#[schema(as = HealthResponse)]
 pub struct HealthzResponse {
     /// Always ok while the process serves requests
     #[schema(examples("ok"))]

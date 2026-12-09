@@ -7,13 +7,13 @@ use oxb_kernel_http::{HttpResult, Json, MemberAuth};
 use serde::Deserialize;
 use utoipa::ToSchema;
 
-use super::schemas::{OtpLocale, RequestOtpOutputBody};
+use super::schemas::{OtpLocale, RequestOtpResponse};
 use crate::app::UseCases;
 
 // The language of the code mail.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct RequestStepUpOtpInput {
+pub struct RequestStepUpOtpRequest {
     #[serde(default)]
     #[schema(inline)]
     locale: OtpLocale,
@@ -26,18 +26,18 @@ pub struct RequestStepUpOtpInput {
     tag = "auth",
     summary = "Email a step-up code to my address",
     security(("memberBearer" = [])),
-    request_body = RequestStepUpOtpInput,
-    responses((status = 200, description = "OK", body = RequestOtpOutputBody))
+    request_body = RequestStepUpOtpRequest,
+    responses((status = 200, description = "OK", body = RequestOtpResponse))
 )]
 pub(super) async fn request_step_up_otp(
     State(cases): State<Arc<UseCases>>,
     MemberAuth(me): MemberAuth,
-    Json(body): Json<RequestStepUpOtpInput>,
-) -> HttpResult<Json<RequestOtpOutputBody>> {
+    Json(body): Json<RequestStepUpOtpRequest>,
+) -> HttpResult<Json<RequestOtpResponse>> {
     let c = cases
         .request_step_up_otp(&me.user_id, body.locale.into())
         .await?;
-    Ok(Json(RequestOtpOutputBody {
+    Ok(Json(RequestOtpResponse {
         challenge: c.into(),
     }))
 }

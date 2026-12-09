@@ -13,7 +13,7 @@ use oxb_mod_notifications::app::{
     CampaignRepository, Consent, ConsentEvent, ConsentRepository, DeliveryRepository, Repository,
     Suppression, TokenWrite, Transition,
 };
-use oxb_mod_notifications::domain::campaign::{Campaign, CampaignContent, Delivery};
+use oxb_mod_notifications::domain::campaign::{Campaign, CampaignContentRequest, Delivery};
 use oxb_mod_notifications::infra::PgStore;
 
 async fn user(db: &Db) -> String {
@@ -300,8 +300,8 @@ fn campaign(name: &str) -> Campaign {
     }
 }
 
-fn content(name: &str) -> CampaignContent {
-    CampaignContent {
+fn content(name: &str) -> CampaignContentRequest {
+    CampaignContentRequest {
         name: name.to_owned(),
         segment: CampaignSegment::Inactive30Days,
         subject_en: "S".into(),

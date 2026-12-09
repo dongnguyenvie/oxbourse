@@ -1,8 +1,8 @@
 import { ErrorCode, fromDisplay } from '@repo/core';
 import { ref } from 'vue';
 import type {
-  PlaceBinaryOrderBodyBook,
-  PlaceBinaryOrderBodySide,
+  PlaceBinaryOrderRequestBook,
+  PlaceBinaryOrderRequestSide,
 } from '~/core/api/__generated__/member/models';
 import { placeBinaryOrder } from '~/core/api/__generated__/member/binary/binary';
 import { apiFailure, errorFailure, type ApiFailure } from '~/core/api/api-errors';
@@ -69,9 +69,9 @@ export function usePlaceBinaryOrder() {
       const order = await placeBinaryOrder({
         symbol: input.symbol,
         roundId: input.roundId,
-        side: input.side as PlaceBinaryOrderBodySide,
+        side: input.side as PlaceBinaryOrderRequestSide,
         stake: stake.toString(),
-        book: input.book as PlaceBinaryOrderBodyBook,
+        book: input.book as PlaceBinaryOrderRequestBook,
         idempotencyKey: key,
       });
       signature = '';

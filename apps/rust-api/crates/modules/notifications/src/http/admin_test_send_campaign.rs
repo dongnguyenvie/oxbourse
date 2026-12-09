@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use super::schemas::{CampaignLocaleChoice, OkAckOutputBody};
+use super::schemas::{CampaignLocaleChoice, OkAckResponse};
 use crate::app::{AdminMeta, UseCases};
 use axum::extract::State;
 use oxb_kernel_core::enums::PermissionKey;
@@ -21,7 +21,7 @@ pub struct AdminTestSendCampaignPath {
 // The body of `adminTestSendCampaign`.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct AdminTestSendCampaignInputBody {
+pub struct AdminTestSendCampaignRequest {
     #[schema(inline)]
     locale: CampaignLocaleChoice,
 }
@@ -34,16 +34,16 @@ pub struct AdminTestSendCampaignInputBody {
     summary = "Send the campaign to the admin's own address",
     security(("adminBearer" = [])),
     params(AdminTestSendCampaignPath),
-    request_body = AdminTestSendCampaignInputBody,
-    responses((status = 200, description = "OK", body = OkAckOutputBody))
+    request_body = AdminTestSendCampaignRequest,
+    responses((status = 200, description = "OK", body = OkAckResponse))
 )]
 pub(super) async fn admin_test_send_campaign(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
     Path(path): Path<AdminTestSendCampaignPath>,
-    Json(body): Json<AdminTestSendCampaignInputBody>,
-) -> HttpResult<Json<OkAckOutputBody>> {
+    Json(body): Json<AdminTestSendCampaignRequest>,
+) -> HttpResult<Json<OkAckResponse>> {
     let meta = AdminMeta {
         ip: ctx.client.ip,
         user_agent: ctx.client.user_agent,
@@ -60,5 +60,5 @@ pub(super) async fn admin_test_send_campaign(
     cases
         .admin_test_send_campaign(&admin.admin_id, &path.id, body.locale.as_str(), meta)
         .await?;
-    Ok(Json(OkAckOutputBody::new(true)))
+    Ok(Json(OkAckResponse::new(true)))
 }

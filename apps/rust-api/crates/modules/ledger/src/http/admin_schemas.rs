@@ -221,12 +221,12 @@ impl From<Adjustment> for AdjustmentBody {
 // The response of an adjustment write.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-#[schema(as = LedgerAdjustmentOutput)]
-pub struct AdjustmentOutputBody {
+#[schema(as = LedgerAdjustmentResponse)]
+pub struct AdjustmentResponse {
     pub adjustment: AdjustmentBody,
 }
 
-impl From<Adjustment> for AdjustmentOutputBody {
+impl From<Adjustment> for AdjustmentResponse {
     fn from(a: Adjustment) -> Self {
         Self {
             adjustment: a.into(),
@@ -237,8 +237,8 @@ impl From<Adjustment> for AdjustmentOutputBody {
 // The body of approve / reject: an optional note for the audit trail.
 #[derive(Debug, Default, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-#[schema(as = LedgerAdjustmentDecisionInput)]
-pub struct DecisionBody {
+#[schema(as = LedgerAdjustmentDecisionRequest)]
+pub struct LedgerAdjustmentDecisionRequest {
     /// Up to 500 characters
     #[serde(default)]
     pub note: Option<String>,
