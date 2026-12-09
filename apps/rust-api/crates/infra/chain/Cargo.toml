@@ -1,0 +1,22 @@
+[package]
+name = "oxb_infra_chain"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# `mainnet` is never enabled by default (WAL-1): without it the client refuses any chain id but
+# Sepolia whatever the config says.
+[features]
+default = []
+mainnet = []
+
+[dependencies]
+async-trait.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[lints]
+workspace = true
