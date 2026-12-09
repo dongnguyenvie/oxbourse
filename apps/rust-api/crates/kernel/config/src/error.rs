@@ -8,19 +8,29 @@ pub enum ConfigError {
     /// A value cannot be read as its type.
     #[error("config: {var}={value:?} is invalid: {reason}")]
     Invalid {
+        /// Var.
         var: &'static str,
+        /// Value.
         value: String,
+        /// Reason.
         reason: String,
     },
     /// A variable that must be set is empty (production secrets, REDIS_URL with a redis driver).
     #[error("config: {var} is required {when}")]
     Required {
+        /// Var.
         var: &'static str,
+        /// When.
         when: &'static str,
     },
     /// A value or a combination that boot refuses.
     #[error("config: {var} {reason}")]
-    Refused { var: &'static str, reason: String },
+    Refused {
+        /// The variable.
+        var: &'static str,
+        /// Why boot refuses it.
+        reason: String,
+    },
     /// The `.env` file exists but cannot be read.
     #[error("config: .env cannot be read: {0}")]
     DotEnv(String),

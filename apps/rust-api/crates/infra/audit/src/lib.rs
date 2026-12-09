@@ -8,6 +8,7 @@
 //! The actor IP and user agent are hashed (SHA-256 hex) and never stored raw; before/after states
 //! are redacted by the caller.
 
+#![deny(missing_docs)]
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Mutex;
@@ -23,13 +24,19 @@ pub struct AuditEvent {
     pub id: Option<Uuid>,
     /// The admin account; `None` for system events.
     pub actor_id: Option<Uuid>,
+    /// Action.
     pub action: String,
+    /// Entity type.
     pub entity_type: String,
+    /// Entity id.
     pub entity_id: Option<String>,
+    /// Target user id.
     pub target_user_id: Option<Uuid>,
     /// The request id of the call (the caller sets it).
     pub request_id: Option<String>,
+    /// Before state.
     pub before_state: Option<serde_json::Value>,
+    /// After state.
     pub after_state: Option<serde_json::Value>,
     /// Raw; hashed by the writer.
     pub actor_ip: Option<String>,
@@ -42,6 +49,7 @@ pub struct AuditEvent {
 /// Why a write failed.
 #[derive(Debug, thiserror::Error)]
 pub enum AuditError {
+    /// Db.
     #[error("audit: {0}")]
     Db(#[from] oxb_kernel_db::DbError),
 }
@@ -51,6 +59,7 @@ pub type AuditFuture<'a> = Pin<Box<dyn Future<Output = Result<(), AuditError>> +
 
 /// Appends events inside the caller's transaction.
 pub trait AuditWriter: Send + Sync {
+    /// Writes the audit event inside the caller's transaction.
     fn write<'a, 'c>(&'a self, tx: &'a mut Tx<'c>, event: AuditEvent) -> AuditFuture<'a>
     where
         'c: 'a;
@@ -109,6 +118,7 @@ pub struct MemoryAuditWriter {
 }
 
 impl MemoryAuditWriter {
+    /// Creates a new instance.
     pub fn new() -> Self {
         Self::default()
     }

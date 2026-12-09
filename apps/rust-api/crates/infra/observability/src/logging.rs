@@ -35,6 +35,7 @@ impl LogFormat {
 pub struct LogOptions {
     /// `debug`, `info`, `warn` or `error`; anything else is `info`.
     pub level: String,
+    /// Format.
     pub format: LogFormat,
 }
 

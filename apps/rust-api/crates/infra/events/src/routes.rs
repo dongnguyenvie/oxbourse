@@ -14,6 +14,7 @@ pub struct Routes {
 }
 
 impl Routes {
+    /// Creates a new instance.
     pub fn new() -> Self {
         Self::default()
     }

@@ -19,6 +19,7 @@ type CloseFuture<'a> = Pin<Box<dyn Future<Output = ()> + Send + 'a>>;
 
 /// Records product events (the analytics-event names of `packages/core`).
 pub trait Analytics: Send + Sync {
+    /// Captures an analytics event for a member id with its properties.
     fn capture(&self, distinct_id: &str, event: &str, props: Props);
     /// Sends what is queued; call at shutdown.
     fn close(&self) -> CloseFuture<'_>;
@@ -39,7 +40,9 @@ impl Analytics for NoopAnalytics {
 /// `POSTHOG_KEY` and `POSTHOG_HOST`.
 #[derive(Debug, Clone)]
 pub struct PostHogOptions {
+    /// Key.
     pub key: String,
+    /// Host.
     pub host: String,
 }
 

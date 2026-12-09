@@ -1,6 +1,9 @@
 //! Enums mirrored from `packages/core` `enums` (ENG-596), same names and string values.
 //! Values are persisted, changing one is a migration.
 
+// Variants mirror `packages/core` one to one and carry their persisted string; the enum doc names the source.
+#![allow(missing_docs)]
+
 use serde::{Deserialize, Serialize};
 
 /// `AdminStatus` (`packages/core` `admin.enum.ts`).

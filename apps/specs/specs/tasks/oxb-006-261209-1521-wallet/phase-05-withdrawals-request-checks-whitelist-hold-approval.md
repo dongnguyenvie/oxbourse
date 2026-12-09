@@ -85,22 +85,20 @@ four-eyes, interim permission) (ENG-531).
 
 ## Gates
 
-- [x] `pnpm gates:rust` (exit 0 with `RUSTUP_TOOLCHAIN=1.95.0`, see Notes); after merging
-      `plan/oxb-6`, again.
+- [x] `pnpm gates:rust` (exit 0 on the pinned 1.99.1, after merging `plan/oxb-6`, with
+      `check:lint-profile` and `check:deny`).
 
 ## Notes
 
-- Toolchain: `stable` here is rustc 1.100.0, on which `apalis-redis 0.7.4` (Cargo.lock unchanged by
-  this ticket) no longer compiles (never-type fallback, `FromRedisValue` for `!`). The gates were
-  run with the installed 1.95.0 toolchain; the dependency needs a bump or the toolchain a pin
-  (owner: whoever owns `rust-toolchain.toml` / the queue component).
+- Toolchain: the plan pins Rust 1.99.1 (`rust-toolchain.toml`); on the newer stable 1.100
+  `apalis-redis 0.7.4` no longer compiles (never-type fallback), so the pin matters until the
+  queue dependency is bumped.
 - `pnpm generate` fails only in apps/web on Orval `INVALID_REFERENCE` (removed moderation
   schemas, known until OXB-1.6 lands); the OpenAPI document itself builds with the new operations.
 - Staff withdrawal operations use `admin:write` until OXB-3.9 adds `exchange.wallet.approve`
   (XAD-1); switch `WITHDRAW_APPROVE` in `crates/modules/wallet/src/http/mod.rs` then.
-- `IDEMPOTENCY_CONFLICT` is named locally in the wallet domain: OXB-3.4 (plan/oxb-3, not yet in
-  plan/oxb-6) adds it to `codes.rs` and `packages/core`; after that merge the wallet can use
-  `codes::IDEMPOTENCY_CONFLICT`.
+- `IDEMPOTENCY_CONFLICT` comes from OXB-3.4 (`codes.rs`, `packages/core`), taken with the merge of
+  `plan/oxb-6`.
 - `UNTRADED_DEPOSIT` is wired through the wallet's `DepositRisk` port with the no-op
   `NoDepositRisk` adapter: deposits arrive with OXB-6.4 and trades with the engines.
 - OXB-6.3 also creates `crates/modules/wallet` (deposit addresses): the withdrawal code is in its

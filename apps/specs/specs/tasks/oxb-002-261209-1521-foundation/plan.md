@@ -58,6 +58,7 @@ Spec: `apps/specs/specs/oxbourse/` — SEC-1, OSS-1, EXC-21, OBS-1 and the rules
 | [OXB-2.11](./phase-11-service-binaries-skeleton-and-single-mode) | Service binaries skeleton and single-mode supervisor | rust | opus | no | OXB-2.7, OXB-2.9 |
 | [OXB-2.12](./phase-12-demo-compose-postgres-redis-nats-minio) | Demo compose: Postgres, Redis, NATS, MinIO, Mailpit, Prometheus, Grafana | infra | sonnet | no | OXB-2.11 |
 | [OXB-2.13](./phase-13-test-phase-0-contract-suites-and) | Test: phase 0 contract suites and gates | test | sonnet | no | OXB-2.1, OXB-2.2, OXB-2.3, OXB-2.4, OXB-2.7, OXB-2.8, OXB-2.9, OXB-2.10, OXB-2.11, OXB-2.12 |
+| [OXB-2.14](./phase-14-bump-dependencies-flagged-by-cargo-deny) | Bump dependencies flagged by cargo-deny (rsa, rustls 0.21 via aws-sdk-s3, zip, lettre, serde_json) and drop their deny.toml ignores | rust | sonnet | no | — |
 <!-- phases:end -->
 
 ## Success criteria

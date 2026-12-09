@@ -4,7 +4,6 @@
 use std::sync::Arc;
 
 use oxb_kernel_core::AppError;
-use oxb_kernel_core::enums::AuthProvider;
 use oxb_mod_users_port::safety::{Account, SafetyIdentities};
 
 use super::UseCases;
@@ -90,11 +89,7 @@ impl SafetyReadsProvider {
             .identities(self.cases.db.conn(), id)
             .await?;
         for r in rows {
-            if r.provider == AuthProvider::Phone.as_str() {
-                if !out.phones.contains(&r.provider_user_id) {
-                    out.phones.push(r.provider_user_id);
-                }
-            } else if let Some(e) = r.email.as_deref() {
+            if let Some(e) = r.email.as_deref() {
                 add_email(e, &mut out);
             }
         }

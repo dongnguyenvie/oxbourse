@@ -28,9 +28,7 @@ pub const REGISTRY: &[DataFate] = &[
     // users, auth: the users purge job (app/purge) and the data export cleanup.
     DataFate {
         table: "users",
-        fate: Fate::Keep(
-            "Anonymised tombstone so reports, bans and audit rows keep their reference (ACC-61).",
-        ),
+        fate: Fate::Keep("Anonymised tombstone so audit rows keep their reference (ACC-61)."),
     },
     DataFate {
         table: "identities",
@@ -48,64 +46,10 @@ pub const REGISTRY: &[DataFate] = &[
         table: "data_exports",
         fate: Fate::Purge("users"),
     },
-    // files, photos: the storage objects and rows, on users.purged.
+    // files: the storage objects and rows, on users.purged.
     DataFate {
         table: "files",
         fate: Fate::Purge("files"),
-    },
-    DataFate {
-        table: "photos",
-        fate: Fate::Purge("photos"),
-    },
-    // chats
-    DataFate {
-        table: "conversations",
-        fate: Fate::Keep(
-            "Closed on deletion and removed by the chat purge 180 days later (CHA-27).",
-        ),
-    },
-    DataFate {
-        table: "conversation_members",
-        fate: Fate::Keep("Goes with its conversation (CHA-27)."),
-    },
-    DataFate {
-        table: "messages",
-        fate: Fate::Keep(
-            "Goes with its conversation (CHA-27); report evidence until then (CHA-93).",
-        ),
-    },
-    // safety, moderation
-    DataFate {
-        table: "blocks",
-        fate: Fate::Purge("safety"),
-    },
-    DataFate {
-        table: "reports",
-        fate: Fate::Keep("Moderation record (SAF-12)."),
-    },
-    DataFate {
-        table: "report_snapshots",
-        fate: Fate::Keep("Evidence must survive the purge (SAF-12, SAF-34)."),
-    },
-    DataFate {
-        table: "user_flags",
-        fate: Fate::Keep("Moderation record (SAF-18)."),
-    },
-    DataFate {
-        table: "moderation_actions",
-        fate: Fate::Keep("Sanction history (moderation.md Actions)."),
-    },
-    DataFate {
-        table: "ban_entries",
-        fate: Fate::Keep("The ban list must outlive the account (ACC-70)."),
-    },
-    DataFate {
-        table: "ban_appeals",
-        fate: Fate::Keep("Kept like the action it appeals (MOD-80)."),
-    },
-    DataFate {
-        table: "moderation_claims",
-        fate: Fate::None,
     },
     // notifications, marketing
     DataFate {
@@ -134,19 +78,6 @@ pub const REGISTRY: &[DataFate] = &[
     },
     DataFate {
         table: "campaigns",
-        fate: Fate::None,
-    },
-    // subscriptions
-    DataFate {
-        table: "store_transactions",
-        fate: Fate::Purge("subscriptions"),
-    },
-    DataFate {
-        table: "entitlements",
-        fate: Fate::Purge("subscriptions"),
-    },
-    DataFate {
-        table: "store_notifications",
         fate: Fate::None,
     },
     // support

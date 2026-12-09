@@ -1,5 +1,5 @@
 //! [`AppError`]: the one error a client sees (ENG-585): an HTTP status, a code from
-//! [`codes`](crate::codes), a message for the log, optional field details, code-specific extras
+//! [`codes`], a message for the log, optional field details, code-specific extras
 //! and the wrapped cause (logged, never sent).
 
 use std::error::Error as StdError;
@@ -43,7 +43,7 @@ impl FieldError {
 }
 
 /// A client-visible refusal. Built by a module's `domain/errors.rs` constructors over the shared
-/// [`codes`](crate::codes); library errors convert into it at the `app` boundary, never by string.
+/// [`codes`]; library errors convert into it at the `app` boundary, never by string.
 #[derive(Debug)]
 pub struct AppError {
     status: u16,

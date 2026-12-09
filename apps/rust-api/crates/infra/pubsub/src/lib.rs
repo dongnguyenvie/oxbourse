@@ -4,6 +4,7 @@
 //! subscriber whose buffer is full misses messages, as with Redis pub/sub. Drivers behind cargo
 //! features: `memory` (tokio broadcast, default) and `redis`.
 
+#![deny(missing_docs)]
 use async_trait::async_trait;
 
 #[cfg(feature = "contract")]
@@ -27,12 +28,15 @@ pub enum PubSubError {
     Backend(String),
 }
 
+/// Result of this crate's fallible operations.
 pub type Result<T> = std::result::Result<T, PubSubError>;
 
 /// One published payload.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Message {
+    /// Topic.
     pub topic: String,
+    /// Payload.
     pub payload: Vec<u8>,
 }
 
@@ -125,7 +129,9 @@ impl Drop for Subscription {
 #[allow(clippy::double_must_use)]
 #[async_trait]
 pub trait PubSub: Send + Sync {
+    /// Publishes a payload to a topic.
     async fn publish(&self, topic: &str, payload: &[u8]) -> Result<()>;
+    /// Subscribes to a topic.
     async fn subscribe(&self, topic: &str) -> Result<Subscription>;
     /// Ends every subscription; later calls fail with [`PubSubError::Closed`].
     async fn close(&self) -> Result<()>;

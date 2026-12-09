@@ -13,8 +13,11 @@ pub type Data = BTreeMap<String, Value>;
 /// A mail ready to hand to a mailer.
 #[derive(Debug, Clone)]
 pub struct Rendered {
+    /// Subject.
     pub subject: String,
+    /// Html.
     pub html: String,
+    /// Text.
     pub text: String,
 }
 
@@ -240,6 +243,7 @@ pub struct TemplatedMailer {
 }
 
 impl TemplatedMailer {
+    /// Creates a new instance.
     pub fn new(renderer: Renderer, mailer: Arc<dyn Mailer>) -> Self {
         Self { renderer, mailer }
     }

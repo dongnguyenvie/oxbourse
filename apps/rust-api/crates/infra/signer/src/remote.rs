@@ -33,6 +33,7 @@ pub struct RemoteOptions {
     pub url: String,
     /// HMAC key of the request signature.
     pub secret: Vec<u8>,
+    /// Per-request timeout.
     pub timeout: Duration,
 }
 
@@ -55,6 +56,7 @@ pub struct RemoteSigner {
 }
 
 impl RemoteSigner {
+    /// Builds the client; fails when the URL or secret is unusable.
     pub fn new(opts: RemoteOptions) -> Result<Self> {
         if opts.secret.is_empty() {
             return Err(SignerError::Backend(

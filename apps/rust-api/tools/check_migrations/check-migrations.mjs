@@ -100,6 +100,12 @@ function checkPublished() {
     warn(`git diff failed (${committed.stderr.trim()}): skipped the check for edited published migrations`);
     return;
   }
+  // The one-time fold (docs/new-project.md §3.7): a fork with no deployed database replaces the
+  // published baseline and the migrations after it with one new baseline (a new timestamp), so
+  // every published file goes. Once a baseline is published, only the checks above apply.
+  const published = git('ls-tree', '--name-only', `${BASE_REF}:${MIGRATIONS}/`).stdout.split('\n');
+  const publishedBaseline = published.find((n) => n.endsWith('_baseline.sql'));
+  if (publishedBaseline && !names.includes(publishedBaseline) && baselines.length === 1) return;
   // The working tree too: an edit not committed yet.
   const dirty = git('diff', '--name-status', '--no-renames', 'HEAD', '--', MIGRATIONS);
   for (const line of `${committed.stdout}\n${dirty.stdout ?? ''}`.split('\n')) {

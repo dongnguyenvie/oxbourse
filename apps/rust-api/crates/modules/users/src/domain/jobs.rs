@@ -18,21 +18,10 @@ pub struct PurgeAccountPayload {
 /// `users.purge-sweep`: scheduled (`0 * * * *`, UTC), no payload.
 pub const PURGE_SWEEP: &str = "users.purge-sweep";
 
-/// `users.revoke-apple-grant`: gives a "Sign in with Apple" grant back (ACC-63).
-pub const REVOKE_APPLE_GRANT: &str = "users.revoke-apple-grant";
-
-/// The payload of `users.revoke-apple-grant`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct RevokeAppleGrantPayload {
-    pub refresh_token_enc: String,
-    pub client_id: String,
-}
-
-/// Attempts of `users.purge-account` and `users.revoke-apple-grant`.
+/// Attempts of `users.purge-account`.
 pub const RETRY_ATTEMPTS: u32 = 10;
 
-/// Backoff of the two retried jobs.
+/// Backoff of the retried job.
 pub const RETRY_BACKOFF: Duration = Duration::from_secs(60);
 
 /// The id of the delayed purge of a deletion, so a restore can cancel it.
