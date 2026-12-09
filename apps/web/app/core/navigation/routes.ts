@@ -72,6 +72,7 @@ export const ROUTES = {
     /** Legal document versions (ADM-31). */
     legal: page('/admin/legal'),
     admins: page('/admin/admins'),
+    ledger: page('/admin/ledger'),
   },
 } as const;
 
@@ -147,5 +148,11 @@ export const ADMIN_NAV = [
     to: ROUTES.admin.admins,
     icon: 'UserCog',
     permission: PermissionKey.ADMIN_WRITE,
+  },
+  {
+    labelKey: 'nav.admin.ledger',
+    to: ROUTES.admin.ledger,
+    icon: 'BookOpenCheck',
+    permission: PermissionKey.EXCHANGE_LEDGER_READ,
   },
 ] as const;

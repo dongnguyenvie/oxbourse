@@ -43,6 +43,8 @@ const ADMIN: &[PermissionKey] = &[
     PermissionKey::AppConfigWrite,
     PermissionKey::AdminWrite,
     PermissionKey::CampaignWrite,
+    PermissionKey::ExchangeLedgerRead,
+    PermissionKey::ExchangeLedgerAdjust,
 ];
 
 /// The role of a stored name; `None` for an unknown one (which grants nothing).
