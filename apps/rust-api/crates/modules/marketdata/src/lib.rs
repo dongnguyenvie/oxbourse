@@ -1,4 +1,5 @@
-//! `oxb_mod_marketdata`: the candles and public trades store (MKD-10) and the `candles`
+//! `oxb_mod_marketdata`: the public books, their feeds and the index service (MKD-1..5, MKD-12,
+//! MKD-13, MKD-20), the candles and public trades store (MKD-10) and the `candles`
 //! operation (MKD-11). The writers [`MarketdataModule::writer`] returns fold index ticks and public
 //! trades into UTC-aligned candles.
 //!
@@ -18,9 +19,12 @@ pub mod infra;
 
 use std::sync::Arc;
 
-use oxb_kernel_platform::{Deps, Module, ModuleRouter};
+use oxb_kernel_platform::{BackgroundTask, Deps, Module, ModuleRouter};
+use oxb_mod_marketdata_port::DepthReader;
 
-pub use crate::app::{IndexSample, TradeSample, UseCases};
+pub use crate::app::{IndexSample, TradeSample, Units, UnitsSource, UseCases};
+
+use crate::app::Books;
 
 /// The module name: the tag of its operations and its job lane.
 pub const NAME: &str = "marketdata";
@@ -28,14 +32,31 @@ pub const NAME: &str = "marketdata";
 /// The marketdata module, built once at boot by `oxb_app::modules::marketdata`.
 pub struct MarketdataModule {
     cases: Arc<UseCases>,
+    books: Arc<Books>,
 }
 
 impl MarketdataModule {
-    /// Wires the use cases on the shared components.
+    /// Wires the use cases and the books on the shared components; the spot feed folds no
+    /// candles until [`MarketdataModule::with_units`].
     pub fn new(deps: &Deps) -> Self {
-        Self {
-            cases: Arc::new(UseCases::new(Arc::new(infra::PgStore), deps.db.clone())),
-        }
+        Self::build(deps, None)
+    }
+
+    /// As [`MarketdataModule::new`], with the units of a spot market the spot feed folds its
+    /// fills with (MKD-30).
+    pub fn with_units(deps: &Deps, units: Arc<dyn UnitsSource>) -> Self {
+        Self::build(deps, Some(units))
+    }
+
+    fn build(deps: &Deps, units: Option<Arc<dyn UnitsSource>>) -> Self {
+        let cases = Arc::new(UseCases::new(Arc::new(infra::PgStore), deps.db.clone()));
+        let books = Arc::new(Books::new(deps, cases.clone(), units));
+        Self { cases, books }
+    }
+
+    /// The depth of the books the feeds keep, for the modules that serve it (MKD-12).
+    pub fn depth(&self) -> Arc<dyn DepthReader> {
+        self.books.clone()
     }
 
     /// The use cases, whose `record_index_tick` and `record_trade` the index and spot feeds call.
@@ -51,6 +72,11 @@ impl Module for MarketdataModule {
 
     fn router(&self) -> ModuleRouter {
         http::router(self.cases.clone())
+    }
+
+    /// One feed per shard and engine (MKD-13, MKD-20, FUT-20).
+    fn background(&self) -> Vec<BackgroundTask> {
+        self.books.feeds()
     }
 }
 
