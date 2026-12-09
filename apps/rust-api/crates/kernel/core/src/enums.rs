@@ -726,3 +726,79 @@ impl SupportRequestStatus {
         }
     }
 }
+
+/// `WithdrawalStatus` (`packages/core` `wallet.enum.ts`).
+/// WAL-21: the state of a withdrawal; REJECTED and FAILED release the hold.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum WithdrawalStatus {
+    #[serde(rename = "REQUESTED")]
+    Requested,
+    #[serde(rename = "APPROVED")]
+    Approved,
+    #[serde(rename = "SIGNING")]
+    Signing,
+    #[serde(rename = "BROADCAST")]
+    Broadcast,
+    #[serde(rename = "CONFIRMED")]
+    Confirmed,
+    #[serde(rename = "REJECTED")]
+    Rejected,
+    #[serde(rename = "FAILED")]
+    Failed,
+}
+
+impl WithdrawalStatus {
+    /// Every value, in declaration order.
+    pub const ALL: &'static [WithdrawalStatus] = &[
+        WithdrawalStatus::Requested,
+        WithdrawalStatus::Approved,
+        WithdrawalStatus::Signing,
+        WithdrawalStatus::Broadcast,
+        WithdrawalStatus::Confirmed,
+        WithdrawalStatus::Rejected,
+        WithdrawalStatus::Failed,
+    ];
+
+    /// The persisted string.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            WithdrawalStatus::Requested => "REQUESTED",
+            WithdrawalStatus::Approved => "APPROVED",
+            WithdrawalStatus::Signing => "SIGNING",
+            WithdrawalStatus::Broadcast => "BROADCAST",
+            WithdrawalStatus::Confirmed => "CONFIRMED",
+            WithdrawalStatus::Rejected => "REJECTED",
+            WithdrawalStatus::Failed => "FAILED",
+        }
+    }
+}
+
+/// `WithdrawalRiskFlag` (`packages/core` `wallet.enum.ts`).
+/// WAL-26: why a withdrawal waits for staff review.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum WithdrawalRiskFlag {
+    #[serde(rename = "NEW_ACCOUNT")]
+    NewAccount,
+    #[serde(rename = "SECURITY_CHANGE")]
+    SecurityChange,
+    #[serde(rename = "UNTRADED_DEPOSIT")]
+    UntradedDeposit,
+}
+
+impl WithdrawalRiskFlag {
+    /// Every value, in declaration order.
+    pub const ALL: &'static [WithdrawalRiskFlag] = &[
+        WithdrawalRiskFlag::NewAccount,
+        WithdrawalRiskFlag::SecurityChange,
+        WithdrawalRiskFlag::UntradedDeposit,
+    ];
+
+    /// The persisted string.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            WithdrawalRiskFlag::NewAccount => "NEW_ACCOUNT",
+            WithdrawalRiskFlag::SecurityChange => "SECURITY_CHANGE",
+            WithdrawalRiskFlag::UntradedDeposit => "UNTRADED_DEPOSIT",
+        }
+    }
+}

@@ -24,7 +24,7 @@ use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, 
 
 pub use crate::app::{
     AccountsProvider, BanListChecker, ConsentProvider, Consumers, Legal, LegalVersions,
-    MemberTokenValidator, Members, PlatformReadsProvider, SanctionAppeals,
+    MemberTokenValidator, Members, PlatformReadsProvider, SanctionAppeals, StepUpProvider,
 };
 use crate::app::{Components, Settings, UseCases};
 use crate::domain::jobs::{OTP_MAIL, OtpMailPayload};
@@ -32,6 +32,12 @@ use crate::domain::jobs::{OTP_MAIL, OtpMailPayload};
 /// consumes (`adapters/admin_metrics.rs`).
 pub fn platform_reads(deps: &Deps) -> Arc<PlatformReadsProvider> {
     Arc::new(PlatformReadsProvider::new(deps.db.clone()))
+}
+
+/// The step-up reads alone (SEC-9), without the members or the guards: what money-moving modules
+/// consume (`adapters/wallet_auth.rs`).
+pub fn step_up_provider(deps: &Deps) -> Arc<StepUpProvider> {
+    Arc::new(StepUpProvider::new(deps.cache.clone(), deps.clock.clone()))
 }
 
 /// The DTOs and topics of the module, for `oxb_app` adapters.

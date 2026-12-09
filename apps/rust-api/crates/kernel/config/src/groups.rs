@@ -180,6 +180,27 @@ pub struct Signer {
     pub remote_secret: Sec,
     /// `SIGNER_REMOTE_TIMEOUT_MS`: per-request timeout.
     pub remote_timeout: Duration,
+    /// `WALLET_DEPOSIT_XPUB`: the extended public key of the deposit chain node `m/44'/60'/1'/0`
+    /// (WAL-10); public, it derives addresses and cannot sign. Unset: no deposit addresses.
+    pub deposit_xpub: Option<String>,
+}
+
+/// The chain the wallet watches (WAL-1, WAL-11, WAL-12). Unset `CHAIN_RPC_URL`: no watcher.
+#[derive(Debug, Clone)]
+pub struct Chain {
+    /// `CHAIN_RPC_URL`: the EVM JSON-RPC endpoint the chain watcher polls.
+    pub rpc_url: Option<String>,
+    /// `CHAIN_ID`: the chain id the node must report; Sepolia (11155111) unless mainnet is allowed
+    /// (WAL-1).
+    pub chain_id: u64,
+    /// `WALLET_ALLOW_MAINNET`: lets another chain id through, with the `mainnet` build feature
+    /// (WAL-1).
+    pub allow_mainnet: bool,
+    /// `CHAIN_WATCH_BATCH_BLOCKS`: blocks one watcher tick scans at most.
+    pub watch_batch_blocks: u64,
+    /// `CHAIN_WATCH_START_BLOCK`: the first block of a chain the watcher never scanned; unset
+    /// starts at the head.
+    pub watch_start_block: Option<u64>,
 }
 
 /// Push.
@@ -424,6 +445,19 @@ impl Signer {
             remote_url: r.opt("SIGNER_REMOTE_URL"),
             remote_secret: r.secret("SIGNER_REMOTE_SECRET"),
             remote_timeout: r.millis("SIGNER_REMOTE_TIMEOUT_MS", 10_000),
+            deposit_xpub: r.opt("WALLET_DEPOSIT_XPUB"),
+        }
+    }
+}
+
+impl Chain {
+    pub(crate) fn read(r: &mut Reader) -> Self {
+        Self {
+            rpc_url: r.opt("CHAIN_RPC_URL"),
+            chain_id: r.parse("CHAIN_ID", "11155111"),
+            allow_mainnet: r.bool("WALLET_ALLOW_MAINNET", false),
+            watch_batch_blocks: r.parse("CHAIN_WATCH_BATCH_BLOCKS", "100"),
+            watch_start_block: r.parse_opt("CHAIN_WATCH_START_BLOCK"),
         }
     }
 }

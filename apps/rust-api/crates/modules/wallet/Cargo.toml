@@ -1,0 +1,38 @@
+[package]
+name = "oxb_mod_wallet"
+version = "0.0.0"
+edition = "2024"
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+oxb_kernel_core = { path = "../../kernel/core" }
+oxb_kernel_db = { path = "../../kernel/db" }
+oxb_kernel_http = { path = "../../kernel/http" }
+oxb_kernel_platform = { path = "../../kernel/platform" }
+oxb_infra_events = { path = "../../infra/events", default-features = false }
+oxb_infra_queue = { path = "../../infra/queue", default-features = false }
+axum.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+utoipa.workspace = true
+oxb_infra_audit = { path = "../../infra/audit" }
+oxb_kernel_money = { path = "../../kernel/money" }
+oxb_mod_ledger_port = { path = "../ledger_port" }
+oxb_mod_wallet_port = { path = "../wallet_port" }
+# The chain watcher (WAL-11): the read-only EVM client and its settings.
+oxb_infra_chain = { path = "../../infra/chain" }
+oxb_kernel_config = { path = "../../kernel/config" }
+tokio.workspace = true
+async-trait.workspace = true
+chrono.workspace = true
+sha3.workspace = true
+sqlx.workspace = true
+uuid.workspace = true
+# HD deposit addresses from an xpub (WAL-10): BIP-32 CKDpub on secp256k1, HMAC-SHA512 and SHA-256.
+aws-lc-rs.workspace = true
+k256.workspace = true
+tracing.workspace = true
