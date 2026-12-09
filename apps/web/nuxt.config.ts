@@ -121,6 +121,7 @@ export default defineNuxtConfig({
       'admin/users/[id]': false,
       'app/home': false,
       'app/wallet': false,
+      'app/trade/spot/[symbol]': false,
     },
     langDir: 'locales',
     locales: [
