@@ -20,6 +20,7 @@ mod appconfig;
 mod assets;
 mod auth;
 mod binary;
+mod faucet;
 mod files;
 mod ledger;
 mod marketdata;
@@ -48,6 +49,7 @@ pub fn build(deps: &Deps) -> Result<Vec<Box<dyn Module>>, AppRunError> {
         assets::module(deps),
         ledger::module(deps),
         wallet::module(deps),
+        faucet::module(deps),
         paper::module(deps),
         binary::module(deps),
         marketdata::module(deps),

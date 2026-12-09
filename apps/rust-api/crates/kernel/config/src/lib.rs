@@ -12,8 +12,9 @@ mod vars;
 
 pub use error::{ConfigError, ConfigErrors};
 pub use groups::{
-    App, Auth, Chain, Db, DeployMode, Driver, Drivers, Engine, EventLogDriver, Http, Limits, Mail,
-    Market, Observability, Push, Realtime, Redis, Signer, SignerDriver, Storage,
+    App, Auth, Chain, Db, DeployMode, Driver, Drivers, Engine, EventLogDriver,
+    FAUCET_LIMITS_DEFAULT, Faucet, FaucetLimit, Http, Limits, Mail, Market, Observability, Push,
+    Realtime, Redis, Signer, SignerDriver, Storage,
 };
 pub use secret::Secret;
 pub use vars::{Reader, Vars};
@@ -39,6 +40,8 @@ pub struct Config {
     pub signer: Signer,
     /// Chain.
     pub chain: Chain,
+    /// The demo faucet (FCT-1..3).
+    pub faucet: Faucet,
     /// Push.
     pub push: Push,
     /// Storage.
@@ -93,6 +96,7 @@ impl Config {
             mail: Mail::read(&mut r),
             signer: Signer::read(&mut r),
             chain: Chain::read(&mut r),
+            faucet: Faucet::read(&mut r),
             push: Push::read(&mut r),
             storage: Storage::read(&mut r),
             engine: Engine::read(&mut r),
@@ -276,6 +280,36 @@ mod tests {
     }
 
     #[test]
+    fn faucet_limits() {
+        let c = cfg(&[]).unwrap();
+        assert!(!c.faucet.enabled);
+        let usdt = c.faucet.limit("USDT").unwrap();
+        assert_eq!(
+            (usdt.per_request, usdt.per_day),
+            (10_000_000_000, 50_000_000_000)
+        );
+        assert!(c.faucet.limit("BTC").is_none());
+        let c = cfg(&[
+            ("DEMO_FAUCET_ENABLED", "true"),
+            ("FAUCET_LIMITS", " USDT=5/10 "),
+        ])
+        .unwrap();
+        assert!(c.faucet.enabled);
+        assert_eq!(c.faucet.limits.len(), 1);
+        for bad in [
+            "USDT=5",
+            "USDT=0/10",
+            "USDT=11/10",
+            "usdt=1/2",
+            "USDT=1/2,USDT=1/2",
+            "X=-1/2",
+        ] {
+            let err = cfg(&[("FAUCET_LIMITS", bad)]).unwrap_err();
+            assert_eq!(vars_of(&err), ["FAUCET_LIMITS"], "{bad}");
+        }
+    }
+
+    #[test]
     fn workers_off_memory_queue_refused() {
         let c = cfg(&[]).unwrap();
         assert!(c.check_workers(true).is_ok());
@@ -318,6 +352,13 @@ mod tests {
             vars_of(&cfg(&p).unwrap_err()),
             ["SIGNER_REMOTE_URL", "SIGNER_REMOTE_SECRET"]
         );
+        // FCT-2: production refuses the demo faucet.
+        let mut p = prod();
+        p.push(("DEMO_FAUCET_ENABLED", "true"));
+        assert_eq!(vars_of(&cfg(&p).unwrap_err()), ["DEMO_FAUCET_ENABLED"]);
+        let mut p = prod();
+        p.push(("DEMO_FAUCET_ENABLED", "false"));
+        assert!(cfg(&p).is_ok());
         // NODE_ENV alone selects production when APP_ENV is unset
         let mut p = prod();
         p.retain(|(k, _)| *k != "APP_ENV");

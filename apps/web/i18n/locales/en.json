@@ -80,7 +80,8 @@
       "ledger": "Ledger",
       "markets": "Markets",
       "binary": "Binary options",
-      "withdrawals": "Withdrawals"
+      "withdrawals": "Withdrawals",
+      "faucet": "Demo faucet"
     }
   },
   "auth": {
@@ -207,7 +208,12 @@
       "MARKET_EXISTS": "A market with this symbol already exists.",
       "UNKNOWN_SYMBOL": "This market no longer exists. Reload the list.",
       "WITHDRAWAL_NOT_PENDING": "This withdrawal was already decided. Reload to see the outcome.",
-      "SECOND_APPROVER_REQUIRED": "A different staff member has to give the second approval."
+      "SECOND_APPROVER_REQUIRED": "A different staff member has to give the second approval.",
+      "FAUCET_DISABLED": "The faucet is off on this deploy.",
+      "FAUCET_PAUSED": "The faucet is paused.",
+      "FAUCET_ASSET_UNAVAILABLE": "This asset is not available for the faucet.",
+      "FAUCET_LIMIT_EXCEEDED": "Over the per-top-up maximum ({limit}, smallest units).",
+      "IDEMPOTENCY_CONFLICT": "This key was already used for a different grant. Change a field and try again."
     },
     "roles": {
       "admin": "Admin",
@@ -764,7 +770,8 @@
           "funding": "Funding",
           "liquidation": "Liquidation",
           "insurance": "Insurance",
-          "adjustment": "Adjustment"
+          "adjustment": "Adjustment",
+          "faucet": "Faucet"
         }
       }
     },
@@ -912,6 +919,36 @@
           "SECURITY_CHANGE": "Security change",
           "UNTRADED_DEPOSIT": "Deposit not traded"
         }
+      }
+    },
+    "faucet": {
+      "title": "Demo faucet",
+      "description": "Test-fund top-ups from the faucet system account. Every grant and pause is audited.",
+      "flag": "Server flag DEMO_FAUCET_ENABLED",
+      "on": "On",
+      "off": "Off",
+      "pause": "Pause member top-ups",
+      "pausedBy": "Paused by {by} at {at}",
+      "disabledNote": "The faucet is off on this deploy (the flag changes with a restart). Totals stay readable; grants are refused.",
+      "empty": "No grants yet.",
+      "loading": "Loading…",
+      "granted": "Granted. The audit entry faucet.grant was written.",
+      "columns": {
+        "asset": "Asset",
+        "issued": "Issued",
+        "member": "By members",
+        "staff": "By staff",
+        "grants": "Grants",
+        "perRequest": "Max per top-up",
+        "daily": "Max per member per day"
+      },
+      "grant": {
+        "title": "Grant test funds",
+        "member": "Member id",
+        "asset": "Asset",
+        "amount": "Amount",
+        "hint": "A grant is capped by the per-top-up maximum and not by the daily cap.",
+        "submit": "Grant"
       }
     }
   },
@@ -1231,7 +1268,8 @@
       "WITHDRAW_LIMIT_EXCEEDED": "This is above your daily withdrawal limit.",
       "ADDRESS_NOT_WHITELISTED": "This address is not on your whitelist, or it is not usable yet (24 hours after adding).",
       "DEPOSIT_DISABLED": "Deposits of this asset are off right now.",
-      "DEPOSIT_UNAVAILABLE": "Deposit addresses are unavailable right now. Try again later."
+      "DEPOSIT_UNAVAILABLE": "Deposit addresses are unavailable right now. Try again later.",
+      "WITHDRAWALS_DISABLED_DEMO": "Withdrawals are disabled while demo mode is on."
     },
     "deposit": {
       "open": "Deposit",
@@ -1503,5 +1541,32 @@
       "RATE_LIMITED": "Paper funds can be claimed once every 24 hours."
     },
     "asset": "USDT"
+  },
+  "faucet": {
+    "banner": "Demo mode: test funds. Balances come from the faucet and have no value; withdrawals are off.",
+    "paused": "The faucet is paused by staff. Top-ups are unavailable for now.",
+    "withdrawOff": "Withdrawals are disabled while demo mode is on: faucet funds cannot leave the exchange.",
+    "topup": {
+      "open": "Top up (demo)",
+      "title": "Top up from the demo faucet",
+      "description": "Credits test funds to your funding wallet. They have no value and cannot be withdrawn.",
+      "asset": "Asset",
+      "amount": "Amount",
+      "perRequest": "Max per top-up",
+      "daily": "Max per day",
+      "to": "Credited to",
+      "submit": "Top up",
+      "cancel": "Cancel",
+      "done": "Test funds added to your funding wallet."
+    },
+    "errors": {
+      "FAUCET_DISABLED": "The demo faucet is not available on this deploy.",
+      "FAUCET_PAUSED": "The faucet is paused by staff. Try again later.",
+      "FAUCET_ASSET_UNAVAILABLE": "This asset cannot be topped up right now.",
+      "FAUCET_LIMIT_EXCEEDED": "Over the limit. The limit is {limit} and {remaining} is left today (smallest units).",
+      "RATE_LIMITED": "Too many top-ups. Try again in {seconds} seconds.",
+      "IDEMPOTENCY_CONFLICT": "This request was already used with a different amount. Close the dialog and try again.",
+      "INVALID_REQUEST": "Enter an amount above zero, within the asset's decimals."
+    }
   }
 }

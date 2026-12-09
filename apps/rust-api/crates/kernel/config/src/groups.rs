@@ -303,6 +303,37 @@ pub struct Realtime {
     pub anon_max_total: u32,
 }
 
+/// The default of `FAUCET_LIMITS` (FCT-3): 10 000 / 50 000 USDT (scale 6), 1 / 5 ETH (scale 18).
+pub const FAUCET_LIMITS_DEFAULT: &str =
+    "USDT=10000000000/50000000000,ETH=1000000000000000000/5000000000000000000";
+
+/// The caps of one asset of `FAUCET_LIMITS`, in ledger minor units of the asset (FCT-3).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FaucetLimit {
+    /// The asset code, e.g. `USDT`.
+    pub asset: String,
+    /// The cap of one top-up.
+    pub per_request: u128,
+    /// The cap of a member's top-ups of the asset per UTC day.
+    pub per_day: u128,
+}
+
+/// The demo faucet (FCT-1..3): off by default, refused in production.
+#[derive(Debug, Clone)]
+pub struct Faucet {
+    /// `DEMO_FAUCET_ENABLED`: the faucet is on for the whole deploy.
+    pub enabled: bool,
+    /// `FAUCET_LIMITS`: the assets that can be topped up and their caps.
+    pub limits: Vec<FaucetLimit>,
+}
+
+impl Faucet {
+    /// The caps of `asset` (a code), when it is listed.
+    pub fn limit(&self, asset: &str) -> Option<&FaucetLimit> {
+        self.limits.iter().find(|l| l.asset == asset)
+    }
+}
+
 /// The index of the `marketdata` service (MKD-1..5); its event log is the engines' (`Engine`).
 #[derive(Debug, Clone)]
 pub struct Market {
@@ -516,6 +547,64 @@ impl Chain {
             recon_tolerance: r.parse("RECON_TOLERANCE", "0"),
         }
     }
+}
+
+impl Faucet {
+    pub(crate) fn read(r: &mut Reader) -> Self {
+        let enabled = r.bool("DEMO_FAUCET_ENABLED", false);
+        let raw = r.string("FAUCET_LIMITS", FAUCET_LIMITS_DEFAULT);
+        let limits = match parse_faucet_limits(&raw) {
+            Ok(l) => l,
+            Err(reason) => {
+                r.push(crate::ConfigError::Invalid {
+                    var: "FAUCET_LIMITS",
+                    value: raw,
+                    reason,
+                });
+                Vec::new()
+            }
+        };
+        Self { enabled, limits }
+    }
+}
+
+/// `CODE=perRequest/perDay` items separated by commas, each cap a positive integer and
+/// `perRequest <= perDay`, each code once (FCT-3).
+pub(crate) fn parse_faucet_limits(raw: &str) -> Result<Vec<FaucetLimit>, String> {
+    let mut out: Vec<FaucetLimit> = Vec::new();
+    for item in raw.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+        let bad = || format!("{item:?} is not CODE=perRequest/perDay");
+        let (code, caps) = item.split_once('=').ok_or_else(bad)?;
+        let (req, day) = caps.split_once('/').ok_or_else(bad)?;
+        let code = code.trim();
+        let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+        if code.is_empty()
+            || code.len() > 12
+            || !code
+                .bytes()
+                .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
+            || !digits(req.trim())
+            || !digits(day.trim())
+        {
+            return Err(bad());
+        }
+        let per_request: u128 = req.trim().parse().map_err(|_| bad())?;
+        let per_day: u128 = day.trim().parse().map_err(|_| bad())?;
+        if per_request == 0 || per_request > per_day {
+            return Err(format!(
+                "{item:?}: caps must be > 0 and perRequest <= perDay"
+            ));
+        }
+        if out.iter().any(|l| l.asset == code) {
+            return Err(format!("{code} is listed twice"));
+        }
+        out.push(FaucetLimit {
+            asset: code.to_owned(),
+            per_request,
+            per_day,
+        });
+    }
+    Ok(out)
 }
 
 impl Push {

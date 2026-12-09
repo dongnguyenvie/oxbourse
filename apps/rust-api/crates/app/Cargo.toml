@@ -43,6 +43,7 @@ oxb_mod_notifications = { path = "../modules/notifications" }
 oxb_mod_assets = { path = "../modules/assets" }
 oxb_mod_ledger = { path = "../modules/ledger" }
 oxb_mod_wallet = { path = "../modules/wallet" }
+oxb_mod_faucet = { path = "../modules/faucet" }
 oxb_mod_spot = { path = "../modules/spot" }
 oxb_mod_apikeys = { path = "../modules/apikeys" }
 oxb_engine_matching = { path = "../engines/matching" }

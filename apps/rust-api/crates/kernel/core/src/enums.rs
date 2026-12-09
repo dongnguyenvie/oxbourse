@@ -583,6 +583,8 @@ pub enum PermissionKey {
     ExchangeLedgerRead,
     #[serde(rename = "exchange:ledger_adjust")]
     ExchangeLedgerAdjust,
+    #[serde(rename = "exchange:faucet_grant")]
+    ExchangeFaucetGrant,
     #[serde(rename = "exchange:binary_write")]
     ExchangeBinaryWrite,
     #[serde(rename = "exchange:markets_write")]
@@ -612,6 +614,7 @@ impl PermissionKey {
         PermissionKey::ExchangeWalletApprove,
         PermissionKey::ExchangeLedgerRead,
         PermissionKey::ExchangeLedgerAdjust,
+        PermissionKey::ExchangeFaucetGrant,
         PermissionKey::ExchangeBinaryWrite,
         PermissionKey::ExchangeMarketsWrite,
     ];
@@ -639,6 +642,7 @@ impl PermissionKey {
             PermissionKey::ExchangeWalletApprove => "exchange:wallet_approve",
             PermissionKey::ExchangeLedgerRead => "exchange:ledger_read",
             PermissionKey::ExchangeLedgerAdjust => "exchange:ledger_adjust",
+            PermissionKey::ExchangeFaucetGrant => "exchange:faucet_grant",
             PermissionKey::ExchangeBinaryWrite => "exchange:binary_write",
             PermissionKey::ExchangeMarketsWrite => "exchange:markets_write",
         }
@@ -980,6 +984,30 @@ impl WithdrawalRiskFlag {
             WithdrawalRiskFlag::NewAccount => "NEW_ACCOUNT",
             WithdrawalRiskFlag::SecurityChange => "SECURITY_CHANGE",
             WithdrawalRiskFlag::UntradedDeposit => "UNTRADED_DEPOSIT",
+        }
+    }
+}
+
+/// `FaucetGrantSource` (`packages/core` `faucet.enum.ts`).
+/// FCT-23: who issued a faucet grant: the member's own top-up (FCT-10) or staff (FCT-20).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum FaucetGrantSource {
+    #[serde(rename = "MEMBER")]
+    Member,
+    #[serde(rename = "STAFF")]
+    Staff,
+}
+
+impl FaucetGrantSource {
+    /// Every value, in declaration order.
+    pub const ALL: &'static [FaucetGrantSource] =
+        &[FaucetGrantSource::Member, FaucetGrantSource::Staff];
+
+    /// The persisted string.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            FaucetGrantSource::Member => "MEMBER",
+            FaucetGrantSource::Staff => "STAFF",
         }
     }
 }

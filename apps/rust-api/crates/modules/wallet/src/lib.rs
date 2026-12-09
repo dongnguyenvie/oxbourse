@@ -70,6 +70,7 @@ impl WalletModule {
                     cold_address: deps.config.chain.cold_address.clone(),
                     tolerance: deps.config.chain.recon_tolerance,
                 },
+                demo_faucet: deps.config.faucet.enabled,
                 signer: deps.signer.clone(),
                 db: deps.db.clone(),
                 clock: deps.clock.clone(),

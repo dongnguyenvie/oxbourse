@@ -85,6 +85,7 @@ export const ROUTES = {
     ledger: page('/admin/ledger'),
     /** Withdrawals queue with four-eyes (XAD-30). */
     withdrawals: page('/admin/withdrawals'),
+    faucet: page('/admin/faucet'),
     markets: page('/admin/markets'),
   },
 } as const;
@@ -196,6 +197,12 @@ export const ADMIN_NAV = [
     to: ROUTES.admin.withdrawals,
     icon: 'ArrowUpFromLine',
     permission: PermissionKey.EXCHANGE_WALLET_APPROVE,
+  },
+  {
+    labelKey: 'nav.admin.faucet',
+    to: ROUTES.admin.faucet,
+    icon: 'Droplets',
+    permission: PermissionKey.EXCHANGE_FAUCET_GRANT,
   },
   {
     labelKey: 'nav.admin.markets',
