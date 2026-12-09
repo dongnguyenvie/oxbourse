@@ -12,7 +12,7 @@ export function useSpotMarkets() {
   async function refresh() {
     failure.value = null;
     try {
-      markets.value = (await listSpotMarkets()).data ?? [];
+      markets.value = (await listSpotMarkets()).markets ?? [];
       loaded.value = true;
     } catch (e) {
       failure.value = errorFailure(e);

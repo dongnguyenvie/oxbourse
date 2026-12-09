@@ -80,8 +80,12 @@ impl UseCases {
 
     /// `ENGINE_BUSY` when the shard lags `ENGINE_MAX_INFLIGHT` commands (SPT-26, EXC-28).
     pub(crate) async fn ensure_not_busy(&self, shard: u32) -> Result<(), AppError> {
-        let max = u64::try_from(self.engine.max_inflight).unwrap_or(u64::MAX);
-        if self.engine.matching.backlog(shard).await? >= max {
+        if self
+            .engine
+            .matching
+            .busy(shard, self.engine.max_inflight)
+            .await?
+        {
             return Err(AppError::new(
                 503,
                 codes::ENGINE_BUSY,
