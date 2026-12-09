@@ -37,7 +37,7 @@ fn backend(e: impl std::fmt::Display) -> PubSubError {
 struct Topic {
     /// Topic name without the prefix, as handed to subscribers.
     topic: String,
-    /// Each local subscriber's buffer and the count of messages it refused (MKD-27).
+    /// Each local subscriber's buffer and the count of messages it refused (MKD-28).
     subs: HashMap<u64, (mpsc::Sender<Message>, Arc<AtomicU64>)>,
 }
 
@@ -403,7 +403,7 @@ async fn read(
         if let Some(t) = s.topics.get(m.get_channel_name()) {
             for (tx, dropped) in t.subs.values() {
                 // A full buffer drops the message (at most once) and counts it for the
-                // subscriber's next `Lagged` (MKD-27).
+                // subscriber's next `Lagged` (MKD-28).
                 if let Err(mpsc::error::TrySendError::Full(_)) = tx.try_send(Message {
                     topic: t.topic.clone(),
                     payload: m.get_payload_bytes().to_vec(),

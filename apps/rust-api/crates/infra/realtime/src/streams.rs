@@ -159,7 +159,7 @@ fn write(subs: &Subscribers) -> std::sync::RwLockWriteGuard<'_, HashMap<u64, Arc
 /// Fans one stream topic out to its sockets; a lost subscription closes them with 1011 (they
 /// would miss frames), and the next subscriber subscribes again. Frames the process's own
 /// subscription missed (its pub/sub buffer was full) reach every socket of a trades stream as a
-/// `gap` (MKD-27); a conflated stream needs none, its next frame supersedes them.
+/// `gap` (MKD-28); a conflated stream needs none, its next frame supersedes them.
 async fn pump(stream: Arc<str>, class: StreamClass, mut sub: Subscription, subs: Subscribers) {
     while let Some(delivery) = sub.recv_delivery().await {
         let msg = match delivery {
