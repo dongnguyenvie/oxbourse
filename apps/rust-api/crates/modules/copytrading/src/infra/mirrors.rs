@@ -309,6 +309,8 @@ pub struct MirrorRow {
     pub open_order_id: Option<i64>,
     pub error: Option<String>,
     pub attempts: i32,
+    /// The orders the copy places, written with its margin move (CPY-27); `None` until sized.
+    pub plan: Option<serde_json::Value>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -318,7 +320,7 @@ const MIRROR_COLUMNS: &str = "id, wallet_id, copier_id, portfolio_id, lead_fill_
      lead_position_before::text AS lead_position_before, lead_equity::text AS lead_equity, \
      lead_leverage, slippage_bps, mode, fixed_margin, leverage, take_profit_bps, stop_loss_bps, \
      status, reduce_quantity::text AS reduce_quantity, reduce_order_id, \
-     open_quantity::text AS open_quantity, open_order_id, error, attempts, created_at, updated_at";
+     open_quantity::text AS open_quantity, open_order_id, error, attempts, plan, created_at, updated_at";
 
 /// The oldest pending copy of a wallet, locked: a wallet's copies are worked in fill order.
 pub async fn next_pending(conn: Conn<'_>, wallet_id: Uuid) -> Result<Option<MirrorRow>, DbError> {
@@ -349,6 +351,27 @@ pub async fn next_pending_many(
     .fetch_all(&mut *guard)
     .await
     .map_err(DbError::from_sqlx)
+}
+
+/// Writes the plan of each sized copy (`(id, plan)`) in one statement, on the transaction that
+/// moves its margin (CPY-27): a copy worked again places this plan.
+pub async fn set_plans(conn: Conn<'_>, plans: &[(i64, serde_json::Value)]) -> Result<(), DbError> {
+    if plans.is_empty() {
+        return Ok(());
+    }
+    let ids: Vec<i64> = plans.iter().map(|(id, _)| *id).collect();
+    let values: Vec<&serde_json::Value> = plans.iter().map(|(_, p)| p).collect();
+    let mut guard = conn.acquire().await?;
+    sqlx::query(
+        "UPDATE copy_mirrors m SET plan = u.plan FROM UNNEST($1::bigint[], $2::jsonb[]) \
+         AS u(id, plan) WHERE m.id = u.id",
+    )
+    .bind(&ids)
+    .bind(&values)
+    .execute(&mut *guard)
+    .await
+    .map_err(DbError::from_sqlx)?;
+    Ok(())
 }
 
 /// The outcome of a copy.

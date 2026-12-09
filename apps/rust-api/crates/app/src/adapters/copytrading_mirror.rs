@@ -573,7 +573,7 @@ impl MirrorVenue for CopytradingMirror {
                 to: Owner::Member(f.wallet),
                 asset: f.asset,
                 amount: f.amount,
-                key: format!("{}:{}", f.key, f.amount),
+                key: f.key.clone(),
             })
             .collect();
         self.book.transfer_many(tx, &moves).await
