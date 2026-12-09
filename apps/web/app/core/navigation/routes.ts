@@ -55,6 +55,8 @@ export const ROUTES = {
     /** Download my data; the export-ready email links here (ACC-142). */
     settingsData: page('/app/settings/data'),
     wallet: page('/app/wallet'),
+    /** The binary options screen of one index symbol, e.g. `BTCUSDT` (XUI-3). */
+    tradeBinary: pageWith('/app/trade/binary/:symbol()'),
     /** Prefix of every spot screen: the nav item stays active on any symbol. */
     tradeSpot: '/app/trade/spot',
     tradeSpotDetail: pageWith('/app/trade/spot/:symbol()'),
@@ -70,6 +72,8 @@ export const ROUTES = {
     userDetail: pageWith('/admin/users/:id()'),
     audit: page('/admin/audit'),
     metrics: page('/admin/metrics'),
+    /** Binary symbols, rounds and pool P&L (XAD-20). */
+    binary: page('/admin/binary'),
     support: page('/admin/support'),
     /** Versions, store URLs, maintenance (ADM-30). */
     settings: page('/admin/settings'),
@@ -118,6 +122,7 @@ export const APP_NAV = [
     match: ROUTES.app.tradeSpot,
     icon: 'CandlestickChart',
   },
+  { labelKey: 'nav.app.binary', to: ROUTES.app.tradeBinary('BTCUSDT'), icon: 'CandlestickChart' },
   { labelKey: 'nav.app.wallet', to: ROUTES.app.wallet, icon: 'Wallet' },
   { labelKey: 'nav.app.settings', to: ROUTES.app.settings, icon: 'Settings' },
 ] as const;
@@ -140,6 +145,12 @@ export const ADMIN_NAV = [
     labelKey: 'nav.admin.metrics',
     to: ROUTES.admin.metrics,
     icon: 'LineChart',
+    permission: PermissionKey.METRICS_READ,
+  },
+  {
+    labelKey: 'nav.admin.binary',
+    to: ROUTES.admin.binary,
+    icon: 'CandlestickChart',
     permission: PermissionKey.METRICS_READ,
   },
   {

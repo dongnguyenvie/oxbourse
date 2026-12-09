@@ -253,6 +253,20 @@ pub struct Realtime {
     pub anon_max_total: u32,
 }
 
+/// The index of the `marketdata` service (MKD-1..5); its event log is the engines' (`Engine`).
+#[derive(Debug, Clone)]
+pub struct Market {
+    /// INDEX_FEEDS: the sources the index is built from, comma separated (MKD-1); empty = every
+    /// feed compiled into `oxb_infra_feeds`.
+    pub index_feeds: Vec<String>,
+    /// INDEX_SYMBOLS: the index symbols the feeds subscribe to, such as `BTCUSDT` (MKD-2).
+    pub index_symbols: Vec<String>,
+    /// INDEX_STALE_MS: oldest source price still in the index, in ms (MKD-2).
+    pub index_stale_ms: i64,
+    /// INDEX_OUTLIER_BPS: outlier distance from the median of the others, in bps (MKD-3).
+    pub index_outlier_bps: u32,
+}
+
 /// Deadlines and shutdown budget (ENG-575).
 #[derive(Debug, Clone)]
 pub struct Limits {
@@ -517,6 +531,19 @@ impl Realtime {
             slow_after: r.millis("WS_SLOW_MS", 5_000),
             anon_max_per_ip: r.parse("REALTIME_ANON_MAX_PER_IP", "4"),
             anon_max_total: r.parse("REALTIME_ANON_MAX_TOTAL", "10000"),
+        }
+    }
+}
+
+impl Market {
+    pub(crate) fn read(r: &mut Reader) -> Self {
+        // Which names exist is the feeds crate's to say: the marketdata engine refuses an unknown one.
+        let index_feeds = r.list("INDEX_FEEDS", "");
+        Self {
+            index_feeds,
+            index_symbols: r.list("INDEX_SYMBOLS", "BTCUSDT,ETHUSDT"),
+            index_stale_ms: r.parse("INDEX_STALE_MS", "3000"),
+            index_outlier_bps: r.parse("INDEX_OUTLIER_BPS", "100"),
         }
     }
 }
