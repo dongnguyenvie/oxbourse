@@ -3,7 +3,9 @@ use oxb_kernel_core::enums::WithdrawalStatus;
 use uuid::Uuid;
 
 use super::UseCases;
-use crate::domain::{REASON_MAX, Withdrawal, can_move, withdrawal_not_pending};
+use crate::domain::{
+    REASON_MAX, Withdrawal, can_move, withdrawal_not_found, withdrawal_not_pending,
+};
 
 impl UseCases {
     /// Fails an `approved`, `signing` or `broadcast` withdrawal (WAL-21): its hold is released
@@ -15,7 +17,7 @@ impl UseCases {
             .repo
             .lock_withdrawal(tx.conn(), id)
             .await?
-            .ok_or_else(|| AppError::not_found("withdrawal not found"))?;
+            .ok_or_else(withdrawal_not_found)?;
         if w.status == WithdrawalStatus::Failed {
             tx.rollback().await?;
             return Ok(w);

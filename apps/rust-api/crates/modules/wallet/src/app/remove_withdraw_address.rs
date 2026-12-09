@@ -2,6 +2,7 @@ use oxb_kernel_core::AppError;
 use uuid::Uuid;
 
 use super::{UseCases, member_uuid};
+use crate::domain::address_not_found;
 
 impl UseCases {
     /// Removes an address from the member's whitelist (WAL-29) after a fresh step-up (SEC-9);
@@ -13,7 +14,7 @@ impl UseCases {
         id: &str,
     ) -> Result<(), AppError> {
         let member = member_uuid(user_id)?;
-        let not_found = || AppError::not_found("address not found");
+        let not_found = || address_not_found();
         let id = Uuid::parse_str(id).map_err(|_| not_found())?;
         self.require_step_up(user_id, session_id).await?;
         let now = self.clock.now();
