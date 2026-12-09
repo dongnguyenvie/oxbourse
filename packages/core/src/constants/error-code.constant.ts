@@ -103,6 +103,17 @@ export const ErrorCode = {
   FOUR_EYES_REQUIRED: 'FOUR_EYES_REQUIRED',
   /** The ledger adjustment was already approved or rejected (XAD-31). */
   ADJUSTMENT_DECIDED: 'ADJUSTMENT_DECIDED',
+
+  // Spot (SPT-3, SPT-8, SPT-9, SPT-26).
+  INVALID_TICK: 'INVALID_TICK',
+  INVALID_LOT: 'INVALID_LOT',
+  MIN_NOTIONAL: 'MIN_NOTIONAL',
+  PRICE_BAND: 'PRICE_BAND',
+  ORDER_NOT_OPEN: 'ORDER_NOT_OPEN',
+  MARKET_HALTED: 'MARKET_HALTED',
+  UNKNOWN_SYMBOL: 'UNKNOWN_SYMBOL',
+  ENGINE_BUSY: 'ENGINE_BUSY',
+  ENGINE_UNAVAILABLE: 'ENGINE_UNAVAILABLE',
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];

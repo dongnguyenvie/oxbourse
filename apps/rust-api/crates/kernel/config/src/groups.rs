@@ -189,6 +189,32 @@ pub struct Storage {
     pub public_url: Option<String>,
 }
 
+/// EVENTLOG_DRIVER: the event log of the engines (EXC-21).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum EventLogDriver {
+    /// One log per process: `single` mode (the api and the engines share it).
+    #[default]
+    Memory,
+    /// NATS JetStream at `NATS_URL`: cluster mode.
+    Jetstream,
+}
+
+/// The engines (EXC-21, EXC-23, EXC-24, EXC-28, SPT-23..26).
+#[derive(Debug, Clone)]
+pub struct Engine {
+    /// EVENTLOG_DRIVER.
+    pub eventlog_driver: EventLogDriver,
+    /// NATS_URL: required with EVENTLOG_DRIVER=jetstream.
+    pub nats_url: Sec,
+    /// ENGINE_SHARDS: `SYMBOL=shard` pairs, which spot shard owns which symbol (EXC-23).
+    pub shards: std::collections::BTreeMap<String, u32>,
+    /// SNAPSHOT_EVERY: a shard snapshot after each sequence that is a multiple of it (EXC-24).
+    pub snapshot_every: u64,
+    /// ENGINE_MAX_INFLIGHT: commands read and not yet published before a shard stops reading,
+    /// and the lag at which the gateway answers `ENGINE_BUSY` (EXC-28).
+    pub max_inflight: usize,
+}
+
 /// Observability.
 #[derive(Debug, Clone)]
 pub struct Observability {
@@ -410,6 +436,59 @@ impl Storage {
             key_prefix: r.plain("S3_KEY_PREFIX"),
             presign_ttl: r.seconds("S3_PRESIGN_TTL_S", 900),
             public_url: r.opt("S3_PUBLIC_URL"),
+        }
+    }
+}
+
+impl Engine {
+    pub(crate) fn read(r: &mut Reader) -> Self {
+        let eventlog_driver = match r.string("EVENTLOG_DRIVER", "memory").as_str() {
+            "memory" => EventLogDriver::Memory,
+            "jetstream" => EventLogDriver::Jetstream,
+            other => {
+                r.push(crate::ConfigError::Invalid {
+                    var: "EVENTLOG_DRIVER",
+                    value: other.to_string(),
+                    reason: "expected memory or jetstream".into(),
+                });
+                EventLogDriver::Memory
+            }
+        };
+        let raw = r.string("ENGINE_SHARDS", "BTCUSDT=0,ETHUSDT=0");
+        let mut shards = std::collections::BTreeMap::new();
+        for entry in raw.split(',').map(str::trim).filter(|e| !e.is_empty()) {
+            let parsed = entry.split_once('=').and_then(|(name, shard)| {
+                let name = name.trim();
+                let ok = !name.is_empty()
+                    && name.len() <= 20
+                    && name
+                        .bytes()
+                        .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit());
+                let shard = shard.trim().parse::<u32>().ok()?;
+                ok.then(|| (name.to_owned(), shard))
+            });
+            let reason = match parsed {
+                None => Some(format!(
+                    "`{entry}` is not SYMBOL=shard (SYMBOL: 1..=20 of A-Z, 0-9)"
+                )),
+                Some((name, shard)) => shards
+                    .insert(name.clone(), shard)
+                    .map(|_| format!("{name} is listed twice")),
+            };
+            if let Some(reason) = reason {
+                r.push(crate::ConfigError::Invalid {
+                    var: "ENGINE_SHARDS",
+                    value: raw.clone(),
+                    reason,
+                });
+            }
+        }
+        Self {
+            eventlog_driver,
+            nats_url: r.secret("NATS_URL"),
+            shards,
+            snapshot_every: r.parse("SNAPSHOT_EVERY", "10000"),
+            max_inflight: r.parse("ENGINE_MAX_INFLIGHT", "1024"),
         }
     }
 }

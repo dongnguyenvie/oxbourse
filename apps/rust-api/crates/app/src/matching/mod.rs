@@ -90,6 +90,18 @@ impl ShardMap {
         Ok(Self { by_symbol })
     }
 
+    /// The map `oxb_kernel_config` read from `ENGINE_SHARDS` (it checked the entries).
+    pub fn from_config(
+        shards: &std::collections::BTreeMap<String, u32>,
+    ) -> Result<Self, ShardMapError> {
+        let mut by_symbol = BTreeMap::new();
+        for (name, shard) in shards {
+            let symbol = Symbol::new(name).map_err(|_| ShardMapError::Entry(name.clone()))?;
+            by_symbol.insert(symbol, *shard);
+        }
+        Ok(Self { by_symbol })
+    }
+
     /// The shard of `symbol`.
     pub fn shard_of(&self, symbol: &Symbol) -> Option<u32> {
         self.by_symbol.get(symbol).copied()

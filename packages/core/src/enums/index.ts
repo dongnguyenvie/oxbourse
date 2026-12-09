@@ -7,3 +7,4 @@ export * from './support.enum';
 export * from './admin.enum';
 export * from './marketing.enum';
 export * from './notification.enum';
+export * from './spot.enum';

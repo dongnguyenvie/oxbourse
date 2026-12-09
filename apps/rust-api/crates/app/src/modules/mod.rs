@@ -23,6 +23,7 @@ mod ledger;
 mod marketdata;
 mod notifications;
 mod realtime;
+mod spot;
 mod support;
 mod users;
 
@@ -43,6 +44,7 @@ pub fn build(deps: &Deps) -> Result<Vec<Box<dyn Module>>, AppRunError> {
         assets::module(deps),
         ledger::module(deps),
         marketdata::module(deps),
+        spot::module(deps),
     ])
 }
 
