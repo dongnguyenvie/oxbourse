@@ -3,18 +3,21 @@ title: "OXB-2.13 Test: phase 0 contract suites and gates"
 id: OXB-2.13
 kind: phase
 plan: OXB-2
-status: todo
+status: done
 area: test
 model: sonnet
 brainstorm: no
 priority: P0
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-2-13
 blocked_by: [OXB-2.1, OXB-2.2, OXB-2.3, OXB-2.4, OXB-2.7, OXB-2.8, OXB-2.9, OXB-2.10, OXB-2.11, OXB-2.12]
 specs: [EXC-21, EXC-26]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-09"
 order: 13
+started: "2026-12-09"
+finished: "2026-12-09"
+minutes: 29
 ---
 
 # OXB-2.13 Test: phase 0 contract suites and gates
@@ -53,3 +56,6 @@ EXC-21, EXC-26; rules not yet specified are written into the spec in the same co
 ## Notes
 
 ## Log
+
+- 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 29m: Eventlog memory contract suite (JetStream suite ignored without NATS_URL), money tests incl. i128::MIN display fix, outbox forward_to_log at-least-once tests, observability metrics/redact tests, TS money helper tests (pnpm --filter @repo/core test)
