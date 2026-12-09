@@ -35,7 +35,7 @@ SPT-3, SPT-8, XAP-2, XAP-5; rules not yet specified are written into the spec in
 ## Files owned
 
 - Create: `crates/modules/spot/**` (`oxb_mod_spot`, `pnpm gen rust:module spot` + 8 `rust:operation`),
-  `migrations/20261209170601_spot_markets_and_orders.sql`, `crates/app/src/modules/spot.rs`,
+  `migrations/20261209170603_spot_markets_and_orders.sql`, `crates/app/src/modules/spot.rs`,
   `crates/app/src/adapters/spot_ledger.rs`, `crates/app/src/adapters/spot_matching.rs`,
   `packages/core/src/enums/spot.enum.ts` (`pnpm gen core:enum`)
 - Modify (shared wiring, see Notes): `crates/kernel/config` (group `Engine`), `.env.example`,

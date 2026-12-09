@@ -38,7 +38,7 @@ stored encrypted, since an HMAC check needs the secret; XAP-4 names the fixed wi
 - Create: `apps/rust-api/crates/modules/apikeys/**` (`oxb_mod_apikeys`),
   `apps/rust-api/crates/modules/apikeys_port/**` (`oxb_mod_apikeys_port`),
   `apps/rust-api/crates/app/src/modules/apikeys.rs`,
-  `apps/rust-api/migrations/20261209170602_apikeys_api_keys.sql`,
+  `apps/rust-api/migrations/20261209170604_apikeys_api_keys.sql`,
   `packages/core/src/enums/api-key.enum.ts`, `packages/core/src/constants/api-key.constant.ts`
 - Modify: `apps/rust-api/crates/app/src/modules/mod.rs` and `apps/rust-api/crates/app/Cargo.toml`
   (one line each), `apps/rust-api/Cargo.lock`, `apps/rust-api/crates/kernel/core/src/{codes,enums}.rs`
