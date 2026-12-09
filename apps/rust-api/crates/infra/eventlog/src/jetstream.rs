@@ -221,10 +221,3 @@ impl Drop for JetStreamReader {
         self.task.abort();
     }
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket OXB-2.13: jetstream passes the shared contract suite when NATS_URL is set"]
-    fn jetstream_contract() {}
-}

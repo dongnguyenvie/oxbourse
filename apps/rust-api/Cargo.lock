@@ -3290,6 +3290,7 @@ dependencies = [
 name = "oxb_infra_events"
 version = "0.0.0"
 dependencies = [
+ "async-trait",
  "chrono",
  "oxb_infra_eventlog",
  "oxb_infra_queue",
@@ -3520,6 +3521,7 @@ version = "0.0.0"
 dependencies = [
  "rust_decimal",
  "serde",
+ "serde_json",
  "thiserror",
 ]
 
