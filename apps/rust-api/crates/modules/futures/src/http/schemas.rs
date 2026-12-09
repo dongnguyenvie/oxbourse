@@ -14,7 +14,9 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::app::{FuturesBracket, FuturesMarket, FuturesOrder, FuturesPosition, FuturesTrade};
-use crate::domain::{MarketStatus, OrderStatus, OrderType, Side, TimeInForce, WorkingType};
+use crate::domain::{
+    MarginType, MarketStatus, OrderStatus, OrderType, Side, TimeInForce, WorkingType,
+};
 
 /// The `Idempotency-Key` header name (XAP-2).
 pub const IDEMPOTENCY_KEY: &str = "Idempotency-Key";
@@ -461,6 +463,28 @@ pub struct FuturesPositionBody {
     liquidation_price: Option<String>,
     realized_pnl: String,
     updated_at: DateTime<Utc>,
+    /// The member's margin type on the market (RSK-51); a cross position has no liquidation price
+    /// of its own
+    margin_type: MarginTypeBody,
+}
+
+// A member's margin type on a perp market (RSK-51).
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, ToSchema, PartialEq, Eq)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+#[schema(as = FuturesMarginType)]
+pub enum MarginTypeBody {
+    Isolated,
+    Cross,
+}
+
+impl MarginTypeBody {
+    /// The domain type.
+    pub fn domain(self) -> MarginType {
+        match self {
+            Self::Isolated => MarginType::Isolated,
+            Self::Cross => MarginType::Cross,
+        }
+    }
 }
 
 impl From<FuturesPosition> for FuturesPositionBody {
@@ -484,6 +508,11 @@ impl From<FuturesPosition> for FuturesPositionBody {
             liquidation_price: p.liquidation_price,
             realized_pnl: p.realized_pnl,
             updated_at: p.updated_at,
+            margin_type: if p.margin_type == MarginType::Cross.as_api() {
+                MarginTypeBody::Cross
+            } else {
+                MarginTypeBody::Isolated
+            },
         }
     }
 }

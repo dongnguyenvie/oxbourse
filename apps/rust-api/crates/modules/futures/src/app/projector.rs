@@ -32,10 +32,10 @@ use super::{
 };
 use crate::domain::position::fee_on;
 use crate::domain::{
-    Answer, EngineEvent, FEES_ACCOUNT, Fill, LiqAccount, LiquidationFill, Market, Outcome,
-    PositionState, Settlement, Side, fund_shortfall, hold_reference, initial_margin,
-    insurance_account, is_liquidation_order, liquidation_key, pnl_account, settle_fill,
-    stored_order_id,
+    Answer, EngineEvent, FEES_ACCOUNT, Fill, LiqAccount, LiquidationFill, MarginType, Market,
+    Outcome, PositionState, Settlement, Side, WalletCover, fund_shortfall, hold_reference,
+    initial_margin, insurance_account, is_liquidation_order, liquidation_key, pnl_account,
+    settle_fill, stored_order_id, wallet_cover,
 };
 use crate::infra::{self, NewTrade, OrderRow};
 
@@ -485,6 +485,17 @@ impl Projector {
             .funds
             .system_balance(tx, &fund, market.settle_asset_id)
             .await?;
+        // a cross position (RSK-51): the wallet pays what the margin cannot, before the fund
+        let cross = infra::margin_type::is_cross(tx, member, &market.symbol).await?;
+        let wallet = if cross {
+            Some(
+                self.funds
+                    .available(tx, member, market.settle_asset_id)
+                    .await?,
+            )
+        } else {
+            None
+        };
         let s = self.risk.settle_liquidation(
             &spec,
             &before,
@@ -494,6 +505,7 @@ impl Projector {
                 trading_fee,
                 fee_bps: self.liq_fee_bps,
                 insurance_balance,
+                wallet,
             },
         )?;
         let account = |a: LiqAccount| match a {
@@ -501,6 +513,7 @@ impl Projector {
             LiqAccount::Counterparty => FundsAccount::System(pnl_account(&market.symbol)),
             LiqAccount::Fees => FundsAccount::System(FEES_ACCOUNT.to_owned()),
             LiqAccount::Insurance => FundsAccount::System(fund.clone()),
+            LiqAccount::Wallet => FundsAccount::Available(member),
         };
         let mut postings = Vec::with_capacity(s.moves.len() * 2);
         for m in &s.moves {
@@ -557,7 +570,8 @@ impl Projector {
             .position(
                 tx,
                 member,
-                &FuturesPosition::of(market, &after, None, None, now),
+                &FuturesPosition::of(market, &after, None, None, now)
+                    .with_margin_type(MarginType::of(cross)),
             )
             .await?;
         if after.size == 0 {
@@ -607,7 +621,18 @@ impl Projector {
         let fee = fee_on(f.quote, bps).ok_or_else(overflow)?;
         let hold_left =
             minor(&order.hold_amount, "hold_amount")? - minor(&order.hold_taken, "hold_taken")?;
-        let settled = settle_fill(&before, &effect, im_open, fee, hold_left);
+        let mut settled = settle_fill(&before, &effect, im_open, fee, hold_left);
+        // a cross position (RSK-51): the wallet pays what the margin cannot, before the fund
+        let cross = infra::margin_type::is_cross(tx, member, &market.symbol).await?;
+        let wallet = if cross && settled.fee_cover + settled.loss_cover > 0 {
+            let available = self
+                .funds
+                .available(tx, member, market.settle_asset_id)
+                .await?;
+            wallet_cover(&mut settled, available)
+        } else {
+            WalletCover::default()
+        };
         // a cover the fund does not hold is a shortfall (RSK-26): it posts, and RSK-22 applies
         let cover = settled.fee_cover + settled.loss_cover;
         let shortfall = if cover > 0 {
@@ -629,6 +654,7 @@ impl Projector {
             market,
             &order,
             &settled,
+            wallet,
             format!("perp:{shard}:{seq}:{index}:{role}"),
         )
         .await?;
@@ -667,7 +693,8 @@ impl Projector {
             .position(
                 tx,
                 member,
-                &FuturesPosition::of(market, &after, None, None, now),
+                &FuturesPosition::of(market, &after, None, None, now)
+                    .with_margin_type(MarginType::of(cross)),
             )
             .await?;
         insurance_shortfall(tx, &market.symbol, shortfall, now).await?;
@@ -684,6 +711,7 @@ impl Projector {
         market: &Market,
         order: &OrderRow,
         s: &Settlement,
+        wallet: WalletCover,
         idempotency_key: String,
     ) -> Result<(), AppError> {
         let member = order.member_id;
@@ -717,6 +745,9 @@ impl Projector {
         pair(&available, &pnl, s.loss_from_release);
         pair(&locked, &pnl, s.loss_from_margin);
         pair(&fund, &pnl, s.loss_cover);
+        // a cross position's wallet, before the fund (RSK-51)
+        pair(&available, &pnl, wallet.loss);
+        pair(&available, &fees, wallet.fee);
         if postings.is_empty() {
             return Ok(());
         }

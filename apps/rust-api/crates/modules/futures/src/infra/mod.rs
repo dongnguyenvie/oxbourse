@@ -6,6 +6,7 @@ use oxb_kernel_db::{Conn, DbError, Tx};
 use uuid::Uuid;
 
 pub mod compat;
+pub mod margin_type;
 
 // ---- Markets (FUT-1, FUT-11).
 

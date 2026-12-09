@@ -19,8 +19,9 @@ use super::{
     EntryKind, FundsAccount, FundsEntry, FundsPosting, FuturesPosition, LedgerSide, Risk, UseCases,
 };
 use crate::domain::{
-    FundingApplication, MarginOrder, Market, PositionState, RestingReduceOnly, RiskSpec, Side,
-    fund_shortfall, funding_effect, hold_reference, insurance_account,
+    FundingApplication, MarginOrder, MarginType, Market, PositionState, RestingReduceOnly,
+    RiskSpec, Side, cross_funding_effect, fund_shortfall, funding_effect, hold_reference,
+    insurance_account,
 };
 use crate::infra::{self, OrderRow};
 
@@ -141,7 +142,17 @@ impl UseCases {
         for p in &payments {
             let row = infra::lock_position(&mut tx, p.member, &market.symbol, leverage).await?;
             let mut position = position_of(&row)?;
-            let effect = funding_effect(&position, p);
+            // a cross payer pays what its margin cannot from `available` (RSK-51)
+            let cross = infra::margin_type::is_cross(&mut tx, p.member, &market.symbol).await?;
+            let effect = if cross && p.amount < 0 {
+                let available = self
+                    .funds
+                    .available(&mut tx, p.member, market.settle_asset_id)
+                    .await?;
+                cross_funding_effect(&position, p, available)
+            } else {
+                funding_effect(&position, p)
+            };
             let mut postings = Vec::new();
             let locked = FundsAccount::Locked(p.member);
             if effect.margin < 0 {
@@ -149,18 +160,27 @@ impl UseCases {
             } else {
                 pair(&mut postings, fund.clone(), locked, effect.margin);
             }
-            pair(
-                &mut postings,
-                fund.clone(),
-                FundsAccount::Available(p.member),
-                effect.available,
-            );
+            if effect.available < 0 {
+                pair(
+                    &mut postings,
+                    FundsAccount::Available(p.member),
+                    fund.clone(),
+                    -effect.available,
+                );
+            } else {
+                pair(
+                    &mut postings,
+                    fund.clone(),
+                    FundsAccount::Available(p.member),
+                    effect.available,
+                );
+            }
             if postings.is_empty() {
                 continue;
             }
             let cover = effect.margin.max(0) + effect.available.max(0);
             shortfall += fund_shortfall(fund_balance, cover);
-            fund_balance += (-effect.margin).max(0) - cover;
+            fund_balance += (-effect.margin).max(0) + (-effect.available).max(0) - cover;
             self.funds
                 .post(
                     &mut tx,
@@ -191,7 +211,8 @@ impl UseCases {
                     .position(
                         &mut tx,
                         p.member,
-                        &FuturesPosition::of(&market, &position, None, None, now),
+                        &FuturesPosition::of(&market, &position, None, None, now)
+                            .with_margin_type(MarginType::of(cross)),
                     )
                     .await?;
             }

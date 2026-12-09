@@ -7,7 +7,7 @@ use oxb_engine_risk::{
     Amount, Bracket, ContractUnits, Direction, Isolated, Leverage, LiqAccount as EngineLiqAccount,
     LiquidationFill as EngineLiquidationFill, Lots, MarginTiers, OrderRequest, Position, RiskError,
     Side as EngineSide, Ticks, check_order, order_margin, reduce_only_excess,
-    settle_liquidation_fill,
+    settle_cross_liquidation_fill, settle_liquidation_fill,
 };
 use oxb_kernel_core::{AppError, FieldError, codes};
 use oxb_mod_futures::app::Risk;
@@ -241,23 +241,37 @@ impl Risk for FuturesRisk {
         p: &PositionState,
         fill: &LiquidationFill,
     ) -> Result<LiquidationSettled, AppError> {
-        let s = settle_liquidation_fill(
-            &isolated(p)?,
-            units(spec)?,
-            EngineLiquidationFill {
-                price: Ticks(fill.ticks),
-                size: Lots(fill.lots),
-                trading_fee: Amount::from_minor(fill.trading_fee),
-            },
-            fill.fee_bps,
-            Amount::from_minor(fill.insurance_balance),
-        )
+        let engine_fill = EngineLiquidationFill {
+            price: Ticks(fill.ticks),
+            size: Lots(fill.lots),
+            trading_fee: Amount::from_minor(fill.trading_fee),
+        };
+        let fund = Amount::from_minor(fill.insurance_balance);
+        // a cross position (RSK-51): the wallet pays before the fund
+        let s = match fill.wallet {
+            Some(wallet) => settle_cross_liquidation_fill(
+                &isolated(p)?,
+                units(spec)?,
+                engine_fill,
+                fill.fee_bps,
+                Amount::from_minor(wallet),
+                fund,
+            ),
+            None => settle_liquidation_fill(
+                &isolated(p)?,
+                units(spec)?,
+                engine_fill,
+                fill.fee_bps,
+                fund,
+            ),
+        }
         .map_err(refused)?;
         let account = |a: EngineLiqAccount| match a {
             EngineLiqAccount::PositionMargin => LiqAccount::PositionMargin,
             EngineLiqAccount::Counterparty => LiqAccount::Counterparty,
             EngineLiqAccount::Fees => LiqAccount::Fees,
             EngineLiqAccount::Insurance => LiqAccount::Insurance,
+            EngineLiqAccount::Wallet => LiqAccount::Wallet,
         };
         Ok(LiquidationSettled {
             size: signed(&s.after.position)?,

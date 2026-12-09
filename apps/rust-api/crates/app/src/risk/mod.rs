@@ -18,6 +18,9 @@
 //!   `trigger:<symbol>:<mark|last>:<seq>:<orderId>`, EXC-21); a fired order whose append was lost
 //!   is sent again on the next mark tick.
 //!
+//! - cross margin (RSK-51): a member's cross positions are weighed as one account on each mark
+//!   tick ([`cross`]); the account's worst position is liquidated first, until it is safe.
+//!
 //! The liquidator holds no snapshot in v1: a restart starts each symbol with no episode, its
 //! order ids from a sequence that starts at the start time in ms × 2¹⁶ (unique across restarts,
 //! below `LIQUIDATION_ORDER_BIT`), and reads the mark and event logs from their ends.
@@ -67,6 +70,8 @@ const COMPONENT: &str = "risk";
 /// Wait before a stopped follower starts again, and between reads of the markets at start.
 const RETRY: Duration = Duration::from_secs(5);
 
+mod cross;
+
 /// The liquidation state of one symbol.
 struct LiqSymbol {
     shard: u32,
@@ -74,6 +79,9 @@ struct LiqSymbol {
     tiers: MarginTiers,
     units: ContractUnits,
     liquidator: Liquidator,
+    /// The newest mark tick the service has run, for the cross accounts of the other symbols
+    /// (RSK-51).
+    last_mark: Option<Ticks>,
 }
 
 type LiqState = Arc<Mutex<BTreeMap<String, LiqSymbol>>>;
@@ -323,6 +331,7 @@ fn liq_symbol(
         tiers: crate::adapters::futures_risk::tiers(&m.spec).map_err(component)?,
         units: crate::adapters::futures_risk::units(&m.spec).map_err(component)?,
         liquidator: Liquidator::restore(config, first_seq, []),
+        last_mark: None,
     })
 }
 
@@ -341,8 +350,15 @@ async fn follow_marks(
         let record = record.map_err(AppError::internal)?;
         let tick: MarkTick = serde_json::from_slice(&record.payload).map_err(AppError::internal)?;
         let positions = positions_of(cases, symbol).await?;
+        let holders = cases.cross_accounts(symbol).await?;
         let mut triggers = trigger_book(&cases.trigger_orders(symbol).await?);
         let mut state = state.lock().await;
+        let Some(s) = state.get_mut(symbol) else {
+            return Ok(());
+        };
+        s.last_mark = Some(Ticks(tick.mark_price));
+        // the cross accounts weighed as a whole (RSK-51)
+        let cross = cross::verdicts(&state, symbol, &holders)?;
         let Some(s) = state.get_mut(symbol) else {
             return Ok(());
         };
@@ -353,7 +369,14 @@ async fn follow_marks(
         };
         let liquidations = s
             .liquidator
-            .on_mark(price_tick, &s.tiers, s.units, &positions, &mut triggers)
+            .on_mark_with(
+                price_tick,
+                &s.tiers,
+                s.units,
+                &positions,
+                &cross,
+                &mut triggers,
+            )
             .map_err(AppError::internal)?;
         for l in &liquidations {
             if !l.cancelled_triggers.is_empty() {
