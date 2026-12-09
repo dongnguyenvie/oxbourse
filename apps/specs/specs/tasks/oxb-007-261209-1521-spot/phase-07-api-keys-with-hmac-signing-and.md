@@ -3,7 +3,7 @@ title: OXB-7.7 API keys with HMAC signing and rate limits
 id: OXB-7.7
 kind: phase
 plan: OXB-7
-status: in-progress
+status: done
 area: rust
 model: sonnet
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 7
 started: "2026-12-09"
-started_at: "2026-12-09T11:12:08.510Z"
+finished: "2026-12-09"
+minutes: 10
 ---
 
 # OXB-7.7 API keys with HMAC signing and rate limits
@@ -86,3 +87,4 @@ stored encrypted, since an HMAC check needs the secret; XAP-4 names the fixed wi
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 10m: apikeys module: create/list/revoke API keys (secret shown once, stored AES-GCM under APP_ENCRYPTION_KEY), SignedRequests::verify (HMAC-SHA256 native and compat payloads, recvWindow, replay refusal, per-member and per-IP limits, READ/TRADE scope), port crate, spec XAP-6/XAP-7; wiring to routes is OXB-7.8
