@@ -6,7 +6,8 @@ use std::collections::BTreeMap;
 
 use crate::book::OrderBook;
 use crate::command::Command;
-use crate::event::Event;
+use crate::command::NewOrder;
+use crate::event::{Event, RejectReason};
 use crate::matcher::Matcher;
 use crate::spec::{SpecError, SymbolSpec};
 use crate::types::{BookError, RestingOrder, Seq};
@@ -70,6 +71,18 @@ pub enum ShardCommand {
         /// The command.
         command: Command,
     },
+    /// A `Place` valid until `deadline_ms` (SPT-14): run as `Book { Place(order) }` when the log
+    /// stored the record at or before it, else answered `OrderRejected { DeadlinePassed }` alone without
+    /// reaching the book. The deadline and the record's log time are both in the log, so a replay
+    /// decides the same.
+    PlaceUntil {
+        /// Symbol the order is for.
+        symbol: Symbol,
+        /// The order; its `seq` is the record's, as for `Book`.
+        order: NewOrder,
+        /// Last log time the order may be stored at, ms since the Unix epoch.
+        deadline_ms: u64,
+    },
 }
 
 impl ShardCommand {
@@ -77,7 +90,31 @@ impl ShardCommand {
     #[must_use]
     pub fn symbol(&self) -> &Symbol {
         match self {
-            Self::Open { symbol, .. } | Self::Book { symbol, .. } => symbol,
+            Self::Open { symbol, .. }
+            | Self::Book { symbol, .. }
+            | Self::PlaceUntil { symbol, .. } => symbol,
+        }
+    }
+
+    /// What a book record stored at log time `at_ms` does: the command to run on its book, or the
+    /// event that answers a `PlaceUntil` stored after its deadline in its place (SPT-14). `None`
+    /// for `Open`.
+    #[must_use]
+    pub fn book_command(&self, at_ms: u64) -> Option<Result<Command, Event>> {
+        match self {
+            Self::Open { .. } => None,
+            Self::Book { command, .. } => Some(Ok(*command)),
+            Self::PlaceUntil {
+                order, deadline_ms, ..
+            } => Some(if at_ms > *deadline_ms {
+                Err(Event::OrderRejected {
+                    id: order.id,
+                    member: order.member,
+                    reason: RejectReason::DeadlinePassed,
+                })
+            } else {
+                Ok(Command::Place(*order))
+            }),
         }
     }
 }
@@ -253,8 +290,9 @@ impl Shard {
         self.books.get(symbol)
     }
 
-    /// Applies the command record of sequence `seq` (`None` = it did not decode).
-    pub fn apply(&mut self, seq: u64, command: Option<&ShardCommand>) -> EventBatch {
+    /// Applies the command record of sequence `seq` the log stored at `at_ms` (`None` = it did not
+    /// decode).
+    pub fn apply(&mut self, seq: u64, at_ms: u64, command: Option<&ShardCommand>) -> EventBatch {
         self.last_seq = seq;
         let Some(command) = command else {
             return EventBatch {
@@ -274,10 +312,14 @@ impl Shard {
                 }
                 outcome
             }
-            ShardCommand::Book { symbol, command } => match self.books.get_mut(symbol) {
-                Some(m) => Outcome::Events(execute_at(m, seq, command)),
-                None => Outcome::UnknownSymbol,
-            },
+            ShardCommand::Book { symbol, .. } | ShardCommand::PlaceUntil { symbol, .. } => {
+                match (self.books.get_mut(symbol), command.book_command(at_ms)) {
+                    (Some(m), Some(Ok(c))) => Outcome::Events(execute_at(m, seq, &c)),
+                    (Some(_), Some(Err(reject))) => Outcome::Events(vec![reject]),
+                    // `book_command` is `Some` for every book record
+                    (None, _) | (Some(_), None) => Outcome::UnknownSymbol,
+                }
+            }
         };
         EventBatch {
             seq,

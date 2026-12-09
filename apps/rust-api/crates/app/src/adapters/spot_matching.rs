@@ -134,6 +134,7 @@ fn reject_reason(r: RejectReason) -> &'static str {
         RejectReason::PostOnlyWouldTake => "post_only_would_take",
         RejectReason::FokUnfillable => "fok_unfillable",
         RejectReason::NoLiquidity => "no_liquidity",
+        RejectReason::DeadlinePassed => "deadline_passed",
     }
 }
 
@@ -245,15 +246,19 @@ impl Matching for SpotMatching {
     }
 
     async fn place(&self, shard: u32, symbol: &str, order: &EngineOrder) -> Result<u64, AppError> {
-        let command = Command::Place(NewOrder {
-            id: OrderId(order.id),
-            member: member(order.member),
-            side: side(order.side),
-            kind: kind(order.kind),
-            // the record's stream sequence replaces it (SPT-23)
-            seq: Seq(0),
-        });
-        self.book(shard, &format!("spot.place.{}", order.id), symbol, command)
+        let command = ShardCommand::PlaceUntil {
+            symbol: Symbol::new(symbol).map_err(AppError::internal)?,
+            order: NewOrder {
+                id: OrderId(order.id),
+                member: member(order.member),
+                side: side(order.side),
+                kind: kind(order.kind),
+                // the record's stream sequence replaces it (SPT-23)
+                seq: Seq(0),
+            },
+            deadline_ms: order.deadline_ms,
+        };
+        self.append(shard, &format!("spot.place.{}", order.id), &command)
             .await
     }
 
