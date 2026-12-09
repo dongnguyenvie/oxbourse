@@ -1,16 +1,10 @@
 import type { MemberStatus } from '@repo/core';
 import type {
-  Action,
   AdminAccountInfo,
-  AdminPhoto,
   AdminSessionInfo,
   AdminSignInMethod,
-  AdminSubscription,
   AdminUserSections,
-  AppealReport,
   AuditEntry,
-  FlagItem,
-  ReportMade,
 } from '~/core/api/__generated__/admin/models';
 import { adminAuditLog } from '~/core/api/__generated__/admin/admin-audit/admin-audit';
 import { adminUser } from '~/core/api/__generated__/admin/admin-users/admin-users';
@@ -23,12 +17,6 @@ import { type MaybeRefOrGetter, ref, toValue, watch } from 'vue';
  * they are read once into `AdminUserDetail`, the shape the detail tabs show.
  */
 
-export type AdminUserPhoto = AdminPhoto;
-
-export type AdminUserReport = AppealReport;
-export type AdminUserReportMade = ReportMade;
-export type AdminUserFlag = FlagItem;
-export type AdminUserSanction = Action;
 export type AdminUserSession = AdminSessionInfo;
 
 export interface AdminUserDetail {
@@ -41,22 +29,12 @@ export interface AdminUserDetail {
     firstName: string | null;
     locale: string | null;
   };
-  onBanList: boolean;
-  photos: AdminUserPhoto[];
-  subscription: AdminSubscription;
-  counts: Record<string, number>;
-  reportsReceived: AdminUserReport[];
-  /** Reports the member filed; the API gives the reported member's id only, no name. */
-  reportsMade: AdminUserReportMade[];
-  flags: AdminUserFlag[];
-  sanctions: AdminUserSanction[];
   moderationHistory: AuditEntry[];
   sessions: AdminUserSession[];
 }
 
 function toDetail(id: string, sections: AdminUserSections, history: AuditEntry[]): AdminUserDetail {
-  const { account, member, reports, chat } = sections;
-  const reportsReceived = reports.reports ?? [];
+  const { account, member } = sections;
   return {
     id,
     account: {
@@ -68,17 +46,6 @@ function toDetail(id: string, sections: AdminUserSections, history: AuditEntry[]
       firstName: member.firstName,
       locale: member.locale,
     },
-    onBanList: sections.banList.onBanList,
-    photos: sections.photos ?? [],
-    subscription: sections.subscription,
-    counts: {
-      messagesSent: chat.messagesSent,
-      reportsReceived: reportsReceived.length,
-    },
-    reportsReceived,
-    reportsMade: reports.made ?? [],
-    flags: reports.flags ?? [],
-    sanctions: sections.sanctions ?? [],
     moderationHistory: history,
     sessions: sections.sessions ?? [],
   };

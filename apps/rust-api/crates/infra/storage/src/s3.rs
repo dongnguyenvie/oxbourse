@@ -17,9 +17,13 @@ use crate::{ObjectInfo, ObjectStore, PutRequest, StorageError, StorageResult};
 /// Options of the driver (the `S3_*` env, mapped by `app`).
 #[derive(Debug, Clone, Default)]
 pub struct S3Options {
+    /// Bucket.
     pub bucket: String,
+    /// Region.
     pub region: String,
+    /// Access key id.
     pub access_key_id: Option<String>,
+    /// Secret access key.
     pub secret_access_key: Option<String>,
     /// A custom endpoint (MinIO, R2); addressed path-style.
     pub endpoint: Option<String>,

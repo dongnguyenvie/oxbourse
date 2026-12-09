@@ -2,6 +2,7 @@
 //! `S3_KEY_PREFIX`); the driver adds the prefix. The trait is [`ObjectStore`]; the S3 driver is
 //! behind the `s3` feature (RB-1 Design).
 
+#![deny(missing_docs)]
 use std::collections::BTreeMap;
 use std::time::Duration;
 

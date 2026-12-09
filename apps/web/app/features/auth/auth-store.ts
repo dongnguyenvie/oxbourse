@@ -1,5 +1,4 @@
 import { defineStore } from 'pinia';
-import type { PendingAppeal } from './auth-types';
 import type { PendingRestore } from './auth-types';
 
 /**
@@ -8,7 +7,6 @@ import type { PendingRestore } from './auth-types';
  */
 export const useAuthStore = defineStore('auth', {
   state: () => ({
-    pendingAppeal: null as PendingAppeal | null,
     pendingRestore: null as PendingRestore | null,
   }),
 });

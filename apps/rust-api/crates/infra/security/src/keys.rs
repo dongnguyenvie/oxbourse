@@ -10,7 +10,9 @@ use rsa::pkcs8::{EncodePublicKey, LineEnding};
 /// Base64 of the PEM, the format of `JWT_PRIVATE_KEY` / `JWT_PUBLIC_KEY`.
 #[derive(Clone)]
 pub struct KeyPair {
+    /// Private b64.
     pub private_b64: String,
+    /// Public b64.
     pub public_b64: String,
 }
 

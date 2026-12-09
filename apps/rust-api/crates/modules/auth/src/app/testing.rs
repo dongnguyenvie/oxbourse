@@ -15,7 +15,6 @@ use oxb_infra_observability::NoopAnalytics;
 use oxb_infra_queue::{BoxFuture, EnqueueOptions, Queue, QueueError};
 use oxb_infra_ratelimit::FixedWindow;
 use oxb_infra_security::JwtProvider;
-use oxb_infra_sms::{Sender, SmsError};
 use oxb_kernel_core::{AppError, Clock};
 use oxb_kernel_db::{Conn, Db, DbError, DbOptions};
 use oxb_kernel_http::Guards;
@@ -271,26 +270,7 @@ impl Repository for FakeRepo {
     ) -> Result<String, DbError> {
         unimplemented!()
     }
-    async fn set_phone_identity(
-        &self,
-        _: Conn<'_>,
-        _: &str,
-        _: &str,
-        _: DateTime<Utc>,
-    ) -> Result<String, DbError> {
-        unimplemented!()
-    }
     async fn email_taken(&self, _: Conn<'_>, _: &str, _: &str) -> Result<bool, DbError> {
-        unimplemented!()
-    }
-    async fn phone_taken(&self, _: Conn<'_>, _: &str, _: &str) -> Result<bool, DbError> {
-        unimplemented!()
-    }
-    async fn apple_grant_of(
-        &self,
-        _: Conn<'_>,
-        _: &str,
-    ) -> Result<Option<(String, String)>, DbError> {
         unimplemented!()
     }
     async fn purge_member(&self, _: Conn<'_>, _: &str) -> Result<(), DbError> {
@@ -479,31 +459,6 @@ fn keys() -> &'static (String, String) {
     })
 }
 
-/// Texts kept in order; `fail` makes the next sends fail.
-#[derive(Default)]
-pub struct CaptureSms {
-    pub sent: Mutex<Vec<(String, String)>>,
-    pub fail: std::sync::atomic::AtomicBool,
-}
-
-impl Sender for CaptureSms {
-    fn send<'a>(
-        &'a self,
-        to: &'a str,
-        body: &'a str,
-    ) -> oxb_infra_sms::BoxFuture<'a, Result<(), SmsError>> {
-        let failed = self.fail.load(std::sync::atomic::Ordering::SeqCst);
-        if !failed {
-            self.sent.lock().unwrap().push((to.into(), body.into()));
-        }
-        Box::pin(std::future::ready(if failed {
-            Err(SmsError::Send("fake sms down".into()))
-        } else {
-            Ok(())
-        }))
-    }
-}
-
 /// A template folder with `otp-code` (dim locale) written once per process.
 fn template_dir() -> std::path::PathBuf {
     static DIR: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
@@ -549,73 +504,6 @@ impl FakeVerifier {
 impl IdentityVerifier for FakeVerifier {
     async fn google(&self, _: &str, _: &[String]) -> Result<VerifiedIdentity, IdpError> {
         self.answer()
-    }
-    async fn apple(&self, _: &str, _: &str, _: &[String]) -> Result<VerifiedIdentity, IdpError> {
-        self.answer()
-    }
-    async fn facebook_limited(
-        &self,
-        _: &str,
-        _: &str,
-        _: &str,
-    ) -> Result<VerifiedIdentity, IdpError> {
-        self.answer()
-    }
-    async fn facebook_access_token(
-        &self,
-        _: &str,
-        _: &str,
-        _: &str,
-    ) -> Result<VerifiedIdentity, IdpError> {
-        self.answer()
-    }
-}
-
-/// Apple: the exchange answers `exchanged` (empty = nothing); calls are kept.
-#[derive(Default)]
-pub struct FakeGrants {
-    pub exchanged: Mutex<String>,
-    pub exchange_calls: Mutex<Vec<(String, String)>>,
-}
-
-#[async_trait]
-impl AppleGrants for FakeGrants {
-    async fn exchange(&self, code: &str, client_id: &str) -> String {
-        self.exchange_calls
-            .lock()
-            .unwrap()
-            .push((code.into(), client_id.into()));
-        self.exchanged.lock().unwrap().clone()
-    }
-    async fn revoke(&self, _: &str, _: &str) -> Result<(), IdpError> {
-        Ok(())
-    }
-}
-
-#[derive(Default)]
-pub struct FakeGrantStore {
-    pub stored: Mutex<Vec<(String, String, String)>>,
-    pub fail: std::sync::atomic::AtomicBool,
-}
-
-#[async_trait]
-impl AppleGrantStore for FakeGrantStore {
-    async fn set_apple_grant(
-        &self,
-        _: Conn<'_>,
-        subject: &str,
-        enc: &str,
-        client_id: &str,
-        _: DateTime<Utc>,
-    ) -> Result<(), DbError> {
-        if self.fail.load(std::sync::atomic::Ordering::SeqCst) {
-            return Err(crate::infra::db_failure());
-        }
-        self.stored
-            .lock()
-            .unwrap()
-            .push((subject.into(), enc.into(), client_id.into()));
-        Ok(())
     }
 }
 
@@ -664,15 +552,12 @@ pub fn session_row(h: &Harness, id: &str, user: &str, device: &str, token: &str)
 /// The use cases and the fakes a test reads back.
 pub struct Harness {
     pub cases: Arc<UseCases>,
-    pub grants: Arc<FakeGrants>,
-    pub grant_store: Arc<FakeGrantStore>,
     pub repo: Arc<FakeRepo>,
     pub clock: Arc<FixedClock>,
     pub cache: Arc<MemoryCache>,
     pub legal: Arc<FakeLegal>,
     pub verifier: Arc<FakeVerifier>,
     pub mail: Arc<CaptureMailer>,
-    pub sms: Arc<CaptureSms>,
     pub members: Arc<FakeMembers>,
     pub events: Arc<FakeEvents>,
     pub bans: Arc<FakeBans>,
@@ -739,34 +624,29 @@ pub fn database_url() -> Option<String> {
 impl Harness {
     /// For tests that never open a transaction (the pool is never queried).
     pub fn new() -> Self {
-        Self::build(
-            IdpSettings::default(),
-            vec![],
-            "postgres://u:p@127.0.0.1:1/none",
-        )
+        Self::build(IdpSettings::default(), "postgres://u:p@127.0.0.1:1/none")
     }
 
-    pub fn with(idp: IdpSettings, allowed_countries: Vec<String>) -> Self {
-        Self::build(idp, allowed_countries, "postgres://u:p@127.0.0.1:1/none")
+    pub fn with(idp: IdpSettings) -> Self {
+        Self::build(idp, "postgres://u:p@127.0.0.1:1/none")
     }
 
     /// For tests that open a transaction: `None` (skip) without `TEST_DATABASE_URL`.
     pub fn with_db() -> Option<Self> {
         let url = database_url()?;
-        Some(Self::build(IdpSettings::default(), vec![], &url))
+        Some(Self::build(IdpSettings::default(), &url))
     }
 
     /// `with_db` with provider settings; skips (panics) only when called without a database.
     pub fn with_db_and(idp: IdpSettings) -> Self {
         let url = database_url().expect("TEST_DATABASE_URL");
-        Self::build(idp, vec![], &url)
+        Self::build(idp, &url)
     }
 
     /// Code mails stay in [`Harness::jobs`] until the test runs them (ACC-12).
     pub fn queued() -> Self {
         Self::build_with(
             IdpSettings::default(),
-            vec![],
             "postgres://u:p@127.0.0.1:1/none",
             false,
             true,
@@ -777,24 +657,17 @@ impl Harness {
     pub fn queued_without_templates() -> Self {
         Self::build_with(
             IdpSettings::default(),
-            vec![],
             "postgres://u:p@127.0.0.1:1/none",
             false,
             false,
         )
     }
 
-    fn build(idp: IdpSettings, allowed_countries: Vec<String>, url: &str) -> Self {
-        Self::build_with(idp, allowed_countries, url, true, true)
+    fn build(idp: IdpSettings, url: &str) -> Self {
+        Self::build_with(idp, url, true, true)
     }
 
-    fn build_with(
-        idp: IdpSettings,
-        allowed_countries: Vec<String>,
-        url: &str,
-        inline: bool,
-        templates: bool,
-    ) -> Self {
+    fn build_with(idp: IdpSettings, url: &str, inline: bool, templates: bool) -> Self {
         let repo = Arc::new(FakeRepo::default());
         let clock = FixedClock::at_noon();
         let cache = Arc::new(MemoryCache::new(1000));
@@ -804,7 +677,6 @@ impl Harness {
         })));
         let verifier = Arc::new(FakeVerifier::default());
         let mail = Arc::new(CaptureMailer::new());
-        let sms = Arc::new(CaptureSms::default());
         let members = Arc::new(FakeMembers::default());
         let events = Arc::new(FakeEvents::default());
         let bans = Arc::new(FakeBans::default());
@@ -815,8 +687,6 @@ impl Harness {
         opts.max_connections = 4;
         let db = Db::connect_lazy(&opts).unwrap();
         let cache_dyn: Arc<dyn Cache> = cache.clone();
-        let grants = Arc::new(FakeGrants::default());
-        let grant_store = Arc::new(FakeGrantStore::default());
         let jobs = Arc::new(OtpQueue {
             inline,
             ..OtpQueue::default()
@@ -839,14 +709,12 @@ impl Harness {
                 mail.clone(),
             )),
             jobs: jobs.clone(),
-            sms: sms.clone(),
             analytics: Arc::new(NoopAnalytics),
             settings: Settings {
                 access_ttl: Duration::from_secs(900),
                 refresh_ttl: Duration::from_secs(86400),
                 max_sessions: 5,
                 otp_secret: "secret".into(),
-                allowed_countries,
             },
             consents: Arc::new(ConsentProvider::new(
                 repo.clone(),
@@ -863,24 +731,19 @@ impl Harness {
             idp: Idp {
                 settings: idp,
                 verifier: verifier.clone(),
-                grants: grants.clone(),
             },
-            grant_store: grant_store.clone(),
         });
         let cases = Arc::new(cases);
         let _ = jobs.cases.set(Arc::downgrade(&cases));
         Self {
             jobs,
             cases,
-            grants,
-            grant_store,
             repo,
             clock,
             cache,
             legal,
             verifier,
             mail,
-            sms,
             members,
             events,
             bans,

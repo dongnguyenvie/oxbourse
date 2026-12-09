@@ -19,4 +19,4 @@ covers: 'Gitignore of secrets, env examples, gitleaks pre-commit, public test mn
 | SEC-7 | No task adds, edits or triggers a GitHub workflow (no `gh workflow run`); gates run locally (pnpm, cargo, gitleaks, lefthook). The existing workflows stay `workflow_dispatch` only, triggered by the owner by hand. CI is a later item the owner starts. |
 | SEC-8 | GitHub secret scanning and push protection are enabled at the go-public step (unavailable while the repo is private). |
 | SEC-9 | Money-moving member actions (withdrawal, API key creation, security settings) need an email OTP step-up within the last 5 minutes. |
-| SEC-10 | `cargo-deny` (advisories, licences, bans, sources) and `pnpm audit --prod` gate dependency changes; a new advisory is fixed or explicitly ignored with a reason and an expiry. |
+| SEC-10 | `cargo-deny` (advisories, licences, bans, sources) and `pnpm audit --prod` gate dependency changes; a new advisory is fixed or explicitly ignored with a reason and an expiry. Policy: `apps/rust-api/deny.toml`, run by `pnpm gates:rust` (`pnpm --filter rust-api check:deny`); each `ignore` reason names its expiry date. |
