@@ -25,8 +25,7 @@ use axum::extract::Request;
 use axum::routing::{any, get, post};
 use oxb_kernel_http::RequestContext;
 use oxb_mod_apikeys_port::{
-    ApiKeyScope, ApiPrincipal, HEADER_API_KEY, KeyRequest, RateClass, SignedRequest,
-    compat_payload,
+    ApiKeyScope, ApiPrincipal, HEADER_API_KEY, KeyRequest, RateClass, SignedRequest, compat_payload,
 };
 use serde_json::Value;
 
