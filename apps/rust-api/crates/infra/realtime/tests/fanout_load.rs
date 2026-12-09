@@ -274,7 +274,6 @@ async fn fanout_smoke() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "bug OXB-4.11: pub/sub lag drops stream frames without a gap notice; remove the ignore with the fix"]
 async fn burst_of_trades_is_never_dropped_silently() {
     // MKD-21: a trade that is dropped is reported by a `gap` frame. A burst of 500 trades with no
     // pause between publishes: each client's frames plus the `dropped` of its gap notices add up
@@ -494,7 +493,6 @@ async fn fanout_load() {
         assert_eq!(counters.closed_4008.load(Ordering::Relaxed), 0);
     }
     // Nothing is lost silently: what a client did not get is reported by a gap notice (MKD-21).
-    // Holds at the MKD-22 rate; far above it the pub/sub lag drop of OXB-4.11 shows here.
     assert_eq!(
         frames + dropped,
         sent * clients as u64,
