@@ -174,6 +174,8 @@ mod tests {
         }
         let e = try_cfg(&[
             ("DEPLOY_MODE", "cluster"),
+            ("EVENTLOG_DRIVER", "jetstream"),
+            ("NATS_URL", "nats://localhost:4222"),
             ("CACHE_DRIVER", "redis"),
             ("PUBSUB_DRIVER", "redis"),
             ("QUEUE_DRIVER", "redis"),
@@ -183,6 +185,8 @@ mod tests {
         assert!(e.contains("REDIS_URL"), "{e}");
         let ok = cfg(&[
             ("DEPLOY_MODE", "cluster"),
+            ("EVENTLOG_DRIVER", "jetstream"),
+            ("NATS_URL", "nats://localhost:4222"),
             ("CACHE_DRIVER", "redis"),
             ("PUBSUB_DRIVER", "redis"),
             ("QUEUE_DRIVER", "redis"),
