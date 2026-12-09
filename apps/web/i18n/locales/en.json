@@ -1,6 +1,6 @@
 {
   "brand": {
-    "name": "Boilerplate"
+    "name": "Oxbourse"
   },
   "common": {
     "empty": "Nothing here yet.",
@@ -19,10 +19,7 @@
     "PERMISSION_REQUIRED": "You don't have permission to do that.",
     "OPERATION_IN_PROGRESS": "This is already in progress. Wait a moment and try again.",
     "ONBOARDING_REQUIRED": "Finish setting up your profile first.",
-    "ENTITLEMENT_REQUIRED": "This is part of Boilerplate Plus and Gold.",
     "INVALID_EMAIL": "Enter a valid email address.",
-    "INVALID_PHONE": "Enter a valid phone number.",
-    "PHONE_COUNTRY_NOT_ALLOWED": "We can't send codes to this country yet.",
     "FILE_INVALID": "This file type or size isn't supported.",
     "FILE_MISMATCH": "The upload didn't finish correctly. Try again.",
     "FILE_UNAVAILABLE": "This upload is no longer available. Try again.",
@@ -83,10 +80,8 @@
     "openApp": "Open app",
     "signOut": "Sign out",
     "signInTitle": "Sign in",
-    "subtitle": "Welcome to Boilerplate",
+    "subtitle": "Welcome to Oxbourse",
     "or": "or",
-    "apple": "Continue with Apple",
-    "facebook": "Continue with Facebook",
     "legalNote": "By continuing you agree to our {terms} and {privacy}.",
     "troubleSigningIn": "Can't sign in? Contact support",
     "email": {
@@ -105,8 +100,6 @@
       "changeEmail": "Use another email",
       "resend": "Send a new code",
       "resendIn": "New code in {time}",
-      "sentToPhone": "We sent a 6-digit code by SMS to {phone}.",
-      "changePhone": "Use another number",
       "demoInbox": "Demo: the SMS is not sent; read the code in the demo inbox under {address}."
     },
     "consent": {
@@ -117,7 +110,7 @@
       "accept": "Accept and continue"
     },
     "errors": {
-      "NETWORK": "We couldn't reach Boilerplate. Check your connection and try again.",
+      "NETWORK": "We couldn't reach Oxbourse. Check your connection and try again.",
       "IDENTITY_IN_USE": "This email already belongs to an account. Sign in with the method you used before, then link Facebook in Settings.",
       "OTP_EXPIRED": "This code has expired. Request a new one.",
       "OTP_INVALID": "That code isn't right. {attemptsLeft} attempts left.",
@@ -133,44 +126,6 @@
       "PROVIDER_UNAVAILABLE": "This sign-in option is unavailable right now. Try email instead.",
       "RESTORE_UNAVAILABLE": "This account can no longer be restored. Sign in again to get a new link."
     },
-    "appeal": {
-      "pageTitle": "Appeal",
-      "title": "Your account is banned",
-      "suspendedTitle": "Your account is suspended until {date}",
-      "reason": "Reason: {reason}",
-      "reasons": {
-        "fake_profile": "Fake profile",
-        "harassment": "Harassment",
-        "inappropriate_messages": "Inappropriate messages",
-        "inappropriate_photos": "Inappropriate photos",
-        "offline_behavior": "Offline behavior",
-        "spam_scam": "Spam or scam",
-        "underage": "Under 18",
-        "other": "Other"
-      },
-      "guidelines": "Read our Community Guidelines",
-      "formTitle": "Appeal this decision",
-      "hint": "Tell us why you think this was a mistake. You can appeal once.",
-      "placeholder": "Your message (at least {min} characters)",
-      "submit": "Send appeal",
-      "sending": "Sending…",
-      "close": "Back to sign in",
-      "sent": "Thanks. We'll review your appeal within 3 days and email you.",
-      "pending": "Your appeal is being reviewed. We'll email you.",
-      "upheld": "Your appeal was reviewed and the decision stands.",
-      "unavailable": "Appeals aren't available for this decision. Contact support.",
-      "contactSupport": "Contact support",
-      "signInFirst": "Sign in to appeal. If your account is banned or suspended, you can appeal from there.",
-      "nothingTitle": "Nothing to appeal",
-      "nothingBody": "Your account is in good standing. Appeals are only for banned or suspended accounts.",
-      "signIn": "Sign in to appeal",
-      "errors": {
-        "MESSAGE_LENGTH": "Write at least {min} characters.",
-        "APPEAL_TOKEN_INVALID": "This appeal link has expired. Sign in again to appeal.",
-        "ALREADY_APPEALED": "You have already appealed this decision.",
-        "NOT_ELIGIBLE": "This decision can no longer be appealed."
-      }
-    },
     "restore": {
       "title": "Restore your account?",
       "body": "Your account is scheduled for deletion on {date}. Restore it to pick up where you left off.",
@@ -178,23 +133,14 @@
       "restore": "Restore account",
       "restoring": "Restoring…",
       "notNow": "Not now"
-    },
-    "phone": {
-      "label": "Phone number",
-      "placeholder": "912 345 678",
-      "country": "Country",
-      "submit": "Continue with phone",
-      "sending": "Sending code…",
-      "usePhone": "Use your phone number instead",
-      "useEmail": "Use your email instead"
     }
   },
   "footer": {
     "label": "Legal and support",
-    "copyright": "© {year} Boilerplate"
+    "copyright": "© {year} Oxbourse"
   },
   "admin": {
-    "consoleName": "Boilerplate Admin",
+    "consoleName": "Oxbourse Admin",
     "expandNav": "Expand navigation",
     "collapseNav": "Collapse navigation",
     "signedOut": "Not signed in",
@@ -279,19 +225,14 @@
       }
     },
     "users": {
-      "searchPlaceholder": "Search by id, email, name or report id",
+      "searchPlaceholder": "Search by id, email or name",
       "allStatuses": "All statuses",
-      "allTiers": "All tiers",
-      "tier": "Tier",
-      "flagged": "Flagged",
-      "openReport": "Open report",
       "deleted": "(deleted)",
       "empty": "No members match these filters.",
       "columns": {
         "name": "Name",
         "email": "Email",
         "status": "Status",
-        "flags": "Flags",
         "joined": "Joined",
         "id": "ID"
       },
@@ -309,9 +250,6 @@
       "hidden": "Hidden (needs private data permission)",
       "tabs": {
         "profile": "Profile",
-        "photos": "Photos",
-        "reports": "Reports",
-        "moderation": "Moderation history",
         "sessions": "Sessions"
       },
       "account": "Account",
@@ -323,31 +261,8 @@
       "lastActive": "Last active",
       "deletedAt": "Deleted",
       "purgeAfter": "purged after {date}",
-      "subscription": "Subscription",
       "expires": "expires {date}",
       "locale": "Language",
-      "counts": {
-        "messagesSent": "Messages sent",
-        "reportsReceived": "Reports received",
-        "reportsMade": "Reports made",
-        "blocksMade": "Blocks made",
-        "blocksReceived": "Blocked by others"
-      },
-      "photos": {
-        "uploaded": "Uploaded",
-        "deleted": "Deleted",
-        "image": "Photo"
-      },
-      "reportsReceived": "Reports received",
-      "reportsMade": "Reports made",
-      "reports": {
-        "reasons": "Reasons",
-        "reporter": "Reporter",
-        "target": "Reported member",
-        "status": "Status",
-        "created": "Created",
-        "resolved": "Resolved"
-      },
       "sanctions": "Sanctions",
       "sanction": {
         "type": "Type",
@@ -614,11 +529,7 @@
         "MAU": "Monthly active users",
         "SIGN_UPS": "Sign-ups",
         "ONBOARDING_COMPLETIONS": "Onboarding completed",
-        "FIRST_MESSAGES": "First messages",
-        "MESSAGES": "Messages",
-        "REPORTS": "Reports",
         "BANS": "Bans",
-        "ACTIVE_SUBSCRIPTIONS": "Active subscriptions",
         "REVENUE": "Revenue (gross estimate)"
       },
       "aggregation": {
@@ -630,10 +541,6 @@
         "IOS": "iOS",
         "ANDROID": "Android",
         "WEB": "Web"
-      },
-      "stores": {
-        "APP_STORE": "App Store",
-        "PLAY_STORE": "Google Play"
       },
       "range": "Date range",
       "lastDays": "Last {count} days",
@@ -667,9 +574,9 @@
     "missingTitle": "This document is not published yet",
     "missingBody": "Please check back soon.",
     "descriptions": {
-      "terms": "The terms that apply when you use Boilerplate.",
-      "privacy": "What data Boilerplate collects, why, and the choices you have.",
-      "communityGuidelines": "The rules that keep Boilerplate kind and safe for everyone."
+      "terms": "The terms that apply when you use Oxbourse.",
+      "privacy": "What data Oxbourse collects, why, and the choices you have.",
+      "communityGuidelines": "The rules that keep Oxbourse kind and safe for everyone."
     },
     "terms": {
       "title": "Terms of Service"
@@ -682,7 +589,7 @@
     }
   },
   "support": {
-    "description": "Contact Boilerplate support: account, safety, billing, bugs and feedback.",
+    "description": "Contact Oxbourse support: account, safety, billing, bugs and feedback.",
     "intro": "Tell us what happened and we will reply by email. To report a person, use Report in their profile or chat, so we can act on it faster.",
     "categories": {
       "SAFETY": "Safety",
@@ -752,7 +659,7 @@
   },
   "maintenance": {
     "title": "Back soon",
-    "body": "Boilerplate is undergoing maintenance. We will be back shortly.",
+    "body": "Oxbourse is undergoing maintenance. We will be back shortly.",
     "until": "Expected back by {date}"
   },
   "errorPage": {
@@ -772,7 +679,7 @@
     "progress": "Step {step} of {total}",
     "name": {
       "title": "What's your first name?",
-      "subtitle": "This is how you'll appear on Boilerplate.",
+      "subtitle": "This is how you'll appear on Oxbourse.",
       "label": "First name",
       "placeholder": "Your first name",
       "hint": "Letters, spaces, hyphens and apostrophes. You can change it later."
@@ -814,16 +721,10 @@
       "unlink": "Unlink",
       "addEmail": "Add email",
       "linkGoogle": "Link Google",
-      "linkApple": "Link Apple",
-      "linkFacebook": "Link Facebook",
       "providers": {
         "EMAIL": "Email",
-        "GOOGLE": "Google",
-        "APPLE": "Apple",
-        "FACEBOOK": "Facebook",
-        "PHONE": "Phone"
-      },
-      "addPhone": "Add phone number"
+        "GOOGLE": "Google"
+      }
     },
     "sessions": {
       "title": "Where you're signed in",
@@ -850,7 +751,6 @@
       "confirmTitle": "Delete your account?",
       "confirmBody": "Your account is hidden right away; you can restore it until it is deleted.",
       "restoreNote": "You have 30 days to change your mind: sign in again to restore your account. After that it's gone for good.",
-      "subscriptionNote": "If you subscribed through the App Store or Google Play, cancel it there: deleting your account doesn't stop billing.",
       "reason": "Why are you leaving? (optional)",
       "reasonPlaceholder": "Your answer helps us improve.",
       "acknowledge": "I understand my account will be deleted.",
@@ -876,31 +776,18 @@
     "analytics": {
       "title": "Privacy",
       "label": "Help improve the app",
-      "explanation": "Share anonymous usage data from this browser. It never includes your messages, photos or profile text."
+      "explanation": "Share anonymous usage data from this browser. It never includes your personal details."
     },
     "dataExport": {
       "title": "Download my data",
       "open": "Download my data",
-      "hint": "Get a copy of your personal data as a ZIP file: account, profile, photos, conversations, messages you sent, safety actions, consents and subscriptions. We email you when it is ready.",
+      "hint": "Get a copy of your personal data as a ZIP file: account, profile and consents. We email you when it is ready.",
       "request": "Request my data",
       "download": "Download",
       "pending": "Requested {date}. We are preparing your file and will email you.",
       "ready": "Your file is ready. You can download it until {date}.",
       "expired": "The last download has expired. You can request a new one.",
       "failed": "We could not prepare your file. Please try again."
-    },
-    "phone": {
-      "title": "Phone",
-      "change": "Change",
-      "changeTitle": "Change phone number",
-      "addTitle": "Add a phone number",
-      "enterNew": "Enter the new number. We'll text a 6-digit code to it.",
-      "newPhone": "New phone number",
-      "sendCode": "Send code",
-      "codeSent": "Enter the code we texted to {phone}.",
-      "back": "Use another number",
-      "confirm": "Confirm",
-      "changed": "Your phone number was updated"
     },
     "notifications": {
       "title": "Notifications",
@@ -915,90 +802,29 @@
     "marketingEmail": {
       "title": "Email",
       "label": "Tips, news and offers by email",
-      "consent": "Get occasional emails from Boilerplate with tips, news and offers. At most one a week; unsubscribe at any time. Account and safety emails are always sent."
+      "consent": "Get occasional emails from Oxbourse with tips, news and offers. At most one a week; unsubscribe at any time. Account and safety emails are always sent."
     }
   },
   "marketing": {
-    "tagline": "Members, chat, photos",
-    "title": "A foundation worth building on",
-    "subtitle": "Browse the members, share photos and chat in real time. Block or report anyone, any time.",
-    "description": "Boilerplate is a Go and TypeScript foundation with a members list, chat, a photo gallery, block and report, and store subscriptions.",
-    "orWeb": "Or use Boilerplate right in your browser",
-    "useOnWeb": "Use on the web",
-    "how": {
-      "title": "How it works",
-      "join": {
-        "title": "Join",
-        "body": "Sign in with email, phone, Google, Apple or Facebook and pick a name."
-      },
-      "connect": {
-        "title": "Connect",
-        "body": "Open the members list and start a conversation with anyone who has not blocked you."
-      },
-      "chat": {
-        "title": "Chat",
-        "body": "Send text and photos in real time, with read receipts and typing."
-      }
-    },
-    "safety": {
-      "title": "Our safety promise",
-      "body": "Boilerplate is built to be kind. You decide who you talk to, and you can leave any conversation at any time.",
-      "link": "Read the Community Guidelines",
-      "promises": {
-        "block": "Block anyone, any time. They are never told.",
-        "report": "Report profiles and messages. A person reviews every report.",
-        "verified": "Photos you report are reviewed by a person.",
-        "private": "Your email and phone number are never shown to other members."
-      }
-    },
-    "final": {
-      "title": "Get Boilerplate"
-    },
-    "stores": {
-      "comingSoon": "Coming soon",
-      "appStore": {
-        "kicker": "Download on the",
-        "name": "App Store"
-      },
-      "playStore": {
-        "kicker": "Get it on",
-        "name": "Google Play"
-      }
-    },
-    "demo": {
-      "label": "Demo only.",
-      "notLive": "This is not a live service: no real emails are sent.",
-      "inbox": "Read your sign-in code (OTP) at {inbox}.",
-      "contact": "For work, contact {contact}."
-    },
-    "hero": {
-      "badge": "Demo modules included",
-      "title": "A foundation {highlight} building on.",
-      "highlight": "worth",
-      "proof": "Block and report on every conversation · Your data stays yours",
-      "visualLabel": "Preview of a member card in Boilerplate",
-      "card": {
-        "name": "Minh",
-        "age": "27",
-        "meta": "Product designer"
-      },
-      "message": "New message from Lan",
-      "photo": "Lan shared a photo"
-    },
+    "tagline": "Open-source crypto exchange",
+    "title": "An open-source crypto exchange you can host yourself",
+    "subtitle": "Binary options, spot and perpetuals on one ledger. EVM Sepolia testnet only.",
+    "description": "Oxbourse is an open-source, self-hostable crypto exchange: binary options, spot, perpetuals and copy trading on one double-entry ledger.",
+    "signIn": "Sign in",
     "unsubscribe": {
-      "intro": "Stop getting tips, news and offers from Boilerplate by email. Account and safety emails are not affected.",
+      "intro": "Stop getting tips, news and offers from Oxbourse by email. Account and safety emails are not affected.",
       "confirm": "Unsubscribe",
       "done": "You are unsubscribed. You will not get marketing emails from us any more.",
       "doneHint": "Changed your mind? Turn emails back on in the app under Settings.",
       "invalid": "This unsubscribe link is not valid. Open the latest email again, or turn emails off in the app under Settings.",
-      "home": "Go to Boilerplate",
+      "home": "Go to Oxbourse",
       "title": "Unsubscribe"
     }
   },
   "app": {
     "home": {
       "title": "Home",
-      "welcome": "Welcome to Boilerplate. Pick up where you left off."
+      "welcome": "Welcome to Oxbourse. Pick up where you left off."
     }
   }
 }

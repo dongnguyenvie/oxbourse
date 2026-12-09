@@ -22,13 +22,11 @@ import {
   supportRequestReplyCopy,
   type SupportRequestReplyProps,
 } from './templates/support-request-reply';
-import { AppealDecided, appealDecidedSubject, type AppealDecidedProps } from './templates/appeal-decided';
 import {
   MarketingCampaign,
   fillCampaignText,
   type MarketingCampaignProps,
 } from './templates/marketing-campaign';
-import { SmsSandbox, smsSandboxCopy, type SmsSandboxProps } from './templates/sms-sandbox';
 
 /**
  * Every template, keyed by the name a queued job carries.
@@ -45,8 +43,6 @@ export interface EmailTemplates {
   'admin-invite': AdminInviteProps;
   'data-export-ready': DataExportReadyProps;
   'marketing-campaign': MarketingCampaignProps;
-  'appeal-decided': AppealDecidedProps;
-  'sms-sandbox': SmsSandboxProps;
 }
 
 export type EmailTemplateName = keyof EmailTemplates;
@@ -84,14 +80,6 @@ const registry: { [K in EmailTemplateName]: TemplateEntry<EmailTemplates[K]> } =
   'marketing-campaign': {
     component: MarketingCampaign,
     subject: (p) => fillCampaignText(p.subject, p.firstName, p.locale ?? 'en'),
-  },
-  'appeal-decided': {
-    component: AppealDecided,
-    subject: appealDecidedSubject,
-  },
-  'sms-sandbox': {
-    component: SmsSandbox,
-    subject: (p) => smsSandboxCopy[p.locale ?? 'en'].subject(p.toE164, p.body),
   },
 };
 
@@ -159,5 +147,3 @@ export type { AdminInviteProps } from './templates/admin-invite';
 export type { DataExportReadyProps } from './templates/data-export-ready';
 export type { SupportRequestReplyProps } from './templates/support-request-reply';
 export type { MarketingCampaignProps } from './templates/marketing-campaign';
-export type { AppealDecidedProps } from './templates/appeal-decided';
-export type { SmsSandboxProps } from './templates/sms-sandbox';

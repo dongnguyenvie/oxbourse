@@ -243,18 +243,13 @@ mod tests {
     async fn presign_put_headers() {
         let s = store("env", "http://localhost:9000");
         let r = s
-            .presign_put(
-                "photos/1.jpg",
-                "image/jpeg",
-                12345,
-                Duration::from_secs(300),
-            )
+            .presign_put("files/1.jpg", "image/jpeg", 12345, Duration::from_secs(300))
             .await
             .unwrap();
         assert_eq!(r.method, "PUT");
         assert!(
             r.url
-                .starts_with("http://localhost:9000/bkt/env/photos/1.jpg?"),
+                .starts_with("http://localhost:9000/bkt/env/files/1.jpg?"),
             "{}",
             r.url
         );
@@ -283,7 +278,7 @@ mod tests {
         assert!((290..=300).contains(&left), "{left}");
         // another size gives another signature
         let r2 = s
-            .presign_put("photos/1.jpg", "image/jpeg", 999, Duration::from_secs(300))
+            .presign_put("files/1.jpg", "image/jpeg", 999, Duration::from_secs(300))
             .await
             .unwrap();
         assert_ne!(

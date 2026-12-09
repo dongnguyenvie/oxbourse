@@ -28,7 +28,7 @@ use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, 
 
 use crate::app::{
     AdminTokenValidator, Components, Consumers, MetricSource, Metrics, MetricsComponents,
-    ModerationReadsProvider, NotificationsReadsProvider, UseCases,
+    NotificationsReadsProvider, UseCases,
 };
 use crate::domain::jobs::{
     METRICS_BACKFILL, METRICS_DAILY, METRICS_DAILY_CRON, METRICS_DAILY_SCHEDULE,
@@ -58,14 +58,9 @@ fn build_cases(deps: &Deps, consumers: Consumers) -> Arc<UseCases> {
     }))
 }
 
-/// The staff-account reads of the moderation module alone: its own build of the use cases (they
+/// The staff-account reads of the notifications module alone: its own build of the use cases (they
 /// only wire structs), and the staff validator is not bound (only [`AdminModule::with_sources`]
 /// binds it), so an adapter never builds a second admin module.
-pub fn moderation_reads(deps: &Deps, consumers: Consumers) -> Arc<ModerationReadsProvider> {
-    Arc::new(ModerationReadsProvider::new(build_cases(deps, consumers)))
-}
-
-/// The staff-account reads of the notifications module alone, like [`moderation_reads`].
 pub fn notifications_reads(deps: &Deps, consumers: Consumers) -> Arc<NotificationsReadsProvider> {
     Arc::new(NotificationsReadsProvider::new(build_cases(
         deps, consumers,
@@ -106,11 +101,6 @@ impl AdminModule {
     /// The provider other modules record their staff actions with (`oxb_mod_admin_port`).
     pub fn audit_provider(&self) -> Arc<dyn crate::app::AuditProvider> {
         self.cases.audit_provider()
-    }
-
-    /// The staff-account reads of the moderation module (RB-7.6 adapts it).
-    pub fn moderation_reads(&self) -> Arc<ModerationReadsProvider> {
-        Arc::new(ModerationReadsProvider::new(self.cases.clone()))
     }
 
     /// The staff-account reads of the notifications module (RB-5.5 adapts it).
