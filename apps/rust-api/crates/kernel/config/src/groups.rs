@@ -213,6 +213,9 @@ pub struct Engine {
     /// ENGINE_MAX_INFLIGHT: commands read and not yet published before a shard stops reading,
     /// and the lag at which the gateway answers `ENGINE_BUSY` (EXC-28).
     pub max_inflight: usize,
+    /// SPOT_PLACE_TTL_S: a spot place command's deadline is the order's creation plus this; the
+    /// engine rejects one the log stores later (SPT-14). Longer than the worst append latency.
+    pub spot_place_ttl: Duration,
 }
 
 /// Observability.
@@ -535,6 +538,7 @@ impl Engine {
             shards,
             snapshot_every: r.parse("SNAPSHOT_EVERY", "10000"),
             max_inflight: r.parse("ENGINE_MAX_INFLIGHT", "1024"),
+            spot_place_ttl: r.seconds("SPOT_PLACE_TTL_S", 30),
         }
     }
 }

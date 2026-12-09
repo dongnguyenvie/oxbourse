@@ -90,7 +90,7 @@ fn records(n: usize, seed: u64) -> Vec<Vec<u8>> {
             }
         };
         let decoded = decode_command(&bytes, seq).ok();
-        let batch = scratch.apply(seq, decoded.as_ref());
+        let batch = scratch.apply(seq, 0, decoded.as_ref());
         if let (Some(sym), Outcome::Events(ev)) = (&batch.symbol, &batch.outcome)
             && let Some(i) = SYMBOLS.iter().position(|s| *s == sym.as_str())
         {
@@ -103,7 +103,7 @@ fn records(n: usize, seed: u64) -> Vec<Vec<u8>> {
 
 fn apply(shard: &mut Shard, seq: u64, bytes: &[u8]) -> Vec<u8> {
     let cmd = decode_command(bytes, seq).ok();
-    let batch = shard.apply(seq, cmd.as_ref());
+    let batch = shard.apply(seq, 0, cmd.as_ref());
     assert_eq!(batch.seq, seq);
     encode_batch(&batch).unwrap()
 }
@@ -214,6 +214,7 @@ fn place_takes_its_record_sequence_as_priority() {
     let sym = Symbol::new("BTCUSDT").unwrap();
     shard.apply(
         1,
+        0,
         Some(&ShardCommand::Open {
             symbol: sym.clone(),
             spec: SymbolSpec::new(1, 1),
@@ -248,21 +249,24 @@ fn place_takes_its_record_sequence_as_priority() {
 fn malformed_and_misrouted_records_change_nothing() {
     let mut shard = Shard::new();
     let sym = Symbol::new("BTCUSDT").unwrap();
-    let b = shard.apply(1, None);
+    let b = shard.apply(1, 0, None);
     assert_eq!((b.symbol, b.outcome), (None, Outcome::Malformed));
     let open = ShardCommand::Open {
         symbol: sym.clone(),
         spec: SymbolSpec::new(1, 1),
     };
     assert_eq!(
-        shard.apply(2, Some(&open)).outcome,
+        shard.apply(2, 0, Some(&open)).outcome,
         Outcome::Opened(SymbolSpec::new(1, 1))
     );
     let again = ShardCommand::Open {
         symbol: sym.clone(),
         spec: SymbolSpec::new(2, 2),
     };
-    assert_eq!(shard.apply(3, Some(&again)).outcome, Outcome::AlreadyOpen);
+    assert_eq!(
+        shard.apply(3, 0, Some(&again)).outcome,
+        Outcome::AlreadyOpen
+    );
     assert_eq!(
         *shard.book(&sym).unwrap().spec(),
         SymbolSpec::new(1, 1),

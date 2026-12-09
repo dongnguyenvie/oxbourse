@@ -380,6 +380,7 @@ impl Run {
         match reason {
             RejectReason::DuplicateOrder => assert!(before.iter().any(|r| r.id == o.id), "{ctx}"),
             RejectReason::ZeroSize => {}
+            RejectReason::DeadlinePassed => panic!("{ctx}: the matcher never checks a deadline"),
             RejectReason::NoLiquidity => assert!(opp.is_empty(), "{ctx}: no liquidity with makers"),
             RejectReason::PostOnlyWouldTake => {
                 let OrderKind::Limit { price, .. } = o.kind else {

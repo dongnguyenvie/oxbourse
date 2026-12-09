@@ -191,6 +191,8 @@ impl Projector {
                 }
                 EngineEvent::Rejected { order, reason } => {
                     touched.orders.insert(id_of(order)?);
+                    // An order the sweep already rejected and released (a place command stored
+                    // after its deadline, `deadline_passed`, SPT-14) is not open: no-op.
                     infra::close(tx, id_of(order)?, "rejected", Some(reason), now).await?;
                 }
                 EngineEvent::Fill(f) => {
