@@ -5,25 +5,44 @@ import LoadError from '~/shared/components/load-error.vue';
 import { Button } from '~/shared/ui/button';
 import { Skeleton } from '~/shared/ui/skeleton';
 import { useErrorMessage } from '~/core/api/composables/use-error-message';
-import { WalletBalances, WalletTransferDialog, useWallet } from '~/features/wallet';
+import {
+  WalletBalances,
+  WalletDepositDialog,
+  WalletTransferDialog,
+  WalletWithdrawDialog,
+  WalletWithdrawals,
+  useWallet,
+  useWithdrawals,
+} from '~/features/wallet';
 
-/** XUI-6: balances per wallet type and the transfer dialog. */
+/** XUI-6: balances per wallet type, deposit, withdraw with OTP step-up, transfer, and the withdrawal history. */
 const { t } = useI18n();
 const walletError = useErrorMessage('wallet');
 const wallet = useWallet();
+const withdrawals = useWithdrawals();
 const transferOpen = ref(false);
+const depositOpen = ref(false);
+const withdrawOpen = ref(false);
 
 useHead({ title: () => t('app.wallet.title') });
-onMounted(wallet.refresh);
+onMounted(() => Promise.all([wallet.refresh(), withdrawals.refresh()]));
 </script>
 
 <template>
   <section class="flex flex-col gap-6 px-4 py-6 md:px-8">
     <header class="flex items-center justify-between gap-4">
       <h1 class="text-2xl font-extrabold">{{ $t('app.wallet.title') }}</h1>
-      <Button type="button" :disabled="!wallet.loaded.value" @click="transferOpen = true">
-        {{ $t('wallet.transfer.open') }}
-      </Button>
+      <div class="flex flex-wrap gap-2">
+        <Button type="button" :disabled="!wallet.loaded.value" @click="depositOpen = true">
+          {{ $t('wallet.deposit.open') }}
+        </Button>
+        <Button type="button" variant="outline" :disabled="!wallet.loaded.value" @click="withdrawOpen = true">
+          {{ $t('wallet.withdraw.open') }}
+        </Button>
+        <Button type="button" variant="outline" :disabled="!wallet.loaded.value" @click="transferOpen = true">
+          {{ $t('wallet.transfer.open') }}
+        </Button>
+      </div>
     </header>
 
     <LoadError
@@ -36,6 +55,16 @@ onMounted(wallet.refresh);
     </div>
     <WalletBalances v-else :groups="wallet.byWallet.value" />
 
+    <WalletWithdrawals
+      v-if="withdrawals.loaded.value"
+      :items="withdrawals.items.value"
+      :has-more="withdrawals.hasMore.value"
+      :loading="withdrawals.loading.value"
+      @more="withdrawals.loadMore"
+    />
+
     <WalletTransferDialog v-model:open="transferOpen" :wallet="wallet" />
+    <WalletDepositDialog v-model:open="depositOpen" :wallet="wallet" />
+    <WalletWithdrawDialog v-model:open="withdrawOpen" :wallet="wallet" :withdrawals="withdrawals" />
   </section>
 </template>
