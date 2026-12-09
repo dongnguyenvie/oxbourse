@@ -258,10 +258,3 @@ fn account_position(balances: &[WalletBalance], now: DateTime<Utc>) -> Value {
             .collect::<Vec<_>>(),
     })
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: listenKey lifecycle and stream events (XAP-31)"]
-    fn user_data_stream() {}
-}

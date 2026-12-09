@@ -294,10 +294,3 @@ pub async fn ticker_24hr(State(c): State<Arc<Compat>>, req: Request) -> Reply {
     }
     Ok(Json(Value::Array(out)))
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: compat public endpoints answer the widespread shapes (XAP-30)"]
-    fn public_endpoints() {}
-}

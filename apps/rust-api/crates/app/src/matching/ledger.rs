@@ -224,10 +224,3 @@ pub async fn run_spot_writers(
     }
     std::future::pending().await
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket OXB-7.14: a trade entry balances per asset and holds released = filled + cancelled"]
-    fn trade_entry_balances() {}
-}
