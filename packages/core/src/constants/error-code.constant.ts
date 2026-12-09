@@ -114,6 +114,15 @@ export const ErrorCode = {
   UNKNOWN_SYMBOL: 'UNKNOWN_SYMBOL',
   ENGINE_BUSY: 'ENGINE_BUSY',
   ENGINE_UNAVAILABLE: 'ENGINE_UNAVAILABLE',
+
+  // API keys and signed requests (XAP-6, XAP-7).
+  API_KEY_LIMIT: 'API_KEY_LIMIT',
+  API_KEY_INVALID: 'API_KEY_INVALID',
+  IP_NOT_ALLOWED: 'IP_NOT_ALLOWED',
+  TIMESTAMP_OUT_OF_WINDOW: 'TIMESTAMP_OUT_OF_WINDOW',
+  SIGNATURE_INVALID: 'SIGNATURE_INVALID',
+  SIGNATURE_REPLAY: 'SIGNATURE_REPLAY',
+  SCOPE_REQUIRED: 'SCOPE_REQUIRED',
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
@@ -235,3 +244,16 @@ export const AdminLedgerErrorCode = errorCodes(
   E.ADJUSTMENT_DECIDED,
 );
 export type AdminLedgerErrorCode = (typeof AdminLedgerErrorCode)[keyof typeof AdminLedgerErrorCode];
+
+export const ApiKeyErrorCode = errorCodes(
+  E.API_KEY_LIMIT,
+  E.API_KEY_INVALID,
+  E.IP_NOT_ALLOWED,
+  E.TIMESTAMP_OUT_OF_WINDOW,
+  E.SIGNATURE_INVALID,
+  E.SIGNATURE_REPLAY,
+  E.SCOPE_REQUIRED,
+  E.RATE_LIMITED,
+  E.NOT_FOUND,
+);
+export type ApiKeyErrorCode = (typeof ApiKeyErrorCode)[keyof typeof ApiKeyErrorCode];

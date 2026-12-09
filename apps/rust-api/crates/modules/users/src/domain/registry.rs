@@ -133,6 +133,11 @@ pub const REGISTRY: &[DataFate] = &[
             "Financial records: the four-eyes record of an adjustment entry is kept with the ledger (LED-4, XAD-31).",
         ),
     },
+    // apikeys: revoked on users.deleted, deleted on users.purged (XAP-6).
+    DataFate {
+        table: "api_keys",
+        fate: Fate::Purge("apikeys"),
+    },
     // spot
     DataFate {
         table: "spot_orders",
