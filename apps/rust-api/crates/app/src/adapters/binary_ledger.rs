@@ -9,8 +9,8 @@ use oxb_kernel_core::AppError;
 use oxb_kernel_db::{Conn, Tx};
 use oxb_kernel_platform::Deps;
 use oxb_mod_binary::ledger_port::{
-    AccountKey, Amount, AssetRef, EntryKind, NewEntry, NewPosting, Owner, Side, SubBalance,
-    Uuid, WalletType,
+    AccountKey, Amount, AssetRef, EntryKind, NewEntry, NewPosting, Owner, Side, SubBalance, Uuid,
+    WalletType,
 };
 use oxb_mod_binary::{ASSET_CODE, BinaryLedger, POOL_ACCOUNT, Payout, StakeEntry};
 use oxb_mod_ledger::{Ledger, LedgerModule};
