@@ -1,4 +1,4 @@
-//! The HTTP layer: one file per operation, named after its `operationId` in snake_case, each with
+//! The HTTP layer: one file per operation, named after its `operationId` in `snake_case`, each with
 //! its handler and its query / path / body DTOs. `router` lists them; `oxb_app` nests the result
 //! under `/v1`.
 

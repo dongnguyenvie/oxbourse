@@ -5,6 +5,7 @@ pub mod jobs;
 pub mod reconcile;
 
 use std::collections::{BTreeMap, HashMap};
+use std::hash::BuildHasher;
 
 use oxb_kernel_core::{AppError, codes};
 use oxb_mod_ledger_port::{
@@ -88,9 +89,9 @@ pub fn signed(normal: Side, side: Side, amount: Amount) -> i128 {
 ///
 /// # Errors
 /// [`LedgerError::Unbalanced`], [`LedgerError::UnknownAccount`], [`LedgerError::Overflow`].
-pub fn deltas(
+pub fn deltas<S: BuildHasher>(
     entry: &NewEntry,
-    accounts: &HashMap<Uuid, AccountInfo>,
+    accounts: &HashMap<Uuid, AccountInfo, S>,
 ) -> Result<BTreeMap<Uuid, i128>, LedgerError> {
     if entry.postings.len() < 2 {
         return Err(LedgerError::Unbalanced(
@@ -131,7 +132,9 @@ pub fn deltas(
 ///
 /// # Errors
 /// [`LedgerError::Unbalanced`] when the accounts are in more than one book.
-pub fn entry_book(accounts: &HashMap<Uuid, AccountInfo>) -> Result<Book, LedgerError> {
+pub fn entry_book<S: BuildHasher>(
+    accounts: &HashMap<Uuid, AccountInfo, S>,
+) -> Result<Book, LedgerError> {
     let mut books = accounts.values().map(|a| a.book);
     let first = books
         .next()

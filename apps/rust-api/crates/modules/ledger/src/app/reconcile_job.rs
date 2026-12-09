@@ -22,7 +22,7 @@ struct RunCursor {
     id: Uuid,
 }
 
-fn retry(e: DbError) -> JobError {
+fn retry(e: &DbError) -> JobError {
     JobError::retry(e.to_string())
 }
 
@@ -30,9 +30,10 @@ impl UseCases {
     /// The run of `ledger.reconcile`. Idempotent: a replayed staff job finds its run finished and
     /// does nothing; a replayed hourly tick records one more read-only run (ENG-486).
     pub async fn run_reconcile(&self, payload: ReconcilePayload) -> JobResult {
-        let id = match payload.run_id {
-            Some(id) => id,
-            None => {
+        let id = if let Some(id) = payload.run_id {
+            id
+        } else {
+            {
                 let id = ids::new();
                 store::insert_run(
                     self.db.conn(),
@@ -42,13 +43,13 @@ impl UseCases {
                     self.clock.now(),
                 )
                 .await
-                .map_err(retry)?;
+                .map_err(|e| retry(&e))?;
                 id
             }
         };
         if !store::start_run(self.db.conn(), id, self.clock.now())
             .await
-            .map_err(retry)?
+            .map_err(|e| retry(&e))?
         {
             return Ok(());
         }
@@ -59,23 +60,23 @@ impl UseCases {
                 metrics::failed();
                 store::fail_run(self.db.conn(), id, &e.to_string(), self.clock.now())
                     .await
-                    .map_err(retry)?;
+                    .map_err(|e| retry(&e))?;
                 // The run is recorded as failed; the next hourly tick tries again.
                 return Err(JobError::permanent(e.to_string()));
             }
         };
         let now = self.clock.now();
         let drift_ids: Vec<Uuid> = drifts.iter().map(|_| ids::new()).collect();
-        let mut tx = self.db.begin().await.map_err(retry)?;
+        let mut tx = self.db.begin().await.map_err(|e| retry(&e))?;
         store::finish_run(&mut tx, id, &drifts, &drift_ids, now)
             .await
-            .map_err(retry)?;
+            .map_err(|e| retry(&e))?;
         if !drifts.is_empty() {
             self.publish_reconciliation_drifted(&mut tx, &ReconciliationDrifted { run_id: id })
                 .await
                 .map_err(|e| JobError::retry(e.to_string()))?;
         }
-        tx.commit().await.map_err(retry)?;
+        tx.commit().await.map_err(|e| retry(&e))?;
         metrics::completed(&drifts, now.timestamp());
         if drifts.is_empty() {
             tracing::info!(run_id = %id, "ledger reconciliation ok");

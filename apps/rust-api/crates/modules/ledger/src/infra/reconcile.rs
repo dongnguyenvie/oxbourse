@@ -61,7 +61,7 @@ fn drifts(check: Check, rows: Vec<DriftRow>) -> Result<Vec<Drift>, DbError> {
         .collect()
 }
 
-/// The SQL of one check: rows of (account_id, asset_id, book, expected, actual) that differ.
+/// The SQL of one check: rows of (`account_id`, `asset_id`, `book`, `expected`, `actual`) that differ.
 fn check_sql(check: Check) -> &'static str {
     match check {
         // Per asset and book: Σ debits (actual) against Σ credits (expected).
