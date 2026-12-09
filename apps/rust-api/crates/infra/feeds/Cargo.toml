@@ -10,6 +10,7 @@ publish = false
 default = ["replay"]
 replay = ["dep:serde_json"]
 contract = []
+bybit = ["dep:tokio-tungstenite", "dep:futures-util", "dep:serde_json"]
 okx = ["dep:tokio-tungstenite", "dep:futures-util", "dep:serde_json"]
 
 [dependencies]

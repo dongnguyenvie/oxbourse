@@ -16,6 +16,8 @@ use tokio::sync::mpsc;
 
 #[cfg(feature = "contract")]
 pub mod contract;
+#[cfg(feature = "bybit")]
+pub mod bybit;
 #[cfg(feature = "okx")]
 pub mod okx;
 #[cfg(feature = "replay")]
