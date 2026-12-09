@@ -50,6 +50,7 @@ const ADMIN: &[PermissionKey] = &[
     PermissionKey::ExchangeFaucetGrant,
     PermissionKey::ExchangeMarketsWrite,
     PermissionKey::ExchangeRiskRead,
+    PermissionKey::ExchangeCopyWrite,
     PermissionKey::ExchangeBinaryWrite,
 ];
 
@@ -159,7 +160,7 @@ mod tests {
         P::SupportReply,
         P::MetricsRead,
     ];
-    const CORE_ADMIN_EXTRA: [P; 17] = [
+    const CORE_ADMIN_EXTRA: [P; 18] = [
         P::UserReadPrivate,
         P::UserBan,
         P::UserRestore,
@@ -176,6 +177,7 @@ mod tests {
         P::ExchangeFaucetGrant,
         P::ExchangeMarketsWrite,
         P::ExchangeRiskRead,
+        P::ExchangeCopyWrite,
         P::ExchangeBinaryWrite,
     ];
 

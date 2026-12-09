@@ -19,6 +19,7 @@ const MEMBER_TAGS = [
   'marketdata',
   'futures',
   'spot',
+  'copytrading',
   'binary',
   'paper',
 ];
@@ -36,6 +37,7 @@ const ADMIN_TAGS = [
   'admin-spot',
   'admin-support',
   'admin-users',
+  'admin-copytrading',
   'admin-wallet',
 ];
 

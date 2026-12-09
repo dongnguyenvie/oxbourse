@@ -59,6 +59,7 @@
       "home": "Home",
       "settings": "Settings",
       "wallet": "Wallet",
+      "copy": "Copy trading",
       "binary": "Binary"
     },
     "admin": {
@@ -79,6 +80,7 @@
       "assets": "Assets and networks",
       "ledger": "Ledger",
       "markets": "Markets",
+      "copyTrading": "Copy trading",
       "binary": "Binary options",
       "withdrawals": "Withdrawals",
       "faucet": "Demo faucet",
@@ -208,6 +210,9 @@
       "INSUFFICIENT_FUNDS": "The member's available balance is too low for this debit.",
       "MARKET_EXISTS": "A market with this symbol already exists.",
       "UNKNOWN_SYMBOL": "This market no longer exists. Reload the list.",
+      "LEAD_ALREADY": "This member is already a lead trader.",
+      "LEAD_NICKNAME_TAKEN": "Another lead trader or applicant already uses this nickname.",
+      "LEAD_APPLICATION_DECIDED": "This application was already approved or rejected. Reload the list.",
       "WITHDRAWAL_NOT_PENDING": "This withdrawal was already decided. Reload to see the outcome.",
       "SECOND_APPROVER_REQUIRED": "A different staff member has to give the second approval.",
       "FAUCET_DISABLED": "The faucet is off on this deploy.",
@@ -1035,6 +1040,84 @@
           "HALTED": "Halted"
         }
       }
+    },
+    "copyTrading": {
+      "title": "Copy trading",
+      "refresh": "Refresh",
+      "filterAll": "All",
+      "hiddenBadge": "Hidden",
+      "tabs": {
+        "applications": "Applications",
+        "portfolios": "Lead portfolios"
+      },
+      "status": {
+        "pending": "Pending",
+        "approved": "Approved",
+        "rejected": "Rejected"
+      },
+      "portfolioStatus": {
+        "active": "Active",
+        "suspended": "Suspended"
+      },
+      "columns": {
+        "nickname": "Nickname",
+        "member": "Member",
+        "bio": "Bio",
+        "status": "Status",
+        "reason": "Staff reason",
+        "created": "Applied",
+        "updated": "Updated",
+        "copiers": "Max copiers / cap"
+      },
+      "applications": {
+        "empty": "No applications."
+      },
+      "portfolios": {
+        "empty": "No lead portfolios."
+      },
+      "approve": "Approve",
+      "reject": "Reject",
+      "suspend": "Suspend",
+      "restore": "Restore",
+      "hide": "Hide",
+      "show": "Show",
+      "editCap": "Edit cap",
+      "approveTitle": "Approve application",
+      "approveHint": "{nickname} becomes a lead trader with the default portfolio settings. A note is optional.",
+      "rejectTitle": "Reject application",
+      "rejectHint": "The reason is shown to {nickname}.",
+      "fields": {
+        "reason": "Reason (shown to the lead trader)",
+        "reasonOptional": "Note (optional, shown to the applicant)",
+        "cap": "Staff cap on max copiers (1 to {max})"
+      },
+      "dialog": {
+        "suspend": {
+          "title": "Suspend lead trader",
+          "hint": "Copying of {nickname} stops. Copiers keep their open positions as their own. The reason is shown to the lead trader.",
+          "confirm": "Suspend"
+        },
+        "restore": {
+          "title": "Restore lead trader",
+          "hint": "{nickname} can be followed again. The reason is shown to the lead trader.",
+          "confirm": "Restore"
+        },
+        "hide": {
+          "title": "Hide from the leaderboard",
+          "hint": "{nickname} no longer appears on the leaderboard. Copiers are not affected.",
+          "confirm": "Hide"
+        },
+        "show": {
+          "title": "Show on the leaderboard",
+          "hint": "{nickname} appears on the leaderboard again.",
+          "confirm": "Show"
+        },
+        "cap": {
+          "title": "Edit the copier cap",
+          "hint": "The most copiers {nickname} can set. A lower cap lowers their max copiers to it; current copiers stay.",
+          "confirm": "Save"
+        }
+      }
     }
   },
   "legal": {
@@ -1317,6 +1400,10 @@
           "title": "Futures trading"
         }
       }
+    },
+    "copy": {
+      "title": "Copy trading",
+      "subtitle": "Follow lead traders on USDT-M perps. Only portfolios with at least 7 trading days are listed."
     }
   },
   "wallet": {
@@ -1867,5 +1954,224 @@
       "CROSS": "Cross"
     },
     "hedgeSide": "(hedge)"
+  },
+  "copyDesk": {
+    "cancel": "Cancel",
+    "loadMore": "Load more",
+    "nav": {
+      "mine": "My copies",
+      "lead": "Lead desk"
+    },
+    "mode": {
+      "fixed_amount": "Fixed amount",
+      "fixed_ratio": "Fixed ratio",
+      "fixed_amountHint": "Every copied order uses the same margin.",
+      "fixed_ratioHint": "Size follows the lead's size, scaled by your wallet equity against theirs."
+    },
+    "side": {
+      "buy": "Buy",
+      "sell": "Sell"
+    },
+    "status": {
+      "active": "Copying",
+      "stopped": "Stopped",
+      "unfollowing": "Unfollowing",
+      "detached": "Detached",
+      "closed": "Closed"
+    },
+    "portfolioStatus": {
+      "active": "Active",
+      "suspended": "Suspended"
+    },
+    "applicationStatus": {
+      "pending": "Under review",
+      "approved": "Approved",
+      "rejected": "Rejected"
+    },
+    "follow": {
+      "button": "Follow",
+      "title": "Copy {nickname}",
+      "share": "The lead earns {rate}% of your realized net profit above your high-water mark. Minimum {min} USDT.",
+      "mode": "Copy mode",
+      "amount": "Amount (USDT)",
+      "fixedMargin": "Margin per order (USDT)",
+      "leverage": "Leverage",
+      "leverageLead": "Lead's",
+      "takeProfit": "Take profit %",
+      "stopLoss": "Stop loss %",
+      "maxLoss": "Max loss stop %",
+      "maxLossHint": "At −{percent}% of your amount ({loss} USDT) all copy positions close and copying stops.",
+      "off": "Off",
+      "invite": "Invite code (private portfolios)",
+      "risk": "I understand that copy trading carries a risk of loss, that past results do not predict future ones, and that {rate}% of my net profit above the high-water mark goes to the lead.",
+      "submit": "Start copying",
+      "done": "Copying {nickname} has started."
+    },
+    "controls": {
+      "title": "Controls for {nickname}",
+      "description": "A change applies to orders copied after it.",
+      "save": "Save",
+      "done": "Controls saved."
+    },
+    "unfollow": {
+      "title": "Stop copying {nickname}",
+      "description": "Mirroring stops at once. Any profit share due is settled first, then the remaining funds return to your futures wallet.",
+      "close": "Close all copy positions at market",
+      "keep": "Keep the positions as my own",
+      "submit": "Unfollow",
+      "done": "You no longer copy {nickname}."
+    },
+    "mine": {
+      "title": "My copies",
+      "subtitle": "Your copy wallets, the profit shares you paid and the orders copied for you.",
+      "empty": "You are not copying anyone yet.",
+      "emptyHint": "Pick a lead trader on the leaderboard and press Follow.",
+      "stopReason": "Reason: {reason}",
+      "since": "Since {date}",
+      "invested": "Invested (USDT)",
+      "available": "Free funds (USDT)",
+      "equity": "Equity (USDT)",
+      "margin": "Position margin (USDT)",
+      "realized": "Realized PnL (USDT)",
+      "unrealized": "Unrealized PnL (USDT)",
+      "roi": "ROI on invested",
+      "sharesPaid": "Profit shares paid (USDT)",
+      "leverage": "Leverage {value}",
+      "tp": "TP {value}",
+      "sl": "SL {value}",
+      "maxLoss": "Max loss {value}",
+      "mirrors": "Copied orders",
+      "controls": "Controls",
+      "unfollow": "Unfollow",
+      "noMirrors": "No copied orders yet.",
+      "sharesTitle": "Profit shares paid",
+      "noShares": "No profit share paid yet."
+    },
+    "mirror": {
+      "time": "Time",
+      "symbol": "Symbol",
+      "side": "Side",
+      "quantity": "Quantity",
+      "status": "Result",
+      "statuses": {
+        "pending": "Pending",
+        "placed": "Placed",
+        "skipped_min_notional": "Skipped: below minimum size",
+        "skipped_margin": "Skipped: not enough margin",
+        "skipped_symbol": "Skipped: symbol not copied",
+        "slippage_canceled": "Cancelled: price moved too far",
+        "failed": "Failed"
+      }
+    },
+    "shares": {
+      "period": "Date",
+      "lead": "Lead trader",
+      "rate": "Rate",
+      "profit": "Profit (USDT)",
+      "share": "Share (USDT)"
+    },
+    "lead": {
+      "title": "Lead desk",
+      "subtitle": "Your application, your portfolio account, its orders and the profit shares you earned.",
+      "transferDone": "Transfer done.",
+      "account": "Portfolio account",
+      "available": "Available (USDT)",
+      "locked": "Locked (USDT)",
+      "unrealized": "Unrealized PnL (USDT)",
+      "equity": "Equity (USDT)",
+      "withdrawable": "Withdrawable (USDT)",
+      "copiers": "Copiers",
+      "direction": "Direction",
+      "in": "Into portfolio",
+      "out": "Out of portfolio",
+      "transferAmount": "Amount (USDT)",
+      "transfer": "Transfer",
+      "trade": "Trade",
+      "reduceOnlyNote": "The portfolio is suspended: only reducing orders are accepted.",
+      "type": "Type",
+      "market": "Market",
+      "limit": "Limit",
+      "price": "Price",
+      "reduceOnly": "Reduce only",
+      "place": "Place order",
+      "openOrders": "Open orders",
+      "cancelAll": "Cancel all",
+      "cancel": "Cancel",
+      "noOrders": "No open orders.",
+      "positions": "Positions",
+      "noPositions": "No open positions.",
+      "close": "Close",
+      "rate": "Profit share {rate}%",
+      "sharesTitle": "Profit shares earned",
+      "earned": "Earned: {amount} USDT",
+      "noShares": "No profit share earned yet.",
+      "applied": "Applied on {date}",
+      "reason": "Staff note:",
+      "none": "You are not a lead trader.",
+      "noneHint": "Apply to become a lead trader to open a portfolio."
+    },
+    "errors": {
+      "LEAD_NOT_ELIGIBLE": "Your account does not meet the lead trader requirements yet.",
+      "LEAD_APPLICATION_PENDING": "Your lead trader application is already under review.",
+      "LEAD_ALREADY": "You are already a lead trader.",
+      "LEAD_NICKNAME_TAKEN": "That nickname is already taken. Choose another.",
+      "LEAD_APPLICATION_DECIDED": "This application was already approved or rejected.",
+      "COPY_OWN_PORTFOLIO": "You cannot copy your own portfolio.",
+      "COPY_PORTFOLIO_SUSPENDED": "This lead trader is suspended and cannot be followed.",
+      "COPY_INVITE_REQUIRED": "This portfolio is private: enter a valid invite code.",
+      "COPY_ALREADY_FOLLOWING": "You already copy this portfolio.",
+      "COPY_FOLLOW_LIMIT": "You already copy the most portfolios allowed.",
+      "COPY_PORTFOLIO_FULL": "This portfolio has all the copiers it allows.",
+      "COPY_AMOUNT_TOO_LOW": "The amount is below the minimum of {min} USDT.",
+      "COPY_NOT_ACTIVE": "This copy no longer runs, so its controls cannot change.",
+      "COPY_WITHDRAW_LIMIT": "That is more than the portfolio can release now.",
+      "INSUFFICIENT_FUNDS": "Your available balance is too low for this amount.",
+      "INVALID_REQUEST": "Check the values: amounts, percents and the risk notice.",
+      "VALIDATION_FAILED": "Check the values: amounts, percents and the risk notice.",
+      "IDEMPOTENCY_CONFLICT": "This request was already sent with other values. Reload and try again.",
+      "NOT_FOUND": "Nothing to show here."
+    }
+  },
+  "copyLeaderboard": {
+    "title": "Leaderboard",
+    "empty": "No lead traders match yet.",
+    "loadMore": "Load more",
+    "back": "← Leaderboard",
+    "notFound": "This lead trader is not available.",
+    "periodLabel": "Period",
+    "sortLabel": "Sort by",
+    "period": {
+      "7d": "7d",
+      "30d": "30d",
+      "90d": "90d",
+      "all": "All"
+    },
+    "sort": {
+      "roi": "ROI",
+      "pnl": "PnL",
+      "mdd": "Max drawdown",
+      "winRate": "Win rate",
+      "aum": "AUM",
+      "copiers": "Copiers"
+    },
+    "roiPeriod": "{period} ROI",
+    "roi": "ROI",
+    "pnl": "PnL",
+    "mdd": "Max drawdown",
+    "winRate": "Win rate",
+    "aum": "AUM",
+    "copiers": "Copiers",
+    "tradingDays": "Trading days",
+    "profitShare": "Profit share",
+    "minCopy": "Min. copy amount (USDT)",
+    "computedAt": "Updated",
+    "notComputed": "Not computed yet",
+    "copiersCount": "{count} copiers | {count} copier | {count} copiers",
+    "share": "{percent}% share",
+    "leadSince": "Lead since {date}",
+    "statsTitle": "Performance",
+    "noStats": "No statistics yet.",
+    "equityTitle": "Equity, last 90 days",
+    "noEquity": "Not enough history for a chart yet."
   }
 }

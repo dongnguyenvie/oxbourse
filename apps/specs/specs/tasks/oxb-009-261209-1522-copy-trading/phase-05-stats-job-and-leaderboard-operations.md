@@ -3,18 +3,21 @@ title: OXB-9.5 Stats job and leaderboard operations
 id: OXB-9.5
 kind: phase
 plan: OXB-9
-status: todo
+status: done
 area: rust
 model: sonnet
 brainstorm: no
 priority: P2
-owner:
-branch:
+owner: Dong Nguyen
+branch: oxb-9-5
 blocked_by: [OXB-9.1]
 specs: [CPY-4, CPY-40]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-09"
 order: 5
+started: "2026-12-09"
+finished: "2026-12-09"
+minutes: 35
 ---
 
 # OXB-9.5 Stats job and leaderboard operations
@@ -53,3 +56,6 @@ CPY-4, CPY-40; rules not yet specified are written into the spec in the same com
 ## Notes
 
 ## Log
+
+- 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 35m: compute-stats job (5 min), copy_lead_stats and equity tables, listLeaderboard and getLeadTrader (CPY-8, CPY-42, CPY-43); hidden portfolios skipped; AUM/copiers 0 until 9.2 copy wallets; open positions not served (no show-positions setting)

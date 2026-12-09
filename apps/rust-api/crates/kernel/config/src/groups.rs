@@ -270,6 +270,9 @@ pub struct Engine {
     /// LIQ_PARTIAL_BPS: the share of the size a partial liquidation closes, bps; 0 or 10 000
     /// turns the partial stage off (RSK-24, RSK-27).
     pub liq_partial_bps: u32,
+    /// COPY_MAX_SLIPPAGE_BPS: the slippage cap of mirrored copy orders, bps from the lead's fill
+    /// price, for a lead portfolio that sets none (CPY-21, CPY-74); 1 to 1 000.
+    pub copy_max_slippage_bps: u32,
 }
 
 /// Observability.
@@ -699,6 +702,7 @@ impl Engine {
             max_inflight: r.parse("ENGINE_MAX_INFLIGHT", "1024"),
             liq_fee_bps: r.parse("LIQ_FEE_BPS", "50"),
             liq_partial_bps: r.parse("LIQ_PARTIAL_BPS", "5000"),
+            copy_max_slippage_bps: r.parse("COPY_MAX_SLIPPAGE_BPS", "50"),
         }
     }
 }
