@@ -3,7 +3,7 @@ title: "OXB-8.1 Crate oxb_engine_risk: positions, entry price, realized and unre
 id: OXB-8.1
 kind: phase
 plan: OXB-8
-status: in-progress
+status: done
 area: rust
 model: opus
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 1
 started: "2026-12-09"
-started_at: "2026-12-09T11:23:41.101Z"
+finished: "2026-12-09"
+minutes: 6
 ---
 
 # OXB-8.1 Crate oxb_engine_risk: positions, entry price, realized and unrealized PnL
@@ -71,3 +72,4 @@ RSK-2; rules not yet specified are written into the spec in the same commit (ENG
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 6m: oxb_engine_risk: ContractUnits, Position (entry value, apply_fill increase/reduce/close/flip, realized PnL against member, unrealized PnL, notional, entry price), PositionBook.apply_trade; spec RSK-4, RSK-5
