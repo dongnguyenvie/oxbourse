@@ -14,6 +14,7 @@ const MEMBER_TAGS = [
   'appconfig',
   'assets',
   'ledger',
+  'wallet',
 ];
 const ADMIN_TAGS = [
   'admin-accounts',
