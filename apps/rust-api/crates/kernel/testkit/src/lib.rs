@@ -42,6 +42,73 @@ pub async fn migrated_db() -> Option<Db> {
     Some(db)
 }
 
+/// A database of one suite's own, created next to `TEST_DATABASE_URL`'s and migrated, for a suite
+/// whose checks read a whole table (a reconciliation reads the whole ledger, so another suite's
+/// rows would change its answer). [`IsolatedDb::drop_database`] removes it; one a failed suite
+/// leaves behind is named `isolated_<uuid>`.
+pub struct IsolatedDb {
+    db: Db,
+    admin: Db,
+    name: String,
+}
+
+impl std::ops::Deref for IsolatedDb {
+    type Target = Db;
+
+    fn deref(&self) -> &Db {
+        &self.db
+    }
+}
+
+impl IsolatedDb {
+    /// Closes the pool and drops the database.
+    pub async fn drop_database(self) {
+        self.db.pool().close().await;
+        sqlx::query(&format!(
+            "DROP DATABASE IF EXISTS {} WITH (FORCE)",
+            self.name
+        ))
+        .execute(self.admin.pool())
+        .await
+        .expect("drop the isolated database");
+    }
+}
+
+/// A fresh migrated database of its own ([`IsolatedDb`]), or `None` when `TEST_DATABASE_URL` is
+/// not set (the suite prints that it is skipped).
+pub async fn isolated_db() -> Option<IsolatedDb> {
+    let admin = db()?;
+    let url = std::env::var("TEST_DATABASE_URL").ok()?;
+    let name = format!(
+        "isolated_{}",
+        ids::new_string().replace('-', "_").to_lowercase()
+    );
+    sqlx::query(&format!("CREATE DATABASE {name}"))
+        .execute(admin.pool())
+        .await
+        .expect("create the isolated database");
+    // the same server and credentials, another database name (the path before any `?`)
+    let (base, query) = url
+        .split_once('?')
+        .map_or((url.as_str(), ""), |(b, q)| (b, q));
+    let cut = base
+        .rfind('/')
+        .expect("TEST_DATABASE_URL has a database name");
+    let own = format!(
+        "{}/{name}{}{query}",
+        &base[..cut],
+        if query.is_empty() { "" } else { "?" }
+    );
+    let mut opts = DbOptions::new(own);
+    opts.min_connections = 0;
+    opts.max_connections = 5;
+    let db = Db::connect_lazy(&opts).expect("isolated database url");
+    oxb_kernel_db::migrate_up(&db)
+        .await
+        .expect("migrate the isolated database");
+    Some(IsolatedDb { db, admin, name })
+}
+
 /// A unique-constraint failure as Postgres reports it, for in-memory repositories that fake a
 /// lost insert race (module tests keep sqlx out of `app`, ENG-582).
 pub fn unique_violation() -> DbError {
