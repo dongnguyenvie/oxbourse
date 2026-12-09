@@ -69,7 +69,7 @@ impl Projector {
     pub async fn run(self) {
         loop {
             if let Err(e) = self.pass().await {
-                tracing::warn!(shard = self.shard, err = %e, "spot projector: retrying");
+                tracing::warn!(shard = self.shard, error = %e, "spot projector: retrying");
             }
             tokio::time::sleep(RETRY).await;
         }
@@ -116,7 +116,7 @@ impl Projector {
         let owners = match infra::order_owners(self.db.conn(), &ids).await {
             Ok(rows) => rows,
             Err(e) => {
-                tracing::warn!(err = %e, "spot projector: order owners");
+                tracing::warn!(error = %e, "spot projector: order owners");
                 return;
             }
         };
@@ -135,7 +135,7 @@ impl Projector {
             for (kind, symbols) in kinds {
                 let data = serde_json::json!({ "symbols": symbols });
                 if let Err(e) = self.notify.send(member, kind, data).await {
-                    tracing::warn!(err = %e, kind, "spot projector: realtime frame");
+                    tracing::warn!(error = %e, kind, "spot projector: realtime frame");
                 }
             }
         }

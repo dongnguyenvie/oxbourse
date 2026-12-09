@@ -126,7 +126,7 @@ impl UseCases {
         );
         data.insert("locale".into(), json!(locale));
         if let Err(e) = self.mail.send("data-export-ready", to, &data).await {
-            tracing::warn!(user_id = %member.id, error = %e, "data_export_mail_failed");
+            tracing::warn!(member_id = %member.id, error = %e, "data_export_mail_failed");
         }
     }
 

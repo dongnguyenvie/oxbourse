@@ -105,9 +105,9 @@ impl UseCases {
             .touch_last_active(self.db.conn(), user_id, LAST_ACTIVE_THROTTLE)
             .await
         {
-            tracing::warn!(user_id, error = %e, "auth: last active not stored");
+            tracing::warn!(member_id = %user_id, error = %e, "auth: last active not stored");
             if let Err(e) = self.cache.delete(&[key.as_str()]).await {
-                tracing::warn!(user_id, error = %e, "auth: last active claim not released");
+                tracing::warn!(member_id = %user_id, error = %e, "auth: last active claim not released");
             }
         }
     }

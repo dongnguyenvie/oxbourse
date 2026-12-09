@@ -52,15 +52,14 @@ impl OtelGuard {
 pub fn init_tracer(
     service_name: &str,
     otlp_endpoint: Option<&str>,
-) -> Result<Option<(OtelGuard, SdkTracer)>, String> {
+) -> Result<Option<(OtelGuard, SdkTracer)>, opentelemetry_otlp::ExporterBuildError> {
     let Some(endpoint) = endpoint(otlp_endpoint) else {
         return Ok(None);
     };
     let exporter = SpanExporter::builder()
         .with_http()
         .with_endpoint(traces_url(endpoint))
-        .build()
-        .map_err(|e| e.to_string())?;
+        .build()?;
     let provider = SdkTracerProvider::builder()
         .with_batch_exporter(exporter)
         .with_resource(

@@ -183,7 +183,7 @@ pub(crate) async fn run_on(
                 .with_graceful_shutdown(stopped(stop))
                 .await
             {
-                tracing::warn!(err = %e, "metrics listener");
+                tracing::warn!(error = %e, "metrics listener");
             }
         })
     });
@@ -208,7 +208,7 @@ pub(crate) async fn run_on(
                 .saturating_sub(budget.drain)
                 .mul_f64(HTTP_SHARE);
             if let Err(e) = hub.close(share).await {
-                tracing::warn!(err = %e, "realtime hub close");
+                tracing::warn!(error = %e, "realtime hub close");
             }
         });
         match serve(listener, app, readiness, budget, stopped(stop_rx.clone())).await {
