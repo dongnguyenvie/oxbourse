@@ -3,7 +3,7 @@ title: "OXB-9.17 Fix: Fan-out INSERT misses the slippage_bps value"
 id: OXB-9.17
 kind: phase
 plan: OXB-9
-status: todo
+status: done
 area: rust
 model: sonnet
 brainstorm: no
@@ -14,8 +14,9 @@ blocked_by: []
 fixes: OXB-9.11
 specs: [CPY-1, CPY-20, CPY-30]
 created: 2026-12-10
-updated: 2026-12-10
+updated: "2026-12-10"
 order: 17
+finished: "2026-12-10"
 ---
 
 # OXB-9.17 Fix: Fan-out INSERT misses the slippage_bps value
@@ -48,3 +49,5 @@ Plan: [OXB-9](./plan) · found by [OXB-9.11](./phase-11-test-mirroring-idempoten
 - Found by OXB-9.11. Run: `TEST_DATABASE_URL=<migrated db> cargo test -p oxb_app --test copytrading_flows mirrors_fixed_ratio_and_fixed_amount -- --ignored`; un-ignore the tests that name only fixes now done. Validated locally by adding `$13` as the last select expression in `infra::mirrors::fan_out`; the CPY-24 bench hits it too once its seed is fixed (OXB-9.20).
 
 ## Log
+
+- 2026-12-10 todo → done: fan_out selects $13 (slippage_bps) as the 20th expression

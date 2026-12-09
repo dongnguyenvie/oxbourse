@@ -162,7 +162,7 @@ pub async fn fan_out(conn: Conn<'_>, f: &FanOut<'_>) -> Result<Vec<Uuid>, DbErro
          updated_at, slippage_bps) \
          SELECT w.id, w.copier_id, w.portfolio_id, $2, $3, $4, $5::numeric, $6::numeric, \
          $7::numeric, $8::numeric, $9, w.mode, w.fixed_margin, w.leverage, w.take_profit_bps, \
-         w.stop_loss_bps, $10, $11, $11 FROM copy_wallets w \
+         w.stop_loss_bps, $10, $11, $11, $13 FROM copy_wallets w \
          WHERE w.portfolio_id = $1 AND w.status = 'active' AND w.created_at <= $12 \
          ORDER BY w.id \
          ON CONFLICT (wallet_id, lead_fill_key) DO NOTHING RETURNING wallet_id",

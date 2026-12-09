@@ -1,9 +1,8 @@
 //! CPY-24 on Postgres (`TEST_DATABASE_URL`, skipped when unset), OXB-9.11: p99 lead fill →
-//! mirrored order accepted ≤ 200 ms for 1 000 copiers of one portfolio. Unlike the bench
-//! (`cargo bench -p oxb_mod_copytrading --bench mirror_latency`, which fakes the ledger), every
-//! copy moves its margin on the real ledger (`copy-margin:` entries out of `copy:<walletId>`) and
-//! sweeps it back once flat, through the real futures-side adapter; only the order path is in
-//! memory. The fills alternate an open and a close, so every other fill moves money for every
+//! mirrored order accepted ≤ 200 ms for 1 000 copiers of one portfolio. As in the bench
+//! (`cargo bench -p oxb_app --bench mirror_latency`), every copy moves its margin on the real
+//! ledger (`copy-margin:` entries out of `copy:<walletId>`) and sweeps it back once flat, through
+//! the real futures-side adapter; only the order path is in memory. The fills alternate an open and a close, so every other fill moves money for every
 //! copier. Its own binary, so no other suite shares the pool while it is timed.
 
 #![allow(
@@ -38,7 +37,6 @@ fn percentile(sorted: &[Duration], p: f64) -> Duration {
 }
 
 #[tokio::test]
-#[ignore = "OXB-9.15, OXB-9.17, OXB-9.20: copy wallets cannot be funded, every fan-out fails, p99 1.36 s on the real ledger adapter (CPY-24)"]
 async fn p99_fill_to_order_for_1000_copiers() {
     let h = harness!();
     let lead = h.lead(100_000).await;
