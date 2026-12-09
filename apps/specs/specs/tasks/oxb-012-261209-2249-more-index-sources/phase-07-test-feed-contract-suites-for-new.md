@@ -67,4 +67,6 @@ MKD-3, MKD-5 (unchanged with defaults).
 
 ## Notes
 
+- kucoin (OXB-12.3), fixture `kucoin_trades.jsonl`: expected ticks BTCUSDT 64000.1 @ 1700000000123, ETHUSDT 3200.55 @ 1700000000200, ETHUSDT 3200.60 @ 1700000000210 (ts_ms = time ns / 1 000 000); the server sends `welcome` first, then the client's subscribe is `/market/match:BTC-USDT,ETH-USDT`; the driver's own contract test is in `kucoin.rs`.
+
 ## Log
