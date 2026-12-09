@@ -3,6 +3,11 @@
 //! under `/v1`.
 
 mod adjust_futures_margin;
+mod admin_futures_funding_rates;
+mod admin_futures_insurance_flows;
+mod admin_futures_insurance_fund;
+mod admin_futures_liquidations;
+mod admin_futures_positions;
 mod cancel_all_futures_orders;
 mod cancel_futures_order;
 pub mod compat;
@@ -44,6 +49,19 @@ pub fn router(cases: Arc<UseCases>) -> ModuleRouter {
         .routes(routes!(adjust_futures_margin::adjust_futures_margin))
         .routes(routes!(
             list_futures_funding_rates::list_futures_funding_rates
+        ))
+        .routes(routes!(admin_futures_positions::admin_futures_positions))
+        .routes(routes!(
+            admin_futures_funding_rates::admin_futures_funding_rates
+        ))
+        .routes(routes!(
+            admin_futures_insurance_fund::admin_futures_insurance_fund
+        ))
+        .routes(routes!(
+            admin_futures_insurance_flows::admin_futures_insurance_flows
+        ))
+        .routes(routes!(
+            admin_futures_liquidations::admin_futures_liquidations
         ))
         // gen:operations
         .with_state(cases)

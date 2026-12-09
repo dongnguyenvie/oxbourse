@@ -78,6 +78,7 @@ export const ROUTES = {
     admins: page('/admin/admins'),
     ledger: page('/admin/ledger'),
     markets: page('/admin/markets'),
+    futuresRisk: page('/admin/futures-risk'),
   },
 } as const;
 
@@ -172,5 +173,11 @@ export const ADMIN_NAV = [
     to: ROUTES.admin.markets,
     icon: 'CandlestickChart',
     permission: PermissionKey.EXCHANGE_MARKETS_WRITE,
+  },
+  {
+    labelKey: 'nav.admin.futuresRisk',
+    to: ROUTES.admin.futuresRisk,
+    icon: 'ShieldAlert',
+    permission: PermissionKey.EXCHANGE_RISK_READ,
   },
 ] as const;

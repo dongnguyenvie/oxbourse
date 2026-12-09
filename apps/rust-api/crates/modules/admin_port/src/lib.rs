@@ -48,6 +48,7 @@ const ADMIN: &[PermissionKey] = &[
     PermissionKey::ExchangeLedgerRead,
     PermissionKey::ExchangeLedgerAdjust,
     PermissionKey::ExchangeMarketsWrite,
+    PermissionKey::ExchangeRiskRead,
 ];
 
 /// The role of a stored name; `None` for an unknown one (which grants nothing).

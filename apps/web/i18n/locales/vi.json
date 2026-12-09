@@ -76,7 +76,8 @@
       },
       "assets": "Tài sản và mạng",
       "ledger": "Sổ cái",
-      "markets": "Thị trường"
+      "markets": "Thị trường",
+      "futuresRisk": "Rủi ro hợp đồng tương lai"
     }
   },
   "auth": {
@@ -807,6 +808,90 @@
       "resume": {
         "button": "Mở lại",
         "done": "Đã mở lại {symbol}."
+      }
+    },
+    "futuresRisk": {
+      "title": "Rủi ro hợp đồng tương lai",
+      "refresh": "Làm mới",
+      "allSymbols": "Tất cả cặp",
+      "tabs": {
+        "positions": "Vị thế",
+        "liquidations": "Thanh lý",
+        "funding": "Phí tài trợ",
+        "insurance": "Quỹ bảo hiểm",
+        "params": "Tham số rủi ro"
+      },
+      "columns": {
+        "symbol": "Cặp",
+        "member": "Thành viên",
+        "direction": "Hướng",
+        "quantity": "Số lượng",
+        "entry": "Giá vào",
+        "mark": "Giá đánh dấu",
+        "liquidation": "Giá thanh lý",
+        "margin": "Ký quỹ",
+        "leverage": "Đòn bẩy",
+        "ratio": "Tỷ lệ ký quỹ",
+        "date": "Ngày",
+        "reference": "Tham chiếu",
+        "volume": "Giá trị chuyển",
+        "fundDelta": "Thay đổi quỹ",
+        "kind": "Loại",
+        "fundingTime": "Thời điểm tài trợ",
+        "rate": "Tỷ lệ",
+        "markTicks": "Giá đánh dấu (tick)",
+        "skipped": "Bỏ qua",
+        "status": "Trạng thái",
+        "maxLeverage": "Đòn bẩy tối đa",
+        "mmr": "Ký quỹ duy trì",
+        "fees": "Phí maker / taker",
+        "last": "Giá khớp gần nhất"
+      },
+      "positions": {
+        "hint": "Các vị thế đang mở, tỷ lệ ký quỹ cao nhất trước. Tỷ lệ từ 1 trở lên sẽ bị thanh lý.",
+        "empty": "Không có vị thế đang mở."
+      },
+      "liquidations": {
+        "hint": "Các bút toán thanh lý trong sổ cái, mới nhất trước. Số tiền tính theo đơn vị nhỏ nhất của tài sản thanh toán.",
+        "empty": "Chưa có thanh lý."
+      },
+      "funding": {
+        "next": "Lần tài trợ tới: {time}",
+        "empty": "Chưa có kỳ tài trợ."
+      },
+      "insurance": {
+        "balance": "Quỹ bảo hiểm ({asset}), đơn vị nhỏ nhất",
+        "scale": "1 đơn vị = 10^-{scale} tài sản. Số âm nghĩa là quỹ không đủ bù lỗ.",
+        "paused": "Đang chỉ giảm vị thế:",
+        "none": "không có",
+        "flows": "Bút toán của quỹ",
+        "empty": "Chưa có bút toán của quỹ."
+      },
+      "params": {
+        "hint": "Tham số rủi ro của từng thị trường perp. Thay đổi thực hiện trong cấu hình thị trường.",
+        "empty": "Không có thị trường perp."
+      },
+      "enums": {
+        "direction": {
+          "LONG": "Mua (long)",
+          "SHORT": "Bán (short)",
+          "FLAT": "Không vị thế"
+        },
+        "kind": {
+          "liquidation": "Thanh lý",
+          "funding": "Tài trợ",
+          "insurance": "Bảo hiểm",
+          "adjustment": "Điều chỉnh"
+        },
+        "skipped": {
+          "noMark": "Không có giá đánh dấu",
+          "noSamples": "Không có mẫu premium"
+        },
+        "marketStatus": {
+          "TRADING": "Đang giao dịch",
+          "REDUCE_ONLY": "Chỉ giảm vị thế",
+          "HALTED": "Tạm dừng"
+        }
       }
     }
   },

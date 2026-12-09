@@ -5,6 +5,12 @@
 //! [`projector`], the private streams (XAP-20, XAP-21, FUT-17) in [`streams`].
 
 mod adjust_futures_margin;
+mod admin_futures_funding_rates;
+mod admin_futures_insurance_flows;
+mod admin_futures_insurance_fund;
+mod admin_futures_liquidations;
+mod admin_futures_positions;
+mod audit;
 mod cancel_all_futures_orders;
 mod cancel_futures_order;
 pub mod data;
@@ -23,6 +29,7 @@ pub mod streams;
 mod view;
 
 pub use adjust_futures_margin::{AdjustFuturesMargin, AdjustFuturesMarginInput, MarginChange};
+pub use audit::Meta;
 pub use cancel_all_futures_orders::{CancelAllFuturesOrders, CancelAllFuturesOrdersInput};
 pub use cancel_futures_order::CancelFuturesOrder;
 pub use get_futures_order::GetFuturesOrder;
@@ -32,6 +39,7 @@ pub use list_futures_my_trades::ListFuturesMyTrades;
 pub use list_futures_open_orders::ListFuturesOpenOrders;
 pub use list_futures_order_history::ListFuturesOrderHistory;
 pub use list_futures_positions::ListFuturesPositions;
+pub use oxb_mod_admin_port::StaffAction;
 pub use place_futures_order::{PlaceFuturesOrder, PlaceFuturesOrderInput};
 pub use projector::Projector;
 pub use set_futures_leverage::{SetFuturesLeverage, SetFuturesLeverageInput};
@@ -40,7 +48,13 @@ pub use view::{FuturesMarket, FuturesOrder, FuturesPosition, FuturesTrade};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 
+pub use admin_futures_funding_rates::AdminFuturesFundingRates;
+pub use admin_futures_insurance_flows::AdminFuturesInsuranceFlows;
+pub use admin_futures_insurance_fund::AdminFuturesInsuranceFund;
+pub use admin_futures_liquidations::AdminFuturesLiquidations;
+pub use admin_futures_positions::AdminFuturesPositions;
 use async_trait::async_trait;
+use chrono::{DateTime, Utc};
 use oxb_infra_realtime::Sender;
 use oxb_kernel_core::{AppError, Clock};
 use oxb_kernel_db::{Db, Tx};
@@ -269,6 +283,55 @@ pub struct Engine {
     pub max_inflight: usize,
 }
 
+/// The audit row of a staff action, written in the caller's transaction (ENG-583; `oxb_app`
+/// forwards to the admin `AuditProvider`).
+#[async_trait]
+pub trait Audit: Send + Sync {
+    async fn record(&self, tx: &mut Tx<'_>, action: StaffAction) -> Result<(), AppError>;
+}
+
+/// The settle asset of the perps and its insurance fund account (RSK-21).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FundAsset {
+    pub id: Uuid,
+    /// `USDT`: the fund account is `insurance:<code>`.
+    pub code: String,
+    pub scale: u32,
+}
+
+/// One ledger entry as the risk pages see it (XAD-32): its kind, what it moved in total and what
+/// it did to the insurance fund.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FundFlow {
+    pub entry_id: Uuid,
+    pub created_at: DateTime<Utc>,
+    /// `liquidation`, `funding`, `insurance` or `adjustment`.
+    pub kind: String,
+    pub reference: Option<String>,
+    /// Change of the fund's balance, minor units, signed (RSK-26).
+    pub fund_delta: i128,
+    /// What the entry moved, the sum of its debits, minor units.
+    pub volume: i128,
+}
+
+/// The ledger's insurance fund, read-only (XAD-32): `oxb_app` implements it over the ledger
+/// tables (ENG-583).
+#[async_trait]
+pub trait Book: Send + Sync {
+    /// The balance of the fund account `insurance:<code>`, minor units; 0 before its first entry.
+    async fn fund_balance(&self, asset: &FundAsset) -> Result<i128, AppError>;
+
+    /// The entries newest first: the ones that touched the fund, or every `liquidation` entry;
+    /// `after` is the `(created_at, entry id)` of the last row of the previous page.
+    async fn fund_entries(
+        &self,
+        asset: &FundAsset,
+        liquidations: bool,
+        after: Option<(DateTime<Utc>, Uuid)>,
+        limit: i64,
+    ) -> Result<Vec<FundFlow>, AppError>;
+}
+
 /// The use cases of the module on their shared components.
 pub struct UseCases {
     db: Db,
@@ -277,6 +340,8 @@ pub struct UseCases {
     engine: Engine,
     risk: Arc<dyn Risk>,
     feeds: Arc<dyn Feeds>,
+    audit: Arc<dyn Audit>,
+    book: Arc<dyn Book>,
     realtime: Arc<dyn Sender>,
     guards: Arc<oxb_kernel_http::Guards>,
     /// Symbols this process has sent `Open` for.
@@ -293,6 +358,8 @@ impl UseCases {
         engine: Engine,
         risk: Arc<dyn Risk>,
         feeds: Arc<dyn Feeds>,
+        audit: Arc<dyn Audit>,
+        book: Arc<dyn Book>,
         realtime: Arc<dyn Sender>,
         guards: Arc<oxb_kernel_http::Guards>,
     ) -> Self {
@@ -303,6 +370,8 @@ impl UseCases {
             engine,
             risk,
             feeds,
+            audit,
+            book,
             realtime,
             guards,
             opened: Mutex::new(BTreeSet::new()),

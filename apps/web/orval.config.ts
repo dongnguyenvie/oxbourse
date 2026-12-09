@@ -15,6 +15,7 @@ const MEMBER_TAGS = [
   'assets',
   'ledger',
   'marketdata',
+  'futures',
   'spot',
 ];
 const ADMIN_TAGS = [
@@ -23,6 +24,7 @@ const ADMIN_TAGS = [
   'admin-assets',
   'admin-audit',
   'admin-auth',
+  'admin-futures',
   'admin-ledger',
   'admin-metrics',
   'admin-spot',

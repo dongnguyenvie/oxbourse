@@ -630,6 +630,24 @@ pub async fn positions(
     .map_err(DbError::from_sqlx)
 }
 
+/// Every open position (size ≠ 0), optionally of one symbol, at most `limit` (XAD-32).
+pub async fn open_positions(
+    conn: Conn<'_>,
+    symbol: Option<&str>,
+    limit: i64,
+) -> Result<Vec<PositionRow>, DbError> {
+    let mut guard = conn.acquire().await?;
+    sqlx::query_as(&format!(
+        "SELECT {POSITION_COLUMNS} FROM futures_positions WHERE size_lots <> 0 \
+         AND ($1::text IS NULL OR symbol = $1) ORDER BY symbol, member_id LIMIT $2"
+    ))
+    .bind(symbol)
+    .bind(limit)
+    .fetch_all(&mut *guard)
+    .await
+    .map_err(DbError::from_sqlx)
+}
+
 // ---- Leverage and margin changes (FUT-16, XAP-2).
 
 /// One stored change.
