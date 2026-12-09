@@ -380,8 +380,22 @@ describe('compat contract (XAP-32)', { skip }, () => {
   test('errors map to the ccxt error classes (XAP-33)', async () => {
     await assert.rejects(maker.fetchOrder('999999999', SYMBOL), ccxt.OrderNotFound, '-2013');
     await assert.rejects(maker.cancelOrder('999999999', SYMBOL), ccxt.OrderNotFound, '-2011');
-    // the code is -2010 whatever the class
-    await assert.rejects(maker.createOrder(SYMBOL, 'limit', 'buy', 1_000, 3_000), /"code":-2010/, '-2010');
+    // ccxt leaves the response body out of an exact-message error, so the class is asserted on the
+    // ccxt call and the code on the same request sent by hand
+    await assert.rejects(
+      maker.createOrder(SYMBOL, 'limit', 'buy', 1_000, 3_000),
+      ccxt.InsufficientFunds,
+      '-2010',
+    );
+    const broke = await signed(env.accounts[0], 'POST', '/api/v3/order', {
+      symbol: 'ETHUSDT',
+      side: 'BUY',
+      type: 'LIMIT',
+      timeInForce: 'GTC',
+      quantity: '1000',
+      price: '3000',
+    });
+    assert.equal(broke.body.code, -2010, JSON.stringify(broke.body));
     await assert.rejects(maker.publicGetDepth({ symbol: 'NOPEUSDT' }), ccxt.BadSymbol, '-1121');
     await assert.rejects(
       maker.privatePostOrder({
@@ -392,9 +406,18 @@ describe('compat contract (XAP-32)', { skip }, () => {
         quantity: '0.01',
         price: '2000.005',
       }),
-      /"code":-1013/,
+      ccxt.InvalidOrder,
       '-1013 tick',
     );
+    const offTick = await signed(env.accounts[0], 'POST', '/api/v3/order', {
+      symbol: 'ETHUSDT',
+      side: 'BUY',
+      type: 'LIMIT',
+      timeInForce: 'GTC',
+      quantity: '0.01',
+      price: '2000.005',
+    });
+    assert.equal(offTick.body.code, -1013, JSON.stringify(offTick.body));
     const wrong = oxbourse(env.baseUrl, { apiKey: env.accounts[0].apiKey, secret: 'f'.repeat(64) });
     await wrong.loadMarkets();
     await assert.rejects(wrong.fetchBalance(), ccxt.AuthenticationError, '-1022');
@@ -410,9 +433,16 @@ describe('compat contract (XAP-32)', { skip }, () => {
     assert.ok(b.USDT, 'READ reads');
     await assert.rejects(
       readOnly.createOrder(SYMBOL, 'limit', 'buy', 0.01, 2_000),
-      /"code":-2015/,
+      ccxt.PermissionDenied,
       'TRADE scope',
     );
+    const noScope = await signed(
+      { apiKey: env.accounts[0].readApiKey, secret: env.accounts[0].readSecret },
+      'POST',
+      '/api/v3/order',
+      { symbol: 'ETHUSDT', side: 'BUY', type: 'LIMIT', timeInForce: 'GTC', quantity: '0.01', price: '2000' },
+    );
+    assert.equal(noScope.body.code, -2015, JSON.stringify(noScope.body));
   });
 
   test('filter failures, a lack of funds and a missing scope reach a ccxt client with their class (XAP-33)', async () => {
