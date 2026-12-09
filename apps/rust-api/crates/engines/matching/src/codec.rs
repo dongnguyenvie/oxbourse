@@ -373,6 +373,7 @@ impl W {
                     RejectReason::FokUnfillable => 4,
                     RejectReason::NoLiquidity => 5,
                     RejectReason::DeadlinePassed => 6,
+                    RejectReason::ZeroPrice => 7,
                 });
             }
             Event::Trade(t) => {
@@ -601,6 +602,7 @@ impl<'a> R<'a> {
                     4 => RejectReason::FokUnfillable,
                     5 => RejectReason::NoLiquidity,
                     6 => RejectReason::DeadlinePassed,
+                    7 => RejectReason::ZeroPrice,
                     tag => {
                         return Err(CodecError::Tag {
                             what: "reject",

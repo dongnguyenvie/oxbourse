@@ -146,6 +146,10 @@ impl Matcher {
         if size.0 == 0 {
             return Err(RejectReason::ZeroSize);
         }
+        // SPT-2: a limit order at zero ticks is refused, so no resting order has a zero price.
+        if price.0 == 0 {
+            return Err(RejectReason::ZeroPrice);
+        }
         if !self.amounts_fit(price, size) {
             return Err(RejectReason::Overflow);
         }

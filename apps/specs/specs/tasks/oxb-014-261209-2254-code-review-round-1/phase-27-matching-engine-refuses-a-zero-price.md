@@ -3,18 +3,21 @@ title: OXB-14.27 Matching engine refuses a zero price
 id: OXB-14.27
 kind: phase
 plan: OXB-14
-status: todo
+status: done
 area: rust
 model: haiku
 brainstorm: no
 priority: P3
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-14-27
 blocked_by: [OXB-14.1, OXB-14.14]
 specs: [SPT-2, EXC-22]
 created: 2026-12-09
-updated: "2026-12-09"
+updated: "2026-12-10"
 order: 27
+started: "2026-12-10"
+finished: "2026-12-10"
+minutes: 0
 ---
 
 # OXB-14.27 Matching engine refuses a zero price
@@ -59,3 +62,6 @@ From the round 1 review ([review](./review)), each checked in the code:
 ## Notes
 
 ## Log
+
+- 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 0m: Matching engine refuses a limit order at zero ticks (ZeroPrice, SPT-2, SPT-12 zero_price); unit test added; gates:rust and lint:spec pass.
