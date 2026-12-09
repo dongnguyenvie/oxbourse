@@ -1,7 +1,7 @@
 //! What the use cases need from storage and from other modules. The repository speaks
 //! `oxb_kernel_db::Conn` (the pool or the open transaction) and `DbError`, never a sqlx type. The
 //! consumer traits are what the module reads of members and staff; `oxb_app` adapts providers to them in
-//! `adapters/notifications_<provider>.rs` (ENG-583, ENG-473).
+//! `adapters/notifications_<provider>.rs` (ENG-583).
 
 use std::collections::HashMap;
 use std::sync::Arc;

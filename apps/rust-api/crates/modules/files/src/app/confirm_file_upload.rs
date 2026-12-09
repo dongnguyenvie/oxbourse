@@ -10,7 +10,7 @@ use crate::domain::errors::{file_mismatch, file_unavailable};
 pub type ConfirmFileUpload = File;
 
 impl UseCases {
-    /// Checks the object (HEAD) against the row and moves `PENDING` to `UPLOADED` (ENG-342).
+    /// Checks the object (HEAD) against the row and moves `PENDING` to `UPLOADED` (ENG-606).
     pub async fn confirm_file_upload(
         &self,
         id: &str,

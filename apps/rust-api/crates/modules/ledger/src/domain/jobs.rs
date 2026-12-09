@@ -1,4 +1,4 @@
-//! Job names of the ledger module (`<module>.<job-kebab>`, ENG-102) and their payloads (ENG-483).
+//! Job names of the ledger module (`<module>.<job-kebab>`, ENG-588) and their payloads (ENG-588).
 
 use oxb_mod_ledger_port::Uuid;
 use serde::{Deserialize, Serialize};
@@ -11,7 +11,7 @@ pub const RECONCILE_SCHEDULE: &str = "ledger-reconcile-hourly";
 /// The cron of the hourly run, UTC.
 pub const RECONCILE_CRON: &str = "5 * * * *";
 
-/// The payload of [`RECONCILE`]: ids only (ENG-483).
+/// The payload of [`RECONCILE`]: ids only (ENG-588).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReconcilePayload {

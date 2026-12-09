@@ -1,4 +1,4 @@
-//! Job names of the notifications module (`<module>.<job-kebab>`, ENG-102) and their payloads.
+//! Job names of the notifications module (`<module>.<job-kebab>`, ENG-588) and their payloads.
 
 use serde::{Deserialize, Serialize};
 

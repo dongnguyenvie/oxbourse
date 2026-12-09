@@ -42,7 +42,7 @@ Starting a new project from this repo: `docs/new-project.md`; an agent asks its 
    (ENG-58..66, ENG-585); `pnpm --filter rust-api check:schema-names` passes. Clients call only the
    Orval-generated service layer of `apps/rust-api/openapi.yaml` (ENG-66, ENG-131, ENG-230).
 5. **Enums and limits** a client needs live in `packages/core` (ENG-104, ENG-240, ENG-320).
-6. **UI text** is never hard-coded: EN and VI keys, default locale EN (ENG-84..88, ENG-111..113).
+6. **UI text** is never hard-coded: EN and VI keys, default locale EN (ENG-84..88).
 7. **Schema changes are sqlx migrations** (ENG-400): `pnpm gen rust:migration <module> <what>`
    (or `pnpm --filter rust-api db:new <module>_<what>`), then `pnpm --filter rust-api db:migrate`;
    commit the file, never edit an applied one.

@@ -116,7 +116,7 @@ for the UI (ADM-7).
 | `adminSignOut`, `adminChangePassword(input: { currentPassword, newPassword })`, `adminMe` → `{ admin }` | any admin | Changing the password ends the admin's other sessions. An invited admin has `mustChangePassword` (ADM-20); `adminSignIn` returns it too. |
 | `adminUsers(input)` | `user:read` | ADM-8..10. Cursor paged, 25 by default. Searching by email or Google/Apple subject without `user:read_private` → `FORBIDDEN` + `permission_denied`. A report id finds the reported member. |
 | `adminUser(input: { id })` → `{ user }` | `user:read` | User detail sections 1–6. Emails (account and sign-in methods) are masked, and devices, sessions and IPs are left out, without `user:read_private`. |
-| `adminAuditLog(input)` | `audit:read` | Filters `actorId`, `targetUserId`, `action`, `from`, `to`; newest first, cursor paged. Read only (MOD-26). |
+| `adminAuditLog(input)` | `audit:read` | Filters `actorId`, `targetUserId`, `action`, `from`, `to`; newest first, cursor paged. Read only. |
 | `adminAccounts` → `{ accounts }`, `adminCreateAccount(input: { email, role })`, `adminSetAccountRole`, `adminDisableAccount`, `adminEnableAccount`, `adminResetTotp` | `admin:write` | ADM-3. Creating an admin returns a one-time temporary password and also mails it to the invitee (ADM-21). Every change is audited. |
 
 | Rule | Value |
@@ -146,7 +146,7 @@ Routing and the admin session cookie: [Web shell](/specs/oxbourse/web-shell#acce
 | ADM-30 | App config (`/admin/settings`) edits, per platform (iOS, Android), the minimum and latest version (`major.minor.patch`, latest not below minimum) and the store URL (http(s)), plus maintenance: switch, EN and VI message, optional end time in the admin's local time (shown to members, it does not end maintenance by itself). An empty field clears the value. Saving asks for confirmation, naming each effect, when it turns maintenance on or raises a minimum version (set from nothing or higher). |
 | ADM-31 | Legal documents (`/admin/legal`) shows the current version and date per type (Terms, Privacy, Community Guidelines) and locale (EN, VI); a locale with no document of its own reads "Not published". The editor picks type, locale and version (default today, `YYYY-MM-DD`; it suggests the other locale's version so both go out together, APP-8), starts empty or from the current text, and has Write / Preview tabs with the same Markdown renderer as the public pages. Publishing asks for confirmation; for Terms and Privacy the editor and the confirm step warn that members must accept again (APP-11). `VERSION_EXISTS` is shown as an error. |
 | ADM-32 | Support inbox (`/admin/support`) lists tickets in the API's order (safety first, then oldest), open ones by default, filterable by status and category, 25 per page. A row opens a side panel with category, status, received date, requester email, a member link when the requester was signed in, platform and app version, language, message and the admin note. With `support:reply`, an open ticket can be closed with a note; "Email this note to the requester" requires the note (APP-19), and `NO_RECIPIENT` is shown when there is no address. |
-| ADM-33 | The flags screen (`flag:review`) lists open flags (MOD-39) with type tabs (all, or one type, kept in the URL), the member linking to user detail with their status, the flag type and urgency, the raw details and age. Dismiss asks for confirmation; for an auto-hide it says the member becomes visible again. The home shows an open-flags tile, and the auto-hidden tile opens the flags screen on `AUTO_HIDDEN`. |
+| ADM-33 | The flags screen (`flag:review`) lists open flags with type tabs (all, or one type, kept in the URL), the member linking to user detail with their status, the flag type and urgency, the raw details and age. Dismiss asks for confirmation; for an auto-hide it says the member becomes visible again. The home shows an open-flags tile, and the auto-hidden tile opens the flags screen on `AUTO_HIDDEN`. |
 | ADM-34 | Campaigns (`/admin/campaigns`, `campaign:write`) lists campaigns newest first with state, segment, scheduled time and sent / skipped / failed / opened counts. The editor (draft only) has name, segment with the live audience size, EN and VI tabs (subject, preview line, body, optional button), a rendered preview per locale, "Send me a test" per locale, and Schedule (date-time in the admin's local time, or now) with a confirm naming the audience size. A scheduled campaign can be cancelled; a sent one is read-only. |
 | ADM-49 | The console never shows a raw enum or id where a label exists: audit actions by name (the key stays in the event drawer), sign-in methods, language (by name), plan, report status and resolution, sanction type and reason, platform. A member referenced from another record (reporter, the other party of a report, a support requester) shows by first name, linking to user detail; the support drawer falls back to the account email when the form had none. "Other reports against <name> (n open)" counts only the reports listed under it. |
 
@@ -166,7 +166,7 @@ dashboard reads only those rows, never the live tables.
 | Rule | Value |
 |---|---|
 | ADM-40 | **Business day**: a calendar day in `Asia/Ho_Chi_Minh` (UTC+7, no daylight saving), for every metric and every member regardless of their own time zone. The console shows dates as plain days in that zone and says so ("Days in Vietnam time, UTC+7"). |
-| ADM-41 | The `metrics` lane runs the `metrics.daily` job every day at 00:30 business time (a queue schedule, ENG-486, so it fires once whatever the number of API instances). It writes the day that just ended and rewrites the day before it (late writes, retries). Writes are upserts on (date, metric, dimension key): rerunning a day never duplicates. |
+| ADM-41 | The `metrics` lane runs the `metrics.daily` job every day at 00:30 business time (a queue schedule, ENG-588, so it fires once whatever the number of API instances). It writes the day that just ended and rewrites the day before it (late writes, retries). Writes are upserts on (date, metric, dimension key): rerunning a day never duplicates. |
 | ADM-42 | When the table is empty (fresh environment) the API queues one backfill of the last 90 days at start-up. A backfill and the rewrite of the day before only recompute **event** metrics; **snapshot** metrics (DAU, WAU, MAU) can only be measured for the day that just ended and are left as they are. |
 | ADM-43 | (withdrawn: the boilerplate has no sample members, so no metric excludes any) |
 
@@ -183,6 +183,7 @@ next to the total, which has an empty dimension key):
 | Rule | Value |
 |---|---|
 | ADM-44 | (withdrawn) |
+| ADM-50 | `adminMetrics` asked for `REVENUE` needs `revenue:read` on top of `metrics:read`; without it the call is refused with 403 `PERMISSION_REQUIRED`. |
 
 ### API
 

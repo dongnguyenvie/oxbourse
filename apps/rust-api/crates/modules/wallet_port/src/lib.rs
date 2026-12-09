@@ -11,7 +11,7 @@ use uuid::Uuid;
 /// `adjustment`, never reversed automatically.
 pub const DEPOSIT_REORGED: &str = "wallet.depositReorged";
 
-/// The payload of `wallet.depositReorged`: ids, not entities (ENG-483). Delivery is at least once.
+/// The payload of `wallet.depositReorged`: ids, not entities (ENG-588). Delivery is at least once.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DepositReorged {
@@ -26,7 +26,7 @@ pub struct DepositReorged {
 /// excursion above the limit.
 pub const HOT_WALLET_OVER_LIMIT: &str = "wallet.hotWalletOverLimit";
 
-/// The payload of `wallet.hotWalletOverLimit`: ids, not entities (ENG-483). Delivery is at least
+/// The payload of `wallet.hotWalletOverLimit`: ids, not entities (ENG-588). Delivery is at least
 /// once.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -44,7 +44,7 @@ pub struct HotWalletOverLimit {
 /// The staff alert; published once per excursion, the amounts are read from the wallet.
 pub const CHAIN_DRIFTED: &str = "wallet.chainDrifted";
 
-/// The payload of `wallet.chainDrifted`: ids, not entities (ENG-483). Delivery is at least once.
+/// The payload of `wallet.chainDrifted`: ids, not entities (ENG-588). Delivery is at least once.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChainDrifted {

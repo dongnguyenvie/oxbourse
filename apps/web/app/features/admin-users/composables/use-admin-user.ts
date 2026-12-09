@@ -51,7 +51,7 @@ function toDetail(id: string, sections: AdminUserSections, history: AuditEntry[]
   };
 }
 
-/** One member's detail (ADM-17, ADM-19). `reload` runs after every action so the page shows the new state. */
+/** One member's detail (admin.md Screens). `reload` runs after every action so the page shows the new state. */
 export function useAdminUser(id: MaybeRefOrGetter<string>) {
   const user = ref<AdminUserDetail | null>(null);
   const loading = ref(true);

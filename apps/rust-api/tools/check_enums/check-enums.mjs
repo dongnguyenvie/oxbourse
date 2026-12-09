@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Enum and shared-constant check (ENG-574, ENG-596; RB-1.17). The Rust API mirrors packages/core:
+// Enum and shared-constant check (ENG-596; RB-1.17). The Rust API mirrors packages/core:
 //   - every enum of packages/core/src/enums/*.enum.ts exists in crates/kernel/core/src/enums.rs with
 //     the same set of values, and Rust has no enum core lacks;
 //   - every error code of crates/kernel/core/src/codes.rs is a value of ErrorCode in

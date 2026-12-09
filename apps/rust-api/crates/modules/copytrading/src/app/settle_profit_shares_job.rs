@@ -16,7 +16,7 @@ impl UseCases {
     /// tick for every copy wallet that is `active`, `stopped` or `unfollowing` (CPY-31). Each
     /// wallet settles in its own transaction under the copier's lock, so one failure never
     /// blocks the others; a failed wallet makes the run retry. Idempotent: a settled period is
-    /// skipped, so a replayed or retried tick pays nothing twice (ENG-486).
+    /// skipped, so a replayed or retried tick pays nothing twice (ENG-588).
     pub async fn run_settle_profit_shares(&self) -> JobResult {
         let now = self.clock.now();
         let period = profit_share::daily_period((now - Duration::days(1)).date_naive());

@@ -1,4 +1,4 @@
-//! `adminMetrics` (ADM-44..46): the nightly `daily_metrics` rows for the range and the equally long
+//! `adminMetrics` (ADM-45, ADM-46, ADM-50): the nightly `daily_metrics` rows for the range and the equally long
 //! range before it, never the live tables.
 
 use std::collections::{BTreeMap, HashMap};
@@ -23,7 +23,7 @@ fn invalid_range() -> AppError {
 
 impl Metrics {
     /// Builds the dashboard for the range. Revenue needs `revenue:read` on top of `metrics:read`
-    /// (ADM-44); `role` is the staff role of the caller.
+    /// (ADM-50); `role` is the staff role of the caller.
     pub async fn report_metrics(
         &self,
         role: &str,

@@ -1,5 +1,5 @@
 //! `oxb_mod_files`: presigned uploads, their confirmation, orphan cleanup and the files provider
-//! other modules consume (ENG-342).
+//! other modules consume (ENG-606).
 //!
 //! Layout every module follows (RB-1 Design):
 //! - [`domain`]: entities and rules, no IO.

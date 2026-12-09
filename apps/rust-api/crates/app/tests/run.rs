@@ -269,7 +269,7 @@ async fn api_boots_and_drains(logs: &Logs) {
     // Nothing answers any more.
     assert!(get(port, "/healthz").await.is_none());
 
-    // The order of ENG-575: boot, listening, shutting down, then analytics, pubsub, cache, db,
+    // The order of ENG-599: boot, listening, shutting down, then analytics, pubsub, cache, db,
     // and `stopped` last.
     let order = [
         "boot",

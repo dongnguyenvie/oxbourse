@@ -1,6 +1,6 @@
 //! `oxb_mod_auth`: sessions (issue, refresh, list, revoke, sign out), consent to the legal
 //! documents, the member token validator every `MemberAuth` runs, and the auth events (RB-3.3,
-//! ACC-25..27, ACC-30.., ACC-90..96), email OTP sign-in (RB-3.4, ACC-1..11, ACC-70..74) and Google
+//! ACC-25..27, ACC-30.., ACC-90..96), email OTP sign-in (RB-3.4, ACC-1..11, ACC-70..73) and Google
 //! sign-in (EXC-2).
 //!
 //! Layout every module follows (RB-1 Design):

@@ -26,7 +26,7 @@ Not included: internal notes and flags, and other members' personal data.
 
 impl UseCases {
     /// Enqueues `users.build-data-export`; a second enqueue with the same id while the first waits
-    /// is a no-op (ENG-484).
+    /// is a no-op (ENG-588).
     pub async fn enqueue_build_data_export(
         &self,
         payload: &BuildDataExportPayload,
@@ -44,7 +44,7 @@ impl UseCases {
 
     /// The run of `users.build-data-export`: builds the ZIP, stores it, marks the row ready and
     /// mails the link (ACC-141, ACC-142). When the last attempt fails the member can ask again at
-    /// once (ACC-144). Idempotent: delivery is at least once (ENG-485).
+    /// once (ACC-144). Idempotent: delivery is at least once (ENG-588).
     pub async fn run_build_data_export(
         &self,
         payload: BuildDataExportPayload,

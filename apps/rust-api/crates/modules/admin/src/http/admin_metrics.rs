@@ -1,4 +1,4 @@
-//! `adminMetrics`: `GET /v1/admin/metrics` (ADM-44..46).
+//! `adminMetrics`: `GET /v1/admin/metrics` (ADM-45, ADM-46, ADM-50).
 
 use std::collections::BTreeMap;
 use std::sync::Arc;

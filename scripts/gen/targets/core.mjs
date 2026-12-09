@@ -1,7 +1,7 @@
 /**
  * `core:enum`: a value set a client needs (ENG-104, ENG-127, ENG-128). It lives in
  * `packages/core/src/enums/<area>.enum.ts` and is mirrored with the same strings in
- * `apps/rust-api/crates/kernel/core/src/enums.rs` (`pnpm --filter rust-api check:enums`, ENG-574).
+ * `apps/rust-api/crates/kernel/core/src/enums.rs` (`pnpm --filter rust-api check:enums`, ENG-596).
  */
 import { readdirSync } from 'node:fs';
 import { appendLine } from '../lib/edit.mjs';

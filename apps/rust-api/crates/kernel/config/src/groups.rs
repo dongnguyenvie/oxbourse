@@ -21,7 +21,7 @@ pub enum Driver {
     Postgres,
 }
 
-/// DEPLOY_MODE (ENG-488).
+/// DEPLOY_MODE (ENG-584).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum DeployMode {
     /// Single.
@@ -48,7 +48,7 @@ pub struct App {
     pub node_env: String,
     /// APP_ENV, falling back to NODE_ENV.
     pub app_env: String,
-    /// TZ: the process time zone pin; cron schedules run in UTC whatever it is (ENG-486).
+    /// TZ: the process time zone pin; cron schedules run in UTC whatever it is (ENG-588).
     pub tz: String,
     /// Support inbox email.
     pub support_inbox_email: Option<String>,
@@ -78,7 +78,7 @@ pub struct Http {
 pub struct Db {
     /// Url.
     pub url: Secret<String>,
-    /// Postgres statement_timeout of every connection (ENG-575).
+    /// Postgres statement_timeout of every connection (ENG-599).
     pub statement_timeout: Duration,
     /// Max open conns.
     pub max_open_conns: u32,
@@ -442,7 +442,7 @@ impl std::str::FromStr for MarketFeed {
     }
 }
 
-/// Deadlines and shutdown budget (ENG-575).
+/// Deadlines and shutdown budget (ENG-599).
 #[derive(Debug, Clone)]
 pub struct Limits {
     /// Request timeout.

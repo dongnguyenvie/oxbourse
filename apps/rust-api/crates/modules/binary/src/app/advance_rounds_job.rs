@@ -26,7 +26,7 @@ fn retry(e: &DbError) -> JobError {
 }
 
 impl UseCases {
-    /// The run of `advance-rounds`. Idempotent: a tick can run twice (ENG-486); every write is
+    /// The run of `advance-rounds`. Idempotent: a tick can run twice (ENG-588); every write is
     /// guarded on the status it leaves, and the prices come from the index log, not the run time.
     pub async fn run_advance_rounds(&self) -> JobResult {
         let now = self.clock.now();
@@ -120,5 +120,5 @@ impl UseCases {
     }
 }
 
-// Tested on Postgres in `crates/app/tests/binary_flows.rs`: the run is idempotent (ENG-486) and a replay of the
+// Tested on Postgres in `crates/app/tests/binary_flows.rs`: the run is idempotent (ENG-588) and a replay of the
 // recorded index file locks and settles the same rounds at the same prices (EXC-22).

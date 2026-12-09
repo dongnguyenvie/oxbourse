@@ -11,7 +11,7 @@ import SharedSpinner from '~/shared/components/spinner.vue';
 import { Alert, AlertDescription } from '~/shared/ui/alert';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/shared/ui/tabs';
 
-/** User detail (admin.md Screens, ADM-17, ADM-19): account, profile, sessions. */
+/** User detail (admin.md Screens): account, profile, sessions. */
 const props = defineProps<{ id: string }>();
 
 const { t } = useI18n();

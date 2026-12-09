@@ -107,7 +107,7 @@ export const TARGETS = {
     usage: 'rust:job <module> <job-name> [--cron "<5-field spec>"]',
     example: 'pnpm gen rust:job badges send-digest',
     what: [
-      'A queue job (ENG-482..486): <module>.<job-name> and its payload in domain/jobs.rs, app/<job_name>_job.rs',
+      'A queue job (ENG-588): <module>.<job-name> and its payload in domain/jobs.rs, app/<job_name>_job.rs',
       '(enqueue_<name> with a dedupe id, run_<name>) and the handler bound at the `// gen:jobs` marker of',
       'Module::jobs (added when missing). --cron schedules it (UTC) instead of a payload and an enqueue.',
     ],
@@ -117,7 +117,7 @@ export const TARGETS = {
     usage: 'rust:event <module> <pastTenseCamel> [--listen <module>]',
     example: 'pnpm gen rust:event badges badgeAwarded --listen notifications',
     what: [
-      'A domain event (ENG-91): the topic <module>.<name> and its payload in crates/modules/<module>_port',
+      'A domain event (ENG-589): the topic <module>.<name> and its payload in crates/modules/<module>_port',
       "(created with the first event), publish_<name> on UseCases (the outbox, in the caller's transaction).",
       '--listen <m> adds on_<name> to module <m> and registers it with `listen` at its `// gen:jobs` marker.',
     ],
@@ -147,7 +147,7 @@ export const TARGETS = {
     example: 'pnpm gen core:enum BadgeKind --values GOLD,SILVER --area badge',
     what: [
       'A value set clients need (ENG-104, ENG-127): packages/core/src/enums/<area>.enum.ts (+ enums/index.ts)',
-      'and its Rust mirror with the same strings (check:enums, ENG-574).',
+      'and its Rust mirror with the same strings (check:enums, ENG-596).',
     ],
   },
 };

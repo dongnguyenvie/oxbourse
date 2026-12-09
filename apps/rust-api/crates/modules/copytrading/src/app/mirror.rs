@@ -463,7 +463,7 @@ impl MirrorEngine {
     /// [`MAX_BATCHES`] at once. The batch tasks live in a [`JoinSet`] owned by this loop: when the
     /// process stops it aborts this task, and dropping the set aborts every batch in flight, so
     /// no detached batch keeps a database connection and the pool closes within the shutdown
-    /// deadline (ENG-575). Finished batches are reaped as they end.
+    /// deadline (ENG-599). Finished batches are reaped as they end.
     async fn run_dispatch(self: Arc<Self>) {
         let mut batches: JoinSet<()> = JoinSet::new();
         loop {

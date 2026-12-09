@@ -13,7 +13,7 @@
 //! before its `command_seq` was stored (that reason). The sweep rejects it and releases its hold
 //! under the shard's cursor lock, so it never races the projector. Replay-safe: every write is
 //! guarded on `pending`, the release key is the order's one
-//! [`release_key`](crate::domain::release_key); a run can repeat or overlap another (ENG-486).
+//! [`release_key`](crate::domain::release_key); a run can repeat or overlap another (ENG-588).
 
 use std::time::Duration;
 

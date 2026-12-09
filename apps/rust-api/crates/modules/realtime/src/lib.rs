@@ -71,7 +71,7 @@ impl Module for RealtimeModule {
         http::router(self.cases.clone(), &self.events)
     }
 
-    /// The listeners that close sockets (ENG-37); each event runs once per deployment (ENG-474).
+    /// The listeners that close sockets (ENG-37); each event runs once per deployment (ENG-589).
     /// A single-device sign-out closes only that session's sockets; the per-ping check closes a
     /// revoked session even if an event is late.
     fn jobs(&self, jobs: &mut JobRegistry, outbox: &dyn EventRouter) -> Result<(), QueueError> {

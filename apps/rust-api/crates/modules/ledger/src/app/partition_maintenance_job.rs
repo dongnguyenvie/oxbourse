@@ -8,7 +8,7 @@ use crate::infra::ensure_partitions;
 
 impl UseCases {
     /// Keeps [`PARTITIONS_AHEAD`] months of `ledger_entries` / `ledger_postings` partitions ahead
-    /// and guards each against TRUNCATE. Idempotent: a tick can run twice (ENG-486). Old
+    /// and guards each against TRUNCATE. Idempotent: a tick can run twice (ENG-588). Old
     /// partitions are never dropped (LED-40). A failure retries, and logs at error so the alert
     /// on `ledger_partition_maintenance_failed` fires before the last ahead month is used.
     pub async fn run_partition_maintenance(&self) -> JobResult {

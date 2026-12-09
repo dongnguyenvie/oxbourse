@@ -1028,7 +1028,7 @@ async fn random_rounds_conserve_pool_plus_members() {
     assert_eq!(h.pool_delta_of(&ids).await, -members_net);
 }
 
-/// `binary.advance-rounds` is idempotent (ENG-486): a run repeated at the same time changes no
+/// `binary.advance-rounds` is idempotent (ENG-588): a run repeated at the same time changes no
 /// round, and a `scheduled` round past its lock time (the scheduler was down) becomes `void`.
 #[tokio::test]
 async fn advance_rounds_is_idempotent() {

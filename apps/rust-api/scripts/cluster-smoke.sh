@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Cluster smoke test (RB-1.34, plan RB-1 success criterion 3): DEPLOY_MODE=cluster on the redis
 # drivers boots `oxb_bin_api --worker=false` beside `oxb_bin_worker`, both healthy, a job enqueued
-# by the api runs in the worker, and both stop cleanly on SIGTERM (ENG-488, ENG-569, ENG-575).
+# by the api runs in the worker, and both stop cleanly on SIGTERM (ENG-584, ENG-587, ENG-599).
 #
 # Needs a Postgres with the sqlx migrations applied (pnpm --filter rust-api db:migrate) and a Redis; no Docker here.
 #   DATABASE_URL=postgresql://... REDIS_URL=redis://127.0.0.1:6379/0 scripts/cluster-smoke.sh

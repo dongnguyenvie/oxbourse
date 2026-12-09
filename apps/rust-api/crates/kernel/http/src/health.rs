@@ -1,4 +1,4 @@
-//! The probes, outside `/v1` (ENG-58, ENG-575, ENG-599): `/healthz` is liveness and in the contract
+//! The probes, outside `/v1` (ENG-58, ENG-599): `/healthz` is liveness and in the contract
 //! (operation `healthz`, tag `health`); `/readyz` is readiness, a plain route outside the contract:
 //! 200 when every [`ReadyCheck`] answers within a second, 503 otherwise and from the moment the
 //! shutdown starts.

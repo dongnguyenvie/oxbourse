@@ -40,7 +40,7 @@ plan's *Decisions* (§4) and `scripts/strip-terms.mjs` (§3.5).
 | Sign-in methods: email OTP, phone SMS, Google, Apple, Facebook | `auth` keeps them all; unused providers lose their config, buttons and copy | email OTP, Google, Apple |
 | Which demo modules stay: `chats` (messages only), `photos` (gallery), `safety` (block + report), `moderation` (slim), `subscriptions` (store plumbing); only those the apps kept can use (`subscriptions` needs `apps/mobile`) | §2 *API modules*, and their web / mobile features | the bold default of §2 (keep the demo while building, remove what the product does not use) |
 | History: a fresh repo, or keep this repo as `upstream` to cherry-pick foundation fixes | §3.1 | fresh |
-| Deploy: one process (`DEPLOY_MODE=single`, memory drivers) or several replicas on Redis (`cluster`, `cmd/worker` beside the API) | ENG-488, ENG-569 | `single` until the first real load |
+| Deploy: one process (`DEPLOY_MODE=single`, memory drivers) or several replicas on Redis (`cluster`, `cmd/worker` beside the API) | ENG-584, ENG-587 | `single` until the first real load |
 | Accounts that already exist: Sentry, PostHog, S3 bucket, SMTP / SES, Twilio, OAuth clients, store accounts | §3.3 *Accounts*; a missing one stays a stub (dev) or blocks production (ENG-576) | none yet: dev stubs |
 
 **Round 3: how the work is split and run.** Answers go into the plans (`task-plan`) and the run
@@ -121,7 +121,7 @@ stays for the admin console alone.
 |---|---|---|
 | `files` | Keep | Presign, confirm, attach, release, orphan cleanup. Trim `FileFeatureType` in `@repo/core` and its mirror in `crates/kernel/core` enums to the features left (`SUPPORT_SCREENSHOT` stays). Read by `photos`, `chats`, `support`, `moderation` through `files_port` |
 | `appconfig` | Keep | Min app version, maintenance mode, legal documents. `auth` takes its `Legal()` |
-| `auth` | Keep | Email OTP, Google / Apple / Facebook, phone OTP (Twilio, stub, or the `email` demo sandbox, ACC-155), device sessions, consent. Consumes ban list, appeals and legal ports: the first two are answered by `moderation` through `crates/app/src/adapters/auth_moderation.rs` (pitfall 1) |
+| `auth` | Keep | Email OTP, Google, device sessions, consent. Consumes ban list, appeals and legal ports: the first two are answered by `moderation` through `crates/app/src/adapters/auth_moderation.rs` (pitfall 1) |
 | `support` | Keep | Support requests, screenshots through `files`, admin queue, mails |
 | `users` | Keep | Account, identities, email / phone change, delete + purge, data export, locale, last-active, the member directory (`GET /v1/members`), `domain/registry.rs`. Consumes photos, entitlements, admin index and export ports (`adapters/users_*.rs`) |
 | `admin` | Keep | Sign-in (password + TOTP), RBAC, admin accounts, audit log. Metrics and the member detail sections come from other modules as ports (`adapters/admin_*.rs`): drop the ones of removed modules |
@@ -261,8 +261,7 @@ Gate: `pnpm task check`, `pnpm task list` (empty board).
 | Web identity | `i18n/locales/{en,vi}.json` `brand.name`, `app/assets/css/main.css` tokens |
 | Email | `packages/email/src/theme.ts`, footer and copy in `templates/`, then `pnpm --filter @repo/email export:rust` |
 | CI | `.github/workflows/api-image.yml` image name |
-| Accounts | New Sentry and PostHog projects, Google / Apple / Facebook client ids, Twilio, S3 bucket, SMTP / SES, store accounts: values in the `.env` files, never in code (ENG-73..78) |
-| Demo deployment | A demo (`NODE_ENV=production`, `APP_ENV=staging`, SMTP = a shared Mailpit) turns on `SMS_PROVIDER=email` so phone sign-in works without Twilio (ACC-155), and sets `NUXT_PUBLIC_DEMO_INBOX_URL` / `EXPO_PUBLIC_DEMO_INBOX_URL` for the code hint (ACC-160) |
+| Accounts | New Sentry and PostHog projects, Google client id, S3 bucket, SMTP / SES, store accounts: values in the `.env` files, never in code (ENG-75..78, ENG-591) |
 
 ```sh
 git grep -l 'specs/oxbourse' | xargs perl -pi -e 's#specs/oxbourse#specs/acme#g'
@@ -381,7 +380,7 @@ Gate: the client gates stay red until §3.9 removes the code that imported the r
 - Realtime: the event handlers in `core/api/realtime.ts` and the feature hooks that subscribe to the
   chat events go too when `chats` goes.
 - i18n: web namespaces in `i18n/locales/{en,vi}.json` of the removed features; mobile
-  `src/features/<x>/i18n` goes with the feature (ENG-84..88, ENG-111..113).
+  `src/features/<x>/i18n` goes with the feature (ENG-84..88).
 - Mobile: drop the native plugins and their `PERMISSION_OPTIONS` in `app.config.ts`, remove the
   dependencies by name; a native change means a dev client rebuild (`pnpm --filter mobile ios`,
   ENG-535).
@@ -454,7 +453,7 @@ Gate: `pnpm lint:spec`, `pnpm check:docs`, `pnpm check:strip apps/specs docs`, t
 
 | # | Pitfall | Fix |
 |---|---|---|
-| 1 | A consumer interface whose provider module is gone still has a field in the module's `Providers`; the wiring in `crates/app` stops the boot naming the missing port (and `oxb_bin_cli openapi` with it). The `auth` ports for ban list, appeals and legal are the case: `moderation` answers the first two (`crates/app/src/adapters/auth_moderation.rs`); `users` consumes entitlements, photos and the admin index | Bind a no-op adapter in `crates/app/src/adapters` that answers the neutral value (not banned, no appeal offer, free tier, no photos) with a `// TODO(<task id>)`, or keep a slim `moderation` (ENG-570); boot the API and the worker in the test phase |
+| 1 | A consumer interface whose provider module is gone still has a field in the module's `Providers`; the wiring in `crates/app` stops the boot naming the missing port (and `oxb_bin_cli openapi` with it). The `auth` ports for ban list, appeals and legal are the case: `moderation` answers the first two (`crates/app/src/adapters/auth_moderation.rs`); `users` consumes entitlements, photos and the admin index | Bind a no-op adapter in `crates/app/src/adapters` that answers the neutral value (not banned, no appeal offer, free tier, no photos) with a `// TODO(<task id>)`, or keep a slim `moderation` (ENG-583); boot the API and the worker in the test phase |
 | 2 | `users` export sources (the `users_*` adapters), the admin member index and detail sections, and the `AdminMetric` sources read tables of other modules | They fail to build once the module is gone; adapt user detail, the export and `AdminMetric` (keep the sources of kept modules only) |
 | 3 | `notifications` reads `chats` and `safety` through their ports for the push gate | Remove the port with the module, or bind a no-op |
 | 4 | The mailer embeds the `packages/email` templates exported to `crates/infra/mailer/templates/gen` (gitignored) at build time (ENG-601): after deleting or renaming a template, a stale or empty `gen/` builds a binary that refuses to boot, naming the templates a module sends that are missing, while `cargo check` still passes (with a build warning) | `pnpm --filter @repo/email export:rust` after every template change, then rebuild; `pnpm generate` runs it; a fresh worktree needs `pnpm generate` before any HTTP test; drop the template from the module's `mail_templates` with the template |

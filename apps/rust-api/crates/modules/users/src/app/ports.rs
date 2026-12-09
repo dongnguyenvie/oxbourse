@@ -2,7 +2,7 @@
 //! `oxb_kernel_db::Conn` (the pool or the open transaction) and `DbError`, never a sqlx type, so it
 //! stays object safe and testable with a fake. The consumer traits are the ones the users module
 //! needs from modules that are not ported yet or live in other crates; `oxb_app` adapts providers
-//! to them in `adapters/users_<provider>.rs` (ENG-583, ENG-570).
+//! to them in `adapters/users_<provider>.rs` (ENG-583).
 
 use std::time::Duration;
 
@@ -133,7 +133,7 @@ pub trait Repository: Send + Sync {
         now: DateTime<Utc>,
     ) -> Result<(), DbError>;
 
-    /// Stamps `last_active_at` unless it was stamped within `throttle` of `now` already (ENG-575).
+    /// Stamps `last_active_at` unless it was stamped within `throttle` of `now` already (ENG-599).
     async fn touch_last_active(
         &self,
         conn: Conn<'_>,

@@ -3,7 +3,7 @@
 Enums, constants and small pure helpers shared by `apps/web` and
 `packages/email`; the Rust API (`apps/rust-api`) mirrors the enums and error codes it uses in
 `crates/kernel/core` (`enums.rs`, `codes.rs`) with the same strings (`pnpm --filter rust-api
-check:enums`, ENG-574). One vocabulary, one place: a value stored in the database or sent
+check:enums`, ENG-596). One vocabulary, one place: a value stored in the database or sent
 over the REST API is defined here once.
 
 > Compiled package: `tsc` writes `dist/`, which is what the apps import. Run
@@ -30,7 +30,7 @@ packages/core/src/
 ├── enums/       # one file per domain: member, auth, support, admin, notification,
 │                # permission, role-name… Every export is an enum
 │                # (or a subset const object); the API mirrors the ones it uses in Go (ENG-104,
-│                # ENG-574)
+│                # ENG-596)
 ├── lib/         # dayjs (utc, timezone, …), time, time and text-rules helpers
 └── index.ts     # barrel export, plus `CoreEnums` = the whole enums/ barrel
 ```

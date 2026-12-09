@@ -1,5 +1,5 @@
 //! Postgres driver (apalis-sql): jobs persist in `apalis.jobs`, so any number of processes
-//! enqueue and any number of worker processes run them (ENG-488).
+//! enqueue and any number of worker processes run them (ENG-584).
 //!
 //! - The apalis tables and functions are created by a SQL migration (ENG-593);
 //!   this driver never runs the apalis migrations.

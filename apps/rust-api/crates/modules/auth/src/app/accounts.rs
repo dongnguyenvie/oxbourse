@@ -99,7 +99,7 @@ impl AccountsProvider {
         Ok(Some(String::from_utf8_lossy(&raw).into_owned()))
     }
 
-    /// Mails a code to an address (the email change flow, ACC-155).
+    /// Mails a code to an address (the email change flow, ACC-101).
     pub async fn request_email_otp(
         &self,
         email: &str,

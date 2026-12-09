@@ -226,7 +226,7 @@ pub struct Balance {
 /// staff alert; a listener reads the run's drift through the ledger, not from the payload.
 pub const RECONCILIATION_DRIFTED: &str = "ledger.reconciliationDrifted";
 
-/// The payload of `ledger.reconciliationDrifted`: ids, not entities (ENG-483). Delivery is at least
+/// The payload of `ledger.reconciliationDrifted`: ids, not entities (ENG-588). Delivery is at least
 /// once.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]

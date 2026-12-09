@@ -48,7 +48,7 @@ EXC-25, EXC-26; rules not yet specified are written into the spec in the same co
 
 ## Acceptance
 
-- [x] Cluster mode refuses memory drivers / missing `REDIS_URL` (existing, ENG-488).
+- [x] Cluster mode refuses memory drivers / missing `REDIS_URL` (existing, ENG-584).
 - [x] Realtime and rate limits are shared through Redis in cluster mode (existing drivers).
 - [x] Outbox events can be relayed to the event log at least once, stored once per event id.
 
@@ -58,7 +58,7 @@ EXC-25, EXC-26; rules not yet specified are written into the spec in the same co
 
 ## Notes
 
-Most of the cluster runtime predates this ticket (boilerplate ENG-488/ENG-589). No engine publishes to the log yet: the first engine ticket calls `forward_to_log` in its `jobs()`. Contract tests of the forwarder belong to OXB-2.13.
+Most of the cluster runtime predates this ticket (boilerplate ENG-584/ENG-589). No engine publishes to the log yet: the first engine ticket calls `forward_to_log` in its `jobs()`. Contract tests of the forwarder belong to OXB-2.13.
 
 ## Log
 

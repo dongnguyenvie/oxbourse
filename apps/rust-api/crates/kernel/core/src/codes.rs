@@ -1,4 +1,4 @@
-//! Error codes: the strings of `packages/core` `ErrorCode` (ENG-52, ENG-574, ENG-585) plus the
+//! Error codes: the strings of `packages/core` `ErrorCode` (ENG-52, ENG-596, ENG-585) plus the
 //! transport codes of the HTTP layer. `check:enums` (RB-1.17) compares them with
 //! `packages/core`.
 

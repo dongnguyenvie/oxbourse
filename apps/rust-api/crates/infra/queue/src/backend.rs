@@ -174,7 +174,7 @@ impl Dispatcher {
 }
 
 /// Fires one schedule on its UTC ticks until `stop`: each tick is claimed through the driver and
-/// enqueued under the id `schedule:<id>:<tick unix>`, so it runs once across processes (ENG-486).
+/// enqueued under the id `schedule:<id>:<tick unix>`, so it runs once across processes (ENG-588).
 pub(crate) async fn run_schedule(
     entry: ScheduleEntry,
     backend: Arc<dyn Backend>,
@@ -327,7 +327,7 @@ mod tests {
         f.released.lock().unwrap().clone()
     }
 
-    /// ENG-575: a worker that cancels a running job at its shutdown budget aborts the handler
+    /// ENG-599: a worker that cancels a running job at its shutdown budget aborts the handler
     /// too, so the handler cannot outlive the stop holding a database connection.
     #[tokio::test]
     async fn cancelling_dispatch_aborts_the_handler() {

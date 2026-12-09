@@ -1,4 +1,4 @@
-//! [`run`]: one process, one shutdown (ENG-575, ENG-584).
+//! [`run`]: one process, one shutdown (ENG-599, ENG-584).
 //!
 //! Boot: the deploy refusals, the [`Runtime`], the modules, the job registry (every module's
 //! jobs, schedules and listeners, then the outbox sweep), then the roles: the queue workers and
@@ -111,7 +111,7 @@ pub(crate) async fn run_on(
     )?;
 
     // The port is bound before any worker or the relay starts: a taken port fails the boot at
-    // once, with no batch in flight on a database that may not answer (ENG-575).
+    // once, with no batch in flight on a database that may not answer (ENG-599).
     let port = rt.deps.config.http.port;
     let listener = if role.http {
         match tokio::net::TcpListener::bind(("0.0.0.0", port)).await {

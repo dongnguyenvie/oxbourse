@@ -127,7 +127,7 @@ async fn complete_onboarding_once() {
 
 #[tokio::test]
 async fn directory_and_name_search_have_their_indexes() {
-    // ACC-191, ENG-600: the directory order is a partial btree on active members and the name
+    // ENG-600: the directory order is a partial btree on active members and the name
     // searches (`ILIKE '%q%'`, admin `ILIKE 'q%'`) a pg_trgm GIN index.
     let Some(db) = db() else { return };
     let def = |name: &'static str| {

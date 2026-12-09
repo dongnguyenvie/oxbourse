@@ -19,7 +19,7 @@ pub use errors::*;
 pub const ACTIVE_CACHE_TTL: Duration = Duration::from_secs(60);
 /// How long a held consent stays cached.
 pub const CONSENT_CACHE_TTL: Duration = Duration::from_secs(5 * 60);
-/// `last_active_at` is written at most once per window (ENG-575).
+/// `last_active_at` is written at most once per window (ENG-599).
 pub const LAST_ACTIVE_THROTTLE: Duration = Duration::from_secs(5 * 60);
 /// A restore token lives this long (ACC-62).
 pub const RESTORE_TOKEN_TTL: Duration = Duration::from_secs(15 * 60);

@@ -10,7 +10,7 @@ use super::otp::{OTP_TTL, mail_code_key};
 use crate::domain::jobs::{OTP_MAIL, OtpMailPayload};
 
 /// The retries of `auth.otp-mail`: 5 attempts 2 s apart, doubling (about 30 s in all), each
-/// bounded to 30 s, so a code reaches the member well inside its 10 minutes (ACC-12).
+/// bounded to 30 s, so a code reaches the member well inside its 10 minutes (ACC-11a).
 pub(crate) fn otp_mail_options() -> HandlerOptions {
     HandlerOptions::default()
         .attempts(5)
@@ -20,7 +20,7 @@ pub(crate) fn otp_mail_options() -> HandlerOptions {
 
 impl UseCases {
     /// Enqueues `auth.otp-mail` for one challenge; a second enqueue for the same challenge while
-    /// the first waits is a no-op (ENG-484).
+    /// the first waits is a no-op (ENG-588).
     pub async fn enqueue_otp_mail(&self, payload: &OtpMailPayload) -> Result<String, AppError> {
         self.jobs
             .enqueue_json(
@@ -34,7 +34,7 @@ impl UseCases {
 
     /// The run of `auth.otp-mail`: renders `otp-code` for the challenge's address and sends it. A
     /// challenge that expired, was used or was replaced sends nothing; a transport failure is
-    /// retried, a template failure is not (ENG-485). The code leaves the cache once mailed.
+    /// retried, a template failure is not (ENG-588). The code leaves the cache once mailed.
     pub async fn run_otp_mail(&self, payload: OtpMailPayload) -> JobResult {
         let key = mail_code_key(&payload.challenge_id);
         let code = self
@@ -86,7 +86,7 @@ mod tests {
     use crate::app::testing::Harness;
     use crate::domain::jobs::{OTP_MAIL, OtpMailPayload};
 
-    /// ACC-12: the request answers once the job is queued, so a mail server that is down never
+    /// ACC-11a: the request answers once the job is queued, so a mail server that is down never
     /// fails sign-in; the job retries the send and the code still arrives afterwards.
     #[tokio::test]
     async fn smtp_outage_does_not_fail_the_request() {
@@ -136,7 +136,7 @@ mod tests {
                 .unwrap()
                 .is_none()
         );
-        // a duplicate delivery after success sends nothing more (at least once, ENG-485)
+        // a duplicate delivery after success sends nothing more (at least once, ENG-588)
         h.cases.run_otp_mail(payload).await.unwrap();
         assert_eq!(h.mail.to("down@x.io").len(), 1);
     }

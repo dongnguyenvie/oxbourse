@@ -38,7 +38,7 @@ const METRICS: AdminMetric[] = [
   AdminMetric.REVENUE,
 ];
 
-/** Metrics dashboard (ADM-44..48): range, platform filter and the metrics report. */
+/** Metrics dashboard (ADM-45..48, ADM-50): range, platform filter and the metrics report. */
 export function useAdminMetrics() {
   const { can } = useAdminPermissions();
   const yesterday = addCalendarDays(todayInTimeZone(PRODUCT_TIME_ZONE), -1);
@@ -53,7 +53,7 @@ export function useAdminMetrics() {
   const busy = ref(false);
   const failure = ref<ApiFailure | null>(null);
 
-  // ADM-44: without `revenue:read` revenue is neither asked for nor shown.
+  // ADM-50: without `revenue:read` revenue is neither asked for nor shown.
   const metrics = computed(() =>
     METRICS.filter((metric) => metric !== AdminMetric.REVENUE || can(PermissionKey.REVENUE_READ)),
   );

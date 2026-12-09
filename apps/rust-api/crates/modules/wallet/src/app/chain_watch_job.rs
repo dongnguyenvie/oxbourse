@@ -177,7 +177,7 @@ fn retry(e: &impl std::fmt::Display) -> JobError {
 
 impl UseCases {
     /// The run of `wallet.chain-watch`. Idempotent: deposits are keyed by transfer and credits by
-    /// deposit, and a tick that fails rolls back whole (ENG-486).
+    /// deposit, and a tick that fails rolls back whole (ENG-588).
     pub async fn run_chain_watch(&self) -> JobResult {
         let Some(chain_id) = self.chain.chain_id().await.map_err(|e| retry(&e))? else {
             return Ok(());

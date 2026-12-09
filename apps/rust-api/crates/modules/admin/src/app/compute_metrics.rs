@@ -1,4 +1,4 @@
-//! The step the daily job and the backfill share (ADM-40..43).
+//! The step the daily job and the backfill share (ADM-40..42).
 
 use chrono::NaiveDate;
 use oxb_kernel_core::AppError;

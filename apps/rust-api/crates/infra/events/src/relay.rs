@@ -54,7 +54,7 @@ pub struct RelayHandle {
 impl RelayHandle {
     /// Stops the relay: the batch in flight finishes within `budget`, past it the task is aborted
     /// and the batch rolls back (its events are relayed on the next start). Runs after the queue
-    /// drained (ENG-575); a batch that meets the closed queue rolls back the same way, quietly.
+    /// drained (ENG-599); a batch that meets the closed queue rolls back the same way, quietly.
     pub async fn shutdown(self, budget: Duration) {
         let _ = self.stop.send(true);
         let abort = self.task.abort_handle();

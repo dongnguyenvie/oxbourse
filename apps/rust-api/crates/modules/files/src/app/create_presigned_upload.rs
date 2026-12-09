@@ -41,7 +41,7 @@ pub struct Presigned {
 }
 
 impl UseCases {
-    /// Presigns a direct upload and records the `PENDING` row (ENG-342), at most
+    /// Presigns a direct upload and records the `PENDING` row (ENG-606), at most
     /// [`UPLOADS_PER_HOUR`] per member across every feature (ENG-603).
     pub async fn create_presigned_upload(
         &self,

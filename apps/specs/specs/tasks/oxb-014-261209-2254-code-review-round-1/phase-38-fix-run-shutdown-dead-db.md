@@ -11,7 +11,7 @@ priority: P2
 owner: Dong Nguyen
 branch: task/oxb-14-38
 blocked_by: []
-specs: [ENG-575]
+specs: [ENG-599]
 created: 2026-12-10
 updated: "2026-12-10"
 order: 38
@@ -30,7 +30,7 @@ Plan: [OXB-14](./plan)
 
 ## Spec
 
-ENG-575. Since master was merged into plan/oxb-14, `run_boots_and_shuts_down` fails with `past SHUTDOWN_TIMEOUT_MS: ~6.0s` (memory drivers, dead database, workers on). Timings: the `queue` step uses its whole share (~1.9 s, a running job is waiting for a connection), then `db` close times out (~2 s): a database connect attempt is still running (`lazy_db` `acquire_timeout` 5 s). Aborting module `background()` tasks at the signal did not help. Not caused by OXB-14.15.
+ENG-599. Since master was merged into plan/oxb-14, `run_boots_and_shuts_down` fails with `past SHUTDOWN_TIMEOUT_MS: ~6.0s` (memory drivers, dead database, workers on). Timings: the `queue` step uses its whole share (~1.9 s, a running job is waiting for a connection), then `db` close times out (~2 s): a database connect attempt is still running (`lazy_db` `acquire_timeout` 5 s). Aborting module `background()` tasks at the signal did not help. Not caused by OXB-14.15.
 
 ## Files owned
 
