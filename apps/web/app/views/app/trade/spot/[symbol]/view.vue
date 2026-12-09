@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { navigateTo, useHead, useI18n } from '#imports';
 import { toDisplay } from '@repo/core';
+import { useRealtimeEvent } from '~/core/api/realtime';
 import { useErrorMessage } from '~/core/api/composables/use-error-message';
 import { ROUTES } from '~/core/navigation/routes';
 import { CandleChart } from '~/features/chart';
@@ -76,6 +77,13 @@ onMounted(() => {
 // Fills and cancels change what is available: the balances follow the lists.
 watch(
   () => [orders.open.value.rows.length, orders.trades.value.rows.length],
+  () => void wallet.refresh(),
+);
+
+// The private `balances` frame (SPT-29) reloads the balances tab at once.
+useRealtimeEvent(
+  'balances',
+  () => void wallet.refresh(),
   () => void wallet.refresh(),
 );
 
