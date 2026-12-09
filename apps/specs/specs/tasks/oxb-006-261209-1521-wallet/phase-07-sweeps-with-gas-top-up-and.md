@@ -3,7 +3,7 @@ title: OXB-6.7 Sweeps with gas top-up and hot/cold limits
 id: OXB-6.7
 kind: phase
 plan: OXB-6
-status: in-progress
+status: done
 area: rust
 model: opus
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 7
 started: "2026-12-09"
-started_at: "2026-12-09T12:18:22.774Z"
+finished: "2026-12-09"
+minutes: 30
 ---
 
 # OXB-6.7 Sweeps with gas top-up and hot/cold limits
@@ -88,3 +89,4 @@ WAL-23, WAL-24, WAL-33 (new: the sweep path), WAL-34 (new: the hot wallet limit 
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 30m: wallet.sweep job: native and ERC-20 sweeps to the hot wallet with gas top-ups from the hot wallet, allocator nonces, signed tx stored before broadcast, gas posted as fee expense, hot_wallet_max alert (wallet.hotWalletOverLimit); WAL-33, WAL-34
