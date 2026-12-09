@@ -14,6 +14,8 @@ use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc;
 
+#[cfg(feature = "binance")]
+pub mod binance;
 #[cfg(feature = "contract")]
 pub mod contract;
 #[cfg(feature = "okx")]

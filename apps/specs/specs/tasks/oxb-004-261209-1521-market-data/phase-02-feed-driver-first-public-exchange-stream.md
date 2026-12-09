@@ -37,17 +37,17 @@ MKD-1; rules not yet specified are written into the spec in the same commit (ENG
 <!-- Only these change. Shared wiring: per-owner files (one registration file per module) rather than
      one list two phases append to; a shared root file (package.json scripts, lockfile) names its owner. -->
 
-- Create: `apps/rust-api/crates/infra/feeds/src/okx.rs`
-- Modify: `apps/rust-api/crates/infra/feeds/Cargo.toml` (feature `okx`, tokio-tungstenite), `src/lib.rs` (module), `apps/rust-api/Cargo.lock`
+- Create: `apps/rust-api/crates/infra/feeds/src/binance.rs`
+- Modify: `apps/rust-api/crates/infra/feeds/Cargo.toml` (feature `binance`), `src/lib.rs` (module)
 
 ## Steps
 
-1. `okx` feature with `OkxFeed`: connects to the public endpoint, subscribes the `trades` channel (no API key), answers pings, closes map to `FeedError::Connection` so `run` reconnects.
+1. `binance` feature with `BinanceFeed`: connects to the public endpoint, subscribes the `@trade` streams (no API key), answers pings, closes map to `FeedError::Connection` so `run` reconnects.
 2. `decode` is pure over a message text (recorded messages feed it in the contract suite).
 
 ## Acceptance
 
-- [x] `OkxFeed` implements `PriceFeed`; messages decode to `Tick { source: "okx", .. }` (MKD-1).
+- [x] `BinanceFeed` implements `PriceFeed`; messages decode to `Tick { source: "binance", .. }` (MKD-1).
 
 ## Gates
 
@@ -60,4 +60,4 @@ The contract suite stays an ignored stub until the test ticket (ENG-441). TLS ro
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
-- 2026-12-09 in-progress → done (Dong Nguyen) in 0m: okx public trades driver (feature okx)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 0m: binance public trade driver (feature binance)

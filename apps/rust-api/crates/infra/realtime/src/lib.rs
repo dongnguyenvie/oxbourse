@@ -9,11 +9,20 @@
 //! as [`Frame`] JSON, so a member connected to any API process (on a shared `PUBSUB_DRIVER`)
 //! gets the event.
 //!
+//! Public market streams (MKD-20, XAP-20, [`streams`]): a client subscribes with a text frame
+//! `{ "op": "subscribe" | "unsubscribe", "streams": [..], "id"? }` ([`ClientRequest`]) and gets
+//! `subscribed` / `unsubscribed` or `streamError` back; each process subscribes to a stream's
+//! pub/sub topic once and fans its frames out to its sockets. Every socket has one bounded send
+//! queue ([`outbox`], MKD-21): conflated streams keep their newest frame, trades drop oldest-first
+//! with a `gap` frame, a queue full for `WS_SLOW_MS` or an event that finds it full closes the
+//! socket with 4008.
+//!
 //! Close codes ([`close_code`], ENG-37, ENG-590): 1001 on shutdown, 4001 when the session behind the
 //! socket ended (sign-out, revocation, ban, suspension, expired token; re-checked on every ping
-//! through [`SessionCheck`]), 4008 when the client is too slow and missed an event, 4029 above
-//! the per-member socket cap; 1003 / 1009 when a client sends a data frame / one above
-//! [`MAX_INBOUND_MESSAGE`], 1011 when a subscription fails or is lost.
+//! through [`SessionCheck`]), 4008 when the client is too slow (MKD-21), 4029 above the
+//! per-member socket cap; 1003 / 1009 when a client sends a binary frame or a text frame that is
+//! not a [`ClientRequest`] / one above [`MAX_INBOUND_MESSAGE`], 1011 when a subscription fails
+//! or is lost.
 //!
 //! Wiring: build a [`Hub`] from the pub/sub component and [`HubConfig`], hand it to modules as
 //! `Arc<dyn Sender>` / `Arc<dyn Closer>`, plug the auth module's [`SessionCheck`] with
@@ -24,11 +33,14 @@ use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 
 mod hub;
+mod outbox;
+pub mod streams;
 #[cfg(test)]
 mod testutil;
 pub mod upgrade;
 
 pub use hub::{DEFAULT_PING_EVERY, Hub, HubConfig, Member};
+pub use streams::{MAX_STREAMS_PER_SOCKET, StreamClass, StreamSender, stream_class};
 
 /// Subprotocol the hub selects when the client offers it (browsers offer it beside their token,
 /// see [`upgrade::TOKEN_PROTOCOL_PREFIX`]); `core/api/realtime.ts` relies on it.
@@ -37,9 +49,32 @@ pub const SUBPROTOCOL: &str = "oxb.realtime.v1";
 /// Default cap of open sockets per member on one process (`REALTIME_MAX_SOCKETS_PER_MEMBER`).
 pub const DEFAULT_MAX_SOCKETS_PER_MEMBER: usize = 10;
 
-/// Largest frame or message a client may send (bytes). Clients send only control frames (a pong
-/// echoes at most 125 bytes); anything larger is refused before it is buffered and closes the
-/// socket with [`close_code::MESSAGE_TOO_BIG`].
+/// Default bound of a socket's send queue in frames (`WS_CLIENT_QUEUE`, MKD-21).
+pub const DEFAULT_CLIENT_QUEUE: usize = 1024;
+
+/// Default time a socket's send queue may stay full before it closes with 4008 (`WS_SLOW_MS`,
+/// MKD-21).
+pub const DEFAULT_SLOW_AFTER: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// The frame type of a trade gap notice: `{ stream, dropped }` (MKD-21).
+pub const GAP_EVENT: &str = "gap";
+/// Replies to a [`ClientRequest`]: `{ id?, streams }` / `{ id?, code, streams }`.
+pub const SUBSCRIBED_EVENT: &str = "subscribed";
+pub const UNSUBSCRIBED_EVENT: &str = "unsubscribed";
+pub const STREAM_ERROR_EVENT: &str = "streamError";
+
+/// `streamError` codes.
+pub mod stream_error {
+    /// A name is not a public stream ([`crate::stream_class`]); nothing was subscribed.
+    pub const STREAM_UNKNOWN: &str = "STREAM_UNKNOWN";
+    /// The socket would hold more than [`crate::MAX_STREAMS_PER_SOCKET`] streams; nothing was
+    /// subscribed.
+    pub const TOO_MANY_STREAMS: &str = "TOO_MANY_STREAMS";
+}
+
+/// Largest frame or message a client may send (bytes): control frames and [`ClientRequest`]s;
+/// anything larger is refused before it is buffered and closes the socket with
+/// [`close_code::MESSAGE_TOO_BIG`].
 pub const MAX_INBOUND_MESSAGE: usize = 4 * 1024;
 
 /// Per-socket read buffer (bytes): sized for control frames, not tungstenite's 128 KiB default,
@@ -56,7 +91,7 @@ pub mod close_code {
     pub const NORMAL: u16 = 1000;
     /// Going away: the server shuts down; the client reconnects.
     pub const GOING_AWAY: u16 = 1001;
-    /// The client sent a data frame; clients send none.
+    /// The client sent a binary frame or a text frame that is not a [`crate::ClientRequest`].
     pub const UNSUPPORTED_DATA: u16 = 1003;
     /// The client sent a frame or message above [`crate::MAX_INBOUND_MESSAGE`].
     pub const MESSAGE_TOO_BIG: u16 = 1009;
@@ -66,7 +101,8 @@ pub mod close_code {
     /// Sign-out, revocation, ban, suspension or an expired token: the client refreshes its token
     /// or signs out; it never reconnects blindly.
     pub const SESSION_ENDED: u16 = 4001;
-    /// The client did not keep up and missed events: reconnect and refetch.
+    /// The client did not keep up (MKD-21): an event found its queue full, or the queue stayed
+    /// full for `WS_SLOW_MS`. Reconnect and refetch.
     pub const TOO_SLOW: u16 = 4008;
     /// The member already has the maximum number of sockets open.
     pub const TOO_MANY_SOCKETS: u16 = 4029;
@@ -81,6 +117,9 @@ pub enum RealtimeError {
     /// The pub/sub component failed.
     #[error("realtime: {0}")]
     PubSub(#[from] oxb_infra_pubsub::PubSubError),
+    /// Not a public stream name ([`stream_class`]).
+    #[error("realtime: unknown stream {0:?}")]
+    UnknownStream(String),
     /// [`Hub::close`] ran out of budget; the sockets left were cut.
     #[error("realtime: {0} socket(s) cut at the shutdown deadline")]
     ShutdownTimeout(usize),
@@ -137,6 +176,24 @@ pub trait Closer: Send + Sync {
         code: u16,
         reason: &str,
     ) -> Result<()>;
+}
+
+/// What a client may send: subscribe to or unsubscribe from public streams (MKD-20).
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ClientRequest {
+    pub op: ClientOp,
+    pub streams: Vec<String>,
+    /// Echoed in the reply.
+    #[serde(default)]
+    pub id: Option<u64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ClientOp {
+    Subscribe,
+    Unsubscribe,
 }
 
 /// Re-checks the session behind a socket's access token on every ping (ENG-37); the auth module
