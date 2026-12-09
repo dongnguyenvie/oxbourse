@@ -3,7 +3,7 @@ title: "OXB-8.17 Trigger orders (stop, stop-limit, TP/SL) and futures depth"
 id: OXB-8.17
 kind: phase
 plan: OXB-8
-status: in-progress
+status: done
 area: rust
 model: opus
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 17
 started: "2026-12-09"
-started_at: "2026-12-09T13:22:45.178Z"
+finished: "2026-12-09"
+minutes: 30
 ---
 
 # OXB-8.17 Trigger orders (stop, stop-limit, TP/SL) and futures depth
@@ -39,8 +40,7 @@ MKD ids on the branch (ENG-531).
 - Create: `apps/rust-api/migrations/20261209181701_futures_trigger_orders.sql`,
   `apps/rust-api/crates/modules/futures/src/app/triggers.rs`,
   `apps/rust-api/crates/modules/futures/src/{app,http}/get_futures_depth.rs`,
-  `apps/rust-api/crates/app/src/adapters/futures_depth.rs`, web order book panel under
-  `apps/web/app/features/futures-trade/`
+  `apps/web/app/features/futures-trade/futures-trade-api.ts`
 - Modify: `apps/rust-api/crates/modules/futures/**` (order types, gateway, cancel, projector,
   streams, compat), `apps/rust-api/crates/app/src/risk/mod.rs`, `apps/rust-api/crates/app/src/adapters/{futures_matching,spot_depth,mod}.rs`,
   `apps/rust-api/crates/app/src/modules/futures.rs`, `packages/core` (futures enums),
@@ -74,20 +74,40 @@ MKD ids on the branch (ENG-531).
 
 ## Acceptance
 
-- [ ] Conditional orders are admitted by FUT-9, held `untriggered` with their margin, fired by
+- [x] Conditional orders are admitted by FUT-9, held `untriggered` with their margin, fired by
       `TriggerBook` on mark or last ticks under the FUT-7 message id, OCO and reduce-only rules
       applied (FUT-7, FUT-8, FUT-10); integer money only, every hold released once.
-- [ ] Attached TP/SL arm on the parent's first fill and expire when it ends unfilled; armed TP/SL
+- [x] Attached TP/SL arm on the parent's first fill and expire when it ends unfilled; armed TP/SL
       expire when the position goes flat (FUT-8).
-- [ ] Futures depth snapshot and stream; the futures page shows the book and takes stop and TP/SL
+- [x] Futures depth snapshot and stream; the futures page shows the book and takes stop and TP/SL
       orders.
 
 ## Gates
 
-- [ ] `pnpm gates:rust`, `pnpm gates:web`, `pnpm lint:spec` 0 duplicates; no tests (OXB-8.12).
+- [x] `pnpm gates:rust`, `pnpm gates:web`, `pnpm lint:spec` 0 duplicates, `check:migrations`,
+      `check:user-data`, `typecheck:all`; no tests (OXB-8.12).
 
 ## Notes
+
+- Renumbered from OXB-8.14 (the test phase filed 8.14..8.16 on `task/oxb-8-12`); branch
+  `task/oxb-8-14`. Migration `20261209181701_futures_trigger_orders.sql`.
+- Design: the stored `untriggered` rows are the trigger book's source of truth. The risk loop
+  rebuilds `TriggerBook` per tick from them (armed = no parent or the parent filled), so a restart
+  loses nothing and needs no trigger snapshot; the module applies a tick's decisions in one
+  transaction (status check `untriggered`), then appends under the FUT-7 message id; a lost append
+  is re-sent under the same id (FUT-19). Arming, parent-ended and position-flat expiries happen in
+  the projector's transaction (FUT-8, FUT-18).
+- A fired market execution goes as an IOC limit at the slippage cap around the firing tick's
+  price; its hold stays the one placed at the cap around the stop price (settlement takes at most
+  the hold, FUT-13).
+- Depth: `SpotDepth` generalized over the engine name in `adapters/spot_depth.rs`
+  (`FuturesDepth` on `perp`); the web reuses the spot `OrderBookPanel` with `fetchPerpDepth`.
+- New rules: FUT-18, FUT-19, FUT-20, XAP-39, XUI-16, MKD-27; edited FUT-12, FUT-17, RSK-28,
+  XAP-36, XUI-15. New code `WOULD_IMMEDIATELY_TRIGGER` (compat `-2021`).
+- Tests for OXB-8.12 to un-ignore: the 4 stop / TP-SL stubs of `oxb_engine_risk` `tests/tables.rs`,
+  `getFuturesDepth` (app and http), `placeFuturesOrder` rules and http (conditional types).
 
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 30m

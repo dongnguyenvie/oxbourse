@@ -1361,7 +1361,9 @@
       "type": "Type",
       "kind": {
         "LIMIT": "Limit",
-        "MARKET": "Market"
+        "MARKET": "Market",
+        "STOP_MARKET": "Stop market",
+        "STOP_LIMIT": "Stop limit"
       },
       "tif": "Time in force",
       "tifs": {
@@ -1376,10 +1378,15 @@
       "quantity": "Quantity ({asset})",
       "percent": "Share of available margin",
       "reduceOnly": "Reduce only",
+      "stopPrice": "Stop price ({asset})",
+      "working": "Trigger on",
+      "workings": {
+        "MARK": "Mark price",
+        "LAST": "Last price"
+      },
       "takeProfit": "Take profit",
       "stopLoss": "Stop loss",
-      "soon": "Soon",
-      "tpslSoon": "Take-profit, stop-loss and stop orders are not available yet.",
+      "tpslHint": "Optional: a take-profit and a stop-loss close the position at market once this order has filled.",
       "marginNeeded": "Margin needed (estimate)",
       "minNotional": "Minimum order value",
       "fees": "Fees (maker / taker)",
@@ -1399,7 +1406,13 @@
         "LOT_OFF": "The quantity must be a multiple of {step}.",
         "BELOW_MINIMUM": "The order value is below the minimum of {min}.",
         "LEVERAGE_OFF": "Leverage must be a whole number from 1 to {max}.",
-        "NOT_ENOUGH": "Your available futures balance is too low for this margin."
+        "NOT_ENOUGH": "Your available futures balance is too low for this margin.",
+        "STOP_REQUIRED": "Enter a stop price.",
+        "STOP_TICK_OFF": "The stop price must be a multiple of {tick}.",
+        "TP_TICK_OFF": "The take-profit price must be a multiple of {tick}.",
+        "SL_TICK_OFF": "The stop-loss price must be a multiple of {tick}.",
+        "TP_SIDE": "A take-profit must be above the order price for a buy and below it for a sell.",
+        "SL_SIDE": "A stop-loss must be below the order price for a buy and above it for a sell."
       }
     },
     "errors": {

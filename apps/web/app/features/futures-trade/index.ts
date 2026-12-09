@@ -9,4 +9,5 @@
  */
 export { default as FuturesOrderForm } from './components/futures-order-form.vue';
 export { usePerpMarkets } from './composables/use-perp-markets';
+export { fetchPerpDepth } from './futures-trade-api';
 export type { PerpMarket, PerpSide, SettleFunds } from './futures-trade-types';
