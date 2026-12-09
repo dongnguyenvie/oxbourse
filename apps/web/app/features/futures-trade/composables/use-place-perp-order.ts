@@ -3,13 +3,15 @@ import { placeFuturesOrder, setFuturesLeverage } from '~/core/api/__generated__/
 import type {
   FuturesOrder,
   PlaceFuturesOrderInputBodyTimeInForce,
+  PlaceFuturesOrderInputBodyWorkingType,
 } from '~/core/api/__generated__/member/models';
 import { errorFailure, type ApiFailure } from '~/core/api/api-errors';
-import { draftIssue } from '../order-validation';
+import { draftIssue, hasLimitPrice, isStop } from '../order-validation';
 import type { PerpDraft, PerpIssue, PerpMarket, SettleFunds } from '../futures-trade-types';
 
 /**
- * XUI-5: places a perp order (FUT-3, FUT-4). The form's checks run first (`draftIssue`); a refused
+ * XUI-5 / XUI-16: places a perp order (FUT-3, FUT-4, FUT-18): limit, market, stop-market or
+ * stop-limit, with an optional attached take-profit and stop-loss. The form's checks run first (`draftIssue`); a refused
  * draft never reaches the API. When the typed leverage differs from the member's current one on the
  * symbol it is set first (`setFuturesLeverage`, RSK-10). One `Idempotency-Key` per attempt, kept
  * across retries so a repeat returns the first result (XAP-2); `reset()` makes a new one.
@@ -39,7 +41,10 @@ export function usePlacePerpOrder() {
     failure.value = null;
     issue.value = draftIssue(draft, market, funds);
     if (issue.value) return null;
-    const limit = draft.kind === 'LIMIT';
+    const limit = hasLimitPrice(draft);
+    const stop = isStop(draft);
+    const tp = draft.takeProfit.trim();
+    const sl = draft.stopLoss.trim();
     submitting.value = true;
     try {
       if (draft.leverage !== currentLeverage) {
@@ -62,6 +67,14 @@ export function usePlacePerpOrder() {
                 price: draft.price.trim(),
               }
             : {}),
+          ...(stop
+            ? {
+                stopPrice: draft.stopPrice.trim(),
+                workingType: draft.workingType as PlaceFuturesOrderInputBodyWorkingType,
+              }
+            : {}),
+          ...(tp !== '' ? { takeProfitPrice: tp } : {}),
+          ...(sl !== '' ? { stopLossPrice: sl } : {}),
         },
         { headers: { 'Idempotency-Key': key } },
       );

@@ -12,15 +12,24 @@ import { Label } from '~/shared/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~/shared/ui/select';
 import { Slider } from '~/shared/ui/slider';
 import { usePlacePerpOrder } from '../composables/use-place-perp-order';
-import { marginNeeded, sizeForPercent } from '../order-validation';
-import type { PerpDraft, PerpKind, PerpMarket, PerpSide, PerpTif, SettleFunds } from '../futures-trade-types';
+import { hasLimitPrice, isStop, marginNeeded, sizeForPercent } from '../order-validation';
+import type {
+  PerpDraft,
+  PerpKind,
+  PerpMarket,
+  PerpSide,
+  PerpTif,
+  PerpWorking,
+  SettleFunds,
+} from '../futures-trade-types';
 
 /**
- * XUI-5 / XUI-15: the futures order form (spot's column plus leverage). Long (buy) and short
- * (sell), limit (GTC, IOC, FOK, post-only) and market orders, reduce-only (FUT-4), a leverage
- * slider up to the market's cap (RSK-10), the margin the order takes and the available futures
- * balance. TP/SL fields are shown but disabled: stop and TP/SL orders come with the risk service
- * (FUT-3). Every number is a decimal string checked on scaled integers (XUI-7).
+ * XUI-5 / XUI-15 / XUI-16: the futures order form (spot's column plus leverage). Long (buy) and
+ * short (sell), limit (GTC, IOC, FOK, post-only), market, stop-market and stop-limit orders (a
+ * stop price on the mark or the last price, FUT-18), an attached take-profit and stop-loss (FUT-8),
+ * reduce-only (FUT-4), a leverage slider up to the market's cap (RSK-10), the margin the order
+ * takes and the available futures balance. Every number is a decimal string checked on scaled
+ * integers (XUI-7).
  */
 const props = defineProps<{
   market: PerpMarket;
@@ -45,11 +54,16 @@ const draft = reactive<PerpDraft>({
   quantity: '',
   reduceOnly: false,
   leverage: startLeverage(),
+  stopPrice: '',
+  workingType: 'MARK',
+  takeProfit: '',
+  stopLoss: '',
 });
 const percent = ref([0]);
 const leverageModel = computed(() => [draft.leverage]);
 const halted = computed(() => props.market.status === 'HALTED');
-const isLimit = computed(() => draft.kind === 'LIMIT');
+const isLimit = computed(() => hasLimitPrice(draft));
+const isStopKind = computed(() => isStop(draft));
 const available = computed(() =>
   props.funds ? `${toDisplay(props.funds.availableMinor, props.funds.scale)} ${props.funds.code}` : '—',
 );
@@ -81,6 +95,9 @@ watch(
   () => {
     draft.price = props.market.markPrice ?? props.market.lastPrice ?? '';
     draft.quantity = '';
+    draft.stopPrice = '';
+    draft.takeProfit = '';
+    draft.stopLoss = '';
     draft.leverage = startLeverage();
     percent.value = [0];
     place.reset();
@@ -126,6 +143,8 @@ async function submit() {
   if (!order) return;
   place.reset();
   draft.quantity = '';
+  draft.takeProfit = '';
+  draft.stopLoss = '';
   percent.value = [0];
   pushAlert(t('futuresTrade.form.placed'), { status: 'success' });
   emit('placed');
@@ -168,6 +187,8 @@ async function submit() {
             <SelectContent>
               <SelectItem value="LIMIT">{{ $t('futuresTrade.form.kind.LIMIT') }}</SelectItem>
               <SelectItem value="MARKET">{{ $t('futuresTrade.form.kind.MARKET') }}</SelectItem>
+              <SelectItem value="STOP_MARKET">{{ $t('futuresTrade.form.kind.STOP_MARKET') }}</SelectItem>
+              <SelectItem value="STOP_LIMIT">{{ $t('futuresTrade.form.kind.STOP_LIMIT') }}</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -207,6 +228,34 @@ async function submit() {
       <div class="flex justify-between text-xs text-muted-foreground">
         <span>{{ $t('futuresTrade.form.available') }}</span>
         <span class="font-mono tabular-nums">{{ available }}</span>
+      </div>
+
+      <div v-if="isStopKind" class="grid grid-cols-2 gap-2">
+        <div class="flex flex-col gap-1">
+          <Label for="perp-stop">{{ $t('futuresTrade.form.stopPrice', { asset: funds?.code ?? '' }) }}</Label>
+          <Input
+            id="perp-stop"
+            v-model="draft.stopPrice"
+            inputmode="decimal"
+            autocomplete="off"
+            class="h-9 font-mono tabular-nums"
+            :placeholder="market.tickSize"
+          />
+        </div>
+        <div class="flex flex-col gap-1">
+          <Label for="perp-working">{{ $t('futuresTrade.form.working') }}</Label>
+          <Select
+            :model-value="draft.workingType"
+            @update:model-value="draft.workingType = $event as PerpWorking"
+          >
+            <SelectTrigger id="perp-working" class="h-9"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem v-for="w in ['MARK', 'LAST']" :key="w" :value="w">
+                {{ $t(`futuresTrade.form.workings.${w}`) }}
+              </SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       <div v-if="isLimit" class="flex flex-col gap-1">
@@ -253,17 +302,31 @@ async function submit() {
         {{ $t('futuresTrade.form.reduceOnly') }}
       </label>
 
-      <fieldset class="grid grid-cols-2 gap-2" disabled>
+      <fieldset class="grid grid-cols-2 gap-2">
         <div class="flex flex-col gap-1">
           <Label for="perp-tp">{{ $t('futuresTrade.form.takeProfit') }}</Label>
-          <Input id="perp-tp" class="h-8 font-mono" :placeholder="$t('futuresTrade.form.soon')" />
+          <Input
+            id="perp-tp"
+            v-model="draft.takeProfit"
+            inputmode="decimal"
+            autocomplete="off"
+            class="h-8 font-mono tabular-nums"
+            :placeholder="market.tickSize"
+          />
         </div>
         <div class="flex flex-col gap-1">
           <Label for="perp-sl">{{ $t('futuresTrade.form.stopLoss') }}</Label>
-          <Input id="perp-sl" class="h-8 font-mono" :placeholder="$t('futuresTrade.form.soon')" />
+          <Input
+            id="perp-sl"
+            v-model="draft.stopLoss"
+            inputmode="decimal"
+            autocomplete="off"
+            class="h-8 font-mono tabular-nums"
+            :placeholder="market.tickSize"
+          />
         </div>
       </fieldset>
-      <p class="text-xs text-muted-foreground">{{ $t('futuresTrade.form.tpslSoon') }}</p>
+      <p class="text-xs text-muted-foreground">{{ $t('futuresTrade.form.tpslHint') }}</p>
 
       <dl class="flex flex-col gap-1 text-xs text-muted-foreground">
         <div class="flex justify-between">

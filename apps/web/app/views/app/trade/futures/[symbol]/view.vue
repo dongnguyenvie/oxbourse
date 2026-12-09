@@ -5,7 +5,14 @@ import { useErrorMessage } from '~/core/api/composables/use-error-message';
 import { ROUTES } from '~/core/navigation/routes';
 import { CandleChart } from '~/features/chart';
 import { FuturesPositionsTable, useFuturesPositions } from '~/features/futures-positions';
-import { FuturesOrderForm, usePerpMarkets, type PerpSide, type SettleFunds } from '~/features/futures-trade';
+import {
+  FuturesOrderForm,
+  fetchPerpDepth,
+  usePerpMarkets,
+  type PerpSide,
+  type SettleFunds,
+} from '~/features/futures-trade';
+import { OrderBookPanel } from '~/features/spot-market';
 import { useWallet } from '~/features/wallet';
 import EmptyState from '~/shared/components/empty-state.vue';
 import LoadError from '~/shared/components/load-error.vue';
@@ -16,7 +23,8 @@ import { Skeleton } from '~/shared/ui/skeleton';
 
 /**
  * XUI-5 / XUI-15: the futures screen at `/app/trade/futures/:symbol`. Spot's grid
- * `[chart 1fr | form 304]` with the positions tab under the chart; under 760px one column with a
+ * `[chart 1fr | book 288 | form 304]` with the positions tab under the chart; the book is the spot
+ * panel fed by `getFuturesDepth` and `depth.<symbol>` (FUT-20); under 760px one column with a
  * sticky long / short bar that jumps to the form.
  */
 const props = defineProps<{ symbol: string }>();
@@ -29,6 +37,10 @@ const positions = useFuturesPositions();
 const side = ref<PerpSide>('BUY');
 
 const market = computed(() => markets.market(props.symbol));
+const scale = computed(() => ({
+  tickSize: market.value?.tickSize ?? '1',
+  lotSize: market.value?.stepSize ?? '1',
+}));
 const funds = computed<SettleFunds | null>(() => {
   const asset = wallet.assets.value.find((a) => a.id === market.value?.settleAssetId);
   if (!asset) return null;
@@ -103,6 +115,7 @@ function jumpToForm(next: PerpSide) {
       <div class="area-ch min-w-0">
         <CandleChart :symbol="symbol" />
       </div>
+      <OrderBookPanel class="area-bk" :symbol="symbol" :scale="scale" :load-snapshot="fetchPerpDepth" />
       <div class="area-fm flex min-w-0 flex-col gap-2">
         <FuturesOrderForm
           v-model:side="side"
@@ -144,9 +157,12 @@ function jumpToForm(next: PerpSide) {
 .trade-grid {
   display: grid;
   gap: 6px;
-  grid-template-columns: minmax(0, 1fr) 304px;
-  grid-template-areas: 'tk tk' 'ch fm' 'bt fm';
+  grid-template-columns: minmax(0, 1fr) 288px 304px;
+  grid-template-areas: 'tk tk tk' 'ch bk fm' 'bt bt fm';
   align-items: start;
+}
+.area-bk {
+  grid-area: bk;
 }
 .area-tk {
   grid-area: tk;
@@ -165,8 +181,14 @@ function jumpToForm(next: PerpSide) {
 }
 @media (max-width: 1100px) {
   .trade-grid {
+    grid-template-columns: minmax(0, 1fr) 304px;
+    grid-template-areas: 'tk tk' 'ch ch' 'bk fm' 'bt bt';
+  }
+}
+@media (max-width: 760px) {
+  .trade-grid {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'tk' 'ch' 'fm' 'bt';
+    grid-template-areas: 'tk' 'ch' 'bk' 'fm' 'bt';
   }
 }
 @media (max-width: 760px) {

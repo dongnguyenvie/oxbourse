@@ -3,7 +3,7 @@ title: "OXB-8.13 Risk service loop: mark, funding, liquidation wiring"
 id: OXB-8.13
 kind: phase
 plan: OXB-8
-status: blocked
+status: done
 area: rust
 model: opus
 brainstorm: no
@@ -17,6 +17,7 @@ updated: "2026-12-09"
 order: 13
 started: "2026-12-09"
 minutes: 19
+finished: "2026-12-09"
 ---
 
 # OXB-8.13 Risk service loop: mark, funding, liquidation wiring
@@ -106,3 +107,4 @@ free ids on the merged branch (ENG-531).
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
 - 2026-12-09 in-progress → blocked (Dong Nguyen): risk loop (mark, funding application RSK-34, liquidator feed and settlement, RSK-22 pause, LIQ_* config), leverage re-hold, FUT-10 cancels done; left: stop / stop-limit / TP/SL through TriggerBook (FUT-3, FUT-7, FUT-8)
+- 2026-12-09 blocked → done (Dong Nguyen): triggers moved to OXB-8.17

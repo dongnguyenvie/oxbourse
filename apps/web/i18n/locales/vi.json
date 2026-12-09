@@ -1361,7 +1361,9 @@
       "type": "Loại lệnh",
       "kind": {
         "LIMIT": "Giới hạn",
-        "MARKET": "Thị trường"
+        "MARKET": "Thị trường",
+        "STOP_MARKET": "Dừng thị trường",
+        "STOP_LIMIT": "Dừng giới hạn"
       },
       "tif": "Hiệu lực lệnh",
       "tifs": {
@@ -1376,10 +1378,15 @@
       "quantity": "Khối lượng ({asset})",
       "percent": "Tỷ lệ ký quỹ khả dụng",
       "reduceOnly": "Chỉ giảm vị thế",
+      "stopPrice": "Giá kích hoạt ({asset})",
+      "working": "Kích hoạt theo",
+      "workings": {
+        "MARK": "Giá đánh dấu",
+        "LAST": "Giá khớp gần nhất"
+      },
       "takeProfit": "Chốt lời",
       "stopLoss": "Cắt lỗ",
-      "soon": "Sắp có",
-      "tpslSoon": "Lệnh chốt lời, cắt lỗ và lệnh dừng chưa được hỗ trợ.",
+      "tpslHint": "Không bắt buộc: chốt lời và cắt lỗ đóng vị thế theo giá thị trường sau khi lệnh này được khớp.",
       "marginNeeded": "Ký quỹ cần (ước tính)",
       "minNotional": "Giá trị lệnh tối thiểu",
       "fees": "Phí (maker / taker)",
@@ -1399,7 +1406,13 @@
         "LOT_OFF": "Khối lượng phải là bội số của {step}.",
         "BELOW_MINIMUM": "Giá trị lệnh thấp hơn mức tối thiểu {min}.",
         "LEVERAGE_OFF": "Đòn bẩy phải là số nguyên từ 1 đến {max}.",
-        "NOT_ENOUGH": "Số dư futures khả dụng không đủ cho ký quỹ này."
+        "NOT_ENOUGH": "Số dư futures khả dụng không đủ cho ký quỹ này.",
+        "STOP_REQUIRED": "Nhập giá kích hoạt.",
+        "STOP_TICK_OFF": "Giá kích hoạt phải là bội số của {tick}.",
+        "TP_TICK_OFF": "Giá chốt lời phải là bội số của {tick}.",
+        "SL_TICK_OFF": "Giá cắt lỗ phải là bội số của {tick}.",
+        "TP_SIDE": "Giá chốt lời phải cao hơn giá lệnh khi mua và thấp hơn khi bán.",
+        "SL_SIDE": "Giá cắt lỗ phải thấp hơn giá lệnh khi mua và cao hơn khi bán."
       }
     },
     "errors": {

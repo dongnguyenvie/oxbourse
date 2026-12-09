@@ -1,10 +1,42 @@
 import { decimalsOf, floorToStep, notionalOf, parseScaled, pow10 } from '~/features/spot-trade';
 import type { PerpDraft, PerpIssue, PerpMarket, SettleFunds } from './futures-trade-types';
 
-/** The price an order is valued at: its own limit price, else the mark, else the last price. */
+/** Whether the order carries its own limit price (`LIMIT`, `STOP_LIMIT`). */
+export function hasLimitPrice(draft: Pick<PerpDraft, 'kind'>): boolean {
+  return draft.kind === 'LIMIT' || draft.kind === 'STOP_LIMIT';
+}
+
+/** Whether the order waits for a trigger (FUT-18). */
+export function isStop(draft: Pick<PerpDraft, 'kind'>): boolean {
+  return draft.kind === 'STOP_MARKET' || draft.kind === 'STOP_LIMIT';
+}
+
+/**
+ * The price an order is valued at: its own limit price, a stop-market's stop price, else the mark,
+ * else the last price.
+ */
 export function referencePrice(draft: PerpDraft, market: PerpMarket): string | null {
-  if (draft.kind === 'LIMIT') return draft.price.trim() === '' ? null : draft.price.trim();
+  const own = (text: string) => (text.trim() === '' ? null : text.trim());
+  if (hasLimitPrice(draft)) return own(draft.price);
+  if (draft.kind === 'STOP_MARKET') return own(draft.stopPrice);
   return market.markPrice ?? market.lastPrice;
+}
+
+/** True when `price` is a positive multiple of the market's tick (scaled integers, XUI-7). */
+function onTick(price: string, market: PerpMarket): boolean {
+  const tickScale = decimalsOf(market.tickSize);
+  const p = parseScaled(price, tickScale);
+  const tick = parseScaled(market.tickSize, tickScale)!;
+  return p !== null && p > 0n && p % tick === 0n;
+}
+
+/** `a` compared with `b` as decimals: -1, 0 or 1; `null` when one does not read. */
+function compare(a: string, b: string): number | null {
+  const scale = Math.max(decimalsOf(a), decimalsOf(b));
+  const x = parseScaled(a, scale);
+  const y = parseScaled(b, scale);
+  if (x === null || y === null) return null;
+  return x === y ? 0 : x > y ? 1 : -1;
 }
 
 /**
@@ -24,7 +56,7 @@ export function marginNeeded(draft: PerpDraft, market: PerpMarket, funds: Settle
 }
 
 /**
- * XUI-5 / XUI-7, FUT-3: the checks the form makes before it sends, from the market's filters, the
+ * XUI-5 / XUI-7 / XUI-16, FUT-3: the checks the form makes before it sends, from the market's filters, the
  * leverage cap and the futures wallet. The API checks the same again; this only saves a round trip.
  * All arithmetic is on scaled integers.
  */
@@ -36,20 +68,32 @@ export function draftIssue(
   if (!Number.isInteger(draft.leverage) || draft.leverage < 1 || draft.leverage > market.maxLeverage) {
     return 'LEVERAGE_OFF';
   }
-  if (draft.kind === 'LIMIT') {
+  if (isStop(draft)) {
+    if (draft.stopPrice.trim() === '') return 'STOP_REQUIRED';
+    if (!onTick(draft.stopPrice, market)) return 'STOP_TICK_OFF';
+  }
+  if (hasLimitPrice(draft)) {
     if (draft.price.trim() === '') return 'PRICE_REQUIRED';
-    const tickScale = decimalsOf(market.tickSize);
-    const price = parseScaled(draft.price, tickScale);
-    const tick = parseScaled(market.tickSize, tickScale)!;
-    if (price === null || price <= 0n || price % tick !== 0n) return 'TICK_OFF';
+    if (!onTick(draft.price, market)) return 'TICK_OFF';
+  }
+  // Attached TP/SL (FUT-8): on the tick, a buy's take-profit above the reference and its
+  // stop-loss below; a sell the other way.
+  const reference = referencePrice(draft, market);
+  const up = draft.side === 'BUY' ? 1 : -1;
+  if (draft.takeProfit.trim() !== '') {
+    if (!onTick(draft.takeProfit, market)) return 'TP_TICK_OFF';
+    if (reference && compare(draft.takeProfit, reference) !== up) return 'TP_SIDE';
+  }
+  if (draft.stopLoss.trim() !== '') {
+    if (!onTick(draft.stopLoss, market)) return 'SL_TICK_OFF';
+    if (reference && compare(draft.stopLoss, reference) !== -up) return 'SL_SIDE';
   }
   if (draft.quantity.trim() === '') return 'QUANTITY_REQUIRED';
   const stepScale = decimalsOf(market.stepSize);
   const qty = parseScaled(draft.quantity, stepScale);
   const step = parseScaled(market.stepSize, stepScale)!;
   if (qty === null || qty <= 0n || qty % step !== 0n) return 'LOT_OFF';
-  const price = referencePrice(draft, market);
-  const notional = price ? notionalOf(price, draft.quantity) : null;
+  const notional = reference ? notionalOf(reference, draft.quantity) : null;
   if (notional !== null) {
     const scale = Math.max(decimalsOf(notional), decimalsOf(market.minNotional));
     if (parseScaled(notional, scale)! < parseScaled(market.minNotional, scale)!) return 'BELOW_MINIMUM';
