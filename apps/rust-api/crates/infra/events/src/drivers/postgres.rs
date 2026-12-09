@@ -346,7 +346,7 @@ mod tests {
         names.sort();
         assert_eq!(
             names,
-            ["push.on-a-b", "audit.on-a-b"],
+            ["audit.on-a-b", "push.on-a-b"],
             "one job per listening lane"
         );
         assert_eq!(

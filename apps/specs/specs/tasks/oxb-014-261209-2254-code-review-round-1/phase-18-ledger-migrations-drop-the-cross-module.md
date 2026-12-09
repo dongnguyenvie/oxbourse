@@ -67,4 +67,4 @@ A new migration (`pnpm gen rust:migration ledger drop-asset-fk`, never edit an a
 ## Log
 
 - 2026-12-10 todo → in-progress (Dong Nguyen)
-- 2026-12-10 in-progress → done (Dong Nguyen) in 48m: Dropped ledger_adjustments asset FK; ledger native enums became text + CHECK (migration 20261210143201); ENG-104 money-table exception; ledger tests pass on migrated PG
+- 2026-12-10 in-progress → done (Dong Nguyen) in 48m: Dropped ledger_adjustments asset FK; ledger native enums became text + CHECK (migration 20261210150100); ENG-104 money-table exception; ledger tests pass on migrated PG

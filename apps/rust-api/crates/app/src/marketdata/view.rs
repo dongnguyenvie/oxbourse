@@ -292,4 +292,46 @@ mod tests {
             assert!(data.get("takerSide").is_none());
         }
     }
+
+    fn keys(v: &serde_json::Value) -> Vec<&str> {
+        let mut k: Vec<&str> = v.as_object().unwrap().keys().map(String::as_str).collect();
+        k.sort_unstable();
+        k
+    }
+
+    #[test]
+    fn public_frames_have_the_mkd_13_shapes() {
+        // OXB-14.8: MKD-13 and MKD-25 agree on these shapes; the web reads exactly these keys.
+        let depth = DepthDiff {
+            first_update_id: 4,
+            last_update_id: 4,
+            bids: vec![(100, 2)],
+            asks: vec![(101, 0)],
+        }
+        .to_json();
+        assert_eq!(keys(&depth), ["U", "a", "b", "u"]);
+        assert_eq!(depth["b"], serde_json::json!([["100", "2"]]));
+        assert_eq!(depth["a"], serde_json::json!([["101", "0"]]));
+        let trade = PublicTrade {
+            id: 1,
+            price: 10,
+            size: 2,
+            taker_side: Side::Buy,
+        }
+        .to_json();
+        assert_eq!(keys(&trade), ["id", "price", "qty", "side"]);
+        assert_eq!(
+            (trade["price"].as_str(), trade["qty"].as_str()),
+            (Some("10"), Some("2"))
+        );
+        let ticker = Ticker {
+            last: Some(10),
+            bid: Some((9, 3)),
+            ask: None,
+        }
+        .to_json();
+        assert_eq!(keys(&ticker), ["ask", "bid", "last"]);
+        assert_eq!(ticker["bid"], serde_json::json!(["9", "3"]));
+        assert!(ticker["ask"].is_null());
+    }
 }

@@ -23,6 +23,7 @@ use crate::admin_common::App;
 pub async fn member(a: &App) -> (String, String) {
     let db = &a.rt.deps.db;
     let id = seed_user(db, &email("binary")).await;
+    oxb_kernel_testkit::seed_consent(db, &id).await;
     let sid = seed_session(
         db,
         &id,

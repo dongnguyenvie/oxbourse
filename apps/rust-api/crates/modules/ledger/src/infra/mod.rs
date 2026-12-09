@@ -161,6 +161,23 @@ pub async fn balances(conn: Conn<'_>, ids: &[Uuid]) -> Result<Vec<Balance>, DbEr
     rows.into_iter().map(Balance::try_from).collect()
 }
 
+/// Σ cached balances of the real book's credit-normal accounts of `asset_id` (member wallets, locked
+/// holds and system liabilities such as `fees`): what the exchange owes in the asset (WAL-27), in
+/// minor units. Without a lock; a transient mismatch with the chain is the reconciler's tolerance.
+pub async fn real_liabilities(conn: Conn<'_>, asset_id: Uuid) -> Result<String, DbError> {
+    let mut guard = conn.acquire().await?;
+    let (sum,): (String,) = sqlx::query_as(
+        "SELECT COALESCE(SUM(b.balance), 0)::text FROM ledger_accounts a \
+         JOIN ledger_balances b ON b.account_id = a.id \
+         WHERE a.asset_id = $1 AND a.book = 'real' AND a.normal_side = 'credit'",
+    )
+    .bind(asset_id)
+    .fetch_one(&mut *guard)
+    .await
+    .map_err(DbError::from_sqlx)?;
+    Ok(sum)
+}
+
 /// One row to write: the entry.
 pub struct EntryRow<'a> {
     pub id: Uuid,

@@ -38,7 +38,7 @@ const EDGE_RULES = [
   },
   {
     from: 'app',
-    to: ['module', 'port', 'kernel', 'infra', 'engine'],
+    to: ['module', 'port', 'other-port', 'kernel', 'infra', 'engine'],
     why: 'app wires modules, ports, infra, engines and kernel',
   },
   {
@@ -337,8 +337,12 @@ for (const [name, c] of crates) {
 // ---- Rule: table ownership (ENG-567, ENG-581, ENG-129) ---------------------------------------
 
 // Known breaches, each one a follow-up that removes its line (the check fails on any other).
-// None stands: the ledger's asset read goes through the assets reader (`LedgerAssets`, OXB-14.20).
-const TABLE_EXCEPTIONS = new Set([]);
+// wallet and faucet (from master's wallet plan) read the asset registry directly (OXB-14.37).
+const TABLE_EXCEPTIONS = new Set([
+  'oxb_mod_wallet:assets',
+  'oxb_mod_wallet:asset_networks',
+  'oxb_mod_faucet:assets',
+]);
 const CREATE_TABLE = /CREATE TABLE (?:IF NOT EXISTS )?(?:"?public"?\.)?"?(\w+)"?\s*\(/gi;
 const PARTITION_OF = /CREATE TABLE (?:IF NOT EXISTS )?(?:"?public"?\.)?"?\w+"?\s+PARTITION OF/i;
 const TABLE_USE =

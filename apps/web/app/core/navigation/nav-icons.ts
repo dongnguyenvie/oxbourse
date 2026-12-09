@@ -1,5 +1,7 @@
 import {
+  ArrowUpFromLine,
   Coins,
+  Droplets,
   BookOpenCheck,
   CandlestickChart,
   FileText,
@@ -8,6 +10,7 @@ import {
   LifeBuoy,
   LineChart,
   ScrollText,
+  ShieldAlert,
   Settings,
   House,
   UserCog,
@@ -29,6 +32,7 @@ export const ADMIN_NAV_ICONS: Record<(typeof ADMIN_NAV)[number]['icon'], Compone
   LayoutDashboard,
   Users,
   ScrollText,
+  ShieldAlert,
   LifeBuoy,
   LineChart,
   Settings,
@@ -36,5 +40,7 @@ export const ADMIN_NAV_ICONS: Record<(typeof ADMIN_NAV)[number]['icon'], Compone
   UserCog,
   Coins,
   BookOpenCheck,
+  ArrowUpFromLine,
+  Droplets,
   CandlestickChart,
 };

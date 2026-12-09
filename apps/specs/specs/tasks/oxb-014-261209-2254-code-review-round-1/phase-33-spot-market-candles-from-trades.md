@@ -11,7 +11,7 @@ priority: P1
 owner: Dong Nguyen
 branch: task/oxb-14-33
 blocked_by: [OXB-14.7]
-specs: [MKD-10, MKD-11, MKD-25, MKD-29, SPT-10]
+specs: [MKD-10, MKD-11, MKD-25, MKD-30, SPT-10]
 created: 2026-12-09
 updated: "2026-12-10"
 order: 33
@@ -30,7 +30,7 @@ Spot markets chart their own trades: fills of `evt.spot.<shard>` fold into `mark
 
 ## Spec
 
-MKD-29 (new), MKD-10, MKD-11, MKD-25.
+MKD-30 (new), MKD-10, MKD-11, MKD-25.
 
 ## Brainstorm
 
@@ -49,7 +49,7 @@ MKD-29 (new), MKD-10, MKD-11, MKD-25.
 
 1. Add `ts_ms` to the event log `Record` (memory clock, JetStream publish time).
 2. `record_trade` returns the changed candles; `CandleFold` converts ticks and lots with the market units and folds at the record time.
-3. Wire the fold into the spot depth feed (`Sinks`); spec MKD-29; tests.
+3. Wire the fold into the spot depth feed (`Sinks`); spec MKD-30; tests.
 
 ## Acceptance
 
@@ -64,4 +64,4 @@ MKD-29 (new), MKD-10, MKD-11, MKD-25.
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
-- 2026-12-10 in-progress → done (Dong Nguyen) in 11m: Spot trades fold into market candles at the event log record time (MKD-29); fold/gap/replay test passed on Postgres before the final fmt.
+- 2026-12-10 in-progress → done (Dong Nguyen) in 11m: Spot trades fold into market candles at the event log record time (MKD-30); fold/gap/replay test passed on Postgres before the final fmt.

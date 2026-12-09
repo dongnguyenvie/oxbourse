@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use axum::extract::State;
-use oxb_kernel_http::{HttpResult, Json, MemberAuth};
+use oxb_kernel_http::{HttpResult, Json, MemberAuthSkipConsent};
 
 use super::schemas::OkOutputBody;
 use crate::app::UseCases;
@@ -19,7 +19,7 @@ use crate::app::UseCases;
 )]
 pub(super) async fn sign_out(
     State(cases): State<Arc<UseCases>>,
-    MemberAuth(m): MemberAuth,
+    MemberAuthSkipConsent(m): MemberAuthSkipConsent,
 ) -> HttpResult<Json<OkOutputBody>> {
     cases.sign_out(&m.session_id).await?;
     Ok(Json(OkOutputBody::new(true)))

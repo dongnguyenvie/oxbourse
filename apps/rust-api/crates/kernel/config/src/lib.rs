@@ -12,8 +12,9 @@ mod vars;
 
 pub use error::{ConfigError, ConfigErrors};
 pub use groups::{
-    App, Auth, Db, DeployMode, Driver, Drivers, Engine, EventLogDriver, Http, Limits, Mail, Market,
-    MarketFeed, MmBot, Observability, Push, Realtime, Redis, Storage,
+    App, Auth, Chain, Db, DeployMode, Driver, Drivers, Engine, EventLogDriver,
+    FAUCET_LIMITS_DEFAULT, Faucet, FaucetLimit, Http, Limits, Mail, Market, MarketFeed, MmBot,
+    Observability, Push, Realtime, Redis, Signer, SignerDriver, Storage,
 };
 pub use secret::Secret;
 pub use vars::{Reader, Vars};
@@ -35,6 +36,12 @@ pub struct Config {
     pub auth: Auth,
     /// Mail.
     pub mail: Mail,
+    /// Signer.
+    pub signer: Signer,
+    /// Chain.
+    pub chain: Chain,
+    /// The demo faucet (FCT-1..3).
+    pub faucet: Faucet,
     /// Push.
     pub push: Push,
     /// Storage.
@@ -89,6 +96,9 @@ impl Config {
             drivers: Drivers::read(&mut r),
             auth: Auth::read(&mut r),
             mail: Mail::read(&mut r),
+            signer: Signer::read(&mut r),
+            chain: Chain::read(&mut r),
+            faucet: Faucet::read(&mut r),
             push: Push::read(&mut r),
             storage: Storage::read(&mut r),
             engine: Engine::read(&mut r),
@@ -196,7 +206,108 @@ mod tests {
             ("JWT_PUBLIC_KEY", "pub"),
             ("BAN_LIST_SECRET", "s"),
             ("SMTP_HOST", "smtp.example.com"),
+            ("SIGNER", "remote"),
+            ("SIGNER_REMOTE_URL", "https://signer.example.com"),
+            ("SIGNER_REMOTE_SECRET", "s"),
         ]
+    }
+
+    /// The variable names `groups.rs` reads: its upper-case literals with an underscore inside
+    /// (`"MM_"` is a prefix, `"UTC"` a default).
+    fn config_var_names() -> Vec<String> {
+        include_str!("groups.rs")
+            .split('"')
+            .skip(1)
+            .step_by(2)
+            .filter(|t| {
+                t.len() > 2
+                    && t.contains('_')
+                    && !t.ends_with('_')
+                    && t.chars()
+                        .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+            })
+            .map(str::to_owned)
+            .collect()
+    }
+
+    #[test]
+    fn env_example_lists_every_config_var() {
+        // ENG-73 (OXB-14.9): `LOG_FORMAT` was read but missing from the example.
+        let listed: std::collections::BTreeSet<&str> = EXAMPLE
+            .lines()
+            .map(|l| l.trim().trim_start_matches('#').trim())
+            .filter_map(|l| l.split_once('=').map(|(k, _)| k))
+            .collect();
+        let names = config_var_names();
+        assert!(names.len() > 50, "{names:?}");
+        let missing: Vec<&String> = names
+            .iter()
+            .filter(|n| !listed.contains(n.as_str()))
+            .collect();
+        assert!(missing.is_empty(), "not in .env.example: {missing:?}");
+        for n in [
+            "LOG_FORMAT",
+            "OTEL_EXPORTER_OTLP_ENDPOINT",
+            "MM_ENABLED",
+            "MARKET_FEED",
+        ] {
+            assert!(listed.contains(n), "{n}");
+        }
+    }
+
+    /// `(file, variable)` for each `env::var("X")` outside this crate, outside tests, where `X`
+    /// is a variable the typed Config reads (or an `MM_*` one).
+    fn direct_reads() -> Vec<(String, String)> {
+        fn walk(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+            for e in std::fs::read_dir(dir).unwrap().flatten() {
+                let p = e.path();
+                let name = e.file_name().to_string_lossy().into_owned();
+                if p.is_dir() {
+                    if !["tests", "examples", "benches", "target"].contains(&name.as_str()) {
+                        walk(&p, out);
+                    }
+                } else if name.ends_with(".rs") && name != "build.rs" {
+                    out.push(p);
+                }
+            }
+        }
+        let names = config_var_names();
+        let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut files = Vec::new();
+        walk(&crates, &mut files);
+        let mut found = Vec::new();
+        for f in files {
+            let shown = f
+                .strip_prefix(&crates)
+                .unwrap()
+                .to_string_lossy()
+                .replace('\\', "/");
+            if shown.starts_with("kernel/config/") {
+                continue;
+            }
+            let text = std::fs::read_to_string(&f).unwrap();
+            let live = text.split("#[cfg(test)]").next().unwrap_or_default();
+            for part in live.split("env::var(\"").skip(1) {
+                let var = part.split('"').next().unwrap_or_default();
+                if var.starts_with("MM_") || names.iter().any(|n| n == var) {
+                    found.push((shown.clone(), var.to_owned()));
+                }
+            }
+        }
+        found
+    }
+
+    #[test]
+    fn config_vars_are_read_through_the_typed_config() {
+        // OXB-14.9: `Vars::from_process` never writes the environment, so a direct
+        // `std::env::var` misses a value set only in `.env` (MM_ENABLED, LOG_FORMAT, OTLP).
+        let found = direct_reads();
+        assert!(found.is_empty(), "read past the typed Config: {found:?}");
+    }
+
+    #[test]
+    fn seed_reads_mm_member_id_through_config() {
+        assert!(direct_reads().is_empty(), "{:?}", direct_reads());
     }
 
     #[test]
@@ -221,8 +332,19 @@ mod tests {
 
     #[test]
     fn defaults_match_env_example() {
-        let from_example = Config::from_vars(&example_vars()).expect("the example boots");
+        let mut from_example = Config::from_vars(&example_vars()).expect("the example boots");
         let from_empty = cfg(&[]).expect("an empty environment boots on defaults");
+        // The one value the example sets on purpose: the dev xpub of the mock signer's deposit
+        // keys (WAL-10); unset, deposit addresses are off.
+        assert!(
+            from_example
+                .signer
+                .deposit_xpub
+                .as_deref()
+                .is_some_and(|x| x.starts_with("xpub")),
+        );
+        assert_eq!(from_empty.signer.deposit_xpub, None);
+        from_example.signer.deposit_xpub = None;
         assert_eq!(format!("{from_example:?}"), format!("{from_empty:?}"));
         assert_eq!(from_empty.http.port, 7001);
         assert_eq!(from_empty.db.statement_timeout.as_millis(), 10_000);
@@ -281,6 +403,36 @@ mod tests {
     }
 
     #[test]
+    fn faucet_limits() {
+        let c = cfg(&[]).unwrap();
+        assert!(!c.faucet.enabled);
+        let usdt = c.faucet.limit("USDT").unwrap();
+        assert_eq!(
+            (usdt.per_request, usdt.per_day),
+            (10_000_000_000, 50_000_000_000)
+        );
+        assert!(c.faucet.limit("BTC").is_none());
+        let c = cfg(&[
+            ("DEMO_FAUCET_ENABLED", "true"),
+            ("FAUCET_LIMITS", " USDT=5/10 "),
+        ])
+        .unwrap();
+        assert!(c.faucet.enabled);
+        assert_eq!(c.faucet.limits.len(), 1);
+        for bad in [
+            "USDT=5",
+            "USDT=0/10",
+            "USDT=11/10",
+            "usdt=1/2",
+            "USDT=1/2,USDT=1/2",
+            "X=-1/2",
+        ] {
+            let err = cfg(&[("FAUCET_LIMITS", bad)]).unwrap_err();
+            assert_eq!(vars_of(&err), ["FAUCET_LIMITS"], "{bad}");
+        }
+    }
+
+    #[test]
     fn workers_off_memory_queue_refused() {
         let c = cfg(&[]).unwrap();
         assert!(c.check_workers(true).is_ok());
@@ -308,10 +460,28 @@ mod tests {
             "JWT_PRIVATE_KEY",
             "JWT_PUBLIC_KEY",
             "BAN_LIST_SECRET",
+            "SIGNER",
         ] {
             assert!(v.contains(&var), "{var} in {v:?}");
         }
         // SMTP_HOST defaults to localhost when empty, so it is satisfied.
+        // WAL-31: production refuses the mock signer; remote needs its URL and secret.
+        let mut p = prod();
+        p.push(("SIGNER", "mock"));
+        assert_eq!(vars_of(&cfg(&p).unwrap_err()), ["SIGNER"]);
+        let mut p = prod();
+        p.retain(|(k, _)| !k.starts_with("SIGNER_REMOTE"));
+        assert_eq!(
+            vars_of(&cfg(&p).unwrap_err()),
+            ["SIGNER_REMOTE_URL", "SIGNER_REMOTE_SECRET"]
+        );
+        // FCT-2: production refuses the demo faucet.
+        let mut p = prod();
+        p.push(("DEMO_FAUCET_ENABLED", "true"));
+        assert_eq!(vars_of(&cfg(&p).unwrap_err()), ["DEMO_FAUCET_ENABLED"]);
+        let mut p = prod();
+        p.push(("DEMO_FAUCET_ENABLED", "false"));
+        assert!(cfg(&p).is_ok());
         // NODE_ENV alone selects production when APP_ENV is unset
         let mut p = prod();
         p.retain(|(k, _)| *k != "APP_ENV");

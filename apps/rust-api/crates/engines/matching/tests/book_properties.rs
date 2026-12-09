@@ -380,6 +380,10 @@ impl Run {
         match reason {
             RejectReason::DuplicateOrder => assert!(before.iter().any(|r| r.id == o.id), "{ctx}"),
             RejectReason::ZeroSize => {}
+            RejectReason::ZeroPrice => assert!(
+                matches!(o.kind, OrderKind::Limit { price, .. } if price.0 == 0),
+                "{ctx}"
+            ),
             RejectReason::DeadlinePassed => panic!("{ctx}: the matcher never checks a deadline"),
             RejectReason::NoLiquidity => assert!(opp.is_empty(), "{ctx}: no liquidity with makers"),
             RejectReason::PostOnlyWouldTake => {
@@ -1012,6 +1016,42 @@ fn cancel_is_refused_for_another_member_and_for_an_unknown_id() {
         }]
     );
     assert_eq!(m.book().len(), 1);
+}
+
+#[test]
+fn a_zero_price_limit_is_refused_and_a_quote_market_taker_cannot_panic_on_it() {
+    let mut m = Matcher::new(SymbolSpec::new(1, 1)).unwrap();
+    let out = exec(&mut m, &limit(1, A, Side::Sell, 0, 5, TimeInForce::Gtc, 1));
+    assert_eq!(
+        out,
+        vec![Event::OrderRejected {
+            id: OrderId(1),
+            member: A,
+            reason: RejectReason::ZeroPrice
+        }]
+    );
+    assert!(m.book().is_empty());
+    // no resting zero-price order, so a quote-sized market buy has nothing to divide by
+    exec(
+        &mut m,
+        &limit(2, A, Side::Sell, 100, 5, TimeInForce::Gtc, 2),
+    );
+    let out = exec(
+        &mut m,
+        &Command::Place(NewOrder {
+            id: OrderId(3),
+            member: B,
+            side: Side::Buy,
+            kind: OrderKind::Market {
+                amount: MarketAmount::Quote(1_000),
+            },
+            seq: oxb_engine_matching::Seq(3),
+        }),
+    );
+    assert!(
+        out.iter()
+            .any(|e| matches!(e, Event::Trade(t) if t.price.0 == 100))
+    );
 }
 
 #[test]

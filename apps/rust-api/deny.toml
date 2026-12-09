@@ -11,6 +11,7 @@ unmaintained = "workspace"
 # Format: { id = "RUSTSEC-YYYY-NNNN", reason = "why it is safe here; expires YYYY-MM-DD" }.
 # Every entry below expires on the date in its reason; a later phase bumps the dependency and removes it.
 ignore = [
+  { id = "RUSTSEC-2026-0387", reason = "crypto-bigint 0.5.5 via k256 0.13 / elliptic-curve 0.13 (oxb_infra_signer, mock signer with public test keys only; production signs in the external signer, WAL-31); the fix needs elliptic-curve 0.14; expires 2027-01-31" },
   { id = "RUSTSEC-2026-0592", reason = "url Url::origin() on nested blob: URLs: the API never calls it on untrusted input; bump url; expires 2027-01-31" },
   { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek AVX-512 backend: not used on the supported targets without the avx512 feature; bump; expires 2027-01-31" },
   { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained: replaced by a maintained crate in a later phase; expires 2027-01-31" },

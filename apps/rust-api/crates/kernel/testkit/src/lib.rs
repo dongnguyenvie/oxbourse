@@ -149,6 +149,23 @@ pub async fn seed_user_with(db: &Db, email: &str, status: &str) -> String {
     id
 }
 
+/// Accepted Terms and Privacy at version `1` for `user_id` (ACC-27): what a member needs to pass
+/// `MemberAuth` in a test app whose legal versions are the defaults.
+pub async fn seed_consent(db: &Db, user_id: &str) {
+    for doc in ["TERMS", "PRIVACY"] {
+        sqlx::query(
+            "INSERT INTO consents (id, user_id, document, version) \
+             VALUES ($1::uuid, $2::uuid, $3, '1')",
+        )
+        .bind(ids::new_string())
+        .bind(user_id)
+        .bind(doc)
+        .execute(db.pool())
+        .await
+        .expect("seed consent");
+    }
+}
+
 /// A live session row of `user_id` on `device_id`; returns its id.
 pub async fn seed_session(
     db: &Db,

@@ -302,6 +302,7 @@ pub mod sql {
             EntryKind::Liquidation => "liquidation",
             EntryKind::Insurance => "insurance",
             EntryKind::Adjustment => "adjustment",
+            EntryKind::Faucet => "faucet",
         }
     }
 
