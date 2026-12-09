@@ -28,6 +28,9 @@ pub(crate) const PRODUCTION: &[(&str, &str)] = &[
     ("BAN_LIST_SECRET", "ban-secret-ban-secret-ban-secret"),
     ("SMS_PROVIDER", "twilio"),
     ("SMTP_HOST", "smtp.example.com"),
+    ("SIGNER", "remote"),
+    ("SIGNER_REMOTE_URL", "https://signer.example.com"),
+    ("SIGNER_REMOTE_SECRET", "signer-secret-signer-secret-12"),
 ];
 
 /// Collects the log lines of a scope.

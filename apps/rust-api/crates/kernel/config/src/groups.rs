@@ -34,6 +34,16 @@ pub enum SmsProvider {
     Email,
 }
 
+/// SIGNER (WAL-30): the transaction signer of the wallet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SignerDriver {
+    /// Public Anvil test keys; refused in production (WAL-31).
+    #[default]
+    Mock,
+    /// An external signer or KMS over HTTP.
+    Remote,
+}
+
 #[derive(Debug, Clone)]
 pub struct App {
     pub node_env: String,
@@ -142,6 +152,17 @@ pub struct Sms {
     pub twilio_auth_token: Sec,
     pub twilio_messaging_service_sid: Option<String>,
     pub twilio_from: Option<String>,
+}
+
+/// The wallet signer (WAL-30, WAL-31, SEC-5). No variable holds a key or mnemonic.
+#[derive(Debug, Clone)]
+pub struct Signer {
+    pub driver: SignerDriver,
+    /// `SIGNER_REMOTE_URL`: base URL of the external signer.
+    pub remote_url: Option<String>,
+    /// `SIGNER_REMOTE_SECRET`: HMAC key of the request signature (a request credential).
+    pub remote_secret: Sec,
+    pub remote_timeout: Duration,
 }
 
 #[derive(Debug, Clone)]
@@ -378,6 +399,29 @@ impl Sms {
             twilio_auth_token: r.secret("TWILIO_AUTH_TOKEN"),
             twilio_messaging_service_sid: r.opt("TWILIO_MESSAGING_SERVICE_SID"),
             twilio_from: r.opt("TWILIO_FROM"),
+        }
+    }
+}
+
+impl Signer {
+    pub(crate) fn read(r: &mut Reader) -> Self {
+        let driver = match r.string("SIGNER", "mock").as_str() {
+            "mock" => SignerDriver::Mock,
+            "remote" => SignerDriver::Remote,
+            other => {
+                r.push(crate::ConfigError::Invalid {
+                    var: "SIGNER",
+                    value: other.to_string(),
+                    reason: "is not one of mock, remote".into(),
+                });
+                SignerDriver::Mock
+            }
+        };
+        Self {
+            driver,
+            remote_url: r.opt("SIGNER_REMOTE_URL"),
+            remote_secret: r.secret("SIGNER_REMOTE_SECRET"),
+            remote_timeout: r.millis("SIGNER_REMOTE_TIMEOUT_MS", 10_000),
         }
     }
 }

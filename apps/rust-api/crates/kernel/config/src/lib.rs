@@ -12,7 +12,7 @@ mod vars;
 pub use error::{ConfigError, ConfigErrors};
 pub use groups::{
     App, Auth, Db, DeployMode, Driver, Drivers, Http, Limits, Mail, Observability, Push, Realtime,
-    Redis, Sms, SmsProvider, Storage,
+    Redis, Signer, SignerDriver, Sms, SmsProvider, Storage,
 };
 pub use secret::Secret;
 pub use vars::{Reader, Vars};
@@ -28,6 +28,7 @@ pub struct Config {
     pub auth: Auth,
     pub mail: Mail,
     pub sms: Sms,
+    pub signer: Signer,
     pub push: Push,
     pub storage: Storage,
     pub observability: Observability,
@@ -54,6 +55,7 @@ impl Config {
             auth: Auth::read(&mut r),
             mail: Mail::read(&mut r),
             sms: Sms::read(&mut r),
+            signer: Signer::read(&mut r),
             push: Push::read(&mut r),
             storage: Storage::read(&mut r),
             observability: Observability::read(&mut r),
@@ -154,6 +156,9 @@ mod tests {
             ("BAN_LIST_SECRET", "s"),
             ("SMS_PROVIDER", "twilio"),
             ("SMTP_HOST", "smtp.example.com"),
+            ("SIGNER", "remote"),
+            ("SIGNER_REMOTE_URL", "https://signer.example.com"),
+            ("SIGNER_REMOTE_SECRET", "s"),
         ]
     }
 
@@ -241,6 +246,7 @@ mod tests {
             "JWT_PUBLIC_KEY",
             "BAN_LIST_SECRET",
             "SMS_PROVIDER",
+            "SIGNER",
         ] {
             assert!(v.contains(&var), "{var} in {v:?}");
         }
@@ -251,6 +257,16 @@ mod tests {
             let err = cfg(&p).unwrap_err();
             assert_eq!(vars_of(&err), ["SMS_PROVIDER"], "{provider}");
         }
+        // WAL-31: production refuses the mock signer; remote needs its URL and secret.
+        let mut p = prod();
+        p.push(("SIGNER", "mock"));
+        assert_eq!(vars_of(&cfg(&p).unwrap_err()), ["SIGNER"]);
+        let mut p = prod();
+        p.retain(|(k, _)| !k.starts_with("SIGNER_REMOTE"));
+        assert_eq!(
+            vars_of(&cfg(&p).unwrap_err()),
+            ["SIGNER_REMOTE_URL", "SIGNER_REMOTE_SECRET"]
+        );
         // NODE_ENV alone selects production when APP_ENV is unset
         let mut p = prod();
         p.retain(|(k, _)| *k != "APP_ENV");

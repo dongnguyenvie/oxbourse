@@ -53,8 +53,8 @@ Crates `crates/modules/wallet`, `crates/infra/chain` (EVM RPC client), `crates/i
 
 | ID | Rule |
 |---|---|
-| WAL-30 | `Signer` is a trait in `crates/infra/signer` with drivers: `mock` (in repo, deterministic keys from the public Anvil test mnemonic, refuses chain ids other than 31337/11155111) and `remote` (HTTP to an external signer or KMS, mTLS or signed requests). No driver reads a private key or mnemonic from the repo, env file or database. |
-| WAL-31 | Production config with `SIGNER=mock` fails at startup (`APP_ENV=production`). |
+| WAL-30 | `Signer` is a trait in `crates/infra/signer` (`oxb_infra_signer`): `address(key)` and `sign(request)` of an EIP-1559 transaction, where `key` is `hot` (the hot wallet) or `deposit/<i>` (deposit address `i`) and the request carries the audit fields of WAL-32; it returns the signed raw transaction and its hash. Drivers, chosen by `SIGNER`: `mock` (in repo, deterministic keys from the public Anvil test mnemonic, hot = `m/44'/60'/0'/0/0`, deposit `i` = `m/44'/60'/1'/0/i`) and `remote` (HTTP to an external signer or KMS at `SIGNER_REMOTE_URL`: `POST /v1/address`, `POST /v1/sign` answering `{ yParity, r, s }`, each request signed with HMAC-SHA256 of `<timestamp>.<body>` under `SIGNER_REMOTE_SECRET`, mTLS in front when wanted); the remote driver assembles the transaction itself and refuses a signature that does not recover to the key's address or has a high `s`. Both drivers refuse chain ids other than 31337 (Anvil) and 11155111 (Sepolia). No driver reads a private key or mnemonic from the repo, env file or database. |
+| WAL-31 | Production config with `SIGNER=mock` (the default) fails at startup (`APP_ENV=production`, `kernel/config`); `SIGNER=remote` without `SIGNER_REMOTE_URL` or `SIGNER_REMOTE_SECRET` fails in every environment. |
 | WAL-32 | Every signing request is logged (audit, without key material) with withdrawal id, amount, destination and the staff approval if any. |
 
 ## Parity notes

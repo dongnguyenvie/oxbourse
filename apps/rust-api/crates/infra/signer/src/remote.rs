@@ -1,0 +1,225 @@
+//! The `remote` driver of `oxb_infra_signer`: HTTP to an external signer or KMS that holds the keys
+//! (WAL-30, SEC-5). Requests are signed: `x-signer-timestamp` (unix seconds) and
+//! `x-signer-signature` = hex HMAC-SHA256 of `<timestamp>.<body>` with `SIGNER_REMOTE_SECRET`, a
+//! request credential, not key material. mTLS, when wanted, sits in front (a proxy or the KMS
+//! endpoint itself).
+//!
+//! - `POST <url>/v1/address` `{ "key": "hot" | "deposit/<i>" }` → `{ "address": "0x…" }`
+//! - `POST <url>/v1/sign` `{ "key", "chainId", "nonce", "maxPriorityFeePerGas", "maxFeePerGas",
+//!   "gasLimit", "to", "value", "data", "signingHash", "audit": { "purpose", "reference", "amount",
+//!   "destination", "approvedBy" } }` (integers as decimal strings, bytes as `0x` hex) →
+//!   `{ "yParity": 0 | 1, "r": "0x…", "s": "0x…" }`
+//!
+//! The driver assembles the raw transaction itself and checks the signature recovers to the key's
+//! address over the transaction it sent, so a faulty or hostile answer never becomes a signed
+//! transaction for something else.
+
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use async_trait::async_trait;
+use aws_lc_rs::hmac;
+use serde::{Deserialize, Serialize};
+
+use crate::tx::{signed_raw, signing_hash};
+use crate::types::{from_hex, to_hex};
+use crate::{
+    Address, KeyRef, Result, SignRequest, SignedTx, Signer, SignerError, audit, ensure_chain_id,
+};
+
+/// Where the external signer is and how requests are signed.
+#[derive(Clone)]
+pub struct RemoteOptions {
+    /// Base URL, e.g. `https://signer.internal:8443`.
+    pub url: String,
+    /// HMAC key of the request signature.
+    pub secret: Vec<u8>,
+    pub timeout: Duration,
+}
+
+impl std::fmt::Debug for RemoteOptions {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RemoteOptions")
+            .field("url", &self.url)
+            .field("secret", &"<redacted>")
+            .field("timeout", &self.timeout)
+            .finish()
+    }
+}
+
+/// Client of an external signer.
+#[derive(Debug, Clone)]
+pub struct RemoteSigner {
+    base: String,
+    key: hmac::Key,
+    http: reqwest::Client,
+}
+
+impl RemoteSigner {
+    pub fn new(opts: RemoteOptions) -> Result<Self> {
+        if opts.secret.is_empty() {
+            return Err(SignerError::Backend(
+                "remote signer needs a request secret".into(),
+            ));
+        }
+        let http = reqwest::Client::builder()
+            .timeout(opts.timeout)
+            .build()
+            .map_err(|e| SignerError::Backend(format!("http client: {e}")))?;
+        Ok(Self {
+            base: opts.url.trim_end_matches('/').to_string(),
+            key: hmac::Key::new(hmac::HMAC_SHA256, &opts.secret),
+            http,
+        })
+    }
+
+    async fn post<B: Serialize, R: for<'de> Deserialize<'de>>(
+        &self,
+        path: &str,
+        body: &B,
+    ) -> Result<R> {
+        let body = serde_json::to_vec(body)
+            .map_err(|e| SignerError::Backend(format!("encode request: {e}")))?;
+        let ts = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0)
+            .to_string();
+        let mut signed = Vec::with_capacity(ts.len() + 1 + body.len());
+        signed.extend_from_slice(ts.as_bytes());
+        signed.push(b'.');
+        signed.extend_from_slice(&body);
+        let sig = to_hex(hmac::sign(&self.key, &signed).as_ref());
+        let resp = self
+            .http
+            .post(format!("{}{path}", self.base))
+            .header("content-type", "application/json")
+            .header("x-signer-timestamp", ts)
+            .header("x-signer-signature", sig)
+            .body(body)
+            .send()
+            .await
+            .map_err(|e| SignerError::Backend(format!("{path}: {e}")))?;
+        let status = resp.status();
+        if !status.is_success() {
+            return Err(SignerError::Backend(format!("{path}: status {status}")));
+        }
+        resp.json::<R>()
+            .await
+            .map_err(|e| SignerError::Backend(format!("{path}: decode answer: {e}")))
+    }
+}
+
+#[derive(Serialize)]
+struct AddressBody {
+    key: String,
+}
+
+#[derive(Deserialize)]
+struct AddressAnswer {
+    address: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AuditBody<'a> {
+    purpose: &'static str,
+    reference: &'a str,
+    amount: &'a str,
+    destination: String,
+    approved_by: Option<&'a str>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SignBody<'a> {
+    key: String,
+    chain_id: String,
+    nonce: String,
+    max_priority_fee_per_gas: String,
+    max_fee_per_gas: String,
+    gas_limit: String,
+    to: String,
+    value: String,
+    data: String,
+    signing_hash: String,
+    audit: AuditBody<'a>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SignAnswer {
+    y_parity: u8,
+    r: String,
+    s: String,
+}
+
+fn word(name: &str, hex: &str) -> Result<[u8; 32]> {
+    let b = from_hex(hex).map_err(|e| SignerError::Backend(format!("{name}: {e}")))?;
+    if b.len() > 32 {
+        return Err(SignerError::Backend(format!(
+            "{name}: longer than 32 bytes"
+        )));
+    }
+    let mut out = [0u8; 32];
+    out[32 - b.len()..].copy_from_slice(&b);
+    Ok(out)
+}
+
+#[async_trait]
+impl Signer for RemoteSigner {
+    fn driver(&self) -> &'static str {
+        "remote"
+    }
+
+    async fn address(&self, key: KeyRef) -> Result<Address> {
+        let a: AddressAnswer = self
+            .post(
+                "/v1/address",
+                &AddressBody {
+                    key: key.to_string(),
+                },
+            )
+            .await?;
+        a.address.parse()
+    }
+
+    async fn sign(&self, req: &SignRequest) -> Result<SignedTx> {
+        ensure_chain_id(req.tx.chain_id)?;
+        audit(self.driver(), req);
+        let from = self.address(req.key).await?;
+        let tx = &req.tx;
+        let body = SignBody {
+            key: req.key.to_string(),
+            chain_id: tx.chain_id.to_string(),
+            nonce: tx.nonce.to_string(),
+            max_priority_fee_per_gas: tx.max_priority_fee_per_gas.to_string(),
+            max_fee_per_gas: tx.max_fee_per_gas.to_string(),
+            gas_limit: tx.gas_limit.to_string(),
+            to: tx.to.to_string(),
+            value: tx.value.to_string(),
+            data: to_hex(&tx.data),
+            signing_hash: to_hex(&signing_hash(tx)),
+            audit: AuditBody {
+                purpose: req.audit.purpose.as_str(),
+                reference: &req.audit.reference,
+                amount: &req.audit.amount,
+                destination: req.audit.destination.to_string(),
+                approved_by: req.audit.approved_by.as_deref(),
+            },
+        };
+        let ans: SignAnswer = self.post("/v1/sign", &body).await?;
+        let y_parity = match ans.y_parity {
+            0 => false,
+            1 => true,
+            v => return Err(SignerError::Backend(format!("yParity {v} is not 0 or 1"))),
+        };
+        signed_raw(tx, y_parity, &word("r", &ans.r)?, &word("s", &ans.s)?, from)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    #[ignore = "test ticket OXB-6.11: remote passes the shared contract suite against a stub server"]
+    fn remote_contract() {}
+}
