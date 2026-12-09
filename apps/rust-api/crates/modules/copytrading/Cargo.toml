@@ -24,3 +24,11 @@ uuid.workspace = true
 rust_decimal.workspace = true
 tokio.workspace = true
 tracing.workspace = true
+
+[dev-dependencies]
+oxb_kernel_http = { path = "../../kernel/http" }
+
+# CPY-24 / EXC-27: `BENCH_DATABASE_URL=postgres://… cargo bench -p oxb_mod_copytrading`; a custom main.
+[[bench]]
+name = "mirror_latency"
+harness = false
