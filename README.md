@@ -36,7 +36,7 @@ Security reports: [SECURITY.md](SECURITY.md).
 .
 ├── apps
 │   ├── rust-api     # Rust REST API (port 7001)
-│   ├── web          # Nuxt: home, members, chat, photos, profile, legal pages, /admin (port 3001)
+│   ├── web          # Nuxt: member app, legal pages, /admin (port 3001)
 │   └── specs        # Spec hub, markdown-only (port 3002)
 ├── packages
 │   ├── core                 # @repo/core: enums and constants shared by api and web
@@ -91,7 +91,7 @@ Every API variable is documented in [`apps/rust-api/.env.example`](apps/rust-api
 
 ### Object storage (shared dev MinIO)
 
-Photos, chat media, report evidence and data exports go to the
+Support screenshots and data exports go to the
 shared dev MinIO at `https://s3.nolandev.space`, bucket `oxbourse-files` (private:
 everything is read through signed URLs). In `apps/rust-api/.env`:
 

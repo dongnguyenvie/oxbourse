@@ -16,7 +16,7 @@ payment-processor code.
 | Path | What | Read |
 |---|---|---|
 | `apps/rust-api` | Rust REST API (Cargo workspace: axum + utoipa + sqlx, OpenAPI 3.1), Postgres, in-process queue and realtime hub, port 7001; it writes the contract (`apps/rust-api/openapi.yaml`) and owns the schema (`apps/rust-api/migrations`) | `apps/rust-api/CLAUDE.md`, `docs/rust-api-architecture.md` |
-| `apps/web` | Nuxt 4 + shadcn-vue + Tailwind + Orval service layer: web app (home, members, chat, photos, profile), public legal pages, admin console, port 3001 | `apps/web/CLAUDE.md`, `docs/web-architecture.md` |
+| `apps/web` | Nuxt 4 + shadcn-vue + Tailwind + Orval service layer: member web app (home, settings), public legal pages, admin console, port 3001 | `apps/web/CLAUDE.md`, `docs/web-architecture.md` |
 | `apps/specs` | Spec hub (markdown), port 3002 | `apps/specs/README.md` |
 | `packages/core` | Enums, constants and helpers shared by api and web (ENG-104, ENG-130) | `packages/core/README.md` |
 | `packages/email` | Transactional email templates (React Email) | `packages/email/README.md` |
