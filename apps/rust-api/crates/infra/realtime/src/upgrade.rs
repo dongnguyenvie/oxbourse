@@ -18,6 +18,7 @@ use axum::extract::ws::WebSocketUpgrade;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 
+use crate::hub::Who;
 use crate::{Hub, MAX_INBOUND_MESSAGE, Member, READ_BUFFER, SUBPROTOCOL, WRITE_BUFFER};
 
 /// Marks the access token offered as a subprotocol (`bearer.<access token>`).
@@ -97,6 +98,25 @@ impl Hub {
         if !self.origin_allowed(headers) {
             return (StatusCode::FORBIDDEN, "origin not allowed").into_response();
         }
+        self.accept(ws, Who::Member(member))
+    }
+
+    /// Upgrades an anonymous request (no credentials): the socket reads public streams only
+    /// (XAP-20) and is counted per `ip` (the next one past the per-IP or total cap is accepted and
+    /// closed with 4029).
+    pub fn upgrade_anonymous(
+        self: &Arc<Self>,
+        ws: WebSocketUpgrade,
+        headers: &HeaderMap,
+        ip: String,
+    ) -> Response {
+        if !self.origin_allowed(headers) {
+            return (StatusCode::FORBIDDEN, "origin not allowed").into_response();
+        }
+        self.accept(ws, Who::Anonymous(ip))
+    }
+
+    fn accept(self: &Arc<Self>, ws: WebSocketUpgrade, who: Who) -> Response {
         let hub = self.clone();
         ws.protocols([SUBPROTOCOL])
             .read_buffer_size(READ_BUFFER)
@@ -104,7 +124,7 @@ impl Hub {
             .max_message_size(MAX_INBOUND_MESSAGE)
             .max_frame_size(MAX_INBOUND_MESSAGE)
             .on_failed_upgrade(|e| tracing::warn!(error = %e, "realtime: upgrade failed"))
-            .on_upgrade(move |socket| hub.serve(socket, member))
+            .on_upgrade(move |socket| hub.serve(socket, who))
     }
 }
 

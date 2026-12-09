@@ -113,6 +113,18 @@ impl Config {
             "REALTIME_MAX_SOCKETS_PER_MEMBER",
             self.realtime.max_sockets_per_member > 0,
         );
+        positive(errs, "WS_CLIENT_QUEUE", self.realtime.client_queue > 0);
+        positive(errs, "WS_SLOW_MS", !self.realtime.slow_after.is_zero());
+        positive(
+            errs,
+            "REALTIME_ANON_MAX_PER_IP",
+            self.realtime.anon_max_per_ip > 0,
+        );
+        positive(
+            errs,
+            "REALTIME_ANON_MAX_TOTAL",
+            self.realtime.anon_max_total > 0,
+        );
         if self.limits.shutdown_drain >= self.limits.shutdown_timeout {
             errs.push(ConfigError::Refused {
                 var: "SHUTDOWN_DRAIN_MS",
