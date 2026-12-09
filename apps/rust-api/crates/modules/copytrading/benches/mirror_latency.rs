@@ -29,8 +29,8 @@ use oxb_kernel_core::{AppError, SystemClock, ids};
 use oxb_kernel_db::{Db, DbOptions, Tx};
 use oxb_kernel_http::Guards;
 use oxb_mod_copytrading::app::{
-    CopyAccounts, CopyOrder, CopyPlaced, LeadEligibility, LeadFacts, MirrorEngine, MirrorVenue,
-    UseCases, VenueFill, VenueMarket,
+    Audit, CopierBook, CopyAccounts, CopyOrder, CopyPlaced, DayFacts, LeadEligibility, LeadFacts,
+    MirrorEngine, MirrorVenue, StaffAction, StatsSource, UseCases, VenueFill, VenueMarket,
 };
 use oxb_mod_copytrading::domain::mirror::{MarketRules, Side};
 use oxb_mod_copytrading::infra::mirrors::CursorRow;
@@ -173,6 +173,30 @@ impl LeadEligibility for NoEligibility {
     }
 }
 
+struct NoStats;
+
+#[async_trait]
+impl StatsSource for NoStats {
+    async fn daily_facts(&self, _: Uuid) -> Result<Vec<DayFacts>, AppError> {
+        Err(AppError::internal("not used by the bench"))
+    }
+    async fn equity(&self, _: Uuid) -> Result<i64, AppError> {
+        Err(AppError::internal("not used by the bench"))
+    }
+    async fn copier_book(&self, _: Uuid) -> Result<CopierBook, AppError> {
+        Err(AppError::internal("not used by the bench"))
+    }
+}
+
+struct NoAudit;
+
+#[async_trait]
+impl Audit for NoAudit {
+    async fn record(&self, _: &mut Tx<'_>, _: StaffAction) -> Result<(), AppError> {
+        Err(AppError::internal("not used by the bench"))
+    }
+}
+
 struct NoAccounts;
 
 #[async_trait]
@@ -285,7 +309,9 @@ async fn main() {
         clock.clone(),
         Arc::new(NoEligibility),
         Arc::new(NoAccounts),
+        Arc::new(NoStats),
         Arc::new(Guards::new()),
+        Arc::new(NoAudit),
     ));
     let engine = Arc::new(MirrorEngine::new(db.clone(), clock, cases, venue.clone()));
 
