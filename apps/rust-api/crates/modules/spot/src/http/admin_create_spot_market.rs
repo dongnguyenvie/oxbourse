@@ -11,7 +11,7 @@ use serde::Deserialize;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use super::list_spot_markets::SpotMarketBody;
+use super::list_spot_markets::SpotMarketOutputBody;
 use super::schemas::meta;
 use crate::app::{AdminCreateSpotMarketInput, UseCases};
 
@@ -70,14 +70,14 @@ fn uuid(field: &str, text: &str) -> Result<Uuid, AppError> {
     summary = "Create a spot market",
     security(("adminBearer" = [])),
     request_body = AdminCreateSpotMarketInputBody,
-    responses((status = 201, description = "Created", body = SpotMarketBody))
+    responses((status = 201, description = "Created", body = SpotMarketOutputBody))
 )]
 pub(super) async fn admin_create_spot_market(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
     Json(body): Json<AdminCreateSpotMarketInputBody>,
-) -> HttpResult<(axum::http::StatusCode, Json<SpotMarketBody>)> {
+) -> HttpResult<(axum::http::StatusCode, Json<SpotMarketOutputBody>)> {
     let meta = meta(ctx);
     cases
         .require(
@@ -104,7 +104,7 @@ pub(super) async fn admin_create_spot_market(
         .await?;
     Ok((
         axum::http::StatusCode::CREATED,
-        Json(SpotMarketBody::of(market, served)),
+        Json(SpotMarketOutputBody::of(market, served)),
     ))
 }
 

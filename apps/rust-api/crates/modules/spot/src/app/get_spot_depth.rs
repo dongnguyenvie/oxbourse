@@ -1,4 +1,4 @@
-use oxb_kernel_core::AppError;
+use oxb_kernel_core::{AppError, codes};
 
 use super::UseCases;
 use crate::infra;
@@ -17,14 +17,18 @@ impl UseCases {
     /// applies `depth.<symbol>` diffs after (MKD-12); an empty book before the first event.
     ///
     /// # Errors
-    /// `NOT_FOUND` for a symbol that is not a spot market, a database error.
+    /// `UNKNOWN_SYMBOL` for a symbol that is not a spot market, a database error.
     pub async fn get_spot_depth(&self, symbol: &str) -> Result<GetSpotDepth, AppError> {
         let known = infra::markets(self.db.conn())
             .await?
             .iter()
             .any(|m| m.symbol == symbol);
         if !known {
-            return Err(AppError::not_found("no such spot market"));
+            return Err(AppError::new(
+                404,
+                codes::UNKNOWN_SYMBOL,
+                "no such spot market",
+            ));
         }
         Ok(self
             .engine

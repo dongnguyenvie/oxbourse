@@ -256,6 +256,20 @@ impl From<SpotTrade> for SpotTradeBody {
     }
 }
 
+// A single order answer (ENG-60): `{ order }`.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[schema(as = SpotOrderOutput)]
+pub struct SpotOrderOutputBody {
+    pub order: SpotOrderBody,
+}
+
+impl From<SpotOrder> for SpotOrderOutputBody {
+    fn from(o: SpotOrder) -> Self {
+        Self { order: o.into() }
+    }
+}
+
 // A page of orders (ENG-61).
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
