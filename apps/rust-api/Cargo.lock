@@ -3118,6 +3118,7 @@ dependencies = [
  "oxb_mod_realtime",
  "oxb_mod_support",
  "oxb_mod_users",
+ "prometheus",
  "serde_json",
  "sqlx",
  "thiserror",
@@ -3141,6 +3142,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "oxb_bin_binary"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "oxb_app",
+ "oxb_kernel_config",
+]
+
+[[package]]
 name = "oxb_bin_cli"
 version = "0.0.0"
 dependencies = [
@@ -3155,6 +3165,69 @@ dependencies = [
  "sqlx",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "oxb_bin_ledger_writer"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "oxb_app",
+ "oxb_kernel_config",
+]
+
+[[package]]
+name = "oxb_bin_marketdata"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "oxb_app",
+ "oxb_kernel_config",
+]
+
+[[package]]
+name = "oxb_bin_matching"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "oxb_app",
+ "oxb_kernel_config",
+]
+
+[[package]]
+name = "oxb_bin_mm_bot"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "oxb_app",
+ "oxb_kernel_config",
+]
+
+[[package]]
+name = "oxb_bin_risk"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "oxb_app",
+ "oxb_kernel_config",
+]
+
+[[package]]
+name = "oxb_bin_single"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "oxb_app",
+ "oxb_kernel_config",
+]
+
+[[package]]
+name = "oxb_bin_wallet"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "oxb_app",
+ "oxb_kernel_config",
 ]
 
 [[package]]
