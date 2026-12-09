@@ -5,24 +5,12 @@
 #
 #   docker compose -f docker-compose.dev.yml up -d
 #
-# File storage in dev is the shared MinIO at https://s3.nolandev.space (see the
-# README "Object storage" section), so MinIO is not started by default.
-# Offline fallback: a local MinIO behind the `local-s3` profile,
-#
-#   docker compose -f docker-compose.dev.yml --profile local-s3 up -d
-#
-# console http://localhost:9001 (minioadmin / minioadmin); the `minio-init` job
-# creates the `oxbourse-files` bucket on first start.
+# File storage in dev is a local MinIO (S3 API http://localhost:9000,
+# console http://localhost:9001, minioadmin / minioadmin, dev-only throwaway values);
+# the `minio-init` job creates the `oxbourse-files` bucket on first start.
 # MinIO no longer publishes images on Docker Hub or quay.io; pgsty/minio and pgsty/mc
 # are drop-in community builds of the same server and client.
-# Point the API at it with, in apps/rust-api/.env:
-#   S3_BUCKET=oxbourse-files
-#   S3_ACCESS_KEY_ID=minioadmin
-#   S3_SECRET_ACCESS_KEY=minioadmin
-#   S3_ENDPOINT=http://localhost:9000
-#   S3_FORCE_PATH_STYLE=true
-#   S3_PUBLIC_URL=
-#   S3_KEY_PREFIX=
+# apps/rust-api/.env.example already points at it.
 
 # Mailpit catches all outgoing mail: SMTP localhost:1025, inbox UI http://localhost:8025.
 # The API defaults (SMTP_HOST=localhost, SMTP_PORT=1025) already point at it.
@@ -53,7 +41,6 @@ services:
   minio:
     image: pgsty/minio:latest
     container_name: oxbourse-minio
-    profiles: ['local-s3']
     restart: unless-stopped
     command: server /data --console-address ":9001"
     environment:
@@ -73,7 +60,6 @@ services:
   minio-init:
     image: pgsty/mc:latest
     container_name: oxbourse-minio-init
-    profiles: ['local-s3']
     depends_on:
       minio:
         condition: service_healthy
