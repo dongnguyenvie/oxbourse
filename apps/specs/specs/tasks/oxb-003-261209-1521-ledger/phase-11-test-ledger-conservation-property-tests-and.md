@@ -36,6 +36,7 @@ LED-51, LED-20; rules not yet specified are written into the spec in the same co
 
 - Create: `apps/rust-api/crates/modules/ledger/tests/ledger_properties.rs`,
   `apps/rust-api/crates/modules/ledger/tests/ledger_pg.rs`,
+  `apps/rust-api/crates/modules/ledger/tests/ledger_guards.rs`,
   `apps/rust-api/crates/modules/ledger/tests/ledger_reconcile.rs`,
   `apps/rust-api/crates/app/tests/ledger_http.rs`, `apps/rust-api/crates/app/tests/assets_http.rs`
 - Modify: `apps/rust-api/crates/modules/ledger/Cargo.toml` (dev-dependencies, `proptest` 1.12.0
@@ -57,14 +58,16 @@ LED-51, LED-20; rules not yet specified are written into the spec in the same co
 3. `ledger_pg.rs`: replay / conflict (409) / per-book keys / concurrent same-key posts write once;
    concurrent opposite transfers conserve without deadlock; `INSUFFICIENT_FUNDS` leaves the key
    free; holds placed, replayed, released, captured exactly once, concurrent closes post one entry;
-   the deferred trigger refuses raw unbalanced / single-posting / asset-mismatch entries; UPDATE /
-   DELETE / TRUNCATE refused; the maintenance job guards every partition; new partitions guarded
-   at creation; the ledger-writer keys, replay after a cursor reset posts nothing, an undecodable
+   the deferred trigger refuses raw unbalanced / single-posting / asset-mismatch entries; the
+   ledger-writer keys, replay after a cursor reset posts nothing, an undecodable
    event stops it before the event.
-4. `ledger_reconcile.rs`: ok run, corrupted cached and locked balances → `balance_cache` and
+4. `ledger_guards.rs` (own binary, serialised: its TRUNCATE and partition DDL could deadlock
+   concurrent posts): UPDATE / DELETE / TRUNCATE refused; the maintenance job guards every
+   partition and is idempotent; new partitions guarded at creation.
+5. `ledger_reconcile.rs`: ok run, corrupted cached and locked balances → `balance_cache` and
    `locked_holds` drift rows, metric values, one outbox event, nothing corrected; staff run
    replayed does nothing; outbox event rolls back with its transaction; partition job idempotent.
-5. HTTP (`ledger_http.rs`, `assets_http.rs`): member balances, history, transfers (replay,
+6. HTTP (`ledger_http.rs`, `assets_http.rs`): member balances, history, transfers (replay,
    conflict, member-scoped keys, validation); staff RBAC, four-eyes adjustments with audit,
    reconciliation runs; the ledger operations and tags in the contract; the asset registry reads
    and staff writes with `assets.changed` and audit.
