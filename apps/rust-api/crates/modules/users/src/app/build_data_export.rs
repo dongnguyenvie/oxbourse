@@ -137,11 +137,10 @@ impl UseCases {
 
     /// `account.json` and `consents.json`.
     async fn own_files(&self, m: &User) -> Result<Vec<ExportFile>, AppError> {
-        let identities = self
-            .exports_repo
-            .identities_of(self.db.conn(), &m.id)
-            .await?;
-        let consents = self.exports_repo.consents_of(self.db.conn(), &m.id).await?;
+        // ENG-567, ENG-581: auth's tables are read through its port.
+        let accounts = &self.consumers.accounts;
+        let identities = accounts.identities(self.db.conn(), &m.id).await?;
+        let consents = accounts.consents(self.db.conn(), &m.id).await?;
         let methods: Vec<Value> = identities
             .iter()
             .map(|i| {
@@ -228,12 +227,18 @@ mod tests {
         use std::io::Read;
         let Some((h, db)) = Harness::pg() else { return };
         let member = seed_member(&db, "ACTIVE").await;
-        oxb_kernel_testkit::exec(
-            &db,
-            "INSERT INTO consents (id, user_id, document, version) VALUES ($1::uuid, $2::uuid, 'TERMS', 'v1')",
-            &[oxb_kernel_core::ids::new_string().as_str().into(), (&member).into()],
-        )
-        .await;
+        // The consents come through the auth port (ENG-567), not auth's table.
+        h.accounts
+            .consents
+            .lock()
+            .unwrap()
+            .push(oxb_mod_auth_port::UserConsent {
+                document: "TERMS".into(),
+                version: "v1".into(),
+                accepted_at: h.clock.now(),
+                platform: None,
+                app_version: None,
+            });
         let eid = oxb_kernel_core::ids::new_string();
         PgDataExports
             .create_export(db.conn(), &eid, &member, h.clock.now())
