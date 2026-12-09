@@ -178,6 +178,8 @@ pub struct FuturesTrade {
     pub fee: String,
     pub realized_pnl: String,
     pub created_at: DateTime<Utc>,
+    /// The position side the fill settled on (RSK-53).
+    pub position_side: PositionSide,
 }
 
 impl FuturesTrade {
@@ -199,6 +201,7 @@ impl FuturesTrade {
             fee: units(r.fee),
             realized_pnl: units(r.realized_pnl),
             created_at: r.created_at,
+            position_side: PositionSide::parse(&r.position_side).unwrap_or(PositionSide::Both),
         }
     }
 }
