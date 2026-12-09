@@ -55,4 +55,6 @@ export enum PermissionKey {
   EXCHANGE_MARKETS_WRITE = 'exchange:markets_write',
   /** Risk pages: positions near liquidation, liquidations, funding history, insurance fund (XAD-32). */
   EXCHANGE_RISK_READ = 'exchange:risk_read',
+  /** Lead trader moderation: decide applications, suspend, hide, edit caps (CPY-50). */
+  EXCHANGE_COPY_WRITE = 'exchange:copy_write',
 }

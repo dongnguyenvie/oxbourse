@@ -4,6 +4,8 @@ use chrono::{DateTime, Utc};
 use oxb_kernel_db::{Conn, DbError};
 use uuid::Uuid;
 
+pub mod moderation;
+
 /// One `copy_lead_applications` row.
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct ApplicationRow {
