@@ -3,7 +3,7 @@ title: "OXB-1.7 Spec and docs: withdraw removed rules, rewrite principles and mo
 id: OXB-1.7
 kind: phase
 plan: OXB-1
-status: in-progress
+status: done
 area: spec
 model: sonnet
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 7
 started: "2026-12-09"
-started_at: "2026-12-09T09:00:44.851Z"
+finished: "2026-12-09"
+minutes: 1
 ---
 
 # OXB-1.7 Spec and docs: withdraw removed rules, rewrite principles and module map, strip-terms
@@ -63,3 +64,4 @@ ENG-561, ENG-536; rules not yet specified are written into the spec in the same 
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 1m: Demo spec files stubbed, mobile/Apple/Facebook/phone rules withdrawn, principles P8..P12 and module map rewritten, docs and strip-terms updated; check:strip clean on spec and docs
