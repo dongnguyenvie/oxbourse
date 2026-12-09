@@ -42,7 +42,7 @@ impl UseCases {
     /// re-enqueues the purge (ACC-108).
     pub(super) async fn after_deletion(&self, user_id: &str, purge_at: DateTime<Utc>) {
         if let Err(e) = self.schedule_purge(user_id, purge_at).await {
-            tracing::warn!(user_id, error = %e, "users: purge not scheduled");
+            tracing::warn!(member_id = %user_id, error = %e, "users: purge not scheduled");
         }
     }
 
@@ -81,7 +81,7 @@ impl UseCases {
             return Err(retry(e));
         }
         tx.commit().await.map_err(|e| retry(e.into()))?;
-        tracing::info!(user_id = %m.id, "account_purged");
+        tracing::info!(member_id = %m.id, "account_purged");
         Ok(())
     }
 

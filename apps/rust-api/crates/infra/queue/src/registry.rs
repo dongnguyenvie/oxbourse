@@ -134,10 +134,7 @@ impl JobRegistry {
                 reason: "duplicate or empty id".into(),
             });
         }
-        let cron = parse_cron(spec).map_err(|reason| QueueError::InvalidSchedule {
-            id: id.to_owned(),
-            reason,
-        })?;
+        let cron = parse_cron(id, spec)?;
         let payload =
             serde_json::to_value(payload).map_err(|e| QueueError::Payload(e.to_string()))?;
         self.schedules.push(ScheduleEntry {
@@ -195,14 +192,17 @@ impl JobRegistry {
 }
 
 /// Parses a 5-field spec (seconds = 0 prepended) or a 6/7-field one.
-fn parse_cron(spec: &str) -> Result<Schedule, String> {
+fn parse_cron(id: &str, spec: &str) -> Result<Schedule, QueueError> {
     let fields = spec.split_whitespace().count();
     let full = if fields == 5 {
         format!("0 {spec}")
     } else {
         spec.to_owned()
     };
-    Schedule::from_str(&full).map_err(|e| e.to_string())
+    Schedule::from_str(&full).map_err(|e| QueueError::InvalidSchedule {
+        id: id.to_owned(),
+        reason: e.to_string(),
+    })
 }
 
 #[cfg(test)]

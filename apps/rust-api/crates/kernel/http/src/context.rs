@@ -4,11 +4,13 @@
 use std::convert::Infallible;
 use std::net::{IpAddr, SocketAddr};
 
-use axum::extract::{ConnectInfo, FromRequestParts, Request, State};
+use axum::extract::{ConnectInfo, FromRequestParts, MatchedPath, Request, State};
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, HeaderValue, header};
 use axum::middleware::Next;
 use axum::response::Response;
+use oxb_kernel_core::span::request_span;
+use tracing::Instrument as _;
 
 use crate::error::{ProblemBody, body_response};
 
@@ -52,8 +54,8 @@ pub(crate) struct ContextSettings {
     pub(crate) trust_proxy_hops: u32,
 }
 
-/// Outermost middleware: sets the [`RequestContext`], echoes `X-Request-Id`, renders every problem
-/// body with its `requestId` and logs a 5xx with its cause.
+/// Outermost middleware: sets the [`RequestContext`], opens the request's span (OBS-1), echoes
+/// `X-Request-Id`, renders every problem body with its `requestId` and logs a 5xx with its cause.
 pub(crate) async fn request_context(
     State(settings): State<ContextSettings>,
     mut req: Request,
@@ -77,11 +79,22 @@ pub(crate) async fn request_context(
     let ctx = RequestContext { request_id, client };
     req.extensions_mut().insert(ctx.clone());
 
+    let route = req
+        .extensions()
+        .get::<MatchedPath>()
+        .map_or("", MatchedPath::as_str);
+    let name = format!("{} {route}", req.method());
+    let span = request_span(name.trim_end(), &ctx.request_id);
+    respond(ctx, req, next).instrument(span).await
+}
+
+/// The rest of the stack and the finishing of its response, inside the request's span.
+async fn respond(ctx: RequestContext, req: Request, next: Next) -> Response {
     let mut res = next.run(req).await;
 
     if let Some(ProblemBody { mut problem, log }) = res.extensions_mut().remove::<ProblemBody>() {
         if let Some(line) = log {
-            tracing::error!(request_id = %ctx.request_id, err = %line, "request failed");
+            tracing::error!(request_id = %ctx.request_id, error = %line, "request failed");
         }
         problem.request_id = Some(ctx.request_id.clone());
         let headers = std::mem::take(res.headers_mut());

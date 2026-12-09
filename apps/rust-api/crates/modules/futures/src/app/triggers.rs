@@ -327,7 +327,7 @@ impl UseCases {
             Ok::<_, AppError>(())
         };
         if let Err(e) = sent.await {
-            tracing::warn!(order = order.id, %symbol, err = %e, "futures: fired order not sent; retrying later");
+            tracing::warn!(order = order.id, %symbol, error = %e, "futures: fired order not sent; retrying later");
         }
     }
 

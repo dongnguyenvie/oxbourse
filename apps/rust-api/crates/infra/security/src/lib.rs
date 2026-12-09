@@ -20,7 +20,7 @@ pub mod token;
 
 pub use crypto::{AesGcmCipher, Cipher, CryptoError, equal_hex, hmac_sha256_hex, sha256_hex};
 pub use hasher::{Argon2idHasher, Hasher, HasherError, Params};
-pub use keys::{KeyPair, generate_key_pair};
+pub use keys::{KeyError, KeyPair, generate_key_pair};
 pub use pool::{BoundedHasher, Bounds, HashError, PasswordHashing};
 pub use token::{
     AUDIENCE_ADMIN, AUDIENCE_MEMBER, Claims, JwtProvider, Token, TokenError, TokenProvider,

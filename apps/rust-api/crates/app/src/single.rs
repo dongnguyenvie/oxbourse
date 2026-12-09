@@ -76,7 +76,7 @@ pub async fn run_single(cfg: Config, with_optional: bool) -> Result<(), AppRunEr
             let _ = stop_tx.send(true);
         }
         if let Err(e) = result {
-            tracing::error!(service = name, err = %e, "service failed");
+            tracing::error!(service = name, error = %e, "service failed");
             first.get_or_insert(e);
         }
     }

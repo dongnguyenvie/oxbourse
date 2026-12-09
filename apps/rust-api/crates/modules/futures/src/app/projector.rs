@@ -130,7 +130,7 @@ impl Projector {
     pub async fn run(self) {
         loop {
             if let Err(e) = self.pass().await {
-                tracing::warn!(shard = self.shard, err = %e, "futures projector: retrying");
+                tracing::warn!(shard = self.shard, error = %e, "futures projector: retrying");
             }
             tokio::time::sleep(RETRY).await;
         }
@@ -177,7 +177,7 @@ impl Projector {
         infra::set_cursor(&mut tx, shard, seq, now).await?;
         tx.commit().await?;
         tracing::error!(alert = "futures_projector_parked", shard, seq, symbol = ?answer.symbol,
-            code = err.code(), err = %err.message(), "futures projector: record parked");
+            code = err.code(), error = %err.message(), "futures projector: record parked");
         Ok(())
     }
 
@@ -205,7 +205,7 @@ impl Projector {
                 .cancel(self.shard, &symbol, order, member)
                 .await
             {
-                tracing::warn!(order, %symbol, err = %e, "futures projector: reduce-only excess cancel not sent");
+                tracing::warn!(order, %symbol, error = %e, "futures projector: reduce-only excess cancel not sent");
             }
         }
         Ok(Step::Applied)
@@ -516,12 +516,12 @@ impl Projector {
         let row = super::hedge::lock_side(tx, member, market, position_side, leverage).await?;
         let before = position_of(&row)?;
         if before.side() != Some(side.opposite()) {
-            tracing::error!(order_id, %member, symbol = %market.symbol, "futures projector: liquidation fill on a position it does not close");
+            tracing::error!(order_id, member_id = %member, symbol = %market.symbol, "futures projector: liquidation fill on a position it does not close");
             return Ok(None);
         }
         let lots = f.lots.min(before.lots());
         if lots < f.lots {
-            tracing::error!(order_id, %member, symbol = %market.symbol, "futures projector: liquidation fill larger than the position");
+            tracing::error!(order_id, member_id = %member, symbol = %market.symbol, "futures projector: liquidation fill larger than the position");
         }
         let overflow = || AppError::internal("futures liquidation overflow");
         let quote = market
@@ -678,7 +678,7 @@ impl Projector {
             (f.lots, 0)
         };
         if rest > 0 {
-            tracing::error!(order_id, %member, symbol = %market.symbol, rest, "futures projector: hedge close larger than the position; the rest opens the other side");
+            tracing::error!(order_id, member_id = %member, symbol = %market.symbol, rest, "futures projector: hedge close larger than the position; the rest opens the other side");
         }
         let value = |lots: u64| -> Result<i128, AppError> {
             let v = market

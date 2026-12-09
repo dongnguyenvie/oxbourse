@@ -8,6 +8,7 @@
 //! - [`clock`]: the [`Clock`] trait with system and fixed clocks.
 //! - [`validate`]: input checks a schema cannot express.
 //! - [`enums`]: the enums mirrored from `packages/core`.
+//! - [`span`]: the request and job spans of OBS-1.
 
 #![deny(missing_docs)]
 pub mod clock;
@@ -17,6 +18,7 @@ pub mod error;
 pub mod ids;
 pub mod paging;
 pub mod problem;
+pub mod span;
 pub mod validate;
 
 pub use clock::{Clock, FixedClock, SystemClock};

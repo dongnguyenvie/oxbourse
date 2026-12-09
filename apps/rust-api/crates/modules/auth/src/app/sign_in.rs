@@ -142,7 +142,7 @@ impl UseCases {
         } else {
             !self.consents.has(&member.id).await?
         };
-        tracing::info!(user_id = %member.id, provider = %v.provider.as_str(), new = is_new, "member_sign_in");
+        tracing::info!(member_id = %member.id, provider = %v.provider.as_str(), new = is_new, "member_sign_in");
         Ok(AuthPayload {
             access_token: issued.access.value,
             refresh_token: issued.refresh_token,
@@ -274,7 +274,7 @@ impl UseCases {
             method: v.provider.as_str().to_lowercase(),
         };
         if let Err(e) = self.publish_in_savepoint(&mut tx, &event).await {
-            tracing::error!(user_id = %id, error = %e, "auth: auth.signedUp not stored");
+            tracing::error!(member_id = %id, error = %e, "auth: auth.signedUp not stored");
         }
         tx.commit().await?;
         Ok((m, true))

@@ -88,7 +88,7 @@ fn compat_msg(code: &str, native: &str) -> String {
 impl From<AppError> for Fail {
     fn from(e: AppError) -> Self {
         if e.status() == 500 {
-            tracing::error!(err = %e, "compat: internal error");
+            tracing::error!(error = %e, "compat: internal error");
             return Self::new(
                 500,
                 -1000,

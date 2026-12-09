@@ -5,7 +5,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
+use oxb_kernel_core::span::{job_span, record_member};
 use tokio::sync::watch;
+use tracing::Instrument as _;
 
 use crate::job::{Envelope, HandlerOptions, JobError};
 use crate::registry::{JobRegistry, ScheduleEntry};
@@ -84,8 +86,21 @@ impl Dispatcher {
         Self { registry, backend }
     }
 
-    /// Never fails: every outcome is applied and logged here, so the driver always acks.
+    /// Never fails: every outcome is applied and logged here, so the driver always acks. The run,
+    /// the handler's log lines included, is inside the job's span (OBS-1).
     pub async fn dispatch(&self, env: Envelope) {
+        let span = job_span(&env.name, &env.id, env.attempt);
+        self.run_job(env).instrument(span).await;
+    }
+
+    async fn run_job(&self, env: Envelope) {
+        // The payload names the member the job works for, when it works for one.
+        if let Some(member) = ["userId", "memberId"]
+            .iter()
+            .find_map(|k| env.payload.get(k)?.as_str())
+        {
+            record_member(member);
+        }
         match self.backend.begin(&env).await {
             Ok(true) => {}
             Ok(false) => {
@@ -103,7 +118,7 @@ impl Dispatcher {
                 let opts = reg.opts;
                 let fut = (reg.handler)(env.job());
                 // A spawned task turns a panic into an error instead of killing the worker.
-                let run = tokio::spawn(tokio::time::timeout(opts.timeout, fut));
+                let run = tokio::spawn(tokio::time::timeout(opts.timeout, fut).in_current_span());
                 // The handler belongs to this call: when the worker cancels the call at its
                 // shutdown budget, the handler is aborted with it, so it cannot go on holding a
                 // database connection (or waiting to get one) while the process closes the pool.
