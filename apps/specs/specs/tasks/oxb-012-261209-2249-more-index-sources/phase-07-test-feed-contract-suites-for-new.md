@@ -67,4 +67,6 @@ MKD-3, MKD-5 (unchanged with defaults).
 
 ## Notes
 
+- htx (OXB-12.5): `fixtures/htx_trades.jsonl` decodes to BTCUSDT 64000.10 @ 1700000000090, ETHUSDT 3200.55 @ 1700000000185, ETHUSDT 3200.60 @ 1700000000190; the ack, the `{"ping":..}` and the `rep` frame yield none. Subscribe is one `{"sub":"market.<pair>.trade.detail","id":"<pair>"}` per pair. The driver module already holds a contract test.
+
 ## Log

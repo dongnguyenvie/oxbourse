@@ -3,18 +3,21 @@ title: "OXB-12.5 Feed driver: HTX public trades"
 id: OXB-12.5
 kind: phase
 plan: OXB-12
-status: todo
+status: done
 area: rust
 model: sonnet
 brainstorm: no
 priority: P1
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-12-5
 blocked_by: []
 specs: [MKD-1, MKD-7, MKD-27]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-09"
 order: 5
+started: "2026-12-09"
+finished: "2026-12-09"
+minutes: 12
 ---
 
 # OXB-12.5 Feed driver: HTX public trades
@@ -85,3 +88,6 @@ MKD-1, MKD-7, MKD-27; the source row of the feed-adapter table.
 ## Notes
 
 ## Log
+
+- 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 12m: "htx
