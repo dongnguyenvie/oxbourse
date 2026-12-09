@@ -10,7 +10,7 @@ fn main() -> anyhow::Result<()> {
 
 async fn serve() -> anyhow::Result<()> {
     let cfg = oxb_kernel_config::Config::load().context("config")?;
-    let _guard = oxb_app::init_observability(&cfg)?;
+    let _guard = oxb_app::init_observability(&cfg, "worker")?;
     if cfg.drivers.queue == oxb_kernel_config::Driver::Memory {
         tracing::warn!(
             "QUEUE_DRIVER=memory: this worker only runs jobs enqueued in its own process; use QUEUE_DRIVER=redis with DEPLOY_MODE=cluster"

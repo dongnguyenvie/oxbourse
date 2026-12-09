@@ -49,7 +49,7 @@ fn openapi() -> anyhow::Result<()> {
 
 async fn seed() -> anyhow::Result<()> {
     let cfg = config()?;
-    let _guard = oxb_app::init_observability(&cfg)?;
+    let _guard = oxb_app::init_observability(&cfg, "cli")?;
     seed::reference(&cfg).await?;
     oxb_app::seed(cfg).await?;
     Ok(())
