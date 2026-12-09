@@ -66,10 +66,3 @@ pub(super) async fn admin_reconciliation_run(
         drifts: drifts.into_iter().map(Into::into).collect(),
     }))
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket OXB-3.11: http: GET /v1/admin/ledger/reconciliation-runs/{runId} answers the run and its drift, NOT_FOUND"]
-    fn admin_reconciliation_run_http() {}
-}

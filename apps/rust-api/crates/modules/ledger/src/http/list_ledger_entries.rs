@@ -145,10 +145,3 @@ pub(super) async fn list_ledger_entries(
         .await?;
     Ok(Json(PageLedgerHistoryItemBody::of(page)))
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: GET /v1/ledger/entries answers its contract and the problem codes"]
-    fn list_ledger_entries_http() {}
-}

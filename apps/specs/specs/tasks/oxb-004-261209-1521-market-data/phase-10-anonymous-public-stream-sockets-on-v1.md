@@ -30,7 +30,7 @@ A client with no credentials opens `/v1/realtime`, subscribes to public streams 
 
 ## Spec
 
-XAP-20, MKD-20, MKD-21; adds MKD-23 (frame shapes) and MKD-24 (anonymous sockets).
+XAP-20, MKD-20, MKD-21; adds MKD-25 (frame shapes) and MKD-26 (anonymous sockets).
 
 ## Brainstorm
 
@@ -51,9 +51,9 @@ XAP-20, MKD-20, MKD-21; adds MKD-23 (frame shapes) and MKD-24 (anonymous sockets
 
 ## Acceptance
 
-- [x] No credentials: anonymous socket, public streams only; invalid token stays 401 (MKD-24).
+- [x] No credentials: anonymous socket, public streams only; invalid token stays 401 (MKD-26).
 - [x] Per-IP and total caps close with 4029 (`REALTIME_ANON_MAX_PER_IP`, `REALTIME_ANON_MAX_TOTAL`).
-- [x] Frame data shapes for depth, trades, ticker, index, mark and candles in MKD-23; candles match the REST candle.
+- [x] Frame data shapes for depth, trades, ticker, index, mark and candles in MKD-25; candles match the REST candle.
 
 ## Gates
 
@@ -69,4 +69,4 @@ XAP-20, MKD-20, MKD-21; adds MKD-23 (frame shapes) and MKD-24 (anonymous sockets
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
-- 2026-12-09 in-progress → done (Dong Nguyen) in 5m: anonymous sockets on /v1/realtime, per-IP and total caps (4029), MKD-23 frame shapes, MKD-24
+- 2026-12-09 in-progress → done (Dong Nguyen) in 5m: anonymous sockets on /v1/realtime, per-IP and total caps (4029), MKD-25 frame shapes, MKD-26

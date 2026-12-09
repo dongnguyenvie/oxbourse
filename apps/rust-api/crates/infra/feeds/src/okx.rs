@@ -161,3 +161,96 @@ impl PriceFeed for OkxFeed {
         }
     }
 }
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+    use crate::contract::{self, After, Server};
+
+    const FIXTURE: &str = include_str!("../fixtures/okx_trades.jsonl");
+
+    fn expected() -> Vec<Tick> {
+        vec![
+            Tick {
+                source: "okx".into(),
+                symbol: "BTCUSDT".into(),
+                price: Decimal::from_str("64000.1").unwrap(),
+                ts_ms: 1000,
+            },
+            Tick {
+                source: "okx".into(),
+                symbol: "ETHUSDT".into(),
+                price: Decimal::from_str("3200.55").unwrap(),
+                ts_ms: 1020,
+            },
+            Tick {
+                source: "okx".into(),
+                symbol: "ETHUSDT".into(),
+                price: Decimal::from_str("3200.60").unwrap(),
+                ts_ms: 1021,
+            },
+        ]
+    }
+
+    #[test]
+    fn decode_recorded_messages() {
+        let got: Vec<Tick> = contract::lines(FIXTURE)
+            .iter()
+            .flat_map(|l| decode(l).unwrap())
+            .collect();
+        assert_eq!(got, expected());
+    }
+
+    #[test]
+    fn decode_rejects_bad_input() {
+        assert!(matches!(decode("not json"), Err(FeedError::Protocol(_))));
+        let bad_price = r#"{"data":[{"instId":"BTC-USDT","px":"abc","ts":"1"}]}"#;
+        assert!(matches!(decode(bad_price), Err(FeedError::Protocol(_))));
+        let bad_ts = r#"{"data":[{"instId":"BTC-USDT","px":"1","ts":"x"}]}"#;
+        assert!(matches!(decode(bad_ts), Err(FeedError::Protocol(_))));
+        assert_eq!(to_inst_id("BTCUSDT").as_deref(), Some("BTC-USDT"));
+        assert_eq!(to_inst_id("ETHUSDC").as_deref(), Some("ETH-USDC"));
+        assert_eq!(to_inst_id("XYZ"), None);
+        assert_eq!(to_inst_id("USDT"), None);
+    }
+
+    #[tokio::test]
+    async fn okx_contract() {
+        // Closed by the peer after the script: ticks in order, then a connection error.
+        let mut server = Server::start(contract::lines(FIXTURE), After::Close).await;
+        let mut feed = OkxFeed::with_url(&server.url(), &["BTCUSDT", "ETHUSDT"]);
+        contract::yields_ticks_in_order(&mut feed, &expected(), true).await;
+        let sub: serde_json::Value =
+            serde_json::from_str(&server.subscriptions.recv().await.unwrap()).unwrap();
+        assert_eq!(sub["op"], "subscribe");
+        assert_eq!(
+            sub["args"],
+            serde_json::json!([
+                {"channel": "trades", "instId": "BTC-USDT"},
+                {"channel": "trades", "instId": "ETH-USDT"}
+            ])
+        );
+
+        // A dropped connection without a close frame is an error too, not a hang.
+        let server = Server::start(contract::lines(FIXTURE), After::Drop).await;
+        let mut feed = OkxFeed::with_url(&server.url(), &["BTCUSDT", "ETHUSDT"]);
+        contract::yields_ticks_in_order(&mut feed, &expected(), true).await;
+
+        // `run` reconnects and plays the script again.
+        let server = Server::start(contract::lines(FIXTURE), After::Close).await;
+        let mut feed = OkxFeed::with_url(&server.url(), &["BTCUSDT", "ETHUSDT"]);
+        contract::run_reconnects(&mut feed, expected().len()).await;
+    }
+
+    #[tokio::test]
+    async fn unreachable_endpoint_is_a_connection_error() {
+        let mut feed = OkxFeed::with_url("ws://127.0.0.1:1", &["BTCUSDT", "ETHUSDT"]);
+        let err = feed.connect().await.unwrap_err();
+        assert!(matches!(err, FeedError::Connection(_)), "{err}");
+        assert!(matches!(
+            feed.next_tick().await,
+            Err(FeedError::Connection(_))
+        ));
+    }
+}
