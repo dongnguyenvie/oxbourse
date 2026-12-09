@@ -20,6 +20,7 @@ mod auth;
 mod files;
 mod ledger;
 mod notifications;
+mod paper;
 mod realtime;
 mod support;
 mod users;
@@ -39,6 +40,7 @@ pub fn build(deps: &Deps) -> Result<Vec<Box<dyn Module>>, AppRunError> {
         support::module(deps),
         notifications::module(deps),
         ledger::module(deps),
+        paper::module(deps),
     ])
 }
 
