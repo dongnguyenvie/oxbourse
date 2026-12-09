@@ -80,7 +80,10 @@ pub use list_my_lead_portfolio_open_orders::ListMyLeadPortfolioOpenOrders;
 pub use list_my_lead_portfolio_order_history::ListMyLeadPortfolioOrderHistory;
 pub use list_my_lead_portfolio_positions::ListMyLeadPortfolioPositions;
 pub use list_my_lead_portfolio_transfers::ListMyLeadPortfolioTransfers;
-pub use mirror::{CopyOrder, CopyPlaced, MirrorEngine, MirrorVenue, VenueFill, VenueMarket};
+pub use mirror::{
+    BATCH, CopyOrder, CopyPlaced, MAX_BATCHES, MirrorEngine, MirrorVenue, VenueFill, VenueMarket,
+    Worked,
+};
 pub use oxb_mod_admin_port::StaffAction;
 pub use place_my_lead_portfolio_order::{
     PlaceMyLeadPortfolioOrder, PlaceMyLeadPortfolioOrderInput,
