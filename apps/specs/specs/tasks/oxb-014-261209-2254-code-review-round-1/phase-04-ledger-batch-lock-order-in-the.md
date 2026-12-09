@@ -3,18 +3,20 @@ title: "OXB-14.4 Ledger: batch lock order in the writer and replay before the fu
 id: OXB-14.4
 kind: phase
 plan: OXB-14
-status: todo
+status: in-progress
 area: rust
 model: opus
 brainstorm: no
 priority: P1
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-14-4
 blocked_by: []
 specs: [LED-20, LED-21]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-09"
 order: 4
+started: "2026-12-09"
+started_at: "2026-12-09T16:48:21.903Z"
 ---
 
 # OXB-14.4 Ledger: batch lock order in the writer and replay before the funds check
@@ -61,3 +63,5 @@ Lock every account a writer batch touches in one global order up front (or commi
 ## Notes
 
 ## Log
+
+- 2026-12-09 todo → in-progress (Dong Nguyen)
