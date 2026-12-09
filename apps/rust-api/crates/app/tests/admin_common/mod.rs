@@ -66,7 +66,11 @@ pub async fn app_with(pairs: &[(&str, &str)]) -> Option<App> {
         .with_test_writer()
         .with_env_filter("warn")
         .try_init();
-    let pairs = pairs.to_vec();
+    // argon2 in a debug build under a parallel `cargo test --workspace` can pass the 15 s default
+    let mut pairs = pairs.to_vec();
+    if !pairs.iter().any(|(k, _)| *k == "REQUEST_TIMEOUT_MS") {
+        pairs.push(("REQUEST_TIMEOUT_MS", "120000"));
+    }
     let cfg = Config::from_vars(&Vars::from_pairs(pairs)).unwrap();
     let rt = Runtime::build(cfg).await.unwrap();
     let mods = modules::build(&rt.deps).unwrap();
