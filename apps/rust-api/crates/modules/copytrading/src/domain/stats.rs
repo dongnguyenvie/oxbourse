@@ -45,6 +45,24 @@ impl Period {
     }
 }
 
+/// What a leaderboard is ordered by (CPY-40, CPY-42).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SortColumn {
+    Roi,
+    Pnl,
+    Mdd,
+    WinRate,
+    Aum,
+    Copiers,
+}
+
+impl SortColumn {
+    /// Whether the lowest value ranks first (a lower drawdown is better).
+    pub fn ascending(self) -> bool {
+        matches!(self, Self::Mdd)
+    }
+}
+
 /// What one UTC day of fills of a lead portfolio came to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DayFacts {

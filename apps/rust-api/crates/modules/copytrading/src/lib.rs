@@ -22,7 +22,7 @@ use std::sync::Arc;
 
 use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
 
-use crate::app::{LeadEligibility, StatsSource, UseCases};
+use crate::app::{Audit, LeadEligibility, StatsSource, UseCases};
 use crate::domain::jobs::{COMPUTE_STATS, COMPUTE_STATS_CRON, COMPUTE_STATS_SCHEDULE};
 use oxb_infra_queue::HandlerOptions;
 
@@ -40,6 +40,7 @@ impl CopytradingModule {
         deps: &Deps,
         eligibility: Arc<dyn LeadEligibility>,
         stats: Arc<dyn StatsSource>,
+        audit: Arc<dyn Audit>,
     ) -> Self {
         Self {
             cases: Arc::new(UseCases::new(
@@ -48,6 +49,7 @@ impl CopytradingModule {
                 eligibility,
                 stats,
                 deps.guards.clone(),
+                audit,
             )),
         }
     }

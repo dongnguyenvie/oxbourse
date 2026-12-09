@@ -61,8 +61,7 @@ impl UseCases {
         let p = infra::portfolio_by_id(self.db.conn(), portfolio_id)
             .await?
             .filter(|p| {
-                p.member_id == caller
-                    || (p.visibility == Visibility::Public.as_str() && !p.hidden)
+                p.member_id == caller || (p.visibility == Visibility::Public.as_str() && !p.hidden)
             })
             .ok_or_else(|| AppError::not_found("no such lead trader"))?;
         let rows = infra::stats_of(self.db.conn(), portfolio_id).await?;

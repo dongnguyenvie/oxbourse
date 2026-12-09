@@ -78,7 +78,8 @@
       "assets": "Tài sản và mạng",
       "ledger": "Sổ cái",
       "markets": "Thị trường",
-      "futuresRisk": "Rủi ro hợp đồng tương lai"
+      "futuresRisk": "Rủi ro hợp đồng tương lai",
+      "copyTrading": "Copy trading"
     }
   },
   "auth": {
@@ -892,6 +893,84 @@
           "TRADING": "Đang giao dịch",
           "REDUCE_ONLY": "Chỉ giảm vị thế",
           "HALTED": "Tạm dừng"
+        }
+      }
+    },
+    "copyTrading": {
+      "title": "Copy trading",
+      "refresh": "Làm mới",
+      "filterAll": "Tất cả",
+      "hiddenBadge": "Đã ẩn",
+      "tabs": {
+        "applications": "Đơn đăng ký",
+        "portfolios": "Danh mục trưởng nhóm"
+      },
+      "status": {
+        "pending": "Chờ duyệt",
+        "approved": "Đã duyệt",
+        "rejected": "Đã từ chối"
+      },
+      "portfolioStatus": {
+        "active": "Hoạt động",
+        "suspended": "Tạm ngưng"
+      },
+      "columns": {
+        "nickname": "Biệt danh",
+        "member": "Thành viên",
+        "bio": "Giới thiệu",
+        "status": "Trạng thái",
+        "reason": "Lý do của nhân viên",
+        "created": "Ngày đăng ký",
+        "updated": "Cập nhật",
+        "copiers": "Tối đa / trần người sao chép"
+      },
+      "applications": {
+        "empty": "Chưa có đơn đăng ký."
+      },
+      "portfolios": {
+        "empty": "Chưa có danh mục trưởng nhóm."
+      },
+      "approve": "Duyệt",
+      "reject": "Từ chối",
+      "suspend": "Tạm ngưng",
+      "restore": "Khôi phục",
+      "hide": "Ẩn",
+      "show": "Hiện",
+      "editCap": "Sửa trần",
+      "approveTitle": "Duyệt đơn đăng ký",
+      "approveHint": "{nickname} trở thành trưởng nhóm với cài đặt danh mục mặc định. Ghi chú là tùy chọn.",
+      "rejectTitle": "Từ chối đơn đăng ký",
+      "rejectHint": "Lý do được hiển thị cho {nickname}.",
+      "fields": {
+        "reason": "Lý do (hiển thị cho trưởng nhóm)",
+        "reasonOptional": "Ghi chú (tùy chọn, hiển thị cho người đăng ký)",
+        "cap": "Trần của nhân viên về số người sao chép (1 đến {max})"
+      },
+      "dialog": {
+        "suspend": {
+          "title": "Tạm ngưng trưởng nhóm",
+          "hint": "Việc sao chép {nickname} dừng lại. Người sao chép giữ các vị thế đang mở như vị thế của riêng họ. Lý do được hiển thị cho trưởng nhóm.",
+          "confirm": "Tạm ngưng"
+        },
+        "restore": {
+          "title": "Khôi phục trưởng nhóm",
+          "hint": "{nickname} có thể được theo dõi trở lại. Lý do được hiển thị cho trưởng nhóm.",
+          "confirm": "Khôi phục"
+        },
+        "hide": {
+          "title": "Ẩn khỏi bảng xếp hạng",
+          "hint": "{nickname} không còn xuất hiện trên bảng xếp hạng. Người sao chép không bị ảnh hưởng.",
+          "confirm": "Ẩn"
+        },
+        "show": {
+          "title": "Hiện trên bảng xếp hạng",
+          "hint": "{nickname} xuất hiện trở lại trên bảng xếp hạng.",
+          "confirm": "Hiện"
+        },
+        "cap": {
+          "title": "Sửa trần số người sao chép",
+          "hint": "Số người sao chép tối đa {nickname} được đặt. Trần thấp hơn sẽ hạ mức tối đa của họ; người đang sao chép được giữ nguyên.",
+          "confirm": "Lưu"
         }
       }
     }

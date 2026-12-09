@@ -12,8 +12,7 @@ use uuid::Uuid;
 
 use super::schemas::invalid;
 use crate::app::{LeaderboardEntry, ListLeaderboardInput, UseCases};
-use crate::domain::stats::Period;
-use crate::infra::SortColumn;
+use crate::domain::stats::{Period, SortColumn};
 
 const FIRST_MAX: i64 = 100;
 
