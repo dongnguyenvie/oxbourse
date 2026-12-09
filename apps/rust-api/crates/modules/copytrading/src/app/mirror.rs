@@ -33,6 +33,7 @@ use oxb_kernel_db::{Db, Tx};
 use oxb_kernel_platform::BackgroundTask;
 use rust_decimal::Decimal;
 use tokio::sync::{Notify, Semaphore};
+use tokio::task::JoinSet;
 use uuid::Uuid;
 
 use super::{UnfollowLeadTraderInput, UseCases};
@@ -459,10 +460,25 @@ impl MirrorEngine {
     }
 
     /// Takes the queued wallets into batches of [`BATCH`], each on its own task, at most
-    /// [`MAX_BATCHES`] at once.
+    /// [`MAX_BATCHES`] at once. The batch tasks live in a [`JoinSet`] owned by this loop: when the
+    /// process stops it aborts this task, and dropping the set aborts every batch in flight, so
+    /// no detached batch keeps a database connection and the pool closes within the shutdown
+    /// deadline (ENG-575). Finished batches are reaped as they end.
     async fn run_dispatch(self: Arc<Self>) {
+        let mut batches: JoinSet<()> = JoinSet::new();
         loop {
-            self.woken.notified().await;
+            tokio::select! {
+                // a batch ended: reap it (a batch that panicked is logged, not fatal)
+                Some(done) = batches.join_next(), if !batches.is_empty() => {
+                    if let Err(e) = done
+                        && e.is_panic()
+                    {
+                        tracing::error!(err = %e, "copy mirroring: a batch panicked");
+                    }
+                    continue;
+                }
+                () = self.woken.notified() => {}
+            }
             let ready = {
                 let Ok(mut wakes) = self.wakes.lock() else {
                     return;
@@ -480,7 +496,7 @@ impl MirrorEngine {
                 };
                 let engine = Arc::clone(&self);
                 let chunk = chunk.to_vec();
-                tokio::spawn(async move {
+                batches.spawn(async move {
                     engine.work_chunk(&chunk, &|_| {}).await;
                     drop(permit);
                     engine.release(&chunk);

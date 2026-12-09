@@ -10,7 +10,7 @@ brainstorm: no
 priority: P2
 owner: Dong Nguyen
 branch: task/oxb-9-11
-blocked_by: [OXB-9.1, OXB-9.2, OXB-9.3, OXB-9.4, OXB-9.5, OXB-9.6, OXB-9.7, OXB-9.8, OXB-9.9, OXB-9.10, OXB-9.15, OXB-9.16, OXB-9.17, OXB-9.18, OXB-9.19, OXB-9.20, OXB-9.21]
+blocked_by: [OXB-9.1, OXB-9.2, OXB-9.3, OXB-9.4, OXB-9.5, OXB-9.6, OXB-9.7, OXB-9.8, OXB-9.9, OXB-9.10, OXB-9.15, OXB-9.16, OXB-9.17, OXB-9.18, OXB-9.19, OXB-9.20, OXB-9.21, OXB-9.22]
 specs: [CPY-32, CPY-22, CPY-23]
 created: 2026-12-09
 updated: "2026-12-10"
@@ -107,3 +107,5 @@ states the bound the property proves (the peak cumulative net profit at a settle
 - 2026-12-10 waiting for OXB-9.20 too
 - 2026-12-10 waiting for OXB-9.21 too
 - 2026-12-10 blocked → done (Dong Nguyen): suites written; 7 real bugs filed as OXB-9.15..9.21, their tests ignored naming the fix; rerun after the fixes
+- 2026-12-10 done → blocked (Dong Nguyen): waiting for OXB-9.22
+- 2026-12-10 blocked → done (Dong Nguyen): shutdown with batches in flight covered after OXB-9.22
