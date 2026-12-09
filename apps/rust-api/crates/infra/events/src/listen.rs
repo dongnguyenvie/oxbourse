@@ -6,7 +6,7 @@ use std::sync::Arc;
 use chrono::{DateTime, Utc};
 use serde::de::DeserializeOwned;
 
-use rb_infra_queue::{HandlerOptions, Job, JobError, JobRegistry, JobResult, QueueError};
+use oxb_infra_queue::{HandlerOptions, Job, JobError, JobRegistry, JobResult, QueueError};
 
 use crate::{Event, Router, job_name};
 
@@ -160,11 +160,11 @@ mod tests {
             },
         )
         .unwrap();
-        let svc = rb_infra_queue::QueueService::memory();
+        let svc = oxb_infra_queue::QueueService::memory();
         let w = svc
-            .start(reg, rb_infra_queue::WorkerConfig::default())
+            .start(reg, oxb_infra_queue::WorkerConfig::default())
             .unwrap();
-        use rb_infra_queue::Queue;
+        use oxb_infra_queue::Queue;
         let ev = |payload: serde_json::Value| {
             serde_json::to_value(Event {
                 id: "e1".into(),

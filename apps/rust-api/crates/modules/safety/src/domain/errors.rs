@@ -1,6 +1,6 @@
 //! Refusals of the safety module over the shared codes.
 
-use rb_kernel_core::{AppError, codes};
+use oxb_kernel_core::{AppError, codes};
 
 /// 400 `INVALID_TARGET`: the target is the actor.
 pub fn invalid_target() -> AppError {

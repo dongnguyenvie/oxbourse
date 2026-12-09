@@ -1,4 +1,4 @@
-use rb_infra_queue::JobResult;
+use oxb_infra_queue::JobResult;
 
 use super::UseCases;
 use super::purge_account::retry;
@@ -22,7 +22,7 @@ mod tests {
     #[tokio::test]
     async fn revoke_apple_grant_job() {
         use crate::domain::jobs::RevokeAppleGrantPayload;
-        use rb_infra_queue::JobError;
+        use oxb_infra_queue::JobError;
         let h = Harness::new();
         let payload = || RevokeAppleGrantPayload {
             refresh_token_enc: "enc".into(),

@@ -6,7 +6,7 @@ pub mod errors;
 pub mod jobs;
 
 use chrono::{DateTime, Utc};
-use rb_kernel_core::enums::{
+use oxb_kernel_core::enums::{
     EntitlementStatus, StoreEnvironment, StoreOfferType, StoreTransactionStatus,
 };
 use serde_json::Value;

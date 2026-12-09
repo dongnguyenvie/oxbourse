@@ -1,5 +1,5 @@
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::{AdminStatus, RoleName};
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::{AdminStatus, RoleName};
 use serde_json::json;
 
 use super::UseCases;

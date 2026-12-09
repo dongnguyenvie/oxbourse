@@ -1,5 +1,5 @@
 [package]
-name = "rb_mod_safety_port"
+name = "oxb_mod_safety_port"
 version = "0.0.0"
 edition = "2024"
 publish = false

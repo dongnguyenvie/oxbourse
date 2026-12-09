@@ -27,12 +27,12 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use rb_infra_imageproc::Processor;
-use rb_infra_storage::ObjectStore;
-use rb_kernel_core::enums::FileFeatureType;
-use rb_kernel_core::{AppError, Clock};
-use rb_kernel_db::{Conn, Db, DbError};
-use rb_kernel_http::{GuardState, Guards};
+use oxb_infra_imageproc::Processor;
+use oxb_infra_storage::ObjectStore;
+use oxb_kernel_core::enums::FileFeatureType;
+use oxb_kernel_core::{AppError, Clock};
+use oxb_kernel_db::{Conn, Db, DbError};
+use oxb_kernel_http::{GuardState, Guards};
 
 use crate::domain::Photo;
 
@@ -116,7 +116,7 @@ pub struct UploadedFile {
     pub feature_type: FileFeatureType,
 }
 
-/// The files module as photos consumes it; `rb_app` adapts it in `adapters/photos_files.rs`
+/// The files module as photos consumes it; `oxb_app` adapts it in `adapters/photos_files.rs`
 /// (ENG-583).
 #[async_trait]
 pub trait Files: Send + Sync {
@@ -141,7 +141,7 @@ pub trait Blocks: Send + Sync {
     async fn is_blocked(&self, a: &str, b: &str) -> Result<bool, AppError>;
 }
 
-/// The providers photos consumes, bound at boot by `rb_app::modules::photos`.
+/// The providers photos consumes, bound at boot by `oxb_app::modules::photos`.
 #[derive(Clone)]
 pub struct Consumers {
     pub files: Arc<dyn Files>,

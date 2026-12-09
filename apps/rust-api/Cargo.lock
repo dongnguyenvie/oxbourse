@@ -2920,6 +2920,904 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1a80800c0488c3a21695ea981a54918fbb37abf04f4d0720c453632255e2ff0e"
 
 [[package]]
+name = "oxb_app"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "base64 0.22.1",
+ "chrono",
+ "futures-util",
+ "jsonwebtoken",
+ "oxb_infra_audit",
+ "oxb_infra_cache",
+ "oxb_infra_events",
+ "oxb_infra_imageproc",
+ "oxb_infra_mailer",
+ "oxb_infra_observability",
+ "oxb_infra_pubsub",
+ "oxb_infra_push",
+ "oxb_infra_queue",
+ "oxb_infra_ratelimit",
+ "oxb_infra_realtime",
+ "oxb_infra_security",
+ "oxb_infra_sms",
+ "oxb_infra_storage",
+ "oxb_infra_storeverify",
+ "oxb_kernel_config",
+ "oxb_kernel_core",
+ "oxb_kernel_db",
+ "oxb_kernel_http",
+ "oxb_kernel_platform",
+ "oxb_kernel_testkit",
+ "oxb_mod_admin",
+ "oxb_mod_appconfig",
+ "oxb_mod_auth",
+ "oxb_mod_chats",
+ "oxb_mod_files",
+ "oxb_mod_moderation",
+ "oxb_mod_notifications",
+ "oxb_mod_photos",
+ "oxb_mod_realtime",
+ "oxb_mod_safety",
+ "oxb_mod_subscriptions",
+ "oxb_mod_support",
+ "oxb_mod_users",
+ "serde_json",
+ "sqlx",
+ "thiserror",
+ "tokio",
+ "tokio-tungstenite",
+ "tower",
+ "tracing",
+ "tracing-subscriber",
+ "utoipa",
+]
+
+[[package]]
+name = "oxb_bin_api"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "oxb_app",
+ "oxb_kernel_config",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "oxb_bin_cli"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "oxb_app",
+ "oxb_infra_security",
+ "oxb_kernel_config",
+ "oxb_kernel_core",
+ "oxb_kernel_db",
+ "oxb_kernel_http",
+ "sqlx",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "oxb_bin_worker"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "oxb_app",
+ "oxb_kernel_config",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "oxb_infra_audit"
+version = "0.0.0"
+dependencies = [
+ "chrono",
+ "oxb_infra_security",
+ "oxb_kernel_core",
+ "oxb_kernel_db",
+ "serde_json",
+ "sqlx",
+ "thiserror",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
+name = "oxb_infra_cache"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "deadpool-redis",
+ "moka",
+ "oxb_infra_cache",
+ "redis",
+ "thiserror",
+ "tokio",
+]
+
+[[package]]
+name = "oxb_infra_events"
+version = "0.0.0"
+dependencies = [
+ "chrono",
+ "oxb_infra_queue",
+ "oxb_kernel_core",
+ "oxb_kernel_db",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "thiserror",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "oxb_infra_imageproc"
+version = "0.0.0"
+dependencies = [
+ "image",
+ "libheif-rs",
+ "thiserror",
+ "webp",
+]
+
+[[package]]
+name = "oxb_infra_mailer"
+version = "0.0.0"
+dependencies = [
+ "lettre",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "oxb_infra_observability"
+version = "0.0.0"
+dependencies = [
+ "axum",
+ "chrono",
+ "reqwest",
+ "sentry",
+ "sentry-tower",
+ "serde_json",
+ "thiserror",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "oxb_infra_pubsub"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "deadpool-redis",
+ "futures-util",
+ "oxb_infra_pubsub",
+ "redis",
+ "thiserror",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "oxb_infra_push"
+version = "0.0.0"
+dependencies = [
+ "axum",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "oxb_infra_queue"
+version = "0.0.0"
+dependencies = [
+ "apalis",
+ "apalis-cron",
+ "apalis-redis",
+ "apalis-sql",
+ "chrono",
+ "redis",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "thiserror",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "oxb_infra_ratelimit"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "oxb_infra_cache",
+ "oxb_infra_ratelimit",
+ "tokio",
+]
+
+[[package]]
+name = "oxb_infra_realtime"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "futures-util",
+ "oxb_infra_pubsub",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "tokio",
+ "tokio-tungstenite",
+ "tracing",
+ "tungstenite",
+]
+
+[[package]]
+name = "oxb_infra_security"
+version = "0.0.0"
+dependencies = [
+ "aes-gcm",
+ "argon2",
+ "async-trait",
+ "base64 0.22.1",
+ "chrono",
+ "hmac 0.13.0",
+ "jsonwebtoken",
+ "oxb_kernel_core",
+ "rand 0.10.3",
+ "rsa",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "thiserror",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
+name = "oxb_infra_sms"
+version = "0.0.0"
+dependencies = [
+ "base64 0.22.1",
+ "oxb_infra_mailer",
+ "reqwest",
+ "thiserror",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "oxb_infra_storage"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "aws-sdk-s3",
+ "axum",
+ "chrono",
+ "thiserror",
+ "tokio",
+]
+
+[[package]]
+name = "oxb_infra_storeverify"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "base64 0.22.1",
+ "chrono",
+ "jsonwebtoken",
+ "oxb_infra_storeverify",
+ "oxb_kernel_core",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "tokio",
+ "tracing",
+ "x509-parser",
+]
+
+[[package]]
+name = "oxb_kernel_config"
+version = "0.0.0"
+dependencies = [
+ "dotenvy",
+ "figment",
+ "serde",
+ "thiserror",
+]
+
+[[package]]
+name = "oxb_kernel_core"
+version = "0.0.0"
+dependencies = [
+ "base64 0.22.1",
+ "chrono",
+ "serde",
+ "serde_json",
+ "uuid",
+ "validator",
+]
+
+[[package]]
+name = "oxb_kernel_db"
+version = "0.0.0"
+dependencies = [
+ "oxb_kernel_core",
+ "sqlx",
+ "thiserror",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "oxb_kernel_http"
+version = "0.0.0"
+dependencies = [
+ "axum",
+ "hyper 1.12.0",
+ "hyper-util",
+ "oxb_kernel_config",
+ "oxb_kernel_core",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower",
+ "tower-http 0.7.1",
+ "tracing",
+ "tracing-subscriber",
+ "utoipa",
+ "utoipa-axum",
+]
+
+[[package]]
+name = "oxb_kernel_platform"
+version = "0.0.0"
+dependencies = [
+ "axum",
+ "oxb_infra_audit",
+ "oxb_infra_cache",
+ "oxb_infra_events",
+ "oxb_infra_imageproc",
+ "oxb_infra_mailer",
+ "oxb_infra_observability",
+ "oxb_infra_pubsub",
+ "oxb_infra_push",
+ "oxb_infra_queue",
+ "oxb_infra_ratelimit",
+ "oxb_infra_realtime",
+ "oxb_infra_security",
+ "oxb_infra_sms",
+ "oxb_infra_storage",
+ "oxb_kernel_config",
+ "oxb_kernel_core",
+ "oxb_kernel_db",
+ "oxb_kernel_http",
+ "tokio",
+ "utoipa",
+ "utoipa-axum",
+]
+
+[[package]]
+name = "oxb_kernel_testkit"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "oxb_infra_mailer",
+ "oxb_infra_push",
+ "oxb_infra_storage",
+ "oxb_kernel_core",
+ "oxb_kernel_db",
+ "sqlx",
+ "tokio",
+]
+
+[[package]]
+name = "oxb_mod_admin"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "base64 0.22.1",
+ "chrono",
+ "hmac 0.13.0",
+ "oxb_infra_audit",
+ "oxb_infra_mailer",
+ "oxb_infra_queue",
+ "oxb_infra_ratelimit",
+ "oxb_infra_security",
+ "oxb_kernel_core",
+ "oxb_kernel_db",
+ "oxb_kernel_http",
+ "oxb_kernel_platform",
+ "oxb_kernel_testkit",
+ "oxb_mod_admin_port",
+ "rand 0.10.3",
+ "serde",
+ "serde_json",
+ "sha1 0.11.0",
+ "sqlx",
+ "tokio",
+ "tracing",
+ "utoipa",
+ "uuid",
+]
+
+[[package]]
+name = "oxb_mod_admin_port"
+version = "0.0.0"
+dependencies = [
+ "oxb_kernel_core",
+ "serde_json",
+]
+
+[[package]]
+name = "oxb_mod_appconfig"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "oxb_infra_cache",
+ "oxb_kernel_core",
+ "oxb_kernel_db",
+ "oxb_kernel_http",
+ "oxb_kernel_platform",
+ "oxb_mod_admin_port",
+ "oxb_mod_appconfig_port",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "tower",
+ "tracing",
+ "utoipa",
+ "uuid",
+]
+
+[[package]]
+name = "oxb_mod_appconfig_port"
+version = "0.0.0"
+dependencies = [
+ "oxb_kernel_core",
+]
+
+[[package]]
+name = "oxb_mod_auth"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "base64 0.22.1",
+ "chrono",
+ "jsonwebtoken",
+ "oxb_infra_cache",
+ "oxb_infra_events",
+ "oxb_infra_mailer",
+ "oxb_infra_observability",
+ "oxb_infra_queue",
+ "oxb_infra_ratelimit",
+ "oxb_infra_security",
+ "oxb_infra_sms",
+ "oxb_kernel_config",
+ "oxb_kernel_core",
+ "oxb_kernel_db",
+ "oxb_kernel_http",
+ "oxb_kernel_platform",
+ "oxb_kernel_testkit",
+ "oxb_mod_auth_port",
+ "oxb_mod_users_port",
+ "phonenumber",
+ "rand 0.10.3",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "tracing",
+ "utoipa",
+]
+
+[[package]]
+name = "oxb_mod_auth_port"
+version = "0.0.0"
+dependencies = [
+ "chrono",
+ "serde",
+ "utoipa",
+]
+
+[[package]]
+name = "oxb_mod_chats"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "oxb_infra_cache",
+ "oxb_infra_events",
+ "oxb_infra_observability",
+ "oxb_infra_queue",
+ "oxb_infra_ratelimit",
+ "oxb_infra_realtime",
+ "oxb_kernel_core",
+ "oxb_kernel_db",
+ "oxb_kernel_http",
+ "oxb_kernel_platform",
+ "oxb_kernel_testkit",
+ "oxb_mod_chats_port",
+ "oxb_mod_realtime_port",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "tower",
+ "tracing",
+ "utoipa",
+]
+
+[[package]]
+name = "oxb_mod_chats_port"
+version = "0.0.0"
+dependencies = [
+ "chrono",
+ "serde",
+]
+
+[[package]]
+name = "oxb_mod_files"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "oxb_infra_cache",
+ "oxb_infra_events",
+ "oxb_infra_queue",
+ "oxb_infra_ratelimit",
+ "oxb_infra_storage",
+ "oxb_kernel_core",
+ "oxb_kernel_db",
+ "oxb_kernel_http",
+ "oxb_kernel_platform",
+ "oxb_kernel_testkit",
+ "oxb_mod_files_port",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "tracing",
+ "utoipa",
+]
+
+[[package]]
+name = "oxb_mod_files_port"
+version = "0.0.0"
+dependencies = [
+ "chrono",
+ "oxb_kernel_core",
+]
+
+[[package]]
+name = "oxb_mod_moderation"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "base64 0.22.1",
+ "chrono",
+ "oxb_infra_audit",
+ "oxb_infra_cache",
+ "oxb_infra_events",
+ "oxb_infra_mailer",
+ "oxb_infra_queue",
+ "oxb_infra_ratelimit",
+ "oxb_infra_security",
+ "oxb_infra_storage",
+ "oxb_kernel_core",
+ "oxb_kernel_db",
+ "oxb_kernel_http",
+ "oxb_kernel_platform",
+ "oxb_kernel_testkit",
+ "oxb_mod_admin_port",
+ "oxb_mod_moderation_port",
+ "rand 0.10.3",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "tower",
+ "tracing",
+ "utoipa",
+]
+
+[[package]]
+name = "oxb_mod_moderation_port"
+version = "0.0.0"
+dependencies = [
+ "chrono",
+ "serde",
+]
+
+[[package]]
+name = "oxb_mod_notifications"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "aws-lc-rs",
+ "axum",
+ "base64 0.22.1",
+ "chrono",
+ "hmac 0.13.0",
+ "oxb_infra_audit",
+ "oxb_infra_cache",
+ "oxb_infra_events",
+ "oxb_infra_mailer",
+ "oxb_infra_push",
+ "oxb_infra_queue",
+ "oxb_infra_ratelimit",
+ "oxb_infra_security",
+ "oxb_kernel_config",
+ "oxb_kernel_core",
+ "oxb_kernel_db",
+ "oxb_kernel_http",
+ "oxb_kernel_platform",
+ "oxb_kernel_testkit",
+ "oxb_mod_admin_port",
+ "oxb_mod_auth_port",
+ "oxb_mod_chats_port",
+ "oxb_mod_notifications_port",
+ "oxb_mod_users_port",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "sqlx",
+ "tokio",
+ "tracing",
+ "utoipa",
+ "uuid",
+ "x509-parser",
+]
+
+[[package]]
+name = "oxb_mod_notifications_port"
+version = "0.0.0"
+dependencies = [
+ "oxb_kernel_core",
+]
+
+[[package]]
+name = "oxb_mod_photos"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "oxb_infra_events",
+ "oxb_infra_imageproc",
+ "oxb_infra_queue",
+ "oxb_infra_storage",
+ "oxb_kernel_core",
+ "oxb_kernel_db",
+ "oxb_kernel_http",
+ "oxb_kernel_platform",
+ "oxb_kernel_testkit",
+ "oxb_mod_photos_port",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "tower",
+ "tracing",
+ "utoipa",
+]
+
+[[package]]
+name = "oxb_mod_photos_port"
+version = "0.0.0"
+dependencies = [
+ "chrono",
+ "serde",
+]
+
+[[package]]
+name = "oxb_mod_realtime"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "oxb_infra_events",
+ "oxb_infra_pubsub",
+ "oxb_infra_queue",
+ "oxb_infra_realtime",
+ "oxb_kernel_core",
+ "oxb_kernel_http",
+ "oxb_kernel_platform",
+ "oxb_mod_auth_port",
+ "oxb_mod_moderation_port",
+ "oxb_mod_realtime_port",
+ "oxb_mod_users_port",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower",
+ "utoipa",
+]
+
+[[package]]
+name = "oxb_mod_realtime_port"
+version = "0.0.0"
+dependencies = [
+ "utoipa",
+]
+
+[[package]]
+name = "oxb_mod_safety"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "oxb_infra_cache",
+ "oxb_infra_events",
+ "oxb_infra_queue",
+ "oxb_infra_ratelimit",
+ "oxb_infra_storage",
+ "oxb_kernel_core",
+ "oxb_kernel_db",
+ "oxb_kernel_http",
+ "oxb_kernel_platform",
+ "oxb_kernel_testkit",
+ "oxb_mod_safety_port",
+ "oxb_mod_users_port",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "tower",
+ "tracing",
+ "utoipa",
+]
+
+[[package]]
+name = "oxb_mod_safety_port"
+version = "0.0.0"
+dependencies = [
+ "chrono",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "oxb_mod_subscriptions"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "base64 0.22.1",
+ "chrono",
+ "oxb_infra_cache",
+ "oxb_infra_events",
+ "oxb_infra_observability",
+ "oxb_infra_queue",
+ "oxb_infra_storeverify",
+ "oxb_kernel_core",
+ "oxb_kernel_db",
+ "oxb_kernel_http",
+ "oxb_kernel_platform",
+ "oxb_kernel_testkit",
+ "oxb_mod_subscriptions_port",
+ "oxb_mod_users_port",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "tower",
+ "tracing",
+ "utoipa",
+]
+
+[[package]]
+name = "oxb_mod_subscriptions_port"
+version = "0.0.0"
+dependencies = [
+ "chrono",
+ "serde",
+]
+
+[[package]]
+name = "oxb_mod_support"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "oxb_infra_audit",
+ "oxb_infra_cache",
+ "oxb_infra_events",
+ "oxb_infra_mailer",
+ "oxb_infra_queue",
+ "oxb_infra_ratelimit",
+ "oxb_kernel_core",
+ "oxb_kernel_db",
+ "oxb_kernel_http",
+ "oxb_kernel_platform",
+ "oxb_kernel_testkit",
+ "oxb_mod_files_port",
+ "oxb_mod_users_port",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "tracing",
+ "utoipa",
+ "uuid",
+]
+
+[[package]]
+name = "oxb_mod_users"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "oxb_infra_cache",
+ "oxb_infra_events",
+ "oxb_infra_mailer",
+ "oxb_infra_observability",
+ "oxb_infra_queue",
+ "oxb_infra_ratelimit",
+ "oxb_infra_security",
+ "oxb_infra_storage",
+ "oxb_kernel_core",
+ "oxb_kernel_db",
+ "oxb_kernel_http",
+ "oxb_kernel_platform",
+ "oxb_kernel_testkit",
+ "oxb_mod_auth_port",
+ "oxb_mod_users_port",
+ "regex",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "tracing",
+ "unicode-normalization",
+ "utoipa",
+ "zip",
+]
+
+[[package]]
+name = "oxb_mod_users_port"
+version = "0.0.0"
+dependencies = [
+ "chrono",
+ "oxb_kernel_core",
+ "serde",
+]
+
+[[package]]
 name = "parking"
 version = "2.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3401,904 +4299,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "caa0f4137e1c0a72f4c651489402276c8e8e1cf081f3b0ba156d2cbeef09e86a"
 dependencies = [
  "rand_core 0.10.1",
-]
-
-[[package]]
-name = "rb_app"
-version = "0.0.0"
-dependencies = [
- "async-trait",
- "axum",
- "base64 0.22.1",
- "chrono",
- "futures-util",
- "jsonwebtoken",
- "rb_infra_audit",
- "rb_infra_cache",
- "rb_infra_events",
- "rb_infra_imageproc",
- "rb_infra_mailer",
- "rb_infra_observability",
- "rb_infra_pubsub",
- "rb_infra_push",
- "rb_infra_queue",
- "rb_infra_ratelimit",
- "rb_infra_realtime",
- "rb_infra_security",
- "rb_infra_sms",
- "rb_infra_storage",
- "rb_infra_storeverify",
- "rb_kernel_config",
- "rb_kernel_core",
- "rb_kernel_db",
- "rb_kernel_http",
- "rb_kernel_platform",
- "rb_kernel_testkit",
- "rb_mod_admin",
- "rb_mod_appconfig",
- "rb_mod_auth",
- "rb_mod_chats",
- "rb_mod_files",
- "rb_mod_moderation",
- "rb_mod_notifications",
- "rb_mod_photos",
- "rb_mod_realtime",
- "rb_mod_safety",
- "rb_mod_subscriptions",
- "rb_mod_support",
- "rb_mod_users",
- "serde_json",
- "sqlx",
- "thiserror",
- "tokio",
- "tokio-tungstenite",
- "tower",
- "tracing",
- "tracing-subscriber",
- "utoipa",
-]
-
-[[package]]
-name = "rb_bin_api"
-version = "0.0.0"
-dependencies = [
- "anyhow",
- "rb_app",
- "rb_kernel_config",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "rb_bin_cli"
-version = "0.0.0"
-dependencies = [
- "anyhow",
- "chrono",
- "rb_app",
- "rb_infra_security",
- "rb_kernel_config",
- "rb_kernel_core",
- "rb_kernel_db",
- "rb_kernel_http",
- "sqlx",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "rb_bin_worker"
-version = "0.0.0"
-dependencies = [
- "anyhow",
- "rb_app",
- "rb_kernel_config",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "rb_infra_audit"
-version = "0.0.0"
-dependencies = [
- "chrono",
- "rb_infra_security",
- "rb_kernel_core",
- "rb_kernel_db",
- "serde_json",
- "sqlx",
- "thiserror",
- "tokio",
- "uuid",
-]
-
-[[package]]
-name = "rb_infra_cache"
-version = "0.0.0"
-dependencies = [
- "async-trait",
- "deadpool-redis",
- "moka",
- "rb_infra_cache",
- "redis",
- "thiserror",
- "tokio",
-]
-
-[[package]]
-name = "rb_infra_events"
-version = "0.0.0"
-dependencies = [
- "chrono",
- "rb_infra_queue",
- "rb_kernel_core",
- "rb_kernel_db",
- "serde",
- "serde_json",
- "sqlx",
- "thiserror",
- "tokio",
- "tracing",
- "uuid",
-]
-
-[[package]]
-name = "rb_infra_imageproc"
-version = "0.0.0"
-dependencies = [
- "image",
- "libheif-rs",
- "thiserror",
- "webp",
-]
-
-[[package]]
-name = "rb_infra_mailer"
-version = "0.0.0"
-dependencies = [
- "lettre",
- "serde",
- "serde_json",
- "thiserror",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "rb_infra_observability"
-version = "0.0.0"
-dependencies = [
- "axum",
- "chrono",
- "reqwest",
- "sentry",
- "sentry-tower",
- "serde_json",
- "thiserror",
- "tokio",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "rb_infra_pubsub"
-version = "0.0.0"
-dependencies = [
- "async-trait",
- "deadpool-redis",
- "futures-util",
- "rb_infra_pubsub",
- "redis",
- "thiserror",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "rb_infra_push"
-version = "0.0.0"
-dependencies = [
- "axum",
- "reqwest",
- "serde",
- "serde_json",
- "thiserror",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "rb_infra_queue"
-version = "0.0.0"
-dependencies = [
- "apalis",
- "apalis-cron",
- "apalis-redis",
- "apalis-sql",
- "chrono",
- "redis",
- "serde",
- "serde_json",
- "sqlx",
- "thiserror",
- "tokio",
- "tracing",
- "uuid",
-]
-
-[[package]]
-name = "rb_infra_ratelimit"
-version = "0.0.0"
-dependencies = [
- "async-trait",
- "rb_infra_cache",
- "rb_infra_ratelimit",
- "tokio",
-]
-
-[[package]]
-name = "rb_infra_realtime"
-version = "0.0.0"
-dependencies = [
- "async-trait",
- "axum",
- "futures-util",
- "rb_infra_pubsub",
- "serde",
- "serde_json",
- "thiserror",
- "tokio",
- "tokio-tungstenite",
- "tracing",
- "tungstenite",
-]
-
-[[package]]
-name = "rb_infra_security"
-version = "0.0.0"
-dependencies = [
- "aes-gcm",
- "argon2",
- "async-trait",
- "base64 0.22.1",
- "chrono",
- "hmac 0.13.0",
- "jsonwebtoken",
- "rand 0.10.3",
- "rb_kernel_core",
- "rsa",
- "serde",
- "serde_json",
- "sha2 0.11.1",
- "thiserror",
- "tokio",
- "uuid",
-]
-
-[[package]]
-name = "rb_infra_sms"
-version = "0.0.0"
-dependencies = [
- "base64 0.22.1",
- "rb_infra_mailer",
- "reqwest",
- "thiserror",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "rb_infra_storage"
-version = "0.0.0"
-dependencies = [
- "async-trait",
- "aws-sdk-s3",
- "axum",
- "chrono",
- "thiserror",
- "tokio",
-]
-
-[[package]]
-name = "rb_infra_storeverify"
-version = "0.0.0"
-dependencies = [
- "async-trait",
- "axum",
- "base64 0.22.1",
- "chrono",
- "jsonwebtoken",
- "rb_infra_storeverify",
- "rb_kernel_core",
- "reqwest",
- "serde",
- "serde_json",
- "thiserror",
- "tokio",
- "tracing",
- "x509-parser",
-]
-
-[[package]]
-name = "rb_kernel_config"
-version = "0.0.0"
-dependencies = [
- "dotenvy",
- "figment",
- "serde",
- "thiserror",
-]
-
-[[package]]
-name = "rb_kernel_core"
-version = "0.0.0"
-dependencies = [
- "base64 0.22.1",
- "chrono",
- "serde",
- "serde_json",
- "uuid",
- "validator",
-]
-
-[[package]]
-name = "rb_kernel_db"
-version = "0.0.0"
-dependencies = [
- "rb_kernel_core",
- "sqlx",
- "thiserror",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "rb_kernel_http"
-version = "0.0.0"
-dependencies = [
- "axum",
- "hyper 1.12.0",
- "hyper-util",
- "rb_kernel_config",
- "rb_kernel_core",
- "serde",
- "serde_json",
- "tokio",
- "tower",
- "tower-http 0.7.1",
- "tracing",
- "tracing-subscriber",
- "utoipa",
- "utoipa-axum",
-]
-
-[[package]]
-name = "rb_kernel_platform"
-version = "0.0.0"
-dependencies = [
- "axum",
- "rb_infra_audit",
- "rb_infra_cache",
- "rb_infra_events",
- "rb_infra_imageproc",
- "rb_infra_mailer",
- "rb_infra_observability",
- "rb_infra_pubsub",
- "rb_infra_push",
- "rb_infra_queue",
- "rb_infra_ratelimit",
- "rb_infra_realtime",
- "rb_infra_security",
- "rb_infra_sms",
- "rb_infra_storage",
- "rb_kernel_config",
- "rb_kernel_core",
- "rb_kernel_db",
- "rb_kernel_http",
- "tokio",
- "utoipa",
- "utoipa-axum",
-]
-
-[[package]]
-name = "rb_kernel_testkit"
-version = "0.0.0"
-dependencies = [
- "async-trait",
- "chrono",
- "rb_infra_mailer",
- "rb_infra_push",
- "rb_infra_storage",
- "rb_kernel_core",
- "rb_kernel_db",
- "sqlx",
- "tokio",
-]
-
-[[package]]
-name = "rb_mod_admin"
-version = "0.0.0"
-dependencies = [
- "async-trait",
- "axum",
- "base64 0.22.1",
- "chrono",
- "hmac 0.13.0",
- "rand 0.10.3",
- "rb_infra_audit",
- "rb_infra_mailer",
- "rb_infra_queue",
- "rb_infra_ratelimit",
- "rb_infra_security",
- "rb_kernel_core",
- "rb_kernel_db",
- "rb_kernel_http",
- "rb_kernel_platform",
- "rb_kernel_testkit",
- "rb_mod_admin_port",
- "serde",
- "serde_json",
- "sha1 0.11.0",
- "sqlx",
- "tokio",
- "tracing",
- "utoipa",
- "uuid",
-]
-
-[[package]]
-name = "rb_mod_admin_port"
-version = "0.0.0"
-dependencies = [
- "rb_kernel_core",
- "serde_json",
-]
-
-[[package]]
-name = "rb_mod_appconfig"
-version = "0.0.0"
-dependencies = [
- "async-trait",
- "axum",
- "chrono",
- "rb_infra_cache",
- "rb_kernel_core",
- "rb_kernel_db",
- "rb_kernel_http",
- "rb_kernel_platform",
- "rb_mod_admin_port",
- "rb_mod_appconfig_port",
- "serde",
- "serde_json",
- "sqlx",
- "tokio",
- "tower",
- "tracing",
- "utoipa",
- "uuid",
-]
-
-[[package]]
-name = "rb_mod_appconfig_port"
-version = "0.0.0"
-dependencies = [
- "rb_kernel_core",
-]
-
-[[package]]
-name = "rb_mod_auth"
-version = "0.0.0"
-dependencies = [
- "async-trait",
- "axum",
- "base64 0.22.1",
- "chrono",
- "jsonwebtoken",
- "phonenumber",
- "rand 0.10.3",
- "rb_infra_cache",
- "rb_infra_events",
- "rb_infra_mailer",
- "rb_infra_observability",
- "rb_infra_queue",
- "rb_infra_ratelimit",
- "rb_infra_security",
- "rb_infra_sms",
- "rb_kernel_config",
- "rb_kernel_core",
- "rb_kernel_db",
- "rb_kernel_http",
- "rb_kernel_platform",
- "rb_kernel_testkit",
- "rb_mod_auth_port",
- "rb_mod_users_port",
- "reqwest",
- "serde",
- "serde_json",
- "sqlx",
- "tokio",
- "tracing",
- "utoipa",
-]
-
-[[package]]
-name = "rb_mod_auth_port"
-version = "0.0.0"
-dependencies = [
- "chrono",
- "serde",
- "utoipa",
-]
-
-[[package]]
-name = "rb_mod_chats"
-version = "0.0.0"
-dependencies = [
- "async-trait",
- "axum",
- "chrono",
- "rb_infra_cache",
- "rb_infra_events",
- "rb_infra_observability",
- "rb_infra_queue",
- "rb_infra_ratelimit",
- "rb_infra_realtime",
- "rb_kernel_core",
- "rb_kernel_db",
- "rb_kernel_http",
- "rb_kernel_platform",
- "rb_kernel_testkit",
- "rb_mod_chats_port",
- "rb_mod_realtime_port",
- "serde",
- "serde_json",
- "sqlx",
- "tokio",
- "tower",
- "tracing",
- "utoipa",
-]
-
-[[package]]
-name = "rb_mod_chats_port"
-version = "0.0.0"
-dependencies = [
- "chrono",
- "serde",
-]
-
-[[package]]
-name = "rb_mod_files"
-version = "0.0.0"
-dependencies = [
- "async-trait",
- "axum",
- "chrono",
- "rb_infra_cache",
- "rb_infra_events",
- "rb_infra_queue",
- "rb_infra_ratelimit",
- "rb_infra_storage",
- "rb_kernel_core",
- "rb_kernel_db",
- "rb_kernel_http",
- "rb_kernel_platform",
- "rb_kernel_testkit",
- "rb_mod_files_port",
- "serde",
- "serde_json",
- "sqlx",
- "tokio",
- "tracing",
- "utoipa",
-]
-
-[[package]]
-name = "rb_mod_files_port"
-version = "0.0.0"
-dependencies = [
- "chrono",
- "rb_kernel_core",
-]
-
-[[package]]
-name = "rb_mod_moderation"
-version = "0.0.0"
-dependencies = [
- "async-trait",
- "axum",
- "base64 0.22.1",
- "chrono",
- "rand 0.10.3",
- "rb_infra_audit",
- "rb_infra_cache",
- "rb_infra_events",
- "rb_infra_mailer",
- "rb_infra_queue",
- "rb_infra_ratelimit",
- "rb_infra_security",
- "rb_infra_storage",
- "rb_kernel_core",
- "rb_kernel_db",
- "rb_kernel_http",
- "rb_kernel_platform",
- "rb_kernel_testkit",
- "rb_mod_admin_port",
- "rb_mod_moderation_port",
- "serde",
- "serde_json",
- "sqlx",
- "tokio",
- "tower",
- "tracing",
- "utoipa",
-]
-
-[[package]]
-name = "rb_mod_moderation_port"
-version = "0.0.0"
-dependencies = [
- "chrono",
- "serde",
-]
-
-[[package]]
-name = "rb_mod_notifications"
-version = "0.0.0"
-dependencies = [
- "async-trait",
- "aws-lc-rs",
- "axum",
- "base64 0.22.1",
- "chrono",
- "hmac 0.13.0",
- "rb_infra_audit",
- "rb_infra_cache",
- "rb_infra_events",
- "rb_infra_mailer",
- "rb_infra_push",
- "rb_infra_queue",
- "rb_infra_ratelimit",
- "rb_infra_security",
- "rb_kernel_config",
- "rb_kernel_core",
- "rb_kernel_db",
- "rb_kernel_http",
- "rb_kernel_platform",
- "rb_kernel_testkit",
- "rb_mod_admin_port",
- "rb_mod_auth_port",
- "rb_mod_chats_port",
- "rb_mod_notifications_port",
- "rb_mod_users_port",
- "reqwest",
- "serde",
- "serde_json",
- "sha2 0.11.1",
- "sqlx",
- "tokio",
- "tracing",
- "utoipa",
- "uuid",
- "x509-parser",
-]
-
-[[package]]
-name = "rb_mod_notifications_port"
-version = "0.0.0"
-dependencies = [
- "rb_kernel_core",
-]
-
-[[package]]
-name = "rb_mod_photos"
-version = "0.0.0"
-dependencies = [
- "async-trait",
- "axum",
- "chrono",
- "rb_infra_events",
- "rb_infra_imageproc",
- "rb_infra_queue",
- "rb_infra_storage",
- "rb_kernel_core",
- "rb_kernel_db",
- "rb_kernel_http",
- "rb_kernel_platform",
- "rb_kernel_testkit",
- "rb_mod_photos_port",
- "serde",
- "serde_json",
- "sqlx",
- "tokio",
- "tower",
- "tracing",
- "utoipa",
-]
-
-[[package]]
-name = "rb_mod_photos_port"
-version = "0.0.0"
-dependencies = [
- "chrono",
- "serde",
-]
-
-[[package]]
-name = "rb_mod_realtime"
-version = "0.0.0"
-dependencies = [
- "async-trait",
- "axum",
- "chrono",
- "rb_infra_events",
- "rb_infra_pubsub",
- "rb_infra_queue",
- "rb_infra_realtime",
- "rb_kernel_core",
- "rb_kernel_http",
- "rb_kernel_platform",
- "rb_mod_auth_port",
- "rb_mod_moderation_port",
- "rb_mod_realtime_port",
- "rb_mod_users_port",
- "serde",
- "serde_json",
- "tokio",
- "tower",
- "utoipa",
-]
-
-[[package]]
-name = "rb_mod_realtime_port"
-version = "0.0.0"
-dependencies = [
- "utoipa",
-]
-
-[[package]]
-name = "rb_mod_safety"
-version = "0.0.0"
-dependencies = [
- "async-trait",
- "axum",
- "chrono",
- "rb_infra_cache",
- "rb_infra_events",
- "rb_infra_queue",
- "rb_infra_ratelimit",
- "rb_infra_storage",
- "rb_kernel_core",
- "rb_kernel_db",
- "rb_kernel_http",
- "rb_kernel_platform",
- "rb_kernel_testkit",
- "rb_mod_safety_port",
- "rb_mod_users_port",
- "serde",
- "serde_json",
- "sqlx",
- "tokio",
- "tower",
- "tracing",
- "utoipa",
-]
-
-[[package]]
-name = "rb_mod_safety_port"
-version = "0.0.0"
-dependencies = [
- "chrono",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "rb_mod_subscriptions"
-version = "0.0.0"
-dependencies = [
- "async-trait",
- "axum",
- "base64 0.22.1",
- "chrono",
- "rb_infra_cache",
- "rb_infra_events",
- "rb_infra_observability",
- "rb_infra_queue",
- "rb_infra_storeverify",
- "rb_kernel_core",
- "rb_kernel_db",
- "rb_kernel_http",
- "rb_kernel_platform",
- "rb_kernel_testkit",
- "rb_mod_subscriptions_port",
- "rb_mod_users_port",
- "serde",
- "serde_json",
- "sqlx",
- "tokio",
- "tower",
- "tracing",
- "utoipa",
-]
-
-[[package]]
-name = "rb_mod_subscriptions_port"
-version = "0.0.0"
-dependencies = [
- "chrono",
- "serde",
-]
-
-[[package]]
-name = "rb_mod_support"
-version = "0.0.0"
-dependencies = [
- "async-trait",
- "axum",
- "chrono",
- "rb_infra_audit",
- "rb_infra_cache",
- "rb_infra_events",
- "rb_infra_mailer",
- "rb_infra_queue",
- "rb_infra_ratelimit",
- "rb_kernel_core",
- "rb_kernel_db",
- "rb_kernel_http",
- "rb_kernel_platform",
- "rb_kernel_testkit",
- "rb_mod_files_port",
- "rb_mod_users_port",
- "serde",
- "serde_json",
- "sqlx",
- "tokio",
- "tracing",
- "utoipa",
- "uuid",
-]
-
-[[package]]
-name = "rb_mod_users"
-version = "0.0.0"
-dependencies = [
- "async-trait",
- "axum",
- "chrono",
- "rb_infra_cache",
- "rb_infra_events",
- "rb_infra_mailer",
- "rb_infra_observability",
- "rb_infra_queue",
- "rb_infra_ratelimit",
- "rb_infra_security",
- "rb_infra_storage",
- "rb_kernel_core",
- "rb_kernel_db",
- "rb_kernel_http",
- "rb_kernel_platform",
- "rb_kernel_testkit",
- "rb_mod_auth_port",
- "rb_mod_users_port",
- "regex",
- "serde",
- "serde_json",
- "sqlx",
- "tokio",
- "tracing",
- "unicode-normalization",
- "utoipa",
- "zip",
-]
-
-[[package]]
-name = "rb_mod_users_port"
-version = "0.0.0"
-dependencies = [
- "chrono",
- "rb_kernel_core",
- "serde",
 ]
 
 [[package]]

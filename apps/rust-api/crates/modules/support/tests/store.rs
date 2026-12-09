@@ -1,15 +1,15 @@
-//! `PgSupport` on a Postgres migrated by `rb_bin_cli migrate` (RB-5.6, ENG-593):
+//! `PgSupport` on a Postgres migrated by `oxb_bin_cli migrate` (RB-5.6, ENG-593):
 //! `TEST_DATABASE_URL`; skipped when it is not set.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use chrono::Utc;
-use rb_kernel_core::enums::{SupportCategory, SupportRequestStatus};
-use rb_kernel_core::ids;
-use rb_kernel_testkit::{db, email, seed_user};
-use rb_mod_support::app::Repository;
-use rb_mod_support::domain::{GROUP_SAFETY, ListFilter, Request};
-use rb_mod_support::infra::PgSupport;
+use oxb_kernel_core::enums::{SupportCategory, SupportRequestStatus};
+use oxb_kernel_core::ids;
+use oxb_kernel_testkit::{db, email, seed_user};
+use oxb_mod_support::app::Repository;
+use oxb_mod_support::domain::{GROUP_SAFETY, ListFilter, Request};
+use oxb_mod_support::infra::PgSupport;
 
 fn request(user: Option<&str>, category: SupportCategory) -> Request {
     Request {

@@ -1,7 +1,7 @@
 //! The axum upgrade helper and the subprotocol token.
 //!
 //! A browser cannot set headers on a WebSocket, so it offers its access token as a subprotocol:
-//! `Sec-WebSocket-Protocol: app.realtime.v1, bearer.<access token>` (ENG-37: never the query
+//! `Sec-WebSocket-Protocol: oxb.realtime.v1, bearer.<access token>` (ENG-37: never the query
 //! string). The route runs [`move_protocol_token`] before the member guard, so the guard reads a
 //! plain `Authorization: Bearer` header; the hub then selects [`crate::SUBPROTOCOL`], so the token
 //! is never echoed back.
@@ -130,18 +130,18 @@ mod tests {
     #[test]
     fn token_from_protocols_cases() {
         assert_eq!(token_from_protocols(&HeaderMap::new()), None);
-        assert_eq!(token_from_protocols(&protocols(&["app.realtime.v1"])), None);
+        assert_eq!(token_from_protocols(&protocols(&["oxb.realtime.v1"])), None);
         assert_eq!(
-            token_from_protocols(&protocols(&["app.realtime.v1, bearer.abc.def"])),
+            token_from_protocols(&protocols(&["oxb.realtime.v1, bearer.abc.def"])),
             Some("abc.def".into())
         );
         // Across header values and in either order.
         assert_eq!(
-            token_from_protocols(&protocols(&["bearer.t1", "app.realtime.v1"])),
+            token_from_protocols(&protocols(&["bearer.t1", "oxb.realtime.v1"])),
             Some("t1".into())
         );
         assert_eq!(
-            token_from_protocols(&protocols(&["app.realtime.v1", "chat, bearer.t2"])),
+            token_from_protocols(&protocols(&["oxb.realtime.v1", "chat, bearer.t2"])),
             Some("t2".into())
         );
         // An empty token is no token; the next one counts.
@@ -156,7 +156,7 @@ mod tests {
 
     #[test]
     fn move_protocol_token_keeps_existing_header() {
-        let mut h = protocols(&["app.realtime.v1, bearer.tok"]);
+        let mut h = protocols(&["oxb.realtime.v1, bearer.tok"]);
         move_protocol_token(&mut h);
         assert_eq!(h[header::AUTHORIZATION], "Bearer tok");
         assert_eq!(bearer_token(&h), Some("tok".into()));
@@ -169,7 +169,7 @@ mod tests {
         move_protocol_token(&mut h);
         assert_eq!(h[header::AUTHORIZATION], "Bearer real");
 
-        let mut h = protocols(&["app.realtime.v1"]);
+        let mut h = protocols(&["oxb.realtime.v1"]);
         move_protocol_token(&mut h);
         assert!(!h.contains_key(header::AUTHORIZATION));
     }
@@ -241,7 +241,7 @@ mod tests {
         let (_ws, res) = try_connect(
             addr,
             "user=u1",
-            Some("app.realtime.v1, bearer.secret-token"),
+            Some("oxb.realtime.v1, bearer.secret-token"),
             None,
         )
         .await

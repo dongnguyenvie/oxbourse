@@ -1,6 +1,6 @@
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::FileFeatureType;
-use rb_mod_files_port::FileRef;
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::FileFeatureType;
+use oxb_mod_files_port::FileRef;
 
 use super::UseCases;
 use crate::domain::invalid_attachment;
@@ -23,8 +23,8 @@ impl UseCases {
 
 #[cfg(test)]
 mod tests {
-    use rb_kernel_core::codes;
-    use rb_kernel_core::enums::FileFeatureType;
+    use oxb_kernel_core::codes;
+    use oxb_kernel_core::enums::FileFeatureType;
 
     use crate::app::testing::Harness;
 

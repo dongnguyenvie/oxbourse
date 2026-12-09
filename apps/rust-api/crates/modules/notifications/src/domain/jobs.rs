@@ -1,6 +1,6 @@
 //! Job names of the notifications module (`<module>.<job-kebab>`, ENG-102) and their payloads.
 
-use rb_kernel_core::enums::NotificationType;
+use oxb_kernel_core::enums::NotificationType;
 use serde::{Deserialize, Serialize};
 
 /// `notifications.push`: one queued notification (5 attempts, 10 s backoff).

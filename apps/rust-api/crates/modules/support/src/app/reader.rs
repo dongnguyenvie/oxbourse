@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use rb_mod_users_port::support::SupportMember;
+use oxb_mod_users_port::support::SupportMember;
 
 use super::UseCases;
 use crate::domain::{ATTACHMENT_URL_TTL, Request};
@@ -57,8 +57,8 @@ impl UseCases {
     }
 
     /// One request as a [`Row`], 404 when unknown (the shared step of get and close).
-    pub(super) async fn load_row(&self, id: &str) -> Result<Row, rb_kernel_core::AppError> {
-        if !rb_kernel_core::ids::valid(id) {
+    pub(super) async fn load_row(&self, id: &str) -> Result<Row, oxb_kernel_core::AppError> {
+        if !oxb_kernel_core::ids::valid(id) {
             return Err(crate::domain::not_found());
         }
         let r = self

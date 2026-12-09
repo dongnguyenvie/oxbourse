@@ -5,8 +5,8 @@ use std::collections::HashMap;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use rb_kernel_core::enums::{CampaignSegment, CampaignStatus};
-use rb_kernel_db::{Conn, DbError};
+use oxb_kernel_core::enums::{CampaignSegment, CampaignStatus};
+use oxb_kernel_db::{Conn, DbError};
 use sqlx::Row;
 
 use super::PgStore;
@@ -124,7 +124,7 @@ impl CampaignRepository for PgStore {
     }
 
     async fn find_campaign(&self, conn: Conn<'_>, id: &str) -> Result<Option<Campaign>, DbError> {
-        let row: Option<CampaignRow> = rb_kernel_db::first(
+        let row: Option<CampaignRow> = oxb_kernel_db::first(
             conn,
             sqlx::query_as(&format!(
                 "SELECT {COLUMNS} FROM campaigns WHERE id = $1::uuid"

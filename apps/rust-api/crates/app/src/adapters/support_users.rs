@@ -1,14 +1,14 @@
-//! `rb_mod_support` consumes the account reads of the users module (ENG-583).
+//! `oxb_mod_support` consumes the account reads of the users module (ENG-583).
 
 use std::collections::HashMap;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use rb_kernel_core::AppError;
-use rb_kernel_platform::Deps;
-use rb_mod_support::SupportMember;
-use rb_mod_support::app::Members;
-use rb_mod_users::{SupportReadsProvider, UsersModule};
+use oxb_kernel_core::AppError;
+use oxb_kernel_platform::Deps;
+use oxb_mod_support::SupportMember;
+use oxb_mod_support::app::Members;
+use oxb_mod_users::{SupportReadsProvider, UsersModule};
 
 /// The users [`SupportReadsProvider`] as the support module's [`Members`].
 pub struct SupportUsers {

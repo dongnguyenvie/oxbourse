@@ -8,10 +8,10 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use chrono::{DateTime, TimeZone, Utc};
-use rb_kernel_core::Clock;
-use rb_kernel_db::Db;
-use rb_kernel_http::Guards;
-use rb_kernel_testkit::{MemoryStore, db};
+use oxb_kernel_core::Clock;
+use oxb_kernel_db::Db;
+use oxb_kernel_http::Guards;
+use oxb_kernel_testkit::{MemoryStore, db};
 
 use super::*;
 use crate::infra::PgFiles;
@@ -49,7 +49,7 @@ impl Harness {
     /// No database is reachable: only the paths that never touch it run.
     pub fn offline() -> Self {
         let url = "postgres://u:p@127.0.0.1:1/none";
-        let db = Db::connect_lazy(&rb_kernel_db::DbOptions::new(url)).unwrap();
+        let db = Db::connect_lazy(&oxb_kernel_db::DbOptions::new(url)).unwrap();
         Self::build(db)
     }
 
@@ -68,8 +68,8 @@ impl Harness {
             public_url: "https://cdn.test".into(),
             key_prefix: String::new(),
             presign_ttl: Duration::from_secs(600),
-            limiter: Arc::new(rb_infra_ratelimit::FixedWindow::new(
-                Arc::new(rb_infra_cache::memory::MemoryCache::new(1000)),
+            limiter: Arc::new(oxb_infra_ratelimit::FixedWindow::new(
+                Arc::new(oxb_infra_cache::memory::MemoryCache::new(1000)),
                 "rl:",
             )),
         }));
@@ -84,7 +84,7 @@ impl Harness {
 
     /// A member row to own files.
     pub async fn owner(&self) -> String {
-        rb_kernel_testkit::seed_user(&self.db, &rb_kernel_testkit::email("files")).await
+        oxb_kernel_testkit::seed_user(&self.db, &oxb_kernel_testkit::email("files")).await
     }
 
     /// `UPLOADED` to `ATTACHED` as the owner does.

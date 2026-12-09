@@ -42,13 +42,13 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use rb_infra_audit::AuditWriter;
-use rb_infra_events::Publisher;
-use rb_infra_queue::Queue;
-use rb_kernel_core::enums::PermissionKey;
-use rb_kernel_core::{AppError, Clock, codes};
-use rb_kernel_db::{Conn, Db, DbError, Tx};
-use rb_kernel_http::{AdminPrincipal, GuardState, Guards};
+use oxb_infra_audit::AuditWriter;
+use oxb_infra_events::Publisher;
+use oxb_infra_queue::Queue;
+use oxb_kernel_core::enums::PermissionKey;
+use oxb_kernel_core::{AppError, Clock, codes};
+use oxb_kernel_db::{Conn, Db, DbError, Tx};
+use oxb_kernel_http::{AdminPrincipal, GuardState, Guards};
 
 pub use act::{ActInput, Meta};
 pub use admin_add_ban_entry::AddBanEntryInput;
@@ -380,13 +380,13 @@ pub struct Components {
     pub guards: Arc<Guards>,
     /// `BAN_LIST_SECRET`, the HMAC key of the ban list.
     pub ban_secret: Vec<u8>,
-    pub cache: Arc<dyn rb_infra_cache::Cache>,
-    pub limiter: Arc<dyn rb_infra_ratelimit::Limiter>,
-    pub mail: Arc<rb_infra_mailer::TemplatedMailer>,
+    pub cache: Arc<dyn oxb_infra_cache::Cache>,
+    pub limiter: Arc<dyn oxb_infra_ratelimit::Limiter>,
+    pub mail: Arc<oxb_infra_mailer::TemplatedMailer>,
     /// `PUBLIC_WEB_URL`, the base of the links in mails.
     pub web_url: String,
     /// Signs the evidence images of a report case.
-    pub storage: Arc<dyn rb_infra_storage::ObjectStore>,
+    pub storage: Arc<dyn oxb_infra_storage::ObjectStore>,
     pub consumers: Consumers,
 }
 
@@ -400,11 +400,11 @@ pub struct UseCases {
     audit: Arc<dyn AuditWriter>,
     guards: Arc<Guards>,
     ban_secret: Vec<u8>,
-    cache: Arc<dyn rb_infra_cache::Cache>,
-    limiter: Arc<dyn rb_infra_ratelimit::Limiter>,
-    mail: Arc<rb_infra_mailer::TemplatedMailer>,
+    cache: Arc<dyn oxb_infra_cache::Cache>,
+    limiter: Arc<dyn oxb_infra_ratelimit::Limiter>,
+    mail: Arc<oxb_infra_mailer::TemplatedMailer>,
     web_url: String,
-    storage: Arc<dyn rb_infra_storage::ObjectStore>,
+    storage: Arc<dyn oxb_infra_storage::ObjectStore>,
     consumers: Consumers,
 }
 
@@ -435,7 +435,7 @@ impl UseCases {
         admin: &AdminPrincipal,
         permission: PermissionKey,
     ) -> Result<(), AppError> {
-        if rb_mod_admin_port::grants(&admin.role, permission) {
+        if oxb_mod_admin_port::grants(&admin.role, permission) {
             Ok(())
         } else {
             Err(AppError::forbidden(codes::PERMISSION_REQUIRED, ""))

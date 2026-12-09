@@ -1,8 +1,8 @@
 //! `blockUser` (SAF-1..7): idempotent; chats reads the block through the conversation gate
 //! (CHA-123).
 
-use rb_kernel_core::{AppError, ids};
-use rb_mod_safety_port::Blocked;
+use oxb_kernel_core::{AppError, ids};
+use oxb_mod_safety_port::Blocked;
 
 use super::UseCases;
 use crate::domain::{Block, errors};
@@ -52,7 +52,7 @@ impl UseCases {
     /// Tells listeners about a new block row, in the transaction that made it.
     pub(super) async fn publish_new_block(
         &self,
-        tx: &mut rb_kernel_db::Tx<'_>,
+        tx: &mut oxb_kernel_db::Tx<'_>,
         blocker_id: &str,
         blocked_id: &str,
         created: bool,
@@ -79,7 +79,7 @@ mod tests {
     async fn block_user_rules() {
         let Some(h) = Harness::with_db() else { return };
         let (me, other) = (h.member(), h.member());
-        let code = |e: rb_kernel_core::AppError| (e.status(), e.code());
+        let code = |e: oxb_kernel_core::AppError| (e.status(), e.code());
         let e = h.cases.block_user(&me, &me).await.unwrap_err();
         assert_eq!(code(e), (400, "INVALID_TARGET"));
         for bad in ["nope".to_owned(), new_id()] {

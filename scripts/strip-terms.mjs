@@ -48,11 +48,6 @@ export const ALLOW = [
     ['apps/specs/specs/oxbourse/subscriptions.md', '^## Promo codes|^## Consumable packs'],
     ['apps/specs/specs/oxbourse/web.md', '^## Matches, likes you'],
   ].map(([path, line]) => ({ path, line, why: 'withdrawn section kept as a stub (ENG-562)' })),
-  {
-    path: 'apps/mobile/src/features/subscriptions/purchase-sync.tsx',
-    line: 'isConsumable',
-    why: 'expo-iap `finishTransaction` option name (subscriptions are not consumed), not a demo term',
-  },
 ];
 
 export const GROUPS = [
@@ -64,7 +59,6 @@ export const GROUPS = [
       '(?i:go-ts-boilerplate)',
       '(?i:rust-ts-boilerplate)',
       'com\\.example\\.boilerplate',
-      'specs/oxbourse',
       '(?<![A-Za-z0-9])BP-[0-9]+',
     ],
   },

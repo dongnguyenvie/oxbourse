@@ -4,7 +4,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use axum::extract::State;
-use rb_kernel_http::{HttpResult, Json, MemberAuth};
+use oxb_kernel_http::{HttpResult, Json, MemberAuth};
 use serde::Deserialize;
 use utoipa::ToSchema;
 

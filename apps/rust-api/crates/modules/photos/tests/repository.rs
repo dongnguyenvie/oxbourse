@@ -3,11 +3,11 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use chrono::Utc;
-use rb_kernel_core::ids;
-use rb_kernel_testkit::{db, email, seed_user};
-use rb_mod_photos::app::Repository;
-use rb_mod_photos::domain::Photo;
-use rb_mod_photos::infra::PgPhotos;
+use oxb_kernel_core::ids;
+use oxb_kernel_testkit::{db, email, seed_user};
+use oxb_mod_photos::app::Repository;
+use oxb_mod_photos::domain::Photo;
+use oxb_mod_photos::infra::PgPhotos;
 
 fn photo(user: &str, position: i32) -> Photo {
     let now = Utc::now();

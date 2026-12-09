@@ -1,4 +1,4 @@
-use rb_kernel_core::{AppError, codes};
+use oxb_kernel_core::{AppError, codes};
 use serde_json::{Value, json};
 
 use super::cache::SETTINGS_KEY;

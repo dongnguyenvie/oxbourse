@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use axum::extract::State;
 use chrono::{DateTime, Utc};
-use rb_kernel_http::{HttpResult, Json, RequestContext};
+use oxb_kernel_http::{HttpResult, Json, RequestContext};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -104,7 +104,7 @@ mod tests {
 
     use crate::app::testing::Harness;
     use crate::http::testcall::on;
-    use rb_kernel_core::enums::ModerationActionType as T;
+    use oxb_kernel_core::enums::ModerationActionType as T;
 
     fn code(v: &Value) -> Option<&str> {
         v["code"].as_str()

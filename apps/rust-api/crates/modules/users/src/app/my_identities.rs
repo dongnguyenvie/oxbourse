@@ -1,7 +1,7 @@
 use chrono::{DateTime, Utc};
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::AuthProvider;
-use rb_mod_auth_port::UserIdentity;
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::AuthProvider;
+use oxb_mod_auth_port::UserIdentity;
 
 use super::UseCases;
 
@@ -52,7 +52,7 @@ mod tests {
         let at = h.clock.now();
         let identity =
             |id: &str, user: &str, provider: &str, subject: &str, email: Option<&str>, age: i64| {
-                rb_mod_auth_port::UserIdentity {
+                oxb_mod_auth_port::UserIdentity {
                     id: id.into(),
                     user_id: user.into(),
                     provider: provider.into(),

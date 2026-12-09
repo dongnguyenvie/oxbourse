@@ -1,5 +1,5 @@
-use rb_kernel_core::AppError;
-use rb_kernel_db::Conn;
+use oxb_kernel_core::AppError;
+use oxb_kernel_db::Conn;
 
 use super::UseCases;
 
@@ -8,7 +8,7 @@ impl UseCases {
     /// transaction.
     pub(crate) async fn compact_positions(
         &self,
-        conn: &mut rb_kernel_db::Tx<'_>,
+        conn: &mut oxb_kernel_db::Tx<'_>,
         user_id: &str,
     ) -> Result<(), AppError> {
         let rows = self.repo.active_photos(conn.conn(), user_id).await?;

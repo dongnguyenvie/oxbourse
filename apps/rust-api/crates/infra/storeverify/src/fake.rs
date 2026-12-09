@@ -7,7 +7,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, MutexGuard};
 
 use async_trait::async_trait;
-use rb_kernel_core::enums::StoreEnvironment;
+use oxb_kernel_core::enums::StoreEnvironment;
 
 use crate::{
     AppNotification, AppStore, AppTransaction, GooglePlay, PlayProduct, Result, StoreError,
@@ -235,7 +235,7 @@ impl GooglePlay for FakeGooglePlay {
 mod tests {
     use super::*;
     use chrono::Utc;
-    use rb_kernel_core::enums::StoreTransactionStatus;
+    use oxb_kernel_core::enums::StoreTransactionStatus;
 
     fn sub(original: &str) -> Subscription {
         Subscription {

@@ -3,9 +3,9 @@
 
 use std::sync::Arc;
 
-use rb_kernel_core::AppError;
+use oxb_kernel_core::AppError;
 
-use rb_kernel_http::{ModuleRouter, OpenApiRouter};
+use oxb_kernel_http::{ModuleRouter, OpenApiRouter};
 use utoipa::openapi::{ComponentsBuilder, OpenApiBuilder};
 use utoipa::{PartialSchema, ToSchema};
 

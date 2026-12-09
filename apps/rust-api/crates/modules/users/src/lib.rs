@@ -1,4 +1,4 @@
-//! `rb_mod_users`: the member's own account (`me`, onboarding, locale), the member directory and
+//! `oxb_mod_users`: the member's own account (`me`, onboarding, locale), the member directory and
 //! the [`AuthMembersProvider`] the auth module signs in through
 //! (RB-3.2); lifecycle (RB-3.7) and data export (RB-3.8); identities come with RB-3.6.
 //!
@@ -9,10 +9,10 @@
 //! - [`http`]: one file per operation (handler, query / path / body DTOs), plus the router.
 //!
 //! `UsersModule::new` only wires structs: no query, no dial (the offline build of
-//! `rb_bin_cli openapi` calls it).
+//! `oxb_bin_cli openapi` calls it).
 
-/// The session types of `Accounts`, re-exported so the adapter in `rb_app` names them (ENG-581).
-pub use rb_mod_auth_port::{
+/// The session types of `Accounts`, re-exported so the adapter in `oxb_app` names them (ENG-581).
+pub use oxb_mod_auth_port::{
     AuthPayload, BanListQuery, ClientMeta, DeviceInput, OtpChallenge, ParsedPhone, UserIdentity,
     UserSession, VerifiedIdentity,
 };
@@ -24,7 +24,7 @@ pub mod infra;
 
 use std::sync::Arc;
 
-use rb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
+use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
 
 pub use crate::app::{
     Accounts, AdminDirectoryProvider, AdminIndex, AdminListItem, AdminSearch, AppleGrant,
@@ -38,12 +38,12 @@ use crate::domain::jobs::{
     PURGE_ACCOUNT, PURGE_SWEEP, PurgeAccountPayload, RETRY_ATTEMPTS, RETRY_BACKOFF,
     REVOKE_APPLE_GRANT, RevokeAppleGrantPayload,
 };
-use rb_infra_queue::HandlerOptions;
+use oxb_infra_queue::HandlerOptions;
 
 /// The module name: the tag of its operations and its job lane.
 pub const NAME: &str = "users";
 
-/// The users module, built once at boot by `rb_app::modules::users`.
+/// The users module, built once at boot by `oxb_app::modules::users`.
 pub struct UsersModule {
     cases: Arc<UseCases>,
 }
@@ -71,7 +71,7 @@ impl UsersModule {
         }
     }
 
-    /// The member directory and detail sections of the admin console (adapted by `rb_app`).
+    /// The member directory and detail sections of the admin console (adapted by `oxb_app`).
     pub fn admin_directory(&self) -> Arc<AdminDirectoryProvider> {
         Arc::new(AdminDirectoryProvider::new(self.cases.clone()))
     }

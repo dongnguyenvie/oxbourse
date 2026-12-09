@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use rb_kernel_core::enums::SubscriptionStore;
+use oxb_kernel_core::enums::SubscriptionStore;
 
 /// The job lane of the module (its listeners).
 pub const LANE: &str = "subscriptions";

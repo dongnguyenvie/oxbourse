@@ -20,5 +20,5 @@ pub(crate) async fn handle(
 /// A worker name unique per process (apalis registers workers by name).
 #[cfg(any(feature = "postgres", feature = "redis"))]
 pub(crate) fn worker_name(driver: &str) -> String {
-    format!("rb-queue-{driver}-{}", uuid::Uuid::now_v7())
+    format!("oxb-queue-{driver}-{}", uuid::Uuid::now_v7())
 }

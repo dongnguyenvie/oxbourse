@@ -1,11 +1,11 @@
 //! The provider the support module reads members through (APP-20). It answers in the DTOs of
-//! `rb_mod_users_port`; the RB-5 support phase adapts it to the trait support declares.
+//! `oxb_mod_users_port`; the RB-5 support phase adapts it to the trait support declares.
 
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use rb_kernel_core::AppError;
-use rb_mod_users_port::support::SupportMember;
+use oxb_kernel_core::AppError;
+use oxb_mod_users_port::support::SupportMember;
 
 use super::UseCases;
 
@@ -55,16 +55,16 @@ mod tests {
         let p = SupportReadsProvider::new(h.cases.clone());
         let named = seed_member(&db, "ACTIVE").await;
         // `users.email` is NOT NULL: an account without an address stores the empty string.
-        rb_kernel_testkit::exec(&db, "DELETE FROM users WHERE email = ''", &[]).await;
-        let bare = rb_kernel_testkit::seed_user(&db, "").await;
+        oxb_kernel_testkit::exec(&db, "DELETE FROM users WHERE email = ''", &[]).await;
+        let bare = oxb_kernel_testkit::seed_user(&db, "").await;
         let got = p
             .members(&[
                 named.clone(),
                 bare.clone(),
-                rb_kernel_core::ids::new_string(),
+                oxb_kernel_core::ids::new_string(),
             ])
             .await;
-        rb_kernel_testkit::exec(
+        oxb_kernel_testkit::exec(
             &db,
             "DELETE FROM users WHERE id = $1::uuid",
             &[(&bare).into()],

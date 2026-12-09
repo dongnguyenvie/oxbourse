@@ -1,8 +1,8 @@
 //! The staff audit rows of the module, written in the caller's transaction.
 
-use rb_infra_audit::AuditEvent;
-use rb_kernel_core::{AppError, ids};
-use rb_kernel_db::Tx;
+use oxb_infra_audit::AuditEvent;
+use oxb_kernel_core::{AppError, ids};
+use oxb_kernel_db::Tx;
 use serde_json::Value;
 
 use super::{Meta, UseCases};

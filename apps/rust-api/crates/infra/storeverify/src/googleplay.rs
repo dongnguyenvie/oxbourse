@@ -14,8 +14,8 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use chrono::{DateTime, Utc};
 use jsonwebtoken::{Algorithm, DecodingKey, EncodingKey, Header, Validation};
-use rb_kernel_core::enums::{StoreEnvironment, StoreOfferType, StoreTransactionStatus};
-use rb_kernel_core::{Clock, SystemClock};
+use oxb_kernel_core::enums::{StoreEnvironment, StoreOfferType, StoreTransactionStatus};
+use oxb_kernel_core::{Clock, SystemClock};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::Mutex;
@@ -38,7 +38,7 @@ const TOKEN_MARGIN: i64 = 60;
 const CERTS_TTL: Duration = Duration::from_secs(60 * 60);
 const CERTS_REFETCH: Duration = Duration::from_secs(60);
 
-/// The GOOGLE_PLAY_* settings (read by `rb_kernel_config::Stores`).
+/// The GOOGLE_PLAY_* settings (read by `oxb_kernel_config::Stores`).
 #[derive(Debug, Clone, Default)]
 pub struct Config {
     pub package_name: String,
@@ -526,7 +526,7 @@ mod tests {
     use axum::response::{IntoResponse, Response};
     use axum::routing::{get, post};
     use chrono::Duration as Days;
-    use rb_kernel_core::FixedClock;
+    use oxb_kernel_core::FixedClock;
     use std::sync::Mutex as StdMutex;
     use std::sync::atomic::{AtomicUsize, Ordering};
 

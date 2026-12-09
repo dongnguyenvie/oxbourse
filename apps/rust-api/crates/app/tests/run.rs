@@ -1,4 +1,4 @@
-//! Process-level tests of `rb_app::run` (RB-1.30): boot on the memory drivers, the shutdown steps
+//! Process-level tests of `oxb_app::run` (RB-1.30): boot on the memory drivers, the shutdown steps
 //! on SIGTERM, the worker role, the refusals. They share one test function because a SIGTERM goes
 //! to the whole test process: the scenarios run one after the other, never in parallel.
 //!
@@ -12,8 +12,8 @@ use std::net::{TcpListener, TcpStream};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-use rb_app::{AppRunError, Role, run};
-use rb_kernel_config::{Config, Vars};
+use oxb_app::{AppRunError, Role, run};
+use oxb_kernel_config::{Config, Vars};
 
 const DEAD_DB: &str = "postgres://postgres:pw@127.0.0.1:1/none?sslmode=disable";
 
@@ -76,9 +76,9 @@ fn free_port() -> u16 {
 /// One RS256 pair for every `run()` of the test, made before any timed step: with empty JWT keys
 /// each boot would make its own (ENG-576), seconds of bignum work in a debug build under load,
 /// and the "port is taken" refusal would time that instead of the boot.
-fn jwt_keys() -> &'static rb_infra_security::KeyPair {
-    static KEYS: OnceLock<rb_infra_security::KeyPair> = OnceLock::new();
-    KEYS.get_or_init(|| rb_infra_security::generate_key_pair().unwrap())
+fn jwt_keys() -> &'static oxb_infra_security::KeyPair {
+    static KEYS: OnceLock<oxb_infra_security::KeyPair> = OnceLock::new();
+    KEYS.get_or_init(|| oxb_infra_security::generate_key_pair().unwrap())
 }
 
 fn config(port: u16, extra: &[(&str, &str)]) -> Config {
@@ -169,7 +169,7 @@ async fn refusals() {
     assert!(started.elapsed() < Duration::from_secs(6));
 }
 
-/// `rb_bin_api` on memory drivers: up with the database down (`/healthz` 200, `/readyz` 503, or
+/// `oxb_bin_api` on memory drivers: up with the database down (`/healthz` 200, `/readyz` 503, or
 /// 200 when a migrated database is given), then the shutdown steps on SIGTERM.
 async fn api_boots_and_drains(logs: &Logs) {
     let from = logs.text().len();
@@ -274,7 +274,7 @@ async fn api_boots_and_drains(logs: &Logs) {
     );
 }
 
-/// `rb_bin_worker`: workers and relay, no HTTP, stops on the signal.
+/// `oxb_bin_worker`: workers and relay, no HTTP, stops on the signal.
 async fn worker_boots_and_idles(logs: &Logs) {
     let port = free_port();
     let before = logs.text().len();

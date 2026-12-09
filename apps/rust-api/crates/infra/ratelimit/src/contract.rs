@@ -62,7 +62,7 @@ pub async fn closed_limiter_fails(l: &dyn Limiter) {
     let r = rule(1, Duration::from_secs(60));
     assert!(matches!(
         l.allow("clo:a", r).await,
-        Err(rb_infra_cache::CacheError::Closed)
+        Err(oxb_infra_cache::CacheError::Closed)
     ));
     // a disabled rule never reaches the cache
     assert!(
@@ -78,7 +78,7 @@ mod tests {
     #![allow(clippy::unwrap_used, clippy::expect_used)]
     use std::sync::Arc;
 
-    use rb_infra_cache::Cache;
+    use oxb_infra_cache::Cache;
 
     use crate::FixedWindow;
 
@@ -90,7 +90,7 @@ mod tests {
                 #[tokio::test]
                 async fn memory() {
                     let cache: Arc<dyn Cache> =
-                        Arc::new(rb_infra_cache::memory::MemoryCache::new(10_000));
+                        Arc::new(oxb_infra_cache::memory::MemoryCache::new(10_000));
                     super::super::$case(&FixedWindow::new(cache, "rl:")).await;
                 }
 
@@ -102,7 +102,7 @@ mod tests {
                     };
                     let prefix = format!("rbtest:{}:{}:", stringify!($case), std::process::id());
                     let cache: Arc<dyn Cache> = Arc::new(
-                        rb_infra_cache::redis_driver::RedisCache::connect(&url, &prefix)
+                        oxb_infra_cache::redis_driver::RedisCache::connect(&url, &prefix)
                             .await
                             .unwrap(),
                     );

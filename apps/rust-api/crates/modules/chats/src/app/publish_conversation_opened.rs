@@ -1,7 +1,7 @@
-use rb_infra_events::PublisherExt;
-use rb_kernel_core::AppError;
-use rb_kernel_db::Tx;
-use rb_mod_chats_port::{CONVERSATION_OPENED, ConversationOpened};
+use oxb_infra_events::PublisherExt;
+use oxb_kernel_core::AppError;
+use oxb_kernel_db::Tx;
+use oxb_mod_chats_port::{CONVERSATION_OPENED, ConversationOpened};
 
 use super::UseCases;
 
@@ -22,13 +22,13 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     use crate::app::testing::Harness;
-    use rb_mod_chats_port::{CONVERSATION_OPENED, ConversationOpened};
+    use oxb_mod_chats_port::{CONVERSATION_OPENED, ConversationOpened};
 
     #[tokio::test]
     async fn publish_conversation_opened_outbox() {
         let Some(h) = Harness::pg() else { return };
         // rolled back with the transaction: no row
-        let id = rb_kernel_core::ids::new_string();
+        let id = oxb_kernel_core::ids::new_string();
         let mut tx = h.db.begin().await.unwrap();
         h.cases
             .publish_conversation_opened(
@@ -48,7 +48,7 @@ mod tests {
             0
         );
         // committed with it: exactly one row
-        let id = rb_kernel_core::ids::new_string();
+        let id = oxb_kernel_core::ids::new_string();
         let mut tx = h.db.begin().await.unwrap();
         h.cases
             .publish_conversation_opened(

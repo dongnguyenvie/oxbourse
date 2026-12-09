@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * One generator toolkit for rust, web, mobile and core (engineering.md *Generators*, ENG-510..517).
+ * One generator toolkit for rust, web and core (engineering.md *Generators*, ENG-510..517).
  *
  *   pnpm gen <target> <args…> [flags]     pnpm gen --help     pnpm gen <target> --help
  *
@@ -19,7 +19,6 @@ import {
   rustOperation,
 } from './rust/targets.mjs';
 import { coreEnum } from './targets/core.mjs';
-import { mobileFeature, mobileHook, mobileScreen } from './targets/mobile.mjs';
 import { webAdminPage, webComposable, webFeature, webPage } from './targets/web.mjs';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -80,46 +79,15 @@ export const TARGETS = {
       'composable. --export adds it to the barrel (only what other folders use, ENG-458).',
     ],
   },
-  'mobile:feature': {
-    run: mobileFeature,
-    usage: 'mobile:feature <name> [--title "English title"]',
-    example: 'pnpm gen mobile:feature badges',
-    what: [
-      'src/features/<name>/: index.ts barrel and i18n/en.ts + vi.ts merged in src/i18n (ENG-493, ENG-494);',
-      'screens/, components/ and hooks/ appear when a file is written into them (ENG-376).',
-    ],
-  },
-  'mobile:screen': {
-    run: mobileScreen,
-    usage: 'mobile:screen <route> [--feature <f>] [--name <screen>] [--title "English title"]',
-    example: 'pnpm gen mobile:screen badges/[badgeId] --feature badges',
-    what: [
-      'A thin route app/<route>.tsx (ENG-490, params as props ENG-491) and the screen',
-      'src/features/<f>/screens/<name>-screen.tsx (ENG-492) exported from the barrel, its title in the feature messages,',
-      'and a routes entry in src/core/navigation/routes.ts (ENG-108). The feature defaults to the first route segment.',
-    ],
-  },
-  'mobile:hook': {
-    run: mobileHook,
-    usage: 'mobile:hook <feature> <use-name> [--operation <operationId>] [--export]',
-    example: 'pnpm gen mobile:hook users use-member-detail --operation member',
-    what: [
-      'src/features/<feature>/hooks/use-<name>.ts (ENG-376, ENG-392). With --operation it calls the generated',
-      'service of that operation (apps/rust-api/openapi.yaml, Orval tag module; the tag is added to orval.config.ts',
-      'when missing): a GET through its React Query hook (data, loading, error, reload), a GET with first / after',
-      'as a page (refresh / loadMore), any other method as an action in usePending returning a Result (ENG-370..372).',
-      'Without it, a minimal hook. --export lists it in the barrel, only for a hook other features use (ENG-393).',
-    ],
-  },
   'rust:module': {
     run: rustModule,
     usage: 'rust:module <name>',
     example: 'pnpm gen rust:module badges',
     what: [
-      'A Rust module (apps/rust-api, RB-1 Design): crates/modules/<name> (rb_mod_<name>) with Cargo.toml and the',
+      'A Rust module (apps/rust-api, RB-1 Design): crates/modules/<name> (oxb_mod_<name>) with Cargo.toml and the',
       'layers src/{domain,app,infra,http}, `Module::router` and the `// gen:operations` marker in http/mod.rs;',
-      'its registration file in rb_app (modules/<name>.rs), one line in the module list and the dependency in',
-      'rb_app. The name is a folder and the tag: lowercase letters and digits.',
+      'its registration file in oxb_app (modules/<name>.rs), one line in the module list and the dependency in',
+      'oxb_app. The name is a folder and the tag: lowercase letters and digits.',
     ],
   },
   'rust:operation': {
@@ -159,7 +127,7 @@ export const TARGETS = {
     usage: 'rust:component <name> <driver>',
     example: 'pnpm gen rust:component search memory',
     what: [
-      'An infra component (ENG-587): crates/infra/<name> (rb_infra_<name>): the trait, its error, the driver',
+      'An infra component (ENG-587): crates/infra/<name> (oxb_infra_<name>): the trait, its error, the driver',
       'behind a cargo feature and the `contract` suite every driver passes. An existing component gets only',
       'the new driver.',
     ],

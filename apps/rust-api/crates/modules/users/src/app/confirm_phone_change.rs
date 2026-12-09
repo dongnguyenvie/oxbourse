@@ -1,4 +1,4 @@
-use rb_kernel_core::AppError;
+use oxb_kernel_core::AppError;
 
 use super::UseCases;
 use super::contact_change::{locale_of, phone_change_key, unique_to_in_use};
@@ -47,7 +47,7 @@ impl UseCases {
 
     async fn change_phone_in(
         &self,
-        tx: &mut rb_kernel_db::Tx<'_>,
+        tx: &mut oxb_kernel_db::Tx<'_>,
         user_id: &str,
         phone: &str,
     ) -> Result<(String, String), AppError> {
@@ -76,13 +76,13 @@ mod tests {
     use super::super::contact_change::{PendingChange, phone_change_key};
     use crate::app::Repository;
     use crate::app::testing::*;
-    use rb_kernel_core::codes;
+    use oxb_kernel_core::codes;
 
     #[tokio::test]
     async fn confirm_phone_change_rules() {
-        use rb_infra_cache::Cache;
+        use oxb_infra_cache::Cache;
         let Some((h, db)) = Harness::pg() else { return };
-        let id = rb_kernel_testkit::seed_user(&db, &rb_kernel_testkit::email("ph")).await;
+        let id = oxb_kernel_testkit::seed_user(&db, &oxb_kernel_testkit::email("ph")).await;
 
         let e = h
             .cases
@@ -93,7 +93,7 @@ mod tests {
 
         let n = format!(
             "+8490{}",
-            rb_kernel_core::ids::new_string()[24..31].replace(|c: char| !c.is_ascii_digit(), "7")
+            oxb_kernel_core::ids::new_string()[24..31].replace(|c: char| !c.is_ascii_digit(), "7")
         );
         h.cases
             .set_pending_change(

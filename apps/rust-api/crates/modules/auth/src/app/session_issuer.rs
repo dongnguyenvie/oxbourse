@@ -4,11 +4,11 @@
 
 use std::sync::Arc;
 
-use rb_infra_cache::Cache;
-use rb_infra_security::{AUDIENCE_MEMBER, Claims, Token};
-use rb_kernel_core::{AppError, ids};
-use rb_kernel_db::Tx;
-use rb_mod_auth_port::{ClientMeta, DeviceInput};
+use oxb_infra_cache::Cache;
+use oxb_infra_security::{AUDIENCE_MEMBER, Claims, Token};
+use oxb_kernel_core::{AppError, ids};
+use oxb_kernel_db::Tx;
+use oxb_mod_auth_port::{ClientMeta, DeviceInput};
 
 use super::UseCases;
 use crate::domain::{Session, hash_token, new_opaque_token, non_empty, session_cache_key};
@@ -102,8 +102,8 @@ mod tests {
     use crate::app::testing::{Harness, sign_in_ctx};
     use crate::domain::session_cache_key;
     use base64::Engine;
-    use rb_infra_cache::Cache;
-    use rb_infra_security::{AUDIENCE_MEMBER, TokenProvider};
+    use oxb_infra_cache::Cache;
+    use oxb_infra_security::{AUDIENCE_MEMBER, TokenProvider};
 
     #[tokio::test]
     async fn access_claims() {

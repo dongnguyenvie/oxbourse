@@ -1,8 +1,8 @@
 use chrono::{DateTime, Utc};
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::OnboardingStep;
-use rb_kernel_db::Tx;
-use rb_mod_users_port::Onboarded;
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::OnboardingStep;
+use oxb_kernel_db::Tx;
+use oxb_mod_users_port::Onboarded;
 use serde_json::json;
 
 use super::{Me, UseCases};
@@ -84,7 +84,7 @@ mod tests {
         nameless.status = "ONBOARDING".into();
         h.repo.put(nameless);
         let e = h.cases.complete_onboarding("n1").await.unwrap_err();
-        assert_eq!(e.code(), rb_kernel_core::codes::ONBOARDING_INCOMPLETE);
+        assert_eq!(e.code(), oxb_kernel_core::codes::ONBOARDING_INCOMPLETE);
         assert_eq!(e.extra().get("nextStep"), Some(&serde_json::json!("NAME")));
 
         let mut named = user("c1");
@@ -95,7 +95,7 @@ mod tests {
             .0
             .store(false, std::sync::atomic::Ordering::SeqCst);
         let e = h.cases.complete_onboarding("c1").await.unwrap_err();
-        assert_eq!(e.code(), rb_kernel_core::codes::ONBOARDING_INCOMPLETE);
+        assert_eq!(e.code(), oxb_kernel_core::codes::ONBOARDING_INCOMPLETE);
         assert_eq!(
             e.extra().get("consentRequired"),
             Some(&serde_json::json!(true))
@@ -115,12 +115,15 @@ mod tests {
 
     #[tokio::test]
     async fn complete_onboarding_publishes() {
-        use rb_mod_users_port::ONBOARDED;
+        use oxb_mod_users_port::ONBOARDED;
         let Some((h, db)) = Harness::pg() else { return };
-        let id =
-            rb_kernel_testkit::seed_user_with(&db, &rb_kernel_testkit::email("onb"), "ONBOARDING")
-                .await;
-        rb_kernel_testkit::exec(
+        let id = oxb_kernel_testkit::seed_user_with(
+            &db,
+            &oxb_kernel_testkit::email("onb"),
+            "ONBOARDING",
+        )
+        .await;
+        oxb_kernel_testkit::exec(
             &db,
             "UPDATE users SET first_name = 'Lan' WHERE id = $1::uuid",
             &[(&id).into()],

@@ -2,9 +2,9 @@
 //! ban and suspension. The closer broadcasts on pub/sub, so every process closes its own sockets;
 //! closing twice is harmless (idempotent under at-least-once delivery).
 
-use rb_infra_events::Delivery;
-use rb_infra_queue::{JobError, JobResult};
-use rb_infra_realtime::close_code::SESSION_ENDED;
+use oxb_infra_events::Delivery;
+use oxb_infra_queue::{JobError, JobResult};
+use oxb_infra_realtime::close_code::SESSION_ENDED;
 
 use super::UseCases;
 use crate::domain::{SESSION_ENDED_REASON, SessionEnded};

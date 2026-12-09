@@ -3,8 +3,8 @@
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use rb_kernel_core::{AppError, codes};
-use rb_kernel_db::{Conn, DbError};
+use oxb_kernel_core::{AppError, codes};
+use oxb_kernel_db::{Conn, DbError};
 
 use super::UseCases;
 use crate::domain::{Account, errors};

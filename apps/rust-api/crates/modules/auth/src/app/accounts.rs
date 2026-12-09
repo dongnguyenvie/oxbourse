@@ -4,10 +4,10 @@
 use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::Locale;
-use rb_kernel_db::{Conn, ConstraintKind};
-use rb_mod_auth_port::{
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::Locale;
+use oxb_kernel_db::{Conn, ConstraintKind};
+use oxb_mod_auth_port::{
     AuthPayload, BanListQuery, ClientMeta, DeviceInput, OtpChallenge, ParsedPhone, UserIdentity,
     UserSession,
 };
@@ -172,7 +172,7 @@ fn user_identity(i: Identity) -> UserIdentity {
 
 /// A unique violation of `identities` is the member-facing `IDENTITY_IN_USE`; calls join the
 /// transaction `conn` belongs to.
-fn conflict(e: rb_kernel_db::DbError) -> AppError {
+fn conflict(e: oxb_kernel_db::DbError) -> AppError {
     if e.constraint_kind() == Some(ConstraintKind::Unique) {
         identity_in_use()
     } else {

@@ -1,10 +1,10 @@
 //! The provider the subscriptions module reads members through (SUB-32..35, ADM-40). It answers in
-//! the DTOs of `rb_mod_users_port`; RB-7.8 adapts it to the trait subscriptions declares.
+//! the DTOs of `oxb_mod_users_port`; RB-7.8 adapts it to the trait subscriptions declares.
 
 use std::sync::Arc;
 
-use rb_kernel_core::AppError;
-use rb_mod_users_port::subscriptions::SubscriptionAccount;
+use oxb_kernel_core::AppError;
+use oxb_mod_users_port::subscriptions::SubscriptionAccount;
 
 use super::UseCases;
 
@@ -47,7 +47,7 @@ mod tests {
         assert_eq!((a.status.as_str(), a.deleted), ("ACTIVE", false));
         assert!(a.onboarding_completed_at.is_some());
         assert!(
-            p.account(&rb_kernel_core::ids::new_string())
+            p.account(&oxb_kernel_core::ids::new_string())
                 .await
                 .unwrap()
                 .is_none()

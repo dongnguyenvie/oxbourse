@@ -1,4 +1,4 @@
-//! `rb_infra_mailer`: the mailer trait with an SMTP driver (feature `smtp`, lettre) and a log
+//! `oxb_infra_mailer`: the mailer trait with an SMTP driver (feature `smtp`, lettre) and a log
 //! driver, plus the renderer of the templates exported by `pnpm --filter @repo/email export:rust`
 //! (RB-1 Design).
 
@@ -205,7 +205,7 @@ mod tests {
 
     #[test]
     fn missing_export_errors() {
-        let dir = std::env::temp_dir().join(format!("rb-mailer-empty-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("oxb-mailer-empty-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let empty = Renderer::new(&dir);
         assert!(matches!(
@@ -247,7 +247,7 @@ mod tests {
         let names: Vec<&str> = names.iter().map(String::as_str).collect();
         r.ensure(&names).unwrap();
         assert!(
-            Renderer::new("/nonexistent/rb-mail")
+            Renderer::new("/nonexistent/oxb-mail")
                 .ensure(&["otp-code"])
                 .is_err()
         );
@@ -306,7 +306,7 @@ mod tests {
                 user: String::new(),
                 password: String::new(),
                 secure: false,
-                from: "Boilerplate <no-reply@example.test>".into(),
+                from: "Oxbourse <no-reply@example.test>".into(),
             })
             .unwrap()
         }

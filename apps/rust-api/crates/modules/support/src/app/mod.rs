@@ -26,16 +26,16 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use rb_infra_audit::AuditWriter;
-use rb_infra_mailer::TemplatedMailer;
-use rb_infra_queue::Queue;
-use rb_infra_ratelimit::{Limiter, Rule};
-use rb_kernel_core::enums::PermissionKey;
-use rb_kernel_core::{AppError, Clock, codes};
-use rb_kernel_db::{Conn, Db, DbError};
-use rb_kernel_http::{AdminPrincipal, GuardState, Guards};
-use rb_mod_files_port::{FileRef, PresignRequest, UploadRef};
-use rb_mod_users_port::support::SupportMember;
+use oxb_infra_audit::AuditWriter;
+use oxb_infra_mailer::TemplatedMailer;
+use oxb_infra_queue::Queue;
+use oxb_infra_ratelimit::{Limiter, Rule};
+use oxb_kernel_core::enums::PermissionKey;
+use oxb_kernel_core::{AppError, Clock, codes};
+use oxb_kernel_db::{Conn, Db, DbError};
+use oxb_kernel_http::{AdminPrincipal, GuardState, Guards};
+use oxb_mod_files_port::{FileRef, PresignRequest, UploadRef};
+use oxb_mod_users_port::support::SupportMember;
 
 use crate::domain::{ListFilter, Request, SUBMIT_LIMIT, SUBMIT_WINDOW};
 
@@ -66,7 +66,7 @@ pub trait Repository: Send + Sync {
     ) -> Result<bool, DbError>;
 }
 
-/// What the module asks of the files module (screenshots, APP-20b); `rb_app` adapts it.
+/// What the module asks of the files module (screenshots, APP-20b); `oxb_app` adapts it.
 #[async_trait]
 pub trait Files: Send + Sync {
     async fn presign(&self, user_id: &str, r: PresignRequest) -> Result<UploadRef, AppError>;

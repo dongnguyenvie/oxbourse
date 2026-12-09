@@ -5,10 +5,10 @@
 
 use std::sync::Arc;
 
-use rb_infra_cache::Cache;
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::ConsentDocument;
-use rb_kernel_db::Db;
+use oxb_infra_cache::Cache;
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::ConsentDocument;
+use oxb_kernel_db::Db;
 
 use super::{Legal, LegalVersions, Repository};
 use crate::domain::{CONSENT_CACHE_TTL, consent_cache_key, consent_outdated, consent_required};
@@ -171,7 +171,7 @@ mod tests {
         let reads = *h.repo.consent_reads.lock().unwrap();
         assert!(c.has("u1").await.unwrap());
         assert_eq!(*h.repo.consent_reads.lock().unwrap(), reads);
-        use rb_infra_cache::Cache;
+        use oxb_infra_cache::Cache;
         assert!(
             h.cache
                 .get(&consent_cache_key("u1", "t1", "p1"))

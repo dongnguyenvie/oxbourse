@@ -1,9 +1,9 @@
 //! DTOs shared by the operations of the module.
 
 use chrono::{DateTime, Utc};
-use rb_kernel_core::enums::ModerationActionType;
-use rb_kernel_core::{AppError, FieldError};
-use rb_kernel_http::RequestContext;
+use oxb_kernel_core::enums::ModerationActionType;
+use oxb_kernel_core::{AppError, FieldError};
+use oxb_kernel_http::RequestContext;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 

@@ -2,9 +2,9 @@
 
 use std::sync::Arc;
 
-use rb_infra_cache::Cache;
-use rb_kernel_core::AppError;
-use rb_kernel_db::Db;
+use oxb_infra_cache::Cache;
+use oxb_kernel_core::AppError;
+use oxb_kernel_db::Db;
 
 use super::appeal_tokens::{Claim, issue_token, unappealable};
 use super::{Accounts, BanQuery, ModerationProvider, Repository};

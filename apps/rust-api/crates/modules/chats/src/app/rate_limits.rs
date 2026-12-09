@@ -3,8 +3,8 @@
 
 use std::time::Duration;
 
-use rb_infra_ratelimit::Rule;
-use rb_kernel_core::AppError;
+use oxb_infra_ratelimit::Rule;
+use oxb_kernel_core::AppError;
 
 use super::UseCases;
 use crate::domain::errors;

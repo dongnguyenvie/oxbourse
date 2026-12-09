@@ -1,6 +1,6 @@
 //! Refusals of the auth module over the shared codes. Each phase adds its own functions here.
 
-use rb_kernel_core::{AppError, codes};
+use oxb_kernel_core::{AppError, codes};
 
 /// 401 `SESSION_REVOKED`.
 pub fn session_revoked() -> AppError {

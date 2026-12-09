@@ -1,7 +1,7 @@
 //! `adminFlagQueue` (MOD-39): unresolved flags, urgent first, then oldest.
 
-use rb_kernel_core::paging::PageInput;
-use rb_kernel_core::{AppError, Page};
+use oxb_kernel_core::paging::PageInput;
+use oxb_kernel_core::{AppError, Page};
 
 use super::reports::{offset_of, offset_page};
 use super::{FlagItem, UseCases};
@@ -28,7 +28,7 @@ impl UseCases {
 
 #[cfg(test)]
 mod tests {
-    use rb_kernel_core::PageInput;
+    use oxb_kernel_core::PageInput;
 
     use crate::app::testing::Harness;
 

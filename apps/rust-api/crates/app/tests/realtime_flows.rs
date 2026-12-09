@@ -15,10 +15,10 @@ use std::process::Command;
 use std::time::Duration;
 
 use futures_util::StreamExt;
-use rb_app::{Role, Runtime, run};
-use rb_infra_realtime::Envelope;
-use rb_infra_security::{Claims, JwtProvider, TokenProvider};
-use rb_kernel_config::{Config, Vars};
+use oxb_app::{Role, Runtime, run};
+use oxb_infra_realtime::Envelope;
+use oxb_infra_security::{Claims, JwtProvider, TokenProvider};
+use oxb_kernel_config::{Config, Vars};
 use serde_json::{Value, json};
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::tungstenite::http::HeaderValue;
@@ -129,11 +129,11 @@ async fn call(port: u16, method: &str, path: &str, token: &str) -> Resp {
 /// A member with a session each for `devices`; returns the user id and one access token per
 /// session.
 async fn member(
-    db: &rb_kernel_db::Db,
+    db: &oxb_kernel_db::Db,
     jwt: &JwtProvider,
     devices: usize,
 ) -> (String, Vec<(String, String)>) {
-    let user = rb_kernel_testkit::seed_user(db, &rb_kernel_testkit::email("rt")).await;
+    let user = oxb_kernel_testkit::seed_user(db, &oxb_kernel_testkit::email("rt")).await;
     sqlx::query(
         "UPDATE users SET first_name = 'Rt', onboarding_completed_at = now() WHERE id = $1::uuid",
     )
@@ -145,7 +145,7 @@ async fn member(
         sqlx::query(
             "INSERT INTO consents (id, user_id, document, version) VALUES ($1::uuid, $2::uuid, $3, '1')",
         )
-        .bind(rb_kernel_core::ids::new_string())
+        .bind(oxb_kernel_core::ids::new_string())
         .bind(&user)
         .bind(doc)
         .execute(db.pool())
@@ -154,10 +154,10 @@ async fn member(
     }
     let mut out = Vec::new();
     for _ in 0..devices {
-        let hash = rb_infra_security::sha256_hex(rb_kernel_core::ids::new_string().as_bytes());
-        let device = rb_kernel_core::ids::new_string();
+        let hash = oxb_infra_security::sha256_hex(oxb_kernel_core::ids::new_string().as_bytes());
+        let device = oxb_kernel_core::ids::new_string();
         let session =
-            rb_kernel_testkit::seed_session(db, &user, &device, &hash, chrono::Utc::now()).await;
+            oxb_kernel_testkit::seed_session(db, &user, &device, &hash, chrono::Utc::now()).await;
         let token = mint(jwt, &user, &session, chrono::TimeDelta::minutes(10));
         out.push((session, token));
     }
@@ -166,7 +166,7 @@ async fn member(
 
 fn mint(jwt: &JwtProvider, user: &str, session: &str, ttl: chrono::TimeDelta) -> String {
     let mut claims = Claims::new(user, session, "member");
-    claims.id = rb_kernel_core::ids::new_string();
+    claims.id = oxb_kernel_core::ids::new_string();
     claims.issued_at = Some(chrono::Utc::now());
     jwt.issue(claims, ttl).unwrap().value
 }
@@ -181,7 +181,7 @@ async fn open(
         .unwrap();
     req.headers_mut().insert(
         "sec-websocket-protocol",
-        HeaderValue::from_str(&format!("app.realtime.v1, bearer.{token}")).unwrap(),
+        HeaderValue::from_str(&format!("oxb.realtime.v1, bearer.{token}")).unwrap(),
     );
     tokio_tungstenite::connect_async(req).await
 }
@@ -254,7 +254,7 @@ async fn realtime_flows_on_two_instances() {
         eprintln!("TEST_DATABASE_URL or TEST_REDIS_URL is not set: skipped");
         return;
     };
-    let db = rb_kernel_testkit::db().expect("db");
+    let db = oxb_kernel_testkit::db().expect("db");
     let jwt_keys = keys();
     let jwt = JwtProvider::new(&jwt_keys.0, &jwt_keys.1).unwrap();
     let prefix = format!("rb62-{}:", std::process::id());
@@ -278,7 +278,7 @@ async fn realtime_flows_on_two_instances() {
         .await
         .unwrap();
 
-    // 1. A good token connects and the server selects `app.realtime.v1` (ENG-36).
+    // 1. A good token connects and the server selects `oxb.realtime.v1` (ENG-36).
     let (user, sessions) = member(&db, &jwt, 2).await;
     let (s1, t1) = &sessions[0];
     let (s2, t2) = &sessions[1];
@@ -286,7 +286,7 @@ async fn realtime_flows_on_two_instances() {
     assert_eq!(resp.status().as_u16(), 101);
     assert_eq!(
         resp.headers()["sec-websocket-protocol"],
-        "app.realtime.v1",
+        "oxb.realtime.v1",
         "the subprotocol is echoed, never the token"
     );
 
@@ -299,7 +299,7 @@ async fn realtime_flows_on_two_instances() {
     let gone = mint(
         &jwt,
         &user,
-        &rb_kernel_core::ids::new_string(),
+        &oxb_kernel_core::ids::new_string(),
         chrono::TimeDelta::minutes(5),
     );
     assert_eq!(refused(open(aa, &gone).await), 401, "unknown session");

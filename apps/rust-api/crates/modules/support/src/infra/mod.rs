@@ -3,8 +3,8 @@
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use rb_kernel_core::enums::{SupportCategory, SupportRequestStatus};
-use rb_kernel_db::{Conn, DbError, first};
+use oxb_kernel_core::enums::{SupportCategory, SupportRequestStatus};
+use oxb_kernel_db::{Conn, DbError, first};
 
 use crate::app::Repository;
 use crate::domain::{GROUP_SAFETY, ListFilter, Request};

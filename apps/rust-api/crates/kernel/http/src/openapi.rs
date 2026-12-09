@@ -35,7 +35,7 @@ pub fn admin_security() -> Vec<SecurityRequirement> {
     vec![SecurityRequirement::new(SCHEME_ADMIN, Vec::<String>::new())]
 }
 
-// The schema of `rb_kernel_core::FieldError` (kernel/core has no utoipa dependency); a plain
+// The schema of `oxb_kernel_core::FieldError` (kernel/core has no utoipa dependency); a plain
 // comment, so the component has no description.
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
@@ -49,7 +49,7 @@ pub struct FieldErrorSchema {
     value: serde_json::Value,
 }
 
-// The schema of `rb_kernel_core::Problem`, field for field (no description).
+// The schema of `oxb_kernel_core::Problem`, field for field (no description).
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 #[schema(as = Problem)]
@@ -93,7 +93,12 @@ pub fn base() -> OpenApi {
         <FieldErrorSchema as PartialSchema>::schema(),
     );
     OpenApiBuilder::new()
-        .info(InfoBuilder::new().title("API").version(VERSION).build())
+        .info(
+            InfoBuilder::new()
+                .title("Oxbourse API")
+                .version(VERSION)
+                .build(),
+        )
         .components(Some(components))
         .build()
 }
@@ -128,7 +133,7 @@ pub fn add_default_problem(doc: &mut OpenApi) {
                         ResponseBuilder::new()
                             .description("Error")
                             .content(
-                                rb_kernel_core::problem::CONTENT_TYPE,
+                                oxb_kernel_core::problem::CONTENT_TYPE,
                                 Content::new(Some(Ref::from_schema_name("Problem"))),
                             )
                             .build(),
@@ -138,7 +143,7 @@ pub fn add_default_problem(doc: &mut OpenApi) {
     }
 }
 
-/// The document as YAML (`rb_bin_cli openapi`, `/openapi.yaml`).
+/// The document as YAML (`oxb_bin_cli openapi`, `/openapi.yaml`).
 pub fn to_yaml(doc: &OpenApi) -> Result<String, String> {
     doc.to_yaml().map_err(|e| e.to_string())
 }

@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use axum::extract::State;
 use chrono::{DateTime, Utc};
-use rb_kernel_core::enums::MarketingConsentSource;
-use rb_kernel_http::{HttpResult, Json, MemberAuth};
+use oxb_kernel_core::enums::MarketingConsentSource;
+use oxb_kernel_http::{HttpResult, Json, MemberAuth};
 use serde::Serialize;
 use utoipa::ToSchema;
 
