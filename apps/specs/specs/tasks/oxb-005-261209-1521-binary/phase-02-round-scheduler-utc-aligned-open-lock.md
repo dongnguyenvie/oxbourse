@@ -3,7 +3,7 @@ title: "OXB-5.2 Round scheduler: UTC-aligned open, lock, settle with index ticks
 id: OXB-5.2
 kind: phase
 plan: OXB-5
-status: in-progress
+status: done
 area: rust
 model: opus
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 2
 started: "2026-12-09"
-started_at: "2026-12-09T10:34:52.940Z"
+finished: "2026-12-09"
+minutes: 6
 ---
 
 # OXB-5.2 Round scheduler: UTC-aligned open, lock, settle with index ticks
@@ -84,3 +85,4 @@ BIN-2, BIN-3, BIN-14; rules not yet specified are written into the spec in the s
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 6m: advance-rounds job (every second): UTC-aligned current+next rounds, open, lock/settling on first index tick within BIN_PRICE_WINDOW_MS, void on missing index; IndexTicks port with NoIndexTicks until OXB-4.5; spec BIN-19, BIN-20
