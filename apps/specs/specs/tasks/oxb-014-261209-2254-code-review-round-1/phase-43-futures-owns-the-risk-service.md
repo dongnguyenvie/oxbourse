@@ -3,18 +3,21 @@ title: "OXB-14.43 Futures module owns the risk service: mark, funding and liquid
 id: OXB-14.43
 kind: phase
 plan: OXB-14
-status: todo
+status: done
 area: rust
 model: opus
 brainstorm: no
 priority: P2
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-14-43
 blocked_by: [OXB-14.40, OXB-14.41]
 specs: [ENG-580, ENG-583, RSK-1, RSK-8, RSK-28, RSK-30]
 created: 2026-12-10
-updated: 2026-12-10
+updated: "2026-12-10"
 order: 43
+started: "2026-12-10"
+finished: "2026-12-10"
+minutes: 5
 ---
 
 # OXB-14.43 Futures module owns the risk service: mark, funding and liquidation loops
@@ -55,3 +58,6 @@ ENG-580 (a service lives in the module that owns its rules), ENG-583 (an adapter
 From the decision of OXB-14.20 (plan Decisions): `oxb_app` is wiring only. Found merging master's futures plan into plan/oxb-14 (about 1,600 lines in `app/src/{risk,mark,funding}`).
 
 ## Log
+
+- 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 5m: risk service (mark, funding, liquidation, triggers) and the engine Risk/Feeds impls moved into oxb_mod_futures; perp board via marketdata_port TickerReader; app keeps the risk role start

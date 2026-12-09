@@ -23,7 +23,7 @@ mod binary;
 mod copytrading;
 mod faucet;
 mod files;
-mod futures;
+pub(crate) mod futures;
 mod ledger;
 mod marketdata;
 mod notifications;

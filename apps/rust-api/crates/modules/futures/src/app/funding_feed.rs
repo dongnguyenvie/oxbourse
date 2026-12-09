@@ -27,13 +27,13 @@ use oxb_engine_risk::{
 };
 use oxb_infra_eventlog::{Appended, EventLog, EventLogError, Subject};
 use oxb_kernel_core::AppError;
-use oxb_mod_ledger::app::{EngineAccount, EngineEntry, EngineOp, EnginePosting, EventDecoder};
 use oxb_mod_ledger_port::{AccountKey, Book, EntryKind, Owner, Side, SubBalance, WalletType};
+use oxb_mod_ledger_port::{EngineAccount, EngineEntry, EngineOp, EnginePosting, EventDecoder};
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::mark::{MarkLog, MarkTick};
+use super::mark_feed::{MarkLog, MarkTick};
 
 /// The engine name prefix of the funding log: `evt.funding_<symbol>.0`.
 pub const ENGINE_PREFIX: &str = "funding_";

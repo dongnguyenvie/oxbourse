@@ -1,5 +1,5 @@
 //! The mark price feed of the `risk` service (RSK-1, RSK-8, MKD-23): at every 250 ms grid time it
-//! reads the newest index tick (MKD-5) and the perp book (the [`MarketBoard`] ticker), steps each
+//! reads the newest index tick (MKD-5) and the perp book (the [`PerpBoard`] ticker), steps each
 //! symbol's [`MarkPricer`], appends the [`MarkTick`] to the event log (`evt.mark_<symbol>.0`, its
 //! id the message id, EXC-26) and publishes it on the `mark.<symbol>` stream (MKD-20).
 //!
@@ -25,7 +25,27 @@ use rust_decimal::{Decimal, RoundingStrategy};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use oxb_mod_marketdata::app::{MarketBoard, Ticker};
+use async_trait::async_trait;
+use oxb_kernel_core::AppError;
+use oxb_mod_marketdata_port::BookTicker;
+
+/// A stop signal handed to [`PerpBoard::follow`].
+pub type Stop = std::pin::Pin<Box<dyn Future<Output = ()> + Send>>;
+
+/// The perp books the mark follows (RSK-8, MKD-10): the ticker of a symbol and the follower of a
+/// shard's events that keeps it current. `oxb_app` implements it over the market-data module's
+/// board (`oxb_mod_marketdata_port::TickerReader`, ENG-583).
+#[async_trait]
+pub trait PerpBoard: Send + Sync {
+    /// The ticker of `symbol`; `None` while the board has not seen it.
+    fn ticker(&self, symbol: &str) -> Option<BookTicker>;
+
+    /// Follows `evt.perp.<shard>` from its start into the board until `stop` resolves.
+    ///
+    /// # Errors
+    /// The event log failed or a record did not decode.
+    async fn follow(&self, shard: u32, stop: Stop) -> Result<(), AppError>;
+}
 
 /// Default `MARK_INDEX_MAX_AGE_MS`: an index tick older than this at a grid time is not used, and
 /// that step has no mark (RSK-8).
@@ -264,7 +284,7 @@ impl MarkFeed {
         i: usize,
         at_ms: i64,
         index: Option<&IndexTick>,
-        ticker: Option<&Ticker>,
+        ticker: Option<&BookTicker>,
     ) -> Result<Option<MarkTick>, MarkFeedError> {
         let max_age = self.index_max_age_ms;
         let Some((sym, pricer)) = self.symbols.get_mut(i) else {
@@ -320,7 +340,7 @@ fn now_ms() -> i64 {
 pub async fn run_mark(
     mut feed: MarkFeed,
     index: Arc<dyn IndexLog>,
-    board: MarketBoard,
+    board: Arc<dyn PerpBoard>,
     marks: MarkLog,
     hub: Arc<dyn StreamSender>,
     stop: impl Future<Output = ()>,
@@ -337,7 +357,7 @@ pub async fn run_mark(
             () = tokio::time::sleep(Duration::from_millis(wait)) => {
                 let at = oxb_infra_index::service::grid_floor(now_ms(), tick_ms).max(next);
                 for i in 0..feed.symbols.len() {
-                    if let Err(e) = step_one(&mut feed, i, at, index.as_ref(), &board, &marks, hub.as_ref()).await {
+                    if let Err(e) = step_one(&mut feed, i, at, index.as_ref(), board.as_ref(), &marks, hub.as_ref()).await {
                         let symbol = feed.symbols.get(i).map(|(s, _)| s.symbol.to_string());
                         tracing::warn!(?symbol, at_ms = at, error = %e, "mark: step failed");
                     }
@@ -353,7 +373,7 @@ async fn step_one(
     i: usize,
     at_ms: i64,
     index: &dyn IndexLog,
-    board: &MarketBoard,
+    board: &dyn PerpBoard,
     marks: &MarkLog,
     hub: &dyn StreamSender,
 ) -> Result<(), MarkFeedError> {
@@ -362,7 +382,7 @@ async fn step_one(
     };
     let symbol = sym.symbol.clone();
     let tick = index.latest(&sym.index_symbol).await?;
-    let ticker = board.ticker(&symbol);
+    let ticker = board.ticker(symbol.as_str());
     let Some(mark) = feed.step(i, at_ms, tick.as_ref(), ticker.as_ref())? else {
         tracing::debug!(%symbol, at_ms, "mark: no fresh index");
         return Ok(());

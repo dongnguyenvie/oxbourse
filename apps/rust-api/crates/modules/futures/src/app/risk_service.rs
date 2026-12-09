@@ -1,9 +1,9 @@
 //! The `risk` service loop (EXC-20, RSK-28): for every perp market on a shard of `ENGINE_SHARDS`
 //! it runs
 //!
-//! - the mark feed ([`crate::mark::run_mark`]) on the index (MKD-5) and the perp books, which it
+//! - the mark feed ([`super::mark_feed::run_mark`]) on the index (MKD-5) and the perp books, which it
 //!   rebuilds from `evt.perp.<shard>` ([`oxb_mod_marketdata::app::follow_board`]) (RSK-1, RSK-8);
-//! - funding ([`crate::funding::run_funding`]) over the futures positions, each event's payments
+//! - funding ([`super::funding_feed::run_funding`]) over the futures positions, each event's payments
 //!   applied once with their ledger entries ([`DeskPositions`], RSK-30..34);
 //! - liquidation: each new mark tick of `evt.mark_<symbol>.0` goes to the symbol's
 //!   [`Liquidator`] with the open positions as stored, whose `CancelAll` and close commands are
@@ -30,11 +30,12 @@
 //! The liquidator holds no snapshot in v1: a restart starts each symbol with no episode, its
 //! order ids from a sequence that starts at the start time in ms × 2¹⁶ (unique across restarts,
 //! below `LIQUIDATION_ORDER_BIT`), and reads the mark and event logs from their ends.
-
-mod adl;
-mod hedge;
+//!
+//! The module hands the service to the `risk` role ([`crate::FuturesModule::run_risk`]); `oxb_app`
+//! only starts it (ENG-580).
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::future::Future;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -52,57 +53,57 @@ use oxb_engine_risk::{
 use oxb_infra_eventlog::{EventLog, Subject};
 use oxb_infra_index::IndexLog;
 use oxb_infra_index::eventlog::EventLogIndex;
-use oxb_kernel_config::Config;
+use oxb_infra_realtime::StreamSender;
 use oxb_kernel_core::AppError;
-use oxb_mod_futures::app::{Engine, RiskMarket, UseCases};
-use oxb_mod_futures::domain::{
-    FundingApplication, FundingPayment, OrderType, PositionSide, Side as FutSide, TimeInForce,
-    TriggerDecision, TriggerExpiry, TriggerOrder, TriggerTick, WorkingType as FutWorking,
-};
 use tokio::sync::{Mutex, watch};
 use uuid::Uuid;
 
-use crate::adapters::{
-    FuturesAudit, FuturesBook, FuturesDepth, FuturesFeeds, FuturesLedger, FuturesMatching,
-    FuturesRisk,
+use super::funding_feed::{
+    FundingEvent, FundingFeed, FundingFeedError, FundingPositions, FundingSymbol, run_funding,
 };
-use crate::funding::{
-    FundingEvent, FundingFeed, FundingFeedError, FundingPositions, FundingSymbol,
+use super::mark_feed::{
+    MARK_INDEX_MAX_AGE_MS, MarkFeed, MarkLog, MarkSymbol, MarkTick, PerpBoard, run_mark,
 };
-use crate::mark::{MARK_INDEX_MAX_AGE_MS, MarkFeed, MarkLog, MarkSymbol, MarkTick};
-use crate::{AppRunError, Runtime};
-use oxb_mod_marketdata::MarketdataModule;
-use oxb_mod_marketdata::app::{MarketBoard, follow_board};
-use oxb_mod_spot::app::matching_service::PERP_ENGINE;
+use super::risk_service_adl as adl;
+use super::risk_service_cross as cross;
+use super::risk_service_hedge as hedge;
+use super::{RiskMarket, UseCases};
+use crate::domain::{
+    FundingApplication, FundingPayment, OrderType, PositionSide, Side as FutSide, TimeInForce,
+    TriggerDecision, TriggerExpiry, TriggerOrder, TriggerTick, WorkingType as FutWorking,
+};
 
-const COMPONENT: &str = "risk";
+/// The engine name of the perp matching shards: `cmd.perp.<shard>`, `evt.perp.<shard>` (EXC-21).
+pub const PERP_ENGINE: &str = "perp";
 
 /// Wait before a stopped follower starts again, and between reads of the markets at start.
 const RETRY: Duration = Duration::from_secs(5);
 
-mod cross;
-#[cfg(test)]
-mod tests;
+/// The liquidation fee and partial step of the deployment (`LIQ_FEE_BPS`, `LIQ_PARTIAL_BPS`,
+/// RSK-21, RSK-24).
+#[derive(Debug, Clone, Copy)]
+pub struct RiskSettings {
+    /// The liquidation fee, bps of the closed notional.
+    pub liq_fee_bps: u32,
+    /// The share of a position a partial stage closes, bps.
+    pub liq_partial_bps: u32,
+}
 
 /// The liquidation state of one symbol.
-struct LiqSymbol {
-    shard: u32,
-    symbol: Symbol,
-    tiers: MarginTiers,
-    units: ContractUnits,
-    liquidator: Liquidator,
+pub(super) struct LiqSymbol {
+    pub(super) shard: u32,
+    pub(super) symbol: Symbol,
+    pub(super) tiers: MarginTiers,
+    pub(super) units: ContractUnits,
+    pub(super) liquidator: Liquidator,
     /// The newest mark tick the service has run and its sequence, for the cross accounts of the
     /// other symbols (RSK-51, RSK-54).
-    last_mark: Option<cross::RecordedMark>,
+    pub(super) last_mark: Option<cross::RecordedMark>,
     /// The liquidators of the hedge positions (RSK-53).
-    hedge: hedge::HedgeLiquidators,
+    pub(super) hedge: hedge::HedgeLiquidators,
 }
 
 type LiqState = Arc<Mutex<BTreeMap<String, LiqSymbol>>>;
-
-fn component(e: impl std::fmt::Display) -> AppRunError {
-    AppRunError::component(COMPONENT, e.to_string())
-}
 
 /// Wall clock, ms since the Unix epoch.
 fn now_ms() -> u64 {
@@ -112,41 +113,24 @@ fn now_ms() -> u64 {
         .unwrap_or(0)
 }
 
-/// The futures use cases on the runtime's components, as the `api` builds them.
-fn use_cases(rt: &Runtime, cfg: &Config) -> UseCases {
-    let deps = &rt.deps;
-    UseCases::new(
-        deps.db.clone(),
-        deps.clock.clone(),
-        Arc::new(FuturesLedger::new(deps)),
-        Engine {
-            matching: Arc::new(FuturesMatching::new(deps)),
-            shards: cfg.engine.shards.clone(),
-            max_inflight: cfg.engine.max_inflight,
-            liq_fee_bps: cfg.engine.liq_fee_bps,
-        },
-        Arc::new(FuturesRisk),
-        Arc::new(FuturesFeeds::new(deps)),
-        Arc::new(FuturesAudit::new(deps)),
-        Arc::new(FuturesBook::new(deps)),
-        // the risk service runs no depth feed: the `api` publishes the perp books (FUT-20)
-        Arc::new(FuturesDepth::new(MarketdataModule::new(deps).depth())),
-        deps.realtime.clone(),
-        deps.guards.clone(),
-    )
+/// Resolves once `rx` reads `true`.
+async fn stopped(mut rx: watch::Receiver<bool>) {
+    let _ = rx.wait_for(|stop| *stop).await;
 }
 
-/// The risk service until `stop` resolves (RSK-28).
+/// The risk service until `stop` resolves (RSK-28), on `cases` and the engines' event log `log`;
+/// the mark ticks go out on `hub` and the perp books come from `board`.
 ///
 /// # Errors
-/// A runtime that does not build.
-pub async fn run(
-    cfg: &Config,
-    stop: impl std::future::Future<Output = ()>,
-) -> Result<(), AppRunError> {
-    let rt = Runtime::build(cfg.clone()).await?;
-    let cases = Arc::new(use_cases(&rt, cfg));
-    let log = Arc::clone(&rt.deps.eventlog);
+/// A perp market whose symbol or risk spec the engines refuse.
+pub async fn run_risk(
+    cases: Arc<UseCases>,
+    log: Arc<dyn EventLog>,
+    hub: Arc<dyn StreamSender>,
+    board: Arc<dyn PerpBoard>,
+    settings: RiskSettings,
+    stop: impl Future<Output = ()>,
+) -> Result<(), AppError> {
     tokio::pin!(stop);
     let markets = loop {
         match cases.risk_markets().await {
@@ -167,21 +151,14 @@ pub async fn run(
     let mut tasks = tokio::task::JoinSet::new();
 
     // the perp books, the mark's reference (RSK-8)
-    let board = MarketBoard::new();
     let shards: BTreeSet<u32> = markets.iter().map(|m| m.shard).collect();
     for &shard in &shards {
-        let (log, board, stop_rx) = (Arc::clone(&log), board.clone(), stop_rx.clone());
+        let (board, stop_rx) = (Arc::clone(&board), stop_rx.clone());
         tasks.spawn(async move {
             while !*stop_rx.borrow() {
-                let ended = follow_board(
-                    Arc::clone(&log),
-                    board.clone(),
-                    PERP_ENGINE,
-                    shard,
-                    1,
-                    crate::run::stopped(stop_rx.clone()),
-                )
-                .await;
+                let ended = board
+                    .follow(shard, Box::pin(stopped(stop_rx.clone())))
+                    .await;
                 if let Err(e) = ended {
                     tracing::warn!(shard, err = %e, "risk: perp book follower stopped; restarting");
                 }
@@ -198,28 +175,27 @@ pub async fn run(
             .iter()
             .map(|m| {
                 Ok(MarkSymbol {
-                    symbol: Symbol::new(&m.market.symbol).map_err(component)?,
+                    symbol: Symbol::new(&m.market.symbol).map_err(AppError::internal)?,
                     index_symbol: format!("{}{}", m.market.base_code, m.market.settle_code),
                     tick_size: m.market.tick_size,
                 })
             })
-            .collect::<Result<Vec<_>, AppRunError>>()?,
+            .collect::<Result<Vec<_>, AppError>>()?,
     );
     let index: Arc<dyn IndexLog> = Arc::new(EventLogIndex::new(Arc::clone(&log)));
     {
-        let board = board.clone();
-        let hub: Arc<dyn oxb_infra_realtime::StreamSender> = rt.deps.hub.clone();
+        let board = Arc::clone(&board);
         let log = Arc::clone(&log);
         let stop_rx = stop_rx.clone();
         tasks.spawn(async move {
             while !*stop_rx.borrow() {
-                let ended = crate::mark::run_mark(
+                let ended = run_mark(
                     mark_feed.clone(),
                     Arc::clone(&index),
-                    board.clone(),
+                    Arc::clone(&board),
                     MarkLog::new(Arc::clone(&log)),
                     Arc::clone(&hub),
-                    crate::run::stopped(stop_rx.clone()),
+                    stopped(stop_rx.clone()),
                 )
                 .await;
                 if let Err(e) = ended {
@@ -237,13 +213,14 @@ pub async fn run(
             .iter()
             .map(|m| {
                 Ok(FundingSymbol {
-                    symbol: Symbol::new(&m.market.symbol).map_err(component)?,
-                    units: ContractUnits::new(m.spec.quote_per_tick_lot).map_err(component)?,
+                    symbol: Symbol::new(&m.market.symbol).map_err(AppError::internal)?,
+                    units: ContractUnits::new(m.spec.quote_per_tick_lot)
+                        .map_err(AppError::internal)?,
                     asset: m.market.settle_code.clone(),
                     asset_id: m.market.settle_asset_id,
                 })
             })
-            .collect::<Result<Vec<_>, AppRunError>>()?,
+            .collect::<Result<Vec<_>, AppError>>()?,
     );
     {
         let (log, positions) = (
@@ -254,14 +231,7 @@ pub async fn run(
         );
         let stop_rx = stop_rx.clone();
         tasks.spawn(async move {
-            if let Err(e) = crate::funding::run_funding(
-                funding_feed,
-                log,
-                positions,
-                crate::run::stopped(stop_rx),
-            )
-            .await
-            {
+            if let Err(e) = run_funding(funding_feed, log, positions, stopped(stop_rx)).await {
                 tracing::error!(err = %e, "risk: funding feed stopped");
             }
         });
@@ -269,8 +239,8 @@ pub async fn run(
 
     // liquidation (RSK-20..27)
     let config = LiquidationConfig {
-        fee_bps: cfg.engine.liq_fee_bps,
-        partial_bps: cfg.engine.liq_partial_bps,
+        fee_bps: settings.liq_fee_bps,
+        partial_bps: settings.liq_partial_bps,
         shortfall: ShortfallPolicy::Adl,
     };
     let first_seq = now_ms().checked_shl(16).unwrap_or(0) & !oxb_engine_risk::LIQUIDATION_ORDER_BIT;
@@ -291,7 +261,7 @@ pub async fn run(
             while !*stop_rx.borrow() {
                 let ended = tokio::select! {
                     r = follow_marks(&log, &cases, &state, &symbol) => r,
-                    () = crate::run::stopped(stop_rx.clone()) => Ok(()),
+                    () = stopped(stop_rx.clone()) => Ok(()),
                 };
                 if let Err(e) = ended {
                     tracing::warn!(%symbol, err = %e, "risk: liquidation follower stopped; restarting");
@@ -311,7 +281,7 @@ pub async fn run(
             while !*stop_rx.borrow() {
                 let ended = tokio::select! {
                     r = follow_ends(&log, &cases, &state, shard) => r,
-                    () = crate::run::stopped(stop_rx.clone()) => Ok(()),
+                    () = stopped(stop_rx.clone()) => Ok(()),
                 };
                 if let Err(e) = ended {
                     tracing::warn!(shard, err = %e, "risk: order-end follower stopped; restarting");
@@ -328,9 +298,6 @@ pub async fn run(
     let _ = stop_tx.send(true);
     // the followers end on the stop signal; the run_* tasks too
     while tasks.join_next().await.is_some() {}
-    drop(cases);
-    rt.close(tokio::time::Instant::now() + Duration::from_secs(5))
-        .await;
     Ok(())
 }
 
@@ -338,12 +305,12 @@ fn liq_symbol(
     m: &RiskMarket,
     config: LiquidationConfig,
     first_seq: u64,
-) -> Result<LiqSymbol, AppRunError> {
+) -> Result<LiqSymbol, AppError> {
     Ok(LiqSymbol {
         shard: m.shard,
-        symbol: Symbol::new(&m.market.symbol).map_err(component)?,
-        tiers: crate::adapters::futures_risk::tiers(&m.spec).map_err(component)?,
-        units: crate::adapters::futures_risk::units(&m.spec).map_err(component)?,
+        symbol: Symbol::new(&m.market.symbol).map_err(AppError::internal)?,
+        tiers: super::risk_engine::tiers(&m.spec)?,
+        units: super::risk_engine::units(&m.spec)?,
         liquidator: Liquidator::restore(config, first_seq, []),
         last_mark: None,
         hedge: hedge::HedgeLiquidators::new(config, first_seq),
@@ -492,12 +459,7 @@ async fn positions_of(
         .open_positions(symbol)
         .await?
         .iter()
-        .map(|(member, p)| {
-            Ok((
-                MemberId(member.as_u128()),
-                crate::adapters::futures_risk::isolated(p)?,
-            ))
-        })
+        .map(|(member, p)| Ok((MemberId(member.as_u128()), super::risk_engine::isolated(p)?)))
         .collect()
 }
 
@@ -519,7 +481,7 @@ fn engine_tif(t: TimeInForce) -> EngineTif {
 
 /// The trigger books of the stored untriggered orders of a symbol, one per position side (FUT-7,
 /// RSK-53); an order a book refuses (a second TP or SL of a group, FUT-8) is left out and logged.
-fn trigger_books(orders: &[TriggerOrder]) -> hedge::SideBooks {
+pub(super) fn trigger_books(orders: &[TriggerOrder]) -> hedge::SideBooks {
     let mut books = hedge::SideBooks::default();
     for o in orders {
         let book = books.of(o.position_side);
@@ -619,7 +581,7 @@ async fn run_triggers(
 }
 
 /// What the futures module does with one action of a trigger book (FUT-7, FUT-8).
-fn trigger_decision(action: TriggerAction) -> Option<TriggerDecision> {
+pub(super) fn trigger_decision(action: TriggerAction) -> Option<TriggerDecision> {
     match action {
         TriggerAction::Submit(t) => Some(TriggerDecision::Fire {
             id: t.order.id.0,
@@ -782,7 +744,7 @@ impl FundingPositions for DeskPositions {
             .map(|(member, p)| {
                 Ok((
                     MemberId(member.as_u128()),
-                    crate::adapters::futures_risk::isolated(p).map_err(positions_error)?,
+                    super::risk_engine::isolated(p).map_err(positions_error)?,
                 ))
             })
             .collect::<Result<Vec<_>, FundingFeedError>>()?;

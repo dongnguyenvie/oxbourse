@@ -33,9 +33,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use oxb_app::Runtime;
-use oxb_app::adapters::{
-    FuturesAudit, FuturesBook, FuturesDepth, FuturesLedger, FuturesMatching, FuturesRisk,
-};
+use oxb_app::adapters::{FuturesAudit, FuturesBook, FuturesDepth, FuturesLedger, FuturesMatching};
 use oxb_infra_eventlog::Subject;
 use oxb_kernel_config::{Config, Vars};
 use oxb_kernel_core::AppError;
@@ -44,6 +42,7 @@ use oxb_kernel_core::paging::PageInput;
 use oxb_kernel_db::Db;
 use oxb_kernel_platform::Module;
 use oxb_kernel_testkit::{Arg, exec, fetch_i64, fetch_string};
+use oxb_mod_futures::app::EngineRisk as FuturesRisk;
 use oxb_mod_futures::app::{
     AdjustFuturesMarginInput, ApiPrincipal, Engine, EntryKind, Feeds, FundingRateRow, Funds,
     FundsAccount, FundsEntry, FundsPosting, KeyRequest, LedgerSide, MarginChange, Matching,

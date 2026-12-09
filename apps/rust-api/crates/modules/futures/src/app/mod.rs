@@ -16,6 +16,7 @@ mod cancel_all_futures_orders;
 mod cancel_futures_order;
 mod cross_margin;
 pub mod data;
+pub mod funding_feed;
 mod gateway;
 mod get_futures_depth;
 mod get_futures_margin_type;
@@ -28,9 +29,18 @@ mod list_futures_my_trades;
 mod list_futures_open_orders;
 mod list_futures_order_history;
 mod list_futures_positions;
+pub mod mark_feed;
 mod place_futures_order;
 pub mod projector;
+mod risk_engine;
+mod risk_feeds;
 mod risk_loop;
+pub mod risk_service;
+mod risk_service_adl;
+mod risk_service_cross;
+mod risk_service_hedge;
+#[cfg(test)]
+mod risk_service_tests;
 mod set_futures_leverage;
 mod set_futures_margin_type;
 mod set_futures_position_mode;
@@ -53,7 +63,10 @@ pub use list_futures_positions::ListFuturesPositions;
 pub use oxb_mod_admin_port::StaffAction;
 pub use place_futures_order::{PlaceFuturesOrder, PlaceFuturesOrderInput};
 pub use projector::Projector;
+pub use risk_engine::EngineRisk;
+pub use risk_feeds::LogFeeds;
 pub use risk_loop::RiskMarket;
+pub use risk_service::{RiskSettings, run_risk};
 pub use set_futures_leverage::{SetFuturesLeverage, SetFuturesLeverageInput};
 pub use view::{FuturesBracket, FuturesMarket, FuturesOrder, FuturesPosition, FuturesTrade};
 
@@ -339,7 +352,7 @@ pub struct FundingRateRow {
 }
 
 /// The risk service's published figures (RSK-8, RSK-32): the newest mark of a symbol and its
-/// funding history. `oxb_app` implements it over the mark and funding logs (ENG-583).
+/// funding history. [`LogFeeds`] implements it over the mark and funding logs (ENG-583).
 #[async_trait]
 pub trait Feeds: Send + Sync {
     /// The newest mark of `symbol`, ticks; `None` before the first.

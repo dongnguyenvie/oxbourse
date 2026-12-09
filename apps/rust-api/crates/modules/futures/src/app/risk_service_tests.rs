@@ -9,22 +9,22 @@
 
 use std::collections::BTreeMap;
 
+use super::CrossHolder;
+use crate::domain::{
+    AdlLeg, OrderType, PositionSide, PositionState, Side as FutSide, TriggerDecision,
+    TriggerExpiry, TriggerOrder, WorkingType as FutWorking,
+};
 use oxb_engine_matching::{Command, MemberId, OrderKind, Symbol, Ticks};
 use oxb_engine_risk::{
     ContractUnits, Isolated, Liquidation, LiquidationConfig, LiquidationStage, Liquidator,
     MarginTiers, PriceTick, TriggerBook, WorkingType,
 };
-use oxb_mod_futures::app::CrossHolder;
-use oxb_mod_futures::domain::{
-    AdlLeg, OrderType, PositionSide, PositionState, Side as FutSide, TriggerDecision,
-    TriggerExpiry, TriggerOrder, WorkingType as FutWorking,
-};
 use uuid::Uuid;
 
-use super::LiqSymbol;
-use super::adl::{RiskDecision, decide};
-use super::cross::{CrossVerdicts, MarkSet, RecordedMark, mark_set, verdicts};
-use super::hedge::{HedgeLiquidators, HedgePositions};
+use super::risk_service::LiqSymbol;
+use super::risk_service_adl::{RiskDecision, decide};
+use super::risk_service_cross::{CrossVerdicts, MarkSet, RecordedMark, mark_set, verdicts};
+use super::risk_service_hedge::{HedgeLiquidators, HedgePositions};
 
 const USDT: i128 = 1_000_000;
 const BTC: i64 = 1_000;
@@ -89,7 +89,7 @@ fn state_of(lots: i64, at: i128, margin: i128, leverage: u32) -> PositionState {
 }
 
 fn iso(p: &PositionState) -> Isolated {
-    crate::adapters::futures_risk::isolated(p).unwrap()
+    super::risk_engine::isolated(p).unwrap()
 }
 
 fn member(n: u128) -> (Uuid, MemberId) {
@@ -496,7 +496,7 @@ fn hedge_sides_have_trigger_books_of_their_own() {
     // a TP of each side of one member: one book would refuse the second TP of the group (FUT-8)
     let long_tp = take_profit(1, FutSide::Sell, 51_000, PositionSide::Long);
     let short_tp = take_profit(2, FutSide::Buy, 49_000, PositionSide::Short);
-    let mut one = super::trigger_books(&[
+    let mut one = super::risk_service::trigger_books(&[
         TriggerOrder {
             position_side: PositionSide::Both,
             ..long_tp
@@ -507,7 +507,7 @@ fn hedge_sides_have_trigger_books_of_their_own() {
         },
     ]);
     assert_eq!(one.of(PositionSide::Both).iter().count(), 1);
-    let mut books = super::trigger_books(&[long_tp, short_tp]);
+    let mut books = super::risk_service::trigger_books(&[long_tp, short_tp]);
     assert!(books.of(PositionSide::Both).is_empty());
     assert_eq!(books.of(PositionSide::Long).iter().count(), 1);
     assert_eq!(books.of(PositionSide::Short).iter().count(), 1);
@@ -528,7 +528,7 @@ fn hedge_sides_have_trigger_books_of_their_own() {
         .on_tick(tick(52_000, 1), &side_book(long_pos));
     let decisions: Vec<_> = fired
         .into_iter()
-        .filter_map(super::trigger_decision)
+        .filter_map(super::risk_service::trigger_decision)
         .collect();
     assert_eq!(
         decisions,
@@ -546,17 +546,17 @@ fn hedge_sides_have_trigger_books_of_their_own() {
         .on_tick(tick(48_000, 2), &side_book(short_pos));
     let decisions: Vec<_> = fired
         .into_iter()
-        .filter_map(super::trigger_decision)
+        .filter_map(super::risk_service::trigger_decision)
         .collect();
     assert_eq!(decisions, vec![TriggerDecision::Fire { id: 2, lots: 300 }]);
     // a side gone flat expires its armed TP/SL, the other side's stay
-    let mut books = super::trigger_books(&[long_tp, short_tp]);
+    let mut books = super::risk_service::trigger_books(&[long_tp, short_tp]);
     let gone = books
         .of(PositionSide::Short)
         .on_position(m, &oxb_engine_risk::Position::FLAT);
     let decisions: Vec<_> = gone
         .into_iter()
-        .filter_map(super::trigger_decision)
+        .filter_map(super::risk_service::trigger_decision)
         .collect();
     assert_eq!(
         decisions,

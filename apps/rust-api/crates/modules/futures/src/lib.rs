@@ -88,6 +88,34 @@ impl FuturesModule {
     }
 }
 
+impl FuturesModule {
+    /// The `risk` service of the perp markets (RSK-28) on this module's use cases until `stop`
+    /// resolves: mark, funding, liquidation and triggers ([`app::run_risk`]); the role that starts
+    /// it hands over the perp books of the market-data module (`board`).
+    ///
+    /// # Errors
+    /// A perp market whose symbol or risk spec the engines refuse.
+    pub async fn run_risk(
+        &self,
+        deps: &Deps,
+        board: Arc<dyn app::mark_feed::PerpBoard>,
+        stop: impl std::future::Future<Output = ()>,
+    ) -> Result<(), oxb_kernel_core::AppError> {
+        app::run_risk(
+            self.cases.clone(),
+            deps.eventlog.clone(),
+            deps.hub.clone(),
+            board,
+            app::RiskSettings {
+                liq_fee_bps: deps.config.engine.liq_fee_bps,
+                liq_partial_bps: deps.config.engine.liq_partial_bps,
+            },
+            stop,
+        )
+        .await
+    }
+}
+
 impl Module for FuturesModule {
     fn name(&self) -> &'static str {
         NAME

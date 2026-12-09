@@ -1,28 +1,29 @@
-//! `oxb_mod_futures` reads the risk service's published figures (RSK-8, RSK-32) from the mark and
-//! funding logs on the event log (ENG-583).
+//! The risk service's published figures (RSK-8, RSK-32) read back from the mark and funding logs
+//! on the event log, as the module's [`Feeds`].
 
 use std::sync::Arc;
 
+use super::{Feeds, FundingRateRow};
 use async_trait::async_trait;
+use oxb_infra_eventlog::EventLog;
 use oxb_kernel_core::{AppError, codes};
-use oxb_kernel_platform::Deps;
-use oxb_mod_futures::app::{Feeds, FundingRateRow};
 
-use crate::funding::{FundingLog, SkipReason};
-use crate::mark::MarkLog;
+use super::funding_feed::{FundingLog, SkipReason};
+use super::mark_feed::MarkLog;
 
 /// The mark and funding logs as the futures module's [`Feeds`].
-pub struct FuturesFeeds {
+pub struct LogFeeds {
     marks: MarkLog,
     funding: FundingLog,
 }
 
-impl FuturesFeeds {
-    /// The logs on the process's event log.
-    pub fn new(deps: &Deps) -> Self {
+impl LogFeeds {
+    /// The logs on the engines' event log `log`.
+    #[must_use]
+    pub fn new(log: &Arc<dyn EventLog>) -> Self {
         Self {
-            marks: MarkLog::new(Arc::clone(&deps.eventlog)),
-            funding: FundingLog::new(Arc::clone(&deps.eventlog)),
+            marks: MarkLog::new(Arc::clone(log)),
+            funding: FundingLog::new(Arc::clone(log)),
         }
     }
 }
@@ -38,7 +39,7 @@ fn down(e: impl std::fmt::Display) -> AppError {
 }
 
 #[async_trait]
-impl Feeds for FuturesFeeds {
+impl Feeds for LogFeeds {
     async fn mark(&self, symbol: &str) -> Result<Option<u64>, AppError> {
         Ok(self
             .marks
