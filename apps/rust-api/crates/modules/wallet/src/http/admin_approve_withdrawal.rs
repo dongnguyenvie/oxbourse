@@ -1,0 +1,67 @@
+//! `adminApproveWithdrawal`: `POST /v1/admin/wallet/withdrawals/{id}/approve` (WAL-21, XAD-30).
+
+use std::sync::Arc;
+
+use axum::extract::State;
+use oxb_kernel_http::{AdminAuth, HttpResult, Json, Path, RequestContext};
+use serde::{Deserialize, Serialize};
+use utoipa::{IntoParams, ToSchema};
+
+use super::WITHDRAW_APPROVE;
+use super::schemas::AdminWithdrawal;
+use crate::app::{Meta, UseCases};
+
+// The path of `adminApproveWithdrawal`.
+#[derive(Debug, Deserialize, IntoParams)]
+#[into_params(parameter_in = Path)]
+pub struct AdminApproveWithdrawalPath {
+    #[param(format = Uuid)]
+    id: String,
+}
+
+// The response of `adminApproveWithdrawal`.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AdminApproveWithdrawalOutputBody {
+    withdrawal: AdminWithdrawal,
+}
+
+#[utoipa::path(
+    post,
+    path = "/admin/wallet/withdrawals/{id}/approve",
+    operation_id = "adminApproveWithdrawal",
+    tag = "admin-wallet",
+    summary = "Approve a withdrawal waiting for review; above the dual threshold a second staff member approves",
+    security(("adminBearer" = [])),
+    params(AdminApproveWithdrawalPath),
+    responses((status = 200, description = "OK", body = AdminApproveWithdrawalOutputBody))
+)]
+pub(super) async fn admin_approve_withdrawal(
+    State(cases): State<Arc<UseCases>>,
+    AdminAuth(admin): AdminAuth,
+    ctx: RequestContext,
+    Path(path): Path<AdminApproveWithdrawalPath>,
+) -> HttpResult<Json<AdminApproveWithdrawalOutputBody>> {
+    cases.require(&admin, WITHDRAW_APPROVE)?;
+    let w = cases
+        .admin_approve_withdrawal(
+            &admin.admin_id,
+            &path.id,
+            Meta {
+                ip: ctx.client.ip,
+                user_agent: ctx.client.user_agent,
+                request_id: ctx.request_id,
+            },
+        )
+        .await?;
+    Ok(Json(AdminApproveWithdrawalOutputBody {
+        withdrawal: w.into(),
+    }))
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    #[ignore = "test ticket: http: POST /v1/admin/wallet/withdrawals/{id}/approve answers its contract and the problem codes"]
+    fn admin_approve_withdrawal_http() {}
+}

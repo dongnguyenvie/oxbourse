@@ -1002,7 +1002,7 @@ async fn identity_unlink_keeps_the_last(port: u16, logs: &Logs) {
     let r = call(
         port,
         "POST",
-        "/v1/auth/step-up/email-otp",
+        "/v1/auth/step-up/otp",
         Some(&token),
         Some(json!({})),
     )

@@ -174,6 +174,49 @@ pub const FOUR_EYES_REQUIRED: &str = "FOUR_EYES_REQUIRED";
 /// `ADJUSTMENT_DECIDED` (XAD-31): the adjustment is no longer pending.
 pub const ADJUSTMENT_DECIDED: &str = "ADJUSTMENT_DECIDED";
 
+// ---- Wallet withdrawals and step-up (WAL-3, WAL-20..29, XAD-30, SEC-9).
+/// `REASON_REQUIRED` (XAD-30): a rejection carries a reason.
+pub const REASON_REQUIRED: &str = "REASON_REQUIRED";
+/// `INVALID_ADDRESS` (WAL-20).
+pub const INVALID_ADDRESS: &str = "INVALID_ADDRESS";
+/// `INVALID_AMOUNT` (WAL-20).
+pub const INVALID_AMOUNT: &str = "INVALID_AMOUNT";
+/// `AMOUNT_PRECISION` (WAL-3).
+pub const AMOUNT_PRECISION: &str = "AMOUNT_PRECISION";
+/// `WITHDRAW_DISABLED` (WAL-4, WAL-26).
+pub const WITHDRAW_DISABLED: &str = "WITHDRAW_DISABLED";
+/// `AMOUNT_OUT_OF_RANGE` (WAL-20).
+pub const AMOUNT_OUT_OF_RANGE: &str = "AMOUNT_OUT_OF_RANGE";
+/// `WITHDRAW_LIMIT_EXCEEDED` (WAL-28).
+pub const WITHDRAW_LIMIT_EXCEEDED: &str = "WITHDRAW_LIMIT_EXCEEDED";
+/// `ADDRESS_NOT_WHITELISTED` (WAL-29).
+pub const ADDRESS_NOT_WHITELISTED: &str = "ADDRESS_NOT_WHITELISTED";
+/// `WITHDRAWAL_NOT_PENDING` (WAL-21).
+pub const WITHDRAWAL_NOT_PENDING: &str = "WITHDRAWAL_NOT_PENDING";
+/// `SECOND_APPROVER_REQUIRED` (XAD-30).
+pub const SECOND_APPROVER_REQUIRED: &str = "SECOND_APPROVER_REQUIRED";
+/// `ADDRESS_EXISTS` (WAL-29).
+pub const ADDRESS_EXISTS: &str = "ADDRESS_EXISTS";
+/// `WHITELIST_FULL` (WAL-29).
+pub const WHITELIST_FULL: &str = "WHITELIST_FULL";
+
+// ---- Wallet deposits (WAL-10).
+/// `DEPOSIT_DISABLED` (WAL-4, WAL-10).
+pub const DEPOSIT_DISABLED: &str = "DEPOSIT_DISABLED";
+/// `DEPOSIT_UNAVAILABLE` (WAL-10).
+pub const DEPOSIT_UNAVAILABLE: &str = "DEPOSIT_UNAVAILABLE";
+
+// ---- Demo faucet (FCT-1..22).
+/// `FAUCET_DISABLED` (FCT-1).
+pub const FAUCET_DISABLED: &str = "FAUCET_DISABLED";
+/// `FAUCET_PAUSED` (FCT-4).
+pub const FAUCET_PAUSED: &str = "FAUCET_PAUSED";
+/// `FAUCET_ASSET_UNAVAILABLE` (FCT-3, FCT-10).
+pub const FAUCET_ASSET_UNAVAILABLE: &str = "FAUCET_ASSET_UNAVAILABLE";
+/// `FAUCET_LIMIT_EXCEEDED` (FCT-10, FCT-20).
+pub const FAUCET_LIMIT_EXCEEDED: &str = "FAUCET_LIMIT_EXCEEDED";
+/// `WITHDRAWALS_DISABLED_DEMO` (FCT-12).
+pub const WITHDRAWALS_DISABLED_DEMO: &str = "WITHDRAWALS_DISABLED_DEMO";
 // ---- Spot (SPT-3, SPT-8, SPT-9, SPT-26).
 /// `INVALID_TICK`: a limit price off the tick size.
 pub const INVALID_TICK: &str = "INVALID_TICK";
@@ -195,6 +238,22 @@ pub const UNKNOWN_SYMBOL: &str = "UNKNOWN_SYMBOL";
 pub const ENGINE_BUSY: &str = "ENGINE_BUSY";
 /// `ENGINE_UNAVAILABLE`: the event log refused the command.
 pub const ENGINE_UNAVAILABLE: &str = "ENGINE_UNAVAILABLE";
+
+// ---- Futures (FUT-5, FUT-9, RSK-10, RSK-11, RSK-22).
+/// `INSUFFICIENT_MARGIN`: free collateral or removable margin does not cover the request.
+pub const INSUFFICIENT_MARGIN: &str = "INSUFFICIENT_MARGIN";
+/// `LEVERAGE_TOO_HIGH`: above the max leverage of the notional's bracket.
+pub const LEVERAGE_TOO_HIGH: &str = "LEVERAGE_TOO_HIGH";
+/// `REDUCE_ONLY_REJECTED`: a reduce-only order that would not reduce the position.
+pub const REDUCE_ONLY_REJECTED: &str = "REDUCE_ONLY_REJECTED";
+/// `NO_POSITION`: a margin change on a flat position.
+pub const NO_POSITION: &str = "NO_POSITION";
+/// `MARKET_REDUCE_ONLY`: an order that opens on a market paused to reduce-only (RSK-22).
+pub const MARKET_REDUCE_ONLY: &str = "MARKET_REDUCE_ONLY";
+/// `NO_MARK_PRICE`: no mark or last price to value the position yet.
+pub const NO_MARK_PRICE: &str = "NO_MARK_PRICE";
+/// `WOULD_IMMEDIATELY_TRIGGER`: a conditional order whose condition already holds (FUT-9).
+pub const WOULD_IMMEDIATELY_TRIGGER: &str = "WOULD_IMMEDIATELY_TRIGGER";
 
 // ---- API keys and signed requests (XAP-6, XAP-7).
 /// `API_KEY_LIMIT`: the member already has the most live keys.

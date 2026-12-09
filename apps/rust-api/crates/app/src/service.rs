@@ -68,8 +68,6 @@ impl Service {
     }
 }
 
-/// The work of `service` until `stop` resolves. `matching` runs its spot shards and
-/// `ledger-writer` their writers; the others are still the skeleton: they only wait.
 impl Service {
     /// Whether its engine runs on the shared components ([`Deps`]): the `marketdata` service
     /// (feeds, index, candles, public streams).
@@ -78,6 +76,9 @@ impl Service {
     }
 }
 
+/// The work of `service` until `stop` resolves. `matching` runs its spot and perp shards,
+/// `ledger-writer` the spot writers, `risk` the mark, funding and liquidation loop (RSK-28); the
+/// others are still the skeleton: they only wait.
 pub(crate) async fn engine(
     service: Service,
     cfg: Config,
@@ -111,13 +112,14 @@ async fn engine_on_config(
         Service::Matching => matching(cfg, stop).await?,
         Service::LedgerWriter => ledger_writer(cfg, stop).await?,
         Service::MmBot => crate::mm_bot::run(cfg, stop).await?,
+        Service::Risk => crate::risk::run(cfg, stop).await?,
         _ => stop.await,
     }
     Ok(())
 }
 
-/// The spot matching service (EXC-23, SPT-23..26): one [`run_shard`] per shard `ENGINE_SHARDS`
-/// names, on the event log of `EVENTLOG_DRIVER`. Snapshots go to object storage with JetStream
+/// The matching service (EXC-23, SPT-23..26, FUT-6): a spot and a perp [`run_shard`] per shard
+/// `ENGINE_SHARDS` names, on the event log of `EVENTLOG_DRIVER`. Snapshots go to object storage with JetStream
 /// and stay in memory with the memory log (which a restart loses too). The first shard that
 /// fails stops the others.
 async fn matching(
@@ -136,17 +138,21 @@ async fn matching(
     let (stop_tx, stop_rx) = watch::channel(false);
     let mut tasks = tokio::task::JoinSet::new();
     for shard in shards.shards() {
-        let settings = ShardSettings {
-            snapshot_every: cfg.engine.snapshot_every,
-            max_inflight: cfg.engine.max_inflight,
-            ..ShardSettings::spot(shard)
-        };
-        tasks.spawn(run_shard(
-            Arc::clone(&log),
-            Arc::clone(&store),
-            settings,
-            crate::run::stopped(stop_rx.clone()),
-        ));
+        // each shard number runs a spot and a perp engine (FUT-6): the spot and futures gateways
+        // open only their own markets' symbols on them
+        for base in [ShardSettings::spot(shard), ShardSettings::perp(shard)] {
+            let settings = ShardSettings {
+                snapshot_every: cfg.engine.snapshot_every,
+                max_inflight: cfg.engine.max_inflight,
+                ..base
+            };
+            tasks.spawn(run_shard(
+                Arc::clone(&log),
+                Arc::clone(&store),
+                settings,
+                crate::run::stopped(stop_rx.clone()),
+            ));
+        }
     }
     tracing::info!(shards = tasks.len(), "matching shards started");
     tokio::pin!(stop);

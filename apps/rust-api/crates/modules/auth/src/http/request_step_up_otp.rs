@@ -1,4 +1,4 @@
-//! `requestStepUpOtp`: `POST /v1/auth/step-up/email-otp` (SEC-9).
+//! `requestStepUpOtp`: `POST /v1/auth/step-up/otp`, the signed-in member's step-up code (SEC-9).
 
 use std::sync::Arc;
 
@@ -10,7 +10,7 @@ use utoipa::ToSchema;
 use super::schemas::{OtpLocale, RequestOtpOutputBody};
 use crate::app::UseCases;
 
-// The language of the code mail.
+// Mails a step-up code to the member's own email.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct RequestStepUpOtpInput {
@@ -21,10 +21,10 @@ pub struct RequestStepUpOtpInput {
 
 #[utoipa::path(
     post,
-    path = "/auth/step-up/email-otp",
+    path = "/auth/step-up/otp",
     operation_id = "requestStepUpOtp",
     tag = "auth",
-    summary = "Email a step-up code to my address",
+    summary = "Email a step-up code to the signed-in member (money-moving actions, SEC-9)",
     security(("memberBearer" = [])),
     request_body = RequestStepUpOtpInput,
     responses((status = 200, description = "OK", body = RequestOtpOutputBody))

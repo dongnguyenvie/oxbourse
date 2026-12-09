@@ -74,6 +74,10 @@ pub struct Deps {
     /// The hub itself: the realtime module (the `/v1/realtime` upgrade) and the publishers of
     /// public streams (`StreamSender`, MKD-20) use it.
     pub hub: Arc<oxb_infra_realtime::Hub>,
+    /// The wallet's transaction signer (WAL-30): `mock` (public Anvil test keys, refused in
+    /// production, WAL-31) or `remote` (an external signer or KMS), per `SIGNER`. It holds or
+    /// reaches the keys; the wallet only asks it for addresses and signatures.
+    pub signer: Arc<dyn oxb_infra_signer::Signer>,
     /// The engines' event log (EXC-21): in-process in single mode, JetStream in a cluster. The
     /// gateways append commands and read outcomes on it, and the index ticks live on it (MKD-4).
     pub eventlog: Arc<dyn oxb_infra_eventlog::EventLog>,
