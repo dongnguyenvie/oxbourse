@@ -54,6 +54,7 @@ export const ROUTES = {
     settings: page('/app/settings'),
     /** Download my data; the export-ready email links here (ACC-142). */
     settingsData: page('/app/settings/data'),
+    wallet: page('/app/wallet'),
   },
   /** Admin console — needs a session with an admin role. */
   admin: {
@@ -101,6 +102,7 @@ export const PUBLIC_FOOTER_LINKS = [
  */
 export const APP_NAV = [
   { labelKey: 'nav.app.home', to: ROUTES.app.home, icon: 'House' },
+  { labelKey: 'nav.app.wallet', to: ROUTES.app.wallet, icon: 'Wallet' },
   { labelKey: 'nav.app.settings', to: ROUTES.app.settings, icon: 'Settings' },
 ] as const;
 
