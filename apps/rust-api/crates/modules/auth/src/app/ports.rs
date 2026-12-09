@@ -89,8 +89,6 @@ pub trait Repository: Send + Sync {
     ) -> Result<bool, DbError>;
     /// Inserts consent rows.
     async fn create_consents(&self, conn: Conn<'_>, rows: &[Consent]) -> Result<(), DbError>;
-    /// Whether the two members were ever signed in on the same device id (SUB-35).
-    async fn shares_device(&self, conn: Conn<'_>, a: &str, b: &str) -> Result<bool, DbError>;
     /// The member ids of the identities whose provider subject is `subject`.
     async fn user_ids_by_subject(
         &self,
@@ -182,13 +180,13 @@ pub trait Legal: Send + Sync {
     async fn consent_versions(&self) -> Result<LegalVersions, AppError>;
 }
 
-/// Whether any identity value is on the ban list (ACC-70); moderation provides it (RB-7.6).
+/// Whether any identity value is on the ban list (ACC-70).
 #[async_trait]
 pub trait BanListChecker: Send + Sync {
     async fn is_banned(&self, q: &BanListQuery) -> Result<bool, AppError>;
 }
 
-/// The appeal fields of a ban or suspension refusal (MOD-81); moderation provides it (RB-7.6).
+/// The appeal fields of a ban or suspension refusal.
 #[async_trait]
 pub trait SanctionAppeals: Send + Sync {
     async fn for_user(&self, user_id: &str) -> Result<AppealOffer, AppError>;
