@@ -1,4 +1,4 @@
-/** Sign-in numbers shared by api, web and mobile (accounts.md). */
+/** Sign-in numbers shared by api and web (accounts.md). */
 
 /** ACC-3/4/6/7: email one-time code rules. */
 export const OTP = {
