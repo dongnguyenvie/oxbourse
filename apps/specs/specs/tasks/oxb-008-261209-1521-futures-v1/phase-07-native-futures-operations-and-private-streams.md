@@ -3,7 +3,7 @@ title: OXB-8.7 Native futures operations and private streams
 id: OXB-8.7
 kind: phase
 plan: OXB-8
-status: in-progress
+status: blocked
 area: rust
 model: sonnet
 brainstorm: no
@@ -16,7 +16,7 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 7
 started: "2026-12-09"
-started_at: "2026-12-09T12:01:59.241Z"
+minutes: 31
 ---
 
 # OXB-8.7 Native futures operations and private streams
@@ -99,3 +99,4 @@ XAP-1, XAP-20; rules not yet specified are written into the spec in the same com
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → blocked (Dong Nguyen): native futures module shipped (12 ops, perp settlement projector, ledger flows, leverage/margin, fundingRates, private orders/trades/positions streams, perp shards on matching); left: risk service loop (run_mark, run_funding + FundingPositions over futures_positions, FundingDecoder ledger-writer, Liquidator feed + settle_liquidation_fill + RSK-22 pause, LIQ_* config), stop/TP/SL via TriggerBook, re-hold after setLeverage, FUT-10 excess cancels
