@@ -205,7 +205,10 @@
       "ADJUSTMENT_DECIDED": "Điều chỉnh này đã được quyết định. Tải lại để xem kết quả.",
       "INSUFFICIENT_FUNDS": "Số dư khả dụng của thành viên không đủ cho khoản trừ này.",
       "MARKET_EXISTS": "Đã có thị trường với mã này.",
-      "UNKNOWN_SYMBOL": "Thị trường này không còn tồn tại. Hãy tải lại danh sách."
+      "UNKNOWN_SYMBOL": "Thị trường này không còn tồn tại. Hãy tải lại danh sách.",
+      "LEAD_ALREADY": "Thành viên này đã là Lead.",
+      "LEAD_NICKNAME_TAKEN": "Biệt danh này đã được một Lead hoặc người đăng ký khác sử dụng.",
+      "LEAD_APPLICATION_DECIDED": "Đơn đăng ký này đã được duyệt hoặc từ chối. Hãy tải lại danh sách."
     },
     "roles": {
       "admin": "Quản trị viên",
@@ -1586,7 +1589,7 @@
       "fixed_amount": "Số tiền cố định",
       "fixed_ratio": "Tỷ lệ cố định",
       "fixed_amountHint": "Mỗi lệnh được sao chép dùng cùng một mức ký quỹ.",
-      "fixed_ratioHint": "Khối lượng theo khối lượng của Lead, nhân với vốn ví của bạn trên vốn của họ."
+      "fixed_ratioHint": "Khối lượng theo khối lượng của Lead, nhân với tỷ lệ vốn ví của bạn trên vốn của Lead."
     },
     "side": {
       "buy": "Mua",
@@ -1601,7 +1604,7 @@
     },
     "portfolioStatus": {
       "active": "Hoạt động",
-      "suspended": "Bị đình chỉ"
+      "suspended": "Tạm ngưng"
     },
     "applicationStatus": {
       "pending": "Đang xét duyệt",
@@ -1702,7 +1705,7 @@
       "transferAmount": "Số tiền (USDT)",
       "transfer": "Chuyển",
       "trade": "Giao dịch",
-      "reduceOnlyNote": "Danh mục đang bị đình chỉ: chỉ nhận lệnh giảm vị thế.",
+      "reduceOnlyNote": "Danh mục đang tạm ngưng: chỉ nhận lệnh giảm vị thế.",
       "type": "Loại",
       "market": "Thị trường",
       "limit": "Giới hạn",
@@ -1727,7 +1730,12 @@
     },
     "errors": {
       "COPY_OWN_PORTFOLIO": "Bạn không thể sao chép danh mục của chính mình.",
-      "COPY_PORTFOLIO_SUSPENDED": "Lead này đang bị đình chỉ, không thể theo dõi.",
+      "LEAD_NOT_ELIGIBLE": "Tài khoản của bạn chưa đáp ứng điều kiện làm Lead.",
+      "LEAD_APPLICATION_PENDING": "Đơn đăng ký làm Lead của bạn đang chờ xét duyệt.",
+      "LEAD_ALREADY": "Bạn đã là Lead.",
+      "LEAD_NICKNAME_TAKEN": "Biệt danh này đã có người dùng. Hãy chọn biệt danh khác.",
+      "LEAD_APPLICATION_DECIDED": "Đơn đăng ký này đã được duyệt hoặc từ chối.",
+      "COPY_PORTFOLIO_SUSPENDED": "Lead này đang tạm ngưng, không thể theo dõi.",
       "COPY_INVITE_REQUIRED": "Danh mục này riêng tư: hãy nhập mã mời hợp lệ.",
       "COPY_ALREADY_FOLLOWING": "Bạn đã sao chép danh mục này.",
       "COPY_FOLLOW_LIMIT": "Bạn đã sao chép số danh mục tối đa cho phép.",
