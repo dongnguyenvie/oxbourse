@@ -72,7 +72,10 @@ export const ROUTES = {
     settings: page('/admin/settings'),
     /** Legal document versions (ADM-31). */
     legal: page('/admin/legal'),
+    /** Assets and networks (XAD-12). */
+    assets: page('/admin/assets'),
     admins: page('/admin/admins'),
+    ledger: page('/admin/ledger'),
   },
 } as const;
 
@@ -145,9 +148,21 @@ export const ADMIN_NAV = [
     permission: PermissionKey.APP_CONFIG_WRITE,
   },
   {
+    labelKey: 'nav.admin.assets',
+    to: ROUTES.admin.assets,
+    icon: 'Coins',
+    permission: PermissionKey.EXCHANGE_ASSETS_WRITE,
+  },
+  {
     labelKey: 'nav.admin.admins',
     to: ROUTES.admin.admins,
     icon: 'UserCog',
     permission: PermissionKey.ADMIN_WRITE,
+  },
+  {
+    labelKey: 'nav.admin.ledger',
+    to: ROUTES.admin.ledger,
+    icon: 'BookOpenCheck',
+    permission: PermissionKey.EXCHANGE_LEDGER_READ,
   },
 ] as const;

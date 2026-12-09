@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use axum::extract::State;
 use oxb_kernel_core::PageInput;
+use oxb_kernel_core::paging::Page;
 use oxb_kernel_http::{HttpResult, Json, MemberAuth, PageInfoBody, Query};
 use oxb_mod_ledger_port::Book;
 use serde::{Deserialize, Serialize};
@@ -78,6 +79,16 @@ pub struct PageLedgerBalanceBody {
     page_info: PageInfoBody,
 }
 
+impl PageLedgerBalanceBody {
+    /// The body of a balances page (also `adminLedgerBalances`).
+    pub(super) fn of(page: Page<ListBalances>) -> Self {
+        Self {
+            data: page.data.into_iter().map(Into::into).collect(),
+            page_info: page.page_info.into(),
+        }
+    }
+}
+
 #[utoipa::path(
     get,
     path = "/ledger/balances",
@@ -114,10 +125,7 @@ pub(super) async fn list_balances(
             },
         )
         .await?;
-    Ok(Json(PageLedgerBalanceBody {
-        data: page.data.into_iter().map(Into::into).collect(),
-        page_info: page.page_info.into(),
-    }))
+    Ok(Json(PageLedgerBalanceBody::of(page)))
 }
 
 #[cfg(test)]

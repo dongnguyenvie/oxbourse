@@ -21,6 +21,7 @@ mod auth;
 mod binary;
 mod files;
 mod ledger;
+mod marketdata;
 mod notifications;
 mod paper;
 mod realtime;
@@ -45,6 +46,7 @@ pub fn build(deps: &Deps) -> Result<Vec<Box<dyn Module>>, AppRunError> {
         ledger::module(deps),
         paper::module(deps),
         binary::module(deps),
+        marketdata::module(deps),
     ])
 }
 
