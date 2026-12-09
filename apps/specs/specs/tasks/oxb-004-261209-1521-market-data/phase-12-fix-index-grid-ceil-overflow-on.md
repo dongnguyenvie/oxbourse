@@ -3,19 +3,22 @@ title: "OXB-4.12 Fix: Index: grid_ceil overflow on extreme timestamps"
 id: OXB-4.12
 kind: phase
 plan: OXB-4
-status: todo
+status: done
 area: rust
 model: sonnet
 brainstorm: no
 priority: P0
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-4-12
 blocked_by: []
 fixes: OXB-4.9
 specs: [MKD-1, MKD-2, MKD-21]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-09"
 order: 12
+started: "2026-12-09"
+finished: "2026-12-09"
+minutes: 4
 ---
 
 # OXB-4.12 Fix: Index: grid_ceil overflow on extreme timestamps
@@ -46,3 +49,6 @@ Plan: [OXB-4](./plan) · found by [OXB-4.9](./phase-09-test-index-replay-determi
 ## Notes
 
 ## Log
+
+- 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 4m: grid_ceil/grid_floor checked; ticks outside 0..=MAX_TS_MS dropped (MKD-27). Docker run: eventlog JetStream 6/6 pass, eventlog contract with TEST_DATABASE_URL 6/6 pass, index 19/19, feeds 21/21; marketdata crate has no Postgres-backed suites (only ignored stubs). No new bug found.
