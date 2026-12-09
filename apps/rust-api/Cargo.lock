@@ -3843,9 +3843,12 @@ dependencies = [
  "oxb_kernel_db",
  "oxb_kernel_http",
  "oxb_kernel_platform",
+ "rust_decimal",
  "serde",
  "serde_json",
  "sqlx",
+ "tokio",
+ "tracing",
  "utoipa",
  "uuid",
 ]
