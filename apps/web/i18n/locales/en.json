@@ -58,7 +58,8 @@
       "trade": "Trade",
       "home": "Home",
       "settings": "Settings",
-      "wallet": "Wallet"
+      "wallet": "Wallet",
+      "binary": "Binary"
     },
     "admin": {
       "label": "Admin",
@@ -77,7 +78,8 @@
       },
       "assets": "Assets and networks",
       "ledger": "Ledger",
-      "markets": "Markets"
+      "markets": "Markets",
+      "binary": "Binary options"
     }
   },
   "auth": {
@@ -352,7 +354,8 @@
         "asset_create": "Asset added",
         "asset_update": "Asset updated",
         "asset_network_create": "Network added",
-        "asset_network_update": "Network updated"
+        "asset_network_update": "Network updated",
+        "binary_symbol_update": "Binary symbol edited"
       },
       "title": "Audit log"
     },
@@ -576,7 +579,8 @@
       "body": "The Oxbourse back office starts here."
     },
     "actions": {
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "save": "Save"
     },
     "assets": {
       "title": "Assets and networks",
@@ -808,6 +812,65 @@
       "resume": {
         "button": "Resume",
         "done": "{symbol} resumed."
+      }
+    },
+    "binary": {
+      "title": "Binary options",
+      "tabs": {
+        "symbols": "Symbols",
+        "rounds": "Rounds",
+        "pool": "Pool P&L"
+      },
+      "editHint": "Changes apply to rounds that open later; a live round keeps its payout rate. Amounts in USDT.",
+      "saved": "{code} saved.",
+      "invalid": "Check the values: payout rate between 0 and 1 (up to 4 decimals), amounts as numbers with up to 6 decimals.",
+      "edit": "Edit",
+      "enabled": "Enabled",
+      "disabled": "Disabled",
+      "empty": "Nothing to show yet.",
+      "allSymbols": "All symbols",
+      "allStatuses": "All statuses",
+      "fields": {
+        "code": "Symbol",
+        "index": "Index",
+        "length": "Round",
+        "payoutRate": "Payout rate (e.g. 0.85)",
+        "minStake": "Min stake",
+        "maxStake": "Max stake",
+        "maxExposure": "Max exposure per round",
+        "enabled": "Enabled",
+        "actions": "Actions"
+      },
+      "seconds": "{count} s",
+      "rounds": {
+        "opens": "Opens (UTC)",
+        "status": "Status",
+        "openPrice": "Open price",
+        "closePrice": "Close price",
+        "up": "Up stake",
+        "down": "Down stake",
+        "payout": "Payout"
+      },
+      "status": {
+        "scheduled": "Scheduled",
+        "open": "Open",
+        "locked": "Locked",
+        "settling": "Settling",
+        "settled": "Settled",
+        "void": "Void"
+      },
+      "pool": {
+        "book": "Book",
+        "days": "Last {count} days",
+        "real": "Real",
+        "paper": "Paper",
+        "orders": "Settled orders",
+        "stake": "Settled stake",
+        "paidOut": "Paid out",
+        "pnl": "Pool P&L",
+        "openStake": "Open stake",
+        "total": "Total",
+        "hint": "P&L = settled stake − paid out; positive means the pool gained. USDT."
       }
     }
   },
@@ -1080,6 +1143,11 @@
         "detail": {
           "title": "Spot trading"
         }
+      },
+      "binary": {
+        "detail": {
+          "title": "Binary {symbol}"
+        }
       }
     }
   },
@@ -1252,5 +1320,91 @@
       "ENGINE_UNAVAILABLE": "The market is not reachable. Try again in a moment.",
       "IDEMPOTENCY_CONFLICT": "This order key was already used for a different order. Try again."
     }
+  },
+  "binary": {
+    "title": "Binary {symbol}",
+    "unknown": {
+      "title": "Unknown market",
+      "description": "There is no binary market for \"{symbol}\"."
+    },
+    "length": {
+      "label": "Round length",
+      "minutes": "{n}m"
+    },
+    "mode": {
+      "label": "Trading mode",
+      "paper": "Paper",
+      "real": "Live"
+    },
+    "balance": {
+      "binary": "Binary wallet",
+      "move": "Move {amount} USDT to binary"
+    },
+    "paper": {
+      "claim": "Claim paper funds"
+    },
+    "side": {
+      "up": "Up",
+      "down": "Down",
+      "UP": "Up",
+      "DOWN": "Down"
+    },
+    "round": {
+      "open": "Place your stake",
+      "live": "Live round",
+      "payout": "Payout {percent}%",
+      "locksIn": "until betting closes",
+      "settlesIn": "until the result",
+      "strike": "Open price",
+      "none": "The next round opens shortly.",
+      "noneLive": "No round is live.",
+      "status": {
+        "locked": "Live",
+        "settling": "Settling"
+      }
+    },
+    "form": {
+      "stake": "Stake (USDT)",
+      "presets": "Stake presets",
+      "preview": "Win at {percent}%: you receive {payout} USDT",
+      "previewEmpty": "Enter a stake to see the payout."
+    },
+    "orders": {
+      "title": "My stakes",
+      "empty": "No stakes yet.",
+      "time": "Time",
+      "symbol": "Market",
+      "side": "Side",
+      "stake": "Stake",
+      "prices": "Open → close",
+      "status": "Result",
+      "payout": "Paid",
+      "statuses": {
+        "open": "Open",
+        "won": "Won",
+        "lost": "Lost",
+        "tie": "Tie",
+        "void": "Refunded"
+      }
+    },
+    "history": {
+      "title": "Round history",
+      "empty": "No finished rounds yet.",
+      "results": {
+        "up": "Up",
+        "down": "Down",
+        "tie": "Tie",
+        "void": "Void"
+      }
+    },
+    "errors": {
+      "ROUND_NOT_OPEN": "Betting on this round has closed. Wait for the next one.",
+      "STAKE_OUT_OF_LIMITS": "That stake is outside the allowed range.",
+      "BINARY_EXPOSURE_LIMIT": "This round is full on that side. Try the other side or a smaller stake.",
+      "INSUFFICIENT_FUNDS": "Not enough funds in the binary wallet.",
+      "INVALID_REQUEST": "Enter a stake with at most 6 decimals.",
+      "RATE_LIMITED": "Paper funds can be claimed once every 24 hours."
+    },
+    "asset": "USDT"
   }
 }

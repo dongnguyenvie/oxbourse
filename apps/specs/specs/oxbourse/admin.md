@@ -48,6 +48,7 @@ Permissions are `resource:action`. An admin has exactly one role.
 | `admin:write` (manage admins and roles) | – | ✅ |
 | `campaign:write` (marketing email campaigns) | – | ✅ |
 | `exchange:markets_write` (create, halt and resume spot markets, XAD-21) | – | ✅ |
+| `exchange:binary_write` (binary symbols: payout, limits, exposure, enable; XAD-20) | – | ✅ |
 
 | Rule | Value |
 |---|---|

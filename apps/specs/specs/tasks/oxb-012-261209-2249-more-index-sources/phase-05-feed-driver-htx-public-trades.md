@@ -11,7 +11,7 @@ priority: P1
 owner:
 branch:
 blocked_by: []
-specs: [MKD-1, MKD-6, MKD-27]
+specs: [MKD-1, MKD-7, MKD-27]
 created: 2026-12-09
 updated: 2026-12-09
 order: 5
@@ -28,21 +28,31 @@ behind feature `htx`; every frame is gzip-compressed.
 
 ## Spec
 
-MKD-1, MKD-6, MKD-27; the source row of the feed-adapter table.
+MKD-1, MKD-7, MKD-27; the source row of the feed-adapter table.
 
 ## Files owned
 
-- Create: `apps/rust-api/crates/infra/feeds/src/htx.rs`, `apps/rust-api/crates/infra/feeds/fixtures/htx_trades.jsonl`
-  (recorded messages for the contract tests of OXB-12.7).
-- Modify: its own lines only in the feeds registry: the `#[cfg(feature = "htx")] pub mod htx;` line of
-  `apps/rust-api/crates/infra/feeds/src/lib.rs` and the `htx = [...]` feature line of
-  `apps/rust-api/crates/infra/feeds/Cargo.toml` (OXB-12.1..12.5 each add one line next to the
-  others; on a merge conflict keep every line, sorted by name).
+Base: `origin/master` (plan 5 brought the feeds registry; the plan branch carries it). Merge
+`plan/oxb-12` into the phase branch before starting.
+
+- Create: `apps/rust-api/crates/infra/feeds/src/htx.rs`,
+  `apps/rust-api/crates/infra/feeds/fixtures/htx_trades.jsonl` (recorded messages for the contract
+  tests of OXB-12.7).
+- Modify, its own entries only (OXB-12.1..12.5 each add theirs next to the others; on a merge
+  conflict keep every entry):
+  - `apps/rust-api/crates/infra/feeds/src/lib.rs`: `#[cfg(feature = "htx")] pub mod htx;`
+  - `apps/rust-api/crates/infra/feeds/src/registry.rs`: one registry entry, the `"htx"` name in
+    `names()` and its `spawn` arm (`crate::htx::HtxFeed::new(symbols)`), both under
+    `#[cfg(feature = "htx")]`
+  - `apps/rust-api/crates/infra/feeds/Cargo.toml`: one feature `htx = [...]` and `"htx"` added to
+    `all`
+  - the `INDEX_FEEDS` comment in `apps/rust-api/.env.example` only if it lists names (it does not
+    today: leave it).
 
 ## Steps
 
 1. Read `okx.rs` (closest shape: text ping, JSON trades) and `contract.rs`; copy the layout: `pub const URL`,
-   `pub const SOURCE: &str = "htx"`, a `{Name}Feed` with `new(symbols)` and `with_url(url, symbols)`,
+   `pub const SOURCE: &str = "htx"`, a `HtxFeed` with `new(symbols)` and `with_url(url, symbols)`,
    `PriceFeed` (`connect` subscribes, `next_tick` drains a `VecDeque<Tick>`), a pure
    `decode(text) -> Result<Vec<Tick>>` for the tests, no API key (MKD-1).
 2. Endpoint `wss://api.huobi.pro/ws` (alternate `wss://api-aws.huobi.pro/ws` noted as a const, not
@@ -53,7 +63,7 @@ MKD-1, MKD-6, MKD-27; the source row of the feed-adapter table.
    it, and the contract `Server` sends text, so the driver accepts both text and binary frames.
 4. Subscribe one topic per pair: `{"sub":"market.btcusdt.trade.detail","id":"btcusdt"}`; ack
    `{"id":"btcusdt","status":"ok","subbed":"market.btcusdt.trade.detail","ts":...}`; `status:"error"`
-   logs once (MKD-6).
+   logs once (MKD-7).
 5. Data: `{"ch":"market.btcusdt.trade.detail","ts":..,"tick":{"id":..,"ts":..,"data":[{"id","ts","tradeId","amount","price","direction"}]}}`;
    `price` is a JSON number: parse from the raw token, as in OXB-12.1 step 4; `ts` ms.
 6. Heartbeat: the server sends `{"ping":<n>}` every 5 s; answer `{"pong":<n>}` within 5 s (two
@@ -64,7 +74,7 @@ MKD-1, MKD-6, MKD-27; the source row of the feed-adapter table.
 - [ ] Behind its feature; `cargo build -p oxb_infra_feeds --features htx` passes; no new crate besides the
       ones named in the steps (exact pins, ENG-534, version already in the lockfile when possible).
 - [ ] Ticks carry the neutral symbol with its quote (`BTCUSDT`), prices parsed as `Decimal` from the
-      text (never through `f64`), `ts_ms` from the exchange's trade time (MKD-6, MKD-27).
+      text (never through `f64`), `ts_ms` from the exchange's trade time (MKD-7, MKD-27).
 - [ ] The fixture holds the ack, at least three trades over two symbols, one keepalive frame and one
       unknown frame; the expected ticks are written in the Notes of OXB-12.7 by this worker.
 - [ ] The source name appears only in this module, its fixture, its registry lines and the

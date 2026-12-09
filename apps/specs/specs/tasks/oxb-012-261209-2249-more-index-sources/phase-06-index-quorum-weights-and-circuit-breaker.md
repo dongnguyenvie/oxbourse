@@ -11,7 +11,7 @@ priority: P1
 owner:
 branch:
 blocked_by: []
-specs: [MKD-2, MKD-3, MKD-4, MKD-5, MKD-7, MKD-8, MKD-9]
+specs: [MKD-2, MKD-3, MKD-4, MKD-5, MKD-8, MKD-9, MKD-14]
 created: 2026-12-09
 updated: 2026-12-09
 order: 6
@@ -30,22 +30,25 @@ unchanged.
 
 ## Spec
 
-MKD-7 (registry, weights, weighted median, `watched`), MKD-8 (quorum), MKD-9 (breaker), compatible
-with MKD-2, MKD-3, MKD-5; consumers per MKD-9 (BIN-14, RSK-31, RSK-1, RSK-20) already treat a
+MKD-8 (registry, weights, weighted median, `watched`), MKD-9 (quorum), MKD-14 (breaker), compatible
+with MKD-2, MKD-3, MKD-5; consumers per MKD-14 (BIN-14, RSK-31, RSK-1, RSK-20) already treat a
 missing index as a pause.
 
 ## Files owned
+
+Base: `origin/master` (feeds registry and `INDEX_FEEDS` from plan 5).
 
 - Modify: `apps/rust-api/crates/infra/index/src/lib.rs` (`IndexConfig`: `quorum`, `weights`,
   `max_jump_bps`, `breaker_reset_ms`; `SourceStatus::Watched`), `aggregate.rs` (weighted median,
   quorum, breaker state machine), `service.rs` (breaker state per symbol on the grid, live and
   replay), `eventlog.rs` (breaker events on the index subject), `metrics.rs`
   (`oxb_index_breaker_total{symbol,reason}`, `oxb_index_frozen{symbol}`).
-- Create: `apps/rust-api/crates/infra/index/src/sources.rs` (parse `INDEX_SOURCES` and
-  `INDEX_WEIGHTS`, refuse an unknown driver, a quorum above the configured sources and a symbol a
-  source cannot quote, MKD-6..8).
-- Modify: the env example of rust-api (new `INDEX_*` keys with defaults) if one exists; the
-  feeds `lib.rs` and `Cargo.toml` are owned by OXB-12.1..12.5, not here.
+- Modify: `apps/rust-api/crates/kernel/config/src/groups.rs` (`Market`: `INDEX_WEIGHTS`,
+  `INDEX_QUORUM`, `INDEX_MAX_JUMP_BPS`, `INDEX_BREAKER_RESET_MS`), `apps/rust-api/.env.example`
+  (those keys with defaults, next to `INDEX_FEEDS`), `apps/rust-api/crates/app/src/index_service.rs`
+  (pass them to `IndexConfig`; refuse a weight for a feed not in `INDEX_FEEDS`, a quorum above the
+  feeds started, a zero total weight).
+- Not here: `crates/infra/feeds` (`registry.rs`, `lib.rs`, `Cargo.toml` belong to OXB-12.1..12.5).
 
 ## Steps
 
@@ -64,8 +67,8 @@ missing index as a pause.
    with `breaker` (check `crates/modules/marketdata` and the mark and binary readers; if one would
    break, put the record kind behind a `kind` field and note it for OXB-12.7).
 5. Config from env with defaults (`INDEX_QUORUM=2`, `INDEX_MAX_JUMP_BPS=500`,
-   `INDEX_BREAKER_RESET_MS=5000`, `INDEX_SOURCES` default all compiled drivers, `INDEX_WEIGHTS`
-   default 1 each).
+   `INDEX_BREAKER_RESET_MS=5000`, `INDEX_WEIGHTS` empty = 1 each); `INDEX_FEEDS` stays as MKD-6
+   defines it (empty = every compiled feed).
 
 ## Acceptance
 

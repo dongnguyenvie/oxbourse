@@ -11,7 +11,7 @@ priority: P1
 owner:
 branch:
 blocked_by: [OXB-12.1, OXB-12.2, OXB-12.3, OXB-12.4, OXB-12.5, OXB-12.6]
-specs: [MKD-1, MKD-2, MKD-3, MKD-5, MKD-6, MKD-7, MKD-8, MKD-9]
+specs: [MKD-1, MKD-2, MKD-3, MKD-5, MKD-7, MKD-8, MKD-9, MKD-14]
 created: 2026-12-09
 updated: 2026-12-09
 order: 7
@@ -29,7 +29,7 @@ becomes a fix phase.
 
 ## Spec
 
-MKD-1, MKD-6 (driver contract and quote mapping), MKD-7..9 (weights, quorum, breaker), MKD-2,
+MKD-1, MKD-7 (driver contract and quote mapping), MKD-8, MKD-9, MKD-14 (weights, quorum, breaker), MKD-2,
 MKD-3, MKD-5 (unchanged with defaults).
 
 ## Files owned
@@ -51,13 +51,15 @@ MKD-3, MKD-5 (unchanged with defaults).
    `watched` source (weight 0); quorum 2 and 3 → `degraded` boundaries; disagreement trip with
    four sources split 2/2; jump trip; reset after `INDEX_BREAKER_RESET_MS`; no trip on mere
    staleness.
-3. Replay: a recorded file with a breaker episode gives the same ticks and events twice (MKD-5).
-4. `cargo test --workspace`; each failure in implementation code: `pnpm task fix OXB-12.7 "..."`.
+3. Registry: with feature `all`, `registry::names()` lists the eight feeds and `spawn` starts each
+   one (against local `Server`s through `with_url` where the test needs traffic).
+4. Replay: a recorded file with a breaker episode gives the same ticks and events twice (MKD-5).
+5. `cargo test --workspace`; each failure in implementation code: `pnpm task fix OXB-12.7 "..."`.
 
 ## Acceptance
 
 - [ ] `cargo test -p oxb_infra_feeds --all-features` and `cargo test -p oxb_infra_index` green.
-- [ ] Every MKD-6..9 rule has at least one test citing it.
+- [ ] Every rule of MKD-7..9 and MKD-14 has at least one test citing it.
 
 ## Gates
 

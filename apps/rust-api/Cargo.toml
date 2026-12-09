@@ -52,6 +52,7 @@ redis = { version = "=0.32.7", default-features = false, features = ["tokio-comp
 deadpool-redis = { version = "=0.22.1", default-features = false, features = ["rt_tokio_1"] }
 governor = "=0.10.4"
 lettre = { version = "=0.11.25", default-features = false, features = ["smtp-transport", "tokio1", "tokio1-rustls", "aws-lc-rs", "rustls-platform-verifier", "builder", "hostname"] }
+rustls = { version = "=0.23.46", default-features = false, features = ["std", "aws_lc_rs"] }
 reqwest = { version = "=0.13.5", default-features = false, features = ["json", "form", "rustls"] }
 aws-sdk-s3 = { version = "=1.164.0", default-features = false, features = ["rustls", "rt-tokio", "behavior-version-latest"] }
 jsonwebtoken = { version = "=11.1.0", default-features = false, features = ["aws_lc_rs", "use_pem"] }

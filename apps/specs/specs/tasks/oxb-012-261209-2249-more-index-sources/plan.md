@@ -4,7 +4,7 @@ id: OXB-12
 kind: plan
 priority: P1
 owner:
-specs: [MKD-1, MKD-2, MKD-3, MKD-5, MKD-6, MKD-7, MKD-8, MKD-9]
+specs: [MKD-1, MKD-2, MKD-3, MKD-5, MKD-7, MKD-8, MKD-9, MKD-14]
 mode: coordinated
 planBranch: plan/oxb-12
 created: 2026-12-09
@@ -22,7 +22,7 @@ mark-dependent actions) when the sources disagree instead of publishing a doubtf
 
 ## Spec
 
-[MKD-6..9](/specs/oxbourse/market-data#external-feeds-and-index) (quote currency, registry and
+[MKD-7..9 and MKD-14](/specs/oxbourse/market-data#external-feeds-and-index) (quote currency, registry and
 weights, quorum, circuit breaker), written in this plan's first commit and compatible with
 MKD-1..5; the feed-adapter table in the same page documents every source (the only place outside
 `crates/infra/feeds` a source is named).
@@ -37,7 +37,7 @@ MKD-1..5; the feed-adapter table in the same page documents every source (the on
   and Bitstamp and Gemini (USD books; Coinbase market-data terms restrict index building), MEXC
   (Protocol Buffers only), CoinGecko / CoinPaprika (not real time, free plans not licensed for
   commercial use).
-- Quote rule (MKD-6): an index takes only its own quote; USD sources stay out of USDT indexes until
+- Quote rule (MKD-7): an index takes only its own quote; USD sources stay out of USDT indexes until
   a basis rule is decided.
 - `oxb_infra_index` gains weights, quorum and a breaker state machine on the same 250 ms grid,
   deterministic in replay.
@@ -72,8 +72,8 @@ parallel; wave 2: OXB-12.7. The drivers share only one line each in `feeds/src/l
 
 ## Success criteria
 
-- [ ] Eight drivers compile behind features and pass the contract suite on recorded messages (MKD-1, MKD-6).
-- [ ] With defaults the index is unchanged for existing tests; weights, quorum and breaker behave per MKD-7..9 in table and replay tests.
+- [ ] Eight drivers compile behind features and pass the contract suite on recorded messages (MKD-1, MKD-7).
+- [ ] With defaults the index is unchanged for existing tests; weights, quorum and breaker behave per MKD-8, MKD-9 and MKD-14 in table and replay tests.
 
 ## Out of scope
 
