@@ -14,6 +14,7 @@ postgres = ["dep:apalis", "dep:apalis-sql"]
 redis = ["dep:apalis", "dep:apalis-redis", "dep:redis"]
 
 [dependencies]
+oxb_kernel_core = { path = "../../kernel/core" }
 apalis = { workspace = true, optional = true, features = ["limit"] }
 apalis-sql = { workspace = true, optional = true }
 apalis-redis = { workspace = true, optional = true }

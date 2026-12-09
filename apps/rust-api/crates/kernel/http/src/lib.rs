@@ -37,7 +37,7 @@ pub use guard::{
     MemberAuth, MemberAuthSkipConsent, MemberPrincipal, MemberValidator, StepUpChecker,
     ValidateFuture,
 };
-pub use health::{CheckFuture, Readiness, ReadyCheck};
+pub use health::{CheckError, CheckFuture, NotReady, Readiness, ReadyCheck};
 pub use page_info::PageInfoBody;
 pub use router::{BASE_PATH, HttpSettings, ModuleRouter, build, build_with};
 pub use server::{ShutdownBudget, serve, shutdown_signal};

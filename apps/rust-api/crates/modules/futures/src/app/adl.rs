@@ -280,7 +280,7 @@ impl UseCases {
                     .cancel(shard, &market.symbol, order, member)
                     .await
                 {
-                    tracing::warn!(order, symbol = %market.symbol, err = %e, "futures adl: reduce-only excess cancel not sent");
+                    tracing::warn!(order, symbol = %market.symbol, error = %e, "futures adl: reduce-only excess cancel not sent");
                 }
             }
         }

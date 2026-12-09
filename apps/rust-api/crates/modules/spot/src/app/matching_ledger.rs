@@ -208,7 +208,7 @@ pub async fn run_spot_writers(
             loop {
                 match writer.run(subject.clone(), Arc::clone(&decoder)).await {
                     Ok(()) => tracing::warn!(subject = %subject, "ledger-writer: log ended, reading again"),
-                    Err(e) => tracing::error!(subject = %subject, err = %e, "ledger-writer stopped; starting again from its cursor"),
+                    Err(e) => tracing::error!(subject = %subject, error = %e, "ledger-writer stopped; starting again from its cursor"),
                 }
                 tokio::time::sleep(WRITER_RETRY).await;
             }

@@ -22,17 +22,26 @@ impl std::fmt::Debug for KeyPair {
     }
 }
 
+/// Why a key pair could not be made.
+#[derive(Debug, thiserror::Error)]
+pub enum KeyError {
+    /// Generating the private key failed.
+    #[error("key pair: generate: {0}")]
+    Generate(#[from] rsa::Error),
+    /// Writing the private key as PEM failed.
+    #[error("key pair: private PEM: {0}")]
+    PrivatePem(#[from] rsa::pkcs1::Error),
+    /// Writing the public key as PEM failed.
+    #[error("key pair: public PEM: {0}")]
+    PublicPem(#[from] rsa::pkcs8::spki::Error),
+}
+
 /// Makes a 2048-bit pair (slow in debug builds: seconds).
-pub fn generate_key_pair() -> Result<KeyPair, String> {
+pub fn generate_key_pair() -> Result<KeyPair, KeyError> {
     let mut rng = rand::rngs::SysRng;
-    let private = PrivateKey::new(&mut rng, 2048).map_err(|e| e.to_string())?;
-    let private_pem = private
-        .to_pkcs1_pem(LineEnding::LF)
-        .map_err(|e| e.to_string())?;
-    let public_pem = private
-        .to_public_key()
-        .to_public_key_pem(LineEnding::LF)
-        .map_err(|e| e.to_string())?;
+    let private = PrivateKey::new(&mut rng, 2048)?;
+    let private_pem = private.to_pkcs1_pem(LineEnding::LF)?;
+    let public_pem = private.to_public_key().to_public_key_pem(LineEnding::LF)?;
     Ok(KeyPair {
         private_b64: B64.encode(private_pem.as_bytes()),
         public_b64: B64.encode(public_pem.as_bytes()),
