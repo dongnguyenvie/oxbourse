@@ -22,8 +22,9 @@ pub struct CancelAllFuturesOrdersInput {
 }
 
 impl UseCases {
-    /// Cancels every resting order of the member on one market or on all (SPT-8, SPT-9): one
-    /// `CancelAll` command per market, cancelled in book order (SPT-7).
+    /// Cancels every open order of the member on one market or on all (SPT-8, SPT-9): the
+    /// untriggered ones at once (FUT-18), then one `CancelAll` command per market, cancelled in
+    /// book order (SPT-7).
     ///
     /// # Errors
     /// `UNKNOWN_SYMBOL`, `ENGINE_UNAVAILABLE`, a database error.
@@ -40,6 +41,10 @@ impl UseCases {
             answered: true,
         };
         for symbol in symbols {
+            out.canceled_order_ids.extend(
+                self.cancel_all_untriggered(input.member_id, &symbol)
+                    .await?,
+            );
             let shard = self.shard_of(&symbol)?;
             let matching = &self.engine.matching;
             let seq = matching.cancel_all(shard, &symbol, input.member_id).await?;

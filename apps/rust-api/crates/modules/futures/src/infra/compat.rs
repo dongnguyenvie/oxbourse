@@ -103,7 +103,7 @@ pub async fn order_by_client_id(
     let mut guard = conn.acquire().await?;
     sqlx::query_as(&format!(
         "SELECT {ORDER_COLUMNS} FROM futures_orders WHERE member_id = $1 AND symbol = $2 \
-         AND client_order_id = $3 ORDER BY (status IN ('pending','new','partially_filled')) DESC, \
+         AND client_order_id = $3 ORDER BY (status IN ('untriggered','pending','new','partially_filled')) DESC, \
          id DESC LIMIT 1"
     ))
     .bind(member)

@@ -292,7 +292,8 @@ pub(crate) async fn reduce_only_excess(
 ) -> Result<Vec<u64>, AppError> {
     let mut resting = Vec::new();
     for order in infra::open_orders_for_update(tx, member, &market.symbol).await? {
-        if !order.reduce_only || order.status == "pending" {
+        // resting orders only: not on its way to the book, not waiting for a trigger (FUT-18)
+        if !order.reduce_only || order.status == "pending" || order.status == "untriggered" {
             continue;
         }
         let side = Side::parse(&order.side).ok_or_else(|| AppError::internal("bad side"))?;

@@ -24,7 +24,7 @@ use std::sync::Arc;
 use oxb_kernel_platform::{BackgroundTask, Deps, Module, ModuleRouter};
 use oxb_mod_realtime_port::{Event, Source};
 
-use crate::app::{Audit, Book, Engine, Feeds, Funds, Matching, Risk, Signer, UseCases};
+use crate::app::{Audit, Book, Depth, Engine, Feeds, Funds, Matching, Risk, Signer, UseCases};
 use crate::http::compat::Compat;
 
 /// What the module consumes of other modules, engines and services (ENG-583).
@@ -43,6 +43,8 @@ pub struct Providers {
     pub book: Arc<dyn Book>,
     /// The check of signed compat requests (XAP-7, XAP-30).
     pub signer: Arc<dyn Signer>,
+    /// The public depth of the perp books (FUT-20).
+    pub depth: Arc<dyn Depth>,
 }
 
 /// The module name: the tag of its operations and its job lane.
@@ -72,6 +74,7 @@ impl FuturesModule {
             providers.feeds,
             providers.audit,
             providers.book,
+            providers.depth,
             deps.realtime.clone(),
             deps.guards.clone(),
         ));
@@ -99,13 +102,16 @@ impl Module for FuturesModule {
         Some(http::compat::router(self.compat.clone()))
     }
 
-    /// One projector per perp shard (FUT-13).
+    /// One projector and one public market-data feed per perp shard (FUT-13, FUT-20).
     fn background(&self) -> Vec<BackgroundTask> {
-        self.cases
+        let mut tasks: Vec<BackgroundTask> = self
+            .cases
             .projectors()
             .into_iter()
             .map(|p| Box::pin(p.run()) as BackgroundTask)
-            .collect()
+            .collect();
+        tasks.extend(self.cases.depth_feeds());
+        tasks
     }
 }
 

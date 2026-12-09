@@ -38,16 +38,24 @@ pub struct OrderUpdate {
     pub client_order_id: Option<String>,
     /// `buy` or `sell`
     pub side: String,
-    /// `limit` or `market`
+    /// `limit`, `market`, `stop_market`, `stop_limit`, `take_profit` or `stop_loss`
     #[serde(rename = "type")]
     pub order_type: String,
     pub price: Option<String>,
     pub quantity: String,
     pub reduce_only: bool,
     pub executed_quantity: String,
-    /// `pending`, `new`, `partially_filled`, `filled`, `canceled`, `expired` or `rejected`
+    /// `untriggered`, `pending`, `new`, `partially_filled`, `filled`, `canceled`, `expired` or
+    /// `rejected`
     pub status: String,
     pub reject_reason: Option<String>,
+    /// The trigger price of a conditional order (FUT-18)
+    pub stop_price: Option<String>,
+    /// `mark` or `last`, a conditional order only
+    pub working_type: Option<String>,
+    pub close_position: bool,
+    /// The order a TP/SL is attached to, as digits (FUT-8)
+    pub parent_order_id: Option<String>,
     pub updated_at: DateTime<Utc>,
 }
 
@@ -128,6 +136,10 @@ impl Outbox {
                 executed_quantity: order.executed_quantity.clone(),
                 status: order.status.as_str().to_owned(),
                 reject_reason: order.reject_reason.clone(),
+                stop_price: order.stop_price.clone(),
+                working_type: order.working_type.clone(),
+                close_position: order.close_position,
+                parent_order_id: order.parent_order_id.map(|id| id.to_string()),
                 updated_at: order.updated_at,
             },
         )

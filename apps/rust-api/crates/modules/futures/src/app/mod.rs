@@ -15,6 +15,7 @@ mod cancel_all_futures_orders;
 mod cancel_futures_order;
 pub mod data;
 mod gateway;
+mod get_futures_depth;
 mod get_futures_order;
 mod list_futures_funding_rates;
 mod list_futures_markets;
@@ -27,6 +28,7 @@ pub mod projector;
 mod risk_loop;
 mod set_futures_leverage;
 pub mod streams;
+mod triggers;
 mod view;
 
 pub use adjust_futures_margin::{AdjustFuturesMargin, AdjustFuturesMarginInput, MarginChange};
@@ -57,6 +59,7 @@ pub use admin_futures_liquidations::AdminFuturesLiquidations;
 pub use admin_futures_positions::AdminFuturesPositions;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
+pub use get_futures_depth::GetFuturesDepth;
 use oxb_infra_realtime::Sender;
 use oxb_kernel_core::{AppError, Clock};
 use oxb_kernel_db::{Db, Tx};
@@ -154,6 +157,16 @@ pub trait Matching: Send + Sync {
 
     /// Appends the place command of `order`; returns its sequence once durable.
     async fn place(&self, shard: u32, symbol: &str, order: &EngineOrder) -> Result<u64, AppError>;
+
+    /// Appends the place command of a fired conditional order under `msg_id` (FUT-7, EXC-21): a
+    /// repeat returns the sequence of the first append and adds nothing.
+    async fn place_as(
+        &self,
+        shard: u32,
+        symbol: &str,
+        order: &EngineOrder,
+        msg_id: &str,
+    ) -> Result<u64, AppError>;
 
     /// Appends a cancel of `order` by `member`.
     async fn cancel(
@@ -311,6 +324,18 @@ pub trait Feeds: Send + Sync {
     async fn funding(&self, symbol: &str, first: usize) -> Result<Vec<FundingRateRow>, AppError>;
 }
 
+/// The public depth of the perp books (FUT-20, MKD-12, MKD-13): the feed that reads the perp event
+/// records and publishes `depth.<symbol>`, `trades.<symbol>` and `ticker.<symbol>`, and the
+/// snapshot it serves. `oxb_app` implements it over `oxb_app::marketdata` (ENG-581, ENG-583).
+#[async_trait]
+pub trait Depth: Send + Sync {
+    /// The top levels of `symbol`; `None` while the feed has not seen the symbol.
+    async fn snapshot(&self, symbol: &str) -> Result<Option<GetFuturesDepth>, AppError>;
+
+    /// The feed of each perp shard in `shards`.
+    fn feeds(&self, shards: &[u32]) -> Vec<oxb_kernel_platform::BackgroundTask>;
+}
+
 /// The check of a signed compat request (XAP-7, XAP-30): `oxb_app` implements it over the apikeys
 /// module's `SignedRequests` (ENG-583).
 #[async_trait]
@@ -390,6 +415,7 @@ pub struct UseCases {
     feeds: Arc<dyn Feeds>,
     audit: Arc<dyn Audit>,
     book: Arc<dyn Book>,
+    depth: Arc<dyn Depth>,
     realtime: Arc<dyn Sender>,
     guards: Arc<oxb_kernel_http::Guards>,
     /// Symbols this process has sent `Open` for.
@@ -408,6 +434,7 @@ impl UseCases {
         feeds: Arc<dyn Feeds>,
         audit: Arc<dyn Audit>,
         book: Arc<dyn Book>,
+        depth: Arc<dyn Depth>,
         realtime: Arc<dyn Sender>,
         guards: Arc<oxb_kernel_http::Guards>,
     ) -> Self {
@@ -420,10 +447,17 @@ impl UseCases {
             feeds,
             audit,
             book,
+            depth,
             realtime,
             guards,
             opened: Mutex::new(BTreeSet::new()),
         }
+    }
+
+    /// The public market-data feed of each perp shard of `ENGINE_SHARDS` (FUT-20).
+    pub fn depth_feeds(&self) -> Vec<oxb_kernel_platform::BackgroundTask> {
+        let shards: BTreeSet<u32> = self.engine.shards.values().copied().collect();
+        self.depth.feeds(&shards.into_iter().collect::<Vec<_>>())
     }
 
     /// One projector per shard of `ENGINE_SHARDS` (FUT-13).

@@ -1470,6 +1470,7 @@
       "INSUFFICIENT_FUNDS": "Your available balance is too low.",
       "INSUFFICIENT_MARGIN": "That amount is more than the position allows.",
       "NO_MARK_PRICE": "There is no mark price yet. Try again in a moment.",
+      "WOULD_IMMEDIATELY_TRIGGER": "The stop price would trigger at once. Choose another stop price.",
       "MARKET_HALTED": "This market is halted.",
       "ENGINE_BUSY": "The market is busy. Try again in a moment.",
       "ENGINE_UNAVAILABLE": "The market is not reachable. Try again in a moment.",

@@ -87,6 +87,11 @@ pub struct OrderRow {
     pub hold_taken: String,
     pub shard: i32,
     pub command_seq: Option<i64>,
+    pub stop_price: Option<String>,
+    pub working_type: Option<String>,
+    pub close_position: bool,
+    pub parent_order_id: Option<i64>,
+    pub trigger_msg_id: Option<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -97,10 +102,11 @@ pub(crate) const ORDER_COLUMNS: &str = "id, member_id, symbol, side, type, time_
      executed_quantity::text AS executed_quantity, \
      cumulative_quote_quantity::text AS cumulative_quote_quantity, hold_id, \
      hold_amount::text AS hold_amount, hold_taken::text AS hold_taken, shard, command_seq, \
-     created_at, updated_at";
+     stop_price::text AS stop_price, working_type, close_position, parent_order_id, \
+     trigger_msg_id, created_at, updated_at";
 
-/// The statuses of an open order (SPT-12).
-const OPEN: &str = "('pending', 'new', 'partially_filled')";
+/// The statuses of an open order (SPT-12, FUT-18): an untriggered order is open.
+const OPEN: &str = "('untriggered', 'pending', 'new', 'partially_filled')";
 
 /// A new order row; decimals and amounts as text.
 #[derive(Debug, Clone)]
@@ -120,6 +126,12 @@ pub struct NewOrderRow<'a> {
     pub idempotency_key: &'a str,
     pub hold_amount: String,
     pub shard: i32,
+    /// `untriggered` for a conditional order (FUT-18), else `pending`.
+    pub status: &'a str,
+    pub stop_price: Option<String>,
+    pub working_type: Option<&'a str>,
+    pub close_position: bool,
+    pub parent_order_id: Option<i64>,
     pub now: DateTime<Utc>,
 }
 
@@ -131,14 +143,15 @@ pub async fn next_order_id(tx: &mut Tx<'_>) -> Result<i64, DbError> {
         .map_err(DbError::from_sqlx)
 }
 
-/// Inserts a `pending` order.
+/// Inserts a `pending` or `untriggered` order.
 pub async fn insert_order(tx: &mut Tx<'_>, o: &NewOrderRow<'_>) -> Result<(), DbError> {
     sqlx::query(
         "INSERT INTO futures_orders (id, member_id, symbol, side, type, time_in_force, price, \
          quantity, reduce_only, leverage, margin_price_ticks, client_order_id, idempotency_key, \
-         hold_amount, shard, created_at, updated_at) \
+         hold_amount, shard, created_at, updated_at, status, stop_price, working_type, \
+         close_position, parent_order_id) \
          VALUES ($1, $2, $3, $4, $5, $6, $7::numeric, $8::numeric, $9, $10, $11, $12, $13, \
-         $14::numeric, $15, $16, $16)",
+         $14::numeric, $15, $16, $16, $17, $18::numeric, $19, $20, $21)",
     )
     .bind(o.id)
     .bind(o.member_id)
@@ -156,6 +169,11 @@ pub async fn insert_order(tx: &mut Tx<'_>, o: &NewOrderRow<'_>) -> Result<(), Db
     .bind(&o.hold_amount)
     .bind(o.shard)
     .bind(o.now)
+    .bind(o.status)
+    .bind(o.stop_price.as_deref())
+    .bind(o.working_type)
+    .bind(o.close_position)
+    .bind(o.parent_order_id)
     .execute(tx.executor())
     .await
     .map(|_| ())
@@ -870,5 +888,158 @@ pub async fn mark_funding_applied(
     .execute(tx.executor())
     .await
     .map(|r| r.rows_affected() > 0)
+    .map_err(DbError::from_sqlx)
+}
+
+// ---- Conditional orders (FUT-8, FUT-18, FUT-19).
+
+/// An untriggered order with whether it is armed: attached to no order, or its parent has filled
+/// (FUT-8).
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct UntriggeredRow {
+    #[sqlx(flatten)]
+    pub order: OrderRow,
+    pub armed: bool,
+}
+
+/// The untriggered orders of `symbol`, by id (FUT-7).
+pub async fn untriggered_orders(
+    conn: Conn<'_>,
+    symbol: &str,
+) -> Result<Vec<UntriggeredRow>, DbError> {
+    let mut guard = conn.acquire().await?;
+    sqlx::query_as(&format!(
+        "SELECT {ORDER_COLUMNS}, (parent_order_id IS NULL OR EXISTS (SELECT 1 FROM futures_orders p \
+         WHERE p.id = futures_orders.parent_order_id AND p.executed_quantity > 0)) AS armed \
+         FROM futures_orders WHERE symbol = $1 AND status = 'untriggered' ORDER BY id"
+    ))
+    .bind(symbol)
+    .fetch_all(&mut *guard)
+    .await
+    .map_err(DbError::from_sqlx)
+}
+
+/// Fires an untriggered order (FUT-19): `pending` at its fired size and margin price, with the
+/// message id of its place command. `None` when it is no longer untriggered.
+pub async fn fire_order(
+    tx: &mut Tx<'_>,
+    id: i64,
+    quantity: &str,
+    margin_price_ticks: i64,
+    msg_id: &str,
+    now: DateTime<Utc>,
+) -> Result<Option<OrderRow>, DbError> {
+    sqlx::query_as(&format!(
+        "UPDATE futures_orders SET status = 'pending', quantity = $2::numeric, \
+         margin_price_ticks = $3, trigger_msg_id = $4, triggered_at = $5, updated_at = $5 \
+         WHERE id = $1 AND status = 'untriggered' RETURNING {ORDER_COLUMNS}"
+    ))
+    .bind(id)
+    .bind(quantity)
+    .bind(margin_price_ticks)
+    .bind(msg_id)
+    .bind(now)
+    .fetch_optional(tx.executor())
+    .await
+    .map_err(DbError::from_sqlx)
+}
+
+/// Ends an untriggered order in `status` (`canceled`, `expired`) with `reason`; returns its hold
+/// when it was untriggered.
+pub async fn end_untriggered(
+    tx: &mut Tx<'_>,
+    id: i64,
+    status: &str,
+    reason: Option<&str>,
+    now: DateTime<Utc>,
+) -> Result<Option<Option<Uuid>>, DbError> {
+    sqlx::query_scalar(
+        "UPDATE futures_orders SET status = $2, reject_reason = $3, updated_at = $4 \
+         WHERE id = $1 AND status = 'untriggered' RETURNING hold_id",
+    )
+    .bind(id)
+    .bind(status)
+    .bind(reason)
+    .bind(now)
+    .fetch_optional(tx.executor())
+    .await
+    .map_err(DbError::from_sqlx)
+}
+
+/// The untriggered orders attached to `parent`, by id, locked (FUT-8).
+pub async fn untriggered_children(tx: &mut Tx<'_>, parent: i64) -> Result<Vec<i64>, DbError> {
+    sqlx::query_scalar(
+        "SELECT id FROM futures_orders WHERE parent_order_id = $1 AND status = 'untriggered' \
+         ORDER BY id FOR UPDATE",
+    )
+    .bind(parent)
+    .fetch_all(tx.executor())
+    .await
+    .map_err(DbError::from_sqlx)
+}
+
+/// The member's armed untriggered take-profit and stop-loss orders on `symbol`, by id, locked
+/// (FUT-8).
+pub async fn armed_tp_sl(tx: &mut Tx<'_>, member: Uuid, symbol: &str) -> Result<Vec<i64>, DbError> {
+    sqlx::query_scalar(
+        "SELECT o.id FROM futures_orders o WHERE o.member_id = $1 AND o.symbol = $2 \
+         AND o.status = 'untriggered' AND o.type IN ('take_profit', 'stop_loss') \
+         AND (o.parent_order_id IS NULL OR EXISTS (SELECT 1 FROM futures_orders p \
+         WHERE p.id = o.parent_order_id AND p.executed_quantity > 0)) ORDER BY o.id FOR UPDATE OF o",
+    )
+    .bind(member)
+    .bind(symbol)
+    .fetch_all(tx.executor())
+    .await
+    .map_err(DbError::from_sqlx)
+}
+
+/// The member's untriggered orders on `symbol`, by id, locked.
+pub async fn untriggered_of_member(
+    tx: &mut Tx<'_>,
+    member: Uuid,
+    symbol: &str,
+) -> Result<Vec<i64>, DbError> {
+    sqlx::query_scalar(
+        "SELECT id FROM futures_orders WHERE member_id = $1 AND symbol = $2 \
+         AND status = 'untriggered' ORDER BY id FOR UPDATE",
+    )
+    .bind(member)
+    .bind(symbol)
+    .fetch_all(tx.executor())
+    .await
+    .map_err(DbError::from_sqlx)
+}
+
+/// Whether the member holds an untriggered TP/SL of `order_type` on the position (attached to no
+/// order) on `symbol` (FUT-8: one of each per group).
+pub async fn has_position_tp_sl(
+    tx: &mut Tx<'_>,
+    member: Uuid,
+    symbol: &str,
+    order_type: &str,
+) -> Result<bool, DbError> {
+    sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM futures_orders WHERE member_id = $1 AND symbol = $2 \
+         AND status = 'untriggered' AND type = $3 AND parent_order_id IS NULL)",
+    )
+    .bind(member)
+    .bind(symbol)
+    .bind(order_type)
+    .fetch_one(tx.executor())
+    .await
+    .map_err(DbError::from_sqlx)
+}
+
+/// Fired orders of `symbol` whose place command is not on the log yet, by id (FUT-19).
+pub async fn unsent_triggered(conn: Conn<'_>, symbol: &str) -> Result<Vec<OrderRow>, DbError> {
+    let mut guard = conn.acquire().await?;
+    sqlx::query_as(&format!(
+        "SELECT {ORDER_COLUMNS} FROM futures_orders WHERE symbol = $1 AND status = 'pending' \
+         AND trigger_msg_id IS NOT NULL AND command_seq IS NULL ORDER BY id"
+    ))
+    .bind(symbol)
+    .fetch_all(&mut *guard)
+    .await
     .map_err(DbError::from_sqlx)
 }

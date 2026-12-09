@@ -240,6 +240,23 @@ impl Matching for FuturesMatching {
             .await
     }
 
+    async fn place_as(
+        &self,
+        shard: u32,
+        symbol: &str,
+        order: &EngineOrder,
+        msg_id: &str,
+    ) -> Result<u64, AppError> {
+        let command = Command::Place(NewOrder {
+            id: OrderId(order.id),
+            member: member(order.member),
+            side: side(order.side),
+            kind: kind(order.kind),
+            seq: Seq(0),
+        });
+        self.book(shard, msg_id, symbol, command).await
+    }
+
     async fn cancel(
         &self,
         shard: u32,

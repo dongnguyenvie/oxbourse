@@ -24,7 +24,7 @@ pub struct OrderUpdate {
     pub client_order_id: Option<String>,
     /// `buy` or `sell`
     pub side: String,
-    /// `limit` or `market`
+    /// `limit`, `market`, `stop_market`, `stop_limit`, `take_profit` or `stop_loss`
     #[serde(rename = "type")]
     pub order_type: String,
     #[schema(required = true)]
@@ -32,10 +32,21 @@ pub struct OrderUpdate {
     pub quantity: String,
     pub reduce_only: bool,
     pub executed_quantity: String,
-    /// `pending`, `new`, `partially_filled`, `filled`, `canceled`, `expired` or `rejected`
+    /// `untriggered`, `pending`, `new`, `partially_filled`, `filled`, `canceled`, `expired` or
+    /// `rejected`
     pub status: String,
     #[schema(required = true)]
     pub reject_reason: Option<String>,
+    /// The trigger price of a conditional order (FUT-18)
+    #[schema(required = true)]
+    pub stop_price: Option<String>,
+    /// `mark` or `last`, a conditional order only
+    #[schema(required = true)]
+    pub working_type: Option<String>,
+    pub close_position: bool,
+    /// The order a TP/SL is attached to, as digits (FUT-8)
+    #[schema(required = true)]
+    pub parent_order_id: Option<String>,
     pub updated_at: DateTime<Utc>,
 }
 

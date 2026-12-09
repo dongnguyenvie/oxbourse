@@ -1470,6 +1470,7 @@
       "INSUFFICIENT_FUNDS": "Số dư khả dụng không đủ.",
       "INSUFFICIENT_MARGIN": "Số tiền vượt mức vị thế cho phép.",
       "NO_MARK_PRICE": "Chưa có giá đánh dấu. Thử lại sau giây lát.",
+      "WOULD_IMMEDIATELY_TRIGGER": "Giá kích hoạt sẽ kích hoạt ngay lập tức. Hãy chọn giá kích hoạt khác.",
       "MARKET_HALTED": "Thị trường đang tạm dừng.",
       "ENGINE_BUSY": "Thị trường đang bận. Thử lại sau giây lát.",
       "ENGINE_UNAVAILABLE": "Không kết nối được thị trường. Thử lại sau giây lát.",

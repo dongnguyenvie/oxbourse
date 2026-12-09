@@ -14,7 +14,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::app::{FuturesMarket, FuturesOrder, FuturesPosition, FuturesTrade};
-use crate::domain::{MarketStatus, OrderStatus, Side, TimeInForce};
+use crate::domain::{MarketStatus, OrderStatus, OrderType, Side, TimeInForce, WorkingType};
 
 /// The `Idempotency-Key` header name (XAP-2).
 pub const IDEMPOTENCY_KEY: &str = "Idempotency-Key";
@@ -55,21 +55,83 @@ impl SideChoice {
     }
 }
 
-// `FuturesOrderType` on the wire (FUT-3: stop and TP/SL orders come with the risk service).
+// `FuturesOrderType` on the wire (FUT-3): `STOP_MARKET`, `STOP_LIMIT`, `TAKE_PROFIT` and
+// `STOP_LOSS` wait for their trigger (FUT-18).
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 #[schema(as = FuturesOrderType)]
 pub enum TypeChoice {
     Limit,
     Market,
+    StopMarket,
+    StopLimit,
+    TakeProfit,
+    StopLoss,
 }
 
 impl TypeChoice {
     fn of(stored: &str) -> Self {
-        if stored == "market" {
-            Self::Market
-        } else {
-            Self::Limit
+        OrderType::parse(stored).map_or(Self::Limit, Self::from)
+    }
+}
+
+impl From<OrderType> for TypeChoice {
+    fn from(t: OrderType) -> Self {
+        match t {
+            OrderType::Limit => Self::Limit,
+            OrderType::Market => Self::Market,
+            OrderType::StopMarket => Self::StopMarket,
+            OrderType::StopLimit => Self::StopLimit,
+            OrderType::TakeProfit => Self::TakeProfit,
+            OrderType::StopLoss => Self::StopLoss,
+        }
+    }
+}
+
+impl From<TypeChoice> for OrderType {
+    fn from(t: TypeChoice) -> Self {
+        match t {
+            TypeChoice::Limit => Self::Limit,
+            TypeChoice::Market => Self::Market,
+            TypeChoice::StopMarket => Self::StopMarket,
+            TypeChoice::StopLimit => Self::StopLimit,
+            TypeChoice::TakeProfit => Self::TakeProfit,
+            TypeChoice::StopLoss => Self::StopLoss,
+        }
+    }
+}
+
+// `FuturesWorkingType` on the wire (FUT-3): the price a conditional order watches.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+#[schema(as = FuturesWorkingType)]
+pub enum WorkingTypeChoice {
+    /// The mark price (RSK-1)
+    Mark,
+    /// The last trade price
+    Last,
+}
+
+impl WorkingTypeChoice {
+    fn of(stored: &str) -> Option<Self> {
+        WorkingType::parse(stored).map(Self::from)
+    }
+}
+
+impl From<WorkingType> for WorkingTypeChoice {
+    fn from(w: WorkingType) -> Self {
+        match w {
+            WorkingType::Mark => Self::Mark,
+            WorkingType::Last => Self::Last,
+        }
+    }
+}
+
+impl From<WorkingTypeChoice> for WorkingType {
+    fn from(w: WorkingTypeChoice) -> Self {
+        match w {
+            WorkingTypeChoice::Mark => Self::Mark,
+            WorkingTypeChoice::Last => Self::Last,
         }
     }
 }
@@ -113,6 +175,8 @@ impl From<TifChoice> for TimeInForce {
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 #[schema(as = FuturesOrderStatus)]
 pub enum StatusBody {
+    /// A conditional order waiting for its trigger (FUT-18)
+    Untriggered,
     Pending,
     New,
     PartiallyFilled,
@@ -125,6 +189,7 @@ pub enum StatusBody {
 impl From<OrderStatus> for StatusBody {
     fn from(s: OrderStatus) -> Self {
         match s {
+            OrderStatus::Untriggered => Self::Untriggered,
             OrderStatus::Pending => Self::Pending,
             OrderStatus::New => Self::New,
             OrderStatus::PartiallyFilled => Self::PartiallyFilled,
@@ -241,8 +306,21 @@ pub struct FuturesOrderBody {
     cumulative_quote_quantity: String,
     #[schema(inline)]
     status: StatusBody,
+    /// The engine's reject reason, or why an untriggered order expired (`reduce_only`, `oco`,
+    /// `parent_ended`, `position_closed`, `liquidation`)
     #[schema(required = true)]
     reject_reason: Option<String>,
+    /// The trigger price of a conditional order
+    #[schema(required = true)]
+    stop_price: Option<String>,
+    /// The price a conditional order watches
+    #[schema(inline, required = true)]
+    working_type: Option<WorkingTypeChoice>,
+    /// Closes the whole position at trigger (FUT-8)
+    close_position: bool,
+    /// The order a take-profit or stop-loss is attached to, as digits (FUT-8)
+    #[schema(required = true)]
+    parent_order_id: Option<String>,
     created_at: DateTime<Utc>,
     updated_at: DateTime<Utc>,
 }
@@ -264,6 +342,10 @@ impl From<FuturesOrder> for FuturesOrderBody {
             cumulative_quote_quantity: o.cumulative_quote_quantity,
             status: o.status.into(),
             reject_reason: o.reject_reason,
+            stop_price: o.stop_price,
+            working_type: o.working_type.as_deref().and_then(WorkingTypeChoice::of),
+            close_position: o.close_position,
+            parent_order_id: o.parent_order_id.map(|id| id.to_string()),
             created_at: o.created_at,
             updated_at: o.updated_at,
         }
