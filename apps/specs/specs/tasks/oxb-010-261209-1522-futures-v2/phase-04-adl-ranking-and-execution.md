@@ -3,7 +3,7 @@ title: OXB-10.4 ADL ranking and execution
 id: OXB-10.4
 kind: phase
 plan: OXB-10
-status: in-progress
+status: done
 area: rust
 model: opus
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 4
 started: "2026-12-09"
-started_at: "2026-12-09T16:30:27.093Z"
+finished: "2026-12-09"
+minutes: 14
 ---
 
 # OXB-10.4 ADL ranking and execution
@@ -93,3 +94,5 @@ FUT-11, FUT-14, FUT-19 reworded (ADL replaces the v1 reduce-only pause, plan Dec
   position frames and the ledger entries (`reference` = the ADL id).
 
 ## Log
+
+- 2026-12-09 in-progress → done (Dong Nguyen) in 14m: ADL replaces the reduce-only pause: a market-close stage the fund cannot cover reduces ranked opposite profitable positions (one-way, hedge, cross) at bankruptcy price via apply_adl; adlQuintile on listFuturesPositions; every liquidation/ADL decision recorded on evt.risk_<symbol>.0 with its mark set (RSK-54)
