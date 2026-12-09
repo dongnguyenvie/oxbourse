@@ -15,7 +15,9 @@ pub const DEFAULT_MARKET_MAX_SLIPPAGE_BPS: u32 = 500;
 /// Which asset of the symbol an amount is in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Asset {
+    /// The asset traded (bought or sold).
     Base,
+    /// The asset prices are in.
     Quote,
 }
 
@@ -27,19 +29,26 @@ pub enum Asset {
 /// and `price × size × quote_per_tick_lot` quote.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SymbolSpec {
+    /// Base minor units in one lot.
     pub base_per_lot: u128,
+    /// Quote minor units of one lot at a price of one tick.
     pub quote_per_tick_lot: u128,
+    /// Maker fee rate in bps (SPT-6).
     pub maker_fee_bps: u32,
+    /// Taker fee rate in bps (SPT-6).
     pub taker_fee_bps: u32,
+    /// `MARKET_MAX_SLIPPAGE_BPS` (SPT-2).
     pub market_max_slippage_bps: u32,
 }
 
 /// Why a [`SymbolSpec`] was refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum SpecError {
+    /// A unit is zero.
     #[error("base_per_lot and quote_per_tick_lot must be above zero")]
     ZeroUnit,
     #[error("a fee rate is above 100 %")]
+    /// A fee rate is above `BPS_DENOM`.
     FeeTooHigh,
 }
 
@@ -115,7 +124,9 @@ impl SymbolSpec {
 /// A fee: `amount` minor units of `asset`, charged to the member who received that asset.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Fee {
+    /// Asset the fee is in.
     pub asset: Asset,
+    /// Fee in minor units of `asset`.
     pub amount: u128,
 }
 
