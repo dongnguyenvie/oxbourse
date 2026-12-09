@@ -150,10 +150,10 @@ pub struct CopierBook {
 /// `oxb_app` (ENG-583).
 #[async_trait]
 pub trait StatsSource: Send + Sync {
-    /// The lead's fills per UTC day, oldest first, one entry per day with at least one fill.
-    async fn daily_facts(&self, member: Uuid) -> Result<Vec<DayFacts>, AppError>;
-    /// The lead's futures wallet equity now (available plus locked), minor units of USDT.
-    async fn equity(&self, member: Uuid) -> Result<i64, AppError>;
+    /// The fills of a futures account (the portfolio id, CPY-73) per UTC day, oldest first, one entry per day with at least one fill.
+    async fn daily_facts(&self, account: Uuid) -> Result<Vec<DayFacts>, AppError>;
+    /// The equity of a futures account (the portfolio id) now (available plus locked), minor units of USDT.
+    async fn equity(&self, account: Uuid) -> Result<i64, AppError>;
     /// AUM and copier count of a portfolio.
     async fn copier_book(&self, portfolio: Uuid) -> Result<CopierBook, AppError>;
 }
