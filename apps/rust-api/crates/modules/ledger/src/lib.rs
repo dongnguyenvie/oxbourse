@@ -1,0 +1,86 @@
+//! `oxb_mod_ledger`: the ledger module (LED-1..LED-50). So far: the monthly partition maintenance job (LED-40).
+//!
+//! Layout every module follows (RB-1 Design):
+//! - [`domain`]: entities and rules, no IO.
+//! - [`app`]: one use case per file on [`app::UseCases`].
+//! - [`infra`]: the sqlx repository.
+//! - [`http`]: one file per operation (handler, query / path / body DTOs), plus the router.
+//!
+//! `LedgerModule::new` only wires structs: no query, no dial (the offline build of
+//! `oxb_bin_cli openapi` calls it).
+
+pub mod app;
+pub mod domain;
+pub mod http;
+pub mod infra;
+
+use std::sync::Arc;
+
+use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
+
+use crate::app::UseCases;
+use crate::domain::jobs::{
+    PARTITION_MAINTENANCE, PARTITION_MAINTENANCE_CRON, PARTITION_MAINTENANCE_SCHEDULE,
+};
+use oxb_infra_queue::HandlerOptions;
+
+/// The module name: the tag of its operations and its job lane.
+pub const NAME: &str = "ledger";
+
+/// The ledger module, built once at boot by `oxb_app::modules::ledger`.
+pub struct LedgerModule {
+    cases: Arc<UseCases>,
+}
+
+impl LedgerModule {
+    /// Wires the use cases on the shared components.
+    pub fn new(deps: &Deps) -> Self {
+        Self {
+            cases: Arc::new(UseCases::new(
+                deps.db.clone(),
+                deps.clock.clone(),
+                deps.jobs.clone(),
+                deps.events.clone(),
+            )),
+        }
+    }
+}
+
+impl Module for LedgerModule {
+    fn name(&self) -> &'static str {
+        NAME
+    }
+
+    fn router(&self) -> ModuleRouter {
+        http::router(self.cases.clone())
+    }
+
+    fn jobs(&self, jobs: &mut JobRegistry, _outbox: &dyn EventRouter) -> Result<(), QueueError> {
+        {
+            let cases = self.cases.clone();
+            jobs.register_typed(
+                PARTITION_MAINTENANCE,
+                HandlerOptions::default(),
+                move |_payload: serde_json::Value, _job| {
+                    let cases = cases.clone();
+                    async move { cases.run_partition_maintenance().await }
+                },
+            )?;
+            jobs.schedule(
+                PARTITION_MAINTENANCE_SCHEDULE,
+                PARTITION_MAINTENANCE_CRON,
+                PARTITION_MAINTENANCE,
+                &serde_json::json!({}),
+            )?;
+        }
+        // gen:jobs
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    #[ignore = "test ticket: router exposes the operations of the module under tag ledger"]
+    fn router_operations() {}
+}
