@@ -180,6 +180,7 @@ impl Rig {
     async fn member(&self) -> (String, String, String) {
         let addr = email("flows");
         let id = seed_user(&self.rt.deps.db, &addr).await;
+        oxb_kernel_testkit::seed_consent(&self.rt.deps.db, &id).await;
         let sid = seed_session(
             &self.rt.deps.db,
             &id,
@@ -234,12 +235,14 @@ where
 
 // ---- uploads ------------------------------------------------------------------------------
 
-async fn presign(r: &Rig, tok: &str, size: i64, ct: &str) -> (String, String) {
+/// A PENDING upload presigned by the staff member holding `staff` (ENG-70): the staff member owns
+/// the row and confirms it with `adminConfirmUpload` (ENG-605).
+async fn presign(r: &Rig, staff: &str, size: i64, ct: &str) -> (String, String) {
     let resp = r
         .call(
             "POST",
             "/v1/files/uploads",
-            Some(tok),
+            Some(staff),
             Some(
                 json!({"filename": "a.jpg", "contentType": ct, "fileSize": size,
                 "featureType": "PROFILE_PHOTO", "isPublic": false}),
@@ -247,50 +250,91 @@ async fn presign(r: &Rig, tok: &str, size: i64, ct: &str) -> (String, String) {
         )
         .await;
     assert_eq!(resp.status, 201, "{:?}", resp.body);
-    let f = &resp.body["upload"]["file"];
+    let id = resp.body["upload"]["file"]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
     let key = r
-        .text(
-            "SELECT storage_key FROM files WHERE id=$1::uuid",
-            f["id"].as_str().unwrap(),
-        )
+        .text("SELECT storage_key FROM files WHERE id=$1::uuid", &id)
         .await
         .unwrap();
-    (f["id"].as_str().unwrap().to_owned(), key)
+    (id, key)
 }
 
 #[tokio::test]
 async fn upload_confirm_happy_path() {
     let r = rig!();
-    let (_, tok, _) = r.member().await;
+    let tok = r.staff("admin").await;
     let (id, key) = presign(&r, &tok, 4, "image/jpeg").await;
     // not uploaded yet: the object is missing
     let c = r
-        .call("POST", &format!("/v1/files/{id}/confirm"), Some(&tok), None)
+        .call(
+            "POST",
+            &format!("/v1/admin/files/{id}/confirm"),
+            Some(&tok),
+            None,
+        )
         .await;
     assert_eq!(c.status, 400, "{:?}", c.body);
     assert_eq!(c.body["code"], "FILE_MISMATCH");
     r.store.upload(&key, vec![1, 2, 3, 4], "image/jpeg");
     let c = r
-        .call("POST", &format!("/v1/files/{id}/confirm"), Some(&tok), None)
+        .call(
+            "POST",
+            &format!("/v1/admin/files/{id}/confirm"),
+            Some(&tok),
+            None,
+        )
         .await;
     assert_eq!(c.status, 200, "{:?}", c.body);
     assert_eq!(c.body["file"]["status"], "UPLOADED");
     // idempotent
     let c = r
-        .call("POST", &format!("/v1/files/{id}/confirm"), Some(&tok), None)
+        .call(
+            "POST",
+            &format!("/v1/admin/files/{id}/confirm"),
+            Some(&tok),
+            None,
+        )
         .await;
     assert_eq!(c.status, 200, "{:?}", c.body);
     assert_eq!(c.body["file"]["status"], "UPLOADED");
+    // another staff member and a member see 404
+    let other = r.staff("admin").await;
+    let c = r
+        .call(
+            "POST",
+            &format!("/v1/admin/files/{id}/confirm"),
+            Some(&other),
+            None,
+        )
+        .await;
+    assert_eq!(c.status, 404, "{:?}", c.body);
+    let (_, mtok, _) = r.member().await;
+    let c = r
+        .call(
+            "POST",
+            &format!("/v1/admin/files/{id}/confirm"),
+            Some(&mtok),
+            None,
+        )
+        .await;
+    assert_eq!(c.status, 401, "{:?}", c.body);
 }
 
 #[tokio::test]
 async fn upload_confirm_rejects_size_and_type_mismatch() {
     let r = rig!();
-    let (_, tok, _) = r.member().await;
+    let tok = r.staff("admin").await;
     let (id, key) = presign(&r, &tok, 4, "image/jpeg").await;
     r.store.upload(&key, vec![0; 9], "image/jpeg");
     let c = r
-        .call("POST", &format!("/v1/files/{id}/confirm"), Some(&tok), None)
+        .call(
+            "POST",
+            &format!("/v1/admin/files/{id}/confirm"),
+            Some(&tok),
+            None,
+        )
         .await;
     assert_eq!(c.body["code"], "FILE_MISMATCH", "{:?}", c.body);
     let (id2, key2) = presign(&r, &tok, 4, "image/jpeg").await;
@@ -298,7 +342,7 @@ async fn upload_confirm_rejects_size_and_type_mismatch() {
     let c = r
         .call(
             "POST",
-            &format!("/v1/files/{id2}/confirm"),
+            &format!("/v1/admin/files/{id2}/confirm"),
             Some(&tok),
             None,
         )
@@ -315,7 +359,7 @@ async fn upload_confirm_rejects_size_and_type_mismatch() {
 #[tokio::test]
 async fn cleanup_retires_old_orphans_and_their_objects() {
     let r = rig!();
-    let (uid, tok, _) = r.member().await;
+    let tok = r.staff("admin").await;
     let (old, old_key) = presign(&r, &tok, 4, "image/jpeg").await;
     let (fresh, fresh_key) = presign(&r, &tok, 4, "image/jpeg").await;
     r.store.upload(&old_key, vec![0; 4], "image/jpeg");
@@ -347,7 +391,6 @@ async fn cleanup_retires_old_orphans_and_their_objects() {
         1
     );
     assert!(r.store.contains(&fresh_key));
-    let _ = uid;
 }
 
 // ---- webhooks -----------------------------------------------------------------------------
@@ -511,22 +554,19 @@ async fn ses_webhook_refuses_without_topic_or_signature() {
 
 impl Rig {
     async fn staff(&self, role: &str) -> String {
-        self.staff_with_email(role).await.0
+        self.staff_with_id(role).await.1
     }
 
-    /// A staff account and its access token, and the address it was created with (a test that
-    /// needs the address reads it from here, never from the newest row of a table the other
-    /// suites of the process write to as well).
-    async fn staff_with_email(&self, role: &str) -> (String, String) {
+    /// A staff account of `role`: its id and an access token.
+    async fn staff_with_id(&self, role: &str) -> (String, String) {
         let db = &self.rt.deps.db;
         let id = oxb_kernel_core::ids::new_string();
-        let address = email("staff");
         sqlx::query(
             "INSERT INTO admin_accounts (id, email, password_hash, role, status, totp_enabled_at, \
              created_at, updated_at) VALUES ($1::uuid, $2, 'x', $3, 'ACTIVE', now(), now(), now())",
         )
         .bind(&id)
-        .bind(&address)
+        .bind(email("staff"))
         .bind(role)
         .execute(db.pool())
         .await
@@ -552,7 +592,7 @@ impl Rig {
             )
             .unwrap()
             .value;
-        (token, address)
+        (id, token)
     }
 
     async fn opt(&self, uid: &str, opt_in: bool) {
@@ -1244,7 +1284,12 @@ async fn support_request_mails_the_inbox_and_the_requester_and_the_close_reply()
 #[tokio::test]
 async fn campaign_test_send_goes_to_the_admins_own_address() {
     let r = rig!();
-    let (admin, to) = r.staff_with_email("admin").await;
+    let (admin_id, admin) = r.staff_with_id("admin").await;
+    let to: String = sqlx::query_scalar("SELECT email FROM admin_accounts WHERE id = $1::uuid")
+        .bind(&admin_id)
+        .fetch_one(r.rt.deps.db.pool())
+        .await
+        .unwrap();
     let id = r.campaign(&admin, "test-send").await;
     let resp = r
         .call(

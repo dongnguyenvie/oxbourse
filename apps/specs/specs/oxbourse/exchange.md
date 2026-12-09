@@ -69,7 +69,7 @@ Area specs: [Ledger](/specs/oxbourse/ledger), [Wallet](/specs/oxbourse/wallet),
 
 | ID | Rule |
 |---|---|
-| OBS-1 | All services use `tracing` with JSON logs (`LOG_FORMAT=json`), one span per request / command, carrying `request_id`, `member_id` (never email), `symbol`, `order_id`. |
+| OBS-1 | All services use `tracing` with JSON logs (`LOG_FORMAT=json`), one span per request / command, carrying `request_id`, `member_id` (never email), `symbol`, `order_id`. The HTTP middleware opens the `request` span of every request and the queue the `job` span of every job run (`oxb_kernel_core::span`; a job's `request_id` is the job id, and it also carries `job` and `attempt`), both enabled at every `LOG_LEVEL`. `member_id` is recorded when the caller authenticates (bearer token or API key), and for a job whose payload names its member (`userId` / `memberId`). A log field has one name: the cause of a failure is `error` (never `err`), a member id `member_id` (never `user_id`). |
 | OBS-2 | OpenTelemetry traces export over OTLP when `OTEL_EXPORTER_OTLP_ENDPOINT` is set; the trace context crosses the event log in message headers. |
 | OBS-3 | Prometheus metrics on `/metrics` per service: request rate / latency histograms, engine command lag, events/s, book depth, ledger postings/s, reconciliation drift, feed staleness, WebSocket clients and dropped messages. |
 | OBS-4 | The demo compose ships Prometheus + Grafana with one dashboard per service, provisioned from files in `deploy/`. |

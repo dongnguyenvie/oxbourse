@@ -122,7 +122,7 @@ pub trait Blocks: Send + Sync {
     ) -> Result<HashSet<String>, AppError>;
 }
 
-/// Conversations, from the chats module.
+/// Conversations, from the chats module (withdrawn with the OXB-1 strip; see `NoChats`).
 #[async_trait]
 pub trait Chats: Send + Sync {
     /// Whether the conversation exists and is not closed; `None` when unknown.

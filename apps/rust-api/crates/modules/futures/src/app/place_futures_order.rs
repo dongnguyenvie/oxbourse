@@ -606,7 +606,7 @@ impl UseCases {
             Ok::<_, AppError>(())
         };
         if let Err(e) = sent.await {
-            tracing::warn!(order = id, err = %e, "futures: order frame not sent");
+            tracing::warn!(order = id, error = %e, "futures: order frame not sent");
         }
     }
 }

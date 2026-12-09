@@ -135,7 +135,7 @@ pub async fn run_risk(
     let markets = loop {
         match cases.risk_markets().await {
             Ok(m) => break m,
-            Err(e) => tracing::warn!(err = %e, "risk: markets not readable; retrying"),
+            Err(e) => tracing::warn!(error = %e, "risk: markets not readable; retrying"),
         }
         tokio::select! {
             () = &mut stop => return Ok(()),
@@ -160,7 +160,7 @@ pub async fn run_risk(
                     .follow(shard, Box::pin(stopped(stop_rx.clone())))
                     .await;
                 if let Err(e) = ended {
-                    tracing::warn!(shard, err = %e, "risk: perp book follower stopped; restarting");
+                    tracing::warn!(shard, error = %e, "risk: perp book follower stopped; restarting");
                 }
                 tokio::time::sleep(RETRY).await;
             }
@@ -199,7 +199,7 @@ pub async fn run_risk(
                 )
                 .await;
                 if let Err(e) = ended {
-                    tracing::error!(err = %e, "risk: mark feed stopped; restarting");
+                    tracing::error!(error = %e, "risk: mark feed stopped; restarting");
                 }
                 tokio::time::sleep(RETRY).await;
             }
@@ -232,7 +232,7 @@ pub async fn run_risk(
         let stop_rx = stop_rx.clone();
         tasks.spawn(async move {
             if let Err(e) = run_funding(funding_feed, log, positions, stopped(stop_rx)).await {
-                tracing::error!(err = %e, "risk: funding feed stopped");
+                tracing::error!(error = %e, "risk: funding feed stopped");
             }
         });
     }
@@ -264,7 +264,7 @@ pub async fn run_risk(
                     () = stopped(stop_rx.clone()) => Ok(()),
                 };
                 if let Err(e) = ended {
-                    tracing::warn!(%symbol, err = %e, "risk: liquidation follower stopped; restarting");
+                    tracing::warn!(%symbol, error = %e, "risk: liquidation follower stopped; restarting");
                 }
                 tokio::time::sleep(RETRY).await;
             }
@@ -284,7 +284,7 @@ pub async fn run_risk(
                     () = stopped(stop_rx.clone()) => Ok(()),
                 };
                 if let Err(e) = ended {
-                    tracing::warn!(shard, err = %e, "risk: order-end follower stopped; restarting");
+                    tracing::warn!(shard, error = %e, "risk: order-end follower stopped; restarting");
                 }
                 tokio::time::sleep(RETRY).await;
             }
@@ -418,11 +418,11 @@ async fn follow_marks(
                 }
                 match cases.apply_adl(&execution).await {
                     Ok(applied) => {
-                        tracing::warn!(%symbol, member = l.member.0, side = side.as_str(),
+                        tracing::warn!(%symbol, member_id = l.member.0, side = side.as_str(),
                         lots = applied.map_or(0, |a| a.lots), "risk: auto-deleveraged")
                     }
                     // decided again on the next tick from the positions as they are then
-                    Err(e) => tracing::error!(%symbol, id = %execution.id, err = %e,
+                    Err(e) => tracing::error!(%symbol, id = %execution.id, error = %e,
                         "risk: ADL not applied"),
                 }
                 continue;
@@ -444,7 +444,7 @@ async fn follow_marks(
         )
         .await?;
         if let Err(e) = cases.resend_triggered(symbol).await {
-            tracing::warn!(%symbol, err = %e, "risk: fired orders not sent again");
+            tracing::warn!(%symbol, error = %e, "risk: fired orders not sent again");
         }
     }
     Ok(())
@@ -515,7 +515,7 @@ pub(super) fn trigger_books(orders: &[TriggerOrder]) -> hedge::SideBooks {
             armed: o.armed,
         };
         if let Err(e) = book.insert(conditional) {
-            tracing::warn!(order = o.id, err = %e, "risk: conditional order left out of the trigger book");
+            tracing::warn!(order = o.id, error = %e, "risk: conditional order left out of the trigger book");
         }
     }
     books
@@ -630,7 +630,7 @@ async fn append_liquidation(
 ) -> Result<(), AppError> {
     let subject = Subject::cmd(PERP_ENGINE, s.shard).map_err(AppError::internal)?;
     let symbol = s.symbol.as_str();
-    tracing::warn!(%symbol, member = l.member.0, stage = ?l.stage, ratio_bps = ?l.ratio_bps,
+    tracing::warn!(%symbol, member_id = l.member.0, stage = ?l.stage, ratio_bps = ?l.ratio_bps,
         order = l.order_id.0, "risk: liquidation");
     for (msg_id, command) in [
         (l.cancel_msg_id(symbol), l.cancel),

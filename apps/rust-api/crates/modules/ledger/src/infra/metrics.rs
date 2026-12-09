@@ -51,7 +51,7 @@ fn series() -> Option<&'static Series> {
                 Ok(s)
             };
             build()
-                .map_err(|e| tracing::warn!(err = %e, "ledger reconciliation metrics"))
+                .map_err(|e| tracing::warn!(error = %e, "ledger reconciliation metrics"))
                 .ok()
         })
         .as_ref()
