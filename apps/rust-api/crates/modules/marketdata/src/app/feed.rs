@@ -79,6 +79,17 @@ impl MarketBoard {
     }
 }
 
+impl oxb_mod_marketdata_port::TickerReader for MarketBoard {
+    fn ticker(&self, symbol: &str) -> Option<oxb_mod_marketdata_port::BookTicker> {
+        let symbol = Symbol::new(symbol).ok()?;
+        MarketBoard::ticker(self, &symbol).map(|t| oxb_mod_marketdata_port::BookTicker {
+            last: t.last,
+            bid: t.bid,
+            ask: t.ask,
+        })
+    }
+}
+
 /// What a feed publishes into: the realtime hub and, for spot, the candle fold (MKD-30).
 #[derive(Clone)]
 pub struct Sinks {

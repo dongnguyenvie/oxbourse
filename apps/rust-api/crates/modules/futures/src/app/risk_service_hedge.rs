@@ -10,16 +10,16 @@
 
 use std::collections::BTreeMap;
 
+use super::UseCases;
+use crate::domain::PositionSide;
 use oxb_engine_matching::{MemberId, OrderId};
 use oxb_engine_risk::{
     ContractUnits, Isolated, Liquidation, LiquidationConfig, Liquidator, MarginTiers, PriceTick,
     TriggerBook,
 };
 use oxb_kernel_core::AppError;
-use oxb_mod_futures::app::UseCases;
-use oxb_mod_futures::domain::PositionSide;
 
-use super::cross::CrossVerdicts;
+use super::risk_service_cross::CrossVerdicts;
 
 /// The bit of the long side's liquidation order sequences.
 const LONG_SEQ_BIT: u64 = 1 << 61;
@@ -147,7 +147,7 @@ pub(super) async fn hedge_positions(
 ) -> Result<HedgePositions, AppError> {
     let mut out = HedgePositions::default();
     for (member, side, p) in cases.open_hedge_positions(symbol).await? {
-        let iso = crate::adapters::futures_risk::isolated(&p)?;
+        let iso = super::risk_engine::isolated(&p)?;
         let member = MemberId(member.as_u128());
         match side {
             PositionSide::Long => {

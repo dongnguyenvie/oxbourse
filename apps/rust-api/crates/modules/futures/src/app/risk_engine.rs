@@ -1,7 +1,12 @@
-//! `oxb_mod_futures` reaches the position and margin math of `oxb_engine_risk` (FUT-5, FUT-9,
-//! RSK-2..13) through its `Risk` port (ENG-581, ENG-583): the module's integer types in, the
-//! engine's rules out, each refusal mapped to its API code.
+//! The position and margin math of `oxb_engine_risk` (FUT-5, FUT-9, RSK-2..13) as the module's
+//! [`Risk`] (ENG-581): the module's integer types in, the engine's rules out, each refusal mapped
+//! to its API code.
 
+use super::Risk;
+use crate::domain::{
+    Admission, Figures, FillEffect, LiqAccount, LiqMove, LiquidationFill, LiquidationSettled,
+    MarginOrder, PositionState, RestingReduceOnly, RiskSpec, Side,
+};
 use oxb_engine_matching::{MemberId, OrderId, RestingOrder, Seq};
 use oxb_engine_risk::{
     Amount, Bracket, ContractUnits, Direction, Isolated, Leverage, LiqAccount as EngineLiqAccount,
@@ -10,15 +15,10 @@ use oxb_engine_risk::{
     reduce_only_excess, settle_cross_liquidation_fill, settle_liquidation_fill,
 };
 use oxb_kernel_core::{AppError, FieldError, codes};
-use oxb_mod_futures::app::Risk;
-use oxb_mod_futures::domain::{
-    Admission, Figures, FillEffect, LiqAccount, LiqMove, LiquidationFill, LiquidationSettled,
-    MarginOrder, PositionState, RestingReduceOnly, RiskSpec, Side,
-};
 
-/// The risk engine as the futures module's [`Risk`].
+/// The risk engine as the module's [`Risk`].
 #[derive(Debug, Clone, Copy, Default)]
-pub struct FuturesRisk;
+pub struct EngineRisk;
 
 /// A refusal of the engine as its API error (FUT-9, RSK-7, RSK-10, RSK-11).
 fn refused(e: RiskError) -> AppError {
@@ -52,13 +52,13 @@ fn side(s: Side) -> EngineSide {
     }
 }
 
-pub(crate) fn units(spec: &RiskSpec) -> Result<ContractUnits, AppError> {
+pub(super) fn units(spec: &RiskSpec) -> Result<ContractUnits, AppError> {
     ContractUnits::new(spec.quote_per_tick_lot).map_err(refused)
 }
 
 /// The market's tier table as the engine's (RSK-6, RSK-50); a stored table that breaks RSK-6 is
 /// an internal error.
-pub(crate) fn tiers(spec: &RiskSpec) -> Result<MarginTiers, AppError> {
+pub(super) fn tiers(spec: &RiskSpec) -> Result<MarginTiers, AppError> {
     let brackets = spec
         .brackets
         .iter()
@@ -82,7 +82,7 @@ fn position(p: &PositionState) -> Result<Position, AppError> {
     Position::restore(direction, Lots(p.lots()), Amount::from_minor(p.entry_value)).map_err(refused)
 }
 
-pub(crate) fn isolated(p: &PositionState) -> Result<Isolated, AppError> {
+pub(super) fn isolated(p: &PositionState) -> Result<Isolated, AppError> {
     Ok(Isolated {
         position: position(p)?,
         margin: Amount::from_minor(p.margin),
@@ -90,7 +90,7 @@ pub(crate) fn isolated(p: &PositionState) -> Result<Isolated, AppError> {
     })
 }
 
-pub(crate) fn signed(p: &Position) -> Result<i64, AppError> {
+pub(super) fn signed(p: &Position) -> Result<i64, AppError> {
     let size = i64::try_from(p.size().0).map_err(AppError::internal)?;
     Ok(match p.direction() {
         Some(Direction::Short) => -size,
@@ -98,7 +98,7 @@ pub(crate) fn signed(p: &Position) -> Result<i64, AppError> {
     })
 }
 
-impl Risk for FuturesRisk {
+impl Risk for EngineRisk {
     fn admit(
         &self,
         spec: &RiskSpec,

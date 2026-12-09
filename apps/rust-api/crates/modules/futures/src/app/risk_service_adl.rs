@@ -17,19 +17,19 @@
 
 use std::collections::BTreeMap;
 
+use crate::domain::{AdlExecution, AdlLeg, PositionSide};
 use oxb_engine_risk::{
     Amount, Direction, Isolated, Liquidation, LiquidationStage, MemberId, adl_deficit, adl_plan,
     adl_ranking, needs_adl,
 };
 use oxb_infra_eventlog::{EventLog, Subject};
 use oxb_kernel_core::AppError;
-use oxb_mod_futures::domain::{AdlExecution, AdlLeg, PositionSide};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use super::LiqSymbol;
-use super::cross::{CrossVerdicts, MarkSet};
-use super::hedge::HedgePositions;
+use super::risk_service::LiqSymbol;
+use super::risk_service_cross::{CrossVerdicts, MarkSet};
+use super::risk_service_hedge::HedgePositions;
 
 /// The engine-name prefix of a symbol's decision log, `evt.risk_<symbol>.0`.
 pub const ENGINE_PREFIX: &str = "risk_";

@@ -14,12 +14,12 @@
 
 use std::collections::BTreeMap;
 
+use super::CrossHolder;
+use crate::domain::PositionSide;
 use oxb_engine_risk::{Amount, CrossAccount, CrossLeg, CrossVerdict, MemberId, Ticks};
 use oxb_kernel_core::AppError;
-use oxb_mod_futures::app::CrossHolder;
-use oxb_mod_futures::domain::PositionSide;
 
-use super::LiqSymbol;
+use super::risk_service::LiqSymbol;
 
 /// The mark of one symbol a decision used: the mark in ticks and the sequence of its tick in
 /// `evt.mark_<symbol>.0` (its version, RSK-54).
@@ -69,7 +69,7 @@ pub(super) fn verdicts(
         for (i, ((sym, side), position)) in holder.positions.iter().enumerate() {
             let Some(s) = state.get(sym) else { continue };
             let leg = CrossLeg::at(
-                crate::adapters::futures_risk::isolated(position)?,
+                super::risk_engine::isolated(position)?,
                 &s.tiers,
                 s.units,
                 marks.get(sym).map(|m| Ticks(m.mark)),
