@@ -36,8 +36,6 @@ missing index as a pause.
 
 ## Files owned
 
-Base: `origin/master` (feeds registry and `INDEX_FEEDS` from plan 5).
-
 - Modify: `apps/rust-api/crates/infra/index/src/lib.rs` (`IndexConfig`: `quorum`, `weights`,
   `max_jump_bps`, `breaker_reset_ms`; `SourceStatus::Watched`), `aggregate.rs` (weighted median,
   quorum, breaker state machine), `service.rs` (breaker state per symbol on the grid, live and
@@ -52,6 +50,8 @@ Base: `origin/master` (feeds registry and `INDEX_FEEDS` from plan 5).
 
 ## Steps
 
+0. The plan branch is based on master after plan 5 (feeds registry `oxb_infra_feeds::registry`,
+   feature `all`, `INDEX_FEEDS`); merge the plan branch into the phase branch first.
 1. Weighted median in `aggregate.rs`: sort used prices, walk cumulative weight to half the total,
    exactly half takes the mean with the next price; equal weights must give today's numbers, so
    the existing unit tests keep passing unchanged. MKD-3 against the weighted median of the others.
