@@ -3,6 +3,14 @@
 //! sees sqlx. The member operations of OXB-9.1 are `apply_lead_trader`, `get_my_lead_application`,
 //! `get_my_lead_portfolio` and `update_my_lead_portfolio` (CPY-1..3).
 
+mod admin_approve_lead_application;
+mod admin_lead_applications;
+mod admin_lead_portfolios;
+mod admin_reject_lead_application;
+mod admin_restore_lead_portfolio;
+mod admin_set_lead_portfolio_caps;
+mod admin_set_lead_portfolio_hidden;
+mod admin_suspend_lead_portfolio;
 mod apply_lead_trader;
 mod cancel_all_my_lead_portfolio_orders;
 mod cancel_my_lead_portfolio_order;
@@ -26,8 +34,26 @@ mod profit_share;
 mod settle_profit_shares_job;
 mod unfollow_lead_trader;
 mod update_my_copy_wallet;
+mod audit;
+mod moderate_portfolio;
 mod update_my_lead_portfolio;
 
+pub use admin_approve_lead_application::{
+    AdminApproveLeadApplication, AdminApproveLeadApplicationInput,
+};
+pub use admin_lead_applications::{AdminLeadApplication, AdminLeadApplications};
+pub use admin_lead_portfolios::{AdminLeadPortfolio, AdminLeadPortfolios};
+pub use admin_reject_lead_application::{
+    AdminRejectLeadApplication, AdminRejectLeadApplicationInput,
+};
+pub use admin_restore_lead_portfolio::{AdminRestoreLeadPortfolio, AdminRestoreLeadPortfolioInput};
+pub use admin_set_lead_portfolio_caps::{
+    AdminSetLeadPortfolioCaps, AdminSetLeadPortfolioCapsInput,
+};
+pub use admin_set_lead_portfolio_hidden::{
+    AdminSetLeadPortfolioHidden, AdminSetLeadPortfolioHiddenInput,
+};
+pub use admin_suspend_lead_portfolio::{AdminSuspendLeadPortfolio, AdminSuspendLeadPortfolioInput};
 pub use apply_lead_trader::{ApplyLeadTrader, ApplyLeadTraderInput};
 pub use cancel_all_my_lead_portfolio_orders::CancelAllMyLeadPortfolioOrders;
 pub use cancel_my_lead_portfolio_order::CancelMyLeadPortfolioOrder;
@@ -58,6 +84,8 @@ pub use transfer_my_lead_portfolio_funds::{
 };
 pub use unfollow_lead_trader::{UnfollowLeadTrader, UnfollowLeadTraderInput};
 pub use update_my_copy_wallet::{UpdateMyCopyWallet, UpdateMyCopyWalletInput};
+pub use audit::{Audit, Meta};
+pub use oxb_mod_admin_port::StaffAction;
 pub use update_my_lead_portfolio::{UpdateMyLeadPortfolio, UpdateMyLeadPortfolioInput};
 
 use std::sync::Arc;
@@ -181,6 +209,7 @@ pub struct UseCases {
     /// The lead's desk on the portfolio's futures account (CPY-70..CPY-75).
     desk: Arc<dyn LeadDesk>,
     guards: Arc<Guards>,
+    audit: Arc<dyn Audit>,
 }
 
 impl UseCases {
@@ -192,6 +221,7 @@ impl UseCases {
         accounts: Arc<dyn CopyAccounts>,
         desk: Arc<dyn LeadDesk>,
         guards: Arc<Guards>,
+        audit: Arc<dyn Audit>,
     ) -> Self {
         Self {
             db,
@@ -200,6 +230,7 @@ impl UseCases {
             accounts,
             desk,
             guards,
+            audit,
         }
     }
 }

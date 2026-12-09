@@ -30,6 +30,7 @@ const ADMIN_TAGS = [
   'admin-spot',
   'admin-support',
   'admin-users',
+  'admin-copytrading',
 ];
 
 const INPUT = '../rust-api/openapi.yaml';

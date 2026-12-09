@@ -250,3 +250,5 @@ pub const COPY_NOT_ACTIVE: &str = "COPY_NOT_ACTIVE";
 /// `COPY_WITHDRAW_LIMIT`: the transfer out of a lead portfolio takes more than its free collateral
 /// less unrealized losses, or leaves less than the copiers' floor (CPY-71).
 pub const COPY_WITHDRAW_LIMIT: &str = "COPY_WITHDRAW_LIMIT";
+/// `LEAD_APPLICATION_DECIDED`: staff already approved or rejected the application (CPY-50).
+pub const LEAD_APPLICATION_DECIDED: &str = "LEAD_APPLICATION_DECIDED";
