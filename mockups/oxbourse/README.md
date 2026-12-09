@@ -41,7 +41,7 @@ ticker price; 22px stats; 28px page titles.
 ## Wallet and token management
 
 `oxbourse-wallet-admin.html`: one interactive page with a section nav (`#assets`, `#wallets`,
-`#deposits`, `#sweeps`, `#withdrawals`, `#recon`, `#signer`, `#wallet`), Sepolia sample data only,
+`#deposits`, `#sweeps`, `#withdrawals`, `#recon`, `#signer`, `#faucet`, `#wallet`), Sepolia sample data only,
 fake `0xAbC…` placeholders, no key material. Same tokens, type and EN/VI switch as above.
 Artifact: https://claude.ai/artifact/PiZu7iax8uvtXWDamEUYHh (private to the owner).
 
@@ -54,3 +54,6 @@ Artifact: https://claude.ai/artifact/PiZu7iax8uvtXWDamEUYHh (private to the owne
   with whitelist and OTP, whitelist management, history.
 - Marked "proposed": per-network `sweep_min` / `hot_wallet_max` (config values in WAL-23/24 today)
   and signer latency.
+- Demo faucet (OXB-11): app-wide "Demo mode: test funds" banner, member Top up (demo) dialog with
+  per-request and daily caps, withdraw disabled while demo mode is on, faucet rows labelled in
+  history; admin `#faucet` page with issued totals, pause switch, grant with reason and audit list.
