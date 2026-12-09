@@ -33,8 +33,9 @@ pub use context::{Client, HEADER_REQUEST_ID, RequestContext};
 pub use error::{HttpError, HttpResult};
 pub use extract::{Json, Path, Query};
 pub use guard::{
-    AdminAuth, AdminPrincipal, AdminValidator, AlreadyBound, GuardState, Guards, MemberAuth,
-    MemberPrincipal, MemberValidator, StepUpChecker, ValidateFuture,
+    AdminAuth, AdminPrincipal, AdminValidator, AlreadyBound, ConsentChecker, GuardState, Guards,
+    MemberAuth, MemberAuthSkipConsent, MemberPrincipal, MemberValidator, StepUpChecker,
+    ValidateFuture,
 };
 pub use health::{CheckFuture, Readiness, ReadyCheck};
 pub use page_info::PageInfoBody;

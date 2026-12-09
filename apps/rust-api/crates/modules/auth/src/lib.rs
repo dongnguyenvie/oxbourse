@@ -23,8 +23,9 @@ use oxb_kernel_http::AlreadyBound;
 use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
 
 pub use crate::app::{
-    AccountsProvider, BanListChecker, ConsentProvider, Consumers, Legal, LegalVersions,
-    MemberTokenValidator, Members, PlatformReadsProvider, SanctionAppeals, StepUpGate,
+    AccountsProvider, BanListChecker, ConsentGate, ConsentProvider, Consumers, Legal,
+    LegalVersions, MemberTokenValidator, Members, PlatformReadsProvider, SanctionAppeals,
+    StepUpGate,
 };
 use crate::app::{Components, Settings, UseCases};
 use crate::domain::jobs::{OTP_MAIL, OtpMailPayload};
@@ -127,6 +128,8 @@ impl AuthModule {
             .bind_member(Arc::new(MemberTokenValidator::new(cases.clone())))?;
         deps.guards
             .bind_step_up(Arc::new(StepUpGate::new(cases.clone())))?;
+        deps.guards
+            .bind_consent(Arc::new(ConsentGate::new(cases.clone())))?;
         Ok(Self { cases })
     }
 
