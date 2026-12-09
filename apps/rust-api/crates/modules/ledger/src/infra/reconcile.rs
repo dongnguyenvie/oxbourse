@@ -94,7 +94,7 @@ fn check_sql(check: Check) -> &'static str {
         // Per member `locked` account: its cached balance (actual) against Σ open holds.
         Check::LockedHolds => {
             "WITH held AS ( \
-               SELECT locked_account_id, SUM(amount) AS amount FROM ledger_holds \
+               SELECT locked_account_id, SUM(amount - captured) AS amount FROM ledger_holds \
                WHERE status = 'open' GROUP BY locked_account_id) \
              SELECT a.id AS account_id, a.asset_id, a.book::text AS book, \
              COALESCE(h.amount, 0)::text AS expected, COALESCE(b.balance, 0)::text AS actual \
