@@ -157,6 +157,12 @@ pub const REGISTRY: &[DataFate] = &[
             "Copy wallets: the copier's money record and the high-water mark of profit shares (CPY-30, CPY-31), kept with the ledger (LED-4).",
         ),
     },
+    DataFate {
+        table: "copy_mirrors",
+        fate: Fate::Keep(
+            "Mirrored copies: the record behind each copied order and its errors (CPY-23), kept with the ledger (LED-4).",
+        ),
+    },
     // spot
     DataFate {
         table: "spot_orders",
