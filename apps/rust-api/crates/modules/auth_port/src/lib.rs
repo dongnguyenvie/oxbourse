@@ -61,7 +61,6 @@ pub struct ClientMeta {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AuthUser {
     pub id: String,
-    /// `None` for a phone-only account.
     pub email: Option<String>,
     pub name: Option<String>,
     pub status: String,
@@ -78,15 +77,13 @@ pub struct AuthPayload {
     pub needs_consent: bool,
 }
 
-/// The identity values checked against the ban list (ACC-70, ACC-156).
+/// The identity values checked against the ban list (ACC-70).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct BanListQuery {
     /// Canonical (ACC-73), or empty.
     pub email: String,
-    /// `google:<sub>` / `apple:<sub>` / `facebook:<id>`, or empty.
+    /// `google:<sub>`, or empty.
     pub subject: String,
-    /// E.164, or empty.
-    pub phone: String,
 }
 
 /// What an `ACCOUNT_BANNED` / `ACCOUNT_SUSPENDED` refusal carries (MOD-81).
@@ -100,7 +97,7 @@ pub struct AppealOffer {
     pub appeal_token: Option<String>,
 }
 
-/// A checked Google, Apple or Facebook token (ACC-13).
+/// A checked Google token (ACC-13).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct VerifiedIdentity {
     pub subject: String,
@@ -108,8 +105,6 @@ pub struct VerifiedIdentity {
     pub email: Option<String>,
     pub email_verified: bool,
     pub name: Option<String>,
-    /// The Apple `aud` (bundle or services id), the client id of ACC-17; empty otherwise.
-    pub audience: String,
 }
 
 /// An issued code.
@@ -117,17 +112,6 @@ pub struct VerifiedIdentity {
 pub struct OtpChallenge {
     pub challenge_id: String,
     pub resend_available_at: DateTime<Utc>,
-}
-
-/// A number typed by the member (ACC-150, ACC-151).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ParsedPhone {
-    /// `+84912345678`.
-    pub e164: String,
-    /// ISO 3166-1 alpha-2.
-    pub country: String,
-    /// The calling code plus the first 4 national digits (ACC-153 limits).
-    pub prefix: String,
 }
 
 /// One sign-in method of a member as the users module reads it.

@@ -25,7 +25,6 @@ oxb_infra_queue = { path = "../infra/queue", features = ["postgres", "redis"] }
 oxb_infra_ratelimit = { path = "../infra/ratelimit", default-features = false }
 oxb_infra_realtime = { path = "../infra/realtime" }
 oxb_infra_security = { path = "../infra/security" }
-oxb_infra_sms = { path = "../infra/sms", features = ["stub", "email-sandbox", "twilio"] }
 oxb_infra_storage = { path = "../infra/storage", features = ["s3"] }
 oxb_mod_appconfig = { path = "../modules/appconfig" }
 oxb_mod_users = { path = "../modules/users" }
