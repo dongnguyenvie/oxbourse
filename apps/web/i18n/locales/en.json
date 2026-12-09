@@ -56,7 +56,8 @@
     "app": {
       "label": "App",
       "home": "Home",
-      "settings": "Settings"
+      "settings": "Settings",
+      "wallet": "Wallet"
     },
     "admin": {
       "label": "Admin",
@@ -825,6 +826,38 @@
     "home": {
       "title": "Home",
       "welcome": "Welcome to Oxbourse. Pick up where you left off."
+    },
+    "wallet": {
+      "title": "Wallet"
+    }
+  },
+  "wallet": {
+    "asset": "Asset",
+    "available": "Available",
+    "locked": "In orders",
+    "noBalances": "No funds in this wallet yet.",
+    "types": {
+      "funding": "Funding",
+      "spot": "Spot",
+      "futures": "Futures",
+      "binary": "Binary options"
+    },
+    "transfer": {
+      "open": "Transfer",
+      "title": "Transfer between wallets",
+      "description": "Move available funds between your own wallets. It takes effect at once.",
+      "from": "From",
+      "to": "To",
+      "amount": "Amount",
+      "available": "Available: {amount} {code}",
+      "submit": "Transfer",
+      "cancel": "Cancel",
+      "done": "Transfer complete."
+    },
+    "errors": {
+      "INSUFFICIENT_FUNDS": "Your available balance is too low for this amount.",
+      "INVALID_REQUEST": "Enter an amount above zero, within the asset's decimals.",
+      "IDEMPOTENCY_CONFLICT": "This key was already used for a different transfer. Close the dialog and try again."
     }
   },
   "chart": {
