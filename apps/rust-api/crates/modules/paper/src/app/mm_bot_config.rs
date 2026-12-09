@@ -8,7 +8,7 @@ use std::time::Duration;
 use rust_decimal::Decimal;
 use uuid::Uuid;
 
-use super::quote::Params;
+use super::mm_bot_quote::Params;
 
 /// The kill file when `MM_KILL_FILE` is not set.
 pub const DEFAULT_KILL_FILE: &str = "/tmp/oxb-mm-bot.kill";
@@ -109,11 +109,5 @@ impl MmConfig {
             index_stale_ms: parse("MM_INDEX_STALE_MS", &num("MM_INDEX_STALE_MS", "3000")?)?,
             kill_file: PathBuf::from(num("MM_KILL_FILE", DEFAULT_KILL_FILE)?),
         })
-    }
-
-    /// The settings of the typed config, whose `MM_*` values come from `.env` under the process
-    /// environment (ENG-591); the app environment is the config's `APP_ENV`.
-    pub fn from_config(cfg: &oxb_kernel_config::Config) -> Result<Self, ConfigError> {
-        Self::from_lookup(|k| cfg.mm_bot.get(k), &cfg.app.app_env)
     }
 }
