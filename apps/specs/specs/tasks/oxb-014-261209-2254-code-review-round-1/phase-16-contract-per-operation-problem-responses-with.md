@@ -3,18 +3,21 @@ title: "OXB-14.16 Contract: per-operation problem responses with their codes"
 id: OXB-14.16
 kind: phase
 plan: OXB-14
-status: todo
+status: done
 area: rust
 model: sonnet
 brainstorm: no
 priority: P2
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-14-16
 blocked_by: [OXB-14.15]
 specs: [ENG-592]
 created: 2026-12-09
-updated: "2026-12-09"
+updated: "2026-12-10"
 order: 16
+started: "2026-12-10"
+finished: "2026-12-10"
+minutes: 0
 ---
 
 # OXB-14.16 Contract: per-operation problem responses with their codes
@@ -59,3 +62,6 @@ Each `#[utoipa::path]` declares its statuses and codes (a helper for the common 
 ## Notes
 
 ## Log
+
+- 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 0m: Problem responses per operation: helper types Unauthorized/PermissionRequired/ValidationFailed/NotFound/RateLimited in kernel/http openapi.rs applied to 151 operations; placeSpotOrder 409/503 and adminCreateSpotMarket 409 MARKET_EXISTS by hand; ENG-592 updated

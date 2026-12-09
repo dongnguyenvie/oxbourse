@@ -57,7 +57,7 @@ pub struct PageAdminFuturesPositionBody {
     summary = "Open positions at the mark, nearest to liquidation first",
     security(("adminBearer" = [])),
     params(AdminFuturesPositionsQuery),
-    responses((status = 200, description = "OK", body = PageAdminFuturesPositionBody))
+    responses((status = 200, description = "OK", body = PageAdminFuturesPositionBody), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn admin_futures_positions(
     State(cases): State<Arc<UseCases>>,

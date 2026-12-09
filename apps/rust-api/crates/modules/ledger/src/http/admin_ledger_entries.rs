@@ -55,7 +55,7 @@ use oxb_kernel_core::paging::default_first;
     summary = "A member's ledger postings, newest first",
     security(("adminBearer" = [])),
     params(AdminLedgerEntriesQuery),
-    responses((status = 200, description = "OK", body = PageLedgerHistoryItemBody))
+    responses((status = 200, description = "OK", body = PageLedgerHistoryItemBody), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn admin_ledger_entries(
     State(cases): State<Arc<UseCases>>,

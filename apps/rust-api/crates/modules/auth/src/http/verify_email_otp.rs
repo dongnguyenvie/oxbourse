@@ -17,7 +17,7 @@ use crate::app::UseCases;
     tag = "auth",
     summary = "Sign in with an email code",
     request_body = VerifyOtpRequest,
-    responses((status = 200, description = "OK", body = SessionResponse))
+    responses((status = 200, description = "OK", body = SessionResponse), oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn verify_email_otp(
     State(cases): State<Arc<UseCases>>,

@@ -15,7 +15,7 @@ use crate::app::UseCases;
     tag = "notifications",
     summary = "Push toggles per notification type",
     security(("memberBearer" = [])),
-    responses((status = 200, description = "OK", body = NotificationPreferencesResponse))
+    responses((status = 200, description = "OK", body = NotificationPreferencesResponse), oxb_kernel_http::openapi::Unauthorized)
 )]
 pub(super) async fn notification_preferences(
     State(cases): State<Arc<UseCases>>,

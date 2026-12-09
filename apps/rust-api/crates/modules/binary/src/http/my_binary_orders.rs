@@ -160,7 +160,7 @@ impl From<Page<OrderView>> for PageBinaryOrderBody {
     summary = "The member's binary orders of one book, newest first",
     security(("memberBearer" = [])),
     params(MyBinaryOrdersQuery),
-    responses((status = 200, description = "OK", body = PageBinaryOrderBody))
+    responses((status = 200, description = "OK", body = PageBinaryOrderBody), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn my_binary_orders(
     State(cases): State<Arc<UseCases>>,

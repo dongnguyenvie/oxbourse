@@ -27,7 +27,7 @@ pub struct AdminResumeSpotMarketPath {
     summary = "Resume a halted spot market",
     security(("adminBearer" = [])),
     params(AdminResumeSpotMarketPath),
-    responses((status = 200, description = "OK", body = SpotMarketResponse))
+    responses((status = 200, description = "OK", body = SpotMarketResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
 )]
 pub(super) async fn admin_resume_spot_market(
     State(cases): State<Arc<UseCases>>,

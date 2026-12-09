@@ -36,7 +36,7 @@ pub struct AdminGrantFaucetRequest {
     security(("adminBearer" = [])),
     params(("Idempotency-Key" = String, Header, description = "1 to 128 printable ASCII characters; a repeat by the same staff member returns the first grant")),
     request_body = AdminGrantFaucetRequest,
-    responses((status = 201, description = "Created", body = FaucetGrantOutput))
+    responses((status = 201, description = "Created", body = FaucetGrantOutput), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn admin_grant_faucet(
     State(cases): State<Arc<UseCases>>,

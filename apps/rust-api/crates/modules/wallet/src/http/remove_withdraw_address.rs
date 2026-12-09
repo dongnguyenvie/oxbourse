@@ -26,7 +26,7 @@ pub struct RemoveWithdrawAddressPath {
     summary = "Remove a whitelisted address (needs a fresh step-up)",
     security(("memberBearer" = [])),
     params(RemoveWithdrawAddressPath),
-    responses((status = 204, description = "Removed"))
+    responses((status = 204, description = "Removed"), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
 )]
 pub(super) async fn remove_withdraw_address(
     State(cases): State<Arc<UseCases>>,

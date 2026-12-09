@@ -41,7 +41,7 @@ pub struct AddWithdrawAddressResponse {
     summary = "Whitelist an address, usable after 24 h (needs a fresh step-up)",
     security(("memberBearer" = [])),
     request_body = AddWithdrawAddressRequest,
-    responses((status = 201, description = "Created", body = AddWithdrawAddressResponse))
+    responses((status = 201, description = "Created", body = AddWithdrawAddressResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn add_withdraw_address(
     State(cases): State<Arc<UseCases>>,

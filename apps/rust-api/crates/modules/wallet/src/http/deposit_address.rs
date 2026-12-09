@@ -71,7 +71,7 @@ pub struct DepositAddressResponse {
     summary = "My deposit address for an asset and the networks that take deposits",
     security(("memberBearer" = [])),
     params(DepositAddressQuery),
-    responses((status = 200, description = "OK", body = DepositAddressResponse))
+    responses((status = 200, description = "OK", body = DepositAddressResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn deposit_address(
     State(cases): State<Arc<UseCases>>,

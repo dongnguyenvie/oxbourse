@@ -38,7 +38,7 @@ pub struct ListFuturesOpenOrdersQuery {
     summary = "The member's open futures orders, newest first",
     security(("memberBearer" = [])),
     params(ListFuturesOpenOrdersQuery),
-    responses((status = 200, description = "OK", body = PageFuturesOrderBody))
+    responses((status = 200, description = "OK", body = PageFuturesOrderBody), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn list_futures_open_orders(
     State(cases): State<Arc<UseCases>>,

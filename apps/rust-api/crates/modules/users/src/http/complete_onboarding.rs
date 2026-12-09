@@ -15,7 +15,7 @@ use crate::app::UseCases;
     tag = "users",
     summary = "Finish onboarding",
     security(("memberBearer" = [])),
-    responses((status = 200, description = "OK", body = MeResponse))
+    responses((status = 200, description = "OK", body = MeResponse), oxb_kernel_http::openapi::Unauthorized)
 )]
 pub(super) async fn complete_onboarding(
     State(cases): State<Arc<UseCases>>,

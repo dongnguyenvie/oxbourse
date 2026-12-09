@@ -53,7 +53,7 @@ impl DataExportResponse {
     tag = "users",
     summary = "Ask for a copy of my data",
     security(("memberBearer" = [])),
-    responses((status = 200, description = "OK", body = DataExportResponse))
+    responses((status = 200, description = "OK", body = DataExportResponse), oxb_kernel_http::openapi::Unauthorized)
 )]
 pub(super) async fn request_data_export(
     State(cases): State<Arc<UseCases>>,

@@ -26,7 +26,7 @@ pub struct AdminRunReconciliationResponse {
     tag = "admin-ledger",
     summary = "Queue a reconciliation run now",
     security(("adminBearer" = [])),
-    responses((status = 200, description = "OK", body = AdminRunReconciliationResponse))
+    responses((status = 200, description = "OK", body = AdminRunReconciliationResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired)
 )]
 pub(super) async fn admin_run_reconciliation(
     State(cases): State<Arc<UseCases>>,

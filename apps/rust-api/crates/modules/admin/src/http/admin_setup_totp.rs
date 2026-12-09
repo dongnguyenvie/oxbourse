@@ -35,7 +35,7 @@ pub struct TotpSetup {
     tag = "admin-auth",
     summary = "First sign-in: the otpauth URI to scan",
     request_body = AdminSetupTotpRequest,
-    responses((status = 200, description = "OK", body = TotpSetup))
+    responses((status = 200, description = "OK", body = TotpSetup), oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn admin_setup_totp(
     State(cases): State<Arc<UseCases>>,

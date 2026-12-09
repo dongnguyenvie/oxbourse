@@ -48,7 +48,7 @@ fn invalid(location: &str, message: &str) -> Response {
     tag = "users",
     summary = "Restore a deleted account with the token of the sign-in error",
     request_body = RestoreAccountRequest,
-    responses((status = 200, description = "OK", body = RestoreAccountResponse))
+    responses((status = 200, description = "OK", body = RestoreAccountResponse), oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn restore_account(
     State(cases): State<Arc<UseCases>>,

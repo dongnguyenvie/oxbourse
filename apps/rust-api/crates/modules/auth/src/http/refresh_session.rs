@@ -29,7 +29,7 @@ pub struct RefreshSessionRequest {
     tag = "auth",
     summary = "Rotate the refresh token",
     request_body = RefreshSessionRequest,
-    responses((status = 200, description = "OK", body = SessionResponse))
+    responses((status = 200, description = "OK", body = SessionResponse), oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn refresh_session(
     State(cases): State<Arc<UseCases>>,

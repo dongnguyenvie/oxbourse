@@ -28,7 +28,7 @@ pub struct AdminEnableAccountPath {
     summary = "Enable a disabled account",
     security(("adminBearer" = [])),
     params(AdminEnableAccountPath),
-    responses((status = 200, description = "OK", body = AccountBody))
+    responses((status = 200, description = "OK", body = AccountBody), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
 )]
 pub(super) async fn admin_enable_account(
     State(cases): State<Arc<UseCases>>,

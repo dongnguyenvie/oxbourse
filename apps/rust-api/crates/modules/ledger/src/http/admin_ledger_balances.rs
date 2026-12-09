@@ -52,7 +52,7 @@ use oxb_kernel_core::paging::default_first;
     summary = "A member's balances per asset and wallet",
     security(("adminBearer" = [])),
     params(AdminLedgerBalancesQuery),
-    responses((status = 200, description = "OK", body = PageLedgerBalanceBody))
+    responses((status = 200, description = "OK", body = PageLedgerBalanceBody), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn admin_ledger_balances(
     State(cases): State<Arc<UseCases>>,

@@ -27,7 +27,7 @@ pub struct UnlinkIdentityPath {
     params(UnlinkIdentityPath),
     security(("memberBearer" = [])),
     description = "Needs an email OTP step-up within the last 5 minutes (SEC-9): 403 `STEP_UP_REQUIRED` otherwise.",
-    responses((status = 200, description = "OK", body = OkResponse))
+    responses((status = 200, description = "OK", body = OkResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
 )]
 pub(super) async fn unlink_identity(
     State(cases): State<Arc<UseCases>>,
