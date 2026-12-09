@@ -23,16 +23,13 @@ const MEMBER_TAGS = [
   'paper',
 ];
 const ADMIN_TAGS = [
-  'admin-accounts',
+  'admin',
   'admin-appconfig',
   'admin-assets',
-  'admin-audit',
-  'admin-auth',
   'admin-futures',
   'admin-faucet',
   'admin-ledger',
   'admin-binary',
-  'admin-metrics',
   'admin-spot',
   'admin-support',
   'admin-users',
@@ -56,7 +53,7 @@ function fixSpec(spec: any) {
 }
 
 /** Tags the Nuxt session server routes call (ENG-431): sign-in, refresh, restore and the admin session steps. */
-const SERVER_TAGS = ['auth', 'users', 'admin-auth'];
+const SERVER_TAGS = ['auth', 'users', 'admin'];
 
 const MUTATORS = {
   client: { path: './app/core/api/client.ts', name: 'apiFetch' },
