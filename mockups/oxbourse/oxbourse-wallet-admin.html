@@ -1,7 +1,7 @@
 <title>Oxbourse Wallet Admin</title>
 <meta
   name="claude:search"
-  content="Interactive mockups of wallet and token management for Oxbourse, a self-hosted crypto exchange on the Sepolia testnet: admin screens for assets and networks, hot and cold wallets, deposit addresses, sweeps, a four-eyes withdrawal queue, chain reconciliation and signer status, plus the member wallet with deposit, withdraw and whitelist. Dense dark and light exchange admin console with English and Vietnamese copy."
+  content="Interactive mockups of wallet and token management for Oxbourse, a self-hosted crypto exchange on the Sepolia testnet: admin screens for assets and networks, hot and cold wallets, deposit addresses, sweeps, a four-eyes withdrawal queue, chain reconciliation, signer status and a demo faucet, plus the member wallet with deposit, withdraw, whitelist and a demo top-up. Dense dark and light exchange admin console with English and Vietnamese copy."
 />
 <meta name="claude:viewport-fit-sides" content="cover" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1132,6 +1132,25 @@
     font-size: 28px;
     font-weight: 700;
   }
+  .alert.demo {
+    margin-bottom: 8px;
+    border-color: var(--info);
+    background: color-mix(in srgb, var(--info) 9%, var(--panel));
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .dlg {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    background: rgba(0, 0, 0, 0.5);
+  }
+  .dlg .pan {
+    width: min(440px, 100%);
+  }
   .theme-admin .btn {
     height: 28px;
   }
@@ -1195,6 +1214,7 @@
   </div>
 </header>
 <main>
+  <div class="alert demo" id="demo-banner"></div>
   <div class="wa">
     <nav class="pan vnav" id="snav"></nav>
     <div id="view" class="sec"></div>
@@ -1205,6 +1225,10 @@
 <script>
   {
     const S = {
+      demo: true,
+      dlg: false,
+      paused: false,
+      fa: 'USDT',
       lang: 'en',
       sec: 'assets',
       open: null,
@@ -1362,6 +1386,30 @@
         max: 'Max',
         confirm: 'Confirm',
         network: 'Network',
+        faucet: 'Faucet (demo)',
+        demo_banner:
+          'Demo mode: test funds. Balances come from the faucet and have no value; withdrawals are off.',
+        demo_flag: 'Server flag DEMO_FAUCET',
+        topup: 'Top up (demo)',
+        per_req: 'Per request',
+        daily_cap: 'Daily cap',
+        left_today: 'Remaining today',
+        topup_ok: 'Test funds credited to Funding',
+        wd_off: 'Withdrawals are disabled while demo mode is on: faucet funds cannot leave the exchange.',
+        faucet_t: 'demo faucet',
+        faucet_d:
+          'Demo faucet (OXB-11): credits test funds from the faucet system account through the ledger. Every grant and pause is audited.',
+        issued_tot: 'Issued total',
+        issued_24: 'Issued 24 h',
+        requests: 'Requests 24 h',
+        pause: 'Pause faucet',
+        paused: 'Faucet paused',
+        grant: 'Grant to member',
+        grant_ok: 'Granted; audit entry faucet.grant written',
+        audit: 'Audit',
+        actor: 'Actor',
+        action: 'Action',
+        cancel: 'Cancel',
         dep_addr: 'Your deposit address',
         copy: 'Copy',
         copied: 'Copied',
@@ -1535,6 +1583,29 @@
         max: 'Tối đa',
         confirm: 'Xác nhận',
         network: 'Mạng',
+        faucet: 'Vòi thử (demo)',
+        demo_banner: 'Chế độ demo: tiền thử. Số dư đến từ vòi thử, không có giá trị; tính năng rút đã tắt.',
+        demo_flag: 'Cờ máy chủ DEMO_FAUCET',
+        topup: 'Nạp thử (demo)',
+        per_req: 'Mỗi lần',
+        daily_cap: 'Trần mỗi ngày',
+        left_today: 'Còn lại hôm nay',
+        topup_ok: 'Đã cộng tiền thử vào ví Funding',
+        wd_off: 'Rút tiền bị tắt khi bật chế độ demo: tiền từ vòi thử không thể rời sàn.',
+        faucet_t: 'vòi thử',
+        faucet_d:
+          'Vòi thử demo (OXB-11): cộng tiền thử từ tài khoản hệ thống faucet qua sổ cái. Mọi lần cấp và tạm dừng đều được audit.',
+        issued_tot: 'Tổng đã cấp',
+        issued_24: 'Đã cấp 24 giờ',
+        requests: 'Yêu cầu 24 giờ',
+        pause: 'Tạm dừng vòi',
+        paused: 'Vòi đang tạm dừng',
+        grant: 'Cấp cho thành viên',
+        grant_ok: 'Đã cấp; đã ghi audit faucet.grant',
+        audit: 'Audit',
+        actor: 'Người thực hiện',
+        action: 'Hành động',
+        cancel: 'Hủy',
         dep_addr: 'Địa chỉ nạp của bạn',
         copy: 'Sao chép',
         copied: 'Đã sao chép',
@@ -1802,12 +1873,14 @@
       { l: 'Desk wallet', a: A(22), d: '2026-12-08', ok: false },
     ];
     const MH = [
+      ['2026-12-09 09:10', 'faucet_t', '1,000.00 USDT', 'credited', 'faucet'],
       ['2026-12-09 09:02', 'deposit', '0.250 ETH', 'pending_conf', '7/12'],
       ['2026-12-09 08:40', 'withdraw', '200.00 USDT', 'broadcast', H(44)],
       ['2026-12-08 17:15', 'w_trans', '500.00 USDT', 'confirmed', 'funding → futures'],
       ['2026-12-08 11:03', 'withdraw', '1,000.00 USDT', 'rejected', 'Address check failed'],
       ['2026-12-07 20:20', 'deposit', '1,500.00 USDT', 'credited', H(33)],
     ];
+    const FC = { USDT: [1000, 5000, 4000], USDC: [1000, 5000, 5000], ETH: [0.5, 2, 1.5] };
     const stC = {
       confirming: 'warn',
       seen: '',
@@ -2025,7 +2098,7 @@
       if (S.wtab === 'withdraw') {
         const amt = 200,
           fee = Number(net.fee);
-        body = `<div class="pad" style="max-width:620px">${sel}<label class="lbl">${t('wl_pick')}<select id="m-to">${WL.map((w) => `<option ${w.ok ? '' : 'disabled'}>${w.l} · ${w.a}${w.ok ? '' : ' (' + t('in24') + ')'}</option>`).join('')}</select></label><div class="field"><label>${t('amount')}</label><input id="m-amt" value="${amt}" inputmode="decimal"><span>${S.asset}</span><button class="btn sm">${t('max')}</button></div><div class="kv"><span>${t('available')}</span><span class="n">1,240.50 ${S.asset}</span></div><div class="kv"><span>${t('min_wd')} / ${t('max_wd')}</span><span class="n">${net.minW} / ${net.maxW || '∞'}</span></div><div class="kv"><span>${t('fee')}</span><span class="n">${net.fee} ${S.asset}</span></div><div class="kv"><span>${t('daily')}</span><span class="n">49,800 ${S.asset}</span></div><div class="kv" style="font-size:14px;color:var(--ink)"><b>${t('receive')}</b><b class="n" id="m-recv">${fmt(amt - fee, S.asset === 'ETH' ? 4 : 2)} ${S.asset}</b></div><div class="form" style="grid-template-columns:1fr auto;align-items:end"><label class="lbl">${t('otp')}<input id="m-otp" inputmode="numeric" maxlength="6" placeholder="••••••"></label><button class="btn" data-toast="OK">${t('send_code')}</button></div><button class="btn pri" data-toast="${t('wd_ok')}">${t('submit_wd')}</button></div>`;
+        body = `<div class="pad" style="max-width:620px">${sel}<label class="lbl">${t('wl_pick')}<select id="m-to">${WL.map((w) => `<option ${w.ok ? '' : 'disabled'}>${w.l} · ${w.a}${w.ok ? '' : ' (' + t('in24') + ')'}</option>`).join('')}</select></label><div class="field"><label>${t('amount')}</label><input id="m-amt" value="${amt}" inputmode="decimal"><span>${S.asset}</span><button class="btn sm">${t('max')}</button></div><div class="kv"><span>${t('available')}</span><span class="n">1,240.50 ${S.asset}</span></div><div class="kv"><span>${t('min_wd')} / ${t('max_wd')}</span><span class="n">${net.minW} / ${net.maxW || '∞'}</span></div><div class="kv"><span>${t('fee')}</span><span class="n">${net.fee} ${S.asset}</span></div><div class="kv"><span>${t('daily')}</span><span class="n">49,800 ${S.asset}</span></div><div class="kv" style="font-size:14px;color:var(--ink)"><b>${t('receive')}</b><b class="n" id="m-recv">${fmt(amt - fee, S.asset === 'ETH' ? 4 : 2)} ${S.asset}</b></div><div class="form" style="grid-template-columns:1fr auto;align-items:end"><label class="lbl">${t('otp')}<input id="m-otp" inputmode="numeric" maxlength="6" placeholder="••••••"></label><button class="btn" data-toast="OK">${t('send_code')}</button></div>${S.demo ? `<div class="alert"><span>🔒 ${t('wd_off')}</span></div><button class="btn pri" disabled style="opacity:.5;cursor:not-allowed" title="${t('wd_off')}">${t('submit_wd')}</button>` : `<button class="btn pri" data-toast="${t('wd_ok')}">${t('submit_wd')}</button>`}</div>`;
       }
       if (S.wtab === 'whitelist')
         body = `<div class="pad"><div class="kv" style="font-size:13px;color:var(--ink)"><span>${t('wl_on')}</span>${tog(true, 'wl')}</div></div>${tbl(
@@ -2040,10 +2113,62 @@
           [[t('time')], [t('type')], [t('amount'), 'r'], [t('state')], [t('tx')]],
           MH.map(
             (x) =>
-              `<tr><td class="n">${x[0]}</td><td>${t(x[1])}</td><td class="r n">${x[2]}</td><td>${chip(x[3], stC[x[3]])}</td><td class="mono mut">${x[4]}</td></tr>`,
+              `<tr><td class="n">${x[0]}</td><td>${t(x[1])}${x[4] === 'faucet' ? ' <span class="chip ox">demo</span>' : ''}</td><td class="r n">${x[2]}</td><td>${chip(x[3], stC[x[3]])}</td><td class="mono mut">${x[4]}</td></tr>`,
           ),
         );
-      return `<div class="member sec"><div class="shead"><div><h1>${t('wallet')}</h1></div></div><div class="pan"><div class="tabs">${tabs.map((k) => `<button aria-selected="${S.wtab === k}" data-wtab="${k}">${t(k)}</button>`).join('')}</div>${body}</div></div>`;
+      return `<div class="member sec"><div class="shead"><div><h1>${t('wallet')}</h1></div>${S.demo ? `<button class="btn pri" data-dlg="1" ${S.paused ? 'disabled style="opacity:.5" title="' + t('paused') + '"' : ''}>+ ${t('topup')}</button>` : ''}</div>${S.dlg ? dlg() : ''}<div class="pan"><div class="tabs">${tabs.map((k) => `<button aria-selected="${S.wtab === k}" data-wtab="${k}">${t(k)}</button>`).join('')}</div>${body}</div></div>`;
+    };
+    function dlg() {
+      const c = FC[S.fa];
+      return `<div class="dlg" data-dlgbg><div class="pan pad" role="dialog" aria-modal="true" aria-labelledby="dlg-h"><h2 id="dlg-h">${t('topup')}</h2><label class="lbl">${t('asset')}<select id="f-asset">${Object.keys(
+        FC,
+      )
+        .map((a) => `<option ${a === S.fa ? 'selected' : ''}>${a}</option>`)
+        .join(
+          '',
+        )}</select></label><div class="field"><label>${t('amount')}</label><input id="f-amt" value="${c[0]}" inputmode="decimal"><span>${S.fa}</span></div><div class="kv"><span>${t('per_req')}</span><span class="n">${c[0]} ${S.fa}</span></div><div class="kv"><span>${t('daily_cap')}</span><span class="n">${c[1]} ${S.fa}</span></div><div class="kv"><span>${t('left_today')}</span><span class="n">${c[2]} ${S.fa}</span></div><div class="bar"><i style="width:${(c[2] / c[1]) * 100}%"></i></div><div class="kv"><span>${t('to')}</span><span>${t('funding')}</span></div><div class="wtabs"><button class="btn pri" data-fok>${t('confirm')}</button><button class="btn" data-dlg="0">${t('cancel')}</button></div></div></div>`;
+    }
+    V.faucet = () => {
+      const tot = [
+        ['USDT', '1,842,000', '58,000', 61],
+        ['USDC', '612,000', '21,000', 24],
+        ['ETH', '410.5', '18.0', 39],
+      ];
+      return (
+        head(
+          'faucet',
+          'faucet_d',
+          `<span class="kv" style="align-self:center;gap:8px">${t('demo_flag')} ${tog(S.demo, 'demo')}</span><span class="kv" style="align-self:center;gap:8px">${t('pause')} ${tog(S.paused, 'pause')}</span>`,
+        ) +
+        (S.paused ? `<div class="alert"><span>⏸ ${t('paused')}</span></div>` : '') +
+        `<div class="pan">${tbl(
+          [
+            [t('asset')],
+            [t('issued_tot'), 'r'],
+            [t('issued_24'), 'r'],
+            [t('requests'), 'r'],
+            [t('per_req'), 'r'],
+            [t('daily_cap'), 'r'],
+          ],
+          tot.map(
+            (x) =>
+              `<tr><td><b>${x[0]}</b></td><td class="r n">${x[1]}</td><td class="r n">${x[2]}</td><td class="r n">${x[3]}</td><td class="r n">${FC[x[0]][0]}</td><td class="r n">${FC[x[0]][1]}</td></tr>`,
+          ),
+        )}</div>` +
+        `<div class="pan"><div class="ph">${t('grant')}</div><div class="pad"><div class="form"><label class="lbl">${t('member_id')}<input id="g-m" placeholder="M-10422"></label><label class="lbl">${t('asset')}<select id="g-a"><option>USDT</option><option>USDC</option><option>ETH</option></select></label><label class="lbl">${t('amount')}<input id="g-amt" inputmode="decimal" placeholder="500"></label></div><label class="lbl">${t('reason')}<textarea id="g-reason" placeholder="${t('reason_ph')}"></textarea></label><div><button class="btn pri" data-grant>${t('grant')}</button></div></div></div>` +
+        `<div class="pan"><div class="ph">${t('audit')}</div>${tbl(
+          [[t('time')], [t('actor')], [t('action')], [t('member_id')], [t('amount'), 'r'], [t('reason')]],
+          [
+            ['09:10', 'M-10422', 'faucet.request', 'M-10422', '1,000.00 USDT', '—'],
+            ['08:55', 'staff-02', 'faucet.grant', 'M-10301', '5,000.00 USDT', 'Load test for futures demo'],
+            ['08:30', 'staff-04', 'faucet.pause', '—', '—', 'Abuse spike from one IP range'],
+            ['08:42', 'staff-04', 'faucet.resume', '—', '—', 'Rate limit tightened'],
+          ].map(
+            (r) =>
+              `<tr>${r.map((c, i) => `<td class="${i === 4 ? 'r n' : i === 0 ? 'n' : ''}">${c}</td>`).join('')}</tr>`,
+          ),
+        )}</div>`
+      );
     };
     function qr() {
       let s = 7,
@@ -2065,7 +2190,7 @@
       return o;
     }
 
-    const ADMIN = ['assets', 'wallets', 'deposits', 'sweeps', 'withdrawals', 'recon', 'signer'];
+    const ADMIN = ['assets', 'wallets', 'deposits', 'sweeps', 'withdrawals', 'recon', 'signer', 'faucet'];
     const badge = { withdrawals: 3, wallets: 1, recon: 1 };
     function render() {
       const isA = ADMIN.includes(S.sec);
@@ -2082,6 +2207,9 @@
             `<button data-sec="${k}" aria-current="${S.sec === k}">${t(k)}${badge[k] ? `<span class="n">${badge[k]}</span>` : ''}</button>`,
         ).join('') +
         `<div class="grp">${t('g_member')}</div><button data-sec="wallet" aria-current="${S.sec === 'wallet'}">${t('wallet')}</button>`;
+      const bn = $('#demo-banner');
+      bn.hidden = !S.demo;
+      bn.innerHTML = `<b>🧪</b><span>${t('demo_banner')}</span>`;
       $('#view').innerHTML = V[S.sec]();
     }
     const go = () => {
@@ -2132,7 +2260,8 @@
       } else if (d.wtab) {
         S.wtab = d.wtab;
         render();
-      } else if (d.tog) b.setAttribute('aria-checked', b.getAttribute('aria-checked') !== 'true');
+      } else if (d.tog && d.tog !== 'demo' && d.tog !== 'pause')
+        b.setAttribute('aria-checked', b.getAttribute('aria-checked') !== 'true');
       else if (d.save !== undefined) {
         const r = $('#a-reason');
         if (!r.value.trim()) {
@@ -2157,9 +2286,33 @@
         navigator.clipboard?.writeText(A(1042, 'D3p')).catch(() => {});
         toast(t('copied'));
       } else if (d.addnet !== undefined) toast(t('new_net_off'));
-      else if (d.toast) toast(d.toast);
+      else if (d.dlg) {
+        S.dlg = d.dlg === '1';
+        render();
+      } else if (d.fok !== undefined) {
+        S.dlg = false;
+        toast(t('topup_ok'));
+        render();
+      } else if (d.grant !== undefined) {
+        const r = $('#g-reason');
+        if (!r.value.trim()) {
+          r.focus();
+          r.style.borderColor = 'var(--down)';
+          return;
+        }
+        toast(t('grant_ok'));
+        render();
+      } else if (d.tog === 'demo' || d.tog === 'pause') {
+        if (d.tog === 'demo') S.demo = !S.demo;
+        else S.paused = !S.paused;
+        render();
+      } else if (d.toast) toast(d.toast);
     });
     document.addEventListener('change', (e) => {
+      if (e.target.id === 'f-asset') {
+        S.fa = e.target.value;
+        render();
+      }
       if (e.target.id === 'm-asset') {
         S.asset = e.target.value;
         render();
