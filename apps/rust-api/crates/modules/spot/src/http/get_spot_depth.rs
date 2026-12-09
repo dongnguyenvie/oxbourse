@@ -24,7 +24,7 @@ pub struct GetSpotDepthQuery {
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[schema(as = SpotDepth)]
-pub struct GetSpotDepthOutputBody {
+pub struct GetSpotDepthResponse {
     /// The id of the last `depth.<symbol>` diff the snapshot includes
     last_update_id: u64,
     bids: Vec<[String; 2]>,
@@ -44,16 +44,16 @@ fn levels(l: &[(u64, u128)]) -> Vec<[String; 2]> {
     tag = "spot",
     summary = "Top 20 levels per side of a spot book with its lastUpdateId",
     params(GetSpotDepthQuery),
-    responses((status = 200, description = "OK", body = GetSpotDepthOutputBody))
+    responses((status = 200, description = "OK", body = GetSpotDepthResponse))
 )]
 pub(super) async fn get_spot_depth(
     State(cases): State<Arc<UseCases>>,
     Query(q): Query<GetSpotDepthQuery>,
-) -> HttpResult<Json<GetSpotDepthOutputBody>> {
+) -> HttpResult<Json<GetSpotDepthResponse>> {
     let symbol = symbol("query.symbol", Some(q.symbol))?
         .ok_or_else(|| invalid("query.symbol", "required"))?;
     let out = cases.get_spot_depth(&symbol).await?;
-    Ok(Json(GetSpotDepthOutputBody {
+    Ok(Json(GetSpotDepthResponse {
         last_update_id: out.last_update_id,
         bids: levels(&out.bids),
         asks: levels(&out.asks),

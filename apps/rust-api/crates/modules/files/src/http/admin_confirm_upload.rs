@@ -21,7 +21,7 @@ pub struct AdminConfirmUploadPath {
 // The response of `adminConfirmUpload`.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct AdminConfirmUploadOutputBody {
+pub struct AdminConfirmUploadResponse {
     file: File,
 }
 
@@ -34,15 +34,15 @@ pub struct AdminConfirmUploadOutputBody {
     summary = "Confirm that the staff member's own upload finished",
     security(("adminBearer" = [])),
     params(AdminConfirmUploadPath),
-    responses((status = 200, description = "OK", body = AdminConfirmUploadOutputBody))
+    responses((status = 200, description = "OK", body = AdminConfirmUploadResponse))
 )]
 pub(super) async fn admin_confirm_upload(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
     Path(path): Path<AdminConfirmUploadPath>,
-) -> HttpResult<Json<AdminConfirmUploadOutputBody>> {
+) -> HttpResult<Json<AdminConfirmUploadResponse>> {
     let f = cases.confirm_file_upload(&path.id, &admin.admin_id).await?;
-    Ok(Json(AdminConfirmUploadOutputBody {
+    Ok(Json(AdminConfirmUploadResponse {
         file: file_of(&cases, f),
     }))
 }

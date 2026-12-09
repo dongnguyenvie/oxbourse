@@ -15,7 +15,7 @@ use crate::app::{AdminGrantFaucetInput, Meta, UseCases};
 // The body of `adminGrantFaucet`.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct AdminGrantFaucetInputBody {
+pub struct AdminGrantFaucetRequest {
     /// The member to credit
     #[schema(format = Uuid)]
     member_id: String,
@@ -35,7 +35,7 @@ pub struct AdminGrantFaucetInputBody {
     summary = "Grant demo faucet money to a member (audited; works while paused)",
     security(("adminBearer" = [])),
     params(("Idempotency-Key" = String, Header, description = "1 to 128 printable ASCII characters; a repeat by the same staff member returns the first grant")),
-    request_body = AdminGrantFaucetInputBody,
+    request_body = AdminGrantFaucetRequest,
     responses((status = 201, description = "Created", body = FaucetGrantOutput))
 )]
 pub(super) async fn admin_grant_faucet(
@@ -43,7 +43,7 @@ pub(super) async fn admin_grant_faucet(
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
     headers: HeaderMap,
-    Json(body): Json<AdminGrantFaucetInputBody>,
+    Json(body): Json<AdminGrantFaucetRequest>,
 ) -> HttpResult<(StatusCode, Json<FaucetGrantOutput>)> {
     cases.require(&admin, FAUCET_GRANT)?;
     let key = idempotency_key(&headers)?;

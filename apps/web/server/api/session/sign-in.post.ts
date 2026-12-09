@@ -1,7 +1,7 @@
 import { defineEventHandler, readBody } from 'h3';
 import { signInWithGoogle, verifyEmailOtp } from '~/core/api/__generated__/server/auth/auth';
 import { restoreAccount } from '~/core/api/__generated__/server/users/users';
-import type { SessionOutputBody } from '~/core/api/__generated__/server/models';
+import type { SessionResponse } from '~/core/api/__generated__/server/models';
 import { WebErrorCode } from '~/core/api/api-errors';
 import { callApi, issueSession, routeError } from '~/core/session/server/session-api';
 import { SIGN_IN_METHODS, type SignInMethod, type SignInRequest } from '~/core/session/session-types';
@@ -11,7 +11,7 @@ import { SIGN_IN_METHODS, type SignInMethod, type SignInRequest } from '~/core/s
  * `input` is untrusted JSON; the API validates it against the operation's input type.
  * `restore` takes the `restoreToken` from an `ACCOUNT_PENDING_DELETION` sign-in (ACC-103).
  */
-const SIGN_IN: Record<SignInMethod, (input: never, options: RequestInit) => Promise<SessionOutputBody>> = {
+const SIGN_IN: Record<SignInMethod, (input: never, options: RequestInit) => Promise<SessionResponse>> = {
   emailOtp: verifyEmailOtp,
   google: signInWithGoogle,
   restore: restoreAccount,

@@ -25,8 +25,8 @@ pub struct AdminReconciliationRunPath {
 // The response of `adminReconciliationRun`: the run and the drift it recorded.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-#[schema(as = AdminReconciliationRunOutput)]
-pub struct AdminReconciliationRunOutputBody {
+#[schema(as = AdminReconciliationRunResponse)]
+pub struct AdminReconciliationRunResponse {
     run: ReconciliationRunBody,
     #[schema(nullable = true)]
     drifts: Vec<DriftBody>,
@@ -40,14 +40,14 @@ pub struct AdminReconciliationRunOutputBody {
     summary = "One reconciliation run and its drift",
     security(("adminBearer" = [])),
     params(AdminReconciliationRunPath),
-    responses((status = 200, description = "OK", body = AdminReconciliationRunOutputBody))
+    responses((status = 200, description = "OK", body = AdminReconciliationRunResponse))
 )]
 pub(super) async fn admin_reconciliation_run(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
     Path(path): Path<AdminReconciliationRunPath>,
-) -> HttpResult<Json<AdminReconciliationRunOutputBody>> {
+) -> HttpResult<Json<AdminReconciliationRunResponse>> {
     cases
         .require(
             &admin,
@@ -60,8 +60,8 @@ pub(super) async fn admin_reconciliation_run(
     let (run, drifts) = cases
         .reconciliation_run(id)
         .await?
-        .ok_or_else(|| AppError::not_found(""))?;
-    Ok(Json(AdminReconciliationRunOutputBody {
+        .ok_or_else(|| AppError::not_found("no such reconciliation run"))?;
+    Ok(Json(AdminReconciliationRunResponse {
         run: run.into(),
         drifts: drifts.into_iter().map(Into::into).collect(),
     }))

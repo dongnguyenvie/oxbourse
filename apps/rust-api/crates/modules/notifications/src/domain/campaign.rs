@@ -63,7 +63,7 @@ pub struct CampaignView {
 
 /// The whole content of a campaign (MKT-7): both locales, a plain text body.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CampaignContent {
+pub struct CampaignContentRequest {
     pub name: String,
     pub segment: CampaignSegment,
     pub subject_en: String,
@@ -78,7 +78,7 @@ pub struct CampaignContent {
 }
 
 /// The input trimmed the way it is stored: text trimmed, an empty call to action is `NULL`.
-impl CampaignContent {
+impl CampaignContentRequest {
     pub fn trimmed(self) -> Self {
         let t = |s: String| s.trim().to_owned();
         Self {

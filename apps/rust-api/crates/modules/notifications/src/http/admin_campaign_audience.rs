@@ -23,7 +23,7 @@ pub struct AdminCampaignAudienceQuery {
 // The response of `adminCampaignAudience`.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct AdminCampaignAudienceOutputBody {
+pub struct AdminCampaignAudienceResponse {
     #[schema(format = Int64)]
     count: i64,
 }
@@ -36,14 +36,14 @@ pub struct AdminCampaignAudienceOutputBody {
     summary = "Members a segment would reach now",
     security(("adminBearer" = [])),
     params(AdminCampaignAudienceQuery),
-    responses((status = 200, description = "OK", body = AdminCampaignAudienceOutputBody))
+    responses((status = 200, description = "OK", body = AdminCampaignAudienceResponse))
 )]
 pub(super) async fn admin_campaign_audience(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
     Query(q): Query<AdminCampaignAudienceQuery>,
-) -> HttpResult<Json<AdminCampaignAudienceOutputBody>> {
+) -> HttpResult<Json<AdminCampaignAudienceResponse>> {
     cases
         .permit(
             &admin,
@@ -58,7 +58,7 @@ pub(super) async fn admin_campaign_audience(
         .await?;
     let segment = q.segment.unwrap_or(SegmentChoice::AllOptedIn);
     let count = cases.admin_campaign_audience(segment.into()).await?;
-    Ok(Json(AdminCampaignAudienceOutputBody {
+    Ok(Json(AdminCampaignAudienceResponse {
         count: i64::try_from(count).unwrap_or(i64::MAX),
     }))
 }

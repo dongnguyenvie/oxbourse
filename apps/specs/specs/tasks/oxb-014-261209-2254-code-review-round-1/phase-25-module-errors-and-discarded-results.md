@@ -3,18 +3,21 @@ title: OXB-14.25 Module errors and discarded results
 id: OXB-14.25
 kind: phase
 plan: OXB-14
-status: todo
+status: done
 area: rust
 model: sonnet
 brainstorm: no
 priority: P2
-owner:
-branch:
+owner: Dong Nguyen
+branch: dongnguyenvie/oxb-14-25
 blocked_by: [OXB-14.14, OXB-14.15, OXB-14.21]
 specs: [ENG-585, ENG-80]
 created: 2026-12-09
-updated: "2026-12-09"
+updated: "2026-12-10"
 order: 25
+started: "2026-12-10"
+finished: "2026-12-10"
+minutes: 12
 ---
 
 # OXB-14.25 Module errors and discarded results
@@ -65,3 +68,6 @@ Error constructors per module; `warn` on every fail-open; no redundant rollbacks
 ## Notes
 
 ## Log
+
+- 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 12m: domain/errors.rs for the 8 modules, warn on fail-open, record_audit returns (), redundant rollbacks removed

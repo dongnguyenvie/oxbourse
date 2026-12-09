@@ -56,7 +56,7 @@ impl From<domain::DepositNetwork> for DepositNetwork {
 // The response of `depositAddress`.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct DepositAddressOutputBody {
+pub struct DepositAddressResponse {
     asset: String,
     /// The member's EIP-55 deposit address, the same on every network listed
     address: String,
@@ -71,13 +71,13 @@ pub struct DepositAddressOutputBody {
     summary = "My deposit address for an asset and the networks that take deposits",
     security(("memberBearer" = [])),
     params(DepositAddressQuery),
-    responses((status = 200, description = "OK", body = DepositAddressOutputBody))
+    responses((status = 200, description = "OK", body = DepositAddressResponse))
 )]
 pub(super) async fn deposit_address(
     State(cases): State<Arc<UseCases>>,
     MemberAuth(member): MemberAuth,
     Query(q): Query<DepositAddressQuery>,
-) -> HttpResult<Json<DepositAddressOutputBody>> {
+) -> HttpResult<Json<DepositAddressResponse>> {
     let asset = q.asset.trim();
     if asset.is_empty()
         || asset.len() > 12
@@ -88,7 +88,7 @@ pub(super) async fn deposit_address(
         return Err(invalid("query.asset", "expected an asset code").into());
     }
     let out = cases.deposit_address(&member.user_id, asset).await?;
-    Ok(Json(DepositAddressOutputBody {
+    Ok(Json(DepositAddressResponse {
         asset: out.asset,
         address: out.address,
         networks: out.networks.into_iter().map(Into::into).collect(),

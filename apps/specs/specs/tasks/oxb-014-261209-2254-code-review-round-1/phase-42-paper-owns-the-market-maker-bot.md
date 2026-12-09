@@ -1,6 +1,6 @@
 ---
-title: OXB-14.40 Paper module owns the market-maker bot
-id: OXB-14.40
+title: OXB-14.42 Paper module owns the market-maker bot
+id: OXB-14.42
 kind: phase
 plan: OXB-14
 status: todo
@@ -10,14 +10,14 @@ brainstorm: no
 priority: P3
 owner:
 branch:
-blocked_by: [OXB-14.9, OXB-14.38]
+blocked_by: [OXB-14.9, OXB-14.40]
 specs: [ENG-580, ENG-583, PAP-10, PAP-11]
 created: 2026-12-10
 updated: 2026-12-10
-order: 40
+order: 42
 ---
 
-# OXB-14.40 Paper module owns the market-maker bot
+# OXB-14.42 Paper module owns the market-maker bot
 
 Plan: [OXB-14](./plan)
 

@@ -19,7 +19,7 @@ use crate::domain::OrderRequest;
 // strings.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct PlaceFuturesOrderInputBody {
+pub struct PlaceFuturesOrderRequest {
     /// The perp market, e.g. `BTCUSDTPERP`
     #[schema(pattern = r"^[A-Z0-9]{1,20}$")]
     symbol: String,
@@ -77,7 +77,7 @@ pub struct PlaceFuturesOrderInputBody {
     summary = "Place a futures order; 202 when the engine has not answered within 1 s. A stop, stop-limit, take-profit or stop-loss order answers 200 `UNTRIGGERED`",
     security(("memberBearer" = [])),
     params(("Idempotency-Key" = String, Header, description = "1 to 128 printable ASCII characters; a repeat returns the order of the first request (XAP-2)")),
-    request_body = PlaceFuturesOrderInputBody,
+    request_body = PlaceFuturesOrderRequest,
     responses(
         (status = 200, description = "The engine answered: the order as it stands (status rejected for an engine reject)", body = FuturesOrderBody),
         (status = 202, description = "Durable on the log, not answered yet: poll getFuturesOrder (XAP-5)", body = FuturesOrderBody)
@@ -87,7 +87,7 @@ pub(super) async fn place_futures_order(
     State(cases): State<Arc<UseCases>>,
     auth: MemberAuth,
     headers: HeaderMap,
-    Json(body): Json<PlaceFuturesOrderInputBody>,
+    Json(body): Json<PlaceFuturesOrderRequest>,
 ) -> HttpResult<(StatusCode, Json<FuturesOrderBody>)> {
     let key = idempotency_key(&headers)?;
     let symbol = required_symbol("body.symbol", body.symbol)?;

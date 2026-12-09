@@ -57,7 +57,7 @@ impl From<&PoolRow> for PoolSymbolBody {
 /// The pool P&L per symbol and in total.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct AdminBinaryPoolOutputBody {
+pub struct AdminBinaryPoolResponse {
     /// `real` or `paper`
     book: String,
     since: DateTime<Utc>,
@@ -93,14 +93,14 @@ fn total(report: &PoolReport) -> PoolSymbolBody {
     summary = "Binary pool P&L per symbol",
     security(("adminBearer" = [])),
     params(AdminBinaryPoolQuery),
-    responses((status = 200, description = "OK", body = AdminBinaryPoolOutputBody))
+    responses((status = 200, description = "OK", body = AdminBinaryPoolResponse))
 )]
 pub(super) async fn admin_binary_pool(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
     Query(q): Query<AdminBinaryPoolQuery>,
-) -> HttpResult<Json<AdminBinaryPoolOutputBody>> {
+) -> HttpResult<Json<AdminBinaryPoolResponse>> {
     cases
         .permit(
             &admin,
@@ -111,7 +111,7 @@ pub(super) async fn admin_binary_pool(
         .await?;
     let book = q.book.unwrap_or_else(|| "real".to_owned());
     let report = cases.admin_binary_pool(&book, q.days).await?;
-    Ok(Json(AdminBinaryPoolOutputBody {
+    Ok(Json(AdminBinaryPoolResponse {
         book,
         since: report.since,
         symbols: report.rows.iter().map(Into::into).collect(),

@@ -2,6 +2,7 @@
 //! (LED-5), the no-negative rule of member accounts (LED-6) and the SQL names of the enums.
 
 pub mod adjustment;
+pub mod errors;
 pub mod jobs;
 pub mod reconcile;
 

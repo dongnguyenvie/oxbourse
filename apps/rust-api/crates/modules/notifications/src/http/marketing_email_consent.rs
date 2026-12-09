@@ -72,11 +72,11 @@ pub struct MarketingConsent {
 }
 
 #[derive(Debug, Serialize, ToSchema)]
-pub struct MarketingEmailConsentOutputBody {
+pub struct MarketingEmailConsentResponse {
     consent: MarketingConsent,
 }
 
-impl From<ConsentState> for MarketingEmailConsentOutputBody {
+impl From<ConsentState> for MarketingEmailConsentResponse {
     fn from(c: ConsentState) -> Self {
         Self {
             consent: MarketingConsent {
@@ -95,12 +95,12 @@ impl From<ConsentState> for MarketingEmailConsentOutputBody {
     tag = "notifications",
     summary = "Marketing email consent",
     security(("memberBearer" = [])),
-    responses((status = 200, description = "OK", body = MarketingEmailConsentOutputBody))
+    responses((status = 200, description = "OK", body = MarketingEmailConsentResponse))
 )]
 pub(super) async fn marketing_email_consent(
     State(cases): State<Arc<UseCases>>,
     MemberAuth(m): MemberAuth,
-) -> HttpResult<Json<MarketingEmailConsentOutputBody>> {
+) -> HttpResult<Json<MarketingEmailConsentResponse>> {
     let c = cases.marketing_consent(&m.user_id).await?;
     Ok(Json(c.into()))
 }

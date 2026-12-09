@@ -30,17 +30,14 @@ impl UseCases {
         let id = ids::new().to_string();
         let mut tx = self.db.begin().await.map_err(AppError::internal)?;
         if let Err(e) = self.repo.insert_asset(tx.conn(), &id, &input).await {
-            let _ = tx.rollback().await;
             return Err(from_db(e));
         }
         let asset = match self.repo.find_asset(tx.conn(), &id).await {
             Ok(Some(a)) => a,
             Ok(None) => {
-                let _ = tx.rollback().await;
                 return Err(AppError::internal("asset vanished after insert"));
             }
             Err(e) => {
-                let _ = tx.rollback().await;
                 return Err(AppError::internal(e));
             }
         };

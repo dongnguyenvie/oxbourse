@@ -56,27 +56,21 @@ impl UseCases {
             .create_account(tx.conn(), &created, actor_id)
             .await
         {
-            let _ = tx.rollback().await;
             return Err(map_constraint(
                 e,
                 &[("admin_accounts_email_key", email_in_use)],
             ));
         }
-        if let Err(e) = self
-            .record_account_change(
-                &mut tx,
-                caller,
-                actor_id,
-                &created.id,
-                ACTION_CREATE,
-                None,
-                Some(json!({ "role": role.as_str() })),
-            )
-            .await
-        {
-            let _ = tx.rollback().await;
-            return Err(e);
-        }
+        self.record_account_change(
+            &mut tx,
+            caller,
+            actor_id,
+            &created.id,
+            ACTION_CREATE,
+            None,
+            Some(json!({ "role": role.as_str() })),
+        )
+        .await?;
         tx.commit().await?;
         let queued = match self.send_invite(&email, role.as_str(), &temporary).await {
             Ok(()) => true,

@@ -1,4 +1,4 @@
-import type { AdminCreateSpotMarketInputBody } from '~/core/api/__generated__/admin/models';
+import type { AdminCreateSpotMarketRequest } from '~/core/api/__generated__/admin/models';
 import type { AssetBody, SpotMarket } from '~/core/api/__generated__/member/models';
 import {
   adminCreateSpotMarket,
@@ -13,7 +13,7 @@ import { ref } from 'vue';
 
 export type AdminMarketRow = SpotMarket;
 export type AdminMarketAsset = AssetBody;
-export type AdminMarketInput = AdminCreateSpotMarketInputBody;
+export type AdminMarketInput = AdminCreateSpotMarketRequest;
 
 /**
  * Spot markets (XAD-21, `exchange:markets_write`): the list with the asset registry the create

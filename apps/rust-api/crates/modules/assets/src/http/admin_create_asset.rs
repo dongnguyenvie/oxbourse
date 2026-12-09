@@ -8,13 +8,13 @@ use oxb_kernel_http::{AdminAuth, HttpResult, Json, RequestContext};
 use serde::Deserialize;
 use utoipa::ToSchema;
 
-use super::schemas::{AdminAssetOutputBody, meta, require};
+use super::schemas::{AdminAssetResponse, meta, require};
 use crate::app::{AdminCreateAssetInput, UseCases};
 
 // The body of `adminCreateAsset`.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct AdminCreateAssetInputBody {
+pub struct AdminCreateAssetRequest {
     /// Upper-case letters and digits, 2..12.
     #[schema(pattern = r"^[A-Z0-9]{2,12}$", examples("USDT"))]
     code: String,
@@ -32,15 +32,15 @@ pub struct AdminCreateAssetInputBody {
     tag = "admin-assets",
     summary = "Add an asset",
     security(("adminBearer" = [])),
-    request_body = AdminCreateAssetInputBody,
-    responses((status = 201, description = "Created", body = AdminAssetOutputBody))
+    request_body = AdminCreateAssetRequest,
+    responses((status = 201, description = "Created", body = AdminAssetResponse))
 )]
 pub(super) async fn admin_create_asset(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
-    Json(body): Json<AdminCreateAssetInputBody>,
-) -> HttpResult<(StatusCode, Json<AdminAssetOutputBody>)> {
+    Json(body): Json<AdminCreateAssetRequest>,
+) -> HttpResult<(StatusCode, Json<AdminAssetResponse>)> {
     let meta = meta(ctx);
     require(&cases, &admin, &meta, "adminCreateAsset").await?;
     let out = cases

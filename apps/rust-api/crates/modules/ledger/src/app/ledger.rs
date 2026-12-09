@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use oxb_kernel_core::{AppError, Clock, codes, ids};
+use oxb_kernel_core::{AppError, Clock, ids};
 use oxb_kernel_db::{Conn, Tx};
 use oxb_mod_ledger_port::{
     AccountKey, Amount, Balance, Book, EntryKind, Hold, HoldCapture, HoldStatus, MemberBalance,
@@ -136,10 +136,7 @@ impl Ledger {
         infra::insert_entry(tx, &row, &rows).await?;
         for (b, balance) in next {
             if !infra::set_balance(tx, b.account_id, balance, b.version, now).await? {
-                return Err(AppError::conflict(
-                    codes::RESOURCE_VERSION_CONFLICT,
-                    "ledger balance moved under its lock",
-                ));
+                return Err(crate::domain::errors::balance_moved());
             }
         }
         Ok(PostedEntry {

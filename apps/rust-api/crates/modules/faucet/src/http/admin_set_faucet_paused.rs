@@ -14,7 +14,7 @@ use crate::app::{Meta, UseCases};
 // The body of `adminSetFaucetPaused`.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct AdminSetFaucetPausedInputBody {
+pub struct AdminSetFaucetPausedRequest {
     /// True pauses member top-ups, false resumes them
     paused: bool,
 }
@@ -26,14 +26,14 @@ pub struct AdminSetFaucetPausedInputBody {
     tag = "admin-faucet",
     summary = "Pause or resume member faucet top-ups without a restart (audited)",
     security(("adminBearer" = [])),
-    request_body = AdminSetFaucetPausedInputBody,
+    request_body = AdminSetFaucetPausedRequest,
     responses((status = 200, description = "OK", body = FaucetStats))
 )]
 pub(super) async fn admin_set_faucet_paused(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
-    Json(body): Json<AdminSetFaucetPausedInputBody>,
+    Json(body): Json<AdminSetFaucetPausedRequest>,
 ) -> HttpResult<Json<FaucetStats>> {
     cases.require(&admin, FAUCET_GRANT)?;
     let out = cases

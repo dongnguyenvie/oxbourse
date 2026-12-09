@@ -14,7 +14,7 @@ use crate::app::{CreateApiKeyInput, UseCases};
 // The body of `createApiKey` (XAP-6).
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct CreateApiKeyInputBody {
+pub struct CreateApiKeyRequest {
     /// 1 to 64 characters after trimming
     #[schema(min_length = 1, max_length = 64)]
     label: String,
@@ -30,7 +30,7 @@ pub struct CreateApiKeyInputBody {
 // The response of `createApiKey`: the key and its secret, shown this once (XAP-3).
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct CreateApiKeyOutputBody {
+pub struct CreateApiKeyResponse {
     api_key: ApiKeyBody,
     /// The HMAC secret (64 hex); never returned again
     secret_key: String,
@@ -44,14 +44,14 @@ pub struct CreateApiKeyOutputBody {
     summary = "Create an API key; the secret is in this response only",
     description = "Needs an email OTP step-up within the last 5 minutes (SEC-9): 403 `STEP_UP_REQUIRED` otherwise.",
     security(("memberBearer" = [])),
-    request_body = CreateApiKeyInputBody,
-    responses((status = 201, description = "Created", body = CreateApiKeyOutputBody))
+    request_body = CreateApiKeyRequest,
+    responses((status = 201, description = "Created", body = CreateApiKeyResponse))
 )]
 pub(super) async fn create_api_key(
     State(cases): State<Arc<UseCases>>,
     auth: MemberAuth,
-    Json(body): Json<CreateApiKeyInputBody>,
-) -> HttpResult<(StatusCode, Json<CreateApiKeyOutputBody>)> {
+    Json(body): Json<CreateApiKeyRequest>,
+) -> HttpResult<(StatusCode, Json<CreateApiKeyResponse>)> {
     // SEC-9: a stolen access token alone never mints a key.
     cases.guards().require_step_up(&auth.0).await?;
     let out = cases
@@ -64,7 +64,7 @@ pub(super) async fn create_api_key(
         .await?;
     Ok((
         StatusCode::CREATED,
-        Json(CreateApiKeyOutputBody {
+        Json(CreateApiKeyResponse {
             api_key: out.key.into(),
             secret_key: out.secret_key,
         }),

@@ -5,8 +5,8 @@ use std::sync::Arc;
 use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
 use chrono::{DateTime, Utc};
+use oxb_kernel_core::AppError;
 use oxb_kernel_core::enums::Locale;
-use oxb_kernel_core::{AppError, FieldError};
 use oxb_kernel_http::{GuardState, HttpError, MemberAuth, MemberPrincipal};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
@@ -47,9 +47,7 @@ impl FromRequestParts<Arc<UseCases>> for ConsentedMember {
 }
 
 /// A 422 for one refused field.
-pub fn invalid(location: &str, message: &str) -> AppError {
-    AppError::validation([FieldError::new(location, message)])
-}
+pub use oxb_kernel_core::validate::invalid;
 
 // The onboarding status of an account.
 #[derive(Debug, Serialize, ToSchema)]
@@ -100,11 +98,11 @@ impl From<Me> for MyAccount {
 // The response of `me`, `updateOnboarding`, `completeOnboarding` and `updateLocale`.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct MeOutputBody {
+pub struct MeResponse {
     me: MyAccount,
 }
 
-impl From<Me> for MeOutputBody {
+impl From<Me> for MeResponse {
     fn from(m: Me) -> Self {
         Self { me: m.into() }
     }
@@ -153,11 +151,11 @@ impl From<IdentityRow> for MemberIdentity {
 // The linked identity.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct IdentityOutputBody {
+pub struct IdentityResponse {
     identity: MemberIdentity,
 }
 
-impl From<IdentityRow> for IdentityOutputBody {
+impl From<IdentityRow> for IdentityResponse {
     fn from(i: IdentityRow) -> Self {
         Self { identity: i.into() }
     }
@@ -174,11 +172,11 @@ pub struct ContactChangeRequest {
 // The pending change.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct ContactChangeOutputBody {
+pub struct ContactChangeResponse {
     request: ContactChangeRequest,
 }
 
-impl From<ContactChange> for ContactChangeOutputBody {
+impl From<ContactChange> for ContactChangeResponse {
     fn from(r: ContactChange) -> Self {
         Self {
             request: ContactChangeRequest {
@@ -192,12 +190,12 @@ impl From<ContactChange> for ContactChangeOutputBody {
 // The 6-digit code.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct ConfirmCodeInput {
+pub struct ConfirmCodeRequest {
     #[schema(pattern = r"^\s*\d{6}\s*$")]
     pub code: String,
 }
 
-impl ConfirmCodeInput {
+impl ConfirmCodeRequest {
     /// The code, or a 422 for a `pattern` mismatch.
     pub fn checked(self) -> Result<String, AppError> {
         let t = self.code.trim();

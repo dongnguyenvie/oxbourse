@@ -42,7 +42,7 @@ impl From<PaperWallet> for PaperWalletBody {
 /// The response of `paperAccount`, `claimPaperFunds` and `resetPaperAccount`.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct PaperAccountOutputBody {
+pub struct PaperAccountResponse {
     /// The asset code of the paper book (`USDT`).
     asset: String,
     /// Decimals of the minor unit.
@@ -55,7 +55,7 @@ pub struct PaperAccountOutputBody {
     next_claim_at: Option<DateTime<Utc>>,
 }
 
-impl From<PaperAccount> for PaperAccountOutputBody {
+impl From<PaperAccount> for PaperAccountResponse {
     fn from(a: PaperAccount) -> Self {
         Self {
             asset: a.asset,
@@ -79,12 +79,12 @@ pub(super) fn member_id(user_id: &str) -> Result<Uuid, AppError> {
     tag = "paper",
     summary = "Paper account: balances, faucet amount and next claim",
     security(("memberBearer" = [])),
-    responses((status = 200, description = "OK", body = PaperAccountOutputBody))
+    responses((status = 200, description = "OK", body = PaperAccountResponse))
 )]
 pub(super) async fn paper_account(
     State(cases): State<Arc<UseCases>>,
     MemberAuth(m): MemberAuth,
-) -> HttpResult<Json<PaperAccountOutputBody>> {
+) -> HttpResult<Json<PaperAccountResponse>> {
     let out = cases.paper_account(member_id(&m.user_id)?).await?;
     Ok(Json(out.into()))
 }

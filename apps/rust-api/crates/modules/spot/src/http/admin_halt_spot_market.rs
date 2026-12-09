@@ -8,7 +8,7 @@ use oxb_kernel_http::{AdminAuth, HttpResult, Json, Path, RequestContext};
 use serde::Deserialize;
 use utoipa::IntoParams;
 
-use super::list_spot_markets::SpotMarketOutputBody;
+use super::list_spot_markets::SpotMarketResponse;
 use super::schemas::meta;
 use crate::app::UseCases;
 
@@ -27,14 +27,14 @@ pub struct AdminHaltSpotMarketPath {
     summary = "Halt a spot market: cancels only",
     security(("adminBearer" = [])),
     params(AdminHaltSpotMarketPath),
-    responses((status = 200, description = "OK", body = SpotMarketOutputBody))
+    responses((status = 200, description = "OK", body = SpotMarketResponse))
 )]
 pub(super) async fn admin_halt_spot_market(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
     Path(path): Path<AdminHaltSpotMarketPath>,
-) -> HttpResult<Json<SpotMarketOutputBody>> {
+) -> HttpResult<Json<SpotMarketResponse>> {
     let meta = meta(ctx);
     cases
         .require(
@@ -47,7 +47,7 @@ pub(super) async fn admin_halt_spot_market(
     let (market, served) = cases
         .admin_halt_spot_market(&admin.admin_id, &path.symbol, meta)
         .await?;
-    Ok(Json(SpotMarketOutputBody::of(market, served)))
+    Ok(Json(SpotMarketResponse::of(market, served)))
 }
 
 #[cfg(test)]

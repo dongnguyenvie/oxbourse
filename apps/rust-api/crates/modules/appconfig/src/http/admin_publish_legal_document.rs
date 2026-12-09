@@ -15,7 +15,7 @@ use crate::app::{PublishInput, UseCases};
 // The body of `adminPublishLegalDocument`.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct AdminPublishLegalDocumentInputBody {
+pub struct AdminPublishLegalDocumentRequest {
     #[serde(rename = "type")]
     #[schema(inline)]
     doc_type: LegalType,
@@ -48,7 +48,7 @@ impl From<PublishLocale> for Locale {
 // The output of `adminPublishLegalDocument`.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct AdminPublishLegalDocumentOutputBody {
+pub struct AdminPublishLegalDocumentResponse {
     document: LegalDocument,
 }
 
@@ -59,15 +59,15 @@ pub struct AdminPublishLegalDocumentOutputBody {
     tag = "admin-appconfig",
     summary = "Publish a legal document version",
     security(("adminBearer" = [])),
-    request_body = AdminPublishLegalDocumentInputBody,
-    responses((status = 201, description = "Created", body = AdminPublishLegalDocumentOutputBody))
+    request_body = AdminPublishLegalDocumentRequest,
+    responses((status = 201, description = "Created", body = AdminPublishLegalDocumentResponse))
 )]
 pub(super) async fn admin_publish_legal_document(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
-    Json(body): Json<AdminPublishLegalDocumentInputBody>,
-) -> HttpResult<(StatusCode, Json<AdminPublishLegalDocumentOutputBody>)> {
+    Json(body): Json<AdminPublishLegalDocumentRequest>,
+) -> HttpResult<(StatusCode, Json<AdminPublishLegalDocumentResponse>)> {
     let meta = meta(ctx);
     cases
         .require(
@@ -97,7 +97,7 @@ pub(super) async fn admin_publish_legal_document(
         .await?;
     Ok((
         StatusCode::CREATED,
-        Json(AdminPublishLegalDocumentOutputBody {
+        Json(AdminPublishLegalDocumentResponse {
             document: doc.into(),
         }),
     ))

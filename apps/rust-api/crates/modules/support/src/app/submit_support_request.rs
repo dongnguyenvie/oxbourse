@@ -1,7 +1,8 @@
+use crate::domain::errors;
 use oxb_kernel_core::enums::{
     DevicePlatform, FileFeatureType, SupportCategory, SupportRequestStatus,
 };
-use oxb_kernel_core::{AppError, codes, ids, validate};
+use oxb_kernel_core::{AppError, ids, validate};
 
 use super::{Row, UseCases};
 use crate::domain::{MESSAGE_MAX, MESSAGE_MIN, Request, email_required, invalid_attachment};
@@ -35,15 +36,12 @@ impl UseCases {
             return Err(email_required());
         }
         if !email.is_empty() && !validate::email(&email) {
-            return Err(AppError::bad_request(codes::INVALID_EMAIL, ""));
+            return Err(errors::invalid_email());
         }
         let msg = input.message.trim().to_owned();
         let n = msg.chars().count();
         if !(MESSAGE_MIN..=MESSAGE_MAX).contains(&n) {
-            return Err(AppError::bad_request(
-                codes::VALIDATION_FAILED,
-                "message must be 10 to 2000 characters",
-            ));
+            return Err(errors::invalid_message());
         }
 
         let mut r = Request {
@@ -81,8 +79,11 @@ impl UseCases {
             r.attachment_file_id = Some(fid.clone());
         }
         if let Err(e) = self.repo.create(self.db.conn(), &r).await {
-            if attached && let Some(fid) = &r.attachment_file_id {
-                let _ = self.files.release(fid).await;
+            if attached
+                && let Some(fid) = &r.attachment_file_id
+                && let Err(e) = self.files.release(fid).await
+            {
+                tracing::warn!(error = %e, file_id = %fid, "support attachment release failed (ENG-80)");
             }
             return Err(e.into());
         }

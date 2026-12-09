@@ -10,6 +10,7 @@ use oxb_kernel_core::{AppError, codes};
 use oxb_mod_apikeys_port::{ApiPrincipal, KeyRequest, RateClass, SignedRequest};
 
 use super::{UseCases, cache, crypto, scopes_of};
+use crate::domain::errors::{self, unauthenticated};
 use crate::domain::{self, LAST_USED_EVERY};
 use crate::infra::{self, KeyRow};
 
@@ -41,10 +42,6 @@ pub fn grants(scopes: &[ApiKeyScope], need: ApiKeyScope) -> bool {
         ApiKeyScope::Trade => scopes.contains(&ApiKeyScope::Trade),
         ApiKeyScope::Read => !scopes.is_empty(),
     }
-}
-
-fn unauthenticated(code: &'static str, message: &str) -> AppError {
-    AppError::new(401, code, message)
 }
 
 impl UseCases {
@@ -121,10 +118,7 @@ impl UseCases {
             ));
         }
         if !domain::ip_allowed(&row.ip_allowlist, client_ip) {
-            return Err(AppError::forbidden(
-                codes::IP_NOT_ALLOWED,
-                "this IP is not on the key's allow-list",
-            ));
+            return Err(errors::ip_not_allowed());
         }
         Ok(row)
     }
@@ -168,10 +162,7 @@ impl UseCases {
 
         let scopes = scopes_of(&row.scopes);
         if !grants(&scopes, scope) {
-            return Err(AppError::forbidden(
-                codes::SCOPE_REQUIRED,
-                "the API key lacks the scope of this operation",
-            ));
+            return Err(errors::scope_required());
         }
 
         self.mark_used(row.id, now).await;

@@ -14,7 +14,7 @@ use crate::app::{SetFuturesLeverageInput, UseCases};
 // The body of `setFuturesLeverage` (RSK-10).
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct SetFuturesLeverageInputBody {
+pub struct SetFuturesLeverageRequest {
     /// The perp market
     #[schema(pattern = r"^[A-Z0-9]{1,20}$")]
     symbol: String,
@@ -31,14 +31,14 @@ pub struct SetFuturesLeverageInputBody {
     summary = "Set the member's leverage on a perp market; lowering it tops the margin up from free collateral",
     security(("memberBearer" = [])),
     params(("Idempotency-Key" = String, Header, description = "1 to 128 printable ASCII characters; a repeat returns the position as it is now (XAP-2)")),
-    request_body = SetFuturesLeverageInputBody,
+    request_body = SetFuturesLeverageRequest,
     responses((status = 200, description = "The position at its new leverage", body = FuturesPositionBody))
 )]
 pub(super) async fn set_futures_leverage(
     State(cases): State<Arc<UseCases>>,
     auth: MemberAuth,
     headers: HeaderMap,
-    Json(body): Json<SetFuturesLeverageInputBody>,
+    Json(body): Json<SetFuturesLeverageRequest>,
 ) -> HttpResult<Json<FuturesPositionBody>> {
     let key = idempotency_key(&headers)?;
     if !(1..=125).contains(&body.leverage) {

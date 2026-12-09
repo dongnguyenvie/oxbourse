@@ -22,7 +22,7 @@ pub struct AdminRejectWithdrawalPath {
 // The body of `adminRejectWithdrawal`.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct AdminRejectWithdrawalInputBody {
+pub struct AdminRejectWithdrawalRequest {
     /// Shown to the member
     #[schema(min_length = 1, max_length = 500)]
     reason: String,
@@ -31,7 +31,7 @@ pub struct AdminRejectWithdrawalInputBody {
 // The response of `adminRejectWithdrawal`.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct AdminRejectWithdrawalOutputBody {
+pub struct AdminRejectWithdrawalResponse {
     withdrawal: AdminWithdrawal,
 }
 
@@ -43,16 +43,16 @@ pub struct AdminRejectWithdrawalOutputBody {
     summary = "Reject a withdrawal waiting for review and release its hold",
     security(("adminBearer" = [])),
     params(AdminRejectWithdrawalPath),
-    request_body = AdminRejectWithdrawalInputBody,
-    responses((status = 200, description = "OK", body = AdminRejectWithdrawalOutputBody))
+    request_body = AdminRejectWithdrawalRequest,
+    responses((status = 200, description = "OK", body = AdminRejectWithdrawalResponse))
 )]
 pub(super) async fn admin_reject_withdrawal(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
     Path(path): Path<AdminRejectWithdrawalPath>,
-    Json(body): Json<AdminRejectWithdrawalInputBody>,
-) -> HttpResult<Json<AdminRejectWithdrawalOutputBody>> {
+    Json(body): Json<AdminRejectWithdrawalRequest>,
+) -> HttpResult<Json<AdminRejectWithdrawalResponse>> {
     cases.require(&admin, WITHDRAW_APPROVE)?;
     let w = cases
         .admin_reject_withdrawal(
@@ -66,7 +66,7 @@ pub(super) async fn admin_reject_withdrawal(
             },
         )
         .await?;
-    Ok(Json(AdminRejectWithdrawalOutputBody {
+    Ok(Json(AdminRejectWithdrawalResponse {
         withdrawal: w.into(),
     }))
 }

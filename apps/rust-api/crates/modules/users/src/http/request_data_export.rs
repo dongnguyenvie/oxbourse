@@ -27,12 +27,12 @@ pub struct DataExport {
 // The latest export, or null (`myDataExport`); the export just queued (`requestDataExport`).
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct DataExportOutputBody {
+pub struct DataExportResponse {
     #[schema(required = true, nullable = false)]
     data_export: Option<DataExport>,
 }
 
-impl DataExportOutputBody {
+impl DataExportResponse {
     pub(super) fn of(e: Option<DataExportRow>) -> Self {
         Self {
             data_export: e.map(|e| DataExport {
@@ -53,12 +53,12 @@ impl DataExportOutputBody {
     tag = "users",
     summary = "Ask for a copy of my data",
     security(("memberBearer" = [])),
-    responses((status = 200, description = "OK", body = DataExportOutputBody))
+    responses((status = 200, description = "OK", body = DataExportResponse))
 )]
 pub(super) async fn request_data_export(
     State(cases): State<Arc<UseCases>>,
     member: ConsentedMember,
-) -> HttpResult<Json<DataExportOutputBody>> {
+) -> HttpResult<Json<DataExportResponse>> {
     let export = cases.request_data_export(&member.user_id).await?;
-    Ok(Json(DataExportOutputBody::of(Some(export))))
+    Ok(Json(DataExportResponse::of(Some(export))))
 }

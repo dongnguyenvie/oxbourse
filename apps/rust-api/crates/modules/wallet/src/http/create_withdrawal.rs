@@ -15,7 +15,7 @@ use crate::domain::IDEMPOTENCY_KEY_MAX;
 // The body of `createWithdrawal`.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct CreateWithdrawalInputBody {
+pub struct CreateWithdrawalRequest {
     /// The asset code, e.g. USDT
     #[schema(max_length = 12)]
     asset: String,
@@ -36,7 +36,7 @@ pub struct CreateWithdrawalInputBody {
 // The response of `createWithdrawal`.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct CreateWithdrawalOutputBody {
+pub struct CreateWithdrawalResponse {
     withdrawal: Withdrawal,
 }
 
@@ -47,14 +47,14 @@ pub struct CreateWithdrawalOutputBody {
     tag = "wallet",
     summary = "Request a withdrawal: checks, hold of amount + fee, review when flagged (needs a fresh step-up)",
     security(("memberBearer" = [])),
-    request_body = CreateWithdrawalInputBody,
-    responses((status = 201, description = "Created", body = CreateWithdrawalOutputBody))
+    request_body = CreateWithdrawalRequest,
+    responses((status = 201, description = "Created", body = CreateWithdrawalResponse))
 )]
 pub(super) async fn create_withdrawal(
     State(cases): State<Arc<UseCases>>,
     MemberAuth(member): MemberAuth,
-    Json(body): Json<CreateWithdrawalInputBody>,
-) -> HttpResult<(StatusCode, Json<CreateWithdrawalOutputBody>)> {
+    Json(body): Json<CreateWithdrawalRequest>,
+) -> HttpResult<(StatusCode, Json<CreateWithdrawalResponse>)> {
     let key = body.idempotency_key.trim().to_owned();
     if key.is_empty() || key.chars().count() > IDEMPOTENCY_KEY_MAX {
         return Err(invalid("body.idempotencyKey", "expected length 1..128").into());
@@ -77,7 +77,7 @@ pub(super) async fn create_withdrawal(
         .await?;
     Ok((
         StatusCode::CREATED,
-        Json(CreateWithdrawalOutputBody {
+        Json(CreateWithdrawalResponse {
             withdrawal: w.into(),
         }),
     ))

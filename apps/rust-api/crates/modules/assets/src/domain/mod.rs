@@ -1,5 +1,7 @@
 //! Entities and rules of the assets module (no IO): the registry of WAL-2.
 
+pub mod errors;
+
 use serde::{Deserialize, Serialize};
 
 /// The job lane of the module's event listeners.

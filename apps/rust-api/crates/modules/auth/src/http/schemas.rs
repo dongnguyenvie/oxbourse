@@ -5,10 +5,10 @@ use std::sync::Arc;
 use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
 use chrono::{DateTime, Utc};
-use oxb_kernel_core::{AppError, FieldError};
+use oxb_kernel_core::AppError;
 use oxb_kernel_http::{HttpError, MemberAuth, RequestContext};
 use oxb_mod_auth_port as port;
-pub use port::schemas::{AuthPayloadBody as AuthPayload, DeviceInputBody as DeviceInput};
+pub use port::schemas::{AuthPayloadBody as AuthPayload, DeviceRequest as DeviceInput};
 use serde::Serialize;
 use utoipa::ToSchema;
 
@@ -52,20 +52,18 @@ pub fn client_meta(ctx: &RequestContext) -> port::ClientMeta {
 }
 
 /// A 422 for one refused field.
-pub fn invalid(location: &str, message: &str) -> AppError {
-    AppError::validation([FieldError::new(location, message)])
-}
+pub use oxb_kernel_core::validate::invalid;
 
-pub use oxb_kernel_http::OkOutputBody;
+pub use oxb_kernel_http::OkResponse;
 
 // The response of an operation that opens or refreshes a session.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct SessionOutputBody {
+pub struct SessionResponse {
     session: AuthPayload,
 }
 
-impl From<port::AuthPayload> for SessionOutputBody {
+impl From<port::AuthPayload> for SessionResponse {
     fn from(p: port::AuthPayload) -> Self {
         Self { session: p.into() }
     }
@@ -178,7 +176,7 @@ impl ConsentInput {
 // Signs in with a code.
 #[derive(Debug, serde::Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct VerifyOtpInput {
+pub struct VerifyOtpRequest {
     #[schema(format = Uuid)]
     pub challenge_id: String,
     #[schema(max_length = 16)]
@@ -188,7 +186,7 @@ pub struct VerifyOtpInput {
     pub device: DeviceInput,
 }
 
-impl VerifyOtpInput {
+impl VerifyOtpRequest {
     /// The checked challenge id, code and sign-in context.
     pub fn into_parts(
         self,
@@ -221,6 +219,6 @@ pub fn sign_in_context(
 // The response of a code request.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct RequestOtpOutputBody {
+pub struct RequestOtpResponse {
     pub challenge: OtpChallenge,
 }

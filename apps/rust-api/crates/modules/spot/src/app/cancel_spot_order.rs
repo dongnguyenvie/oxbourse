@@ -1,4 +1,5 @@
-use oxb_kernel_core::{AppError, codes};
+use crate::domain::errors;
+use oxb_kernel_core::AppError;
 use uuid::Uuid;
 
 use super::{SpotOrder, UseCases};
@@ -11,10 +12,6 @@ use crate::infra;
 pub struct CancelSpotOrder {
     pub order: SpotOrder,
     pub answered: bool,
-}
-
-fn not_open() -> AppError {
-    AppError::conflict(codes::ORDER_NOT_OPEN, "the order is not open")
 }
 
 impl UseCases {
@@ -31,10 +28,10 @@ impl UseCases {
     ) -> Result<CancelSpotOrder, AppError> {
         let row = infra::order(self.db.conn(), member_id, order_id)
             .await?
-            .ok_or_else(not_open)?;
+            .ok_or_else(errors::order_not_open)?;
         let order = SpotOrder::from(row.clone());
         if !order.status.is_open() {
-            return Err(not_open());
+            return Err(errors::order_not_open());
         }
         let shard = u32::try_from(row.shard).map_err(AppError::internal)?;
         let id = u64::try_from(order_id).map_err(AppError::internal)?;
@@ -47,11 +44,13 @@ impl UseCases {
             });
         };
         let Outcome::Events(events) = batch.outcome else {
-            return Err(not_open());
+            return Err(errors::order_not_open());
         };
         for e in events {
             match e {
-                EngineEvent::CancelRejected { order: o } if o == id => return Err(not_open()),
+                EngineEvent::CancelRejected { order: o } if o == id => {
+                    return Err(errors::order_not_open());
+                }
                 EngineEvent::Cancelled {
                     order: o, status, ..
                 } if o == id => {

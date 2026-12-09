@@ -8,7 +8,7 @@ use axum::http::header;
 use axum::http::request::Parts;
 use axum::response::{IntoResponse, Response};
 use chrono::{DateTime, Utc};
-use oxb_kernel_core::{AppError, FieldError};
+use oxb_kernel_core::AppError;
 use oxb_kernel_http::{HttpError, Json, RequestContext};
 use serde::Serialize;
 use utoipa::ToSchema;
@@ -77,12 +77,12 @@ impl From<IssuedSession> for SessionBody {
 // A plain acknowledgement.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-#[schema(as = OK)]
-pub struct OkBody {
+#[schema(as = AdminOkResponse)]
+pub struct AdminOkResponse {
     ok: bool,
 }
 
-impl OkBody {
+impl AdminOkResponse {
     pub fn yes() -> Self {
         Self { ok: true }
     }
@@ -113,9 +113,7 @@ pub fn respond<T: Serialize>(out: Result<T, AppError>) -> Response {
 }
 
 /// A 422 for one refused field.
-pub fn invalid(location: &str, message: &str) -> AppError {
-    AppError::validation([FieldError::new(location, message)])
-}
+pub use oxb_kernel_core::validate::invalid;
 
 /// A 422 when `value` is shorter than `min` or longer than `max` characters
 /// (`minLength` / `maxLength`).
