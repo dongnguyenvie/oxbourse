@@ -3,7 +3,7 @@ title: "OXB-7.14 Test: book property tests, replay determinism, compat contract 
 id: OXB-7.14
 kind: phase
 plan: OXB-7
-status: blocked
+status: done
 area: test
 model: opus
 brainstorm: no
@@ -18,6 +18,7 @@ order: 14
 started: "2026-12-09"
 rerun: yes
 minutes: 30
+finished: "2026-12-09"
 ---
 
 # OXB-7.14 Test: book property tests, replay determinism, compat contract with a ccxt client
@@ -95,3 +96,4 @@ SPT-20, SPT-21, XAP-32; rules not yet specified are written into the spec in the
 - 2026-12-09 in-progress → blocked (Dong Nguyen): waiting for OXB-7.17
 - 2026-12-09 waiting for OXB-7.18 too
 - 2026-12-09 waiting for OXB-7.19 too
+- 2026-12-09 blocked → done (Dong Nguyen): ccxt contract 12/12 after OXB-7.17..19; error assertions check class and code

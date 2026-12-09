@@ -3,7 +3,7 @@ title: "OXB-7.19 Fix: Listen key calls refuse the ccxt client's unsigned form"
 id: OXB-7.19
 kind: phase
 plan: OXB-7
-status: in-progress
+status: done
 area: rust
 model: opus
 brainstorm: no
@@ -17,7 +17,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 19
 started: "2026-12-09"
-started_at: "2026-12-09T13:21:23.715Z"
+finished: "2026-12-09"
+minutes: 8
 ---
 
 # OXB-7.19 Fix: Listen key calls refuse the ccxt client's unsigned form
@@ -32,7 +33,10 @@ Plan: [OXB-7](./plan) · found by [OXB-7.14](./phase-14-test-book-property-tests
 
 ## Files owned
 
-- Modify: <!-- the implementation files the fix touches; not the tests -->
+- Modify: `apps/rust-api/crates/modules/apikeys_port/src/lib.rs` (`KeyRequest`),
+  `apps/rust-api/crates/modules/apikeys/src/app/verify.rs` (`verify_key`), `apikeys/src/lib.rs`,
+  `spot/src/app/mod.rs` (`Signer::verify_key`), `spot/src/http/compat/{mod,stream}.rs`
+  (`Compat::keyed`), `app/src/adapters/spot_signer.rs`, `trading-api.md` XAP-35
 
 ## Steps
 
@@ -43,10 +47,20 @@ Plan: [OXB-7](./plan) · found by [OXB-7.14](./phase-14-test-book-property-tests
 
 ## Gates
 
-- [ ] <!-- fast checks only (`pnpm gates:rust`); OXB-7.14 reruns the tests -->
+- [x] `pnpm gates:rust`, `pnpm lint:spec` 0 duplicates, `pnpm format:check`
+- [x] ccxt contract suite 12/12 on a fresh Postgres (with OXB-7.17 and OXB-7.18 merged)
 
 ## Notes
+
+- Decision: listen key calls authenticate by the API key header alone, unsigned, as the layout's
+  clients send them (XAP-35 rewritten): the key must be live and allow the IP, the `Other` rate
+  limits and the `TRADE` scope apply, any `timestamp` or `signature` is ignored, `PUT` and `DELETE`
+  reach only the key member's own listen key (`-1125` otherwise).
+- Plan OXB-8 (OXB-8.8, `/fapi/v1/listenKey`) must mirror it: call `Compat::keyed`-style
+  authentication through `Signer::verify_key` (`KeyRequest`), not the signed check; XAP-35 already
+  names the futures listen key calls.
 
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 8m: Listen key calls take the API key header alone (XAP-35); ccxt suite 12/12
