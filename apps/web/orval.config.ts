@@ -21,6 +21,7 @@ const ADMIN_TAGS = [
   'admin-assets',
   'admin-audit',
   'admin-auth',
+  'admin-ledger',
   'admin-metrics',
   'admin-support',
   'admin-users',
