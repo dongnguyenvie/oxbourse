@@ -15,14 +15,20 @@
 //! price-time priority (SPT-4), self-trade prevention `cancel-newest` (SPT-5) and maker / taker
 //! fees in the received asset, rounded up (SPT-6, EXC-11). Money is integer minor units
 //! (EXC-10); floats are denied.
+//!
+//! Shard (EXC-23, EXC-24): [`ShardCommand`] and [`EventBatch`] are the records of the shard's
+//! command and event streams, [`Snapshot`] its full state, [`codec`] their bytes (SPT-23..25);
+//! [`Shard`] is the single-threaded reference of the matching service (`oxb_app::matching`).
 
 #![deny(clippy::float_arithmetic)]
 #![deny(missing_docs)]
 
 mod book;
+pub mod codec;
 mod command;
 mod event;
 mod matcher;
+mod shard;
 mod spec;
 mod types;
 
@@ -30,6 +36,10 @@ pub use book::{LevelView, OrderBook};
 pub use command::{Command, MarketAmount, NewOrder, OrderKind, TimeInForce};
 pub use event::{CancelReason, Event, RejectReason, Remaining, Trade};
 pub use matcher::Matcher;
+pub use shard::{
+    BookState, EventBatch, Outcome, RestoreError, SYMBOL_MAX_LEN, Shard, ShardCommand, Snapshot,
+    Symbol, SymbolError, execute_at, open_outcome,
+};
 pub use spec::{
     Asset, BPS_DENOM, DEFAULT_MAKER_FEE_BPS, DEFAULT_MARKET_MAX_SLIPPAGE_BPS,
     DEFAULT_TAKER_FEE_BPS, Fee, SpecError, SymbolSpec, fee,
