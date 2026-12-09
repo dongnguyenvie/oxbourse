@@ -11,6 +11,8 @@
 //! empties). Matching (SPT-4) is built on [`OrderBook::best`], [`OrderBook::front`] and
 //! [`OrderBook::reduce`] in OXB-7.2.
 
+#![deny(missing_docs)]
+
 mod book;
 mod types;
 
