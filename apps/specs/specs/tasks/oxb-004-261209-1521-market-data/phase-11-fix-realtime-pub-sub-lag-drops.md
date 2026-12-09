@@ -3,19 +3,22 @@ title: "OXB-4.11 Fix: Realtime: pub/sub lag drops stream frames without a gap"
 id: OXB-4.11
 kind: phase
 plan: OXB-4
-status: todo
+status: done
 area: rust
 model: opus
 brainstorm: no
 priority: P0
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-4-11
 blocked_by: []
 fixes: OXB-4.9
-specs: [MKD-1, MKD-2, MKD-21]
+specs: [MKD-1, MKD-2, MKD-21, MKD-27]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-09"
 order: 11
+started: "2026-12-09"
+finished: "2026-12-09"
+minutes: 25
 ---
 
 # OXB-4.11 Fix: Realtime: pub/sub lag drops stream frames without a gap
@@ -30,7 +33,9 @@ Plan: [OXB-4](./plan) · found by [OXB-4.9](./phase-09-test-index-replay-determi
 
 ## Files owned
 
-- Modify: <!-- the implementation files the fix touches; not the tests -->
+- Modify: `apps/rust-api/crates/infra/pubsub/src/lib.rs`, `apps/rust-api/crates/infra/pubsub/src/redis_driver.rs`, `apps/rust-api/crates/infra/realtime/src/streams.rs`, `apps/rust-api/crates/infra/realtime/src/outbox.rs`
+- Modify: `apps/rust-api/crates/infra/realtime/tests/fanout_load.rs` (only the `#[ignore]` removed)
+- Spec: MKD-27 in `apps/specs/specs/oxbourse/market-data.md`
 
 ## Steps
 
@@ -41,8 +46,18 @@ Plan: [OXB-4](./plan) · found by [OXB-4.9](./phase-09-test-index-replay-determi
 
 ## Gates
 
-- [ ] <!-- fast checks only (`pnpm gates:rust`); OXB-4.9 reruns the tests -->
+- [x] `pnpm gates:rust`; `pnpm lint:spec` 0 duplicates
 
 ## Notes
 
+- Cause: `Subscription::recv` swallowed tokio broadcast `Lagged(n)` (memory driver), and the redis driver's `try_send` on a full buffer dropped silently, so the per-process stream pump never knew frames were missing.
+- Fix (MKD-27): `Subscription::recv_delivery` yields `Delivery::Lagged(n)` (memory: from the broadcast; redis: a per-subscriber counter of refused messages); the stream pump adds `n` to every subscribed socket's pending `gap` for a trades stream (`Outbox::push_gap`); conflated streams ignore it. `recv` keeps its skip behaviour for other users.
+- `burst_of_trades_is_never_dropped_silently` passes 5 runs of 5 in a row; the rest of `fanout_load.rs` passes.
+- `fanout_load` in release, defaults: 20000 of 20000 connected in 15 s, 2,000,000 frames delivered = 200 k frames/s, 0 dropped, 0 closed 4008 or other (MKD-22 holds; every assertion of the test passed, they run before its teardown).
+- For OXB-4.9 (test bug, not fixed here): `fanout_load` then never ends. Its teardown stops the readers with `Notify::notify_waiters`, which only wakes tasks parked on `notified()` at that instant; a reader mid-iteration (answering a server ping) misses it and reads forever, so `for r in readers { r.await }` waits on about 1445 of 20000 open sockets (process idle, killed after 15 min). A sticky stop signal (a `watch` channel or a cancellation token) fixes it.
+- Environment, not this bug: `hub::tests::oversized_message_closes_with_1009` fails on this Windows host with a TCP reset (10054) instead of the 1009 close frame when the client writes 1 MiB; it touches no pub/sub code.
+
 ## Log
+
+- 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 25m: pub/sub reports lag (Delivery::Lagged), trades streams turn it into gap frames (MKD-27); burst test un-ignored and passing; fanout_load release 20k clients 200k frames/s 0 lost

@@ -13,7 +13,7 @@ use std::sync::{Arc, RwLock};
 
 use async_trait::async_trait;
 use axum::extract::ws::Utf8Bytes;
-use oxb_infra_pubsub::{PubSub, Subscription};
+use oxb_infra_pubsub::{Delivery, PubSub, Subscription};
 use tokio::sync::Mutex;
 use tokio::task::JoinHandle;
 
@@ -157,9 +157,23 @@ fn write(subs: &Subscribers) -> std::sync::RwLockWriteGuard<'_, HashMap<u64, Arc
 }
 
 /// Fans one stream topic out to its sockets; a lost subscription closes them with 1011 (they
-/// would miss frames), and the next subscriber subscribes again.
+/// would miss frames), and the next subscriber subscribes again. Frames the process's own
+/// subscription missed (its pub/sub buffer was full) reach every socket of a trades stream as a
+/// `gap` (MKD-27); a conflated stream needs none, its next frame supersedes them.
 async fn pump(stream: Arc<str>, class: StreamClass, mut sub: Subscription, subs: Subscribers) {
-    while let Some(msg) = sub.recv().await {
+    while let Some(delivery) = sub.recv_delivery().await {
+        let msg = match delivery {
+            Delivery::Message(msg) => msg,
+            Delivery::Lagged(n) => {
+                if class == StreamClass::Trades {
+                    let subs = subs.read().unwrap_or_else(|e| e.into_inner());
+                    for outbox in subs.values() {
+                        outbox.push_gap(&stream, n);
+                    }
+                }
+                continue;
+            }
+        };
         // Encoded once per process: every socket gets the same bytes.
         let Ok(text) = Utf8Bytes::try_from(msg.payload) else {
             continue;

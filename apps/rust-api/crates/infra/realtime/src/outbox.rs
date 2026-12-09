@@ -170,6 +170,18 @@ impl Outbox {
         true
     }
 
+    /// Reports `dropped` trades of `stream` lost before they reached this queue (the process's
+    /// pub/sub subscription lagged, MKD-27): they go out in the stream's next `gap` frame.
+    pub(crate) fn push_gap(&self, stream: &Arc<str>, dropped: u64) {
+        let mut q = self.lock();
+        if q.closed || dropped == 0 {
+            return;
+        }
+        *q.gaps.entry(stream.clone()).or_default() += dropped;
+        drop(q);
+        self.ready.notify_one();
+    }
+
     /// The next frame to write: a pending `gap` notice first, then the queue in order.
     fn pop(&self) -> Option<Utf8Bytes> {
         let mut q = self.lock();
