@@ -23,3 +23,7 @@ oxb_mod_ledger_port = { path = "../ledger_port" }
 chrono.workspace = true
 sqlx.workspace = true
 uuid.workspace = true
+oxb_infra_eventlog = { path = "../../infra/eventlog", default-features = false }
+sha2.workspace = true
+tokio.workspace = true
+tracing.workspace = true

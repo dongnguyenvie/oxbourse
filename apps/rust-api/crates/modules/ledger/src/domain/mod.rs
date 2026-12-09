@@ -19,6 +19,8 @@ pub enum LedgerError {
     UnknownAccount(Uuid),
     /// An amount outside `numeric(39,0)` / `i128`.
     Overflow,
+    /// LED-20: the key was used before with a different payload.
+    IdempotencyConflict,
 }
 
 impl From<LedgerError> for AppError {
@@ -33,6 +35,10 @@ impl From<LedgerError> for AppError {
                 AppError::internal(format!("ledger account {id} does not exist"))
             }
             LedgerError::Overflow => AppError::internal("ledger amount overflow"),
+            LedgerError::IdempotencyConflict => AppError::conflict(
+                codes::IDEMPOTENCY_CONFLICT,
+                "idempotency key already used with a different payload",
+            ),
         }
     }
 }
@@ -42,6 +48,7 @@ impl From<LedgerError> for AppError {
 pub struct AccountInfo {
     pub id: Uuid,
     pub asset_id: Uuid,
+    pub book: Book,
     pub is_member: bool,
     pub normal_side: Side,
 }
@@ -116,6 +123,74 @@ pub fn deltas(
     Ok(out)
 }
 
+/// The one book of an entry's accounts (LED-20: keys are unique per book); an entry that mixes
+/// books is refused.
+///
+/// # Errors
+/// [`LedgerError::Unbalanced`] when the accounts are in more than one book.
+pub fn entry_book(accounts: &HashMap<Uuid, AccountInfo>) -> Result<Book, LedgerError> {
+    let mut books = accounts.values().map(|a| a.book);
+    let first = books
+        .next()
+        .ok_or_else(|| LedgerError::Unbalanced("an entry has at least 2 postings".into()))?;
+    if books.any(|b| b != first) {
+        return Err(LedgerError::Unbalanced(
+            "an entry's accounts are in one book".into(),
+        ));
+    }
+    Ok(first)
+}
+
+/// The fingerprint of an entry's payload (LED-20): SHA-256 (hex) of its kind, reference, reversed
+/// entry and postings in a canonical order, so a repeat compares by value and not by key alone.
+#[must_use]
+pub fn fingerprint(entry: &NewEntry) -> String {
+    use sha2::{Digest, Sha256};
+    use std::fmt::Write as _;
+    let mut postings: Vec<String> = entry
+        .postings
+        .iter()
+        .map(|p| {
+            format!(
+                "{}:{}:{}",
+                p.account_id,
+                sql::side(p.side),
+                p.amount.minor()
+            )
+        })
+        .collect();
+    postings.sort_unstable();
+    let canonical = format!(
+        "v1|{}|{}|{}|{}",
+        sql::kind(entry.kind),
+        entry.reference.as_deref().unwrap_or(""),
+        entry
+            .reverses_entry_id
+            .map(|id| id.to_string())
+            .unwrap_or_default(),
+        postings.join(";"),
+    );
+    let digest = Sha256::digest(canonical.as_bytes());
+    let mut out = String::with_capacity(64);
+    for b in digest {
+        let _ = write!(out, "{b:02x}");
+    }
+    out
+}
+
+/// A repeat of a key (LED-20): the same fingerprint returns the first entry, another one is a
+/// conflict.
+///
+/// # Errors
+/// [`LedgerError::IdempotencyConflict`].
+pub fn replay(first_fingerprint: &str, fingerprint: &str) -> Result<(), LedgerError> {
+    if first_fingerprint == fingerprint {
+        Ok(())
+    } else {
+        Err(LedgerError::IdempotencyConflict)
+    }
+}
+
 /// The balance after a change; a member account below zero is refused (LED-6), a system account
 /// may go negative.
 ///
@@ -140,6 +215,15 @@ pub mod sql {
         match b {
             Book::Real => "real",
             Book::Paper => "paper",
+        }
+    }
+
+    #[must_use]
+    pub fn parse_book(s: &str) -> Book {
+        if s == "paper" {
+            Book::Paper
+        } else {
+            Book::Real
         }
     }
 
