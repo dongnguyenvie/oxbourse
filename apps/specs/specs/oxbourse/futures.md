@@ -30,6 +30,8 @@ Matching reuses the spot engine (`crates/engines/matching`) on perp symbols; ris
 | RSK-1 | Mark price = index + EMA(basis, 60 s), basis = mid of the book − index, clamped to ± `MARK_BASIS_CAP_BPS` (default 50 bps) of index. Published every 250 ms (MKD-20 `mark.<symbol>`). |
 | RSK-2 | Unrealized PnL = size × (mark − entry) for long, size × (entry − mark) for short; realized PnL is posted to the ledger on each reduction. |
 | RSK-3 | Maintenance margin = notional at mark × MMR (default 0.5 %, v2 by tier). Margin ratio = maintenance margin / (position margin + unrealized PnL). |
+| RSK-4 | A position holds its **entry value** (Σ price × size of the opening fills in settle minor units, exact); entry price = entry value / size, for display and formulas only. A partial reduction removes entry value × closed / size, rounded up for a long and down for a short (against the member, EXC-11); a full close removes the rest, so realized PnL over a position's life equals its exact cash flows and sums to zero across members once a symbol is flat. |
+| RSK-5 | One-way netting (FUT-2): a fill in the position's direction adds size and entry value; an opposite fill closes first and any size left opens the other direction at the fill price (a flip), realizing PnL on the closed part only. |
 | RSK-10 | `setLeverage { symbol, leverage }` is allowed while it keeps margin ratio < 1; `addMargin` / `removeMargin` on an isolated position; remove only down to initial margin. |
 | RSK-12 | Transfers out of the futures wallet (LED-30) take only free collateral: wallet balance − order margins − position margins. |
 

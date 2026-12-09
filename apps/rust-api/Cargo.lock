@@ -3317,6 +3317,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "oxb_engine_risk"
+version = "0.0.0"
+dependencies = [
+ "oxb_engine_matching",
+ "oxb_kernel_money",
+ "thiserror",
+]
+
+[[package]]
 name = "oxb_infra_audit"
 version = "0.0.0"
 dependencies = [
