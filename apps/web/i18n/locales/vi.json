@@ -57,7 +57,8 @@
       "label": "Ứng dụng",
       "home": "Trang chủ",
       "settings": "Cài đặt",
-      "wallet": "Ví"
+      "wallet": "Ví",
+      "binary": "Nhị phân"
     },
     "admin": {
       "label": "Quản trị",
@@ -1083,6 +1084,13 @@
     },
     "wallet": {
       "title": "Ví"
+    },
+    "trade": {
+      "binary": {
+        "detail": {
+          "title": "Nhị phân {symbol}"
+        }
+      }
     }
   },
   "wallet": {
@@ -1126,5 +1134,91 @@
       "4h": "4g",
       "1d": "1N"
     }
+  },
+  "binary": {
+    "title": "Quyền chọn nhị phân {symbol}",
+    "unknown": {
+      "title": "Thị trường không tồn tại",
+      "description": "Không có thị trường nhị phân cho \"{symbol}\"."
+    },
+    "length": {
+      "label": "Độ dài vòng",
+      "minutes": "{n} phút"
+    },
+    "mode": {
+      "label": "Chế độ giao dịch",
+      "paper": "Giả lập",
+      "real": "Thật"
+    },
+    "balance": {
+      "binary": "Ví nhị phân",
+      "move": "Chuyển {amount} USDT sang ví nhị phân"
+    },
+    "paper": {
+      "claim": "Nhận tiền giả lập"
+    },
+    "side": {
+      "up": "Lên",
+      "down": "Xuống",
+      "UP": "Lên",
+      "DOWN": "Xuống"
+    },
+    "round": {
+      "open": "Đặt cược",
+      "live": "Vòng đang chạy",
+      "payout": "Trả thưởng {percent}%",
+      "locksIn": "đến khi đóng cược",
+      "settlesIn": "đến khi có kết quả",
+      "strike": "Giá mở",
+      "none": "Vòng tiếp theo sắp mở.",
+      "noneLive": "Chưa có vòng nào đang chạy.",
+      "status": {
+        "locked": "Đang chạy",
+        "settling": "Đang tất toán"
+      }
+    },
+    "form": {
+      "stake": "Tiền cược (USDT)",
+      "presets": "Mức cược nhanh",
+      "preview": "Thắng với {percent}%: bạn nhận {payout} USDT",
+      "previewEmpty": "Nhập tiền cược để xem tiền thưởng."
+    },
+    "orders": {
+      "title": "Lệnh của tôi",
+      "empty": "Chưa có lệnh nào.",
+      "time": "Giờ",
+      "symbol": "Thị trường",
+      "side": "Hướng",
+      "stake": "Tiền cược",
+      "prices": "Giá mở → đóng",
+      "status": "Kết quả",
+      "payout": "Đã trả",
+      "statuses": {
+        "open": "Đang mở",
+        "won": "Thắng",
+        "lost": "Thua",
+        "tie": "Hòa",
+        "void": "Hoàn tiền"
+      }
+    },
+    "history": {
+      "title": "Lịch sử vòng",
+      "empty": "Chưa có vòng nào kết thúc.",
+      "results": {
+        "up": "Lên",
+        "down": "Xuống",
+        "tie": "Hòa",
+        "void": "Hủy"
+      }
+    },
+    "errors": {
+      "ROUND_NOT_OPEN": "Vòng này đã đóng cược. Hãy chờ vòng tiếp theo.",
+      "STAKE_OUT_OF_LIMITS": "Tiền cược nằm ngoài giới hạn cho phép.",
+      "BINARY_EXPOSURE_LIMIT": "Vòng này đã đầy ở phía đó. Thử phía còn lại hoặc cược ít hơn.",
+      "INSUFFICIENT_FUNDS": "Ví nhị phân không đủ tiền.",
+      "INVALID_REQUEST": "Nhập tiền cược có tối đa 6 chữ số thập phân.",
+      "RATE_LIMITED": "Tiền giả lập chỉ nhận được một lần mỗi 24 giờ."
+    },
+    "asset": "USDT"
   }
 }

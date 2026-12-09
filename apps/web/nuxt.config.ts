@@ -122,6 +122,7 @@ export default defineNuxtConfig({
       'app/home': false,
       'admin/ledger': false,
       'app/wallet': false,
+      'app/trade/binary/[symbol]': false,
     },
     langDir: 'locales',
     locales: [
