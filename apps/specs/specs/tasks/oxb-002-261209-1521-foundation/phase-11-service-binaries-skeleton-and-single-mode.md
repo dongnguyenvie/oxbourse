@@ -3,7 +3,7 @@ title: OXB-2.11 Service binaries skeleton and single-mode supervisor
 id: OXB-2.11
 kind: phase
 plan: OXB-2
-status: in-progress
+status: done
 area: rust
 model: opus
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 11
 started: "2026-12-09"
-started_at: "2026-12-09T09:11:42.332Z"
+finished: "2026-12-09"
+minutes: 9
 ---
 
 # OXB-2.11 Service binaries skeleton and single-mode supervisor
@@ -62,3 +63,4 @@ EXC-20; rules not yet specified are written into the spec in the same commit (EN
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 9m: 8 bins (7 engine skeletons + single supervisor), run_until/MetricsSet, init_telemetry wiring, /metrics on every service, EXC-20 updated
