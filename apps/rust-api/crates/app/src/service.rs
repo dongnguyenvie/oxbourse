@@ -1,6 +1,6 @@
 //! The engine services of EXC-20, one binary each in `crates/bins/` (`oxb_bin_<service>`), and
 //! the skeleton every one of them runs until its engine lands: it reports itself running, serves
-//! `GET /healthz` and `GET /metrics` on `PORT`, and stops on SIGTERM / Ctrl-C. `marketdata` runs
+//! `GET /healthz` on `PORT` and `GET /metrics` on `METRICS_PORT`, and stops on SIGTERM / Ctrl-C. `marketdata` runs
 //! the index engine ([`crate::index_service`]) on the shared components.
 //!
 //! `api` is not here: it is [`crate::run`] with [`crate::Role::api`].
@@ -193,8 +193,9 @@ async fn ledger_writer(
     }
 }
 
-/// Runs `service` as its own process (`DEPLOY_MODE=cluster`): `GET /healthz` and `GET /metrics`
-/// on `PORT`, the engine until SIGTERM / Ctrl-C.
+/// Runs `service` as its own process (`DEPLOY_MODE=cluster`): `GET /healthz` on `PORT`,
+/// `GET /metrics` on the internal `METRICS_PORT` only (ENG-40; not served when unset), the engine
+/// until SIGTERM / Ctrl-C.
 pub async fn run_service(cfg: Config, service: Service) -> Result<(), AppRunError> {
     let metrics = MetricsSet::new(&[service.name()])?;
     let engine_metrics = metrics
@@ -211,20 +212,33 @@ pub async fn run_service(cfg: Config, service: Service) -> Result<(), AppRunErro
     };
     let deps = rt.as_ref().map(|rt| rt.deps.clone());
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await?;
+    let metrics_listener = match engine_cfg.http.metrics_port {
+        Some(p) => Some(tokio::net::TcpListener::bind(("0.0.0.0", p)).await?),
+        None => None,
+    };
     let (stop_tx, stop_rx) = watch::channel(false);
     tokio::spawn(async move {
         shutdown_signal().await;
         let _ = stop_tx.send(true);
     });
-    let app = metrics
-        .router()
-        .route("/healthz", axum::routing::get(|| async { "ok" }));
+    let app = axum::Router::new().route("/healthz", axum::routing::get(|| async { "ok" }));
     tracing::info!(service = service.name(), port, "listening");
     let http = axum::serve(listener, app)
         .with_graceful_shutdown(crate::run::stopped(stop_rx.clone()))
         .into_future();
-    let (http, engine) = tokio::join!(
+    let internal = {
+        let stop = crate::run::stopped(stop_rx.clone());
+        let router = metrics.router();
+        async move {
+            match metrics_listener {
+                Some(l) => axum::serve(l, router).with_graceful_shutdown(stop).await,
+                None => Ok(()),
+            }
+        }
+    };
+    let (http, internal, engine) = tokio::join!(
         http,
+        internal,
         engine(
             service,
             engine_cfg,
@@ -237,5 +251,6 @@ pub async fn run_service(cfg: Config, service: Service) -> Result<(), AppRunErro
         rt.close(Instant::now() + budget.timeout).await;
     }
     http?;
+    internal?;
     engine
 }

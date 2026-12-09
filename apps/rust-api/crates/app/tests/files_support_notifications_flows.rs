@@ -234,12 +234,15 @@ where
 
 // ---- uploads ------------------------------------------------------------------------------
 
-async fn presign(r: &Rig, tok: &str, size: i64, ct: &str) -> (String, String) {
+/// A PENDING upload of member `uid`: the generic presign is staff-only (ENG-70) and no member
+/// feature upload exists yet, so staff presign and the row is handed to the member (test seam).
+async fn presign(r: &Rig, uid: &str, size: i64, ct: &str) -> (String, String) {
+    let staff = r.staff("admin").await;
     let resp = r
         .call(
             "POST",
             "/v1/files/uploads",
-            Some(tok),
+            Some(&staff),
             Some(
                 json!({"filename": "a.jpg", "contentType": ct, "fileSize": size,
                 "featureType": "PROFILE_PHOTO", "isPublic": false}),
@@ -255,14 +258,21 @@ async fn presign(r: &Rig, tok: &str, size: i64, ct: &str) -> (String, String) {
         )
         .await
         .unwrap();
-    (f["id"].as_str().unwrap().to_owned(), key)
+    let id = f["id"].as_str().unwrap().to_owned();
+    sqlx::query("UPDATE files SET owner_user_id = $1::uuid WHERE id = $2::uuid")
+        .bind(uid)
+        .bind(&id)
+        .execute(r.rt.deps.db.pool())
+        .await
+        .unwrap();
+    (id, key)
 }
 
 #[tokio::test]
 async fn upload_confirm_happy_path() {
     let r = rig!();
-    let (_, tok, _) = r.member().await;
-    let (id, key) = presign(&r, &tok, 4, "image/jpeg").await;
+    let (uid, tok, _) = r.member().await;
+    let (id, key) = presign(&r, &uid, 4, "image/jpeg").await;
     // not uploaded yet: the object is missing
     let c = r
         .call("POST", &format!("/v1/files/{id}/confirm"), Some(&tok), None)
@@ -286,14 +296,14 @@ async fn upload_confirm_happy_path() {
 #[tokio::test]
 async fn upload_confirm_rejects_size_and_type_mismatch() {
     let r = rig!();
-    let (_, tok, _) = r.member().await;
-    let (id, key) = presign(&r, &tok, 4, "image/jpeg").await;
+    let (uid, tok, _) = r.member().await;
+    let (id, key) = presign(&r, &uid, 4, "image/jpeg").await;
     r.store.upload(&key, vec![0; 9], "image/jpeg");
     let c = r
         .call("POST", &format!("/v1/files/{id}/confirm"), Some(&tok), None)
         .await;
     assert_eq!(c.body["code"], "FILE_MISMATCH", "{:?}", c.body);
-    let (id2, key2) = presign(&r, &tok, 4, "image/jpeg").await;
+    let (id2, key2) = presign(&r, &uid, 4, "image/jpeg").await;
     r.store.upload(&key2, vec![0; 4], "image/png");
     let c = r
         .call(
@@ -316,8 +326,8 @@ async fn upload_confirm_rejects_size_and_type_mismatch() {
 async fn cleanup_retires_old_orphans_and_their_objects() {
     let r = rig!();
     let (uid, tok, _) = r.member().await;
-    let (old, old_key) = presign(&r, &tok, 4, "image/jpeg").await;
-    let (fresh, fresh_key) = presign(&r, &tok, 4, "image/jpeg").await;
+    let (old, old_key) = presign(&r, &uid, 4, "image/jpeg").await;
+    let (fresh, fresh_key) = presign(&r, &uid, 4, "image/jpeg").await;
     r.store.upload(&old_key, vec![0; 4], "image/jpeg");
     r.store.upload(&fresh_key, vec![0; 4], "image/jpeg");
     sqlx::query("UPDATE files SET created_at = now() - interval '25 hours', updated_at = now() - interval '25 hours' WHERE id=$1::uuid")
@@ -511,6 +521,11 @@ async fn ses_webhook_refuses_without_topic_or_signature() {
 
 impl Rig {
     async fn staff(&self, role: &str) -> String {
+        self.staff_with_id(role).await.1
+    }
+
+    /// A staff account of `role`: its id and an access token.
+    async fn staff_with_id(&self, role: &str) -> (String, String) {
         let db = &self.rt.deps.db;
         let id = oxb_kernel_core::ids::new_string();
         sqlx::query(
@@ -534,7 +549,8 @@ impl Rig {
         .execute(db.pool())
         .await
         .unwrap();
-        self.rt
+        let token = self
+            .rt
             .deps
             .tokens
             .issue(
@@ -542,7 +558,8 @@ impl Rig {
                 chrono::Duration::hours(1),
             )
             .unwrap()
-            .value
+            .value;
+        (id, token)
     }
 
     async fn opt(&self, uid: &str, opt_in: bool) {
@@ -1234,12 +1251,12 @@ async fn support_request_mails_the_inbox_and_the_requester_and_the_close_reply()
 #[tokio::test]
 async fn campaign_test_send_goes_to_the_admins_own_address() {
     let r = rig!();
-    let admin = r.staff("admin").await;
-    let to: String =
-        sqlx::query_scalar("SELECT email FROM admin_accounts ORDER BY created_at DESC LIMIT 1")
-            .fetch_one(r.rt.deps.db.pool())
-            .await
-            .unwrap();
+    let (admin_id, admin) = r.staff_with_id("admin").await;
+    let to: String = sqlx::query_scalar("SELECT email FROM admin_accounts WHERE id = $1::uuid")
+        .bind(&admin_id)
+        .fetch_one(r.rt.deps.db.pool())
+        .await
+        .unwrap();
     let id = r.campaign(&admin, "test-send").await;
     let resp = r
         .call(
