@@ -20,7 +20,7 @@ use std::sync::Arc;
 
 use oxb_kernel_platform::{BackgroundTask, Deps, Module, ModuleRouter};
 
-use crate::app::{Assets, Audit, Depth, Engine, Funds, Matching, Signer, UseCases, Wallet};
+use crate::app::{Assets, Audit, Depth, Engine, Funds, Matching, Notify, Signer, UseCases, Wallet};
 use crate::http::compat::Compat;
 
 /// What the module consumes of other modules (ENG-583).
@@ -35,6 +35,8 @@ pub struct Providers {
     pub audit: Arc<dyn Audit>,
     /// The public depth of the books (MKD-12, MKD-13).
     pub depth: Arc<dyn Depth>,
+    /// Private realtime frames to a member (XAP-20, SPT-29).
+    pub notify: Arc<dyn Notify>,
     /// The check of signed compat requests (XAP-7, XAP-30).
     pub signer: Arc<dyn Signer>,
     /// Balances and asset codes for the compat API (XAP-30).
@@ -60,6 +62,7 @@ impl SpotModule {
             deps.jobs.clone(),
             deps.events.clone(),
             providers.funds,
+            providers.notify,
             Engine {
                 matching: providers.matching,
                 depth: providers.depth,

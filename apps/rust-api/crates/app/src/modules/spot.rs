@@ -6,7 +6,7 @@ use oxb_kernel_platform::{Deps, Module};
 use oxb_mod_spot::{Providers, SpotModule};
 
 use crate::adapters::{
-    SpotAssets, SpotAudit, SpotDepth, SpotLedger, SpotMatching, SpotSigner, SpotWallet,
+    SpotAssets, SpotAudit, SpotDepth, SpotLedger, SpotMatching, SpotNotify, SpotSigner, SpotWallet,
 };
 
 pub(super) fn module(deps: &Deps) -> Box<dyn Module> {
@@ -15,6 +15,7 @@ pub(super) fn module(deps: &Deps) -> Box<dyn Module> {
         Providers {
             funds: Arc::new(SpotLedger::new(deps)),
             matching: Arc::new(SpotMatching::new(deps)),
+            notify: Arc::new(SpotNotify::new(deps)),
             assets: Arc::new(SpotAssets::new(deps)),
             audit: Arc::new(SpotAudit::new(deps)),
             depth: Arc::new(SpotDepth::new(deps)),
