@@ -2,10 +2,8 @@
 // The web version of the member app. Phone-sized screens get the mobile app's
 // bottom tab bar; from `md` up the tabs move to a left rail and the content
 // stays in a phone-width column. Pages with `wide: true` in their meta
-// (settings) get room for two columns; pages with `fill: true` (chat) take the whole area.
-import { ChatListener } from '~/features/chat';
+// (settings) get room for two columns; pages with `fill: true` take the whole area.
 import { useHead, useRoute } from '#imports';
-import { SafetyHost, SafetyModerationNotice } from '~/features/safety';
 import SharedAppAlerts from '~/shared/components/app-alerts.vue';
 import LayoutAppRail from '~/shell/app-rail.vue';
 import LayoutAppTabBar from '~/shell/app-tab-bar.vue';
@@ -29,7 +27,4 @@ const route = useRoute();
     <LayoutAppTabBar class="md:hidden" />
   </div>
   <SharedAppAlerts />
-  <ChatListener />
-  <SafetyHost />
-  <SafetyModerationNotice />
 </template>

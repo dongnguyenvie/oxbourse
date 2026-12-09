@@ -8,8 +8,7 @@ use oxb_kernel_core::AppError;
 use oxb_kernel_core::enums::Locale;
 use oxb_kernel_db::{Conn, ConstraintKind};
 use oxb_mod_auth_port::{
-    AuthPayload, BanListQuery, ClientMeta, DeviceInput, OtpChallenge, ParsedPhone, UserIdentity,
-    UserSession,
+    AuthPayload, BanListQuery, ClientMeta, DeviceInput, OtpChallenge, UserIdentity, UserSession,
 };
 
 use super::UseCases;
@@ -116,42 +115,6 @@ impl AccountsProvider {
         code: &str,
     ) -> Result<String, AppError> {
         self.cases.verify_email_code(challenge_id, code).await
-    }
-
-    /// Parses a typed number (ACC-150, ACC-151).
-    pub fn parse_phone(&self, raw: &str, country: &str) -> Result<ParsedPhone, AppError> {
-        self.cases.parse_phone(raw, country)
-    }
-
-    /// Texts a code to a parsed number (the phone change flow, ACC-157).
-    pub async fn request_phone_otp(
-        &self,
-        phone: &ParsedPhone,
-        locale: Locale,
-        ip: &str,
-    ) -> Result<OtpChallenge, AppError> {
-        self.cases.request_phone_otp(phone, locale, ip).await
-    }
-
-    /// The verified E.164 number of a phone challenge, burning it.
-    pub async fn verify_phone_otp(
-        &self,
-        challenge_id: &str,
-        code: &str,
-    ) -> Result<String, AppError> {
-        self.cases.verify_phone_code(challenge_id, code).await
-    }
-
-    /// Texts the old number that the account moved (ACC-158); best effort.
-    pub async fn send_phone_changed_notice(
-        &self,
-        previous_e164: &str,
-        new_e164: &str,
-        locale: Locale,
-    ) {
-        self.cases
-            .send_phone_changed_notice(previous_e164, new_e164, locale)
-            .await;
     }
 }
 
@@ -287,21 +250,6 @@ impl AccountsProvider {
             .map_err(conflict)
     }
 
-    /// Upserts the PHONE identity; the previous number, empty when none.
-    pub async fn set_phone_identity(
-        &self,
-        conn: Conn<'_>,
-        user_id: &str,
-        phone: &str,
-        now: DateTime<Utc>,
-    ) -> Result<String, AppError> {
-        self.cases
-            .repo
-            .set_phone_identity(conn, user_id, phone, now)
-            .await
-            .map_err(conflict)
-    }
-
     /// Another member's identity holds the address.
     pub async fn email_taken(
         &self,
@@ -310,25 +258,6 @@ impl AccountsProvider {
         email: &str,
     ) -> Result<bool, AppError> {
         Ok(self.cases.repo.email_taken(conn, user_id, email).await?)
-    }
-
-    /// Another member's identity holds the number.
-    pub async fn phone_taken(
-        &self,
-        conn: Conn<'_>,
-        user_id: &str,
-        phone: &str,
-    ) -> Result<bool, AppError> {
-        Ok(self.cases.repo.phone_taken(conn, user_id, phone).await?)
-    }
-
-    /// The stored Apple refresh token and client id of a member.
-    pub async fn apple_grant_of(
-        &self,
-        conn: Conn<'_>,
-        user_id: &str,
-    ) -> Result<Option<(String, String)>, AppError> {
-        Ok(self.cases.repo.apple_grant_of(conn, user_id).await?)
     }
 
     /// Deletes the sessions, identities and consents of a member (the purge, ACC-61).

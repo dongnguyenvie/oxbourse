@@ -1,6 +1,7 @@
 //! `oxb_infra_push`: push sender trait with an Expo driver (feature `expo`, reqwest) and a log
 //! driver for offline runs and tests. Building a request sends nothing.
 
+#![deny(missing_docs)]
 #[cfg(feature = "expo")]
 mod expo;
 mod log;

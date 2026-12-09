@@ -1,0 +1,14 @@
+# Git hooks (SEC-3). `pnpm install` runs scripts/install-hooks.mjs, which runs `lefthook install`.
+# gitleaks is a Go binary, not an npm package: install it once (brew install gitleaks, or the
+# release binary on PATH). A missing binary blocks the commit on purpose (fails closed).
+# Config: .gitleaks.toml (public test fixtures only, allowlisted there).
+pre-commit:
+  commands:
+    gitleaks:
+      run: |
+        command -v gitleaks >/dev/null 2>&1 || {
+          echo "gitleaks is not installed: brew install gitleaks (SEC-3)" >&2
+          exit 1
+        }
+        gitleaks protect --staged --redact --no-banner --config .gitleaks.toml
+      fail_text: 'gitleaks found a secret in the staged files. Remove it and rotate it if it was real; a public test fixture goes in the allowlist of .gitleaks.toml.'

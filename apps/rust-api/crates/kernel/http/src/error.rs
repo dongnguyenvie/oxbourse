@@ -1,5 +1,5 @@
 //! [`HttpError`]: an [`AppError`] answered as `application/problem+json` (ENG-585). The
-//! response carries a [`ProblemBody`] extension, so the
+//! response carries a `ProblemBody` extension, so the
 //! request-context middleware fills `requestId` and logs a 5xx with it (the cause is logged, never
 //! sent).
 

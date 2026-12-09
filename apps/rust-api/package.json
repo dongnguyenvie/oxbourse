@@ -9,6 +9,8 @@
     "lint": "cargo clippy --workspace --all-targets -- -D warnings",
     "typecheck": "cargo check --workspace --all-targets",
     "openapi": "cargo run -q -p oxb_bin_cli -- openapi > openapi.yaml",
+    "check:lint-profile": "node tools/check_lint_profile/check-lint-profile.mjs",
+    "check:deny": "cargo deny check",
     "check:structure": "node tools/check_structure/check-structure.mjs",
     "test": "cargo test --workspace",
     "check:enums": "node tools/check_enums/check-enums.mjs",

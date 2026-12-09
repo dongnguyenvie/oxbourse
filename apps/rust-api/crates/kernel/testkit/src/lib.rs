@@ -4,6 +4,7 @@
 //! process) and is skipped when it is not set. Every builder uses a fresh
 //! UUID v7 and a unique address, so suites never clean up and never collide.
 
+#![deny(missing_docs)]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod doubles;
@@ -53,7 +54,9 @@ pub fn unique_violation() -> DbError {
 
 /// A bind value of [`exec`] and the `fetch_*` helpers (module tests keep sqlx out of `app`, ENG-582).
 pub enum Arg<'a> {
+    /// Str.
     Str(&'a str),
+    /// Time.
     Time(DateTime<Utc>),
 }
 
