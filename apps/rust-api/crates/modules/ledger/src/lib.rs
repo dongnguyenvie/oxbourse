@@ -36,14 +36,17 @@ pub struct LedgerModule {
 impl LedgerModule {
     /// Wires the use cases on the shared components.
     pub fn new(deps: &Deps) -> Self {
+        let ledger = Arc::new(Ledger::new(deps.clock.clone()));
         Self {
             cases: Arc::new(UseCases::new(
                 deps.db.clone(),
                 deps.clock.clone(),
                 deps.jobs.clone(),
                 deps.events.clone(),
+                ledger.clone(),
+                deps.guards.clone(),
             )),
-            ledger: Arc::new(Ledger::new(deps.clock.clone())),
+            ledger,
         }
     }
 
