@@ -2,6 +2,15 @@
 //! its handler and its query / path / body DTOs. `router` lists them; `oxb_app` nests the result
 //! under `/v1`.
 
+mod admin_approve_lead_application;
+mod admin_lead_applications;
+mod admin_lead_portfolios;
+mod admin_reject_lead_application;
+mod admin_restore_lead_portfolio;
+mod admin_schemas;
+mod admin_set_lead_portfolio_caps;
+mod admin_set_lead_portfolio_hidden;
+mod admin_suspend_lead_portfolio;
 mod apply_lead_trader;
 mod get_my_lead_application;
 mod get_my_lead_portfolio;
@@ -21,6 +30,26 @@ pub fn router(cases: Arc<UseCases>) -> ModuleRouter {
         .routes(routes!(get_my_lead_application::get_my_lead_application))
         .routes(routes!(get_my_lead_portfolio::get_my_lead_portfolio))
         .routes(routes!(update_my_lead_portfolio::update_my_lead_portfolio))
+        .routes(routes!(admin_lead_applications::admin_lead_applications))
+        .routes(routes!(
+            admin_approve_lead_application::admin_approve_lead_application
+        ))
+        .routes(routes!(
+            admin_reject_lead_application::admin_reject_lead_application
+        ))
+        .routes(routes!(admin_lead_portfolios::admin_lead_portfolios))
+        .routes(routes!(
+            admin_suspend_lead_portfolio::admin_suspend_lead_portfolio
+        ))
+        .routes(routes!(
+            admin_restore_lead_portfolio::admin_restore_lead_portfolio
+        ))
+        .routes(routes!(
+            admin_set_lead_portfolio_hidden::admin_set_lead_portfolio_hidden
+        ))
+        .routes(routes!(
+            admin_set_lead_portfolio_caps::admin_set_lead_portfolio_caps
+        ))
         // gen:operations
         .with_state(cases)
 }

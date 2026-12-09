@@ -227,3 +227,5 @@ pub const LEAD_APPLICATION_PENDING: &str = "LEAD_APPLICATION_PENDING";
 pub const LEAD_ALREADY: &str = "LEAD_ALREADY";
 /// `LEAD_NICKNAME_TAKEN`: another lead trader or applicant uses this nickname.
 pub const LEAD_NICKNAME_TAKEN: &str = "LEAD_NICKNAME_TAKEN";
+/// `LEAD_APPLICATION_DECIDED`: staff already approved or rejected the application (CPY-50).
+pub const LEAD_APPLICATION_DECIDED: &str = "LEAD_APPLICATION_DECIDED";

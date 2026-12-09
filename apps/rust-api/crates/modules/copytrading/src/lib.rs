@@ -21,7 +21,7 @@ use std::sync::Arc;
 
 use oxb_kernel_platform::{Deps, Module, ModuleRouter};
 
-use crate::app::{LeadEligibility, UseCases};
+use crate::app::{Audit, LeadEligibility, UseCases};
 
 /// The module name: the tag of its operations and its job lane.
 pub const NAME: &str = "copytrading";
@@ -33,13 +33,14 @@ pub struct CopytradingModule {
 
 impl CopytradingModule {
     /// Wires the use cases on the shared components.
-    pub fn new(deps: &Deps, eligibility: Arc<dyn LeadEligibility>) -> Self {
+    pub fn new(deps: &Deps, eligibility: Arc<dyn LeadEligibility>, audit: Arc<dyn Audit>) -> Self {
         Self {
             cases: Arc::new(UseCases::new(
                 deps.db.clone(),
                 deps.clock.clone(),
                 eligibility,
                 deps.guards.clone(),
+                audit,
             )),
         }
     }

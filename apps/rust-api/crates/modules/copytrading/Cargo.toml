@@ -13,6 +13,7 @@ oxb_kernel_core = { path = "../../kernel/core" }
 oxb_kernel_db = { path = "../../kernel/db" }
 oxb_kernel_http = { path = "../../kernel/http" }
 oxb_kernel_platform = { path = "../../kernel/platform" }
+oxb_mod_admin_port = { path = "../admin_port" }
 axum.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -21,3 +22,4 @@ async-trait.workspace = true
 chrono.workspace = true
 sqlx.workspace = true
 uuid.workspace = true
+tracing.workspace = true
