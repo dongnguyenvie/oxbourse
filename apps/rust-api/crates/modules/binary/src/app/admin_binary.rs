@@ -5,9 +5,9 @@
 use async_trait::async_trait;
 use chrono::{DateTime, Duration, Utc};
 use oxb_infra_audit::AuditEvent;
+use oxb_kernel_core::AppError;
 use oxb_kernel_core::enums::PermissionKey;
 use oxb_kernel_core::paging::{self, Page, PageInput};
-use oxb_kernel_core::{AppError, FieldError};
 use oxb_kernel_db::{Conn, DbError, Tx, in_tx};
 use oxb_kernel_http::AdminPrincipal;
 use oxb_kernel_money::Decimal;
@@ -156,9 +156,7 @@ pub trait AdminRepository: Send + Sync {
     ) -> Result<Vec<PoolRow>, DbError>;
 }
 
-fn invalid(location: &str, message: &str) -> AppError {
-    AppError::validation([FieldError::new(location, message)])
-}
+use oxb_kernel_core::validate::invalid;
 
 fn digits(location: &str, text: &str) -> Result<i128, AppError> {
     if text.is_empty() || !text.bytes().all(|b| b.is_ascii_digit()) {

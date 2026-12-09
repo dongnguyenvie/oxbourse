@@ -2,8 +2,8 @@ import { ref } from 'vue';
 import { ErrorCode } from '@repo/core';
 import { placeSpotOrder } from '~/core/api/__generated__/member/spot/spot';
 import type {
-  PlaceSpotOrderInputBody,
-  PlaceSpotOrderInputBodyTimeInForce,
+  PlaceSpotOrderRequest,
+  PlaceSpotOrderRequestTimeInForce,
   SpotOrder,
 } from '~/core/api/__generated__/member/models';
 import { errorFailure, type ApiFailure } from '~/core/api/api-errors';
@@ -51,14 +51,14 @@ export function usePlaceSpotOrder() {
     const byQuote = !limit && draft.side === 'BUY';
     submitting.value = true;
     try {
-      const body: PlaceSpotOrderInputBody = {
+      const body: PlaceSpotOrderRequest = {
         symbol,
         side: draft.side,
         type: draft.kind,
         ...(limit
           ? {
               // The generated enum carries an index signature, so the draft's union needs this cast (ENG-131).
-              timeInForce: draft.tif as PlaceSpotOrderInputBodyTimeInForce,
+              timeInForce: draft.tif as PlaceSpotOrderRequestTimeInForce,
               price: draft.price.trim(),
             }
           : {}),

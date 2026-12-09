@@ -14,7 +14,7 @@ use crate::app::{RateKey, UseCases};
 // The challenge of the first sign-in step.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct ChallengeBody {
+pub struct AdminSetupTotpRequest {
     /// From signIn
     #[schema(min_length = 1)]
     challenge_id: String,
@@ -34,13 +34,13 @@ pub struct TotpSetup {
     operation_id = "adminSetupTotp",
     tag = "admin-auth",
     summary = "First sign-in: the otpauth URI to scan",
-    request_body = ChallengeBody,
+    request_body = AdminSetupTotpRequest,
     responses((status = 200, description = "OK", body = TotpSetup))
 )]
 pub(super) async fn admin_setup_totp(
     State(cases): State<Arc<UseCases>>,
     ctx: RequestContext,
-    Json(body): Json<ChallengeBody>,
+    Json(body): Json<AdminSetupTotpRequest>,
 ) -> Response {
     if let Some(res) = limited(&cases, RateKey::TotpSetup, &ctx).await {
         return res;

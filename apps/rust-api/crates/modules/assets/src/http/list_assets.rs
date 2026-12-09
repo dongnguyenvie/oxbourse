@@ -13,7 +13,7 @@ use crate::app::UseCases;
 // The response of `listAssets`.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct ListAssetsOutputBody {
+pub struct ListAssetsResponse {
     assets: Vec<AssetBody>,
 }
 
@@ -23,13 +23,13 @@ pub struct ListAssetsOutputBody {
     operation_id = "listAssets",
     tag = "assets",
     summary = "List the enabled assets with their networks",
-    responses((status = 200, description = "OK", body = ListAssetsOutputBody))
+    responses((status = 200, description = "OK", body = ListAssetsResponse))
 )]
 pub(super) async fn list_assets(
     State(cases): State<Arc<UseCases>>,
-) -> HttpResult<Json<ListAssetsOutputBody>> {
+) -> HttpResult<Json<ListAssetsResponse>> {
     let out = cases.list_assets().await?;
-    Ok(Json(ListAssetsOutputBody {
+    Ok(Json(ListAssetsResponse {
         assets: out.assets.into_iter().map(Into::into).collect(),
     }))
 }

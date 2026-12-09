@@ -1,6 +1,6 @@
 import type {
-  PlaceSpotOrderInputBodySide,
-  PlaceSpotOrderInputBodyType,
+  PlaceSpotOrderRequestSide,
+  PlaceSpotOrderRequestType,
   SpotMarket,
   SpotOrderTimeInForce,
 } from '~/core/api/__generated__/member/models';
@@ -9,8 +9,8 @@ import type {
 export type TradeMarket = SpotMarket;
 
 /** The generated request enums (ENG-131, ENG-230). */
-export type OrderSide = PlaceSpotOrderInputBodySide;
-export type OrderKind = PlaceSpotOrderInputBodyType;
+export type OrderSide = PlaceSpotOrderRequestSide;
+export type OrderKind = PlaceSpotOrderRequestType;
 export type OrderTif = NonNullable<SpotOrderTimeInForce>;
 
 /** What the member typed in the order form; every number stays a decimal string (XUI-7). */

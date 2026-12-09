@@ -7,13 +7,13 @@ use oxb_kernel_http::{HttpResult, Json};
 use serde::Deserialize;
 use utoipa::ToSchema;
 
-use super::schemas::{ConsentedMember, LocaleChoice, MeOutputBody};
+use super::schemas::{ConsentedMember, LocaleChoice, MeResponse};
 use crate::app::UseCases;
 
 // The body of `updateLocale`: the UI and email language.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct UpdateLocaleInput {
+pub struct UpdateLocaleRequest {
     #[schema(inline)]
     locale: LocaleChoice,
 }
@@ -25,14 +25,14 @@ pub struct UpdateLocaleInput {
     tag = "users",
     summary = "Set the language",
     security(("memberBearer" = [])),
-    request_body = UpdateLocaleInput,
-    responses((status = 200, description = "OK", body = MeOutputBody))
+    request_body = UpdateLocaleRequest,
+    responses((status = 200, description = "OK", body = MeResponse))
 )]
 pub(super) async fn update_locale(
     State(cases): State<Arc<UseCases>>,
     member: ConsentedMember,
-    Json(body): Json<UpdateLocaleInput>,
-) -> HttpResult<Json<MeOutputBody>> {
+    Json(body): Json<UpdateLocaleRequest>,
+) -> HttpResult<Json<MeResponse>> {
     let me = cases
         .update_locale(&member.user_id, body.locale.into())
         .await?;

@@ -2,7 +2,7 @@
 //! `Idempotency-Key` header (XAP-2) and the amount text.
 
 use axum::http::HeaderMap;
-use oxb_kernel_core::{AppError, FieldError};
+use oxb_kernel_core::AppError;
 use oxb_kernel_http::MemberAuth;
 use oxb_mod_ledger_port::{Amount, Book, EntryKind, Uuid, WalletType};
 use serde::Deserialize;
@@ -88,9 +88,7 @@ impl From<KindChoice> for EntryKind {
 }
 
 /// A 422 on one field.
-pub fn invalid(location: &str, message: &str) -> AppError {
-    AppError::validation([FieldError::new(location, message)])
-}
+pub use oxb_kernel_core::validate::invalid;
 
 /// The caller's member id.
 pub fn member_id(auth: &MemberAuth) -> Result<Uuid, AppError> {

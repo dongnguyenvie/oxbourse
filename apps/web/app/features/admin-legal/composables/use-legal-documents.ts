@@ -3,10 +3,7 @@ import {
   adminLegalDocument,
   adminPublishLegalDocument,
 } from '~/core/api/__generated__/admin/admin-appconfig/admin-appconfig';
-import type {
-  AdminPublishLegalDocumentInputBody,
-  LegalDocument,
-} from '~/core/api/__generated__/admin/models';
+import type { AdminPublishLegalDocumentRequest, LegalDocument } from '~/core/api/__generated__/admin/models';
 import { adminCall } from '~/features/admin';
 import type { ApiFailure } from '~/core/api/api-errors';
 import { LEGAL_LOCALES, LEGAL_TYPES } from '../legal-options';
@@ -49,7 +46,7 @@ export function useLegalDocuments() {
 
   const current = (type: LegalDocumentType, locale: Locale) => documents.value[key(type, locale)] ?? null;
 
-  async function publish(input: AdminPublishLegalDocumentInputBody): Promise<ApiFailure | null> {
+  async function publish(input: AdminPublishLegalDocumentRequest): Promise<ApiFailure | null> {
     publishing.value = true;
     const result = await adminCall(() => adminPublishLegalDocument(input));
     publishing.value = false;

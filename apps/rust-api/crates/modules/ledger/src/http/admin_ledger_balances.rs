@@ -25,7 +25,7 @@ pub struct AdminLedgerBalancesQuery {
     member_id: String,
     /// Page size
     #[serde(default = "default_first")]
-    #[param(minimum = 1, maximum = 100, default = 50)]
+    #[param(minimum = 1, maximum = 100, default = 20)]
     first: i64,
     /// endCursor of the previous page
     #[serde(default)]
@@ -42,9 +42,7 @@ pub struct AdminLedgerBalancesQuery {
     asset_id: Option<String>,
 }
 
-fn default_first() -> i64 {
-    50
-}
+use oxb_kernel_core::paging::default_first;
 
 #[utoipa::path(
     get,

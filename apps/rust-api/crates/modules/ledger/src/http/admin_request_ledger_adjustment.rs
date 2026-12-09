@@ -8,15 +8,15 @@ use oxb_kernel_http::{AdminAuth, HttpResult, Json, RequestContext};
 use serde::Deserialize;
 use utoipa::ToSchema;
 
-use super::admin_schemas::{AdjustmentOutputBody, SideChoice, meta, staff_id};
+use super::admin_schemas::{AdjustmentResponse, SideChoice, meta, staff_id};
 use super::schemas::{BookChoice, WalletChoice, amount, uuid};
 use crate::app::{RequestAdjustmentInput, UseCases};
 
 // The body of `adminRequestLedgerAdjustment`.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-#[schema(as = AdminRequestLedgerAdjustmentInput)]
-pub struct AdminRequestLedgerAdjustmentInputBody {
+#[schema(as = AdminRequestLedgerAdjustmentRequest)]
+pub struct AdminRequestLedgerAdjustmentRequest {
     #[schema(format = Uuid)]
     member_id: String,
     #[schema(format = Uuid)]
@@ -37,15 +37,15 @@ pub struct AdminRequestLedgerAdjustmentInputBody {
     tag = "admin-ledger",
     summary = "Request an adjustment a second staff member approves",
     security(("adminBearer" = [])),
-    request_body = AdminRequestLedgerAdjustmentInputBody,
-    responses((status = 200, description = "OK", body = AdjustmentOutputBody))
+    request_body = AdminRequestLedgerAdjustmentRequest,
+    responses((status = 200, description = "OK", body = AdjustmentResponse))
 )]
 pub(super) async fn admin_request_ledger_adjustment(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
-    Json(body): Json<AdminRequestLedgerAdjustmentInputBody>,
-) -> HttpResult<Json<AdjustmentOutputBody>> {
+    Json(body): Json<AdminRequestLedgerAdjustmentRequest>,
+) -> HttpResult<Json<AdjustmentResponse>> {
     let meta = meta(ctx);
     cases
         .require(

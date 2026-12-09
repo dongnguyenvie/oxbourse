@@ -68,9 +68,7 @@ pub struct AdminUsersQuery {
     status: Option<MemberStatusChoice>,
 }
 
-fn default_first() -> i64 {
-    20
-}
+use oxb_kernel_core::paging::default_first;
 
 // One row of the member search.
 #[derive(Debug, Serialize, ToSchema)]

@@ -14,8 +14,8 @@ use crate::app::UseCases;
 // The response of `adminRunReconciliation`: the queued run.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-#[schema(as = AdminRunReconciliationOutput)]
-pub struct AdminRunReconciliationOutputBody {
+#[schema(as = AdminRunReconciliationResponse)]
+pub struct AdminRunReconciliationResponse {
     run: ReconciliationRunBody,
 }
 
@@ -26,13 +26,13 @@ pub struct AdminRunReconciliationOutputBody {
     tag = "admin-ledger",
     summary = "Queue a reconciliation run now",
     security(("adminBearer" = [])),
-    responses((status = 200, description = "OK", body = AdminRunReconciliationOutputBody))
+    responses((status = 200, description = "OK", body = AdminRunReconciliationResponse))
 )]
 pub(super) async fn admin_run_reconciliation(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
-) -> HttpResult<Json<AdminRunReconciliationOutputBody>> {
+) -> HttpResult<Json<AdminRunReconciliationResponse>> {
     let meta = meta(ctx);
     cases
         .require(
@@ -45,5 +45,5 @@ pub(super) async fn admin_run_reconciliation(
     let run = cases
         .run_reconciliation_now(staff_id(&admin)?, &meta)
         .await?;
-    Ok(Json(AdminRunReconciliationOutputBody { run: run.into() }))
+    Ok(Json(AdminRunReconciliationResponse { run: run.into() }))
 }

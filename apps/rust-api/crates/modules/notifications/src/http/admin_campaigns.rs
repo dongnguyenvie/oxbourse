@@ -25,9 +25,7 @@ pub struct AdminCampaignsQuery {
     after: Option<String>,
 }
 
-fn default_first() -> i64 {
-    20
-}
+use oxb_kernel_core::paging::default_first;
 
 // The response of `adminCampaigns`: a page (ENG-61).
 #[derive(Debug, Serialize, ToSchema)]

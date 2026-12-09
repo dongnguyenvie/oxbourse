@@ -20,7 +20,7 @@ pub struct DownloadDataExportPath {
 // A storage URL valid 5 minutes (ACC-143).
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct DownloadDataExportOutputBody {
+pub struct DownloadDataExportResponse {
     url: String,
 }
 
@@ -32,15 +32,15 @@ pub struct DownloadDataExportOutputBody {
     summary = "A 5-minute download URL",
     security(("memberBearer" = [])),
     params(DownloadDataExportPath),
-    responses((status = 200, description = "OK", body = DownloadDataExportOutputBody))
+    responses((status = 200, description = "OK", body = DownloadDataExportResponse))
 )]
 pub(super) async fn download_data_export(
     State(cases): State<Arc<UseCases>>,
     member: ConsentedMember,
     Path(path): Path<DownloadDataExportPath>,
-) -> HttpResult<Json<DownloadDataExportOutputBody>> {
+) -> HttpResult<Json<DownloadDataExportResponse>> {
     let url = cases
         .download_data_export(&member.user_id, &path.id)
         .await?;
-    Ok(Json(DownloadDataExportOutputBody { url }))
+    Ok(Json(DownloadDataExportResponse { url }))
 }

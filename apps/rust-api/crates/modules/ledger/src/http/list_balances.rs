@@ -38,9 +38,7 @@ pub struct ListBalancesQuery {
     asset_id: Option<String>,
 }
 
-fn default_first() -> i64 {
-    20
-}
+use oxb_kernel_core::paging::default_first;
 
 // One balance: an asset in a wallet, in minor units.
 #[derive(Debug, Serialize, ToSchema)]

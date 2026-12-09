@@ -4,7 +4,7 @@ import {
   me as fetchMe,
   updateOnboarding,
 } from '~/core/api/__generated__/member/users/users';
-import type { MyAccount, UpdateOnboardingInput } from '~/core/api/__generated__/member/models';
+import type { MyAccount, UpdateOnboardingRequest } from '~/core/api/__generated__/member/models';
 import { errorFailure, type ApiFailure } from '~/core/api/api-errors';
 import { useSessionStore } from '~/core/session/session-store';
 import { ONBOARDING_STEPS, type OnboardingStepKey } from '../onboarding-steps';
@@ -45,7 +45,7 @@ export function useOnboarding() {
   }
 
   /** Saves the name, then completes onboarding. */
-  async function saveBasics(input: UpdateOnboardingInput): Promise<ApiFailure | null> {
+  async function saveBasics(input: UpdateOnboardingRequest): Promise<ApiFailure | null> {
     failure.value = null;
     saving.value = true;
     try {

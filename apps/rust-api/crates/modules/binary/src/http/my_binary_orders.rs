@@ -63,9 +63,7 @@ pub struct MyBinaryOrdersQuery {
     status: Option<OrderStatusChoice>,
 }
 
-fn default_first() -> i64 {
-    20
-}
+use oxb_kernel_core::paging::default_first;
 
 /// An order of the member with its result and the prices of its round (BIN-12); with `seq` added,
 /// the data of the realtime event `binary.order` (XAP-21).

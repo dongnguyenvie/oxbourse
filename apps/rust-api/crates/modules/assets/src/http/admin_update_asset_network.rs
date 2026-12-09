@@ -8,7 +8,7 @@ use oxb_kernel_http::{AdminAuth, HttpResult, Json, Path, RequestContext};
 use serde::Deserialize;
 use utoipa::{IntoParams, ToSchema};
 
-use super::schemas::{AdminAssetOutputBody, meta, present, require};
+use super::schemas::{AdminAssetResponse, meta, present, require};
 use crate::app::{AdminUpdateAssetNetworkInput, UseCases};
 
 // The path of `adminUpdateAssetNetwork`.
@@ -25,7 +25,7 @@ pub struct AdminUpdateAssetNetworkPath {
 // removes the cap. Chain, kind, contract and decimals never change.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct AdminUpdateAssetNetworkInputBody {
+pub struct AdminUpdateAssetNetworkRequest {
     #[schema(pattern = r"^[0-9]{1,39}$")]
     min_deposit: Option<String>,
     #[schema(pattern = r"^[0-9]{1,39}$")]
@@ -49,16 +49,16 @@ pub struct AdminUpdateAssetNetworkInputBody {
     summary = "Edit limits, fee and flags of a network",
     security(("adminBearer" = [])),
     params(AdminUpdateAssetNetworkPath),
-    request_body = AdminUpdateAssetNetworkInputBody,
-    responses((status = 200, description = "OK", body = AdminAssetOutputBody))
+    request_body = AdminUpdateAssetNetworkRequest,
+    responses((status = 200, description = "OK", body = AdminAssetResponse))
 )]
 pub(super) async fn admin_update_asset_network(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
     Path(path): Path<AdminUpdateAssetNetworkPath>,
-    Json(body): Json<AdminUpdateAssetNetworkInputBody>,
-) -> HttpResult<Json<AdminAssetOutputBody>> {
+    Json(body): Json<AdminUpdateAssetNetworkRequest>,
+) -> HttpResult<Json<AdminAssetResponse>> {
     let meta = meta(ctx);
     require(&cases, &admin, &meta, "adminUpdateAssetNetwork").await?;
     if !ids::valid(&path.asset_id) || !ids::valid(&path.network_id) {

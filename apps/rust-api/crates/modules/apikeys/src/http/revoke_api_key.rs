@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use axum::extract::State;
-use oxb_kernel_http::{HttpResult, Json, MemberAuth, OkOutputBody, Path};
+use oxb_kernel_http::{HttpResult, Json, MemberAuth, OkResponse, Path};
 use serde::Deserialize;
 use utoipa::IntoParams;
 use uuid::Uuid;
@@ -28,19 +28,19 @@ pub struct RevokeApiKeyPath {
     summary = "Revoke an API key for good",
     security(("memberBearer" = [])),
     params(RevokeApiKeyPath),
-    responses((status = 200, description = "OK", body = OkOutputBody))
+    responses((status = 200, description = "OK", body = OkResponse))
 )]
 pub(super) async fn revoke_api_key(
     State(cases): State<Arc<UseCases>>,
     auth: MemberAuth,
     Path(path): Path<RevokeApiKeyPath>,
-) -> HttpResult<Json<OkOutputBody>> {
+) -> HttpResult<Json<OkResponse>> {
     let id: Uuid = path
         .id
         .parse()
         .map_err(|_| invalid("path.id", "expected a uuid"))?;
     cases.revoke_api_key(member_id(&auth)?, id).await?;
-    Ok(Json(OkOutputBody::new(true)))
+    Ok(Json(OkResponse::new(true)))
 }
 
 #[cfg(test)]

@@ -4,8 +4,8 @@ import {
   submitSupportRequest as submitSupportRequestRequest,
 } from '~/core/api/__generated__/member/support/support';
 import type {
-  CreateSupportScreenshotUploadInputBody,
-  SubmitSupportRequestInputBody,
+  CreateSupportScreenshotUploadRequest,
+  SubmitSupportRequestRequest,
 } from '~/core/api/__generated__/member/models';
 import {
   apiFailure,
@@ -22,7 +22,7 @@ export async function uploadSupportScreenshot(file: File): Promise<ActionResult<
   try {
     created = await createSupportScreenshotUpload({
       filename: file.name || 'screenshot',
-      contentType: file.type as CreateSupportScreenshotUploadInputBody['contentType'],
+      contentType: file.type as CreateSupportScreenshotUploadRequest['contentType'],
       fileSize: file.size,
     });
   } catch (error) {
@@ -44,7 +44,7 @@ export async function uploadSupportScreenshot(file: File): Promise<ActionResult<
 }
 
 /** APP-15..17: `submitSupportRequest`. A signed-in request is linked by the bearer token; signed out, the API needs the email. */
-export async function submitSupportRequest(input: SubmitSupportRequestInputBody): Promise<ApiFailure | null> {
+export async function submitSupportRequest(input: SubmitSupportRequestRequest): Promise<ApiFailure | null> {
   try {
     await submitSupportRequestRequest(input);
     return null;

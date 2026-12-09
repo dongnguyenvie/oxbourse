@@ -5,7 +5,7 @@ use std::str::FromStr;
 
 use axum::http::{HeaderMap, StatusCode};
 use chrono::{DateTime, Utc};
-use oxb_kernel_core::{AppError, FieldError};
+use oxb_kernel_core::AppError;
 use oxb_kernel_http::{MemberAuth, PageInfoBody};
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
@@ -22,9 +22,7 @@ pub const IDEMPOTENCY_KEY: &str = "Idempotency-Key";
 pub const FIRST_MAX: i64 = 100;
 
 /// Default page size.
-pub fn default_first() -> i64 {
-    20
-}
+pub use oxb_kernel_core::paging::default_first;
 
 // `SpotOrderSide` on the wire (SPT-2).
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, ToSchema)]
@@ -259,12 +257,12 @@ impl From<SpotTrade> for SpotTradeBody {
 // A single order answer (ENG-60): `{ order }`.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-#[schema(as = SpotOrderOutput)]
-pub struct SpotOrderOutputBody {
+#[schema(as = SpotOrderResponse)]
+pub struct SpotOrderResponse {
     pub order: SpotOrderBody,
 }
 
-impl From<SpotOrder> for SpotOrderOutputBody {
+impl From<SpotOrder> for SpotOrderResponse {
     fn from(o: SpotOrder) -> Self {
         Self { order: o.into() }
     }
@@ -300,9 +298,7 @@ pub fn answered_status(answered: bool) -> StatusCode {
 }
 
 /// A 422 on one field.
-pub fn invalid(location: &str, message: &str) -> AppError {
-    AppError::validation([FieldError::new(location, message)])
-}
+pub use oxb_kernel_core::validate::invalid;
 
 /// The caller's member id.
 pub fn member_id(auth: &MemberAuth) -> Result<Uuid, AppError> {

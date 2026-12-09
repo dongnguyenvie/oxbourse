@@ -9,7 +9,7 @@ use oxb_kernel_http::{AdminAuth, HttpResult, Json, Path, RequestContext};
 use serde::Deserialize;
 use utoipa::{IntoParams, ToSchema};
 
-use super::schemas::{AdminAssetOutputBody, meta, require};
+use super::schemas::{AdminAssetResponse, meta, require};
 use crate::app::{AdminCreateAssetNetworkInput, UseCases};
 
 // The path of `adminCreateAssetNetwork`.
@@ -24,7 +24,7 @@ pub struct AdminCreateAssetNetworkPath {
 // Deposits and withdrawals start off.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct AdminCreateAssetNetworkInputBody {
+pub struct AdminCreateAssetNetworkRequest {
     /// EVM chain id (Sepolia is 11155111).
     #[schema(minimum = 1)]
     chain_id: i64,
@@ -56,16 +56,16 @@ pub struct AdminCreateAssetNetworkInputBody {
     summary = "Add a network to an asset",
     security(("adminBearer" = [])),
     params(AdminCreateAssetNetworkPath),
-    request_body = AdminCreateAssetNetworkInputBody,
-    responses((status = 201, description = "Created", body = AdminAssetOutputBody))
+    request_body = AdminCreateAssetNetworkRequest,
+    responses((status = 201, description = "Created", body = AdminAssetResponse))
 )]
 pub(super) async fn admin_create_asset_network(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
     Path(path): Path<AdminCreateAssetNetworkPath>,
-    Json(body): Json<AdminCreateAssetNetworkInputBody>,
-) -> HttpResult<(StatusCode, Json<AdminAssetOutputBody>)> {
+    Json(body): Json<AdminCreateAssetNetworkRequest>,
+) -> HttpResult<(StatusCode, Json<AdminAssetResponse>)> {
     let meta = meta(ctx);
     require(&cases, &admin, &meta, "adminCreateAssetNetwork").await?;
     if !ids::valid(&path.asset_id) {

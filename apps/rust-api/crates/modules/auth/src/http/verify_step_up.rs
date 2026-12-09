@@ -14,7 +14,7 @@ use crate::app::UseCases;
 // A step-up code.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct VerifyStepUpInput {
+pub struct VerifyStepUpRequest {
     #[schema(format = Uuid)]
     challenge_id: String,
     #[schema(max_length = 16)]
@@ -24,7 +24,7 @@ pub struct VerifyStepUpInput {
 // The step-up proof of this session: guarded operations pass until it expires.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct VerifyStepUpOutputBody {
+pub struct VerifyStepUpResponse {
     expires_at: DateTime<Utc>,
 }
 
@@ -35,18 +35,18 @@ pub struct VerifyStepUpOutputBody {
     tag = "auth",
     summary = "Confirm a step-up code for this session (5 minutes)",
     security(("memberBearer" = [])),
-    request_body = VerifyStepUpInput,
-    responses((status = 200, description = "OK", body = VerifyStepUpOutputBody))
+    request_body = VerifyStepUpRequest,
+    responses((status = 200, description = "OK", body = VerifyStepUpResponse))
 )]
 pub(super) async fn verify_step_up(
     State(cases): State<Arc<UseCases>>,
     MemberAuth(me): MemberAuth,
-    Json(body): Json<VerifyStepUpInput>,
-) -> HttpResult<Json<VerifyStepUpOutputBody>> {
+    Json(body): Json<VerifyStepUpRequest>,
+) -> HttpResult<Json<VerifyStepUpResponse>> {
     check_uuid("body.challengeId", &body.challenge_id)?;
     check_max("body.code", &body.code, 16)?;
     let expires_at = cases
         .verify_step_up(&me, &body.challenge_id, &body.code)
         .await?;
-    Ok(Json(VerifyStepUpOutputBody { expires_at }))
+    Ok(Json(VerifyStepUpResponse { expires_at }))
 }

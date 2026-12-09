@@ -5,7 +5,7 @@ use serde_json::json;
 
 use super::UseCases;
 use super::campaign::{AdminMeta, name_and_segment};
-use crate::domain::campaign::{AUDIT_ACTION_UPDATE, CampaignContent, CampaignView};
+use crate::domain::campaign::{AUDIT_ACTION_UPDATE, CampaignContentRequest, CampaignView};
 use crate::domain::errors::campaign_not_editable;
 
 impl UseCases {
@@ -14,7 +14,7 @@ impl UseCases {
         &self,
         actor_id: &str,
         id: &str,
-        content: CampaignContent,
+        content: CampaignContentRequest,
         meta: AdminMeta,
     ) -> Result<CampaignView, AppError> {
         let current = self.find_campaign(id).await?;
@@ -46,8 +46,8 @@ mod tests {
     use oxb_kernel_core::enums::{CampaignSegment, CampaignStatus};
     use oxb_kernel_core::{codes, ids};
 
-    pub fn content(name: &str) -> CampaignContent {
-        CampaignContent {
+    pub fn content(name: &str) -> CampaignContentRequest {
+        CampaignContentRequest {
             name: name.into(),
             segment: CampaignSegment::AllOptedIn,
             subject_en: "Subject en".into(),

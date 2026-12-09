@@ -42,11 +42,11 @@ where
 /// An asset with its networks, as every staff write answers.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct AdminAssetOutputBody {
+pub struct AdminAssetResponse {
     asset: AssetBody,
 }
 
-impl From<Asset> for AdminAssetOutputBody {
+impl From<Asset> for AdminAssetResponse {
     fn from(a: Asset) -> Self {
         Self { asset: a.into() }
     }

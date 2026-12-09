@@ -7,12 +7,12 @@ use oxb_kernel_http::{HttpResult, Json, MemberAuth};
 use serde::Deserialize;
 use utoipa::ToSchema;
 
-use super::schemas::NotificationPreferencesOutputBody;
+use super::schemas::NotificationPreferencesResponse;
 use crate::app::UseCases;
 
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct UpdateNotificationPreferencesInputBody {
+pub struct UpdateNotificationPreferencesRequest {
     #[serde(default)]
     #[schema(nullable = false)]
     new_message: Option<bool>,
@@ -24,15 +24,15 @@ pub struct UpdateNotificationPreferencesInputBody {
     operation_id = "updateNotificationPreferences",
     tag = "notifications",
     summary = "Change push toggles",
-    request_body = UpdateNotificationPreferencesInputBody,
+    request_body = UpdateNotificationPreferencesRequest,
     security(("memberBearer" = [])),
-    responses((status = 200, description = "OK", body = NotificationPreferencesOutputBody))
+    responses((status = 200, description = "OK", body = NotificationPreferencesResponse))
 )]
 pub(super) async fn update_notification_preferences(
     State(cases): State<Arc<UseCases>>,
     MemberAuth(m): MemberAuth,
-    Json(body): Json<UpdateNotificationPreferencesInputBody>,
-) -> HttpResult<Json<NotificationPreferencesOutputBody>> {
+    Json(body): Json<UpdateNotificationPreferencesRequest>,
+) -> HttpResult<Json<NotificationPreferencesResponse>> {
     let p = cases
         .update_notification_preferences(&m.user_id, body.new_message)
         .await?;

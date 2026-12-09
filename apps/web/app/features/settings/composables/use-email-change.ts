@@ -1,5 +1,5 @@
 import { confirmEmailChange, requestEmailChange } from '~/core/api/__generated__/member/users/users';
-import { RequestEmailChangeInputLocale } from '~/core/api/__generated__/member/models';
+import { RequestEmailChangeRequestLocale } from '~/core/api/__generated__/member/models';
 import { errorFailure, type ActionResult, type ApiFailure } from '~/core/api/api-errors';
 import { useStepUp } from '~/features/auth';
 import { computed, ref } from 'vue';
@@ -20,7 +20,8 @@ export function useEmailChange() {
       const { request } = await withStepUp(() =>
         requestEmailChange({
           newEmail,
-          locale: locale.value === 'vi' ? RequestEmailChangeInputLocale.vi : RequestEmailChangeInputLocale.en,
+          locale:
+            locale.value === 'vi' ? RequestEmailChangeRequestLocale.vi : RequestEmailChangeRequestLocale.en,
         }),
       );
       return { data: request.resendAvailableAt, failure: null };

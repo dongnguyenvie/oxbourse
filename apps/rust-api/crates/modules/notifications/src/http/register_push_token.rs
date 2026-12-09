@@ -9,13 +9,13 @@ use oxb_mod_auth_port::schemas::DevicePlatformInput;
 use serde::Deserialize;
 use utoipa::ToSchema;
 
-use super::schemas::OkAckOutputBody;
+use super::schemas::OkAckResponse;
 use crate::app::{RegisterPushTokenInput, UseCases};
 use crate::domain::constants::{DEVICE_ID_MAX, TOKEN_MAX};
 
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct RegisterPushTokenInputBody {
+pub struct RegisterPushTokenRequest {
     /// Expo push token
     #[schema(min_length = 1, max_length = 300)]
     token: String,
@@ -44,15 +44,15 @@ fn check_len(errs: &mut Vec<FieldError>, location: &str, v: &str, max: usize) {
     operation_id = "registerPushToken",
     tag = "notifications",
     summary = "Register this device's push token",
-    request_body = RegisterPushTokenInputBody,
+    request_body = RegisterPushTokenRequest,
     security(("memberBearer" = [])),
-    responses((status = 200, description = "OK", body = OkAckOutputBody))
+    responses((status = 200, description = "OK", body = OkAckResponse))
 )]
 pub(super) async fn register_push_token(
     State(cases): State<Arc<UseCases>>,
     MemberAuth(m): MemberAuth,
-    Json(body): Json<RegisterPushTokenInputBody>,
-) -> HttpResult<Json<OkAckOutputBody>> {
+    Json(body): Json<RegisterPushTokenRequest>,
+) -> HttpResult<Json<OkAckResponse>> {
     let mut errs = Vec::new();
     check_len(&mut errs, "body.token", &body.token, TOKEN_MAX);
     check_len(&mut errs, "body.deviceId", &body.device_id, DEVICE_ID_MAX);
@@ -69,5 +69,5 @@ pub(super) async fn register_push_token(
             },
         )
         .await?;
-    Ok(Json(OkAckOutputBody::new(true)))
+    Ok(Json(OkAckResponse::new(true)))
 }

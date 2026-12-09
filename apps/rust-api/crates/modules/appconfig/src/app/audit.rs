@@ -19,9 +19,7 @@ pub struct Meta {
     pub request_id: String,
 }
 
-fn non_empty(s: &str) -> Option<String> {
-    (!s.is_empty()).then(|| s.to_owned())
-}
+use oxb_kernel_core::validate::non_empty;
 
 impl UseCases {
     /// Refuses with 403 `PERMISSION_REQUIRED` unless the role of `admin` grants `perm`, writing

@@ -40,7 +40,7 @@ pub struct AdminCampaignPreviewQuery {
 // The response of `adminCampaignPreview`.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct AdminCampaignPreviewOutputBody {
+pub struct AdminCampaignPreviewResponse {
     subject: String,
     html: String,
 }
@@ -53,7 +53,7 @@ pub struct AdminCampaignPreviewOutputBody {
     summary = "Rendered email of a campaign",
     security(("adminBearer" = [])),
     params(AdminCampaignPreviewPath, AdminCampaignPreviewQuery),
-    responses((status = 200, description = "OK", body = AdminCampaignPreviewOutputBody))
+    responses((status = 200, description = "OK", body = AdminCampaignPreviewResponse))
 )]
 pub(super) async fn admin_campaign_preview(
     State(cases): State<Arc<UseCases>>,
@@ -61,7 +61,7 @@ pub(super) async fn admin_campaign_preview(
     ctx: RequestContext,
     Path(path): Path<AdminCampaignPreviewPath>,
     Query(q): Query<AdminCampaignPreviewQuery>,
-) -> HttpResult<Json<AdminCampaignPreviewOutputBody>> {
+) -> HttpResult<Json<AdminCampaignPreviewResponse>> {
     let meta = AdminMeta {
         ip: ctx.client.ip,
         user_agent: ctx.client.user_agent,
@@ -85,7 +85,7 @@ pub(super) async fn admin_campaign_preview(
             },
         )
         .await?;
-    Ok(Json(AdminCampaignPreviewOutputBody {
+    Ok(Json(AdminCampaignPreviewResponse {
         subject: p.subject,
         html: p.html,
     }))
