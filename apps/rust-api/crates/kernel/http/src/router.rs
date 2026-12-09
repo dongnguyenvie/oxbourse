@@ -32,10 +32,13 @@ pub const DEFAULT_BODY_LIMIT: usize = 1024 * 1024;
 /// The routes without the request deadline (ENG-575): the realtime socket and the provider
 /// webhooks.
 pub fn no_deadline_paths() -> Vec<String> {
-    ["/realtime", "/webhooks", "/email/events"]
+    let mut paths: Vec<String> = ["/realtime", "/webhooks", "/email/events"]
         .iter()
         .map(|p| format!("{BASE_PATH}{p}"))
-        .collect()
+        .collect();
+    // The compat user data stream socket (XAP-31) lives outside `/v1`.
+    paths.push("/ws".to_owned());
+    paths
 }
 
 /// The HTTP settings from config.
@@ -98,10 +101,22 @@ pub fn build(
     modules: Vec<ModuleRouter>,
     readiness: &Readiness,
 ) -> (Router, OpenApi) {
+    build_with(settings, modules, Vec::new(), readiness)
+}
+
+/// [`build`] with routers served outside `/v1` and outside the contract (the compat API, XAP-30),
+/// under the same middleware stack.
+pub fn build_with(
+    settings: &HttpSettings,
+    modules: Vec<ModuleRouter>,
+    extra: Vec<Router>,
+    readiness: &Readiness,
+) -> (Router, OpenApi) {
     let (router, doc) = assemble(modules).split_for_parts();
     let doc = finish(doc);
 
-    let mut router = router
+    let mut router = extra.into_iter().fold(router, Router::merge);
+    router = router
         .merge(readiness.router())
         .fallback(mw::not_found)
         .method_not_allowed_fallback(mw::method_not_allowed);

@@ -8,7 +8,7 @@
 //! 1. `/readyz` answers 503 and HTTP keeps serving for `SHUTDOWN_DRAIN_MS` (HTTP role only);
 //! 2. HTTP and the realtime hub close together, each within [`HTTP_SHARE`] of what is left;
 //! 3. the queue workers finish their running jobs within [`QUEUE_SHARE`] of what is left, then the
-//!    relay stops;
+//!    relay stops; the module background tasks are aborted;
 //! 4. the rest (analytics, pubsub, cache, database) closes by the deadline.
 //!
 //! The bins drive [`run`] through [`block_on`], whose runtime waits at most [`BLOCKING_GRACE`] for
@@ -144,8 +144,16 @@ pub(crate) async fn run_on(
             },
         )?;
         let relay = Relay::new(Arc::clone(&rt.outbox), RELAY_INTERVAL).start();
-        tracing::info!("workers, schedules and events relay running");
-        Some((workers, relay))
+        let background: Vec<tokio::task::JoinHandle<()>> = mods
+            .iter()
+            .flat_map(|m| m.background())
+            .map(tokio::spawn)
+            .collect();
+        tracing::info!(
+            background = background.len(),
+            "workers, schedules, events relay and module tasks running"
+        );
+        Some((workers, relay, background))
     } else {
         drop(registry);
         None
@@ -161,7 +169,8 @@ pub(crate) async fn run_on(
         ];
         let readiness = Readiness::new(checks);
         let routers = mods.iter().map(|m| m.router()).collect();
-        let (app, _doc) = oxb_kernel_http::build(&settings, routers, &readiness);
+        let extra = mods.iter().filter_map(|m| m.extra_router()).collect();
+        let (app, _doc) = oxb_kernel_http::build_with(&settings, routers, extra, &readiness);
         let app = app.merge(metrics.router());
         tracing::info!(port, "listening");
         // The hub closes alongside HTTP once the drain ends, within the same share.
@@ -201,7 +210,11 @@ pub(crate) async fn run_on(
         deadline
     };
 
-    if let Some((workers, relay)) = worker {
+    if let Some((workers, relay, background)) = worker {
+        // Module tasks keep their cursor in the database: an abort loses no work (Module::background).
+        for task in &background {
+            task.abort();
+        }
         let left = deadline.saturating_duration_since(Instant::now());
         let queue_deadline = Instant::now() + left.mul_f64(QUEUE_SHARE);
         step("queue", queue_deadline, async {

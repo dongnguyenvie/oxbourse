@@ -1,0 +1,8 @@
+@@ -33,6 +33,7 @@
+   PermissionKey.EXCHANGE_WALLET_APPROVE,
+   PermissionKey.EXCHANGE_LEDGER_READ,
+   PermissionKey.EXCHANGE_LEDGER_ADJUST,
++  PermissionKey.EXCHANGE_BINARY_WRITE,
+ ];
+ 
+ /** Role → the set of permissions it grants. */

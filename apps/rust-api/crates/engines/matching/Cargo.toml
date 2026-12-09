@@ -1,0 +1,35 @@
+[package]
+name = "oxb_engine_matching"
+version = "0.0.0"
+edition = "2024"
+rust-version.workspace = true
+publish = false
+
+# Pure order book and matching (SPT-1): no IO, no async, no allocation-heavy dependencies.
+
+# Strict profile (OSS-7): copied from `oxb_kernel_money`; `check:lint-profile` enforces it.
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+float_arithmetic = "deny"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+# Pedantic lints that fight the engine API (listed allows, OSS-7).
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+missing_errors_doc = "allow"
+
+[dependencies]
+thiserror.workspace = true
+
+[dev-dependencies]
+criterion.workspace = true
+
+# EXC-27 / SPT-22: `cargo bench -p oxb_engine_matching`; a custom main runs the groups, then the 80 % gate.
+[[bench]]
+name = "matching"
+harness = false

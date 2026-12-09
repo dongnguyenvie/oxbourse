@@ -12,7 +12,7 @@ import { getAccessToken, refreshSession, signOut } from '~/core/session/session'
 /** A frame of the stream; no event type is published yet, so `type` is any string. */
 export type RealtimeEvent = { type: string; data?: unknown };
 export type RealtimeEventType = RealtimeEvent['type'];
-export type RealtimeEventOf<T extends RealtimeEventType> = Extract<RealtimeEvent, { type: T }>;
+export type RealtimeEventOf<T extends RealtimeEventType> = Omit<RealtimeEvent, 'type'> & { type: T };
 
 const PROTOCOL = 'oxb.realtime.v1';
 const BACKOFF_MS = [500, 1000, 2000, 5000, 10_000, 30_000];

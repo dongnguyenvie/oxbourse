@@ -6,7 +6,8 @@
 //!   structs and never names a driver type.
 //! - [`Module`]: what `oxb_app` needs from `modules/<m>`: its routes and contract
 //!   ([`Module::router`], [`Module::openapi`]), its job handlers, schedules and event listeners
-//!   ([`Module::jobs`]) and its seeder ([`Module::seed`]).
+//!   ([`Module::jobs`]), its seeder ([`Module::seed`]) and the tasks a worker process runs for
+//!   its whole life ([`Module::background`]).
 //!
 //! A module's constructor is `new(deps: &Deps, providers: Providers) -> Self`, where `Providers`
 //! is a plain struct of `Arc<dyn ConsumerTrait>` with non-optional fields (ENG-583): a provider the
@@ -74,7 +75,7 @@ pub struct Deps {
     /// public streams (`StreamSender`, MKD-20) use it.
     pub hub: Arc<oxb_infra_realtime::Hub>,
     /// The engines' event log (EXC-21): in-process in single mode, JetStream in a cluster. The
-    /// index ticks live on it (MKD-4).
+    /// gateways append commands and read outcomes on it, and the index ticks live on it (MKD-4).
     pub eventlog: Arc<dyn oxb_infra_eventlog::EventLog>,
     /// The member and staff validators of the `MemberAuth` / `AdminAuth` extractors, bound late:
     /// auth binds the member one, admin the staff one.
@@ -92,6 +93,9 @@ impl std::fmt::Debug for Deps {
 /// What [`Module::seed`] returns.
 pub type SeedFuture<'a> = Pin<Box<dyn Future<Output = Result<(), AppError>> + Send + 'a>>;
 
+/// A task a module runs for the life of a worker process ([`Module::background`]).
+pub type BackgroundTask = Pin<Box<dyn Future<Output = ()> + Send + 'static>>;
+
 /// What `oxb_app` needs from `modules/<m>` (ENG-582, ENG-584). Built once at boot by its
 /// registration file `oxb_app::modules::<m>`.
 pub trait Module: Send + Sync {
@@ -100,6 +104,12 @@ pub trait Module: Send + Sync {
 
     /// The module's routes and their contract, its state applied; `oxb_app` nests them under `/v1`.
     fn router(&self) -> ModuleRouter;
+
+    /// Routes served outside `/v1` and outside the contract, such as the compat API (XAP-30);
+    /// `oxb_app` merges them under the same middleware stack.
+    fn extra_router(&self) -> Option<oxb_kernel_http::Router> {
+        None
+    }
 
     /// Binds the module's job handlers, schedules and event listeners. `outbox` routes a listener
     /// to the relay: pass it to `oxb_infra_events::listen`.
@@ -117,6 +127,14 @@ pub trait Module: Send + Sync {
     /// embedded export lacks one (ENG-601).
     fn mail_templates(&self) -> &'static [&'static str] {
         &[]
+    }
+
+    /// Tasks the worker role spawns at boot and aborts at shutdown (an event-log consumer that
+    /// keeps its cursor in the database, so an abort between two transactions loses nothing).
+    /// Each must survive its own errors (retry, back off); one that returns is not restarted.
+    /// Called once per process, never by the offline build.
+    fn background(&self) -> Vec<BackgroundTask> {
+        Vec::new()
     }
 
     /// Writes the module's reference data (`oxb_bin_cli seed`); idempotent. Most modules have none.

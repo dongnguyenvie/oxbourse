@@ -1,16 +1,21 @@
-//! The engine services of EXC-20, one binary each in `crates/bins/` (`oxb_bin_<service>`): each
-//! reports itself running, serves `GET /healthz` and `GET /metrics` on `PORT`, and stops on
-//! SIGTERM / Ctrl-C. `marketdata` runs its engine ([`crate::marketdata`]) on the shared
-//! components; the others are skeletons until theirs land.
+//! The engine services of EXC-20, one binary each in `crates/bins/` (`oxb_bin_<service>`), and
+//! the skeleton every one of them runs until its engine lands: it reports itself running, serves
+//! `GET /healthz` and `GET /metrics` on `PORT`, and stops on SIGTERM / Ctrl-C. `marketdata` runs
+//! the index engine ([`crate::index_service`]) on the shared components.
 //!
 //! `api` is not here: it is [`crate::run`] with [`crate::Role::api`].
 
-use oxb_kernel_config::Config;
+use std::sync::Arc;
+
+use oxb_kernel_config::{Config, EventLogDriver};
 use oxb_kernel_http::{ShutdownBudget, shutdown_signal};
 use oxb_kernel_platform::Deps;
 use tokio::sync::watch;
 use tokio::time::Instant;
 
+use crate::matching::{
+    MemorySnapshotStore, ObjectSnapshotStore, ShardMap, ShardSettings, SnapshotStore, run_shard,
+};
 use crate::{AppRunError, MetricsSet, Runtime};
 
 /// An engine service of EXC-20.
@@ -63,6 +68,8 @@ impl Service {
     }
 }
 
+/// The work of `service` until `stop` resolves. `matching` runs its spot shards and
+/// `ledger-writer` their writers; the others are still the skeleton: they only wait.
 impl Service {
     /// Whether its engine runs on the shared components ([`Deps`]): the `marketdata` service
     /// (feeds, index, candles, public streams).
@@ -71,27 +78,119 @@ impl Service {
     }
 }
 
-/// The work of `service` until `stop` resolves: the `marketdata` engine
-/// ([`crate::marketdata::run`]) on `deps`; the others are skeletons that only wait.
 pub(crate) async fn engine(
     service: Service,
+    cfg: Config,
     metrics: oxb_infra_observability::Metrics,
     deps: Option<Deps>,
     stop: impl std::future::Future<Output = ()>,
 ) -> Result<(), AppRunError> {
     tracing::info!(service = service.name(), "running");
     match (service, deps) {
-        (Service::Marketdata, Some(deps)) => crate::marketdata::run(deps, metrics, stop).await?,
+        (Service::Marketdata, Some(deps)) => {
+            crate::index_service::run(deps, metrics, stop).await?;
+        }
         (Service::Marketdata, None) => {
             return Err(AppRunError::component(
                 "marketdata",
                 "the engine needs the shared components",
             ));
         }
-        _ => stop.await,
+        (service, _) => engine_on_config(service, &cfg, stop).await?,
     }
     tracing::info!(service = service.name(), "stopped");
     Ok(())
+}
+
+async fn engine_on_config(
+    service: Service,
+    cfg: &Config,
+    stop: impl std::future::Future<Output = ()>,
+) -> Result<(), AppRunError> {
+    match service {
+        Service::Matching => matching(cfg, stop).await?,
+        Service::LedgerWriter => ledger_writer(cfg, stop).await?,
+        Service::MmBot => crate::mm_bot::run(cfg, stop).await?,
+        _ => stop.await,
+    }
+    Ok(())
+}
+
+/// The spot matching service (EXC-23, SPT-23..26): one [`run_shard`] per shard `ENGINE_SHARDS`
+/// names, on the event log of `EVENTLOG_DRIVER`. Snapshots go to object storage with JetStream
+/// and stay in memory with the memory log (which a restart loses too). The first shard that
+/// fails stops the others.
+async fn matching(
+    cfg: &Config,
+    stop: impl std::future::Future<Output = ()>,
+) -> Result<(), AppRunError> {
+    let shards = ShardMap::from_config(&cfg.engine.shards)
+        .map_err(|e| AppRunError::component("matching", e))?;
+    let log = crate::drivers::eventlog(cfg).await?;
+    let store: Arc<dyn SnapshotStore> = match cfg.engine.eventlog_driver {
+        EventLogDriver::Memory => Arc::new(MemorySnapshotStore::new()),
+        EventLogDriver::Jetstream => Arc::new(ObjectSnapshotStore::new(Arc::new(
+            crate::drivers::object_store(cfg)?,
+        ))),
+    };
+    let (stop_tx, stop_rx) = watch::channel(false);
+    let mut tasks = tokio::task::JoinSet::new();
+    for shard in shards.shards() {
+        let settings = ShardSettings {
+            snapshot_every: cfg.engine.snapshot_every,
+            max_inflight: cfg.engine.max_inflight,
+            ..ShardSettings::spot(shard)
+        };
+        tasks.spawn(run_shard(
+            Arc::clone(&log),
+            Arc::clone(&store),
+            settings,
+            crate::run::stopped(stop_rx.clone()),
+        ));
+    }
+    tracing::info!(shards = tasks.len(), "matching shards started");
+    tokio::pin!(stop);
+    let mut failure = None;
+    loop {
+        tokio::select! {
+            () = &mut stop, if !*stop_tx.borrow() => {
+                let _ = stop_tx.send(true);
+            }
+            done = tasks.join_next() => {
+                let Some(done) = done else { break };
+                let result = done
+                    .map_err(|e| AppRunError::component("matching", e))
+                    .and_then(|r| r.map_err(|e| AppRunError::component("matching", e)));
+                match result {
+                    Ok(report) => tracing::info!(?report, "matching shard ended"),
+                    Err(e) => {
+                        tracing::error!(err = %e, "matching shard failed; stopping the others");
+                        failure.get_or_insert(e);
+                    }
+                }
+                let _ = stop_tx.send(true);
+            }
+        }
+    }
+    failure.map_or(Ok(()), Err)
+}
+
+/// The ledger-writer service (EXC-20, LED-22, SPT-27): one writer per spot shard `ENGINE_SHARDS`
+/// names, on the event log of `EVENTLOG_DRIVER` and the database, until `stop`.
+async fn ledger_writer(
+    cfg: &Config,
+    stop: impl std::future::Future<Output = ()>,
+) -> Result<(), AppRunError> {
+    let shards = ShardMap::from_config(&cfg.engine.shards)
+        .map_err(|e| AppRunError::component("ledger-writer", e))?;
+    let log = crate::drivers::eventlog(cfg).await?;
+    let db = crate::drivers::lazy_db(cfg)?;
+    let clock: Arc<dyn oxb_kernel_core::Clock> = Arc::new(oxb_kernel_core::SystemClock);
+    let writers = crate::matching::ledger::run_spot_writers(db, clock, log, shards.shards());
+    tokio::select! {
+        () = stop => Ok(()),
+        done = writers => done.map_err(|e| AppRunError::component("ledger-writer", e)),
+    }
 }
 
 /// Runs `service` as its own process (`DEPLOY_MODE=cluster`): `GET /healthz` and `GET /metrics`
@@ -103,6 +202,7 @@ pub async fn run_service(cfg: Config, service: Service) -> Result<(), AppRunErro
         .cloned()
         .ok_or_else(|| AppRunError::component("metrics", "missing registry"))?;
     let port = cfg.http.port;
+    let engine_cfg = cfg.clone();
     let budget = ShutdownBudget::from_config(&cfg);
     let rt = if service.needs_deps() {
         Some(Runtime::build(cfg).await?)
@@ -125,7 +225,13 @@ pub async fn run_service(cfg: Config, service: Service) -> Result<(), AppRunErro
         .into_future();
     let (http, engine) = tokio::join!(
         http,
-        engine(service, engine_metrics, deps, crate::run::stopped(stop_rx))
+        engine(
+            service,
+            engine_cfg,
+            engine_metrics,
+            deps,
+            crate::run::stopped(stop_rx)
+        )
     );
     if let Some(rt) = rt {
         rt.close(Instant::now() + budget.timeout).await;

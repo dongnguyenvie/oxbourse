@@ -9,6 +9,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use oxb_infra_eventlog::EventLog;
+use oxb_infra_eventlog::jetstream::JetStreamEventLog;
+use oxb_infra_eventlog::memory::MemoryEventLog;
 use oxb_infra_events::{MemoryOutbox, Outbox, PostgresOutbox};
 use oxb_infra_queue::{PostgresOptions, Queue, QueueDriver, QueueService, RedisOptions};
 use oxb_infra_realtime::{Hub, HubConfig};
@@ -53,7 +56,7 @@ struct Drivers {
     mailer: Arc<dyn oxb_infra_mailer::Mailer>,
     audit: Arc<dyn oxb_infra_audit::AuditWriter>,
     analytics: Arc<dyn oxb_infra_observability::Analytics>,
-    eventlog: Arc<dyn oxb_infra_eventlog::EventLog>,
+    eventlog: Arc<dyn EventLog>,
 }
 
 impl Runtime {
@@ -140,7 +143,7 @@ impl Runtime {
             mailer,
             audit: Arc::new(oxb_infra_audit::MemoryAuditWriter::new()),
             analytics: Arc::new(oxb_infra_observability::NoopAnalytics),
-            eventlog: Arc::new(oxb_infra_eventlog::memory::MemoryEventLog::new()),
+            eventlog: Arc::new(MemoryEventLog::new()),
         };
         Self::assemble(cfg, db, drivers)
     }
@@ -162,19 +165,7 @@ impl Runtime {
         let cipher = oxb_infra_security::AesGcmCipher::new(secret(&cfg.auth.encryption_key))
             .map_err(|e| AppRunError::component("cipher", e))?;
         let push = push(&cfg)?;
-        let storage = oxb_infra_storage::s3::S3Store::new(oxb_infra_storage::s3::S3Options {
-            bucket: cfg.storage.bucket.clone().unwrap_or_default(),
-            region: cfg.storage.region.clone(),
-            access_key_id: cfg.storage.access_key_id.clone(),
-            secret_access_key: cfg
-                .storage
-                .secret_access_key
-                .as_ref()
-                .map(|s| s.expose().clone()),
-            endpoint: cfg.storage.endpoint.clone(),
-            key_prefix: cfg.storage.key_prefix.clone(),
-        })
-        .map_err(|e| AppRunError::component("storage", e))?;
+        let storage = object_store(&cfg)?;
         let mail = Arc::new(oxb_infra_mailer::TemplatedMailer::new(
             oxb_infra_mailer::Renderer::embedded(),
             Arc::clone(&d.mailer),
@@ -213,8 +204,8 @@ impl Runtime {
             realtime: Arc::clone(&hub) as Arc<dyn oxb_infra_realtime::Sender>,
             realtime_closer: Arc::clone(&hub) as Arc<dyn oxb_infra_realtime::Closer>,
             hub,
-            eventlog: d.eventlog,
             guards: Arc::new(oxb_kernel_http::Guards::new()),
+            eventlog: d.eventlog,
         };
         Ok(Self {
             deps,
@@ -265,26 +256,7 @@ pub(crate) async fn step(
     }
 }
 
-/// The engines' event log (EXC-21) on the driver `EVENTLOG_DRIVER` names.
-async fn eventlog(cfg: &Config) -> Result<Arc<dyn oxb_infra_eventlog::EventLog>, AppRunError> {
-    Ok(match cfg.market.eventlog {
-        EventLogDriver::Memory => Arc::new(oxb_infra_eventlog::memory::MemoryEventLog::new()),
-        EventLogDriver::Jetstream => {
-            let url = cfg
-                .market
-                .nats_url
-                .as_deref()
-                .ok_or_else(|| AppRunError::component("eventlog", "NATS_URL is not set"))?;
-            Arc::new(
-                oxb_infra_eventlog::jetstream::JetStreamEventLog::connect(url)
-                    .await
-                    .map_err(|e| AppRunError::component("eventlog", e))?,
-            )
-        }
-    })
-}
-
-fn lazy_db(cfg: &Config) -> Result<Db, AppRunError> {
+pub(crate) fn lazy_db(cfg: &Config) -> Result<Db, AppRunError> {
     let mut o = DbOptions::new(cfg.db.url.expose().as_str());
     o.max_connections = cfg.db.max_open_conns.max(1);
     // A lazy pool keeps no idle connection at boot: the process starts with Postgres down and
@@ -294,6 +266,45 @@ fn lazy_db(cfg: &Config) -> Result<Db, AppRunError> {
     o.statement_timeout = Some(cfg.db.statement_timeout).filter(|d| !d.is_zero());
     o.acquire_timeout = Duration::from_secs(5);
     Db::connect_lazy(&o).map_err(|e| AppRunError::component("db", e))
+}
+
+/// The S3 object store of `S3_*` (files, engine snapshots).
+pub fn object_store(cfg: &Config) -> Result<oxb_infra_storage::s3::S3Store, AppRunError> {
+    oxb_infra_storage::s3::S3Store::new(oxb_infra_storage::s3::S3Options {
+        bucket: cfg.storage.bucket.clone().unwrap_or_default(),
+        region: cfg.storage.region.clone(),
+        access_key_id: cfg.storage.access_key_id.clone(),
+        secret_access_key: cfg
+            .storage
+            .secret_access_key
+            .as_ref()
+            .map(|s| s.expose().clone()),
+        endpoint: cfg.storage.endpoint.clone(),
+        key_prefix: cfg.storage.key_prefix.clone(),
+    })
+    .map_err(|e| AppRunError::component("storage", e))
+}
+
+/// The memory event log of the process: `single` runs the api and the engines as tasks of one
+/// process (EXC-20), so every [`Runtime`] and engine service of it must see the same log.
+static MEMORY_EVENTLOG: std::sync::OnceLock<Arc<MemoryEventLog>> = std::sync::OnceLock::new();
+
+/// The event log `EVENTLOG_DRIVER` names (EXC-21): the process's one memory log, or a JetStream
+/// connection to `NATS_URL`.
+pub async fn eventlog(cfg: &Config) -> Result<Arc<dyn EventLog>, AppRunError> {
+    match cfg.engine.eventlog_driver {
+        EventLogDriver::Memory => {
+            let log = MEMORY_EVENTLOG.get_or_init(|| Arc::new(MemoryEventLog::new()));
+            Ok(Arc::clone(log) as Arc<dyn EventLog>)
+        }
+        EventLogDriver::Jetstream => {
+            let url = secret(&cfg.engine.nats_url);
+            let log = JetStreamEventLog::connect(url)
+                .await
+                .map_err(|e| AppRunError::component("eventlog", e))?;
+            Ok(Arc::new(log))
+        }
+    }
 }
 
 fn secret(s: &Option<Secret<String>>) -> &str {

@@ -245,6 +245,25 @@ pub mod sql {
     }
 
     #[must_use]
+    pub fn parse_wallet_type(s: &str) -> WalletType {
+        match s {
+            "futures" => WalletType::Futures,
+            "binary" => WalletType::Binary,
+            "funding" => WalletType::Funding,
+            _ => WalletType::Spot,
+        }
+    }
+
+    #[must_use]
+    pub fn parse_sub_balance(s: &str) -> SubBalance {
+        if s == "locked" {
+            SubBalance::Locked
+        } else {
+            SubBalance::Available
+        }
+    }
+
+    #[must_use]
     pub fn sub_balance(s: SubBalance) -> &'static str {
         match s {
             SubBalance::Available => "available",
@@ -266,25 +285,6 @@ pub mod sql {
             Side::Debit
         } else {
             Side::Credit
-        }
-    }
-
-    #[must_use]
-    pub fn parse_wallet_type(s: &str) -> WalletType {
-        match s {
-            "spot" => WalletType::Spot,
-            "futures" => WalletType::Futures,
-            "binary" => WalletType::Binary,
-            _ => WalletType::Funding,
-        }
-    }
-
-    #[must_use]
-    pub fn parse_sub_balance(s: &str) -> SubBalance {
-        if s == "locked" {
-            SubBalance::Locked
-        } else {
-            SubBalance::Available
         }
     }
 

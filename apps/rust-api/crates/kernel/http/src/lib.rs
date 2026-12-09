@@ -28,6 +28,7 @@ pub mod router;
 pub mod server;
 
 pub use ack::{OkAckOutputBody, OkOutputBody};
+pub use axum::Router;
 pub use context::{Client, HEADER_REQUEST_ID, RequestContext};
 pub use error::{HttpError, HttpResult};
 pub use extract::{Json, Path, Query};
@@ -37,7 +38,7 @@ pub use guard::{
 };
 pub use health::{CheckFuture, Readiness, ReadyCheck};
 pub use page_info::PageInfoBody;
-pub use router::{BASE_PATH, HttpSettings, ModuleRouter, build};
+pub use router::{BASE_PATH, HttpSettings, ModuleRouter, build, build_with};
 pub use server::{ShutdownBudget, serve, shutdown_signal};
 
 /// Re-exported so module crates name one OpenAPI router type and the `routes!` macro.
