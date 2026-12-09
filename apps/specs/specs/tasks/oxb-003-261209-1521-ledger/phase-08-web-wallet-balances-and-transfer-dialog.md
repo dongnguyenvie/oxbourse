@@ -3,7 +3,7 @@ title: "OXB-3.8 Web: wallet balances and transfer dialog"
 id: OXB-3.8
 kind: phase
 plan: OXB-3
-status: in-progress
+status: done
 area: web
 model: sonnet
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 8
 started: "2026-12-09"
-started_at: "2026-12-09T10:53:37.987Z"
+finished: "2026-12-09"
+minutes: 3
 ---
 
 # OXB-3.8 Web: wallet balances and transfer dialog
@@ -60,3 +61,4 @@ XUI-6, XUI-7; rules not yet specified are written into the spec in the same comm
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 3m: Wallet page with balances per wallet type and transfer dialog, decimal-safe, EN/VI
