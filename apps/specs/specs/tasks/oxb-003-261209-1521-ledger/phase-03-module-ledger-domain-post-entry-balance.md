@@ -3,7 +3,7 @@ title: "OXB-3.3 Module ledger domain: post entry, balance cache, holds, insuffic
 id: OXB-3.3
 kind: phase
 plan: OXB-3
-status: in-progress
+status: done
 area: rust
 model: opus
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 3
 started: "2026-12-09"
-started_at: "2026-12-09T09:23:42.167Z"
+finished: "2026-12-09"
+minutes: 5
 ---
 
 # OXB-3.3 Module ledger domain: post entry, balance cache, holds, insufficient funds
@@ -62,3 +63,4 @@ LED-3, LED-5, LED-6, LED-10, LED-11, LED-21; rules not yet specified are written
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 5m: ledger + ledger_port crates; Ledger::post (LED-3/5/6/21), holds table + place/release/capture (LED-10/11); LED-12 spec; codes LEDGER_UNBALANCED, INSUFFICIENT_FUNDS
