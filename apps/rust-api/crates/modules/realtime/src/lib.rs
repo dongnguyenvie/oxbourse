@@ -104,7 +104,6 @@ pub(crate) mod testutil {
     use async_trait::async_trait;
     use oxb_infra_pubsub::memory::MemoryPubSub;
     use oxb_infra_realtime::{Closer, Hub, HubConfig, Result};
-    use oxb_kernel_core::AppError;
     use oxb_kernel_http::{Guards, MemberPrincipal, MemberValidator, ValidateFuture};
 
     use crate::app::UseCases;
@@ -155,7 +154,7 @@ pub(crate) mod testutil {
                         status: "ACTIVE".into(),
                     })
                 } else {
-                    Err(AppError::unauthenticated("invalid token"))
+                    Err(crate::domain::errors::invalid_token())
                 }
             })
         }

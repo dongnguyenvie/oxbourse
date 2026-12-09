@@ -78,7 +78,6 @@ impl UseCases {
         // modules' rows behind.
         let mut tx = self.db.begin().await.map_err(|e| retry(e.into()))?;
         if let Err(e) = self.purge_in(&mut tx, &m.id, now).await {
-            let _ = tx.rollback().await;
             return Err(retry(e));
         }
         tx.commit().await.map_err(|e| retry(e.into()))?;

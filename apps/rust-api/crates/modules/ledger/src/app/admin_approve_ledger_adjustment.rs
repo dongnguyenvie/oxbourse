@@ -1,5 +1,6 @@
 //! `adminApproveLedgerAdjustment` (XAD-31): the second staff member posts the adjustment.
 
+use crate::domain::errors;
 use oxb_kernel_core::AppError;
 use oxb_mod_ledger_port::{
     AccountKey, EntryKind, NewEntry, NewPosting, Owner, Side, SubBalance, Uuid,
@@ -36,10 +37,7 @@ impl UseCases {
                 tx.commit().await?;
                 Ok(a)
             }
-            Err(e) => {
-                let _ = tx.rollback().await;
-                Err(e)
-            }
+            Err(e) => Err(e),
         }
     }
 
@@ -53,7 +51,7 @@ impl UseCases {
     ) -> Result<Adjustment, AppError> {
         let before = store::lock(tx, id)
             .await?
-            .ok_or_else(|| AppError::not_found(""))?;
+            .ok_or_else(errors::adjustment_not_found)?;
         before.decidable_by(staff_id)?;
         let key = |owner| AccountKey {
             owner,

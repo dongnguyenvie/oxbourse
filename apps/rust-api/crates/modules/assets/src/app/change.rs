@@ -1,18 +1,15 @@
 //! The shared tail of a staff write: audit row, `assets.changed` and commit in one transaction,
 //! then the local cache drop (WAL-4, XAD-12).
 
-use oxb_kernel_core::{AppError, FieldError};
+use crate::domain::errors;
+use oxb_kernel_core::AppError;
 use oxb_kernel_db::{DbError, Tx, map_constraint};
 use oxb_mod_assets_port::Changed;
 use serde_json::Value;
 
 use super::{Meta, UseCases};
-use crate::domain::{Asset, Invalid};
-
-/// A 422 for the refused fields.
-pub(super) fn refused(invalid: Vec<Invalid>) -> AppError {
-    AppError::validation(invalid.into_iter().map(|(l, m)| FieldError::new(l, m)))
-}
+use crate::domain::Asset;
+pub(super) use crate::domain::errors::refused;
 
 fn field(location: &'static str, message: &'static str) -> AppError {
     refused(vec![(location, message)])
@@ -56,7 +53,7 @@ impl UseCases {
             .find_asset(self.db.conn(), id)
             .await
             .map_err(AppError::internal)?
-            .ok_or_else(|| AppError::not_found("asset not found"))
+            .ok_or_else(errors::asset_not_found)
     }
 
     /// Audits, publishes `assets.changed` and commits `tx`; on any failure it rolls back.
@@ -91,7 +88,6 @@ impl UseCases {
         match r {
             Ok(()) => tx.commit().await.map_err(AppError::internal)?,
             Err(e) => {
-                let _ = tx.rollback().await;
                 return Err(e);
             }
         }

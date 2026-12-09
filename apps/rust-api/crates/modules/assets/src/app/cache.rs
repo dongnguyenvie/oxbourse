@@ -23,15 +23,19 @@ impl UseCases {
             .list_assets(self.db.conn())
             .await
             .map_err(AppError::internal)?;
-        if let Ok(bytes) = serde_json::to_vec(&assets) {
-            let _ = self.cache.set(REGISTRY_KEY, &bytes, REGISTRY_TTL).await;
+        if let Ok(bytes) = serde_json::to_vec(&assets)
+            && let Err(e) = self.cache.set(REGISTRY_KEY, &bytes, REGISTRY_TTL).await
+        {
+            tracing::warn!(error = %e, "asset registry cache write failed (ENG-80)");
         }
         Ok(assets)
     }
 
     /// Drops the snapshot; the next read reloads it.
     pub(super) async fn invalidate_registry(&self) {
-        let _ = self.cache.delete(&[REGISTRY_KEY]).await;
+        if let Err(e) = self.cache.delete(&[REGISTRY_KEY]).await {
+            tracing::warn!(error = %e, "asset registry cache invalidation failed (ENG-80)");
+        }
     }
 }
 

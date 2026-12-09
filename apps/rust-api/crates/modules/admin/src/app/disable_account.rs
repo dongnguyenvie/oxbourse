@@ -31,29 +31,22 @@ impl UseCases {
         {
             Ok(Some(a)) => a,
             Ok(None) => {
-                let _ = tx.rollback().await;
                 return Err(admin_not_found());
             }
             Err(e) => {
-                let _ = tx.rollback().await;
                 return Err(e.into());
             }
         };
-        if let Err(e) = self
-            .record_account_change(
-                &mut tx,
-                caller,
-                actor_id,
-                id,
-                ACTION_DISABLE,
-                Some(json!({ "status": target.status })),
-                Some(json!({ "status": AdminStatus::Disabled.as_str() })),
-            )
-            .await
-        {
-            let _ = tx.rollback().await;
-            return Err(e);
-        }
+        self.record_account_change(
+            &mut tx,
+            caller,
+            actor_id,
+            id,
+            ACTION_DISABLE,
+            Some(json!({ "status": target.status })),
+            Some(json!({ "status": AdminStatus::Disabled.as_str() })),
+        )
+        .await?;
         tx.commit().await?;
         Ok(updated)
     }

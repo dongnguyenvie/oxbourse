@@ -1,4 +1,5 @@
-use oxb_kernel_core::{AppError, codes};
+use crate::domain::errors;
+use oxb_kernel_core::AppError;
 
 use super::admin_create_spot_market::{AUDIT_ENTITY_SPOT_MARKET, state};
 use super::gateway::market_of;
@@ -70,10 +71,7 @@ impl UseCases {
                 let served = self.engine.shards.contains_key(&market.symbol);
                 Ok((market, served))
             }
-            Err(e) => {
-                let _ = tx.rollback().await;
-                Err(e)
-            }
+            Err(e) => Err(e),
         }
     }
 
@@ -88,7 +86,7 @@ impl UseCases {
     ) -> Result<crate::domain::Market, AppError> {
         let row = infra::market_for_update(tx, symbol)
             .await?
-            .ok_or_else(|| AppError::new(404, codes::UNKNOWN_SYMBOL, "no such spot market"))?;
+            .ok_or_else(errors::unknown_symbol)?;
         let before = market_of(&row)?;
         if before.status == target {
             return Ok(before);
