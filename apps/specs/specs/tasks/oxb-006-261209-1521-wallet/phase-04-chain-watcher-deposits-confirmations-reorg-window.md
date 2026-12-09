@@ -3,7 +3,7 @@ title: "OXB-6.4 Chain watcher: deposits, confirmations, reorg window, crediting"
 id: OXB-6.4
 kind: phase
 plan: OXB-6
-status: in-progress
+status: done
 area: rust
 model: opus
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 4
 started: "2026-12-09"
-started_at: "2026-12-09T11:05:06.894Z"
+finished: "2026-12-09"
+minutes: 19
 ---
 
 # OXB-6.4 Chain watcher: deposits, confirmations, reorg window, crediting
@@ -108,3 +109,4 @@ crediting entry, states, reorg window and alert), WAL-26 `UNTRADED_DEPOSIT` from
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 19m: wallet.chain-watch every 15s on a locked cursor: reorg check over a 64-block window (dropped / reorged_at + wallet.depositReorged), ERC-20 logs and succeeded native transfers to deposit addresses recorded once by tx+log key, below_minimum, credited after confirmations as one deposit entry hot_wallet:<asset> -> member funding; Chain config group; UNTRADED_DEPOSIT from credited deposits via Trades port
