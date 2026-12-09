@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Cluster smoke (ENG-488): a chat message sent through one `rb_bin_api --worker=false` instance
+ * Cluster smoke (ENG-488): a chat message sent through one `oxb_bin_api --worker=false` instance
  * reaches a realtime socket on the other instance over Redis pubsub. Run by hand against a running
  * cluster (README.md here): `E2E_API_URL` and `E2E_API_URL_2` name the two API instances,
  * `E2E_MAILPIT_URL` the Mailpit that receives the OTP mail, `DATABASE_URL` the shared (local) database.
@@ -89,7 +89,7 @@ const a = await member(API_1, 'a');
 const b = await member(API_2, 'b');
 const ws = await new Promise((res, rej) => {
   const s = new WebSocket(API_2.replace(/^http/, 'ws') + '/v1/realtime', [
-    'app.realtime.v1',
+    'oxb.realtime.v1',
     `bearer.${b.token}`,
   ]);
   s.addEventListener('open', () => res(s));

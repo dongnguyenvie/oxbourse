@@ -1,5 +1,5 @@
 use chrono::Duration as ChronoDuration;
-use rb_kernel_core::{AppError, ids};
+use oxb_kernel_core::{AppError, ids};
 
 use super::{MessageView, UseCases};
 use crate::domain::UNSEND_WINDOW;
@@ -52,7 +52,7 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     use crate::app::testing::{Harness, Pushed};
-    use rb_kernel_core::ids;
+    use oxb_kernel_core::ids;
     use std::time::Duration;
 
     #[tokio::test]

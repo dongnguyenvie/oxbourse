@@ -1,4 +1,4 @@
-use rb_kernel_core::AppError;
+use oxb_kernel_core::AppError;
 
 use super::{ConversationView, UseCases};
 use crate::domain::errors::not_found;
@@ -21,7 +21,7 @@ impl UseCases {
         user_id: &str,
         conversation_id: &str,
     ) -> Result<Option<ConversationView>, AppError> {
-        if !rb_kernel_core::ids::valid(conversation_id) {
+        if !oxb_kernel_core::ids::valid(conversation_id) {
             return Ok(None);
         }
         let Some(row) = self
@@ -46,7 +46,7 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     use crate::app::testing::Harness;
-    use rb_kernel_core::ids;
+    use oxb_kernel_core::ids;
 
     #[tokio::test]
     async fn conversation_rules() {

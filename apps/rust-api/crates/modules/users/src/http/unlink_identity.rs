@@ -3,8 +3,8 @@
 use std::sync::Arc;
 
 use axum::extract::State;
-use rb_kernel_core::ids;
-use rb_kernel_http::{HttpResult, Json, OkOutputBody, Path};
+use oxb_kernel_core::ids;
+use oxb_kernel_http::{HttpResult, Json, OkOutputBody, Path};
 use serde::Deserialize;
 use utoipa::IntoParams;
 

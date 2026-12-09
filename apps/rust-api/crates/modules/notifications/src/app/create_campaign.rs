@@ -1,7 +1,7 @@
 //! `adminCreateCampaign` (MKT-7): makes a DRAFT.
 
-use rb_kernel_core::enums::CampaignStatus;
-use rb_kernel_core::{AppError, ids};
+use oxb_kernel_core::enums::CampaignStatus;
+use oxb_kernel_core::{AppError, ids};
 
 use super::UseCases;
 use super::campaign::{AdminMeta, name_and_segment};
@@ -63,7 +63,7 @@ mod tests {
     use super::*;
     use crate::app::testing::Harness;
     use crate::domain::campaign::AUDIT_ENTITY_CAMPAIGN;
-    use rb_kernel_core::enums::CampaignSegment;
+    use oxb_kernel_core::enums::CampaignSegment;
 
     pub fn content(name: &str) -> CampaignContent {
         CampaignContent {

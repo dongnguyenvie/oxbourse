@@ -1,5 +1,5 @@
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::DevicePlatform;
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::DevicePlatform;
 
 use super::UseCases;
 use crate::domain::{
@@ -52,7 +52,7 @@ impl UseCases {
 
 #[cfg(test)]
 mod tests {
-    use rb_kernel_core::enums::DevicePlatform;
+    use oxb_kernel_core::enums::DevicePlatform;
 
     use crate::domain::Settings;
     use crate::testutil::*;

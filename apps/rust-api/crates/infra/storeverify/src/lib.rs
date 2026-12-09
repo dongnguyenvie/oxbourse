@@ -1,4 +1,4 @@
-//! `rb_infra_storeverify`: talks to the stores for in-app purchases (subscriptions module,
+//! `oxb_infra_storeverify`: talks to the stores for in-app purchases (subscriptions module,
 //! SUB-6..14, SUB-25, SUB-42): the App Store (signed JWS transactions and notifications, App Store
 //! Server API) and Google Play (Android Publisher API, Real-time Developer Notifications over
 //! Pub/Sub push). It only reads store state: no payment-processor code (P7). Drivers sit behind
@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use rb_kernel_core::enums::{StoreEnvironment, StoreOfferType, StoreTransactionStatus};
+use oxb_kernel_core::enums::{StoreEnvironment, StoreOfferType, StoreTransactionStatus};
 use serde_json::Value;
 
 #[cfg(feature = "appstore")]

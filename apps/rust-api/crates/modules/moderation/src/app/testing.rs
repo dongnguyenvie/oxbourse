@@ -1,7 +1,7 @@
 //! The `UseCases` harness of the unit tests (RB-7.17): in-memory fakes of the modules moderation
 //! reads (accounts, staff, flags, reports), a fixed clock, a recording queue and publisher, the
 //! memory audit writer and cache. The repository is the real `PgStore` over `TEST_DATABASE_URL`
-//! (a Postgres migrated by `rb_bin_cli migrate`): the use cases open transactions, so a harness
+//! (a Postgres migrated by `oxb_bin_cli migrate`): the use cases open transactions, so a harness
 //! with a database is [`Harness::with_db`], which is `None` (the test returns) when the variable is
 //! unset.
 #![allow(dead_code, clippy::unwrap_used, clippy::expect_used)]
@@ -11,18 +11,18 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use chrono::{DateTime, Duration, TimeZone, Utc};
-use rb_infra_audit::{AuditEvent, MemoryAuditWriter};
-use rb_infra_cache::memory::MemoryCache;
-use rb_infra_events::{EventsError, PostgresOutbox, Publisher};
-use rb_infra_mailer::{Renderer, TemplatedMailer};
-use rb_infra_queue::{BoxFuture, EnqueueOptions, Queue, QueueError, QueueService};
-use rb_infra_ratelimit::FixedWindow;
-use rb_kernel_core::{AppError, Clock, ids};
-use rb_kernel_db::{Conn, Db, DbOptions, Tx};
-use rb_kernel_http::{
+use oxb_infra_audit::{AuditEvent, MemoryAuditWriter};
+use oxb_infra_cache::memory::MemoryCache;
+use oxb_infra_events::{EventsError, PostgresOutbox, Publisher};
+use oxb_infra_mailer::{Renderer, TemplatedMailer};
+use oxb_infra_queue::{BoxFuture, EnqueueOptions, Queue, QueueError, QueueService};
+use oxb_infra_ratelimit::FixedWindow;
+use oxb_kernel_core::{AppError, Clock, ids};
+use oxb_kernel_db::{Conn, Db, DbOptions, Tx};
+use oxb_kernel_http::{
     AdminPrincipal, AdminValidator, Guards, MemberPrincipal, MemberValidator, ValidateFuture,
 };
-use rb_kernel_testkit::{CaptureMailer, MemoryStore};
+use oxb_kernel_testkit::{CaptureMailer, MemoryStore};
 
 use super::*;
 use crate::domain::{
@@ -627,7 +627,7 @@ impl Harness {
     fn build(db: Db, outbox: bool) -> Self {
         let clock = FixedClock::at_noon();
         let cache = Arc::new(MemoryCache::new(1000));
-        let cache_dyn: Arc<dyn rb_infra_cache::Cache> = cache.clone();
+        let cache_dyn: Arc<dyn oxb_infra_cache::Cache> = cache.clone();
         let accounts = Arc::new(FakeAccounts::default());
         let staff = Arc::new(FakeStaff::default());
         let flags = Arc::new(FakeFlags::default());
@@ -778,7 +778,7 @@ impl Harness {
     pub async fn act(
         &self,
         user: &str,
-        kind: rb_kernel_core::enums::ModerationActionType,
+        kind: oxb_kernel_core::enums::ModerationActionType,
         days: Option<i64>,
     ) -> crate::domain::Action {
         self.cases

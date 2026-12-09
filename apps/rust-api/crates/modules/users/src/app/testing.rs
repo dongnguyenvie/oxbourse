@@ -10,24 +10,24 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use chrono::{DateTime, TimeZone, Utc};
-use rb_infra_cache::Cache;
-use rb_infra_cache::memory::MemoryCache;
-use rb_infra_mailer::{Renderer, TemplatedMailer};
-use rb_infra_observability::NoopAnalytics;
-use rb_infra_queue::{BoxFuture, EnqueueOptions, Queue, QueueError};
-use rb_infra_ratelimit::FixedWindow;
-use rb_kernel_core::AppError;
-pub use rb_kernel_core::Clock;
-use rb_kernel_core::enums::{FacebookTokenKind, Locale};
-use rb_kernel_db::{Conn, Db, DbError, DbOptions};
-use rb_kernel_http::Guards;
-use rb_kernel_testkit::{CaptureMailer, MemoryStore};
-use rb_mod_auth_port::{
+use oxb_infra_cache::Cache;
+use oxb_infra_cache::memory::MemoryCache;
+use oxb_infra_mailer::{Renderer, TemplatedMailer};
+use oxb_infra_observability::NoopAnalytics;
+use oxb_infra_queue::{BoxFuture, EnqueueOptions, Queue, QueueError};
+use oxb_infra_ratelimit::FixedWindow;
+use oxb_kernel_core::AppError;
+pub use oxb_kernel_core::Clock;
+use oxb_kernel_core::enums::{FacebookTokenKind, Locale};
+use oxb_kernel_db::{Conn, Db, DbError, DbOptions};
+use oxb_kernel_http::Guards;
+use oxb_kernel_testkit::{CaptureMailer, MemoryStore};
+use oxb_mod_auth_port::{
     AuthPayload, BanListQuery, ClientMeta, DeviceInput, OtpChallenge, ParsedPhone, UserIdentity,
     UserSession, VerifiedIdentity,
 };
-use rb_mod_users_port::AuthMember;
-use rb_mod_users_port::notifications::{MailAudienceMember, MailAudienceQuery, MailMember};
+use oxb_mod_users_port::AuthMember;
+use oxb_mod_users_port::notifications::{MailAudienceMember, MailAudienceQuery, MailMember};
 use serde_json::Value;
 
 use super::exports::{ExportConsent, ExportIdentity, ExportRecord, PhotosExport, SafetyExport};
@@ -440,13 +440,13 @@ impl Queue for RecordingQueue {
 }
 
 struct NoEvents;
-impl rb_infra_events::Publisher for NoEvents {
+impl oxb_infra_events::Publisher for NoEvents {
     fn publish<'a, 'c>(
         &'a self,
-        _: &'a mut rb_kernel_db::Tx<'c>,
+        _: &'a mut oxb_kernel_db::Tx<'c>,
         _: &'a str,
         _: Value,
-    ) -> BoxFuture<'a, Result<(), rb_infra_events::EventsError>> {
+    ) -> BoxFuture<'a, Result<(), oxb_infra_events::EventsError>> {
         Box::pin(std::future::ready(Ok(())))
     }
 }
@@ -513,7 +513,7 @@ impl Accounts for FakeAccounts {
             access_token: "access".into(),
             refresh_token: "refresh".into(),
             access_token_expires_at: Utc.with_ymd_and_hms(2026, 11, 8, 12, 15, 0).unwrap(),
-            user: rb_mod_auth_port::AuthUser {
+            user: oxb_mod_auth_port::AuthUser {
                 id: user_id.to_owned(),
                 email: None,
                 name: None,
@@ -834,7 +834,7 @@ fn mail_fixture() -> std::path::PathBuf {
 }
 
 fn write_mail_fixture() -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("rb-users-mail-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("oxb-users-mail-{}", std::process::id()));
     let t = dir.join("t");
     std::fs::create_dir_all(&t).unwrap();
     std::fs::write(
@@ -853,7 +853,7 @@ fn write_mail_fixture() -> std::path::PathBuf {
 
 /// The `users.*` outbox rows of `user_id` on `topic`.
 pub async fn outbox_count(db: &Db, topic: &str, user_id: &str) -> i64 {
-    rb_kernel_testkit::fetch_i64(
+    oxb_kernel_testkit::fetch_i64(
         db,
         "SELECT count(*) FROM outbox_events WHERE topic = $1 AND payload->>'userId' = $2",
         &[topic.into(), user_id.into()],
@@ -863,8 +863,8 @@ pub async fn outbox_count(db: &Db, topic: &str, user_id: &str) -> i64 {
 
 /// A member row in `status` that finished onboarding, named, so restores come back ACTIVE.
 pub async fn seed_member(db: &Db, status: &str) -> String {
-    let id = rb_kernel_testkit::seed_user_with(db, &rb_kernel_testkit::email("pg"), status).await;
-    rb_kernel_testkit::exec(
+    let id = oxb_kernel_testkit::seed_user_with(db, &oxb_kernel_testkit::email("pg"), status).await;
+    oxb_kernel_testkit::exec(
         db,
         "UPDATE users SET first_name = 'Lan', onboarding_completed_at = now() WHERE id = $1::uuid",
         &[(&id).into()],
@@ -901,7 +901,7 @@ impl Harness {
     /// Postgres outbox); the auth module, queue, storage and mail stay fakes. `None` when the
     /// variable is not set (the test returns, as the testkit suites do).
     pub fn pg() -> Option<(Self, Db)> {
-        let db = rb_kernel_testkit::db()?;
+        let db = oxb_kernel_testkit::db()?;
         Some((Self::build(db.clone(), Some(db.clone())), db))
     }
 
@@ -925,12 +925,12 @@ impl Harness {
         let (repo_dyn, exports_dyn, events): (
             Arc<dyn Repository>,
             Arc<dyn DataExportRepository>,
-            Arc<dyn rb_infra_events::Publisher>,
+            Arc<dyn oxb_infra_events::Publisher>,
         ) = match &pg {
             Some(db) => (
                 Arc::new(crate::infra::PgStore),
                 Arc::new(crate::infra::PgDataExports),
-                Arc::new(rb_infra_events::PostgresOutbox::new(
+                Arc::new(oxb_infra_events::PostgresOutbox::new(
                     db.clone(),
                     queue.clone(),
                 )),

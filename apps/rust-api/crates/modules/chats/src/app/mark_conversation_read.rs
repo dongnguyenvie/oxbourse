@@ -1,5 +1,5 @@
 use chrono::{DateTime, Utc};
-use rb_kernel_core::{AppError, ids};
+use oxb_kernel_core::{AppError, ids};
 
 use super::UseCases;
 use crate::domain::errors::not_found;
@@ -68,7 +68,7 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     use crate::app::testing::{Harness, Pushed};
-    use rb_kernel_core::ids;
+    use oxb_kernel_core::ids;
 
     #[tokio::test]
     async fn mark_conversation_read_rules() {

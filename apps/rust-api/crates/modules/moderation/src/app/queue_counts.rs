@@ -1,8 +1,8 @@
 //! `adminModerationQueueCounts` (MOD-92): the numbers of the admin home and the queue tabs.
 
 use chrono::{DateTime, Utc};
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::ReportStatus;
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::ReportStatus;
 
 use super::UseCases;
 
@@ -78,7 +78,7 @@ mod tests {
         let sus = h
             .act(
                 &target,
-                rb_kernel_core::enums::ModerationActionType::Suspend,
+                oxb_kernel_core::enums::ModerationActionType::Suspend,
                 Some(3),
             )
             .await;

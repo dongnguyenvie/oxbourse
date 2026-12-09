@@ -1,5 +1,5 @@
-//! `rb_mod_subscriptions` (SUB-1..42): store purchases (App Store, Google Play) verified through
-//! `rb_infra_storeverify`, the store notifications, the entitlements they grant, the expiry sweep
+//! `oxb_mod_subscriptions` (SUB-1..42): store purchases (App Store, Google Play) verified through
+//! `oxb_infra_storeverify`, the store notifications, the entitlements they grant, the expiry sweep
 //! and the reconciliation. Real money goes through the stores (P7): no payment-processor code.
 //!
 //! Layout every module follows (RB-1 Design):
@@ -9,7 +9,7 @@
 //! - [`http`]: one file per operation (handler, query / path / body DTOs), the webhooks, the router.
 //!
 //! `SubscriptionsModule::new` only wires structs: no query, no dial (the offline build of
-//! `rb_bin_cli openapi` calls it).
+//! `oxb_bin_cli openapi` calls it).
 
 pub mod app;
 pub mod domain;
@@ -18,11 +18,11 @@ pub mod infra;
 
 use std::sync::Arc;
 
-use rb_infra_events::{Delivery, listen};
-use rb_infra_queue::HandlerOptions;
-use rb_infra_storeverify::Stores;
-use rb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
-use rb_mod_users_port::{PURGED, Purged};
+use oxb_infra_events::{Delivery, listen};
+use oxb_infra_queue::HandlerOptions;
+use oxb_infra_storeverify::Stores;
+use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
+use oxb_mod_users_port::{PURGED, Purged};
 
 pub use crate::app::{Consumers, MetricRow, SubscriptionsProvider};
 use crate::app::{Entitlements, UseCases};
@@ -56,7 +56,7 @@ pub fn provider(deps: &Deps) -> SubscriptionsProvider {
     )
 }
 
-/// The subscriptions module, built once at boot by `rb_app::modules::subscriptions`.
+/// The subscriptions module, built once at boot by `oxb_app::modules::subscriptions`.
 pub struct SubscriptionsModule {
     cases: Arc<UseCases>,
 }
@@ -137,7 +137,7 @@ impl Module for SubscriptionsModule {
 mod tests {
     use std::sync::Mutex;
 
-    use rb_kernel_platform::{EventRouter, JobRegistry, Module};
+    use oxb_kernel_platform::{EventRouter, JobRegistry, Module};
 
     use super::SubscriptionsModule;
     use crate::app::testing::Harness;
@@ -158,7 +158,7 @@ mod tests {
             cases: h.cases.clone(),
         };
         assert_eq!(module.name(), "subscriptions");
-        let (_, doc) = rb_kernel_http::OpenApiRouter::new()
+        let (_, doc) = oxb_kernel_http::OpenApiRouter::new()
             .nest("/v1", module.router())
             .split_for_parts();
         let v = serde_json::to_value(&doc).unwrap();

@@ -1,5 +1,5 @@
-//! `rb_mod_chats_port`: what other modules may use of the chats module: event topics and payloads
-//! (ENG-583). A consumer never depends on `rb_mod_chats`.
+//! `oxb_mod_chats_port`: what other modules may use of the chats module: event topics and payloads
+//! (ENG-583). A consumer never depends on `oxb_mod_chats`.
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};

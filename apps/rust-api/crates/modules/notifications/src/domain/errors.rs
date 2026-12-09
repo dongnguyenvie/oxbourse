@@ -1,6 +1,6 @@
 //! Refusals of the notifications module over the shared codes.
 
-use rb_kernel_core::{AppError, codes};
+use oxb_kernel_core::{AppError, codes};
 
 /// 400 `INVALID_PUSH_TOKEN`: not an Expo push token.
 pub fn invalid_push_token() -> AppError {

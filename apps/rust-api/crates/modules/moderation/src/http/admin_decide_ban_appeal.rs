@@ -3,9 +3,9 @@
 use std::sync::Arc;
 
 use axum::extract::State;
-use rb_kernel_core::enums::PermissionKey;
-use rb_kernel_core::ids;
-use rb_kernel_http::{AdminAuth, HttpResult, Json, Path, RequestContext};
+use oxb_kernel_core::enums::PermissionKey;
+use oxb_kernel_core::ids;
+use oxb_kernel_http::{AdminAuth, HttpResult, Json, Path, RequestContext};
 use serde::Deserialize;
 use utoipa::{IntoParams, ToSchema};
 
@@ -84,7 +84,7 @@ mod tests {
 
     use crate::app::testing::{Harness, new_id};
     use crate::http::testcall::{admin, on, staff};
-    use rb_kernel_core::enums::ModerationActionType as T;
+    use oxb_kernel_core::enums::ModerationActionType as T;
 
     const NOTE: &str = "a long enough note";
 

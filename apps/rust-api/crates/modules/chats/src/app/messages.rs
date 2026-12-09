@@ -1,5 +1,5 @@
-use rb_kernel_core::AppError;
-use rb_kernel_core::paging::PageInfo;
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::paging::PageInfo;
 
 use super::{MessageQuery, MessageView, UseCases};
 

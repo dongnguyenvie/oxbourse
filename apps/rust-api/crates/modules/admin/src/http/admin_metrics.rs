@@ -4,10 +4,10 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use axum::extract::{RawQuery, State};
-use rb_kernel_core::enums::{AdminMetric, DevicePlatform, PermissionKey};
-use rb_kernel_core::{AppError, FieldError};
-use rb_kernel_http::{AdminAuth, HttpResult, Json};
-use rb_mod_admin_port::require_permissions;
+use oxb_kernel_core::enums::{AdminMetric, DevicePlatform, PermissionKey};
+use oxb_kernel_core::{AppError, FieldError};
+use oxb_kernel_http::{AdminAuth, HttpResult, Json};
+use oxb_mod_admin_port::require_permissions;
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 
@@ -165,8 +165,8 @@ impl From<MetricsReport> for MetricsReportBody {
     }
 }
 
-fn aggregation_str(a: rb_kernel_core::enums::MetricAggregation) -> &'static str {
-    use rb_kernel_core::enums::MetricAggregation as A;
+fn aggregation_str(a: oxb_kernel_core::enums::MetricAggregation) -> &'static str {
+    use oxb_kernel_core::enums::MetricAggregation as A;
     match a {
         A::Sum => "SUM",
         A::Average => "AVERAGE",

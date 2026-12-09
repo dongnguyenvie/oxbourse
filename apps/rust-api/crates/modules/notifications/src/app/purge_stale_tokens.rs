@@ -2,7 +2,7 @@
 //! days.
 
 use chrono::TimeDelta;
-use rb_infra_queue::JobResult;
+use oxb_infra_queue::JobResult;
 
 use super::{UseCases, retry};
 use crate::domain::constants::TOKEN_STALE_DAYS;
@@ -26,7 +26,7 @@ impl UseCases {
 mod tests {
     use crate::app::testing::{Harness, expo, tw};
     use chrono::{TimeDelta, TimeZone, Utc};
-    use rb_kernel_core::ids;
+    use oxb_kernel_core::ids;
 
     #[tokio::test]
     async fn purge_stale_tokens_job() {

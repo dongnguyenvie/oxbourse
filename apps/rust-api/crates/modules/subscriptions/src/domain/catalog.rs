@@ -1,7 +1,7 @@
 //! The plan catalog (SUB-1..5): one paid tier, three periods. Product ids are the store product ids
 //! (`bp_premium_<months>m`); prices come from the store.
 
-use rb_kernel_core::enums::{Entitlement, SubscriptionPeriod, SubscriptionTier};
+use oxb_kernel_core::enums::{Entitlement, SubscriptionPeriod, SubscriptionTier};
 
 /// One product of the paywall.
 #[derive(Debug, Clone, PartialEq, Eq)]

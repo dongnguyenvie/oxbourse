@@ -8,10 +8,10 @@ use std::time::Duration;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as B64;
 use chrono::TimeDelta;
-use rb_infra_ratelimit::Rule;
-use rb_infra_security::{AesGcmCipher, equal_hex, hmac_sha256_hex, sha256_hex};
-use rb_kernel_core::{AppError, ids};
-use rb_mod_auth_port::OtpChallenge;
+use oxb_infra_ratelimit::Rule;
+use oxb_infra_security::{AesGcmCipher, equal_hex, hmac_sha256_hex, sha256_hex};
+use oxb_kernel_core::{AppError, ids};
+use oxb_mod_auth_port::OtpChallenge;
 use serde::{Deserialize, Serialize};
 
 use super::UseCases;
@@ -307,7 +307,7 @@ impl UseCases {
         if secret.is_empty() {
             return Err(AppError::internal("AUTH_OTP_SECRET is not set"));
         }
-        let hex = hmac_sha256_hex(secret.as_bytes(), b"rb-auth-otp-mail-v1");
+        let hex = hmac_sha256_hex(secret.as_bytes(), b"oxb-auth-otp-mail-v1");
         let key: Vec<u8> = (0..hex.len())
             .step_by(2)
             .filter_map(|i| u8::from_str_radix(hex.get(i..i + 2)?, 16).ok())
@@ -388,7 +388,7 @@ fn new_code() -> String {
 mod tests {
     use super::*;
     use crate::app::testing::Harness;
-    use rb_infra_cache::Cache;
+    use oxb_infra_cache::Cache;
     use std::sync::{Arc, Mutex};
 
     async fn issue(

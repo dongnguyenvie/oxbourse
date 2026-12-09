@@ -1,6 +1,6 @@
 //! DTOs shared by the operations of the module.
 
-use rb_kernel_core::FieldError;
+use oxb_kernel_core::FieldError;
 use serde::Serialize;
 use utoipa::ToSchema;
 

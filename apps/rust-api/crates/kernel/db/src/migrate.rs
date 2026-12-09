@@ -1,5 +1,5 @@
 //! The schema: the sqlx migrations of `apps/rust-api/migrations`, embedded at compile time
-//! (ENG-400). `rb_bin_cli migrate up|status` runs them; the test stack migrates with the same
+//! (ENG-400). `oxb_bin_cli migrate up|status` runs them; the test stack migrates with the same
 //! [`MIGRATOR`]. A migration that already ran is never edited (`check:migrations`): sqlx stores
 //! each file's checksum in `_sqlx_migrations` and refuses a changed one.
 
@@ -26,7 +26,7 @@ pub enum MigrationState {
 }
 
 impl MigrationState {
-    /// The word `rb_bin_cli migrate status` prints.
+    /// The word `oxb_bin_cli migrate status` prints.
     pub fn as_str(&self) -> &'static str {
         match self {
             MigrationState::Applied => "applied",

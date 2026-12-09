@@ -1,12 +1,12 @@
-//! What the use cases need from storage. The trait speaks `rb_kernel_db::Conn` (the pool or the
+//! What the use cases need from storage. The trait speaks `oxb_kernel_db::Conn` (the pool or the
 //! open transaction) and `DbError`, never a sqlx type, so it stays object safe and testable with
 //! a fake (RB-1 Decisions).
 
 use async_trait::async_trait;
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::{LegalDocumentType, Locale};
-use rb_kernel_db::{Conn, DbError, Tx};
-use rb_mod_admin_port::StaffAction;
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::{LegalDocumentType, Locale};
+use oxb_kernel_db::{Conn, DbError, Tx};
+use oxb_mod_admin_port::StaffAction;
 
 use crate::domain::{LegalDocument, Settings, SettingsChanges};
 

@@ -1,4 +1,4 @@
-use rb_infra_queue::{JobError, JobResult};
+use oxb_infra_queue::{JobError, JobResult};
 
 use super::UseCases;
 use crate::domain::jobs::MailPayload;
@@ -49,7 +49,7 @@ mod tests {
         // a send failure is retried by the queue
         h.mailer.fail.store(true, Ordering::SeqCst);
         let e = h.cases.run_mail(payload()).await.unwrap_err();
-        assert!(matches!(e, rb_infra_queue::JobError::Retry(_)), "{e:?}");
+        assert!(matches!(e, oxb_infra_queue::JobError::Retry(_)), "{e:?}");
         assert_eq!(h.mailer.sent().len(), 1);
     }
 

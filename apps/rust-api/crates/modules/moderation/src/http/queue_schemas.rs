@@ -1,7 +1,7 @@
 //! DTOs of the staff queues: claims, reports, flags and the case page (MOD-12..15, MOD-39, MOD-92).
 
 use chrono::{DateTime, Utc};
-use rb_kernel_core::enums::{ModerationActionType, ReportDecision};
+use oxb_kernel_core::enums::{ModerationActionType, ReportDecision};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use utoipa::ToSchema;

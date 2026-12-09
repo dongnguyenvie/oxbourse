@@ -11,18 +11,18 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use chrono::{DateTime, TimeZone, Utc};
-use rb_infra_audit::MemoryAuditWriter;
-use rb_infra_cache::CacheError;
-use rb_infra_mailer::{Renderer, TemplatedMailer};
-use rb_infra_queue::{BoxFuture, EnqueueOptions, Queue, QueueError};
-use rb_infra_ratelimit::{Limiter, Outcome, Rule};
-use rb_kernel_core::enums::{FileFeatureType, FileStatus, PermissionKey, SupportCategory};
-use rb_kernel_core::{AppError, Clock, ids};
-use rb_kernel_db::{Conn, Db, DbError, DbOptions};
-use rb_kernel_http::Guards;
-use rb_kernel_testkit::CaptureMailer;
-use rb_mod_files_port::{FileRef, PresignRequest, UploadRef};
-use rb_mod_users_port::support::SupportMember;
+use oxb_infra_audit::MemoryAuditWriter;
+use oxb_infra_cache::CacheError;
+use oxb_infra_mailer::{Renderer, TemplatedMailer};
+use oxb_infra_queue::{BoxFuture, EnqueueOptions, Queue, QueueError};
+use oxb_infra_ratelimit::{Limiter, Outcome, Rule};
+use oxb_kernel_core::enums::{FileFeatureType, FileStatus, PermissionKey, SupportCategory};
+use oxb_kernel_core::{AppError, Clock, ids};
+use oxb_kernel_db::{Conn, Db, DbError, DbOptions};
+use oxb_kernel_http::Guards;
+use oxb_kernel_testkit::CaptureMailer;
+use oxb_mod_files_port::{FileRef, PresignRequest, UploadRef};
+use oxb_mod_users_port::support::SupportMember;
 
 use super::*;
 use crate::domain::{GROUP_SAFETY, ListFilter, Request};
@@ -48,7 +48,7 @@ pub struct MemRepo {
 impl Repository for MemRepo {
     async fn create(&self, _: Conn<'_>, r: &Request) -> Result<(), DbError> {
         if self.fail_create.load(Ordering::SeqCst) {
-            return Err(rb_kernel_testkit::unique_violation());
+            return Err(oxb_kernel_testkit::unique_violation());
         }
         self.rows.lock().unwrap().push(r.clone());
         Ok(())
@@ -111,10 +111,10 @@ impl Repository for MemRepo {
         let Some(r) = g.iter_mut().find(|r| r.id == id) else {
             return Ok(false);
         };
-        if r.status != rb_kernel_core::enums::SupportRequestStatus::Open {
+        if r.status != oxb_kernel_core::enums::SupportRequestStatus::Open {
             return Ok(false);
         }
-        r.status = rb_kernel_core::enums::SupportRequestStatus::Closed;
+        r.status = oxb_kernel_core::enums::SupportRequestStatus::Closed;
         r.closed_by_id = Some(actor_id.to_owned());
         r.closed_at = Some(now);
         if let Some(n) = note {
@@ -296,7 +296,7 @@ impl Harness {
 
     /// The same over `TEST_DATABASE_URL`; none when it is unset.
     pub fn with_db() -> Option<Self> {
-        Some(Self::build(rb_kernel_testkit::db()?))
+        Some(Self::build(oxb_kernel_testkit::db()?))
     }
 
     fn build(db: Db) -> Self {
@@ -368,7 +368,7 @@ impl Harness {
             platform: None,
             locale: Some("vi".into()),
             attachment_file_id: None,
-            status: rb_kernel_core::enums::SupportRequestStatus::Open,
+            status: oxb_kernel_core::enums::SupportRequestStatus::Open,
             admin_note: None,
             closed_by_id: None,
             closed_at: None,

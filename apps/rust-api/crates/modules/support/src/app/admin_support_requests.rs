@@ -1,4 +1,4 @@
-use rb_kernel_core::{AppError, PageInfo, PageInput, paging};
+use oxb_kernel_core::{AppError, PageInfo, PageInput, paging};
 use serde::{Deserialize, Serialize};
 
 use super::{Row, UseCases};
@@ -39,7 +39,7 @@ impl UseCases {
                 let c: Cursor = paging::decode(c)?;
                 if c.g != GROUP_SAFETY && c.g != GROUP_REST {
                     return Err(AppError::bad_request(
-                        rb_kernel_core::codes::INVALID_CURSOR,
+                        oxb_kernel_core::codes::INVALID_CURSOR,
                         "",
                     ));
                 }
@@ -89,8 +89,8 @@ impl UseCases {
 
 #[cfg(test)]
 mod tests {
-    use rb_kernel_core::PageInput;
-    use rb_kernel_core::enums::{SupportCategory, SupportRequestStatus};
+    use oxb_kernel_core::PageInput;
+    use oxb_kernel_core::enums::{SupportCategory, SupportRequestStatus};
 
     use super::RequestsPageInput;
     use crate::app::testing::Harness;
@@ -166,7 +166,7 @@ mod tests {
             .unwrap_err();
         assert_eq!(
             (e.status(), e.code()),
-            (400, rb_kernel_core::codes::INVALID_CURSOR)
+            (400, oxb_kernel_core::codes::INVALID_CURSOR)
         );
     }
 }

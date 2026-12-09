@@ -36,7 +36,7 @@ impl Relay {
     }
 
     /// Runs the relay on a tokio task until [`RelayHandle::shutdown`]. Start it after the queue
-    /// workers (`rb_app`).
+    /// workers (`oxb_app`).
     pub fn start(self) -> RelayHandle {
         let (stop, stop_rx) = watch::channel(false);
         let task = tokio::spawn(run(self.outbox, self.interval, stop_rx));
@@ -105,7 +105,7 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     use chrono::{DateTime, Utc};
-    use rb_infra_queue::{BoxFuture, Queue};
+    use oxb_infra_queue::{BoxFuture, Queue};
     use tokio::sync::Notify;
 
     use super::*;
@@ -161,7 +161,7 @@ mod tests {
     impl Publisher for Counting {
         fn publish<'a, 'c>(
             &'a self,
-            _: &'a mut rb_kernel_db::Tx<'c>,
+            _: &'a mut oxb_kernel_db::Tx<'c>,
             _: &'a str,
             _: serde_json::Value,
         ) -> BoxFuture<'a, Result<(), EventsError>> {
@@ -175,7 +175,7 @@ mod tests {
         fn relay_once(&self) -> BoxFuture<'_, Result<usize, EventsError>> {
             self.calls.fetch_add(1, Ordering::SeqCst);
             let err = if self.closed {
-                EventsError::Queue(rb_infra_queue::QueueError::Closed)
+                EventsError::Queue(oxb_infra_queue::QueueError::Closed)
             } else {
                 EventsError::Enqueue("down".into())
             };

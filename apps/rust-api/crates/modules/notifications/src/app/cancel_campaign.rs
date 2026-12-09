@@ -1,8 +1,8 @@
 //! `adminCancelCampaign` (MKT-11): a scheduled campaign goes back to draft; a draft is cancelled
 //! for good.
 
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::CampaignStatus;
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::CampaignStatus;
 use serde_json::json;
 
 use super::UseCases;
@@ -66,7 +66,7 @@ mod tests {
     use super::*;
     use crate::app::testing::Harness;
     use chrono::TimeDelta;
-    use rb_kernel_core::{codes, ids};
+    use oxb_kernel_core::{codes, ids};
 
     #[tokio::test]
     async fn cancel_campaign_rules() {

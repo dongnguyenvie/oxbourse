@@ -1,6 +1,6 @@
 ---
 name: task-coordinate
-description: Run a planned task (ABC-12) to the end by handing its phases to fresh workers (subagents, Orca workers, terminal agents or yourself) in waves, one git worktree per phase, merging into one plan branch. Use when asked to implement, run or finish a whole plan or several phases ("làm hết plan", "chạy BP-12", "điều phối", "run the plan").
+description: Run a planned task (ABC-12) to the end by handing its phases to fresh workers (subagents, Orca workers, terminal agents or yourself) in waves, one git worktree per phase, merging into one plan branch. Use when asked to implement, run or finish a whole plan or several phases ("làm hết plan", "chạy OXB-12", "điều phối", "run the plan").
 ---
 
 # task-coordinate: phases to workers, waves to the end

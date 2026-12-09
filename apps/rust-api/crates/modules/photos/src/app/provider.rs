@@ -1,11 +1,11 @@
-//! The provider other modules consume through `rb_mod_photos_port`; `rb_app` adapts it to each
+//! The provider other modules consume through `oxb_mod_photos_port`; `oxb_app` adapts it to each
 //! consumer's own trait (ENG-583).
 
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use rb_kernel_core::AppError;
-use rb_mod_photos_port::{AdminPhoto, Export, ExportBody, ExportPhoto, SourcePhoto};
+use oxb_kernel_core::AppError;
+use oxb_mod_photos_port::{AdminPhoto, Export, ExportBody, ExportPhoto, SourcePhoto};
 
 use super::UseCases;
 use crate::domain::ADMIN_PHOTO_URL_TTL;
@@ -37,7 +37,7 @@ impl PhotosProvider {
     ) -> Result<HashMap<String, String>, AppError> {
         let ids: Vec<String> = user_ids
             .iter()
-            .filter(|i| rb_kernel_core::ids::valid(i))
+            .filter(|i| oxb_kernel_core::ids::valid(i))
             .cloned()
             .collect();
         let mut out = HashMap::new();
@@ -137,7 +137,7 @@ impl PhotosProvider {
     }
 
     async fn all(&self, user_id: &str) -> Result<Vec<crate::domain::Photo>, AppError> {
-        if !rb_kernel_core::ids::valid(user_id) {
+        if !oxb_kernel_core::ids::valid(user_id) {
             return Ok(Vec::new());
         }
         Ok(self
@@ -150,7 +150,7 @@ impl PhotosProvider {
 
 #[cfg(test)]
 mod tests {
-    use rb_kernel_core::enums::FileFeatureType;
+    use oxb_kernel_core::enums::FileFeatureType;
 
     use super::*;
     use crate::app::ConfirmPhotoUploadInput;

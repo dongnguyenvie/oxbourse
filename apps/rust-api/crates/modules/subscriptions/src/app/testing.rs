@@ -1,5 +1,5 @@
 //! The `UseCases` harness of the unit tests (RB-7.18): an in-memory repository, the fake store
-//! drivers of `rb_infra_storeverify`, fake accounts, a fixed clock, a memory cache and recording
+//! drivers of `oxb_infra_storeverify`, fake accounts, a fixed clock, a memory cache and recording
 //! event publisher and analytics. A use case that opens a transaction needs a reachable Postgres
 //! (`TEST_DATABASE_URL`; the fake repository ignores the connection, so an empty database is
 //! enough): [`Harness::with_db`] is `None` (the test returns) when it is unset.
@@ -11,19 +11,19 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use chrono::{DateTime, TimeZone, Utc};
-use rb_infra_cache::memory::MemoryCache;
-use rb_infra_cache::{Cache, CacheError};
-use rb_infra_events::{EventsError, Publisher};
-use rb_infra_observability::Analytics;
-use rb_infra_observability::analytics::Props;
-use rb_infra_queue::BoxFuture;
-use rb_infra_storeverify::fake::{FakeAppStore, FakeGooglePlay};
-use rb_infra_storeverify::{AppNotification, AppTransaction, Stores, Subscription};
-use rb_kernel_core::enums::{StoreEnvironment, StoreTransactionStatus};
-use rb_kernel_core::{AppError, Clock, ids};
-use rb_kernel_db::{Conn, Db, DbError, DbOptions, Tx};
-use rb_kernel_http::{Guards, MemberPrincipal, MemberValidator};
-use rb_mod_subscriptions_port::{ExportEntitlement, ExportTransaction, SubscriptionsExport};
+use oxb_infra_cache::memory::MemoryCache;
+use oxb_infra_cache::{Cache, CacheError};
+use oxb_infra_events::{EventsError, Publisher};
+use oxb_infra_observability::Analytics;
+use oxb_infra_observability::analytics::Props;
+use oxb_infra_queue::BoxFuture;
+use oxb_infra_storeverify::fake::{FakeAppStore, FakeGooglePlay};
+use oxb_infra_storeverify::{AppNotification, AppTransaction, Stores, Subscription};
+use oxb_kernel_core::enums::{StoreEnvironment, StoreTransactionStatus};
+use oxb_kernel_core::{AppError, Clock, ids};
+use oxb_kernel_db::{Conn, Db, DbError, DbOptions, Tx};
+use oxb_kernel_http::{Guards, MemberPrincipal, MemberValidator};
+use oxb_mod_subscriptions_port::{ExportEntitlement, ExportTransaction, SubscriptionsExport};
 
 use super::*;
 use crate::domain::{Entitlement, StoreNotification, StoreTransaction};
@@ -60,7 +60,7 @@ impl Clock for FixedClock {
     }
 }
 
-pub use rb_kernel_testkit::unique_violation;
+pub use oxb_kernel_testkit::unique_violation;
 
 fn is_current(status: &str) -> bool {
     status == "ACTIVE" || status == "GRACE"
@@ -392,19 +392,19 @@ pub struct BrokenCache;
 
 #[async_trait]
 impl Cache for BrokenCache {
-    async fn get(&self, _: &str) -> rb_infra_cache::Result<Option<Vec<u8>>> {
+    async fn get(&self, _: &str) -> oxb_infra_cache::Result<Option<Vec<u8>>> {
         Err(CacheError::Backend("down".into()))
     }
-    async fn set(&self, _: &str, _: &[u8], _: Duration) -> rb_infra_cache::Result<()> {
+    async fn set(&self, _: &str, _: &[u8], _: Duration) -> oxb_infra_cache::Result<()> {
         Err(CacheError::Backend("down".into()))
     }
-    async fn delete(&self, _: &[&str]) -> rb_infra_cache::Result<()> {
+    async fn delete(&self, _: &[&str]) -> oxb_infra_cache::Result<()> {
         Err(CacheError::Backend("down".into()))
     }
-    async fn incr(&self, _: &str, _: Duration) -> rb_infra_cache::Result<i64> {
+    async fn incr(&self, _: &str, _: Duration) -> oxb_infra_cache::Result<i64> {
         Err(CacheError::Backend("down".into()))
     }
-    async fn close(&self) -> rb_infra_cache::Result<()> {
+    async fn close(&self) -> oxb_infra_cache::Result<()> {
         Ok(())
     }
 }
@@ -454,7 +454,7 @@ impl MemberValidator for TokenIsUser {
     fn validate_member_token<'a>(
         &'a self,
         token: &'a str,
-    ) -> rb_kernel_http::ValidateFuture<'a, MemberPrincipal> {
+    ) -> oxb_kernel_http::ValidateFuture<'a, MemberPrincipal> {
         Box::pin(std::future::ready(Ok(MemberPrincipal {
             user_id: token.to_owned(),
             session_id: "s".into(),

@@ -1,15 +1,15 @@
-//! `rb_mod_moderation` consumes the reports of the safety module for the appeal queue (ENG-583).
+//! `oxb_mod_moderation` consumes the reports of the safety module for the appeal queue (ENG-583).
 
 use async_trait::async_trait;
-use rb_kernel_core::AppError;
+use oxb_kernel_core::AppError;
 use std::collections::HashMap;
 
 use chrono::{DateTime, Utc};
-use rb_kernel_db::{Conn, Db};
-use rb_kernel_platform::Deps;
-use rb_mod_moderation::Reports;
-use rb_mod_moderation::domain::{ReportCounts, ReportRow, ReportSummary, SnapshotRow, TargetStat};
-use rb_mod_safety::SafetyProvider;
+use oxb_kernel_db::{Conn, Db};
+use oxb_kernel_platform::Deps;
+use oxb_mod_moderation::Reports;
+use oxb_mod_moderation::domain::{ReportCounts, ReportRow, ReportSummary, SnapshotRow, TargetStat};
+use oxb_mod_safety::SafetyProvider;
 
 macro_rules! row {
     ($r:expr) => {{
@@ -53,7 +53,7 @@ pub struct ModerationReports {
 impl ModerationReports {
     pub fn new(deps: &Deps) -> Self {
         Self {
-            safety: rb_mod_safety::provider(deps),
+            safety: oxb_mod_safety::provider(deps),
             db: deps.db.clone(),
         }
     }

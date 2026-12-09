@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use axum::extract::State;
 use axum::response::{IntoResponse, Response};
-use rb_kernel_http::{HttpError, Json, RequestContext};
+use oxb_kernel_http::{HttpError, Json, RequestContext};
 
 use super::admin_confirm_totp::CodeBody;
 use super::schemas::{SessionBody, caller, limited, respond};

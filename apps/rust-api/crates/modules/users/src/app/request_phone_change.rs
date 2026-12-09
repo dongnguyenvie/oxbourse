@@ -1,5 +1,5 @@
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::Locale;
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::Locale;
 
 use super::UseCases;
 use super::contact_change::{ContactChangeRequest, PendingChange, chosen_locale, phone_change_key};
@@ -42,11 +42,11 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     use crate::app::testing::*;
-    use rb_kernel_core::Clock;
-    use rb_kernel_core::codes;
+    use oxb_kernel_core::Clock;
+    use oxb_kernel_core::codes;
 
     async fn pending(h: &Harness, key: &str) -> serde_json::Value {
-        use rb_infra_cache::Cache;
+        use oxb_infra_cache::Cache;
         let raw = h
             .cache
             .get(key)

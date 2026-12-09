@@ -1,9 +1,9 @@
 //! `moderation.actionTaken` (ENG-37, MOD-19): a SUSPEND or a BAN ends the member's sockets; a WARN
 //! or a RESTORE leaves them open.
 
-use rb_infra_queue::{JobError, JobResult};
-use rb_infra_realtime::close_code::SESSION_ENDED;
-use rb_mod_moderation_port::ActionTaken;
+use oxb_infra_queue::{JobError, JobResult};
+use oxb_infra_realtime::close_code::SESSION_ENDED;
+use oxb_mod_moderation_port::ActionTaken;
 
 use super::UseCases;
 use crate::domain::SESSION_ENDED_REASON;
@@ -23,8 +23,8 @@ impl UseCases {
 
 #[cfg(test)]
 mod tests {
-    use rb_infra_realtime::close_code::SESSION_ENDED;
-    use rb_mod_moderation_port::ActionTaken;
+    use oxb_infra_realtime::close_code::SESSION_ENDED;
+    use oxb_mod_moderation_port::ActionTaken;
 
     use crate::testutil::cases;
 

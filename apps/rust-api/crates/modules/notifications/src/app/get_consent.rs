@@ -3,9 +3,9 @@
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::MarketingConsentSource;
-use rb_kernel_db::{Conn, DbError};
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::MarketingConsentSource;
+use oxb_kernel_db::{Conn, DbError};
 
 use super::UseCases;
 
@@ -115,8 +115,8 @@ impl UseCases {
 mod tests {
     use super::*;
     use crate::app::testing::Harness;
-    use rb_kernel_core::enums::MarketingConsentSource;
-    use rb_kernel_core::ids;
+    use oxb_kernel_core::enums::MarketingConsentSource;
+    use oxb_kernel_core::ids;
 
     #[tokio::test]
     async fn marketing_consent_default() {

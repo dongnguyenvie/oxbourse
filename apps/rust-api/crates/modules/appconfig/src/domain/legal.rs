@@ -1,5 +1,5 @@
 use chrono::{DateTime, Utc};
-use rb_kernel_core::enums::{LegalDocumentType, Locale};
+use oxb_kernel_core::enums::{LegalDocumentType, Locale};
 use serde::{Deserialize, Serialize};
 
 /// One published version of a document in one locale (table `legal_documents`).

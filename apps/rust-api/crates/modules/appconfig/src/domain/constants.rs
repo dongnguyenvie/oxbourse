@@ -1,4 +1,4 @@
-use rb_kernel_core::enums::Locale;
+use oxb_kernel_core::enums::Locale;
 
 /// Reported (and accepted) while no Terms / Privacy is published.
 pub const UNPUBLISHED_LEGAL_VERSION: &str = "1";

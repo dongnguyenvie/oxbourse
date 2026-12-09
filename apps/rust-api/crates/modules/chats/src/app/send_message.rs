@@ -1,6 +1,6 @@
-use rb_kernel_core::enums::FileFeatureType;
-use rb_kernel_core::{AppError, ids};
-use rb_mod_chats_port::{MessageSent, PhotoPending};
+use oxb_kernel_core::enums::FileFeatureType;
+use oxb_kernel_core::{AppError, ids};
+use oxb_mod_chats_port::{MessageSent, PhotoPending};
 
 use super::reader::Access;
 use super::{MessageView, UseCases};
@@ -176,8 +176,8 @@ impl UseCases {
 mod tests {
     use crate::app::SendMessageInput;
     use crate::app::testing::{Harness, Pushed, settle};
-    use rb_kernel_core::enums::FileFeatureType;
-    use rb_mod_chats_port::{MESSAGE_SENT, MessageSent, PHOTO_PENDING};
+    use oxb_kernel_core::enums::FileFeatureType;
+    use oxb_mod_chats_port::{MESSAGE_SENT, MessageSent, PHOTO_PENDING};
 
     fn text(client: &str, t: &str) -> SendMessageInput {
         SendMessageInput {
@@ -199,7 +199,7 @@ mod tests {
     async fn send_message_rules() {
         let Some(h) = Harness::with_db() else { return };
         let (a, _, cid) = h.pair().await;
-        let code = |e: rb_kernel_core::AppError| (e.status(), e.code());
+        let code = |e: oxb_kernel_core::AppError| (e.status(), e.code());
 
         // validation: empty, blank, too long, text with a photo
         for t in ["", "   \n"] {

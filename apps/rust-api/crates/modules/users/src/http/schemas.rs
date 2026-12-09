@@ -5,9 +5,9 @@ use std::sync::Arc;
 use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
 use chrono::{DateTime, Utc};
-use rb_kernel_core::enums::Locale;
-use rb_kernel_core::{AppError, FieldError};
-use rb_kernel_http::{HttpError, MemberAuth};
+use oxb_kernel_core::enums::Locale;
+use oxb_kernel_core::{AppError, FieldError};
+use oxb_kernel_http::{HttpError, MemberAuth};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 

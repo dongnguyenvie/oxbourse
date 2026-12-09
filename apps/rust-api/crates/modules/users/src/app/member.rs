@@ -1,5 +1,5 @@
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::MemberStatus;
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::MemberStatus;
 
 use super::{MemberRow, UseCases};
 use crate::domain::not_found;

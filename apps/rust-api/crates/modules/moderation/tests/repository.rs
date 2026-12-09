@@ -4,12 +4,12 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use chrono::{Duration, Utc};
-use rb_kernel_core::ids;
-use rb_kernel_db::Db;
-use rb_kernel_testkit::{db, email, seed_user};
-use rb_mod_moderation::app::Repository;
-use rb_mod_moderation::domain::{Action, Appeal, BanEntry};
-use rb_mod_moderation::infra::PgStore;
+use oxb_kernel_core::ids;
+use oxb_kernel_db::Db;
+use oxb_kernel_testkit::{db, email, seed_user};
+use oxb_mod_moderation::app::Repository;
+use oxb_mod_moderation::domain::{Action, Appeal, BanEntry};
+use oxb_mod_moderation::infra::PgStore;
 
 fn action(user: &str, typ: &str) -> Action {
     Action {

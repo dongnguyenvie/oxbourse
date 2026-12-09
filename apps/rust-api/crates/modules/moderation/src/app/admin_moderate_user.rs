@@ -1,7 +1,7 @@
 //! `adminModerateUser` (MOD-16..22): the decision of [`UseCases::act`] on a member.
 
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::ModerationActionType;
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::ModerationActionType;
 
 use super::{ActInput, Meta, UseCases};
 use crate::domain::Action;
@@ -42,7 +42,7 @@ impl UseCases {
 
 #[cfg(test)]
 mod tests {
-    use rb_kernel_core::enums::ModerationActionType as T;
+    use oxb_kernel_core::enums::ModerationActionType as T;
 
     use super::*;
     use crate::app::testing::{Harness, new_id};
@@ -117,7 +117,7 @@ mod tests {
         loop {
             let page = h
                 .cases
-                .admin_ban_entries(rb_kernel_core::PageInput { first: 100, after })
+                .admin_ban_entries(oxb_kernel_core::PageInput { first: 100, after })
                 .await
                 .unwrap();
             listed |= page
@@ -138,7 +138,7 @@ mod tests {
         assert_eq!(h.status_of(&u), "ACTIVE");
         let entries = h
             .cases
-            .admin_ban_entries(rb_kernel_core::PageInput {
+            .admin_ban_entries(oxb_kernel_core::PageInput {
                 first: 100,
                 after: None,
             })

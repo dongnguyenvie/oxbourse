@@ -1,4 +1,4 @@
-//! `rb_mod_moderation` consumes the account state of members and their sessions (ENG-583).
+//! `oxb_mod_moderation` consumes the account state of members and their sessions (ENG-583).
 //!
 //! The status transition runs inside the decision's transaction, so it reads and writes the `users`
 //! table directly (the accepted precedent of `safety_users.rs`); the sessions are revoked through the
@@ -10,14 +10,14 @@ use std::sync::{Arc, OnceLock};
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::{AuthProvider, MemberStatus};
-use rb_kernel_db::{Conn, Db, DbError, Tx, first};
-use rb_kernel_platform::Deps;
-use rb_mod_auth::AccountsProvider;
-use rb_mod_moderation::domain::ban::{KIND_EMAIL, KIND_PHONE, KIND_PROVIDER_SUBJECT};
-use rb_mod_moderation::domain::{IdentityValue, MemberState, Transition};
-use rb_mod_moderation::{Accounts, MemberInfo};
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::{AuthProvider, MemberStatus};
+use oxb_kernel_db::{Conn, Db, DbError, Tx, first};
+use oxb_kernel_platform::Deps;
+use oxb_mod_auth::AccountsProvider;
+use oxb_mod_moderation::domain::ban::{KIND_EMAIL, KIND_PHONE, KIND_PROVIDER_SUBJECT};
+use oxb_mod_moderation::domain::{IdentityValue, MemberState, Transition};
+use oxb_mod_moderation::{Accounts, MemberInfo};
 
 use super::{AuthAppConfig, AuthModeration, AuthUsers};
 
@@ -38,9 +38,9 @@ impl ModerationUsers {
 
     fn auth(&self) -> &Arc<AccountsProvider> {
         self.auth.get_or_init(|| {
-            rb_mod_auth::accounts_provider(
+            oxb_mod_auth::accounts_provider(
                 &self.deps,
-                rb_mod_auth::Consumers {
+                oxb_mod_auth::Consumers {
                     members: Arc::new(AuthUsers::new(&self.deps)),
                     legal: Arc::new(AuthAppConfig::new(&self.deps)),
                     ban_list: Arc::new(AuthModeration::new(&self.deps)),

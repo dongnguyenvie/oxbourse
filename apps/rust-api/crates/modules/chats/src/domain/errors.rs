@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use rb_kernel_core::{AppError, codes};
+use oxb_kernel_core::{AppError, codes};
 
 /// 404 `NOT_FOUND`: outside an open conversation of the caller, whatever the cause (CHA-29).
 pub fn not_found() -> AppError {

@@ -1,8 +1,8 @@
 //! `adminTestSendCampaign` (MKT-13): to the admin's own address, `[TEST]` subject, inert
 //! unsubscribe link, no stats.
 
-use rb_infra_mailer::Message;
-use rb_kernel_core::AppError;
+use oxb_infra_mailer::Message;
+use oxb_kernel_core::AppError;
 use serde_json::json;
 
 use super::UseCases;
@@ -71,8 +71,8 @@ impl UseCases {
 mod tests {
     use super::*;
     use crate::app::testing::Harness;
-    use rb_kernel_core::enums::CampaignStatus;
-    use rb_kernel_core::{codes, ids};
+    use oxb_kernel_core::enums::CampaignStatus;
+    use oxb_kernel_core::{codes, ids};
 
     #[tokio::test]
     async fn test_send_campaign_rules() {

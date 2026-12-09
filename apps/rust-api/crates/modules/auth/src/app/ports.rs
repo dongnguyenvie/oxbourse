@@ -1,6 +1,6 @@
 //! What the use cases need from storage and from other modules. The repository speaks
-//! `rb_kernel_db::Conn` and `DbError`, never a sqlx type. The consumer traits are what auth needs
-//! from users, appconfig and moderation; `rb_app` adapts the providers in
+//! `oxb_kernel_db::Conn` and `DbError`, never a sqlx type. The consumer traits are what auth needs
+//! from users, appconfig and moderation; `oxb_app` adapts the providers in
 //! `adapters/auth_<provider>.rs` (ENG-583, ENG-570).
 
 use std::sync::Arc;
@@ -8,10 +8,10 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use rb_kernel_core::AppError;
-use rb_kernel_db::{Conn, DbError};
-use rb_mod_auth_port::{AppealOffer, BanListQuery};
-use rb_mod_users_port::{AuthMember, CreateAuthMemberError};
+use oxb_kernel_core::AppError;
+use oxb_kernel_db::{Conn, DbError};
+use oxb_mod_auth_port::{AppealOffer, BanListQuery};
+use oxb_mod_users_port::{AuthMember, CreateAuthMemberError};
 
 use crate::domain::{Consent, Identity, Session};
 
@@ -172,7 +172,7 @@ pub trait Repository: Send + Sync {
     async fn purge_member(&self, conn: Conn<'_>, user_id: &str) -> Result<(), DbError>;
 }
 
-/// The members table as sign-in needs it; adapted from `rb_mod_users::AuthMembersProvider` in
+/// The members table as sign-in needs it; adapted from `oxb_mod_users::AuthMembersProvider` in
 /// `adapters/auth_users.rs`.
 #[async_trait]
 pub trait Members: Send + Sync {
@@ -199,7 +199,7 @@ pub struct LegalVersions {
     pub privacy: String,
 }
 
-/// The current legal versions; adapted from `rb_mod_appconfig::LegalProvider` in
+/// The current legal versions; adapted from `oxb_mod_appconfig::LegalProvider` in
 /// `adapters/auth_appconfig.rs`.
 #[async_trait]
 pub trait Legal: Send + Sync {
@@ -219,7 +219,7 @@ pub trait SanctionAppeals: Send + Sync {
     async fn for_ban_list(&self, q: &BanListQuery) -> Result<AppealOffer, AppError>;
 }
 
-/// The providers of other modules the auth module consumes, adapted by `rb_app`.
+/// The providers of other modules the auth module consumes, adapted by `oxb_app`.
 pub struct Consumers {
     pub members: Arc<dyn Members>,
     pub legal: Arc<dyn Legal>,

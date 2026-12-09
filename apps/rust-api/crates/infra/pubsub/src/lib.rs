@@ -1,4 +1,4 @@
-//! `rb_infra_pubsub`: publish messages to topics (RB-1 Design).
+//! `oxb_infra_pubsub`: publish messages to topics (RB-1 Design).
 //!
 //! Delivery goes to every subscriber of the topic, at most once, with no persistence: a
 //! subscriber whose buffer is full misses messages, as with Redis pub/sub. Drivers behind cargo

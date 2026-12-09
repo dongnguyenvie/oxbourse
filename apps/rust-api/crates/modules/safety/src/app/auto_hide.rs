@@ -2,9 +2,9 @@
 //! days). Low-trust reports trigger neither (SAF-36).
 
 use chrono::Duration;
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::{MemberStatus, ModerationPriority, ReportReason, UserFlagType};
-use rb_mod_safety_port::AutoHidden;
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::{MemberStatus, ModerationPriority, ReportReason, UserFlagType};
+use oxb_mod_safety_port::AutoHidden;
 use serde_json::json;
 
 use super::UseCases;
@@ -82,7 +82,7 @@ impl UseCases {
 
 #[cfg(test)]
 mod tests {
-    use rb_kernel_core::enums::{ReportContext, ReportReason};
+    use oxb_kernel_core::enums::{ReportContext, ReportReason};
 
     use crate::app::ReportUserInput;
     use crate::app::testing::Harness;

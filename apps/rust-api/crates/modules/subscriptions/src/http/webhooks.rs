@@ -10,8 +10,8 @@ use axum::body::Bytes;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use rb_kernel_core::{AppError, codes};
-use rb_kernel_http::HttpError;
+use oxb_kernel_core::{AppError, codes};
+use oxb_kernel_http::HttpError;
 use serde::Deserialize;
 
 use crate::app::{PlayPush, UseCases};
@@ -144,7 +144,7 @@ mod tests {
             let h = &h;
             async move {
                 use tower::ServiceExt;
-                let (router, _) = rb_kernel_http::OpenApiRouter::new()
+                let (router, _) = oxb_kernel_http::OpenApiRouter::new()
                     .nest("/v1", crate::http::router(h.cases.clone()))
                     .split_for_parts();
                 let mut req = axum::http::Request::builder()

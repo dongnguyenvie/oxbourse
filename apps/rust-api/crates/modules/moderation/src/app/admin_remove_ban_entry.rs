@@ -1,6 +1,6 @@
 //! `adminRemoveBanEntry` (MOD-22): unlists a value.
 
-use rb_kernel_core::{AppError, codes, ids};
+use oxb_kernel_core::{AppError, codes, ids};
 use serde_json::json;
 
 use super::audit::{ENTITY_BAN_ENTRY, Entry};

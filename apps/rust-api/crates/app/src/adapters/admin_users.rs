@@ -1,18 +1,18 @@
-//! `rb_mod_admin` reads members for the console search and detail (ENG-583): one slot per providing
+//! `oxb_mod_admin` reads members for the console search and detail (ENG-583): one slot per providing
 //! module. The users module provides the directory and the account / member / sessions sections;
 //! photos, moderation, chats and subscriptions provide the rest.
 
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use rb_kernel_core::enums::MemberStatus;
-use rb_kernel_core::{AppError, Page};
-use rb_kernel_platform::Deps;
-use rb_mod_admin::app::{Consumers, DetailSection, UserDirectory, UserListItem, UserSearch};
-use rb_mod_chats::ChatsProvider;
-use rb_mod_moderation::{AdminSections, ReportsSectionProvider};
-use rb_mod_subscriptions::SubscriptionsProvider;
-use rb_mod_users::{AdminDirectoryProvider, AdminSearch, UsersModule};
+use oxb_kernel_core::enums::MemberStatus;
+use oxb_kernel_core::{AppError, Page};
+use oxb_kernel_platform::Deps;
+use oxb_mod_admin::app::{Consumers, DetailSection, UserDirectory, UserListItem, UserSearch};
+use oxb_mod_chats::ChatsProvider;
+use oxb_mod_moderation::{AdminSections, ReportsSectionProvider};
+use oxb_mod_subscriptions::SubscriptionsProvider;
+use oxb_mod_users::{AdminDirectoryProvider, AdminSearch, UsersModule};
 
 /// The member directory of the console: the users [`AdminDirectoryProvider`].
 pub struct AdminUsers {
@@ -168,7 +168,7 @@ impl DetailSection for ChatSection {
 }
 
 /// The `photos` section: the gallery with signed URLs, removed ones included.
-struct PhotosSection(Arc<rb_mod_photos::PhotosProvider>);
+struct PhotosSection(Arc<oxb_mod_photos::PhotosProvider>);
 
 #[async_trait]
 impl DetailSection for PhotosSection {
@@ -205,7 +205,7 @@ impl DetailSection for SubscriptionSection {
     }
 }
 
-/// The providers of `rb_mod_admin`: one section per module that owns member data.
+/// The providers of `oxb_mod_admin`: one section per module that owns member data.
 pub fn consumers(deps: &Deps) -> Consumers {
     // Builds the provider on its own users module: the constructors only wire structs.
     let users = UsersModule::new(deps, crate::modules::users_consumers(deps)).admin_directory();
@@ -215,7 +215,7 @@ pub fn consumers(deps: &Deps) -> Consumers {
             users: users.clone(),
         }) as Arc<dyn DetailSection>
     };
-    let sections = Arc::new(rb_mod_moderation::admin_sections(
+    let sections = Arc::new(oxb_mod_moderation::admin_sections(
         deps,
         Arc::new(super::ModerationUsers::new(deps)),
     ));
@@ -234,14 +234,14 @@ pub fn consumers(deps: &Deps) -> Consumers {
             own("member"),
             own("sessions"),
             Arc::new(PhotosSection(super::UsersPhotos::new(deps).provider())),
-            Arc::new(ReportsSection(rb_mod_moderation::reports_section(
+            Arc::new(ReportsSection(oxb_mod_moderation::reports_section(
                 deps,
                 crate::modules::moderation_consumers(deps),
             ))),
             moderation("sanctions"),
             moderation("banList"),
-            Arc::new(ChatSection(rb_mod_chats::provider(deps))),
-            Arc::new(SubscriptionSection(rb_mod_subscriptions::provider(deps))),
+            Arc::new(ChatSection(oxb_mod_chats::provider(deps))),
+            Arc::new(SubscriptionSection(oxb_mod_subscriptions::provider(deps))),
         ],
     }
 }

@@ -1,6 +1,6 @@
 //! What the use cases need from storage and from other modules. The repository speaks
-//! `rb_kernel_db::Conn` (the pool or the open transaction) and `DbError`, never a sqlx type. The
-//! consumer traits are the ones the push gate needs; `rb_app` adapts providers to them in
+//! `oxb_kernel_db::Conn` (the pool or the open transaction) and `DbError`, never a sqlx type. The
+//! consumer traits are the ones the push gate needs; `oxb_app` adapts providers to them in
 //! `adapters/notifications_<provider>.rs` (ENG-583, ENG-473).
 
 use std::collections::{HashMap, HashSet};
@@ -8,9 +8,9 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use rb_kernel_core::AppError;
-use rb_kernel_db::{Conn, DbError};
-use rb_mod_users_port::notifications::{MailAudienceMember, MailAudienceQuery, MailMember};
+use oxb_kernel_core::AppError;
+use oxb_kernel_db::{Conn, DbError};
+use oxb_mod_users_port::notifications::{MailAudienceMember, MailAudienceQuery, MailMember};
 
 use crate::domain::{Preferences, PushToken};
 
@@ -160,7 +160,7 @@ pub trait Admins: Send + Sync {
     async fn admin_email(&self, admin_id: &str) -> Result<Option<String>, AppError>;
 }
 
-/// The providers the module consumes, adapted in `rb_app`.
+/// The providers the module consumes, adapted in `oxb_app`.
 pub struct Consumers {
     pub members: Arc<dyn MailMembers>,
     pub accounts: Arc<dyn Accounts>,

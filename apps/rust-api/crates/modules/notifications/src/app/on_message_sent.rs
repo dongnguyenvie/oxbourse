@@ -1,8 +1,8 @@
 //! `chats.messageSent`: `new_message` to the recipient (NTF-1).
 
-use rb_infra_queue::JobResult;
-use rb_mod_chats_port::MessageSent;
-use rb_mod_notifications_port::{NotificationType, PushRequest, preview};
+use oxb_infra_queue::JobResult;
+use oxb_mod_chats_port::MessageSent;
+use oxb_mod_notifications_port::{NotificationType, PushRequest, preview};
 
 use super::provider::enqueue_push;
 use super::{UseCases, retry};
@@ -27,7 +27,7 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     use crate::app::testing::Harness;
-    use rb_mod_chats_port::MessageSent;
+    use oxb_mod_chats_port::MessageSent;
 
     fn sent(id: &str, text: Option<&str>) -> MessageSent {
         MessageSent {

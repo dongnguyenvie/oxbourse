@@ -2,11 +2,11 @@
 //! entries, the audit row and `moderation.actionTaken` commit together.
 
 use chrono::{DateTime, Duration, Utc};
-use rb_infra_queue::{EnqueueOptions, QueueExt};
-use rb_kernel_core::enums::{MemberStatus, ModerationActionType};
-use rb_kernel_core::{AppError, codes, ids};
-use rb_kernel_db::Tx;
-use rb_mod_moderation_port::ActionTaken;
+use oxb_infra_queue::{EnqueueOptions, QueueExt};
+use oxb_kernel_core::enums::{MemberStatus, ModerationActionType};
+use oxb_kernel_core::{AppError, codes, ids};
+use oxb_kernel_db::Tx;
+use oxb_mod_moderation_port::ActionTaken;
 use serde_json::json;
 
 use super::UseCases;

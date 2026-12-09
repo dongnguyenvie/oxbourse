@@ -1,7 +1,7 @@
 //! The DTOs the operations share.
 
 use chrono::{DateTime, Utc};
-use rb_kernel_core::{AppError, FieldError};
+use oxb_kernel_core::{AppError, FieldError};
 use serde::Serialize;
 use utoipa::ToSchema;
 

@@ -1,7 +1,7 @@
 use chrono::{DateTime, TimeDelta, Utc};
-use rb_kernel_core::AppError;
-use rb_kernel_db::Tx;
-use rb_mod_users_port::Deleted;
+use oxb_kernel_core::AppError;
+use oxb_kernel_db::Tx;
+use oxb_mod_users_port::Deleted;
 
 use super::UseCases;
 use crate::domain::{DELETION_GRACE_DAYS, not_found};
@@ -80,8 +80,8 @@ mod tests {
     async fn delete_account_rules() {
         use crate::app::Repository;
         use crate::domain::jobs::{PURGE_ACCOUNT, purge_job_id};
-        use rb_kernel_core::codes;
-        use rb_mod_users_port::DELETED;
+        use oxb_kernel_core::codes;
+        use oxb_mod_users_port::DELETED;
         let Some((h, db)) = Harness::pg() else { return };
         let id = seed_member(&db, "SUSPENDED").await;
         let out = h
@@ -125,7 +125,7 @@ mod tests {
         assert_eq!(outbox_count(&db, DELETED, &id).await, 1);
         let e = h
             .cases
-            .delete_account(&rb_kernel_core::ids::new_string(), None)
+            .delete_account(&oxb_kernel_core::ids::new_string(), None)
             .await
             .unwrap_err();
         assert_eq!(e.code(), codes::NOT_FOUND);

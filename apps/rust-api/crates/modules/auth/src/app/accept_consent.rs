@@ -1,6 +1,6 @@
-use rb_kernel_core::enums::ConsentDocument;
-use rb_kernel_core::{AppError, ids};
-use rb_mod_auth_port::ClientMeta;
+use oxb_kernel_core::enums::ConsentDocument;
+use oxb_kernel_core::{AppError, ids};
+use oxb_mod_auth_port::ClientMeta;
 
 use super::{LegalVersions, UseCases};
 use crate::domain::{Consent, non_empty};
@@ -43,7 +43,7 @@ impl UseCases {
 mod tests {
     use crate::app::LegalVersions;
     use crate::app::testing::Harness;
-    use rb_mod_auth_port::ClientMeta;
+    use oxb_mod_auth_port::ClientMeta;
 
     fn pair(t: &str, p: &str) -> LegalVersions {
         LegalVersions {

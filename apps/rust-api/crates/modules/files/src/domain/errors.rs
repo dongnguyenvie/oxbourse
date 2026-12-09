@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use rb_kernel_core::{AppError, codes};
+use oxb_kernel_core::{AppError, codes};
 
 /// 400 `FILE_INVALID`.
 pub fn file_invalid() -> AppError {

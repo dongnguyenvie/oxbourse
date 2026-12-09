@@ -1,4 +1,4 @@
-//! `rb_mod_safety`: blocks, reports with evidence, flags and the auto-hide (safety.md SAF-1..40).
+//! `oxb_mod_safety`: blocks, reports with evidence, flags and the auto-hide (safety.md SAF-1..40).
 //!
 //! Layout every module follows (RB-1 Design):
 //! - [`domain`]: entities and rules, no IO.
@@ -9,7 +9,7 @@
 //! Built in RB-7.2.
 //!
 //! `SafetyModule::new` only wires structs: no query, no dial (the offline build of
-//! `rb_bin_cli openapi` calls it).
+//! `oxb_bin_cli openapi` calls it).
 
 pub mod app;
 pub mod domain;
@@ -18,9 +18,9 @@ pub mod infra;
 
 use std::sync::Arc;
 
-use rb_infra_events::{Delivery, listen};
-use rb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
-use rb_mod_users_port::{PURGED, Purged};
+use oxb_infra_events::{Delivery, listen};
+use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
+use oxb_mod_users_port::{PURGED, Purged};
 
 pub use crate::app::{
     ChatMessage, Consumers, Conversations, Export, ExportBlock, ExportReport, Members,
@@ -44,7 +44,7 @@ pub fn provider(deps: &Deps) -> SafetyProvider {
     )
 }
 
-/// The safety module, built once at boot by `rb_app::modules::safety`.
+/// The safety module, built once at boot by `oxb_app::modules::safety`.
 pub struct SafetyModule {
     cases: Arc<UseCases>,
 }
@@ -87,8 +87,8 @@ impl Module for SafetyModule {
 
 #[cfg(test)]
 mod tests {
-    use rb_infra_events::MemoryOutbox;
-    use rb_kernel_platform::Module;
+    use oxb_infra_events::MemoryOutbox;
+    use oxb_kernel_platform::Module;
 
     use crate::app::testing::Harness;
 
@@ -99,7 +99,7 @@ mod tests {
             cases: h.cases.clone(),
         };
         assert_eq!(module.name(), "safety");
-        let (_, doc) = rb_kernel_http::OpenApiRouter::new()
+        let (_, doc) = oxb_kernel_http::OpenApiRouter::new()
             .nest("/v1", module.router())
             .split_for_parts();
         let v = serde_json::to_value(&doc).unwrap();
@@ -126,13 +126,13 @@ mod tests {
 
         // jobs(): the users.purged listener on lane safety
         let out = MemoryOutbox::new(None);
-        let mut reg = rb_kernel_platform::JobRegistry::new();
+        let mut reg = oxb_kernel_platform::JobRegistry::new();
         module.jobs(&mut reg, &out).unwrap();
         assert_eq!(
             reg.names().collect::<Vec<_>>(),
-            [rb_infra_events::job_name("safety", rb_mod_users_port::PURGED).as_str()]
+            [oxb_infra_events::job_name("safety", oxb_mod_users_port::PURGED).as_str()]
         );
-        assert_eq!(out.routes().lanes(rb_mod_users_port::PURGED), ["safety"]);
+        assert_eq!(out.routes().lanes(oxb_mod_users_port::PURGED), ["safety"]);
         assert!(reg.check().is_ok());
     }
 }

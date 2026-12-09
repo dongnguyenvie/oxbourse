@@ -3,12 +3,14 @@
 //! signs provider identities through [`UseCases::sign_in`] too.
 
 use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
-use rb_infra_observability::analytics::Props;
-use rb_kernel_core::enums::{AuthProvider, ConsentDocument, MemberStatus};
-use rb_kernel_core::{AppError, codes, ids};
-use rb_kernel_db::ConstraintKind;
-use rb_mod_auth_port::{AppealOffer, AuthPayload, BanListQuery, ClientMeta, DeviceInput, SignedUp};
-use rb_mod_users_port::{AuthMember, CreateAuthMemberError};
+use oxb_infra_observability::analytics::Props;
+use oxb_kernel_core::enums::{AuthProvider, ConsentDocument, MemberStatus};
+use oxb_kernel_core::{AppError, codes, ids};
+use oxb_kernel_db::ConstraintKind;
+use oxb_mod_auth_port::{
+    AppealOffer, AuthPayload, BanListQuery, ClientMeta, DeviceInput, SignedUp,
+};
+use oxb_mod_users_port::{AuthMember, CreateAuthMemberError};
 
 use super::{LegalVersions, UseCases};
 use crate::domain::{
@@ -39,7 +41,7 @@ impl VerifiedSignIn {
     /// A checked provider token to sign in.
     pub(crate) fn from_identity(
         provider: AuthProvider,
-        v: rb_mod_auth_port::VerifiedIdentity,
+        v: oxb_mod_auth_port::VerifiedIdentity,
     ) -> Self {
         Self {
             provider,
@@ -63,8 +65,8 @@ impl From<AppError> for Resolve {
     }
 }
 
-impl From<rb_kernel_db::DbError> for Resolve {
-    fn from(e: rb_kernel_db::DbError) -> Self {
+impl From<oxb_kernel_db::DbError> for Resolve {
+    fn from(e: oxb_kernel_db::DbError) -> Self {
         if e.constraint_kind() == Some(ConstraintKind::Unique) {
             Self::Conflict
         } else {
@@ -295,7 +297,7 @@ impl UseCases {
 
     async fn publish_in_savepoint(
         &self,
-        tx: &mut rb_kernel_db::Tx<'_>,
+        tx: &mut oxb_kernel_db::Tx<'_>,
         event: &SignedUp,
     ) -> Result<(), AppError> {
         let mut sp = tx.nested().await?;
@@ -363,8 +365,8 @@ fn new_identity(user_id: &str, v: &VerifiedSignIn, now: DateTime<Utc>) -> Identi
 mod tests {
     use super::*;
     use crate::app::testing::{Harness, member, sign_in_ctx};
-    use rb_kernel_core::Clock;
-    use rb_mod_auth_port::SIGNED_UP;
+    use oxb_kernel_core::Clock;
+    use oxb_mod_auth_port::SIGNED_UP;
     use std::sync::atomic::Ordering;
 
     fn email(addr: &str) -> VerifiedSignIn {

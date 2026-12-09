@@ -1,12 +1,12 @@
 use std::time::Duration;
 
-use rb_infra_ratelimit::Rule;
-use rb_infra_security::sha256_hex;
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::MemberStatus;
-use rb_kernel_db::Tx;
-use rb_mod_auth_port::{AuthPayload, ClientMeta, DeviceInput};
-use rb_mod_users_port::Restored;
+use oxb_infra_ratelimit::Rule;
+use oxb_infra_security::sha256_hex;
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::MemberStatus;
+use oxb_kernel_db::Tx;
+use oxb_mod_auth_port::{AuthPayload, ClientMeta, DeviceInput};
+use oxb_mod_users_port::Restored;
 
 use super::UseCases;
 use crate::domain::jobs::purge_job_id;
@@ -121,9 +121,9 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     use crate::app::testing::*;
-    use rb_kernel_core::codes;
-    use rb_mod_auth_port::{ClientMeta, DeviceInput};
-    use rb_mod_users_port::RESTORED;
+    use oxb_kernel_core::codes;
+    use oxb_mod_auth_port::{ClientMeta, DeviceInput};
+    use oxb_mod_users_port::RESTORED;
 
     fn device() -> DeviceInput {
         DeviceInput {
@@ -135,7 +135,7 @@ mod tests {
     }
 
     /// A member in `status` that deleted the account and holds a restore token `tok`.
-    async fn deleted(h: &Harness, db: &rb_kernel_db::Db, status: &str, tok: &str) -> String {
+    async fn deleted(h: &Harness, db: &oxb_kernel_db::Db, status: &str, tok: &str) -> String {
         let id = seed_member(db, status).await;
         h.cases.delete_account(&id, None).await.unwrap();
         h.accounts
@@ -146,8 +146,8 @@ mod tests {
         id
     }
 
-    async fn status_of(db: &rb_kernel_db::Db, id: &str) -> (String, bool) {
-        rb_kernel_testkit::fetch_string_bool(
+    async fn status_of(db: &oxb_kernel_db::Db, id: &str) -> (String, bool) {
+        oxb_kernel_testkit::fetch_string_bool(
             db,
             "SELECT status, deleted_at IS NULL FROM users WHERE id = $1::uuid",
             &[id.into()],
@@ -185,7 +185,7 @@ mod tests {
         assert_eq!(outbox_count(&db, RESTORED, &id).await, 1);
 
         // Never finished onboarding: ONBOARDING.
-        let fresh = rb_kernel_testkit::seed_user(&db, &rb_kernel_testkit::email("rs")).await;
+        let fresh = oxb_kernel_testkit::seed_user(&db, &oxb_kernel_testkit::email("rs")).await;
         h.cases.delete_account(&fresh, None).await.unwrap();
         h.accounts
             .restore_tokens
@@ -201,7 +201,7 @@ mod tests {
         // A suspension survives: restored as SUSPENDED, answered ACCOUNT_SUSPENDED with `until`.
         let sus = deleted(&h, &db, "SUSPENDED", "t-sus").await;
         let until = h.clock.now() + chrono::TimeDelta::days(7);
-        rb_kernel_testkit::exec(
+        oxb_kernel_testkit::exec(
             &db,
             "UPDATE users SET suspended_until = $2 WHERE id = $1::uuid",
             &[(&sus).into(), until.into()],
@@ -235,7 +235,7 @@ mod tests {
 
         // Purged: nothing to restore.
         let purged = deleted(&h, &db, "ACTIVE", "t-purged").await;
-        rb_kernel_testkit::exec(
+        oxb_kernel_testkit::exec(
             &db,
             "UPDATE users SET purged_at = now() WHERE id = $1::uuid",
             &[(&purged).into()],

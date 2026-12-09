@@ -1,15 +1,15 @@
-//! Registration of `rb_mod_subscriptions` (ENG-584): the store drivers built from the `Stores`
+//! Registration of `oxb_mod_subscriptions` (ENG-584): the store drivers built from the `Stores`
 //! config (without credentials they answer STORE_UNAVAILABLE) and the accounts of the users module.
 
 use std::sync::Arc;
 
-use rb_infra_storeverify::{Stores, appstore, googleplay};
-use rb_kernel_platform::{Deps, Module};
-use rb_mod_subscriptions::{Consumers, SubscriptionsModule};
+use oxb_infra_storeverify::{Stores, appstore, googleplay};
+use oxb_kernel_platform::{Deps, Module};
+use oxb_mod_subscriptions::{Consumers, SubscriptionsModule};
 
 use crate::adapters::SubscriptionsUsers;
 
-fn secret(s: &Option<rb_kernel_config::Secret<String>>) -> String {
+fn secret(s: &Option<oxb_kernel_config::Secret<String>>) -> String {
     s.as_ref().map(|v| v.expose().clone()).unwrap_or_default()
 }
 
