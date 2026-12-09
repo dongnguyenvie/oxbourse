@@ -1,6 +1,7 @@
 //! One typed struct per group of variables; names and defaults are those of
 //! `apps/rust-api/.env.example`.
 
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use crate::{Reader, Secret};
@@ -265,6 +266,16 @@ pub struct Market {
     pub index_stale_ms: i64,
     /// INDEX_OUTLIER_BPS: outlier distance from the median of the others, in bps (MKD-3).
     pub index_outlier_bps: u32,
+    /// INDEX_WEIGHTS: `source=weight` pairs, comma separated (MKD-8); a source not listed weighs
+    /// 1, 0 = watched. Which names exist is checked by the marketdata engine.
+    pub index_weights: BTreeMap<String, u32>,
+    /// INDEX_QUORUM: least used sources for a tick that is not degraded (MKD-9).
+    pub index_quorum: usize,
+    /// INDEX_MAX_JUMP_BPS: largest index move from the last published price before the breaker
+    /// trips, in bps (MKD-14).
+    pub index_max_jump_bps: u32,
+    /// INDEX_BREAKER_RESET_MS: consecutive passing steps that reset the breaker, in ms (MKD-14).
+    pub index_breaker_reset_ms: i64,
 }
 
 /// Deadlines and shutdown budget (ENG-575).
@@ -544,8 +555,38 @@ impl Market {
             index_symbols: r.list("INDEX_SYMBOLS", "BTCUSDT,ETHUSDT"),
             index_stale_ms: r.parse("INDEX_STALE_MS", "3000"),
             index_outlier_bps: r.parse("INDEX_OUTLIER_BPS", "100"),
+            index_weights: index_weights(r),
+            index_quorum: r.parse("INDEX_QUORUM", "2"),
+            index_max_jump_bps: r.parse("INDEX_MAX_JUMP_BPS", "500"),
+            index_breaker_reset_ms: r.parse("INDEX_BREAKER_RESET_MS", "5000"),
         }
     }
+}
+
+/// `INDEX_WEIGHTS` (MKD-8): `source=weight` pairs, a weight a non-negative integer, each source
+/// once.
+fn index_weights(r: &mut Reader) -> BTreeMap<String, u32> {
+    let mut out = BTreeMap::new();
+    for item in r.list("INDEX_WEIGHTS", "") {
+        let parsed = item
+            .split_once('=')
+            .map(|(k, v)| (k.trim(), v.trim()))
+            .filter(|(k, _)| !k.is_empty())
+            .and_then(|(k, v)| v.parse::<u32>().ok().map(|w| (k.to_owned(), w)));
+        let reason = match parsed {
+            Some((k, w)) => match out.insert(k, w) {
+                None => continue,
+                Some(_) => "names a source twice",
+            },
+            None => "is not source=weight with a non-negative integer weight",
+        };
+        r.push(crate::ConfigError::Invalid {
+            var: "INDEX_WEIGHTS",
+            value: item,
+            reason: reason.into(),
+        });
+    }
+    out
 }
 
 impl Limits {

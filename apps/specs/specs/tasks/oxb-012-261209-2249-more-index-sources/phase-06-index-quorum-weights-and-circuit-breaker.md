@@ -3,18 +3,21 @@ title: "OXB-12.6 Index quorum, weights and circuit breaker"
 id: OXB-12.6
 kind: phase
 plan: OXB-12
-status: todo
+status: done
 area: rust
 model: opus
 brainstorm: no
 priority: P1
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-12-6
 blocked_by: []
 specs: [MKD-2, MKD-3, MKD-4, MKD-5, MKD-8, MKD-9, MKD-14]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-09"
 order: 6
+started: "2026-12-09"
+finished: "2026-12-09"
+minutes: 10
 ---
 
 # OXB-12.6 Index quorum, weights and circuit breaker
@@ -86,3 +89,6 @@ missing index as a pause.
 ## Notes
 
 ## Log
+
+- 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 10m: Weighted median, quorum, watched (weight 0), breaker (disagreement/jump; while frozen jump vs previous step; reset step publishes) per symbol live and replay; breaker records on evt.index_<symbol>.0 skipped by EventLogIndex reads (all consumers: binary, mm_bot, mark go through it); metrics oxb_index_breaker_total, oxb_index_frozen, ticks state frozen; tracing error on trip as alert; config INDEX_WEIGHTS/QUORUM/MAX_JUMP_BPS/BREAKER_RESET_MS validated at start. Existing tests unchanged; OXB-12.7: tests for trip/reset, weights, log skip (replay_records, Breaker).
