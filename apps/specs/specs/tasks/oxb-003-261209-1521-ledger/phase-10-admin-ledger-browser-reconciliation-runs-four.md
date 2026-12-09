@@ -3,7 +3,7 @@ title: "OXB-3.10 Admin: ledger browser, reconciliation runs, four-eyes adjustmen
 id: OXB-3.10
 kind: phase
 plan: OXB-3
-status: in-progress
+status: done
 area: web
 model: sonnet
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 10
 started: "2026-12-09"
-started_at: "2026-12-09T10:57:39.131Z"
+finished: "2026-12-09"
+minutes: 13
 ---
 
 # OXB-3.10 Admin: ledger browser, reconciliation runs, four-eyes adjustments
@@ -86,3 +87,4 @@ XAD-34 (four-eyes adjustment); XAD-1 keys `exchange.ledger.read` / `exchange.led
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 13m: Rust admin-ledger ops (balances, entries, reconciliation runs/drift/run-now, four-eyes adjustment request/approve/reject, audit-logged), exchange.ledger.read/adjust keys, adjustments migration, /admin/ledger page with EN/VI; XAD-33/34 in spec
