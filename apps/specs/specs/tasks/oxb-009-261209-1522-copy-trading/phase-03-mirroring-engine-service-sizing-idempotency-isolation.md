@@ -3,7 +3,7 @@ title: "OXB-9.3 Mirroring engine service: sizing, idempotency, isolation, shardi
 id: OXB-9.3
 kind: phase
 plan: OXB-9
-status: in-progress
+status: done
 area: rust
 model: opus
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 3
 started: "2026-12-09"
-started_at: "2026-12-09T15:26:40.740Z"
+finished: "2026-12-09"
+minutes: 13
 ---
 
 # OXB-9.3 Mirroring engine service: sizing, idempotency, isolation, sharding
@@ -100,3 +101,4 @@ CPY-20, CPY-21, CPY-22, CPY-23, CPY-25; rules not yet specified are written into
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 13m: Mirroring engine: copy_mirrors queue with per-shard cursors and lead positions, sizing per mode with lot/min-notional/margin skips, IOC copies keyed by lead fill through placeFuturesOrder, per-copier tasks, portfolio-lock sharding, max loss stop and closing wallets; CopyAccounts open/close positions; CPY-26..CPY-28
