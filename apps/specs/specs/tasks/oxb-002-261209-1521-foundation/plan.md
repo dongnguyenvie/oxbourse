@@ -36,7 +36,8 @@ Spec: `apps/specs/specs/oxbourse/` — SEC-1, OSS-1, EXC-21, OBS-1 and the rules
 
 ## Decisions
 
-- Event log is NATS JetStream (EXC-90); amounts are i128 minor units and prices rust_decimal (EXC-91); commits keep `<area>: <what>` (EXC-95); every GitHub workflow is workflow_dispatch only (SEC-7).
+- Event log is NATS JetStream (EXC-90); amounts are i128 minor units and prices rust_decimal (EXC-91); commits keep `<area>: <what>` (EXC-95); gates run locally, no workflow tasks (SEC-7).
+- 2026-12-09 No GitHub workflow work in any plan: no task adds, edits or runs a workflow; gates run locally. CI is a later item the owner triggers (SEC-7).
 
 ## Phases
 
