@@ -219,33 +219,7 @@ pub fn settle_cross_liquidation_fill(
         LiqFlow::FeeCover,
     )?;
     if position.is_flat() {
-        let owed = fee_on(units.value(fill.price, fill.size)?, fee_bps)?.minor();
-        let from_margin = owed.min(flows.margin);
-        flows.push(
-            LiqAccount::PositionMargin,
-            LiqAccount::Insurance,
-            from_margin,
-            LiqFlow::LiquidationFee,
-        );
-        flows.margin -= from_margin;
-        let from_wallet = (owed - from_margin).min(flows.wallet);
-        flows.push(
-            LiqAccount::Wallet,
-            LiqAccount::Insurance,
-            from_wallet,
-            LiqFlow::LiquidationFee,
-        );
-        flows.wallet -= from_wallet;
-        flows.fund_in = from_margin
-            .checked_add(from_wallet)
-            .ok_or(RiskError::Overflow)?;
-        flows.push(
-            LiqAccount::PositionMargin,
-            LiqAccount::Wallet,
-            flows.margin,
-            LiqFlow::Remainder,
-        );
-        flows.margin = 0;
+        flows.close_out(fee_on(units.value(fill.price, fill.size)?, fee_bps)?.minor())?;
     }
     let CrossFlows {
         postings,
@@ -300,6 +274,38 @@ impl CrossFlows {
                 flow,
             });
         }
+    }
+
+    /// A full close (RSK-25, RSK-51): the liquidation fee `owed` to the fund from the margin, then
+    /// the wallet, at most what they have left; the rest of the margin back to the wallet.
+    fn close_out(&mut self, owed: i128) -> Result<(), RiskError> {
+        let from_margin = owed.min(self.margin).max(0);
+        self.push(
+            LiqAccount::PositionMargin,
+            LiqAccount::Insurance,
+            from_margin,
+            LiqFlow::LiquidationFee,
+        );
+        self.margin -= from_margin;
+        let from_wallet = (owed - from_margin).min(self.wallet).max(0);
+        self.push(
+            LiqAccount::Wallet,
+            LiqAccount::Insurance,
+            from_wallet,
+            LiqFlow::LiquidationFee,
+        );
+        self.wallet -= from_wallet;
+        self.fund_in = from_margin
+            .checked_add(from_wallet)
+            .ok_or(RiskError::Overflow)?;
+        self.push(
+            LiqAccount::PositionMargin,
+            LiqAccount::Wallet,
+            self.margin,
+            LiqFlow::Remainder,
+        );
+        self.margin = 0;
+        Ok(())
     }
 
     /// Pays `owed` to `to` from the margin, then the wallet, the fund covering the rest.

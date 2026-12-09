@@ -7,7 +7,8 @@ use uuid::Uuid;
 
 use crate::domain::position::entry_price;
 use crate::domain::{
-    Figures, MarginType, Market, MarketStatus, OrderStatus, PlaceResult, PositionState,
+    Figures, MarginType, Market, MarketStatus, OrderStatus, PlaceResult, PositionSide,
+    PositionState,
 };
 use crate::infra::{OrderRow, TradeRow};
 
@@ -114,6 +115,8 @@ pub struct FuturesOrder {
     pub parent_order_id: Option<i64>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    /// The position the order trades: `both` (one-way), `long` or `short` (RSK-53).
+    pub position_side: PositionSide,
 }
 
 impl From<OrderRow> for FuturesOrder {
@@ -140,6 +143,7 @@ impl From<OrderRow> for FuturesOrder {
             parent_order_id: r.parent_order_id,
             created_at: r.created_at,
             updated_at: r.updated_at,
+            position_side: PositionSide::parse(&r.position_side).unwrap_or(PositionSide::Both),
         }
     }
 }
@@ -220,9 +224,18 @@ pub struct FuturesPosition {
     pub updated_at: DateTime<Utc>,
     /// `ISOLATED` or `CROSS` (RSK-51).
     pub margin_type: &'static str,
+    /// The position side: `both` (one-way), `long` or `short` (hedge mode, RSK-53).
+    pub position_side: PositionSide,
 }
 
 impl FuturesPosition {
+    /// The view of a hedge position (RSK-53); [`FuturesPosition::of`] is the one-way `both`.
+    #[must_use]
+    pub(crate) fn on_side(mut self, side: PositionSide) -> Self {
+        self.position_side = side;
+        self
+    }
+
     pub(crate) fn of(
         market: &Market,
         p: &PositionState,
@@ -258,6 +271,7 @@ impl FuturesPosition {
             realized_pnl: amount(p.realized_pnl),
             updated_at,
             margin_type: MarginType::Isolated.as_api(),
+            position_side: PositionSide::Both,
         }
     }
 

@@ -6,6 +6,7 @@ use oxb_kernel_db::{Conn, DbError, Tx};
 use uuid::Uuid;
 
 pub mod compat;
+pub mod hedge;
 pub mod margin_type;
 
 // ---- Markets (FUT-1, FUT-11).
@@ -107,6 +108,8 @@ pub struct OrderRow {
     pub trigger_msg_id: Option<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    /// `both`, `long` or `short` (RSK-53).
+    pub position_side: String,
 }
 
 pub(crate) const ORDER_COLUMNS: &str = "id, member_id, symbol, side, type, time_in_force, \
@@ -116,7 +119,7 @@ pub(crate) const ORDER_COLUMNS: &str = "id, member_id, symbol, side, type, time_
      cumulative_quote_quantity::text AS cumulative_quote_quantity, hold_id, \
      hold_amount::text AS hold_amount, hold_taken::text AS hold_taken, shard, command_seq, \
      stop_price::text AS stop_price, working_type, close_position, parent_order_id, \
-     trigger_msg_id, created_at, updated_at";
+     trigger_msg_id, created_at, updated_at, position_side";
 
 /// The statuses of an open order (SPT-12, FUT-18): an untriggered order is open.
 const OPEN: &str = "('untriggered', 'pending', 'new', 'partially_filled')";
@@ -145,6 +148,8 @@ pub struct NewOrderRow<'a> {
     pub working_type: Option<&'a str>,
     pub close_position: bool,
     pub parent_order_id: Option<i64>,
+    /// `both`, `long` or `short` (RSK-53).
+    pub position_side: &'a str,
     pub now: DateTime<Utc>,
 }
 
@@ -162,9 +167,9 @@ pub async fn insert_order(tx: &mut Tx<'_>, o: &NewOrderRow<'_>) -> Result<(), Db
         "INSERT INTO futures_orders (id, member_id, symbol, side, type, time_in_force, price, \
          quantity, reduce_only, leverage, margin_price_ticks, client_order_id, idempotency_key, \
          hold_amount, shard, created_at, updated_at, status, stop_price, working_type, \
-         close_position, parent_order_id) \
+         close_position, parent_order_id, position_side) \
          VALUES ($1, $2, $3, $4, $5, $6, $7::numeric, $8::numeric, $9, $10, $11, $12, $13, \
-         $14::numeric, $15, $16, $16, $17, $18::numeric, $19, $20, $21)",
+         $14::numeric, $15, $16, $16, $17, $18::numeric, $19, $20, $21, $22)",
     )
     .bind(o.id)
     .bind(o.member_id)
@@ -187,6 +192,7 @@ pub async fn insert_order(tx: &mut Tx<'_>, o: &NewOrderRow<'_>) -> Result<(), Db
     .bind(o.working_type)
     .bind(o.close_position)
     .bind(o.parent_order_id)
+    .bind(o.position_side)
     .execute(tx.executor())
     .await
     .map(|_| ())
@@ -560,10 +566,12 @@ pub struct PositionRow {
     pub leverage: i32,
     pub realized_pnl: String,
     pub updated_at: DateTime<Utc>,
+    /// `both`, `long` or `short` (RSK-53).
+    pub position_side: String,
 }
 
 pub(crate) const POSITION_COLUMNS: &str = "member_id, symbol, size_lots, entry_value::text AS entry_value, \
-     margin::text AS margin, leverage, realized_pnl::text AS realized_pnl, updated_at";
+     margin::text AS margin, leverage, realized_pnl::text AS realized_pnl, updated_at, position_side";
 
 /// The member's position on `symbol`, if it was ever touched.
 pub async fn position(
@@ -573,7 +581,8 @@ pub async fn position(
 ) -> Result<Option<PositionRow>, DbError> {
     let mut guard = conn.acquire().await?;
     sqlx::query_as(&format!(
-        "SELECT {POSITION_COLUMNS} FROM futures_positions WHERE member_id = $1 AND symbol = $2"
+        "SELECT {POSITION_COLUMNS} FROM futures_positions WHERE member_id = $1 AND symbol = $2 \
+         AND position_side = 'both'"
     ))
     .bind(member)
     .bind(symbol)
@@ -582,36 +591,71 @@ pub async fn position(
     .map_err(DbError::from_sqlx)
 }
 
-/// The member's position on `symbol`, created flat at `leverage` the first time, locked for the
-/// rest of the transaction.
+/// The member's position on `symbol` and `side` (`both`, `long`, `short`, RSK-53), if it was ever
+/// touched.
+pub async fn position_on(
+    conn: Conn<'_>,
+    member: Uuid,
+    symbol: &str,
+    side: &str,
+) -> Result<Option<PositionRow>, DbError> {
+    let mut guard = conn.acquire().await?;
+    sqlx::query_as(&format!(
+        "SELECT {POSITION_COLUMNS} FROM futures_positions WHERE member_id = $1 AND symbol = $2 \
+         AND position_side = $3"
+    ))
+    .bind(member)
+    .bind(symbol)
+    .bind(side)
+    .fetch_optional(&mut *guard)
+    .await
+    .map_err(DbError::from_sqlx)
+}
+
+/// The member's one-way position on `symbol` (side `both`), created flat at `leverage` the first
+/// time, locked for the rest of the transaction.
 pub async fn lock_position(
     tx: &mut Tx<'_>,
     member: Uuid,
     symbol: &str,
     leverage: i32,
 ) -> Result<PositionRow, DbError> {
+    lock_position_side(tx, member, symbol, "both", leverage).await
+}
+
+/// The member's position on `symbol` and `side` (`both`, `long`, `short`, RSK-53), created flat
+/// at `leverage` the first time, locked for the rest of the transaction.
+pub async fn lock_position_side(
+    tx: &mut Tx<'_>,
+    member: Uuid,
+    symbol: &str,
+    side: &str,
+    leverage: i32,
+) -> Result<PositionRow, DbError> {
     sqlx::query(
-        "INSERT INTO futures_positions (member_id, symbol, leverage) VALUES ($1, $2, $3) \
-         ON CONFLICT (member_id, symbol) DO NOTHING",
+        "INSERT INTO futures_positions (member_id, symbol, position_side, leverage) \
+         VALUES ($1, $2, $3, $4) ON CONFLICT (member_id, symbol, position_side) DO NOTHING",
     )
     .bind(member)
     .bind(symbol)
+    .bind(side)
     .bind(leverage)
     .execute(tx.executor())
     .await
     .map_err(DbError::from_sqlx)?;
     sqlx::query_as(&format!(
         "SELECT {POSITION_COLUMNS} FROM futures_positions WHERE member_id = $1 AND symbol = $2 \
-         FOR UPDATE"
+         AND position_side = $3 FOR UPDATE"
     ))
     .bind(member)
     .bind(symbol)
+    .bind(side)
     .fetch_one(tx.executor())
     .await
     .map_err(DbError::from_sqlx)
 }
 
-/// Writes a locked position back.
+/// Writes a locked one-way position (side `both`) back.
 #[allow(clippy::too_many_arguments)]
 pub async fn set_position(
     tx: &mut Tx<'_>,
@@ -624,13 +668,41 @@ pub async fn set_position(
     realized_pnl: &str,
     now: DateTime<Utc>,
 ) -> Result<(), DbError> {
+    set_position_side(
+        tx,
+        member,
+        (symbol, "both"),
+        size_lots,
+        entry_value,
+        margin,
+        leverage,
+        realized_pnl,
+        now,
+    )
+    .await
+}
+
+/// Writes a locked position of `(symbol, side)` back (RSK-53).
+#[allow(clippy::too_many_arguments)]
+pub async fn set_position_side(
+    tx: &mut Tx<'_>,
+    member: Uuid,
+    (symbol, side): (&str, &str),
+    size_lots: i64,
+    entry_value: &str,
+    margin: &str,
+    leverage: i32,
+    realized_pnl: &str,
+    now: DateTime<Utc>,
+) -> Result<(), DbError> {
     sqlx::query(
-        "UPDATE futures_positions SET size_lots = $3, entry_value = $4::numeric, \
-         margin = $5::numeric, leverage = $6, realized_pnl = $7::numeric, updated_at = $8 \
-         WHERE member_id = $1 AND symbol = $2",
+        "UPDATE futures_positions SET size_lots = $4, entry_value = $5::numeric, \
+         margin = $6::numeric, leverage = $7, realized_pnl = $8::numeric, updated_at = $9 \
+         WHERE member_id = $1 AND symbol = $2 AND position_side = $3",
     )
     .bind(member)
     .bind(symbol)
+    .bind(side)
     .bind(size_lots)
     .bind(entry_value)
     .bind(margin)
@@ -652,7 +724,8 @@ pub async fn positions(
     let mut guard = conn.acquire().await?;
     sqlx::query_as(&format!(
         "SELECT {POSITION_COLUMNS} FROM futures_positions WHERE member_id = $1 \
-         AND (size_lots <> 0 OR margin > 0) AND ($2::text IS NULL OR symbol = $2) ORDER BY symbol"
+         AND (size_lots <> 0 OR margin > 0) AND ($2::text IS NULL OR symbol = $2) \
+         ORDER BY symbol, position_side"
     ))
     .bind(member)
     .bind(symbol)
@@ -670,7 +743,7 @@ pub async fn open_positions(
     let mut guard = conn.acquire().await?;
     sqlx::query_as(&format!(
         "SELECT {POSITION_COLUMNS} FROM futures_positions WHERE size_lots <> 0 \
-         AND ($1::text IS NULL OR symbol = $1) ORDER BY symbol, member_id LIMIT $2"
+         AND ($1::text IS NULL OR symbol = $1) ORDER BY symbol, member_id, position_side LIMIT $2"
     ))
     .bind(symbol)
     .bind(limit)
@@ -823,7 +896,7 @@ pub async fn pause_reduce_only(
     .map_err(DbError::from_sqlx)
 }
 
-/// The open positions of `symbol`, by member id (RSK-23).
+/// The open positions of `symbol`, by member id and side (RSK-23, RSK-53).
 pub async fn open_positions_of_symbol(
     conn: Conn<'_>,
     symbol: &str,
@@ -831,7 +904,7 @@ pub async fn open_positions_of_symbol(
     let mut guard = conn.acquire().await?;
     sqlx::query_as(&format!(
         "SELECT {POSITION_COLUMNS} FROM futures_positions WHERE symbol = $1 AND size_lots <> 0 \
-         ORDER BY member_id"
+         ORDER BY member_id, position_side"
     ))
     .bind(symbol)
     .fetch_all(&mut *guard)

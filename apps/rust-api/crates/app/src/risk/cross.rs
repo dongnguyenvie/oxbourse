@@ -11,22 +11,33 @@ use std::collections::BTreeMap;
 use oxb_engine_risk::{Amount, CrossAccount, CrossLeg, CrossVerdict, MemberId};
 use oxb_kernel_core::AppError;
 use oxb_mod_futures::app::CrossHolder;
+use oxb_mod_futures::domain::PositionSide;
 
 use super::LiqSymbol;
 
-/// The verdicts of the cross accounts in `holders` on their position on `symbol`, by member
-/// (RSK-51). A position on a symbol the service does not watch is left out of its account.
+/// The verdicts on the positions of one symbol, by side (one-way, and the hedge sides of
+/// RSK-53) and member.
+#[derive(Debug, Default)]
+pub(super) struct CrossVerdicts {
+    pub(super) both: BTreeMap<MemberId, CrossVerdict>,
+    pub(super) long: BTreeMap<MemberId, CrossVerdict>,
+    pub(super) short: BTreeMap<MemberId, CrossVerdict>,
+}
+
+/// The verdicts of the cross accounts in `holders` on their positions on `symbol` (RSK-51): one
+/// account per member over every symbol and side, one verdict per side held on `symbol`. A
+/// position on a symbol the service does not watch is left out of its account.
 pub(super) fn verdicts(
     state: &BTreeMap<String, LiqSymbol>,
     symbol: &str,
     holders: &[CrossHolder],
-) -> Result<BTreeMap<MemberId, CrossVerdict>, AppError> {
-    let mut out = BTreeMap::new();
+) -> Result<CrossVerdicts, AppError> {
+    let mut out = CrossVerdicts::default();
     for holder in holders {
         let mut legs = Vec::with_capacity(holder.positions.len());
-        let mut key = None;
-        // the positions are in symbol order; the index is the leg's key
-        for (i, (sym, position)) in holder.positions.iter().enumerate() {
+        let mut here = Vec::new();
+        // the positions are in (symbol, side) order; the index is the leg's key
+        for (i, ((sym, side), position)) in holder.positions.iter().enumerate() {
             let Some(s) = state.get(sym) else { continue };
             let leg = CrossLeg::at(
                 crate::adapters::futures_risk::isolated(position)?,
@@ -36,14 +47,24 @@ pub(super) fn verdicts(
             )
             .map_err(AppError::internal)?;
             if sym == symbol {
-                key = Some(i);
+                here.push((i, *side));
             }
             legs.push((i, leg));
         }
-        let Some(key) = key else { continue };
+        if here.is_empty() {
+            continue;
+        }
         let account = CrossAccount::new(Amount::from_minor(holder.available), legs);
-        if let Some(v) = account.verdict(key).map_err(AppError::internal)? {
-            out.insert(MemberId(holder.member.as_u128()), v);
+        let member = MemberId(holder.member.as_u128());
+        for (key, side) in here {
+            if let Some(v) = account.verdict(key).map_err(AppError::internal)? {
+                let map = match side {
+                    PositionSide::Both => &mut out.both,
+                    PositionSide::Long => &mut out.long,
+                    PositionSide::Short => &mut out.short,
+                };
+                map.insert(member, v);
+            }
         }
     }
     Ok(out)

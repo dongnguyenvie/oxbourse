@@ -21,6 +21,25 @@ pub async fn is_cross(tx: &mut Tx<'_>, member: Uuid, symbol: &str) -> Result<boo
     Ok(row.is_some_and(|r| r.0 == "cross"))
 }
 
+/// True when the member holds an open position on `symbol` on any side (RSK-53), the open rows
+/// locked for the rest of the transaction.
+pub async fn lock_open_positions(
+    tx: &mut Tx<'_>,
+    member: Uuid,
+    symbol: &str,
+) -> Result<bool, DbError> {
+    let rows: Vec<(String,)> = sqlx::query_as(
+        "SELECT position_side FROM futures_positions WHERE member_id = $1 AND symbol = $2 \
+         AND size_lots <> 0 FOR UPDATE",
+    )
+    .bind(member)
+    .bind(symbol)
+    .fetch_all(tx.executor())
+    .await
+    .map_err(DbError::from_sqlx)?;
+    Ok(!rows.is_empty())
+}
+
 /// The symbols on which the member is cross.
 pub async fn cross_symbols(conn: Conn<'_>, member: Uuid) -> Result<Vec<String>, DbError> {
     let mut guard = conn.acquire().await?;
@@ -58,8 +77,8 @@ pub async fn set_margin_type(
     .map_err(DbError::from_sqlx)
 }
 
-/// The open cross positions, on every symbol, of the members holding an open cross position on
-/// `symbol`, by member then symbol (RSK-51, RSK-23).
+/// The open cross positions, on every symbol and side (RSK-53), of the members holding an open
+/// cross position on `symbol`, by member, symbol and side (RSK-51, RSK-23).
 pub async fn cross_positions_around(
     conn: Conn<'_>,
     symbol: &str,
@@ -72,7 +91,7 @@ pub async fn cross_positions_around(
          AND p.member_id IN (SELECT q.member_id FROM futures_positions q \
              JOIN futures_margin_types m ON m.member_id = q.member_id AND m.symbol = q.symbol \
              WHERE q.symbol = $1 AND q.size_lots <> 0 AND m.margin_type = 'cross') \
-         ORDER BY p.member_id, p.symbol"
+         ORDER BY p.member_id, p.symbol, p.position_side"
     ))
     .bind(symbol)
     .fetch_all(&mut *guard)

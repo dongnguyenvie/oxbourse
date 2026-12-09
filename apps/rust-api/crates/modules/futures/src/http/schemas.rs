@@ -15,7 +15,7 @@ use uuid::Uuid;
 
 use crate::app::{FuturesBracket, FuturesMarket, FuturesOrder, FuturesPosition, FuturesTrade};
 use crate::domain::{
-    MarginType, MarketStatus, OrderStatus, OrderType, Side, TimeInForce, WorkingType,
+    MarginType, MarketStatus, OrderStatus, OrderType, PositionSide, Side, TimeInForce, WorkingType,
 };
 
 /// The `Idempotency-Key` header name (XAP-2).
@@ -223,6 +223,37 @@ impl From<MarketStatus> for MarketStatusBody {
     }
 }
 
+// `FuturesPositionSide` on the wire (RSK-53): `BOTH` in one-way mode, `LONG` or `SHORT` in
+// hedge mode.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+#[schema(as = FuturesPositionSide)]
+pub enum PositionSideChoice {
+    Both,
+    Long,
+    Short,
+}
+
+impl From<PositionSideChoice> for PositionSide {
+    fn from(s: PositionSideChoice) -> Self {
+        match s {
+            PositionSideChoice::Both => PositionSide::Both,
+            PositionSideChoice::Long => PositionSide::Long,
+            PositionSideChoice::Short => PositionSide::Short,
+        }
+    }
+}
+
+impl From<PositionSide> for PositionSideChoice {
+    fn from(s: PositionSide) -> Self {
+        match s {
+            PositionSide::Both => Self::Both,
+            PositionSide::Long => Self::Long,
+            PositionSide::Short => Self::Short,
+        }
+    }
+}
+
 // `FuturesPositionDirection` on the wire.
 #[derive(Debug, Clone, Copy, Serialize, ToSchema)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
@@ -362,6 +393,9 @@ pub struct FuturesOrderBody {
     parent_order_id: Option<String>,
     created_at: DateTime<Utc>,
     updated_at: DateTime<Utc>,
+    /// The position the order trades (RSK-53)
+    #[schema(inline)]
+    position_side: PositionSideChoice,
 }
 
 impl From<FuturesOrder> for FuturesOrderBody {
@@ -387,6 +421,7 @@ impl From<FuturesOrder> for FuturesOrderBody {
             parent_order_id: o.parent_order_id.map(|id| id.to_string()),
             created_at: o.created_at,
             updated_at: o.updated_at,
+            position_side: o.position_side.into(),
         }
     }
 }
@@ -463,6 +498,9 @@ pub struct FuturesPositionBody {
     liquidation_price: Option<String>,
     realized_pnl: String,
     updated_at: DateTime<Utc>,
+    /// `BOTH` in one-way mode, `LONG` or `SHORT` in hedge mode (RSK-53)
+    #[schema(inline)]
+    position_side: PositionSideChoice,
     /// The member's margin type on the market (RSK-51); a cross position has no liquidation price
     /// of its own
     margin_type: MarginTypeBody,
@@ -513,6 +551,7 @@ impl From<FuturesPosition> for FuturesPositionBody {
             } else {
                 MarginTypeBody::Isolated
             },
+            position_side: p.position_side.into(),
         }
     }
 }

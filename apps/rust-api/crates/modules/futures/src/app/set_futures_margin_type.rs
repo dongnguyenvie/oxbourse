@@ -18,10 +18,11 @@ pub struct SetFuturesMarginTypeInput {
 }
 
 impl UseCases {
-    /// Sets the member's margin type on a symbol (RSK-51): isolated (the default) or cross. Under
-    /// the row lock of the member's position, which order placement takes too: refused with
-    /// `MARGIN_TYPE_LOCKED` while the member holds a position or an open order (conditional ones
-    /// included) on the symbol. Setting the type the member already has changes nothing, so a
+    /// Sets the member's margin type on a symbol (RSK-51): isolated (the default) or cross, for
+    /// every side of the symbol in hedge mode (RSK-53). Under the row locks of the member's
+    /// positions, which order placement takes too: refused with `MARGIN_TYPE_LOCKED` while the
+    /// member holds a position on any side or an open order (conditional ones included) on the
+    /// symbol. Setting the type the member already has changes nothing, so a
     /// repeat answers the same (XAP-2: it moves no money).
     ///
     /// # Errors
@@ -41,10 +42,12 @@ impl UseCases {
             infra::margin_type::is_cross(&mut tx, input.member_id, &market.symbol).await?,
         );
         if current != input.margin_type {
-            let busy = position.size != 0
-                || !infra::open_orders_for_update(&mut tx, input.member_id, &market.symbol)
+            let busy =
+                infra::margin_type::lock_open_positions(&mut tx, input.member_id, &market.symbol)
                     .await?
-                    .is_empty();
+                    || !infra::open_orders_for_update(&mut tx, input.member_id, &market.symbol)
+                        .await?
+                        .is_empty();
             if busy {
                 return Err(AppError::conflict(
                     codes::MARGIN_TYPE_LOCKED,
