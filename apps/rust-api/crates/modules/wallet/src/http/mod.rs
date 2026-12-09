@@ -21,9 +21,8 @@ use oxb_kernel_http::{ModuleRouter, OpenApiRouter, routes};
 
 use crate::app::UseCases;
 
-/// The permission of the staff withdrawal operations (XAD-30). `exchange.wallet.approve` (XAD-1)
-/// arrives with OXB-3.9; until then the queue is the `admin:write` role's.
-pub(super) const WITHDRAW_APPROVE: PermissionKey = PermissionKey::AdminWrite;
+/// The permission of the staff withdrawal operations: `exchange:wallet_approve` (XAD-1, XAD-30).
+pub(super) const WITHDRAW_APPROVE: PermissionKey = PermissionKey::ExchangeWalletApprove;
 
 /// The module's routes and their contract, the use cases applied as state.
 pub fn router(cases: Arc<UseCases>) -> ModuleRouter {
