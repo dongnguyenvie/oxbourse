@@ -221,6 +221,10 @@ pub struct Realtime {
     pub client_queue: u32,
     /// How long a send queue may stay full before the socket closes with 4008 (MKD-21).
     pub slow_after: Duration,
+    /// Anonymous public-stream sockets per client IP on one process (XAP-20).
+    pub anon_max_per_ip: u32,
+    /// Anonymous public-stream sockets in all on one process (XAP-20).
+    pub anon_max_total: u32,
 }
 
 /// Deadlines and shutdown budget (ENG-575).
@@ -432,6 +436,8 @@ impl Realtime {
             max_sockets_per_member: r.parse("REALTIME_MAX_SOCKETS_PER_MEMBER", "10"),
             client_queue: r.parse("WS_CLIENT_QUEUE", "1024"),
             slow_after: r.millis("WS_SLOW_MS", 5_000),
+            anon_max_per_ip: r.parse("REALTIME_ANON_MAX_PER_IP", "4"),
+            anon_max_total: r.parse("REALTIME_ANON_MAX_TOTAL", "10000"),
         }
     }
 }

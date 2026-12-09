@@ -1051,5 +1051,18 @@
       "INVALID_REQUEST": "Enter an amount above zero, within the asset's decimals.",
       "IDEMPOTENCY_CONFLICT": "This key was already used for a different transfer. Close the dialog and try again."
     }
+  },
+  "chart": {
+    "interval": "Interval",
+    "label": "{symbol} candlestick chart",
+    "retry": "Retry",
+    "intervals": {
+      "1m": "1m",
+      "5m": "5m",
+      "15m": "15m",
+      "1h": "1h",
+      "4h": "4h",
+      "1d": "1D"
+    }
   }
 }

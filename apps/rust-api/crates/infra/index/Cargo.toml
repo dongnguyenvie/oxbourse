@@ -1,0 +1,33 @@
+[package]
+name = "oxb_infra_index"
+version = "0.0.0"
+edition = "2024"
+rust-version.workspace = true
+publish = false
+
+# The index price of MKD-2..4: a pure aggregator (median, staleness, outliers, degraded flag), its
+# live and replay drivers, and the index log behind the [`IndexLog`] trait. Drivers behind features
+# (ENG-587): `eventlog` keeps index ticks on the engines' event log (`oxb_infra_eventlog`, its
+# memory or JetStream driver). `contract` is the shared driver suite.
+[features]
+default = ["eventlog"]
+eventlog = ["dep:oxb_infra_eventlog"]
+contract = []
+
+[dependencies]
+oxb_infra_eventlog = { path = "../eventlog", default-features = false, optional = true }
+oxb_infra_feeds = { path = "../feeds", default-features = false }
+async-trait.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+rust_decimal.workspace = true
+prometheus.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+oxb_infra_eventlog = { path = "../eventlog", features = ["memory"] }
+
+[lints]
+workspace = true
