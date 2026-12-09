@@ -3,18 +3,20 @@ title: OXB-8.7 Native futures operations and private streams
 id: OXB-8.7
 kind: phase
 plan: OXB-8
-status: todo
+status: in-progress
 area: rust
 model: sonnet
 brainstorm: no
 priority: P1
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-8-7
 blocked_by: [OXB-8.4, OXB-8.5, OXB-8.6]
 specs: [XAP-1, XAP-20]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-09"
 order: 7
+started: "2026-12-09"
+started_at: "2026-12-09T12:01:59.241Z"
 ---
 
 # OXB-8.7 Native futures operations and private streams
@@ -53,3 +55,5 @@ XAP-1, XAP-20; rules not yet specified are written into the spec in the same com
 ## Notes
 
 ## Log
+
+- 2026-12-09 todo → in-progress (Dong Nguyen)
