@@ -6,7 +6,9 @@ use rust_decimal::Decimal;
 use uuid::Uuid;
 
 use crate::domain::position::entry_price;
-use crate::domain::{Figures, Market, MarketStatus, OrderStatus, PlaceResult, PositionState};
+use crate::domain::{
+    Figures, MarginType, Market, MarketStatus, OrderStatus, PlaceResult, PositionState,
+};
 use crate::infra::{OrderRow, TradeRow};
 
 /// Trims the trailing zeros of a stored decimal (`1.500000000000000000` → `1.5`).
@@ -216,6 +218,8 @@ pub struct FuturesPosition {
     pub liquidation_price: Option<String>,
     pub realized_pnl: String,
     pub updated_at: DateTime<Utc>,
+    /// `ISOLATED` or `CROSS` (RSK-51).
+    pub margin_type: &'static str,
 }
 
 impl FuturesPosition {
@@ -253,6 +257,19 @@ impl FuturesPosition {
                 .map(|t| market.price(t).to_string()),
             realized_pnl: amount(p.realized_pnl),
             updated_at,
+            margin_type: MarginType::Isolated.as_api(),
         }
+    }
+
+    /// The position under `margin_type` (RSK-51): a cross position has no liquidation price of
+    /// its own, the account's ratio decides (its margin ratio stays the position's own, the order
+    /// in which the account's positions are liquidated).
+    #[must_use]
+    pub(crate) fn with_margin_type(mut self, margin_type: MarginType) -> Self {
+        self.margin_type = margin_type.as_api();
+        if margin_type == MarginType::Cross {
+            self.liquidation_price = None;
+        }
+        self
     }
 }

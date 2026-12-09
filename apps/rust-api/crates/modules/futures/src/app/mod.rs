@@ -13,6 +13,7 @@ mod admin_futures_positions;
 mod audit;
 mod cancel_all_futures_orders;
 mod cancel_futures_order;
+mod cross_margin;
 pub mod data;
 mod gateway;
 mod get_futures_depth;
@@ -27,6 +28,7 @@ mod place_futures_order;
 pub mod projector;
 mod risk_loop;
 mod set_futures_leverage;
+mod set_futures_margin_type;
 pub mod streams;
 mod triggers;
 mod view;
@@ -35,6 +37,7 @@ pub use adjust_futures_margin::{AdjustFuturesMargin, AdjustFuturesMarginInput, M
 pub use audit::Meta;
 pub use cancel_all_futures_orders::{CancelAllFuturesOrders, CancelAllFuturesOrdersInput};
 pub use cancel_futures_order::CancelFuturesOrder;
+pub use cross_margin::CrossHolder;
 pub use get_futures_order::GetFuturesOrder;
 pub use list_futures_funding_rates::ListFuturesFundingRates;
 pub use list_futures_markets::ListFuturesMarkets;
@@ -65,6 +68,7 @@ use oxb_kernel_core::{AppError, Clock};
 use oxb_kernel_db::{Db, Tx};
 pub use oxb_mod_apikeys_port::{ApiPrincipal, KeyRequest, SignedRequest};
 pub use oxb_mod_ledger_port::{EntryKind, NewHold, Side as LedgerSide};
+pub use set_futures_margin_type::{SetFuturesMarginType, SetFuturesMarginTypeInput};
 use uuid::Uuid;
 
 use crate::domain::{

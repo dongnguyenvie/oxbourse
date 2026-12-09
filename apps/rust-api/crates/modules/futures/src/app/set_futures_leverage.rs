@@ -6,6 +6,7 @@ use super::streams::Outbox;
 use super::{
     EntryKind, FundsAccount, FundsEntry, FundsPosting, FuturesPosition, LedgerSide, UseCases,
 };
+use crate::domain::MarginType;
 use crate::infra;
 
 /// What `setFuturesLeverage` returns: the position at its new leverage.
@@ -139,7 +140,11 @@ impl UseCases {
             &input.idempotency_key,
         )
         .await?;
-        let view = self.position_view(&market, &position, now).await?;
+        let cross = infra::margin_type::is_cross(&mut tx, input.member_id, &market.symbol).await?;
+        let view = self
+            .position_view(&market, &position, now)
+            .await?
+            .with_margin_type(MarginType::of(cross));
         let mut outbox = Outbox::default();
         outbox.position(&mut tx, input.member_id, &view).await?;
         tx.commit().await?;
@@ -183,7 +188,14 @@ impl UseCases {
             .await?
             .ok_or_else(|| AppError::internal("changed position vanished"))?;
         let position = position_of(&row)?;
-        self.position_view(&market, &position, row.updated_at).await
+        let cross = infra::margin_type::cross_symbols(self.db.conn(), member)
+            .await?
+            .iter()
+            .any(|s| s == symbol);
+        Ok(self
+            .position_view(&market, &position, row.updated_at)
+            .await?
+            .with_margin_type(MarginType::of(cross)))
     }
 }
 

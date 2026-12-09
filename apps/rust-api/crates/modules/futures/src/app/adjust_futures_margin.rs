@@ -47,8 +47,8 @@ impl UseCases {
     ///
     /// # Errors
     /// `UNKNOWN_SYMBOL`, `VALIDATION_FAILED` (amount off the settle asset's decimals),
-    /// `NO_POSITION`, `INSUFFICIENT_MARGIN`, `NO_MARK_PRICE`, `IDEMPOTENCY_CONFLICT`, a database
-    /// error.
+    /// `NO_POSITION`, `MARGIN_TYPE_CROSS` (a cross position, RSK-51), `INSUFFICIENT_MARGIN`,
+    /// `NO_MARK_PRICE`, `IDEMPOTENCY_CONFLICT`, a database error.
     pub async fn adjust_futures_margin(
         &self,
         input: AdjustFuturesMarginInput,
@@ -74,6 +74,13 @@ impl UseCases {
             return Err(AppError::conflict(
                 codes::NO_POSITION,
                 "no open position on this market",
+            ));
+        }
+        // a cross position's margin is the account's (RSK-51)
+        if infra::margin_type::is_cross(&mut tx, input.member_id, &market.symbol).await? {
+            return Err(AppError::conflict(
+                codes::MARGIN_TYPE_CROSS,
+                "margin is added to or removed from isolated positions only",
             ));
         }
         let short = || {

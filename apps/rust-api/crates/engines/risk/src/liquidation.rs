@@ -27,6 +27,7 @@ use oxb_engine_matching::{
 use oxb_kernel_money::Amount;
 
 use crate::RiskError;
+use crate::cross::CrossVerdict;
 use crate::margin::{Isolated, MarginTiers, fee_on};
 use crate::orders::{Conditional, PriceTick, TriggerBook, WorkingType};
 use crate::position::ContractUnits;
@@ -208,6 +209,26 @@ impl Liquidator {
         positions: &BTreeMap<MemberId, Isolated>,
         triggers: &mut TriggerBook,
     ) -> Result<Vec<Liquidation>, RiskError> {
+        self.on_mark_with(tick, tiers, units, positions, &BTreeMap::new(), triggers)
+    }
+
+    /// [`Liquidator::on_mark`] with the members whose position on the symbol is cross (RSK-51):
+    /// such a position is liquidated when its account's [`CrossVerdict`] says so (the account
+    /// liquidatable and this its worst leg), ranked by the account's ratio, and its bankruptcy
+    /// price counts the rest of the account behind it ([`CrossVerdict::backing`]). A member not in
+    /// `cross` is isolated.
+    ///
+    /// # Errors
+    /// As [`Liquidator::on_mark`]; nothing changes after an error.
+    pub fn on_mark_with(
+        &mut self,
+        tick: PriceTick,
+        tiers: &MarginTiers,
+        units: ContractUnits,
+        positions: &BTreeMap<MemberId, Isolated>,
+        cross: &BTreeMap<MemberId, CrossVerdict>,
+        triggers: &mut TriggerBook,
+    ) -> Result<Vec<Liquidation>, RiskError> {
         if tick.source != WorkingType::Mark {
             return Err(RiskError::NotMarkTick);
         }
@@ -227,16 +248,32 @@ impl Liquidator {
             if episode.is_some_and(|e| e.in_flight.is_some()) {
                 continue;
             }
-            let ratio = isolated.margin_ratio(tiers, units, tick.price)?;
-            if ratio.is_liquidatable() {
+            let (liquidatable, ratio_bps, backed) = match cross.get(member) {
+                Some(v) => (
+                    v.liquidatable,
+                    v.ratio_bps,
+                    Isolated {
+                        margin: isolated
+                            .margin
+                            .checked_add(v.backing)
+                            .map_err(|_| RiskError::Overflow)?,
+                        ..*isolated
+                    },
+                ),
+                None => {
+                    let ratio = isolated.margin_ratio(tiers, units, tick.price)?;
+                    (ratio.is_liquidatable(), ratio.bps(), *isolated)
+                }
+            };
+            if liquidatable {
                 let stage = self.next_stage(episode.map(|e| e.stage), isolated.position.size())?;
                 let lots = self.stage_lots(stage, isolated.position.size())?;
                 due.push((
                     *member,
-                    ratio.bps(),
+                    ratio_bps,
                     stage,
                     lots,
-                    isolated.bankruptcy_price(units)?,
+                    backed.bankruptcy_price(units)?,
                     isolated.position.direction(),
                 ));
             } else if episode.is_some() {
@@ -350,6 +387,9 @@ pub enum LiqAccount {
     Fees,
     /// The insurance fund of the settle asset.
     Insurance,
+    /// The member's `available` in the futures wallet: pays what a cross position's margin
+    /// cannot, before the fund, and takes back the margin a full close leaves (RSK-51).
+    Wallet,
 }
 
 /// Why an amount moves (RSK-25).

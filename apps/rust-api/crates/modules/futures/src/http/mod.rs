@@ -22,6 +22,7 @@ mod list_futures_positions;
 mod place_futures_order;
 mod schemas;
 mod set_futures_leverage;
+mod set_futures_margin_type;
 pub mod streams;
 
 use std::sync::Arc;
@@ -65,6 +66,7 @@ pub fn router(cases: Arc<UseCases>) -> ModuleRouter {
             admin_futures_liquidations::admin_futures_liquidations
         ))
         .routes(routes!(get_futures_depth::get_futures_depth))
+        .routes(routes!(set_futures_margin_type::set_futures_margin_type))
         // gen:operations
         .with_state(cases)
 }

@@ -3,6 +3,7 @@ use uuid::Uuid;
 
 use super::gateway::{position_of, risk_spec};
 use super::{FuturesPosition, UseCases};
+use crate::domain::MarginType;
 use crate::infra;
 
 /// One position of `listFuturesPositions`.
@@ -20,6 +21,7 @@ impl UseCases {
         symbol: Option<&str>,
     ) -> Result<Vec<ListFuturesPositions>, AppError> {
         let rows = infra::positions(self.db.conn(), member_id, symbol).await?;
+        let cross = infra::margin_type::cross_symbols(self.db.conn(), member_id).await?;
         let mut out = Vec::with_capacity(rows.len());
         for row in rows {
             let market = self.market(&row.symbol).await?;
@@ -31,13 +33,10 @@ impl UseCases {
                 }
                 _ => None,
             };
-            out.push(FuturesPosition::of(
-                &market,
-                &position,
-                mark,
-                figures,
-                row.updated_at,
-            ));
+            out.push(
+                FuturesPosition::of(&market, &position, mark, figures, row.updated_at)
+                    .with_margin_type(MarginType::of(cross.contains(&row.symbol))),
+            );
         }
         Ok(out)
     }

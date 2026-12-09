@@ -17,6 +17,9 @@ pub enum LiqAccount {
     Counterparty,
     Fees,
     Insurance,
+    /// The member's `available`: pays what a cross position's margin cannot, before the fund, and
+    /// takes back the margin a full close leaves (RSK-51).
+    Wallet,
 }
 
 /// One movement of a liquidation fill: `amount` (> 0) from `from` to `to`.
@@ -54,6 +57,9 @@ pub struct LiquidationFill {
     pub fee_bps: u32,
     /// The insurance fund before the fill, for the shortfall.
     pub insurance_balance: i128,
+    /// A cross position (RSK-51): the member's `available` before the fill, which pays before
+    /// the fund; `None` for an isolated one.
+    pub wallet: Option<i128>,
 }
 
 /// One payment of a funding event (RSK-31): the member, the side of the position it was computed
@@ -81,8 +87,8 @@ impl FundingApplication {
 }
 
 /// What a funding payment does to the position as it is now (RSK-34): `margin` (signed) moves
-/// between the position margin and the fund, `available` (≥ 0) from the fund to the member's
-/// `available`.
+/// between the position margin and the fund, `available` between the fund and the member's
+/// `available` (≥ 0 from the fund; < 0 only for a cross payer, RSK-51, paid to the fund).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct FundingEffect {
     pub margin: i128,

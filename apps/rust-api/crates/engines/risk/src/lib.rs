@@ -44,6 +44,10 @@
 //!   by IOC orders on the matching command stream; [`settle_liquidation_fill`] posts balanced
 //!   flows between the position margin, the counterparties, fees and the insurance fund, and
 //!   reports a fund shortfall (RSK-22; ADL is v2, RSK-52).
+//! - Cross margin ([`CrossAccount`], RSK-51): a member's cross positions share the wallet's free
+//!   collateral and one account ratio; [`Liquidator::on_mark_with`] closes the worst leg of a
+//!   liquidatable account first, and [`settle_cross_liquidation_fill`] lets the wallet pay before
+//!   the fund.
 //!
 //! Ideas from lfest-rs (MIT/Apache, OSS-3); no code copied.
 //!
@@ -53,6 +57,7 @@
 #![deny(missing_docs)]
 
 mod book;
+mod cross;
 mod funding;
 mod liquidation;
 mod margin;
@@ -61,6 +66,7 @@ mod orders;
 mod position;
 
 pub use book::{PositionBook, PositionChange};
+pub use cross::{CrossAccount, CrossLeg, CrossVerdict, settle_cross_liquidation_fill};
 pub use funding::{
     FUNDING_INTEREST, FUNDING_INTEREST_CLAMP, FUNDING_INTERVAL_MS, FUNDING_RATE_CAP,
     FUNDING_SAMPLE_MS, FundingConfig, FundingError, FundingPayment, FundingRate, IntervalRate,
