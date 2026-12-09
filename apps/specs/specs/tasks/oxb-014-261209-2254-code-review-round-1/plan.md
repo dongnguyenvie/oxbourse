@@ -69,7 +69,7 @@ Wave 1 (no blockers): 14.1, 14.2, 14.4, 14.5, 14.7, 14.9, 14.10, 14.11, 14.12, 1
 | [OXB-14.27](./phase-27-matching-engine-refuses-a-zero-price) | Matching engine refuses a zero price | rust | haiku | no | OXB-14.1, OXB-14.14 |
 | [OXB-14.28](./phase-28-web-admin-tables-keyboard-reachable-rows) | Web admin tables: keyboard-reachable rows | web | haiku | no | — |
 | [OXB-14.29](./phase-29-test-layout-shared-fakes-db-tests) | Test layout: shared fakes, DB tests in tests/, redundant lint allows | test | sonnet | no | OXB-14.25, OXB-14.26, OXB-14.47 |
-| [OXB-14.30](./phase-30-rule-citations-undefined-and-withdrawn-ids) | Rule citations: undefined and withdrawn ids | docs | haiku | no | OXB-14.1, OXB-14.2, OXB-14.4, OXB-14.5, OXB-14.6, OXB-14.7, OXB-14.8, OXB-14.9, OXB-14.10, OXB-14.14, OXB-14.15, OXB-14.16, OXB-14.17, OXB-14.18, OXB-14.20, OXB-14.21, OXB-14.22, OXB-14.24, OXB-14.25, OXB-14.26, OXB-14.29, OXB-14.40, OXB-14.41, OXB-14.42, OXB-14.43, OXB-14.48 |
+| [OXB-14.30](./phase-30-rule-citations-undefined-and-withdrawn-ids) | Rule citations: undefined and withdrawn ids | docs | haiku | OXB-14.1, OXB-14.2, OXB-14.4, OXB-14.5, OXB-14.6, OXB-14.7, OXB-14.8, OXB-14.9, OXB-14.10, OXB-14.14, OXB-14.15, OXB-14.16, OXB-14.17, OXB-14.18, OXB-14.20, OXB-14.21, OXB-14.22, OXB-14.24, OXB-14.25, OXB-14.26, OXB-14.29, OXB-14.40, OXB-14.41, OXB-14.42, OXB-14.43, OXB-14.48, OXB-14.49 |
 | [OXB-14.31](./phase-31-test-regressions-for-the-p0-and) | Test: regressions for the P0 and P1 fixes | test | opus | no | OXB-14.1, OXB-14.2, OXB-14.3, OXB-14.4, OXB-14.5, OXB-14.6, OXB-14.7, OXB-14.8, OXB-14.9, OXB-14.10, OXB-14.11, OXB-14.12, OXB-14.13, OXB-14.35, OXB-14.36, OXB-14.46 |
 | [OXB-14.32](./phase-32-spot-a-late-delivered-place-command) | Spot: a late-delivered place command must never rest after the sweep released its hold | rust | opus | no | OXB-14.1 |
 | [OXB-14.33](./phase-33-spot-market-candles-from-trades) | Spot market candles from trades | rust | sonnet | no | OXB-14.7 |
@@ -88,6 +88,7 @@ Wave 1 (no blockers): 14.1, 14.2, 14.4, 14.5, 14.7, 14.9, 14.10, 14.11, 14.12, 1
 | [OXB-14.46](./phase-46-fix-depth-test-shard-wiring-and) | Fix: depth test shard wiring and ledger account reader | rust | opus | no | — |
 | [OXB-14.47](./phase-47-fix-test-layout-move-the-remaining) | Fix: test layout: move the remaining DB tests out of src/ | rust | haiku | no | — |
 | [OXB-14.48](./phase-48-fix-gates-gen-check-schema-names) | Fix: gates: gen:check schema names and task check review.md | infra | haiku | no | — |
+| [OXB-14.49](./phase-49-fix-check-strip-reports-51-leftovers) | Fix: check:strip reports 51 leftovers | docs | sonnet | no | — |
 <!-- phases:end -->
 
 ## Success criteria
