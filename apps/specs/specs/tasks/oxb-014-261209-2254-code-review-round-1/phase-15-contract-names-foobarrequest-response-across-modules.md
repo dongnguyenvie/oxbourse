@@ -60,4 +60,6 @@ From the round 1 review ([review](./review)), each checked in the code:
 - [ ] `pnpm format:check`
 ## Notes
 
+- OXB-14.17 wrote ENG-58 as one tag per module (staff operations `admin-<owning module>`); 14.15 retags the admin operations (`admin-users`, `admin-accounts`, `admin-audit`, `admin-metrics`, `admin-auth`) in code and web to match.
+
 ## Log
