@@ -3,18 +3,20 @@ title: "OXB-2.10 Cluster runtime: Redis pub/sub realtime, transactional outbox r
 id: OXB-2.10
 kind: phase
 plan: OXB-2
-status: todo
+status: in-progress
 area: rust
 model: opus
 brainstorm: no
 priority: P0
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-2-10
 blocked_by: [OXB-2.9]
 specs: [EXC-25, EXC-26]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-09"
 order: 10
+started: "2026-12-09"
+started_at: "2026-12-09T09:04:25.985Z"
 ---
 
 # OXB-2.10 Cluster runtime: Redis pub/sub realtime, transactional outbox relay, DEPLOY_MODE cluster
@@ -34,22 +36,29 @@ EXC-25, EXC-26; rules not yet specified are written into the spec in the same co
 <!-- Only these change. Shared wiring: per-owner files (one registration file per module) rather than
      one list two phases append to; a shared root file (package.json scripts, lockfile) names its owner. -->
 
-- Create:
-- Modify:
+- Create: `apps/rust-api/crates/infra/events/src/to_log.rs`
+- Modify: `apps/rust-api/crates/infra/events/src/lib.rs`, `apps/rust-api/crates/infra/events/Cargo.toml`, `apps/rust-api/Cargo.lock`, `apps/specs/specs/oxbourse/exchange.md` (EXC-26 text)
 
 ## Steps
 
-1. <!-- generator commands first where one covers it, then hand edits -->
+1. Audit what exists: Redis pub/sub driver (`oxb_infra_pubsub`, realtime hub fan-out through it), Redis rate limits (`oxb_infra_ratelimit` on the cache), `DEPLOY_MODE` refusals (`oxb_kernel_config`, `oxb_app::deploy`), Postgres outbox + relay (`oxb_infra_events`).
+2. Add `forward_to_log`: an outbox listener that appends the payload to the `EventLog` under the event id (idempotent, EXC-26).
+3. Write the implementation into EXC-26.
 
 ## Acceptance
 
-- [ ] <!-- checkable result -->
+- [x] Cluster mode refuses memory drivers / missing `REDIS_URL` (existing, ENG-488).
+- [x] Realtime and rate limits are shared through Redis in cluster mode (existing drivers).
+- [x] Outbox events can be relayed to the event log at least once, stored once per event id.
 
 ## Gates
 
-- [ ] <!-- fast checks only: `pnpm gates:rust`; no tests. Before done: merge the plan branch and run
-     them again. Work left: `pnpm task status <id> blocked`, never done. -->
+- [x] `pnpm gates:rust`
 
 ## Notes
 
+Most of the cluster runtime predates this ticket (boilerplate ENG-488/ENG-589). No engine publishes to the log yet: the first engine ticket calls `forward_to_log` in its `jobs()`. Contract tests of the forwarder belong to OXB-2.13.
+
 ## Log
+
+- 2026-12-09 todo → in-progress (Dong Nguyen)

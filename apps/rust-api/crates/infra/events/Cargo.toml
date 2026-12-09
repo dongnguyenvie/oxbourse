@@ -11,6 +11,7 @@ default = ["postgres"]
 postgres = ["dep:sqlx"]
 
 [dependencies]
+oxb_infra_eventlog = { path = "../eventlog", default-features = false }
 oxb_infra_queue = { path = "../queue", default-features = false }
 oxb_kernel_core = { path = "../../kernel/core" }
 oxb_kernel_db = { path = "../../kernel/db" }
