@@ -1,5 +1,6 @@
-//! `oxb_mod_notifications`: device push tokens, the per-type push toggles, push delivery through
-//! Expo with receipts, and the listeners that drop a member's tokens (notifications.md NTF-1..18).
+//! `oxb_mod_notifications`: device push tokens and the listeners that drop a member's tokens
+//! (notifications.md NTF-7..12), and marketing email with its campaigns. No push is sent yet:
+//! exchange pushes come as their own feature.
 //! Core is RB-5.3; marketing comes with RB-5.4 / RB-5.5.
 //!
 //! Layout every module follows (RB-1 Design):
@@ -26,16 +27,12 @@ use oxb_mod_users_port::{DELETED, Deleted, PURGED, Purged};
 
 pub use oxb_mod_users_port::notifications::{MailAudienceMember, MailAudienceQuery, MailMember};
 
-pub use crate::app::{
-    Accounts, Admins, Blocks, Chats, Consumers, MailMembers, Marketing, NotificationsProvider,
-    PushAccount,
-};
+pub use crate::app::{Accounts, Admins, Consumers, MailMembers, Marketing};
 use crate::app::{Components, UseCases};
 use crate::domain::constants::LANE;
 use crate::domain::jobs::{
-    CRON_PURGE_STALE, DISPATCH, DISPATCH_TIMEOUT, DispatchPayload, PURGE_STALE_TOKENS, PUSH,
-    PUSH_ATTEMPTS, PUSH_BACKOFF, PushPayload, RECEIPTS, ReceiptsPayload, SCHEDULE_STALE_PURGE,
-    SEND, SEND_ATTEMPTS, SendPayload,
+    CRON_PURGE_STALE, DISPATCH, DISPATCH_TIMEOUT, DispatchPayload, PURGE_STALE_TOKENS,
+    SCHEDULE_STALE_PURGE, SEND, SEND_ATTEMPTS, SendPayload,
 };
 
 /// The module name: the tag of its operations and its job lane.
@@ -75,17 +72,10 @@ impl NotificationsModule {
                 db: deps.db.clone(),
                 clock: deps.clock.clone(),
                 jobs: deps.jobs.clone(),
-                cache: deps.cache.clone(),
-                push: deps.push.clone(),
                 guards: deps.guards.clone(),
                 consumers,
             })),
         }
-    }
-
-    /// The push request API other modules consume through `oxb_mod_notifications_port`.
-    pub fn provider(&self) -> Arc<NotificationsProvider> {
-        Arc::new(NotificationsProvider::new(self.cases.clone()))
     }
 }
 
@@ -103,30 +93,6 @@ impl Module for NotificationsModule {
     }
 
     fn jobs(&self, jobs: &mut JobRegistry, outbox: &dyn EventRouter) -> Result<(), QueueError> {
-        {
-            let cases = self.cases.clone();
-            jobs.register_typed(
-                PUSH,
-                HandlerOptions::default()
-                    .attempts(PUSH_ATTEMPTS)
-                    .backoff(PUSH_BACKOFF),
-                move |payload: PushPayload, _job| {
-                    let cases = cases.clone();
-                    async move { cases.run_push(payload).await }
-                },
-            )?;
-        }
-        {
-            let cases = self.cases.clone();
-            jobs.register_typed(
-                RECEIPTS,
-                HandlerOptions::default(),
-                move |payload: ReceiptsPayload, _job| {
-                    let cases = cases.clone();
-                    async move { cases.run_receipts(payload).await }
-                },
-            )?;
-        }
         {
             let cases = self.cases.clone();
             jobs.register_typed(
@@ -262,18 +228,6 @@ mod tests {
             ("post", "/v1/push-tokens", "registerPushToken", user),
             (
                 "get",
-                "/v1/notification-preferences",
-                "notificationPreferences",
-                user,
-            ),
-            (
-                "patch",
-                "/v1/notification-preferences",
-                "updateNotificationPreferences",
-                user,
-            ),
-            (
-                "get",
                 "/v1/marketing-email-consent",
                 "marketingEmailConsent",
                 user,
@@ -333,7 +287,7 @@ mod tests {
         want.sort();
         assert_eq!(got, want);
 
-        // the jobs: push, receipts, the purge, the dispatch and the send, and one job per event
+        // the jobs: the purge, the dispatch and the send, and one job per event
         let routes = Routes::default();
         let mut jobs = JobRegistry::new();
         module.jobs(&mut jobs, &routes).unwrap();
@@ -349,8 +303,6 @@ mod tests {
                 "notifications.on-users-deleted",
                 "notifications.on-users-purged",
                 "notifications.purge-stale-tokens",
-                "notifications.push",
-                "notifications.receipts",
             ]
         );
         let mut topics: Vec<_> = routes

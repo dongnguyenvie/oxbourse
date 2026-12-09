@@ -5,7 +5,7 @@ use std::sync::Arc;
 use oxb_kernel_platform::{Deps, Module};
 use oxb_mod_notifications::{Consumers, NotificationsModule};
 
-use crate::adapters::{NoBlocks, NoChats, NotificationsAdmin, NotificationsUsers};
+use crate::adapters::{NotificationsAdmin, NotificationsUsers};
 
 pub(super) fn module(deps: &Deps) -> Box<dyn Module> {
     Box::new(NotificationsModule::new(deps, consumers(deps)))
@@ -17,8 +17,6 @@ fn consumers(deps: &Deps) -> Consumers {
     Consumers {
         members: users.clone(),
         accounts: users,
-        blocks: Arc::new(NoBlocks),
-        chats: Arc::new(NoChats),
         admins: Arc::new(NotificationsAdmin::new(deps)),
     }
 }

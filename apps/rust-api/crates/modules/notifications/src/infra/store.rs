@@ -3,10 +3,10 @@
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use oxb_kernel_core::ids;
-use oxb_kernel_db::{Conn, DbError, first};
+use oxb_kernel_db::{Conn, DbError};
 
 use crate::app::{Repository, TokenWrite};
-use crate::domain::{Preferences, PushToken};
+use crate::domain::PushToken;
 
 /// Postgres implementation of [`Repository`]. Stateless: the connection comes in as a [`Conn`].
 pub struct PgStore;
@@ -41,14 +41,6 @@ impl From<TokenRow> for PushToken {
             disabled_at: r.disabled_at,
         }
     }
-}
-
-#[derive(sqlx::FromRow)]
-struct PreferencesRow {
-    user_id: String,
-    new_message: bool,
-    updated_at: DateTime<Utc>,
-    created_at: DateTime<Utc>,
 }
 
 /// Runs a statement; returns the rows affected.
@@ -178,89 +170,5 @@ impl Repository for PgStore {
         .await
         .map_err(DbError::from_sqlx)?;
         Ok(rows.into_iter().map(Into::into).collect())
-    }
-
-    async fn disable_tokens(
-        &self,
-        conn: Conn<'_>,
-        tokens: &[String],
-        at: DateTime<Utc>,
-    ) -> Result<(), DbError> {
-        if tokens.is_empty() {
-            return Ok(());
-        }
-        exec(
-            conn,
-            sqlx::query(
-                "UPDATE push_tokens SET disabled_at = $2 \
-                 WHERE token = ANY($1) AND disabled_at IS NULL",
-            )
-            .bind(tokens)
-            .bind(at),
-        )
-        .await
-        .map(|_| ())
-    }
-
-    async fn preferences(
-        &self,
-        conn: Conn<'_>,
-        user_id: &str,
-    ) -> Result<Option<Preferences>, DbError> {
-        if !ids::valid(user_id) {
-            return Ok(None);
-        }
-        let row: Option<PreferencesRow> = first(
-            conn,
-            sqlx::query_as(
-                "SELECT user_id::text AS user_id, new_message, updated_at, created_at \
-                 FROM notification_preferences WHERE user_id = $1::uuid",
-            )
-            .bind(user_id),
-        )
-        .await?;
-        Ok(row.map(|r| Preferences {
-            user_id: r.user_id,
-            new_message: r.new_message,
-            updated_at: Some(r.updated_at),
-            created_at: Some(r.created_at),
-        }))
-    }
-
-    async fn save_preferences(
-        &self,
-        conn: Conn<'_>,
-        user_id: &str,
-        new_message: Option<bool>,
-        now: DateTime<Utc>,
-    ) -> Result<(), DbError> {
-        exec(
-            conn,
-            sqlx::query(
-                "INSERT INTO notification_preferences (user_id, new_message, updated_at) \
-                 VALUES ($1::uuid, COALESCE($2, TRUE), $3) \
-                 ON CONFLICT (user_id) DO UPDATE SET \
-                 new_message = COALESCE($2, notification_preferences.new_message), \
-                 updated_at = EXCLUDED.updated_at",
-            )
-            .bind(user_id)
-            .bind(new_message)
-            .bind(now),
-        )
-        .await
-        .map(|_| ())
-    }
-
-    async fn delete_preferences(&self, conn: Conn<'_>, user_id: &str) -> Result<(), DbError> {
-        if !ids::valid(user_id) {
-            return Ok(());
-        }
-        exec(
-            conn,
-            sqlx::query("DELETE FROM notification_preferences WHERE user_id = $1::uuid")
-                .bind(user_id),
-        )
-        .await
-        .map(|_| ())
     }
 }

@@ -1,5 +1,5 @@
-//! `oxb_mod_notifications` consumes the members of the users module (ENG-583): the push gate's
-//! accounts and the locale of a registered token.
+//! `oxb_mod_notifications` consumes the members of the users module (ENG-583): the locale of a
+//! registered token and the members of marketing mail.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -8,7 +8,7 @@ use async_trait::async_trait;
 use oxb_kernel_core::AppError;
 use oxb_kernel_platform::Deps;
 use oxb_mod_notifications::{
-    Accounts, MailAudienceMember, MailAudienceQuery, MailMember, MailMembers, PushAccount,
+    Accounts, MailAudienceMember, MailAudienceQuery, MailMember, MailMembers,
 };
 use oxb_mod_users::{NotificationsReadsProvider, UsersModule};
 
@@ -29,16 +29,6 @@ impl NotificationsUsers {
 
 #[async_trait]
 impl Accounts for NotificationsUsers {
-    async fn account(&self, id: &str) -> Result<Option<PushAccount>, AppError> {
-        let found = self.mail.push_member(id).await?;
-        Ok(found.map(|a| PushAccount {
-            status: a.status,
-            first_name: a.first_name,
-            locale: a.locale,
-            purged: a.purged,
-        }))
-    }
-
     async fn locale(&self, id: &str) -> Result<Option<String>, AppError> {
         let mut found = self.mail.mail_members(&[id.to_owned()]).await?;
         Ok(found.remove(id).map(|m| m.locale))

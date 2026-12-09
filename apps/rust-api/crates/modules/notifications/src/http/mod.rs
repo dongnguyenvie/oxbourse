@@ -12,13 +12,11 @@ mod admin_schedule_campaign;
 mod admin_test_send_campaign;
 mod admin_update_campaign;
 mod marketing_email_consent;
-mod notification_preferences;
 mod register_push_token;
 mod schemas;
 mod set_marketing_email_opt_in;
 mod unregister_push_token;
 mod unsubscribe_marketing_email;
-mod update_notification_preferences;
 mod webhooks;
 
 use std::sync::Arc;
@@ -33,10 +31,6 @@ pub fn router(cases: Arc<UseCases>) -> ModuleRouter {
     OpenApiRouter::new()
         .routes(routes!(register_push_token::register_push_token))
         .routes(routes!(unregister_push_token::unregister_push_token))
-        .routes(routes!(notification_preferences::notification_preferences))
-        .routes(routes!(
-            update_notification_preferences::update_notification_preferences
-        ))
         .routes(routes!(marketing_email_consent::marketing_email_consent))
         .routes(routes!(
             set_marketing_email_opt_in::set_marketing_email_opt_in

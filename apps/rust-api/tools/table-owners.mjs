@@ -12,6 +12,7 @@ export const TABLE_OWNERS = {
   files: ['files'],
   notifications: [
     'push_tokens',
+    // created by the baseline and dropped by 20261210200000 (OXB-14.45); the history still names it
     'notification_preferences',
     'marketing_consent*',
     'email_suppressions',

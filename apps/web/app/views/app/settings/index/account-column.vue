@@ -5,7 +5,6 @@ import {
   SettingsAppearanceSetting,
   SettingsLanguageSetting,
   SettingsMarketingEmailSetting,
-  SettingsNotificationPreferencesSetting,
   SettingsSessionsList,
   SettingsSignInMethods,
 } from '~/features/settings';
@@ -77,15 +76,6 @@ const emit = defineEmits<{
       </CardHeader>
       <CardContent>
         <SettingsAppearanceSetting />
-      </CardContent>
-    </Card>
-
-    <Card>
-      <CardHeader>
-        <CardTitle>{{ $t('settings.notifications.title') }}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <SettingsNotificationPreferencesSetting />
       </CardContent>
     </Card>
 

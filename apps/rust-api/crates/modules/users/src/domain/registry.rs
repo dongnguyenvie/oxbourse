@@ -57,10 +57,6 @@ pub const REGISTRY: &[DataFate] = &[
         fate: Fate::Purge("notifications"),
     },
     DataFate {
-        table: "notification_preferences",
-        fate: Fate::Purge("notifications"),
-    },
-    DataFate {
         table: "marketing_consents",
         fate: Fate::Purge("notifications"),
     },
