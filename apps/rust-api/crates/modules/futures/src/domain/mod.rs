@@ -5,6 +5,7 @@ pub mod engine;
 pub mod market;
 pub mod order;
 pub mod position;
+pub mod risk_loop;
 
 pub use engine::{
     Answer, BPS_DENOM, EngineEvent, EngineOrder, Fill, MarketSpec, OrderKind, Outcome,
@@ -17,6 +18,10 @@ pub use position::{
     Admission, Figures, FillEffect, MarginOrder, PositionState, RiskSpec, Settlement,
     initial_margin, settle_fill,
 };
+pub use risk_loop::{
+    FundingApplication, FundingEffect, FundingPayment, LiqAccount, LiqMove, LiquidationFill,
+    LiquidationSettled, RestingReduceOnly, funding_effect,
+};
 
 /// How long an order operation waits for the engine's answer before 202 (XAP-5).
 pub const ANSWER_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(1);
@@ -24,6 +29,22 @@ pub const ANSWER_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(1
 /// Highest engine order id of a member order: liquidation orders use the ids at and above bit 63
 /// (RSK-24), so the gateway's ids stay below it.
 pub const MAX_ORDER_ID: u64 = (1 << 63) - 1;
+
+/// True for the id of a liquidation order (bit 63 set, RSK-24): the risk service placed it.
+pub const fn is_liquidation_order(id: u64) -> bool {
+    id > MAX_ORDER_ID
+}
+
+/// An engine order id as stored in a BIGINT column: a gateway id as it is, a liquidation id (bit
+/// 63 set) as its two's-complement, a negative number (FUT-13, RSK-24).
+pub const fn stored_order_id(id: u64) -> i64 {
+    i64::from_be_bytes(id.to_be_bytes())
+}
+
+/// The ledger key of the liquidation entry of one fill of the perp stream (RSK-25, LED-20).
+pub fn liquidation_key(symbol: &str, shard: i32, seq: i64, index: usize) -> String {
+    format!("liquidation:{symbol}:{shard}:{seq}:{index}")
+}
 
 /// The leverage of a member on a symbol before the member sets one (FUT-15): 10×, or the
 /// market's max when lower.
