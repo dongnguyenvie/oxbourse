@@ -12,7 +12,7 @@ pub use partitions::{PartitionReport, ensure_partitions};
 use chrono::{DateTime, Utc};
 use oxb_kernel_db::{Conn, DbError, Tx};
 use oxb_mod_ledger_port::{
-    AccountKey, Amount, AssetRef, Balance, Book, Hold, MemberBalance, Owner, Uuid, WalletType,
+    AccountKey, Amount, Balance, Book, Hold, MemberBalance, Owner, Uuid, WalletType,
 };
 
 use crate::domain::{AccountInfo, sql};
@@ -541,29 +541,6 @@ pub async fn set_writer_cursor(
     .await
     .map_err(DbError::from_sqlx)?;
     Ok(())
-}
-
-#[derive(sqlx::FromRow)]
-struct AssetRow {
-    id: Uuid,
-    code: String,
-    scale: i16,
-}
-
-/// The enabled asset with this code (WAL-2).
-pub async fn asset_by_code(conn: Conn<'_>, code: &str) -> Result<Option<AssetRef>, DbError> {
-    let mut guard = conn.acquire().await?;
-    let row: Option<AssetRow> =
-        sqlx::query_as("SELECT id, code, scale FROM assets WHERE code = $1 AND enabled")
-            .bind(code)
-            .fetch_optional(&mut *guard)
-            .await
-            .map_err(DbError::from_sqlx)?;
-    Ok(row.map(|r| AssetRef {
-        id: r.id,
-        code: r.code,
-        scale: r.scale,
-    }))
 }
 
 #[derive(sqlx::FromRow)]

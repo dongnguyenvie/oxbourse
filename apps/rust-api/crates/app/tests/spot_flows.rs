@@ -186,8 +186,8 @@ async fn harness(mode: Mode) -> Option<H> {
         u64::try_from(stamp.now().timestamp_millis()).unwrap()
     })));
     let ledger = LedgerModule::new(&deps, Arc::new(LedgerAdmin::new(&deps))).ledger();
-    let usdt = ledger
-        .asset_by_code(deps.db.conn(), "USDT")
+    let usdt = oxb_app::adapters::LedgerAssets::new(&deps)
+        .enabled("USDT")
         .await
         .unwrap()
         .expect("USDT in the registry")
