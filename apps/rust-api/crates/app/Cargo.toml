@@ -20,7 +20,7 @@ oxb_infra_audit = { path = "../infra/audit" }
 oxb_infra_cache = { path = "../infra/cache", features = ["memory", "redis"] }
 oxb_infra_events = { path = "../infra/events", features = ["postgres"] }
 oxb_infra_eventlog = { path = "../infra/eventlog", features = ["memory", "jetstream"] }
-oxb_infra_feeds = { path = "../infra/feeds", features = ["replay", "okx", "binance", "bybit"] }
+oxb_infra_feeds = { path = "../infra/feeds", features = ["replay", "all"] }
 oxb_infra_mailer = { path = "../infra/mailer", features = ["smtp"] }
 oxb_infra_observability = { path = "../infra/observability" }
 oxb_infra_pubsub = { path = "../infra/pubsub", features = ["memory", "redis"] }

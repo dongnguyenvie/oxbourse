@@ -92,4 +92,4 @@ BIN-16, XAP-20, XAP-21; rules not yet specified are written into the spec in the
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
-- 2026-12-09 in-progress → done (Dong Nguyen) in 14m: binaryRounds (public) and myBinaryOrders (paged), binary.round.<SYMBOL> public stream and binary.order with per-member seq; Deps::eventlog (EVENTLOG_DRIVER memory/jetstream), IndexLogTicks replaces NoIndexTicks, marketdata engine runs okx/binance/bybit feeds into the index service (log, metrics, index candles, index.<symbol>), single shares one runtime; spec BIN-24, BIN-25, MKD-6
+- 2026-12-09 in-progress → done (Dong Nguyen) in 14m: binaryRounds (public) and myBinaryOrders (paged), binary.round.<SYMBOL> public stream and binary.order with per-member seq; Deps::eventlog (EVENTLOG_DRIVER memory/jetstream), IndexLogTicks replaces NoIndexTicks, marketdata engine runs the public trade feeds compiled into oxb_infra_feeds into the index service (log, metrics, index candles, index.<symbol>), single shares one runtime; spec BIN-24, BIN-25, MKD-6
