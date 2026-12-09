@@ -10,7 +10,9 @@
 //! - [`FundingLog`]: the funding events on `evt.funding_<symbol>.0`, id
 //!   `funding.<SYMBOL>.<fundingTime>` (EXC-26), so a funding time is recorded once; the history and
 //!   the restore point of the feed (RSK-32).
-//! - [`FundingDecoder`]: the ledger entries of a funding event, one per position (RSK-31).
+//! - [`FundingDecoder`]: the ledger entries of a funding event, one per position, as the event
+//!   records them (RSK-31); the risk service posts the payments through [`FundingPositions`]
+//!   instead, with the margin change in one transaction (RSK-34), so no ledger-writer runs it.
 //! - [`run_funding`]: the live driver on the mark log tail, over the risk service's positions
 //!   ([`FundingPositions`]).
 
@@ -507,52 +509,71 @@ pub trait FundingPositions: Send + Sync {
         symbol: &Symbol,
     ) -> Result<Vec<(MemberId, Isolated)>, FundingFeedError>;
 
-    /// Adds each payment's amount to its position's margin (`Isolated::apply_funding`). Called
-    /// once, after the event is first appended.
+    /// Applies the event's payments to the positions with their ledger entries, once per (symbol,
+    /// funding time) (RSK-34): called after each append of the event, a duplicate included, and
+    /// for the newest stored event at start, so a crash between the append and the payments
+    /// loses nothing.
     async fn apply(&self, event: &FundingEvent) -> Result<(), FundingFeedError>;
 }
 
+/// Wait before a symbol's feed that failed starts again from its newest funding event.
+pub const FUNDING_RETRY: std::time::Duration = std::time::Duration::from_secs(5);
+
 /// Runs the funding feed until `stop` resolves: per symbol, resumes after its newest funding event
-/// (or opens at its first mark tick), follows its mark log in order, and at each funding time
-/// settles, appends the event and hands the payments to `positions`. A symbol whose step fails is
-/// logged and stops; the others go on.
+/// (applying its payments again, a no-op once applied, RSK-34) or opens at its first mark tick,
+/// follows its mark log in order, and at each funding time settles, appends the event and hands
+/// the payments to `positions`. A symbol whose step fails is logged and starts again from its
+/// newest funding event after [`FUNDING_RETRY`]; the others go on.
 ///
 /// # Errors
-/// [`FundingFeedError`] when a restore fails.
+/// None today; the signature keeps the restore errors of a caller that wants them.
 pub async fn run_funding(
-    mut feed: FundingFeed,
+    feed: FundingFeed,
     log: Arc<dyn EventLog>,
     positions: Arc<dyn FundingPositions>,
     stop: impl Future<Output = ()>,
 ) -> Result<(), FundingFeedError> {
     let funding = FundingLog::new(log.clone());
     let mut tasks = tokio::task::JoinSet::new();
-    for i in 0..feed.symbols.len() {
-        let Some((sym, _)) = feed.symbols.get(i) else {
-            continue;
-        };
+    for (sym, _) in &feed.symbols {
         let sym = sym.clone();
-        let from = match funding.latest(sym.symbol.as_str()).await? {
-            Some(last) => {
-                feed.resume(i, &last)?;
-                last.mark_seq
-            }
-            None => 1,
-        };
-        let one = FundingFeed {
-            config: feed.config,
-            symbols: feed.symbols.get(i).cloned().into_iter().collect(),
-        };
+        let config = feed.config;
         let (log, funding, positions) = (log.clone(), funding.clone(), positions.clone());
         tasks.spawn(async move {
-            if let Err(e) = follow(one, from, log.as_ref(), &funding, positions.as_ref()).await {
-                tracing::error!(symbol = %sym.symbol, error = %e, "funding: feed stopped");
+            loop {
+                let one = FundingFeed::new(config, vec![sym.clone()]);
+                if let Err(e) = resume_and_follow(one, log.as_ref(), &funding, positions.as_ref()).await {
+                    tracing::error!(symbol = %sym.symbol, error = %e, "funding: feed stopped; restarting");
+                }
+                tokio::time::sleep(FUNDING_RETRY).await;
             }
         });
     }
     stop.await;
     tasks.abort_all();
     Ok(())
+}
+
+/// One run of a single-symbol feed: the restore after the newest funding event, then the mark log.
+async fn resume_and_follow(
+    mut feed: FundingFeed,
+    log: &dyn EventLog,
+    funding: &FundingLog,
+    positions: &dyn FundingPositions,
+) -> Result<(), FundingFeedError> {
+    let Some((sym, _)) = feed.symbols.first() else {
+        return Ok(());
+    };
+    let symbol = sym.symbol.clone();
+    let from = match funding.latest(symbol.as_str()).await? {
+        Some(last) => {
+            positions.apply(&last).await?;
+            feed.resume(0, &last)?;
+            last.mark_seq
+        }
+        None => 1,
+    };
+    follow(feed, from, log, funding, positions).await
 }
 
 async fn follow(
@@ -576,9 +597,8 @@ async fn follow(
         for due in feed.on_mark(0, &tick, record.seq)? {
             let held = positions.positions(&sym.symbol).await?;
             let event = settle(&sym, &due, held)?;
-            if let Appended::New(_) = funding.append(&event).await? {
-                positions.apply(&event).await?;
-            }
+            funding.append(&event).await?;
+            positions.apply(&event).await?;
             tracing::info!(symbol = %sym.symbol, funding_time = event.funding_time,
                 rate = ?event.rate, skipped = ?event.skipped, payments = event.payments.len(), "funding");
         }

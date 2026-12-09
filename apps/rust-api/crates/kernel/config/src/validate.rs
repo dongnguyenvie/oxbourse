@@ -110,6 +110,18 @@ impl Config {
         );
         positive(errs, "SNAPSHOT_EVERY", self.engine.snapshot_every > 0);
         positive(errs, "ENGINE_MAX_INFLIGHT", self.engine.max_inflight > 0);
+        for (var, bps) in [
+            ("LIQ_FEE_BPS", self.engine.liq_fee_bps),
+            ("LIQ_PARTIAL_BPS", self.engine.liq_partial_bps),
+        ] {
+            if bps > 10_000 {
+                errs.push(ConfigError::Invalid {
+                    var,
+                    value: bps.to_string(),
+                    reason: "bps between 0 and 10000".to_owned(),
+                });
+            }
+        }
         if self.engine.eventlog_driver == crate::EventLogDriver::Jetstream
             && self.engine.nats_url.is_none()
         {
