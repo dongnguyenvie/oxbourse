@@ -55,6 +55,7 @@ Spec: `apps/specs/specs/oxbourse/` — CPY-1, CPY-20, CPY-30 and the rules each 
 | [OXB-9.9](./phase-09-copy-en-and-vi-text-for) | Copy: EN and VI text for copy trading | web | haiku | no | OXB-9.6, OXB-9.7 |
 | [OXB-9.10](./phase-10-benchmark-mirroring-latency-for-1000-copiers) | Benchmark: mirroring latency for 1000 copiers | rust | sonnet | no | OXB-9.3 |
 | [OXB-9.11](./phase-11-test-mirroring-idempotency-isolation-profit-share) | Test: mirroring idempotency, isolation, profit-share property tests | test | opus | no | OXB-9.1, OXB-9.2, OXB-9.3, OXB-9.4, OXB-9.5, OXB-9.6, OXB-9.7, OXB-9.8, OXB-9.9, OXB-9.10 |
+| [OXB-9.12](./phase-12-lead-portfolio-trading-and-funding) | Lead portfolio trading and funding | rust | opus | no | OXB-9.3 |
 <!-- phases:end -->
 
 ## Success criteria
