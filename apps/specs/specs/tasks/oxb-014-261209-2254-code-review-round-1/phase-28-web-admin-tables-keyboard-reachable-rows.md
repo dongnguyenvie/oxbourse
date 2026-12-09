@@ -3,18 +3,21 @@ title: "OXB-14.28 Web admin tables: keyboard-reachable rows"
 id: OXB-14.28
 kind: phase
 plan: OXB-14
-status: todo
+status: done
 area: web
 model: haiku
 brainstorm: no
 priority: P3
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-14-23
 blocked_by: []
 specs: [XUI-7]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-10"
 order: 28
+started: "2026-12-10"
+finished: "2026-12-10"
+minutes: 0
 ---
 
 # OXB-14.28 Web admin tables: keyboard-reachable rows
@@ -59,3 +62,6 @@ A link or button in the row (or `tabindex` + Enter/Space); a landmark role where
 ## Notes
 
 ## Log
+
+- 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 0m: Admin ledger reconciliation and support rows are Tab-reachable and open on Enter/Space (WEB-73); WEB-74 added to web.md.
