@@ -18,7 +18,7 @@ pub mod infra;
 /// The ledger DTOs of the `PaperLedger` trait, for the adapter that implements it.
 pub use oxb_mod_ledger_port as ledger_port;
 
-pub use crate::app::{PaperEntry, PaperLedger};
+pub use crate::app::{PaperEntry, PaperLedger, PaperStakes};
 pub use crate::domain::{ASSET_CODE, FAUCET_ACCOUNT, Move};
 
 use std::sync::Arc;
@@ -38,7 +38,7 @@ pub struct PaperModule {
 
 impl PaperModule {
     /// Wires the use cases on the shared components and the ledger the adapter provides.
-    pub fn new(deps: &Deps, ledger: Arc<dyn PaperLedger>) -> Self {
+    pub fn new(deps: &Deps, ledger: Arc<dyn PaperLedger>, stakes: Arc<dyn PaperStakes>) -> Self {
         Self {
             cases: Arc::new(UseCases::new(
                 deps.db.clone(),
@@ -48,6 +48,7 @@ impl PaperModule {
                 deps.guards.clone(),
                 Arc::new(PgPaperRepository),
                 ledger,
+                stakes,
             )),
         }
     }

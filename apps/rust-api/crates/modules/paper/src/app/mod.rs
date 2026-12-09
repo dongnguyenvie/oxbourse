@@ -53,6 +53,16 @@ pub trait PaperLedger: Send + Sync {
     async fn post(&self, tx: &mut Tx<'_>, entry: &PaperEntry) -> Result<(), AppError>;
 }
 
+/// What the module needs of the binary module: whether a stake of the paper book is open (PAP-6).
+/// A paper stake sits in the `binary_pool` account, not in a locked balance, so the reset cannot
+/// see it in the ledger.
+#[async_trait]
+pub trait PaperStakes: Send + Sync {
+    /// True while the member has a paper binary order in status `open`; read on the caller's
+    /// transaction.
+    async fn has_open_stake(&self, tx: &mut Tx<'_>, member_id: Uuid) -> Result<bool, AppError>;
+}
+
 /// The row of a member's faucet state (table `paper_accounts`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PaperAccountRow {
@@ -104,11 +114,13 @@ pub struct UseCases {
     events: Arc<dyn Publisher>,
     pub(crate) repo: Arc<dyn PaperRepository>,
     pub(crate) ledger: Arc<dyn PaperLedger>,
+    pub(crate) stakes: Arc<dyn PaperStakes>,
     guards: Arc<Guards>,
 }
 
 impl UseCases {
     /// Binds the use cases to their components.
+    #[allow(clippy::too_many_arguments)] // the shared components plus the two ports
     pub fn new(
         db: Db,
         clock: Arc<dyn Clock>,
@@ -117,6 +129,7 @@ impl UseCases {
         guards: Arc<Guards>,
         repo: Arc<dyn PaperRepository>,
         ledger: Arc<dyn PaperLedger>,
+        stakes: Arc<dyn PaperStakes>,
     ) -> Self {
         Self {
             db,
@@ -125,6 +138,7 @@ impl UseCases {
             events,
             repo,
             ledger,
+            stakes,
             guards,
         }
     }

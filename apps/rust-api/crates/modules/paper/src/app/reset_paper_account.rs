@@ -1,6 +1,6 @@
 //! `resetPaperAccount` (PAP-1, PAP-6): paper USDT returns to the faucet amount.
 
-use oxb_kernel_core::AppError;
+use oxb_kernel_core::{AppError, codes};
 use oxb_kernel_db::in_tx;
 use oxb_mod_ledger_port::{EntryKind, Uuid};
 
@@ -12,19 +12,27 @@ impl UseCases {
     /// paper wallet is empty. The cooldown of the faucet is untouched.
     ///
     /// # Errors
-    /// `OPERATION_IN_PROGRESS` (409) while paper funds are locked; a database or ledger error.
+    /// `OPERATION_IN_PROGRESS` (409) while paper funds are locked or a paper binary stake is open; a database or ledger error.
     pub async fn reset_paper_account(&self, member_id: Uuid) -> Result<PaperAccount, AppError> {
         let now = self.clock.now();
         let asset = self.ledger.asset(self.db.conn()).await?;
         let faucet = domain::faucet_minor(asset.scale)?;
         let asset_id = asset.id;
-        let (repo, ledger) = (self.repo.clone(), self.ledger.clone());
+        let (repo, ledger, stakes) = (self.repo.clone(), self.ledger.clone(), self.stakes.clone());
         let (balances, last) = in_tx(&self.db, |tx| {
             Box::pin(async move {
                 let row = repo.lock(tx, member_id, now).await?;
                 let current = ledger
                     .balances(tx.conn(), member_id, asset_id, true)
                     .await?;
+                // PAP-6: a paper stake is in `binary_pool`, not locked; the balance rows are
+                // locked above, so a stake placed meanwhile waits and a placed one is seen.
+                if stakes.has_open_stake(tx, member_id).await? {
+                    return Err(AppError::conflict(
+                        codes::OPERATION_IN_PROGRESS,
+                        "a paper binary stake is open",
+                    ));
+                }
                 let moves = domain::reset_moves(&current, faucet)?;
                 if !moves.is_empty() {
                     ledger
