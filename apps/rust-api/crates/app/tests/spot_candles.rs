@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use oxb_app::Runtime;
-use oxb_app::marketdata::{CandleFold, MarketBoard, Sinks, Units, UnitsSource, run_feed};
+
 use oxb_engine_matching::codec::encode_batch;
 use oxb_engine_matching::{
     Asset, Event, EventBatch, Fee, Lots, MemberId, OrderId, Outcome, Side, Symbol, Ticks, Trade,
@@ -23,7 +23,9 @@ use oxb_infra_eventlog::{EventLog, Subject};
 use oxb_infra_realtime::{RealtimeError, StreamSender};
 use oxb_kernel_config::{Config, Vars};
 use oxb_mod_marketdata::MarketdataModule;
-use oxb_mod_marketdata::app::CandlesInput;
+use oxb_mod_marketdata::app::{
+    CandleFold, CandlesInput, MarketBoard, Sinks, Units, UnitsSource, run_feed,
+};
 use rust_decimal::Decimal;
 
 /// Counts the frames it is given, by stream.

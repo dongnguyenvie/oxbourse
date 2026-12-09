@@ -1,7 +1,7 @@
 //! The engine services of EXC-20, one binary each in `crates/bins/` (`oxb_bin_<service>`), and
 //! the skeleton every one of them runs until its engine lands: it reports itself running, serves
 //! `GET /healthz` on `PORT` and `GET /metrics` on `METRICS_PORT`, and stops on SIGTERM / Ctrl-C. `marketdata` runs
-//! the index engine ([`crate::index_service`]) on the shared components.
+//! the index engine (`oxb_mod_marketdata::app::run_index_service`) on the shared components.
 //!
 //! `api` is not here: it is [`crate::run`] with [`crate::Role::api`].
 
@@ -10,6 +10,8 @@ use std::sync::Arc;
 use oxb_kernel_config::{Config, EventLogDriver};
 use oxb_kernel_http::{ShutdownBudget, shutdown_signal};
 use oxb_kernel_platform::Deps;
+use oxb_mod_marketdata::MarketdataModule;
+use oxb_mod_marketdata::app::run_index_service;
 use tokio::sync::watch;
 use tokio::time::Instant;
 
@@ -89,7 +91,10 @@ pub(crate) async fn engine(
     tracing::info!(service = service.name(), "running");
     match (service, deps) {
         (Service::Marketdata, Some(deps)) => {
-            crate::index_service::run(deps, metrics, stop).await?;
+            let writer = MarketdataModule::new(&deps).writer();
+            run_index_service(deps, writer, metrics, stop)
+                .await
+                .map_err(|e| AppRunError::component("marketdata", e))?;
         }
         (Service::Marketdata, None) => {
             return Err(AppRunError::component(

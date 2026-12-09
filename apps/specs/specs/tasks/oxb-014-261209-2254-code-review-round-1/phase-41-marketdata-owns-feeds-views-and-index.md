@@ -3,18 +3,21 @@ title: "OXB-14.41 Market-data module owns its feeds, views, candles and index se
 id: OXB-14.41
 kind: phase
 plan: OXB-14
-status: todo
+status: done
 area: rust
 model: sonnet
 brainstorm: no
 priority: P2
-owner:
-branch:
+owner: Dong Nguyen
+branch: dongnguyenvie/oxb-14-41
 blocked_by: [OXB-14.40, OXB-14.33]
 specs: [ENG-580, ENG-583, MKD-12, MKD-29]
 created: 2026-12-10
-updated: 2026-12-10
+updated: "2026-12-10"
 order: 41
+started: "2026-12-10"
+finished: "2026-12-10"
+minutes: 18
 ---
 
 # OXB-14.41 Market-data module owns its feeds, views, candles and index service
@@ -57,3 +60,6 @@ ENG-580, ENG-583 (an adapter starts no task and runs no loop), ENG-584, MKD-1..5
 From the decision of OXB-14.20 (plan Decisions): `oxb_app` is wiring only.
 
 ## Log
+
+- 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 18m: market-data feeds, views, candle fold and index service moved into oxb_mod_marketdata (background() starts the spot and perp feeds); marketdata_port carries the depth snapshot; spot_depth.rs maps types only; Depth::feeds dropped from spot and futures
