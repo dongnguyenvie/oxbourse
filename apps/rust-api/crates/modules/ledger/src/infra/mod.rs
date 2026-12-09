@@ -1,6 +1,7 @@
 //! The sqlx repository (runtime queries, `FromRow`, no `query!` macros, ENG-582). Amounts cross the
 //! wire as text (`numeric(39,0)` ↔ `i128`), enums as their labels.
 
+pub mod history;
 pub mod metrics;
 mod partitions;
 pub mod reconcile;
