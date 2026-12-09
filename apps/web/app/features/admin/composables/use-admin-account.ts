@@ -1,4 +1,4 @@
-import { adminChangePassword, adminMe } from '~/core/api/__generated__/admin/admin-auth/admin-auth';
+import { adminChangePassword, adminMe } from '~/core/api/__generated__/admin/admin/admin';
 import type { ApiFailure } from '~/core/api/api-errors';
 import { adminCall } from '../admin-client';
 import { useAdminSessionStore } from '../session/admin-session-store';

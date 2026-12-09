@@ -5,7 +5,10 @@ use serde_json::json;
 use uuid::Uuid;
 
 use super::UseCases;
-use crate::domain::{Withdrawal, second_approver_required, status_label, withdrawal_not_pending};
+use crate::domain::{
+    Withdrawal, second_approver_required, status_label, withdrawal_not_found,
+    withdrawal_not_pending,
+};
 
 /// The client of a staff request, for the audit log.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -23,7 +26,7 @@ pub(crate) const AUDIT_ENTITY: &str = "wallet_withdrawal";
 
 /// A withdrawal id from a path; one that does not parse is not found.
 pub(crate) fn withdrawal_id(id: &str) -> Result<Uuid, AppError> {
-    Uuid::parse_str(id).map_err(|_| AppError::not_found("withdrawal not found"))
+    Uuid::parse_str(id).map_err(|_| withdrawal_not_found())
 }
 
 /// The audited state of a withdrawal.
@@ -78,7 +81,7 @@ impl UseCases {
             .repo
             .lock_withdrawal(tx.conn(), id)
             .await?
-            .ok_or_else(|| AppError::not_found("withdrawal not found"))?;
+            .ok_or_else(withdrawal_not_found)?;
         if before.status != WithdrawalStatus::Requested || !before.review_required {
             return Err(withdrawal_not_pending());
         }

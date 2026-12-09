@@ -15,8 +15,8 @@ use super::risk_loop::lots_of;
 use super::streams::Outbox;
 use super::{Funds, FuturesOrder, UseCases};
 use crate::domain::{
-    EngineOrder, Market, MarketStatus, OrderKind, OrderType, Side, TimeInForce, TriggerDecision,
-    TriggerExpiry, TriggerOrder, TriggerTick, WorkingType,
+    EngineOrder, Market, MarketStatus, OrderKind, OrderType, PositionSide, Side, TimeInForce,
+    TriggerDecision, TriggerExpiry, TriggerOrder, TriggerTick, WorkingType,
 };
 use crate::infra::{self, OrderRow};
 
@@ -99,16 +99,16 @@ async fn expire_children(
     Ok(())
 }
 
-/// The member's position on `symbol` went flat: its armed TP/SL expire (FUT-8).
+/// The member's position on `symbol` of `side` went flat: its armed TP/SL there expire (FUT-8,
+/// RSK-53).
 pub(crate) async fn expire_armed_tp_sl(
     funds: &dyn Funds,
     tx: &mut Tx<'_>,
     outbox: &mut Outbox,
-    member: Uuid,
-    symbol: &str,
+    (member, symbol, side): (Uuid, &str, PositionSide),
     now: DateTime<Utc>,
 ) -> Result<(), AppError> {
-    for id in infra::armed_tp_sl(tx, member, symbol).await? {
+    for id in infra::armed_tp_sl(tx, member, symbol, side.as_str()).await? {
         let reason = Some(TriggerExpiry::PositionClosed.as_str());
         end_untriggered(funds, tx, outbox, id, "expired", reason, now).await?;
     }
@@ -190,6 +190,7 @@ impl UseCases {
                     .transpose()
                     .map_err(AppError::internal)?,
                 armed: r.armed,
+                position_side: super::hedge::order_side(&o.position_side)?,
             });
         }
         Ok(out)
@@ -358,16 +359,22 @@ impl UseCases {
         Ok(())
     }
 
-    /// A liquidation of `member` on `symbol` started (RSK-24): its untriggered orders there expire
-    /// with their holds released.
+    /// A liquidation of `member`'s position of `side` on `symbol` started (RSK-24, RSK-53): its
+    /// untriggered orders on that side expire with their holds released.
     ///
     /// # Errors
     /// A database or ledger error; nothing changed then.
-    pub async fn expire_member_triggers(&self, symbol: &str, member: Uuid) -> Result<(), AppError> {
+    pub async fn expire_member_triggers(
+        &self,
+        symbol: &str,
+        member: Uuid,
+        side: PositionSide,
+    ) -> Result<(), AppError> {
         let now = self.clock.now();
         let mut tx = self.db.begin().await?;
         let mut outbox = Outbox::default();
-        for id in infra::untriggered_of_member(&mut tx, member, symbol).await? {
+        for id in infra::untriggered_of_member(&mut tx, member, symbol, Some(side.as_str())).await?
+        {
             end_untriggered(
                 self.funds.as_ref(),
                 &mut tx,
@@ -430,7 +437,7 @@ impl UseCases {
         let mut tx = self.db.begin().await?;
         let mut outbox = Outbox::default();
         let mut out = Vec::new();
-        for id in infra::untriggered_of_member(&mut tx, member, symbol).await? {
+        for id in infra::untriggered_of_member(&mut tx, member, symbol, None).await? {
             if end_untriggered(
                 self.funds.as_ref(),
                 &mut tx,

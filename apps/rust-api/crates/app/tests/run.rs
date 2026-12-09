@@ -251,7 +251,20 @@ async fn api_boots_and_drains(logs: &Logs) {
     );
     assert!(
         took < Duration::from_secs(6),
-        "past SHUTDOWN_TIMEOUT_MS: {took:?}"
+        "past SHUTDOWN_TIMEOUT_MS: {took:?}\nthe shutdown log (which step ran to the deadline: a close \
+         \"past the shutdown deadline\", a relay or queue budget spent, http connections dropped):\n{}",
+        logs.text()[from..]
+            .lines()
+            .filter(|l| {
+                l.contains("shut")
+                    || l.contains("deadline")
+                    || l.contains("budget")
+                    || l.contains("closed")
+                    || l.contains("close")
+                    || l.contains("stopped")
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
     );
     // Nothing answers any more.
     assert!(get(port, "/healthz").await.is_none());

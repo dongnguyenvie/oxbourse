@@ -3,7 +3,7 @@ import { WebErrorCode } from '~/core/api/api-errors';
 import { issueAdminSession } from '~/features/admin/session/server/admin-session-api';
 import type { AdminChallengeBody } from '~/features/admin/session/admin-session-types';
 import { callApi, routeError } from '~/core/session/server/session-api';
-import { adminConfirmTotp, adminVerifyTotp } from '~/core/api/__generated__/server/admin-auth/admin-auth';
+import { adminConfirmTotp, adminVerifyTotp } from '~/core/api/__generated__/server/admin/admin';
 
 /**
  * POST /api/admin-session/verify?step=verify|confirm — the TOTP step (an enrolled admin

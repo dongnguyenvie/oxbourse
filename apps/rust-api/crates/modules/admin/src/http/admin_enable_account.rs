@@ -24,7 +24,7 @@ pub struct AdminEnableAccountPath {
     post,
     path = "/admin/accounts/{id}/enable",
     operation_id = "adminEnableAccount",
-    tag = "admin-accounts",
+    tag = "admin",
     summary = "Enable a disabled account",
     security(("adminBearer" = [])),
     params(AdminEnableAccountPath),

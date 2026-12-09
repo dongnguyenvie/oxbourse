@@ -1,7 +1,7 @@
 //! [`Ledger`]: the one way money moves (LED-1..11, LED-21). Every method joins the caller's
 //! transaction, so a module's own writes and its ledger entry commit together.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use oxb_kernel_core::{AppError, Clock, ids};
@@ -12,7 +12,7 @@ use oxb_mod_ledger_port::{
 };
 
 use crate::domain::{self, LedgerError, sql};
-use crate::infra::{self, EntryRow, KeyUse, PostingRows};
+use crate::infra::{self, EntryRow, EntryRows, KeyUse, PostingRows};
 
 /// Posts entries and manages holds on the caller's transaction.
 pub struct Ledger {
@@ -32,6 +32,45 @@ impl Ledger {
     pub async fn account(&self, tx: &mut Tx<'_>, key: &AccountKey) -> Result<Uuid, AppError> {
         let side = sql::side(domain::normal_side(&key.owner));
         Ok(infra::find_or_open_account(tx, key, ids::new(), side, self.clock.now()).await?)
+    }
+
+    /// The accounts of `keys`, in order, opening the ones not opened yet (LED-1): one statement
+    /// finds those that exist, so a batch of known accounts costs one round trip.
+    ///
+    /// # Errors
+    /// A database error.
+    pub async fn accounts_of(
+        &self,
+        tx: &mut Tx<'_>,
+        keys: &[AccountKey],
+    ) -> Result<Vec<Uuid>, AppError> {
+        let found = infra::find_accounts(tx.conn(), keys).await?;
+        let mut ids = Vec::with_capacity(keys.len());
+        for (key, found) in keys.iter().zip(found) {
+            ids.push(match found {
+                Some((id, _)) => id,
+                None => self.account(tx, key).await?,
+            });
+        }
+        Ok(ids)
+    }
+
+    /// The cached balance of each of `keys` (LED-5), in order, in one statement; 0 for an account
+    /// not opened yet. It opens nothing, so it never waits on an account another transaction is
+    /// opening.
+    ///
+    /// # Errors
+    /// A database error.
+    pub async fn balances_of(
+        &self,
+        conn: Conn<'_>,
+        keys: &[AccountKey],
+    ) -> Result<Vec<i128>, AppError> {
+        Ok(infra::find_accounts(conn, keys)
+            .await?
+            .into_iter()
+            .map(|f| f.map_or(0, |(_, b)| b.minor()))
+            .collect())
     }
 
     /// The cached balances of `accounts` (LED-5), O(1) each.
@@ -144,6 +183,175 @@ impl Ledger {
             created_at_unix_ms: now.timestamp_millis(),
             replayed: false,
         })
+    }
+
+    /// Posts `entries` on the caller's transaction as [`Ledger::post`] would post each in turn,
+    /// in a few statements whatever their number (LED-21, the batch path of the ledger writer):
+    /// each entry checked (LED-3), the balance rows of them all locked once, up front, in the global
+    /// lock order of LED-21 (account-id order; it takes no hold),
+    /// each change applied in entry order (LED-6), then the entries, their postings, their keys
+    /// and the balances written at once. Keys are per book (LED-20): an entry whose key was used
+    /// before with the same payload is `replayed` and writes nothing, another payload is
+    /// `IDEMPOTENCY_CONFLICT`. Entries sharing a key, or of several books, are posted one by one.
+    ///
+    /// # Errors
+    /// As [`Ledger::post`]; a key claimed by another transaction meanwhile is
+    /// `RESOURCE_VERSION_CONFLICT` (the caller's transaction rolls back and its retry replays).
+    pub async fn post_many(
+        &self,
+        tx: &mut Tx<'_>,
+        entries: &[NewEntry],
+    ) -> Result<Vec<PostedEntry>, AppError> {
+        let mut keys = HashSet::new();
+        let distinct = entries.iter().all(|e| keys.insert(&e.idempotency_key));
+        let mut ids_in: Vec<Uuid> = entries
+            .iter()
+            .flat_map(|e| e.postings.iter().map(|p| p.account_id))
+            .collect();
+        ids_in.sort_unstable();
+        ids_in.dedup();
+        let accounts: HashMap<Uuid, domain::AccountInfo> = infra::accounts(tx, &ids_in)
+            .await?
+            .into_iter()
+            .map(|a| (a.id, a))
+            .collect();
+        let book = domain::entry_book(&accounts);
+        let (true, Ok(book), 2..) = (distinct, book, entries.len()) else {
+            // one by one, but under the global lock order (LED-21): every balance row any entry
+            // touches is locked first, in account-id order, so the posts below only take rows the
+            // transaction already holds
+            if entries.len() > 1 {
+                infra::lock_balances(tx, &ids_in).await?;
+            }
+            let mut out = Vec::with_capacity(entries.len());
+            for entry in entries {
+                out.push(self.post(tx, entry).await?);
+            }
+            return Ok(out);
+        };
+        let mut checked = Vec::with_capacity(entries.len());
+        for entry in entries {
+            checked.push((
+                domain::deltas(entry, &accounts)?,
+                domain::fingerprint(entry),
+            ));
+        }
+        let keys: Vec<String> = entries.iter().map(|e| e.idempotency_key.clone()).collect();
+        let firsts: HashMap<String, KeyUse> = infra::find_keys(tx, book, &keys)
+            .await?
+            .into_iter()
+            .collect();
+        let mut out: Vec<Option<PostedEntry>> = vec![None; entries.len()];
+        for (i, entry) in entries.iter().enumerate() {
+            if let Some(first) = firsts.get(&entry.idempotency_key) {
+                out[i] = Some(replayed(first, &checked[i].1)?);
+            }
+        }
+        let fresh: Vec<usize> = (0..entries.len()).filter(|i| out[*i].is_none()).collect();
+        if !fresh.is_empty() {
+            let posted = self
+                .write_many(tx, book, entries, &checked, &accounts, &fresh)
+                .await?;
+            for (i, p) in fresh.into_iter().zip(posted) {
+                out[i] = Some(p);
+            }
+        }
+        out.into_iter()
+            .map(|p| p.ok_or_else(|| AppError::internal("an entry of the batch was not posted")))
+            .collect()
+    }
+
+    /// The writes of [`Ledger::post_many`] for the entries `fresh` (indexes into `entries`).
+    async fn write_many(
+        &self,
+        tx: &mut Tx<'_>,
+        book: oxb_mod_ledger_port::Book,
+        entries: &[NewEntry],
+        checked: &[(std::collections::BTreeMap<Uuid, i128>, String)],
+        accounts: &HashMap<Uuid, domain::AccountInfo>,
+        fresh: &[usize],
+    ) -> Result<Vec<PostedEntry>, AppError> {
+        let mut ids_in: Vec<Uuid> = fresh
+            .iter()
+            .flat_map(|i| checked[*i].0.keys().copied())
+            .collect();
+        ids_in.sort_unstable();
+        ids_in.dedup();
+        let locked = infra::lock_balances(tx, &ids_in).await?;
+        if locked.len() != ids_in.len() {
+            return Err(AppError::internal("ledger account without a balance row"));
+        }
+        let mut running: HashMap<Uuid, i128> = locked
+            .iter()
+            .map(|b| (b.account_id, b.balance.minor()))
+            .collect();
+        for i in fresh {
+            for (account_id, delta) in &checked[*i].0 {
+                let account = accounts
+                    .get(account_id)
+                    .ok_or(LedgerError::UnknownAccount(*account_id))?;
+                let slot = running
+                    .get_mut(account_id)
+                    .ok_or(LedgerError::UnknownAccount(*account_id))?;
+                *slot = domain::apply(account, *slot, *delta)?;
+            }
+        }
+        let now = self.clock.now();
+        let entry_ids: Vec<Uuid> = fresh.iter().map(|_| ids::new()).collect();
+        let keys: Vec<String> = fresh
+            .iter()
+            .map(|i| entries[*i].idempotency_key.clone())
+            .collect();
+        let fingerprints: Vec<String> = fresh.iter().map(|i| checked[*i].1.clone()).collect();
+        // a concurrent post of one of the keys waited on the balance locks; the keys' primary key
+        // settles who wrote first (LED-20)
+        let claimed = infra::claim_keys(tx, book, &keys, &fingerprints, &entry_ids, now).await?;
+        if claimed != fresh.len() {
+            return Err(crate::domain::errors::batch_key_taken());
+        }
+        let mut rows = EntryRows::default();
+        let mut postings = PostingRows::default();
+        let mut posting_entries = Vec::new();
+        for (i, entry_id) in fresh.iter().zip(&entry_ids) {
+            let entry = &entries[*i];
+            rows.ids.push(*entry_id);
+            rows.keys.push(entry.idempotency_key.clone());
+            rows.kinds.push(sql::kind(entry.kind));
+            rows.references.push(entry.reference.clone());
+            rows.reverses.push(entry.reverses_entry_id);
+            for p in &entry.postings {
+                let account = accounts
+                    .get(&p.account_id)
+                    .ok_or(LedgerError::UnknownAccount(p.account_id))?;
+                postings.ids.push(ids::new());
+                postings.accounts.push(p.account_id);
+                postings.assets.push(account.asset_id);
+                postings.sides.push(sql::side(p.side).to_owned());
+                postings.amounts.push(p.amount.to_string());
+                posting_entries.push(*entry_id);
+            }
+        }
+        infra::insert_entries(tx, &rows, &postings, &posting_entries, now).await?;
+        let balances: Vec<(Uuid, i128, i64)> = locked
+            .iter()
+            .filter_map(|b| {
+                running
+                    .get(&b.account_id)
+                    .map(|balance| (b.account_id, *balance, b.version))
+            })
+            .collect();
+        let moved = infra::set_balances(tx, &balances, now).await?;
+        if usize::try_from(moved).ok() != Some(balances.len()) {
+            return Err(crate::domain::errors::balance_moved());
+        }
+        Ok(entry_ids
+            .into_iter()
+            .map(|id| PostedEntry {
+                id,
+                created_at_unix_ms: now.timestamp_millis(),
+                replayed: false,
+            })
+            .collect())
     }
 
     /// Posts `entry` and takes each part of `captures` from its open hold (LED-13): the entry
