@@ -56,6 +56,11 @@ impl ChainError {
         self.rpc_message_has(&["nonce too low", "nonce is too low"])
     }
 
+    /// Whether the node refused an estimate because the call reverts.
+    pub fn is_execution_reverted(&self) -> bool {
+        matches!(self, Self::Rpc { code: 3, .. }) || self.rpc_message_has(&["revert"])
+    }
+
     fn rpc_message_has(&self, needles: &[&str]) -> bool {
         match self {
             Self::Rpc { message, .. } => {

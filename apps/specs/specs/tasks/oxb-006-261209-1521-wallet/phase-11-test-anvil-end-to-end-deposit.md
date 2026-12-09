@@ -3,7 +3,7 @@ title: "OXB-6.11 Test: Anvil end-to-end deposit, withdraw, reorg"
 id: OXB-6.11
 kind: phase
 plan: OXB-6
-status: blocked
+status: done
 area: test
 model: opus
 brainstorm: no
@@ -18,6 +18,7 @@ order: 11
 started: "2026-12-09"
 rerun: yes
 minutes: 0
+finished: "2026-12-09"
 ---
 
 # OXB-6.11 Test: Anvil end-to-end deposit, withdraw, reorg
@@ -91,3 +92,4 @@ WAL-11, WAL-12, WAL-25; rules not yet specified are written into the spec in the
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
 - 2026-12-09 in-progress → blocked (Dong Nguyen): waiting for OXB-6.12
+- 2026-12-09 blocked → done (Dong Nguyen): Anvil suite passes on the default fork (osaka pin dropped); reverting-contract withdrawal now fails at estimate, test updated.

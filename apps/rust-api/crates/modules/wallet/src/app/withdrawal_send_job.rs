@@ -35,9 +35,8 @@ use uuid::Uuid;
 use super::UseCases;
 use super::admin_approve_withdrawal::{AUDIT_ENTITY, audit_state};
 use crate::domain::{
-    ERROR_MAX, NATIVE_TRANSFER_GAS, NetworkKind, SEND_BATCH, SendNetwork, SignedWithdrawal,
-    Withdrawal, address_bytes, can_move, fee_caps, gas_limit, is_final, next_nonce,
-    rebroadcast_due, withdrawal_call,
+    ERROR_MAX, NetworkKind, SEND_BATCH, SendNetwork, SignedWithdrawal, Withdrawal, address_bytes,
+    can_move, fee_caps, gas_limit, is_final, next_nonce, rebroadcast_due, withdrawal_call,
 };
 
 /// The audit action of a signed withdrawal (WAL-32).
@@ -78,14 +77,14 @@ pub trait ChainWriter: Send + Sync {
     async fn pending_nonce(&self, address: &str) -> Result<u64, AppError>;
     /// The head's base fee and the suggested tip, wei per gas.
     async fn fees(&self) -> Result<(u128, u128), AppError>;
-    /// The gas a call would use.
+    /// The gas a call would use; `None` when the call reverts.
     async fn estimate_gas(
         &self,
         from: &str,
         to: &str,
         value: u128,
         data: &[u8],
-    ) -> Result<u64, AppError>;
+    ) -> Result<Option<u64>, AppError>;
     /// Sends signed bytes (`0x` hex).
     async fn send_raw(&self, raw: &str) -> Result<SendOutcome, AppError>;
     /// The receipt of a mined transaction; `None` while it is not mined.
@@ -278,14 +277,20 @@ impl UseCases {
             .await?
             .ok_or_else(|| AppError::internal("withdrawal network not found"))?;
         let call = build_call(&w, &net)?;
-        let gas = match net.kind {
-            NetworkKind::Native => NATIVE_TRANSFER_GAS,
-            NetworkKind::Erc20 { .. } => gas_limit(
-                self.writer
-                    .estimate_gas(&from, &Address(call.to).to_hex(), call.value, &call.data)
-                    .await?,
-            ),
+        let estimate = self
+            .writer
+            .estimate_gas(&from, &Address(call.to).to_hex(), call.value, &call.data)
+            .await?;
+        // A call that reverts would burn the hot wallet's gas and fail on chain: it fails here,
+        // its hold released (WAL-21).
+        let Some(estimate) = estimate else {
+            tx.rollback().await?;
+            self.fail_withdrawal(id, "the transfer reverts (gas estimate refused)")
+                .await?;
+            return Ok(Signed::Failed);
         };
+        let gas = gas_limit(estimate)
+            .ok_or_else(|| AppError::internal("gas estimate of the withdrawal beyond the cap"))?;
         let now = self.clock.now();
         let stored = self
             .send_store

@@ -3,19 +3,22 @@ title: "OXB-6.12 Fix: Native transfer gas from eth_estimateGas, not a fixed 2100
 id: OXB-6.12
 kind: phase
 plan: OXB-6
-status: todo
+status: done
 area: rust
 model: haiku
 brainstorm: no
 priority: P1
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-6-12
 blocked_by: []
 fixes: OXB-6.11
 specs: [WAL-0, WAL-10, WAL-20, WAL-30]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-09"
 order: 12
+started: "2026-12-09"
+finished: "2026-12-09"
+minutes: 5
 ---
 
 # OXB-6.12 Fix: Native transfer gas from eth_estimateGas, not a fixed 21000
@@ -46,3 +49,6 @@ Plan: [OXB-6](./plan) · found by [OXB-6.11](./phase-11-test-anvil-end-to-end-de
 ## Notes
 
 ## Log
+
+- 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 5m: Every transfer's gas is eth_estimateGas +20% (21000..1M); a reverting estimate fails the withdrawal with hold released; stored with signed bytes.
