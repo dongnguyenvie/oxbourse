@@ -17,10 +17,14 @@ keywords = ["mnemonic", "seed"]
 
 [allowlist]
 description = "Public test fixtures inherited from the boilerplate"
+# SEC-4: the public Anvil/Hardhat test mnemonic ("test test ... junk") is the only seed allowed in the repo.
+# It is allowed only in the signer mock driver (WAL-30), which holds deterministic keys from it. The mock
+# refuses chain ids other than 31337 and 11155111. Keep this path narrow; never add a real mnemonic here.
 paths = [
   '''apps/rust-api/crates/infra/storeverify/tests/fixtures/''',
   '''apps/rust-api/tests/fixtures/go-security\.json''',
   '''apps/rust-api/crates/app/src/testutil\.rs''',
   '''apps/rust-api/crates/app/tests/.*_flows\.rs''',
   '''packages/email/src/templates/admin-invite\.tsx''',
+  '''apps/rust-api/crates/infra/signer/src/mock/.*''',
 ]
