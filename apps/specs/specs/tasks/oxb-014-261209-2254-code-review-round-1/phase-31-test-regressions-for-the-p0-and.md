@@ -10,7 +10,7 @@ brainstorm: no
 priority: P1
 owner: Dong Nguyen
 branch: task/oxb-14-31
-blocked_by: [OXB-14.1, OXB-14.2, OXB-14.3, OXB-14.4, OXB-14.5, OXB-14.6, OXB-14.7, OXB-14.8, OXB-14.9, OXB-14.10, OXB-14.11, OXB-14.12, OXB-14.13, OXB-14.35, OXB-14.36]
+blocked_by: [OXB-14.1, OXB-14.2, OXB-14.3, OXB-14.4, OXB-14.5, OXB-14.6, OXB-14.7, OXB-14.8, OXB-14.9, OXB-14.10, OXB-14.11, OXB-14.12, OXB-14.13, OXB-14.35, OXB-14.36, OXB-14.46]
 specs: [SPT-14, SEC-9, LED-20, LED-21, XAP-4, ACC-72]
 created: 2026-12-09
 updated: "2026-12-10"
@@ -91,3 +91,5 @@ Regression map (a test per finding; the ones the fix phases already added are no
 - 2026-12-10 blocked → done (Dong Nguyen): Regression tests per P0/P1 finding (new: step-up 5-min proof, config vars vs .env.example and direct env reads, MKD-13 frame shapes, marketdata service wiring); seed MM_MEMBER_ID filed as OXB-14.35 with an ignored test; web has no test runner
 - 2026-12-10 done → blocked (Dong Nguyen): waiting for OXB-14.36
 - 2026-12-10 blocked → done (Dong Nguyen): regression tests pass after OXB-14.35 and OXB-14.36
+- 2026-12-10 done → blocked (Dong Nguyen): waiting for OXB-14.46
+- 2026-12-10 blocked → done (Dong Nguyen): regression tests pass after OXB-14.46

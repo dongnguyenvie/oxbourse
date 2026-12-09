@@ -120,8 +120,13 @@ async fn harness_on(symbol: Option<String>) -> Option<H> {
         .with_test_writer()
         .with_env_filter("warn")
         .try_init();
+    let symbol = symbol.unwrap_or_else(|| format!("P{}PERP", &hex8()[..7]));
+    let shard = 1_000 + u32::try_from(Uuid::new_v4().as_u128() % 2_000_000_000).unwrap();
+    // the marketdata feeds follow the shards of ENGINE_SHARDS (MKD-20)
+    let shards = format!("{symbol}={shard}");
     let cfg = Config::from_vars(&Vars::from_pairs([
         ("DATABASE_URL", url.as_str()),
+        ("ENGINE_SHARDS", shards.as_str()),
         ("AUTH_OTP_SECRET", "otp-secret-otp-secret-otp-secret"),
         ("SMTP_HOST", ""),
         (
@@ -135,7 +140,6 @@ async fn harness_on(symbol: Option<String>) -> Option<H> {
 
     // a settle asset and a market of this test only
     let code = format!("T{}", hex8());
-    let symbol = symbol.unwrap_or_else(|| format!("P{}PERP", &hex8()[..7]));
     let asset = Uuid::new_v4();
     exec(
         &db,
@@ -150,7 +154,6 @@ async fn harness_on(symbol: Option<String>) -> Option<H> {
         &[Arg::from(&symbol), Arg::from(&asset.to_string()), Arg::from(&code)],
     )
     .await;
-    let shard = 1_000 + u32::try_from(Uuid::new_v4().as_u128() % 2_000_000_000).unwrap();
 
     let log = Arc::clone(&rt.deps.eventlog);
     let mut tasks = Vec::new();

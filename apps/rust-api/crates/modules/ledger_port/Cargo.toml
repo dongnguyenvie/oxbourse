@@ -21,9 +21,10 @@ module_name_repetitions = "allow"
 must_use_candidate = "allow"
 missing_errors_doc = "allow"
 
-# What other modules may use of the ledger: DTOs only, no storage, no HTTP (ENG-583). A consumer
-# declares the trait it needs in its own `app/`; `oxb_app` adapts `oxb_mod_ledger::Ledger` to it.
+# What other modules may use of the ledger: DTOs and read traits, no storage, no HTTP (ENG-583). A
+# consumer declares the trait it needs in its own `app/`; `oxb_app` adapts `oxb_mod_ledger` to it.
 [dependencies]
+chrono.workspace = true
 oxb_kernel_core = { path = "../../kernel/core" }
 oxb_kernel_money = { path = "../../kernel/money" }
 serde.workspace = true
