@@ -12,7 +12,7 @@ use oxb_mod_ledger_port::{
 };
 
 use crate::domain::{self, LedgerError, sql};
-use crate::infra::{self, EntryRow, PostingRows};
+use crate::infra::{self, EntryRow, KeyUse, PostingRows};
 
 /// Posts entries and manages holds on the caller's transaction.
 pub struct Ledger {
@@ -50,8 +50,12 @@ impl Ledger {
     /// (LED-21), refuses a member account going negative (LED-6), writes the entry and its
     /// postings and updates each cached balance with its version (LED-5).
     ///
+    /// Idempotent per book (LED-20): a key used before with the same payload returns the first
+    /// entry (`replayed`) and writes nothing; with another payload → `IDEMPOTENCY_CONFLICT`.
+    ///
     /// # Errors
-    /// `LEDGER_UNBALANCED`, `INSUFFICIENT_FUNDS`, `RESOURCE_VERSION_CONFLICT`, a database error.
+    /// `LEDGER_UNBALANCED`, `INSUFFICIENT_FUNDS`, `IDEMPOTENCY_CONFLICT`,
+    /// `RESOURCE_VERSION_CONFLICT`, a database error.
     pub async fn post(&self, tx: &mut Tx<'_>, entry: &NewEntry) -> Result<PostedEntry, AppError> {
         let mut ids_in: Vec<Uuid> = entry.postings.iter().map(|p| p.account_id).collect();
         ids_in.sort_unstable();
@@ -62,6 +66,11 @@ impl Ledger {
             .map(|a| (a.id, a))
             .collect();
         let deltas = domain::deltas(entry, &accounts)?;
+        let book = domain::entry_book(&accounts)?;
+        let fingerprint = domain::fingerprint(entry);
+        if let Some(first) = infra::find_key(tx, book, &entry.idempotency_key).await? {
+            return replayed(&first, &fingerprint);
+        }
 
         let locked = infra::lock_balances(tx, &ids_in).await?;
         let now = self.clock.now();
@@ -78,6 +87,16 @@ impl Ledger {
         }
 
         let id = ids::new();
+        // A concurrent post of the same key waited on the balance locks; the key's primary key
+        // settles who wrote first (LED-20).
+        let claim = KeyUse {
+            fingerprint,
+            entry_id: id,
+            entry_created_at: now,
+        };
+        if let Some(first) = infra::claim_key(tx, book, &entry.idempotency_key, &claim).await? {
+            return replayed(&first, &claim.fingerprint);
+        }
         let mut rows = PostingRows::default();
         for p in &entry.postings {
             let account = accounts
@@ -109,6 +128,7 @@ impl Ledger {
         Ok(PostedEntry {
             id,
             created_at_unix_ms: now.timestamp_millis(),
+            replayed: false,
         })
     }
 
@@ -150,6 +170,12 @@ impl Ledger {
                 },
             )
             .await?;
+        if posted.replayed {
+            // The same placement again (LED-20): the hold of the first entry.
+            return infra::hold_by_place_entry(tx, posted.id)
+                .await?
+                .ok_or_else(|| AppError::internal("replayed hold entry without its hold"));
+        }
         let placed = Hold {
             id: ids::new(),
             available_account_id: available,
@@ -248,4 +274,14 @@ impl Ledger {
         hold.close_entry_id = Some(posted.id);
         Ok(Some(hold))
     }
+}
+
+/// The first entry of a repeated key, or the conflict (LED-20).
+fn replayed(first: &KeyUse, fingerprint: &str) -> Result<PostedEntry, AppError> {
+    domain::replay(&first.fingerprint, fingerprint)?;
+    Ok(PostedEntry {
+        id: first.entry_id,
+        created_at_unix_ms: first.entry_created_at.timestamp_millis(),
+        replayed: true,
+    })
 }
