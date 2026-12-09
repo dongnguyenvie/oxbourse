@@ -17,7 +17,6 @@ oxb_kernel_http = { path = "../http" }
 oxb_infra_audit = { path = "../../infra/audit" }
 oxb_infra_cache = { path = "../../infra/cache", default-features = false }
 oxb_infra_events = { path = "../../infra/events", default-features = false }
-oxb_infra_imageproc = { path = "../../infra/imageproc" }
 oxb_infra_mailer = { path = "../../infra/mailer", default-features = false }
 oxb_infra_observability = { path = "../../infra/observability" }
 oxb_infra_pubsub = { path = "../../infra/pubsub", default-features = false }

@@ -22,7 +22,6 @@ axum = { workspace = true, features = ["ws"] }
 serde.workspace = true
 serde_json.workspace = true
 utoipa.workspace = true
-oxb_mod_moderation_port = { path = "../moderation_port" }
 
 [dev-dependencies]
 oxb_infra_pubsub = { path = "../../infra/pubsub", features = ["memory"] }
