@@ -1,6 +1,7 @@
 //! `oxb_mod_wallet`: the on-chain wallet (wallet.md): withdrawal requests, their checks, holds and
-//! approval states (WAL-20, WAL-21, WAL-26, WAL-28, WAL-29, XAD-30), and HD deposit addresses
-//! from an xpub (WAL-10), on the asset registry (WAL-2).
+//! approval states (WAL-20, WAL-21, WAL-26, WAL-28, WAL-29, XAD-30), HD deposit addresses from
+//! an xpub (WAL-10), and the chain watcher that records and credits deposits (WAL-11..13), on the
+//! asset registry (WAL-2).
 //!
 //! Layout every module follows (RB-1 Design):
 //! - [`domain`]: entities and rules, no IO.
@@ -17,12 +18,15 @@ pub mod http;
 pub mod infra;
 
 use std::sync::Arc;
+use std::time::Duration;
 
-use oxb_kernel_platform::{Deps, Module, ModuleRouter};
+use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
 
-use crate::app::{Components, UseCases};
-pub use crate::app::{DepositRisk, Funds, Members, Providers, Staff, StepUp};
+use crate::app::{Components, UseCases, WatchSettings};
+pub use crate::app::{DepositCredit, Funds, Members, Providers, Staff, StepUp, Trades};
 use crate::domain::DepositKeys;
+use crate::domain::jobs::{CHAIN_WATCH, CHAIN_WATCH_CRON, CHAIN_WATCH_SCHEDULE};
+use oxb_infra_queue::HandlerOptions;
 /// The ledger DTOs of [`Funds`], for the `oxb_app` adapter.
 pub use oxb_mod_ledger_port as ledger_port;
 
@@ -42,6 +46,12 @@ impl WalletModule {
                 repo: Arc::new(infra::PgStore),
                 deposits: Arc::new(infra::PgStore),
                 deposit_keys: deposit_keys(deps.config.signer.deposit_xpub.as_deref()),
+                watch_store: Arc::new(infra::PgStore),
+                chain: Arc::new(infra::EvmChain::new(&deps.config.chain)),
+                watch: WatchSettings {
+                    batch_blocks: deps.config.chain.watch_batch_blocks.max(1),
+                    start_block: deps.config.chain.watch_start_block,
+                },
                 db: deps.db.clone(),
                 clock: deps.clock.clone(),
                 jobs: deps.jobs.clone(),
@@ -73,6 +83,32 @@ impl Module for WalletModule {
 
     fn router(&self) -> ModuleRouter {
         http::router(self.cases.clone())
+    }
+
+    fn jobs(&self, jobs: &mut JobRegistry, _outbox: &dyn EventRouter) -> Result<(), QueueError> {
+        {
+            let cases = self.cases.clone();
+            jobs.register_typed(
+                CHAIN_WATCH,
+                // A failed tick is not retried: the next one starts from the cursor.
+                HandlerOptions::default()
+                    .attempts(1)
+                    .timeout(Duration::from_secs(120)),
+                move |_payload: serde_json::Value, _job| {
+                    let cases = cases.clone();
+                    async move { cases.run_chain_watch().await }
+                },
+            )?;
+            // WAL-11: every 15 s; ticks never overlap (the cursor row is locked).
+            jobs.schedule(
+                CHAIN_WATCH_SCHEDULE,
+                CHAIN_WATCH_CRON,
+                CHAIN_WATCH,
+                &serde_json::json!({}),
+            )?;
+        }
+        // gen:jobs
+        Ok(())
     }
 }
 

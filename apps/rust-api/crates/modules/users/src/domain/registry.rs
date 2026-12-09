@@ -150,4 +150,10 @@ pub const REGISTRY: &[DataFate] = &[
             "The member's deposit address: deposits to it are credited to the member and its index is never reused (WAL-10, WAL-11).",
         ),
     },
+    DataFate {
+        table: "wallet_deposits",
+        fate: Fate::Keep(
+            "Financial records: each credited deposit is a ledger entry and is kept with the ledger (LED-4, WAL-11, WAL-27).",
+        ),
+    },
 ];

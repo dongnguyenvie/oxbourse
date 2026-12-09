@@ -3928,20 +3928,32 @@ dependencies = [
  "chrono",
  "k256",
  "oxb_infra_audit",
+ "oxb_infra_chain",
  "oxb_infra_events",
  "oxb_infra_queue",
+ "oxb_kernel_config",
  "oxb_kernel_core",
  "oxb_kernel_db",
  "oxb_kernel_http",
  "oxb_kernel_money",
  "oxb_kernel_platform",
  "oxb_mod_ledger_port",
+ "oxb_mod_wallet_port",
  "serde",
  "serde_json",
  "sha3",
  "sqlx",
+ "tokio",
  "tracing",
  "utoipa",
+ "uuid",
+]
+
+[[package]]
+name = "oxb_mod_wallet_port"
+version = "0.0.0"
+dependencies = [
+ "serde",
  "uuid",
 ]
 

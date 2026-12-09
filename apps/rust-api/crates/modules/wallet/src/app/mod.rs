@@ -6,10 +6,12 @@ mod add_withdraw_address;
 mod admin_approve_withdrawal;
 mod admin_reject_withdrawal;
 mod admin_withdrawals;
+mod chain_watch_job;
 mod create_withdrawal;
 mod deposit_address;
 mod fail_withdrawal;
 mod my_withdrawals;
+mod publish_deposit_reorged;
 mod remove_withdraw_address;
 mod set_withdraw_whitelist;
 mod withdraw_addresses;
@@ -17,6 +19,7 @@ mod withdraw_addresses;
 pub use add_withdraw_address::AddWithdrawAddressInput;
 pub use admin_approve_withdrawal::Meta;
 pub use admin_withdrawals::AdminWithdrawalsInput;
+pub use chain_watch_job::{ChainReader, ChainWatchStore, DepositCredit};
 pub use create_withdrawal::CreateWithdrawalInput;
 pub use deposit_address::{DepositAddress, DepositRepository};
 
@@ -157,6 +160,13 @@ pub trait Funds: Send + Sync {
         hold_id: Uuid,
         idempotency_key: &str,
     ) -> Result<(), AppError>;
+    /// Credits a confirmed deposit (WAL-11) in one `deposit` entry from `hot_wallet:<asset>` to
+    /// the member's real `funding` wallet; returns the entry id. Idempotent on its key (LED-20).
+    async fn credit_deposit(
+        &self,
+        tx: &mut Tx<'_>,
+        credit: &DepositCredit,
+    ) -> Result<Uuid, AppError>;
 }
 
 /// What the module asks of the auth module: the step-up mark of SEC-9.
@@ -173,11 +183,17 @@ pub trait Members: Send + Sync {
     async fn created_at(&self, user_id: &str) -> Result<Option<DateTime<Utc>>, AppError>;
 }
 
-/// The `UNTRADED_DEPOSIT` risk flag (WAL-26): a credited deposit of the asset the member has not
-/// traded since. Deposits come with OXB-6.4 and trades with the trading engines.
+/// What the module asks of the trading engines: the `UNTRADED_DEPOSIT` risk flag (WAL-26) is a
+/// credited deposit of the asset (the wallet's own record) the member has not traded since.
 #[async_trait]
-pub trait DepositRisk: Send + Sync {
-    async fn untraded_deposit(&self, user_id: Uuid, asset_id: Uuid) -> Result<bool, AppError>;
+pub trait Trades: Send + Sync {
+    /// Whether the member traded the asset at or after `since`.
+    async fn traded_since(
+        &self,
+        user_id: Uuid,
+        asset_id: Uuid,
+        since: DateTime<Utc>,
+    ) -> Result<bool, AppError>;
 }
 
 /// What the staff operations ask of the admin side: whether a role grants a permission.
@@ -190,8 +206,17 @@ pub struct Providers {
     pub funds: Arc<dyn Funds>,
     pub step_up: Arc<dyn StepUp>,
     pub members: Arc<dyn Members>,
-    pub deposit_risk: Arc<dyn DepositRisk>,
+    pub trades: Arc<dyn Trades>,
     pub staff: Arc<dyn Staff>,
+}
+
+/// The chain watcher's settings (`CHAIN_WATCH_*`, WAL-11).
+#[derive(Debug, Clone, Copy)]
+pub struct WatchSettings {
+    /// Blocks one tick scans at most (at least 1).
+    pub batch_blocks: u64,
+    /// The first block of a chain never scanned; `None` starts at the head.
+    pub start_block: Option<u64>,
 }
 
 /// What [`UseCases::new`] binds the use cases to.
@@ -201,6 +226,11 @@ pub struct Components {
     pub deposits: Arc<dyn DepositRepository>,
     /// The deposit chain node of `WALLET_DEPOSIT_XPUB`; `None` when unset or invalid (WAL-10).
     pub deposit_keys: Option<Arc<DepositKeys>>,
+    /// The chain watcher's tables (WAL-11, WAL-12).
+    pub watch_store: Arc<dyn ChainWatchStore>,
+    /// The node the watcher reads (WAL-1).
+    pub chain: Arc<dyn ChainReader>,
+    pub watch: WatchSettings,
     pub db: Db,
     pub clock: Arc<dyn Clock>,
     pub jobs: Arc<dyn Queue>,
@@ -215,19 +245,21 @@ pub struct UseCases {
     repo: Arc<dyn Repository>,
     deposits: Arc<dyn DepositRepository>,
     deposit_keys: Option<Arc<DepositKeys>>,
+    watch_store: Arc<dyn ChainWatchStore>,
+    chain: Arc<dyn ChainReader>,
+    watch: WatchSettings,
     db: Db,
     clock: Arc<dyn Clock>,
-    // The signing path (OXB-6.6) and the chain watcher (OXB-6.4) enqueue and publish through these.
+    // The signing path (OXB-6.6) enqueues through it.
     #[allow(dead_code)]
     jobs: Arc<dyn Queue>,
-    #[allow(dead_code)]
     events: Arc<dyn Publisher>,
     audit: Arc<dyn AuditWriter>,
     guards: Arc<Guards>,
     funds: Arc<dyn Funds>,
     step_up: Arc<dyn StepUp>,
     members: Arc<dyn Members>,
-    deposit_risk: Arc<dyn DepositRisk>,
+    trades: Arc<dyn Trades>,
     staff: Arc<dyn Staff>,
 }
 
@@ -238,6 +270,9 @@ impl UseCases {
             repo: c.repo,
             deposits: c.deposits,
             deposit_keys: c.deposit_keys,
+            watch_store: c.watch_store,
+            chain: c.chain,
+            watch: c.watch,
             db: c.db,
             clock: c.clock,
             jobs: c.jobs,
@@ -247,7 +282,7 @@ impl UseCases {
             funds: c.providers.funds,
             step_up: c.providers.step_up,
             members: c.providers.members,
-            deposit_risk: c.providers.deposit_risk,
+            trades: c.providers.trades,
             staff: c.providers.staff,
         }
     }

@@ -1,7 +1,11 @@
 //! The sqlx repository (runtime queries, `FromRow`, no `query!` macros, ENG-582). Amounts cross the
 //! wire as text (`numeric` ↔ `i128`), enums as their labels.
 
+mod chain_reader;
+mod chain_watch;
 mod deposits;
+
+pub use chain_reader::EvmChain;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};

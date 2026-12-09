@@ -60,10 +60,7 @@ impl UseCases {
             return Err(withdraw_disabled());
         }
         let account_created_at = self.members.created_at(user_id).await?;
-        let untraded_deposit = self
-            .deposit_risk
-            .untraded_deposit(member, net.asset_id)
-            .await?;
+        let untraded_deposit = self.untraded_deposit(member, net.asset_id).await?;
 
         let now = self.clock.now();
         let mut tx = self.db.begin().await?;

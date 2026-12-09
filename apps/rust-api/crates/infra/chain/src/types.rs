@@ -81,3 +81,22 @@ pub struct TransferLog {
     /// Index of the log in the block.
     pub log_index: u64,
 }
+
+/// One native-coin value transfer of a block's transaction (WAL-11): a transaction with a
+/// recipient and a value above zero. Whether it succeeded is a separate receipt read
+/// ([`crate::ChainClient::transaction_succeeded`]).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct NativeTransfer {
+    /// Sender.
+    pub from: Address,
+    /// Recipient.
+    pub to: Address,
+    /// Amount in wei.
+    pub value: u128,
+    /// Block height.
+    pub block_number: u64,
+    /// Block hash, to detect reorgs (WAL-12).
+    pub block_hash: Hash,
+    /// Transaction hash; with the chain id, the deposit idempotency key of a native transfer.
+    pub tx_hash: Hash,
+}
