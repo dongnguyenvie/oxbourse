@@ -6,6 +6,7 @@ use std::time::Duration;
 use oxb_infra_ratelimit::Rule;
 use oxb_infra_security::{equal_hex, hmac_sha256_hex};
 use oxb_kernel_core::enums::ApiKeyScope;
+use oxb_kernel_core::span::record_member;
 use oxb_kernel_core::{AppError, codes};
 use oxb_mod_apikeys_port::{ApiPrincipal, KeyRequest, RateClass, SignedRequest};
 
@@ -158,6 +159,8 @@ impl UseCases {
         scope: ApiKeyScope,
         now: chrono::DateTime<chrono::Utc>,
     ) -> Result<ApiPrincipal, AppError> {
+        // OBS-1: the request is this member's from here on, a rate-limit refusal included.
+        record_member(row.member_id);
         self.limit(row.member_id, client_ip, class).await?;
 
         let scopes = scopes_of(&row.scopes);

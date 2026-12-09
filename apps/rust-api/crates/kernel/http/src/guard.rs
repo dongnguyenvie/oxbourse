@@ -37,6 +37,7 @@ use axum::extract::FromRequestParts;
 use axum::http::header::AUTHORIZATION;
 use axum::http::request::Parts;
 use oxb_kernel_core::AppError;
+use oxb_kernel_core::span::record_member;
 
 use crate::error::HttpError;
 
@@ -169,7 +170,9 @@ impl Guards {
     pub async fn member(&self, authorization: Option<&str>) -> Result<MemberPrincipal, AppError> {
         let token = bearer(authorization).ok_or_else(missing)?;
         let v = self.member.get().ok_or_else(unbound)?;
-        v.validate_member_token(token).await
+        let member = v.validate_member_token(token).await?;
+        record_member(&member.user_id);
+        Ok(member)
     }
 
     /// The staff account of `authorization` (the raw header).

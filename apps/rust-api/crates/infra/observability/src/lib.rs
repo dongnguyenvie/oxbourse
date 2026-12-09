@@ -1,8 +1,8 @@
 //! `oxb_infra_observability`: logs, traces, metrics, error tracking and product analytics.
 //!
 //! - [`logging`]: `tracing-subscriber`, JSON when `LOG_FORMAT=json` (OBS-1), level from
-//!   `LOG_LEVEL` (`RUST_LOG` directives win when set); [`request_span`] carries `request_id`,
-//!   `member_id`, `symbol`, `order_id`.
+//!   `LOG_LEVEL` (`RUST_LOG` directives win when set). The request and job spans are in
+//!   `oxb_kernel_core::span`.
 //! - [`otel`]: OTLP trace export when the typed `OTEL_EXPORTER_OTLP_ENDPOINT` is set, and trace context in
 //!   message headers (OBS-2).
 //! - [`metrics`]: Prometheus registry and `GET /metrics` router (OBS-3).
@@ -19,11 +19,12 @@ pub mod redact;
 pub mod sentry_setup;
 
 pub use analytics::{Analytics, NoopAnalytics, PostHog, PostHogOptions};
-pub use logging::{LogFormat, LogOptions, init_logging, init_telemetry, request_span};
+pub use logging::{LogFormat, LogOptions, TelemetryError, init_logging, init_telemetry};
 pub use metrics::Metrics;
 pub use otel::OtelGuard;
 pub use sentry_setup::{
-    NewSentryLayer, SentryGuard, SentryHttpLayer, SentryOptions, capture_error, init_sentry,
+    NewSentryLayer, SentryError, SentryGuard, SentryHttpLayer, SentryOptions, capture_error,
+    init_sentry,
 };
 
 #[cfg(test)]

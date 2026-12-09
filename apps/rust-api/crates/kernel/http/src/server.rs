@@ -48,7 +48,7 @@ impl ShutdownBudget {
 pub async fn shutdown_signal() {
     let ctrl_c = async {
         if let Err(e) = tokio::signal::ctrl_c().await {
-            tracing::error!(err = %e, "ctrl-c handler");
+            tracing::error!(error = %e, "ctrl-c handler");
             std::future::pending::<()>().await;
         }
     };
@@ -59,7 +59,7 @@ pub async fn shutdown_signal() {
                 s.recv().await;
             }
             Err(e) => {
-                tracing::error!(err = %e, "SIGTERM handler");
+                tracing::error!(error = %e, "SIGTERM handler");
                 std::future::pending::<()>().await;
             }
         }
@@ -93,7 +93,7 @@ async fn run_server(
             accepted = listener.accept() => match accepted {
                 Ok(pair) => pair,
                 Err(e) => {
-                    tracing::warn!(err = %e, "accept");
+                    tracing::warn!(error = %e, "accept");
                     tokio::time::sleep(Duration::from_millis(100)).await;
                     continue;
                 }
@@ -119,7 +119,7 @@ async fn run_server(
         let conn = graceful.watch(conn.into_owned());
         tokio::spawn(async move {
             if let Err(e) = conn.await {
-                tracing::debug!(err = %e, "connection");
+                tracing::debug!(error = %e, "connection");
             }
         });
     }

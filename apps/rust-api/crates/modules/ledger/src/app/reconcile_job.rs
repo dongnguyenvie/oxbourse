@@ -56,7 +56,7 @@ impl UseCases {
         let drifts = match self.checks().await {
             Ok(d) => d,
             Err(e) => {
-                tracing::warn!(run_id = %id, err = %e, "ledger reconciliation failed");
+                tracing::warn!(run_id = %id, error = %e, "ledger reconciliation failed");
                 metrics::failed();
                 store::fail_run(self.db.conn(), id, &e.to_string(), self.clock.now())
                     .await
