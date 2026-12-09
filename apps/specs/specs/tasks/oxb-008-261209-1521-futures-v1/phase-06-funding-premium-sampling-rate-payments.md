@@ -3,7 +3,7 @@ title: "OXB-8.6 Funding: premium sampling, rate, payments"
 id: OXB-8.6
 kind: phase
 plan: OXB-8
-status: in-progress
+status: done
 area: rust
 model: opus
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 6
 started: "2026-12-09"
-started_at: "2026-12-09T11:51:43.634Z"
+finished: "2026-12-09"
+minutes: 4
 ---
 
 # OXB-8.6 Funding: premium sampling, rate, payments
@@ -83,3 +84,4 @@ RSK-30, RSK-31, RSK-32, RSK-33; rules not yet specified are written into the spe
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 4m: oxb_engine_risk funding: FundingConfig, premium, PremiumSampler (minute samples, 8h close, estimate), funding_payments (payer ceil capped at margin, receiver floor), residual to insurance, Isolated::apply_funding; oxb_app::funding: FundingFeed over the mark log, settle, FundingEvent on evt.funding_<symbol>.0 once per (symbol, fundingTime), FundingLog history, FundingDecoder ledger entries, run_funding over FundingPositions (not wired, 8.7); spec RSK-31, RSK-33
