@@ -3,7 +3,7 @@ title: "OXB-3.11 Test: ledger conservation property tests and idempotency replay
 id: OXB-3.11
 kind: phase
 plan: OXB-3
-status: blocked
+status: done
 area: test
 model: opus
 brainstorm: no
@@ -18,6 +18,7 @@ order: 11
 started: "2026-12-09"
 rerun: yes
 minutes: 40
+finished: "2026-12-09"
 ---
 
 # OXB-3.11 Test: ledger conservation property tests and idempotency replay
@@ -96,3 +97,4 @@ LED-51, LED-20; rules not yet specified are written into the spec in the same co
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
 - 2026-12-09 in-progress → blocked (Dong Nguyen): waiting for OXB-3.12
+- 2026-12-09 blocked → done (Dong Nguyen): suites pass after OXB-3.12
