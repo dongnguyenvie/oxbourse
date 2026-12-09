@@ -37,7 +37,13 @@
 //! - [`MarkPricer`]: the mark price of a symbol, index + EMA of the book basis capped to a band
 //!   around the index, one step per 250 ms grid time (RSK-1, RSK-6).
 //!
-//! Liquidation and funding build on these types in later phases (RSK-20, RSK-30).
+//! - Liquidation ([`Liquidator`], RSK-20..27): positions at margin ratio ≥ 1 on a mark tick,
+//!   largest ratio first, closed in stages (partial, full at the bankruptcy price, then market)
+//!   by IOC orders on the matching command stream; [`settle_liquidation_fill`] posts balanced
+//!   flows between the position margin, the counterparties, fees and the insurance fund, and
+//!   reports a fund shortfall (RSK-22; ADL is v2, RSK-52).
+//!
+//! Funding builds on these types in a later phase (RSK-30).
 //! Ideas from lfest-rs (MIT/Apache, OSS-3); no code copied.
 //!
 //! [`Trade`]: oxb_engine_matching::Trade
@@ -46,25 +52,32 @@
 #![deny(missing_docs)]
 
 mod book;
+mod liquidation;
 mod margin;
 mod mark;
 mod orders;
 mod position;
 
 pub use book::{PositionBook, PositionChange};
+pub use liquidation::{
+    DEFAULT_LIQUIDATION_FEE_BPS, DEFAULT_PARTIAL_LIQUIDATION_BPS, Episode, FillSettlement,
+    LIQUIDATION_ORDER_BIT, LiqAccount, LiqFlow, LiqPosting, Liquidation, LiquidationConfig,
+    LiquidationFill, LiquidationStage, Liquidator, ShortfallPolicy, is_liquidation_order,
+    settle_liquidation_fill,
+};
 pub use margin::{
     Bracket, DEFAULT_MAX_LEVERAGE, DEFAULT_MMR_BPS, Isolated, Leverage, LeverageChange,
     MarginRatio, MarginTiers, OrderMargin, OrderRequest, check_order, fee_on, free_collateral,
     initial_margin, opening_lots, order_margin,
 };
+pub use mark::{
+    BasisSource, EMA_SCALE, MARK_BASIS_CAP_BPS, MARK_EMA_WINDOW_MS, MARK_TICK_MS, MarkConfig,
+    MarkError, MarkInput, MarkPrice, MarkPricer,
+};
 pub use orders::{
     Admission, Admitted, Conditional, Execution, OrderSize, PerpOrder, PerpOrderKind, PriceTick,
     TriggerAction, TriggerBook, TriggerCancel, TriggerCondition, TriggerKind, TriggeredOrder,
     WorkingType, admit_order, reduce_only_excess,
-};
-pub use mark::{
-    BasisSource, EMA_SCALE, MARK_BASIS_CAP_BPS, MARK_EMA_WINDOW_MS, MARK_TICK_MS, MarkConfig,
-    MarkError, MarkInput, MarkPrice, MarkPricer,
 };
 pub use oxb_engine_matching::{Lots, MemberId, Side, Ticks};
 pub use oxb_kernel_money::Amount;
@@ -125,4 +138,10 @@ pub enum RiskError {
     /// A cancel of an order that is not held for the member (SPT-8 `ORDER_NOT_OPEN`).
     #[error("order not open")]
     OrderNotOpen,
+    /// Liquidation evaluated on a last-price tick; it runs on mark ticks only (RSK-20).
+    #[error("liquidation needs a mark tick")]
+    NotMarkTick,
+    /// A liquidation fill larger than the position it closes (RSK-25).
+    #[error("liquidation fill exceeds the position")]
+    NotClosing,
 }
