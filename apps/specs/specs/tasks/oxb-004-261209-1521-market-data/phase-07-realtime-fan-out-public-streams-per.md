@@ -3,7 +3,7 @@ title: "OXB-4.7 Realtime fan-out: public streams, per-client bounded queues, con
 id: OXB-4.7
 kind: phase
 plan: OXB-4
-status: in-progress
+status: done
 area: rust
 model: opus
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 7
 started: "2026-12-09"
-started_at: "2026-12-09T09:24:25.206Z"
+finished: "2026-12-09"
+minutes: 7
 ---
 
 # OXB-4.7 Realtime fan-out: public streams, per-client bounded queues, conflation, slow-client close
@@ -67,3 +68,4 @@ MKD-20, MKD-21, XAP-20; rules not yet specified are written into the spec in the
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 7m: public streams with one pub/sub subscription per stream per replica, subscribe/unsubscribe protocol, bounded per-socket queue (WS_CLIENT_QUEUE) with conflation, trade gap notices, 4008 slow close (WS_SLOW_MS); MKD-20/21 spec
