@@ -7,6 +7,7 @@ use super::streams::Outbox;
 use super::{
     EntryKind, FundsAccount, FundsEntry, FundsPosting, FuturesPosition, LedgerSide, UseCases,
 };
+use crate::domain::{PositionSide, order_side_for_mode};
 use crate::infra;
 
 /// What `adjustFuturesMargin` returns: the position with its new margin.
@@ -38,12 +39,16 @@ pub struct AdjustFuturesMarginInput {
     pub amount: Decimal,
     /// The caller's `Idempotency-Key` (XAP-2).
     pub idempotency_key: String,
+    /// The position side: absent or `both` in one-way mode, `long` or `short` in hedge mode
+    /// (RSK-53).
+    pub position_side: Option<PositionSide>,
 }
 
 impl UseCases {
     /// Adds margin to an open isolated position from free collateral, or removes at most the
     /// removable margin at mark back to it (RSK-10, RSK-11, FUT-16): the ledger entry and the
-    /// position in one transaction. A repeated key returns the position as it is now.
+    /// position in one transaction. A repeated key returns the position as it is now. In hedge
+    /// mode the change is to the position of `positionSide` (RSK-53).
     ///
     /// # Errors
     /// `UNKNOWN_SYMBOL`, `VALIDATION_FAILED` (amount off the settle asset's decimals),
@@ -67,8 +72,20 @@ impl UseCases {
         let mut tx = self.db.begin().await?;
         let default_leverage =
             i32::try_from(market.default_leverage()).map_err(AppError::internal)?;
-        let row = infra::lock_position(&mut tx, input.member_id, &market.symbol, default_leverage)
-            .await?;
+        let dual_side = infra::hedge::share_dual_side(&mut tx, input.member_id).await?;
+        let side = order_side_for_mode(dual_side, input.position_side).ok_or_else(|| {
+            AppError::validation([oxb_kernel_core::FieldError::new(
+                "body.positionSide",
+                if dual_side {
+                    "hedge mode: LONG or SHORT (RSK-53)"
+                } else {
+                    "one-way mode: absent or BOTH (RSK-53)"
+                },
+            )])
+        })?;
+        let row =
+            super::hedge::lock_side(&mut tx, input.member_id, &market, side, default_leverage)
+                .await?;
         let mut position = position_of(&row)?;
         if position.size == 0 {
             return Err(AppError::conflict(
@@ -161,19 +178,11 @@ impl UseCases {
                     e
                 }
             })?;
-        infra::set_position(
-            &mut tx,
-            input.member_id,
-            &market.symbol,
-            position.size,
-            &position.entry_value.to_string(),
-            &position.margin.to_string(),
-            i32::try_from(position.leverage).map_err(AppError::internal)?,
-            &position.realized_pnl.to_string(),
-            now,
-        )
-        .await?;
-        let view = self.position_view(&market, &position, now).await?;
+        super::hedge::write_side(&mut tx, input.member_id, &market, side, &position, now).await?;
+        let view = self
+            .position_view(&market, &position, now)
+            .await?
+            .on_side(side);
         let mut outbox = Outbox::default();
         outbox.position(&mut tx, input.member_id, &view).await?;
         tx.commit().await?;
@@ -201,7 +210,7 @@ impl UseCases {
                 "this Idempotency-Key was used for another change",
             ));
         }
-        self.current_position(input.member_id, &input.symbol)
+        self.current_position_on(input.member_id, &input.symbol, input.position_side)
             .await
             .map(Some)
     }

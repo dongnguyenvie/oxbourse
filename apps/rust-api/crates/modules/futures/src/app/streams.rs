@@ -97,6 +97,8 @@ pub struct PositionUpdate {
     pub leverage: u32,
     pub realized_pnl: String,
     pub updated_at: DateTime<Utc>,
+    /// `both` (one-way), `long` or `short` (hedge mode, RSK-53)
+    pub position_side: &'static str,
 }
 
 /// Messages of one transaction, each with its member's sequence, sent after the commit.
@@ -177,6 +179,7 @@ impl Outbox {
                 leverage: position.leverage,
                 realized_pnl: position.realized_pnl.clone(),
                 updated_at: position.updated_at,
+                position_side: position.position_side.as_str(),
             },
         )
     }

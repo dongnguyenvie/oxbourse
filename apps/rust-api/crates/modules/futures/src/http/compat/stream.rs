@@ -290,7 +290,7 @@ fn order_trade_update(
             "R": o.reduce_only,
             "wt": shape::working_type(o),
             "ot": shape::order_type(o),
-            "ps": "BOTH",
+            "ps": o.position_side.as_compat(),
             "cp": o.close_position,
             "rp": "0",
             "pP": false,
@@ -311,7 +311,7 @@ fn position_entry(p: &FuturesPosition) -> Value {
         "up": shape::fixed(p.unrealized_pnl.as_deref().unwrap_or("0")),
         "mt": "isolated",
         "iw": shape::fixed(&p.margin),
-        "ps": "BOTH",
+        "ps": p.position_side.as_compat(),
     })
 }
 

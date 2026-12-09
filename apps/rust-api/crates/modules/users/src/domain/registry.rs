@@ -189,6 +189,12 @@ pub const REGISTRY: &[DataFate] = &[
         ),
     },
     DataFate {
+        table: "futures_position_modes",
+        fate: Fate::Keep(
+            "Trading settings: the position mode the member's positions were held in (RSK-53).",
+        ),
+    },
+    DataFate {
         table: "futures_stream_seqs",
         fate: Fate::Keep("A private stream message counter (XAP-21), no personal data."),
     },
