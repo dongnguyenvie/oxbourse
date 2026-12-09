@@ -1,5 +1,7 @@
 //! `oxb_mod_copytrading` keeps a copy wallet's funds on the ledger (CPY-10, CPY-14, ENG-583): the
-//! system account `copy:<walletId>` of the futures wallet, so every move is one balanced entry.
+//! system account `copy:<walletId>` of the futures wallet, so every move is one balanced entry. The
+//! mirroring engine (CPY-20) moves the margin of each copy into the wallet's futures account (keyed
+//! by the wallet id) and back once it is flat; the wallet's funds no position holds are both.
 
 use std::sync::Arc;
 
@@ -15,10 +17,13 @@ use oxb_mod_ledger_port::{
 };
 use uuid::Uuid;
 
+use super::copytrading_mirror::CopyBook;
+
 /// The ledger as the copytrading module's [`CopyAccounts`].
 pub struct CopytradingAccounts {
     ledger: Ledger,
     assets: Arc<AssetsReader>,
+    book: CopyBook,
 }
 
 impl CopytradingAccounts {
@@ -27,6 +32,7 @@ impl CopytradingAccounts {
         Self {
             ledger: Ledger::new(deps.clock.clone()),
             assets: AssetsModule::new(deps, Arc::new(super::AssetsAdmin::new(deps))).reader(),
+            book: CopyBook::new(deps),
         }
     }
 
@@ -121,12 +127,15 @@ impl CopyAccounts for CopytradingAccounts {
         wallet: Uuid,
         asset: Uuid,
     ) -> Result<i128, AppError> {
-        let account = self
-            .ledger
-            .account(tx, &Self::key(Self::wallet_owner(wallet), asset))
+        let funds = self
+            .book
+            .balance(tx, Self::wallet_owner(wallet), asset, SubBalance::Available)
             .await?;
-        let balances = self.ledger.balances(tx.conn(), &[account]).await?;
-        Ok(balances.first().map_or(0, |b| b.balance.minor()))
+        let free = self
+            .book
+            .balance(tx, Owner::Member(wallet), asset, SubBalance::Available)
+            .await?;
+        Ok(funds + free)
     }
 
     async fn refund(
@@ -138,6 +147,11 @@ impl CopyAccounts for CopytradingAccounts {
         amount: i64,
         key: &str,
     ) -> Result<(), AppError> {
+        // the free funds of the wallet's futures account join its funds account first, so the
+        // refund of `available` never takes the funds account below zero
+        self.book
+            .sweep_free(tx, wallet, asset, &format!("copy-sweep:{wallet}:{key}"))
+            .await?;
         self.transfer(
             tx,
             Self::wallet_owner(wallet),
@@ -149,13 +163,11 @@ impl CopyAccounts for CopytradingAccounts {
         .await
     }
 
-    // The mirroring engine (OXB-9.3) opens positions in copy wallets; until it does, a copy
-    // wallet holds none and there is nothing to close.
-    async fn open_positions(&self, _tx: &mut Tx<'_>, _wallet: Uuid) -> Result<i64, AppError> {
-        Ok(0)
+    async fn open_positions(&self, tx: &mut Tx<'_>, wallet: Uuid) -> Result<i64, AppError> {
+        CopyBook::open_count(tx.conn(), wallet).await
     }
 
-    async fn close_positions(&self, _tx: &mut Tx<'_>, _wallet: Uuid) -> Result<(), AppError> {
-        Ok(())
+    async fn close_positions(&self, _tx: &mut Tx<'_>, wallet: Uuid) -> Result<(), AppError> {
+        self.book.close_all(wallet).await
     }
 }
