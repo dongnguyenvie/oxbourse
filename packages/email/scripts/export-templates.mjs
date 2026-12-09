@@ -43,11 +43,6 @@ const TEMPLATES = {
     cta: ['ctaLabel', 'ctaUrl'],
     variants: { locale: LOCALES, cta: ['1', '0'] },
   },
-  'appeal-decided': {
-    strings: ['linkUrl'],
-    variants: { outcome: ['upheld', 'overturned'], sanction: ['ban', 'suspension'], locale: LOCALES },
-  },
-  'sms-sandbox': { strings: ['toE164', 'body'], variants: { locale: LOCALES } },
 };
 
 // Folder names of the API have no '-' (pnpm check:structure).
