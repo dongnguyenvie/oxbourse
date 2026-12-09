@@ -23,6 +23,7 @@ pub mod adapters;
 pub mod deploy;
 pub mod drivers;
 mod error;
+pub mod mark;
 pub mod marketdata;
 pub mod matching;
 pub mod metrics;
