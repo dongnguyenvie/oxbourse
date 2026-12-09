@@ -1,0 +1,14 @@
+[package]
+name = "oxb_mod_ledger_port"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lints]
+workspace = true
+
+# What other modules may use of the ledger: DTOs only, no storage, no HTTP (ENG-583). A consumer
+# declares the trait it needs in its own `app/`; `oxb_app` adapts `oxb_mod_ledger::Ledger` to it.
+[dependencies]
+oxb_kernel_money = { path = "../../kernel/money" }
+uuid.workspace = true

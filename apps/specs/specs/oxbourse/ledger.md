@@ -27,7 +27,8 @@ other modules move money only through `ledger_port`. Ideas from cala-ledger (Apa
 | ID | Rule |
 |---|---|
 | LED-10 | A **hold** reserves funds for an open order, a binary stake before round lock, or a pending withdrawal: `available = balance − Σ active holds`. Placing a hold is an entry from the member's `available` sub-balance to its `locked` sub-balance (LED-1), so holds also balance (LED-3). |
-| LED-11 | A hold is released or captured exactly once, by its id; releasing an unknown or closed hold is a no-op returning the existing result. |
+| LED-11 | A hold is released or captured exactly once, by its id; releasing an unknown or closed hold is a no-op returning the existing result. A `ledger_holds` row (available and locked account, amount, status `open` / `released` / `captured`, placing and closing entry) is locked `FOR UPDATE` while it closes; a release moves locked back to available, a capture moves locked to an account of the same asset the caller names. |
+| LED-12 | Account normal side (LED-5): member accounts and system accounts are credit-normal, except `hot_wallet:*` and `cold_wallet:*` (debit-normal, they mirror chain holdings). An account is opened on first use with a zero `ledger_balances` row. LED-6 applies to both sub-balances of a member. Errors: `LEDGER_UNBALANCED` and `INSUFFICIENT_FUNDS` are 422 (`INSUFFICIENT_FUNDS` carries `accountId`). |
 
 ## Idempotency and concurrency
 
