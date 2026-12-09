@@ -10,6 +10,9 @@
 //! - [`deploy`]: the process role (`--worker`, `DEPLOY_MODE`) and the refusals of ENG-488.
 //! - [`run()`]: HTTP, the queue workers, the events relay and the schedules under one shutdown in
 //!   the steps of ENG-575.
+//! - [`service`]: the engine services of EXC-20 (skeletons) and [`run_service`], one per binary.
+//! - [`single`]: [`run_single`], every service as a task of one process (`DEPLOY_MODE=single`).
+//! - [`metrics`]: [`MetricsSet`], the `GET /metrics` of one or several services (OBS-3).
 //! - [`document`]: the contract, built offline.
 //! - [`seed()`]: every module's seeder, in module order.
 
@@ -17,18 +20,24 @@ pub mod adapters;
 pub mod deploy;
 pub mod drivers;
 mod error;
+pub mod metrics;
 pub mod modules;
 mod observe;
 mod ready;
 mod run;
+pub mod service;
+pub mod single;
 #[cfg(test)]
 pub(crate) mod testutil;
 
 pub use deploy::{Role, check_deploy, worker_flag};
 pub use drivers::Runtime;
 pub use error::AppRunError;
+pub use metrics::MetricsSet;
 pub use observe::{ObservabilityGuard, init_observability};
-pub use run::{BLOCKING_GRACE, block_on, run};
+pub use run::{BLOCKING_GRACE, block_on, run, run_until};
+pub use service::{Service, run_service};
+pub use single::run_single;
 
 /// The staff password floor, for the first admin `oxb_bin_cli seed` writes (a bin depends on no
 /// module, ENG-581).
