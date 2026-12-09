@@ -2,7 +2,7 @@
 
 Expo SDK 58 + React Native 0.88 + Expo Router + NativeWind + React Native Reusables + React Query on an Orval-generated REST layer. Routes in
 `app/`, code in `src/` (`@/` = `src/`). Map, reasons and worked examples:
-`docs/mobile-architecture.md`. Rules: `apps/specs/specs/boilerplate/engineering.md` (*Mobile
+`docs/mobile-architecture.md`. Rules: `apps/specs/specs/oxbourse/engineering.md` (*Mobile
 structure*, *Mobile UI kit and routes*, *Mobile i18n*, *Client errors*, *Mobile API client*).
 Workflow: `docs/workflow.md`.
 

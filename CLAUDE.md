@@ -1,8 +1,8 @@
-# Boilerplate monorepo
+# Oxbourse monorepo
 
-Rust + TypeScript boilerplate (API, web, admin, mobile) with auth, realtime, files, notifications, admin console and demo modules (chats, photos, safety, moderation, store subscriptions); the API is Rust (`apps/rust-api`). Product scope and business-logic principles: `SUMMARY.md`. Business spec:
-`apps/specs/specs/boilerplate/` (start at `_index.md`); engineering rules (`ENG-<n>`):
-`apps/specs/specs/boilerplate/engineering.md`. Tasks: in the repo, `apps/specs/specs/tasks/`
+Oxbourse: open-source (Apache-2.0) self-hostable crypto exchange in Rust + TypeScript (binary options MVP, spot CLOB, USDT-M perps, copy trading, on one double-entry ledger; EVM Sepolia only); built on the boilerplate foundation (auth, realtime, files, notifications, admin console), being stripped by plan OXB-1 (demo modules and apps/mobile go). The API and engines are Rust (`apps/rust-api`); exchange spec starts at `apps/specs/specs/oxbourse/exchange.md`, no-secrets rules SEC-1..10. Product scope and business-logic principles: `SUMMARY.md`. Business spec:
+`apps/specs/specs/oxbourse/` (start at `_index.md`); engineering rules (`ENG-<n>`):
+`apps/specs/specs/oxbourse/engineering.md`. Tasks: in the repo, `apps/specs/specs/tasks/`
 (`pnpm task`, board at `/tasks` in the spec hub, ENG-538); plan with the `task-plan` skill, work a
 ticket with `task-run`, run a whole plan with workers (a worktree per phase) with `task-coordinate`.
 

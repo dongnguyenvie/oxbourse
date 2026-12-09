@@ -1,0 +1,67 @@
+---
+title: Ledger
+description: Double-entry append-only ledger in Postgres: accounts, postings, holds, idempotency, transfers between products, reconciliation.
+order: 31
+prefixes: [LED]
+covers: 'Ledger accounts, journal entries and postings, balances, holds, idempotency keys, internal transfers, partitioning, reconciliation, property tests'
+---
+
+# Ledger
+
+One ledger holds every balance of every product. Crate `crates/modules/ledger` (+ `ledger_port`);
+other modules move money only through `ledger_port`. Ideas from cala-ledger (Apache-2.0).
+
+## Model
+
+| ID | Rule |
+|---|---|
+| LED-1 | An **account** has id, owner (member id or `system:<name>`), asset, book (`real` or `paper`), wallet type (`spot`, `futures`, `binary`, `funding`), sub-balance (`available` or `locked`) and normal side (debit/credit); a member's balances are keyed by (member, asset, wallet type, sub-balance). Assets come from the registry (WAL-2); one asset on several chains is one ledger asset (WAL-3). System accounts: `fees`, `insurance:<asset>`, `binary_pool`, `hot_wallet:<asset>`, `cold_wallet:<asset>`, `deposits_pending`, `withdrawals_pending`, `mm`. |
+| LED-2 | A **journal entry** has id, idempotency key, kind (`deposit`, `withdrawal`, `transfer`, `trade`, `fee`, `binary_stake`, `binary_payout`, `funding`, `liquidation`, `insurance`, `adjustment`), reference (order/trade/round id), created_at, and ≥ 2 **postings** (account, amount in minor units, debit or credit). |
+| LED-3 | **Conservation**: in every entry, per asset, the sum of debits equals the sum of credits. An entry that does not balance is rejected before write (`LEDGER_UNBALANCED`) and never stored. Checked again by a Postgres constraint trigger at commit. |
+| LED-4 | Append-only: postings and entries are never updated or deleted (no `UPDATE`/`DELETE` grants on those tables for the app role). A mistake is fixed by a reversing entry of kind `adjustment` that cites the original. |
+| LED-5 | An account's balance = Σ credits − Σ debits (credit-normal) of its postings; a cached `balances` row per account is updated in the same transaction with an optimistic version, so balance reads are O(1). |
+| LED-6 | Member accounts never go negative: an entry that would make available < 0 is rejected (`INSUFFICIENT_FUNDS`). System accounts may (e.g. `hot_wallet` mirrors chain). |
+
+## Holds
+
+| ID | Rule |
+|---|---|
+| LED-10 | A **hold** reserves funds for an open order, a binary stake before round lock, or a pending withdrawal: `available = balance − Σ active holds`. Placing a hold is an entry from the member's `available` sub-balance to its `locked` sub-balance (LED-1), so holds also balance (LED-3). |
+| LED-11 | A hold is released or captured exactly once, by its id; releasing an unknown or closed hold is a no-op returning the existing result. |
+
+## Idempotency and concurrency
+
+| ID | Rule |
+|---|---|
+| LED-20 | Every write carries an idempotency key, unique per book; a repeat with the same key and same payload returns the first entry; with a different payload → `IDEMPOTENCY_CONFLICT`. Engine events use `<engine>:<shard>:<seq>` as key, so replay never double-posts. |
+| LED-21 | Concurrent writes to one account serialise on its `balances` row (`SELECT … FOR UPDATE` in account-id order to avoid deadlock); the ledger-writer batches up to 500 entries per transaction. |
+
+## Transfers
+
+| ID | Rule |
+|---|---|
+| LED-30 | `createTransfer { asset, amount, from, to }` moves available funds between the member's own wallets (spot, futures, binary, funding) in one entry. Futures → other wallets is limited to available margin that leaves maintenance margin covered (RSK-12). |
+| LED-31 | Member-to-member transfers (by member id or email, off-chain, free) are v2 behind `INTERNAL_TRANSFER_ENABLED`; they are ledger entries only (WAL-0), with an OTP step-up (SEC-9). |
+
+## Storage and scale
+
+| ID | Rule |
+|---|---|
+| LED-40 | `ledger_postings` and `ledger_entries` are range-partitioned by month on `created_at`; partitions are created ahead by a scheduled job (3 months), and old partitions stay online (no deletion of ledger history). |
+| LED-41 | Amount columns are `numeric(39,0)` with `CHECK (amount > 0)`; the side is a separate enum column. |
+| LED-42 | `pnpm --filter rust-api check:user-data` lists ledger tables: a purged member's ledger rows are kept (legal record), owner id stays, PII lives elsewhere. |
+
+## Reconciliation and tests
+
+| ID | Rule |
+|---|---|
+| LED-50 | A reconciliation job (hourly, and on demand from the admin console) checks: per asset and book, Σ all postings = 0 net; each cached balance = sum of its postings; Σ member+system balances of an on-chain asset = hot + cold wallet chain balances ± pending; engine positions/orders hold amounts = ledger holds. Drift raises `ledger_reconciliation_drift` metric and an admin alert; it never auto-corrects. |
+| LED-51 | Property tests (proptest) generate random sequences of deposits, transfers, holds, trades, fees and reversals and assert after each step: LED-3 per entry, Σ balances = 0 per asset, no member balance < 0, available = balance − holds, replay of the same entries with the same keys changes nothing (LED-20). |
+| LED-52 | The ledger never uses floats (EXC-10); conversions to display strings live in `packages/core` and `crates/kernel/core` money helpers, round-trip tested. |
+
+## Parity notes
+
+Matches: wallet types (spot, USDT-M futures, funding) with free / locked balances, transfer types
+(`MAIN_UMFUTURE`-style pairs, mapped in the compat API), asset ledger history. Changes: a binary
+wallet; every movement is a double-entry journal entry visible to staff. Out of scope: margin
+wallet, earn, dust conversion.

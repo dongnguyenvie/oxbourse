@@ -17,5 +17,5 @@ points to them, so there is one copy to keep current (ENG-536).
 5. Tasks: `apps/specs/specs/tasks/` and `pnpm task` (ENG-538). The planning and ticket skills are
    in `packages/repo-skills/skills/` (`task-plan`, `task-run`, `task-coordinate`); `pnpm skills:link` links them into
    `.claude/skills` and `.agents/skills`.
-6. The rules themselves, with IDs: `apps/specs/specs/boilerplate/engineering.md`; the business
-   spec: `apps/specs/specs/boilerplate/_index.md`.
+6. The rules themselves, with IDs: `apps/specs/specs/oxbourse/engineering.md`; the business
+   spec: `apps/specs/specs/oxbourse/_index.md`.

@@ -1,5 +1,5 @@
 {
-  "prefix": "RB",
+  "prefix": "OXB",
   "tasksDir": "apps/specs/specs/tasks",
   "areas": ["api", "rust", "web", "mobile", "core", "email", "spec", "docs", "infra", "test"],
   "models": ["opus", "sonnet", "haiku"],
