@@ -15,6 +15,7 @@ use oxb_kernel_platform::{Deps, Module};
 use crate::AppRunError;
 
 mod admin;
+mod apikeys;
 mod appconfig;
 mod assets;
 mod auth;
@@ -45,6 +46,7 @@ pub fn build(deps: &Deps) -> Result<Vec<Box<dyn Module>>, AppRunError> {
         ledger::module(deps),
         marketdata::module(deps),
         spot::module(deps),
+        apikeys::module(deps),
     ])
 }
 
