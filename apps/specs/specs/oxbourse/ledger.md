@@ -36,6 +36,7 @@ other modules move money only through `ledger_port`. Ideas from cala-ledger (Apa
 |---|---|
 | LED-20 | Every write carries an idempotency key, unique per book; a repeat with the same key and same payload returns the first entry; with a different payload → `IDEMPOTENCY_CONFLICT`. Engine events use `<engine>:<shard>:<seq>` as key, so replay never double-posts. |
 | LED-21 | Concurrent writes to one account serialise on its `balances` row (`SELECT … FOR UPDATE` in account-id order to avoid deadlock); the ledger-writer batches up to 500 entries per transaction. |
+| LED-22 | Idempotency detail (LED-20): keys live in `ledger_idempotency_keys` (primary key book + key, 1–200 characters) with the SHA-256 fingerprint of the payload (kind, reference, reversed entry, postings in canonical order) and the first entry; an entry's accounts are all in one book (else `LEDGER_UNBALANCED`); `IDEMPOTENCY_CONFLICT` is 409; a replayed hold placement returns the first hold. The ledger-writer runs one task per engine event subject `evt.<engine>.<shard>` (EXC-21): an engine decoder turns each event into zero or more entries, keyed `<engine>:<shard>:<seq>` and `:<n>` from the second entry of an event; up to 500 events post in one transaction that also moves the subject's cursor in `ledger_writer_cursors`, so a restart resumes after the last committed batch. A refused entry or an undecodable event rolls its batch back and stops the writer with an error log, never skipping the event. |
 
 ## Transfers
 

@@ -3,8 +3,10 @@
 //! sees sqlx. [`Ledger`] is what other modules use, through `oxb_app` adapters (ENG-583).
 
 mod ledger;
+pub mod writer;
 
 pub use ledger::Ledger;
+pub use writer::{EngineEntry, EnginePosting, EventDecoder, LedgerWriter};
 
 use std::sync::Arc;
 

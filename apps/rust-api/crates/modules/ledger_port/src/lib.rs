@@ -93,6 +93,9 @@ pub struct NewEntry {
 pub struct PostedEntry {
     pub id: Uuid,
     pub created_at_unix_ms: i64,
+    /// True when the idempotency key was already used with the same payload: this is the first
+    /// entry and nothing new was written (LED-20).
+    pub replayed: bool,
 }
 
 /// A hold to place (LED-10): `amount` moves from the member's `available` account of the wallet
