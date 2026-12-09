@@ -85,12 +85,9 @@ impl UseCases {
         )
         .await?;
         let nickname = copy_wallets::portfolio_nickname(tx.conn(), row.portfolio_id).await?;
-        let available = self
-            .accounts
-            .available(&mut tx, row.id, row.asset_id)
-            .await?;
+        let view = self.wallet_view(&mut tx, row, nickname).await?;
         tx.commit().await?;
-        Ok(CopyWallet::of(row, nickname, available))
+        Ok(view)
     }
 }
 

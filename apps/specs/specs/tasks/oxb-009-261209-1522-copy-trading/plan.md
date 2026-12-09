@@ -57,6 +57,7 @@ Spec: `apps/specs/specs/oxbourse/` — CPY-1, CPY-20, CPY-30 and the rules each 
 | [OXB-9.11](./phase-11-test-mirroring-idempotency-isolation-profit-share) | Test: mirroring idempotency, isolation, profit-share property tests | test | opus | no | OXB-9.1, OXB-9.2, OXB-9.3, OXB-9.4, OXB-9.5, OXB-9.6, OXB-9.7, OXB-9.8, OXB-9.9, OXB-9.10 |
 | [OXB-9.12](./phase-12-lead-portfolio-trading-and-funding) | Lead portfolio trading and funding | rust | opus | no | OXB-9.3 |
 | [OXB-9.13](./phase-13-fix-mirroring-p99-is-414-508) | Fix: Mirroring p99 is 414-508 ms for 1000 copiers; CPY-24 requires <= 200 ms | rust | opus | no | — |
+| [OXB-9.14](./phase-14-copy-wallet-equity-and-pnl) | Copy wallet equity and PnL | rust | sonnet | no | OXB-9.7 |
 <!-- phases:end -->
 
 ## Success criteria

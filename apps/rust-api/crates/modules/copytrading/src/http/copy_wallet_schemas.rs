@@ -90,6 +90,20 @@ pub struct CopyWalletBody {
     invested: String,
     /// Funds in the wallet no position holds, minor units of USDT
     available: String,
+    /// Held by open orders and positions, minor units of USDT
+    margin: String,
+    /// Unrealized PnL of the open positions at the marks, minor units of USDT (may be negative)
+    unrealized_pnl: String,
+    /// Free funds + position margin + unrealized PnL, minor units of USDT; 0 once closed
+    equity: String,
+    /// Realized PnL net of fees, funding and profit shares, minor units of USDT (may be negative); null once closed
+    #[schema(nullable = true)]
+    realized_pnl: Option<String>,
+    /// Return on invested in basis points (may be negative); null once closed or with nothing invested
+    #[schema(nullable = true)]
+    roi_bps: Option<i64>,
+    /// Profit shares paid to the lead, minor units of USDT
+    profit_shares_paid: String,
     created_at: DateTime<Utc>,
     updated_at: DateTime<Utc>,
     #[schema(nullable = true)]
@@ -112,6 +126,12 @@ impl From<CopyWallet> for CopyWalletBody {
             max_loss_bps: w.max_loss_bps,
             invested: w.invested.to_string(),
             available: w.available.to_string(),
+            margin: w.margin.to_string(),
+            unrealized_pnl: w.unrealized_pnl.to_string(),
+            equity: w.equity.to_string(),
+            realized_pnl: w.realized_pnl.map(|r| r.to_string()),
+            roi_bps: w.roi_bps,
+            profit_shares_paid: w.profit_shares_paid.to_string(),
             created_at: w.created_at,
             updated_at: w.updated_at,
             closed_at: w.closed_at,

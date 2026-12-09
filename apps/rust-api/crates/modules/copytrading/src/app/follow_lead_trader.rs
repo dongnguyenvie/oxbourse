@@ -146,9 +146,9 @@ impl UseCases {
                 &format!("copy-fund:{wallet_id}"),
             )
             .await?;
-        let available = self.accounts.available(&mut tx, wallet_id, asset).await?;
+        let view = self.wallet_view(&mut tx, row, portfolio.nickname).await?;
         tx.commit().await?;
-        Ok(CopyWallet::of(row, portfolio.nickname, available))
+        Ok(view)
     }
 }
 
