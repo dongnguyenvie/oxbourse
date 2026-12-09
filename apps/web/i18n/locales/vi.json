@@ -72,7 +72,8 @@
         "queues": "Hàng chờ",
         "manage": "Quản lý",
         "setup": "Cấu hình"
-      }
+      },
+      "markets": "Thị trường"
     }
   },
   "auth": {
@@ -192,7 +193,9 @@
       "ALREADY_CLOSED": "Yêu cầu này đã được đóng.",
       "INVALID_RANGE": "Chọn khoảng từ 1 đến 366 ngày, không kết thúc sau hôm nay.",
       "CAMPAIGN_NOT_EDITABLE": "Không thể sửa chiến dịch này nữa. Hãy tải lại để xem trạng thái hiện tại.",
-      "INVALID_SCHEDULE": "Hãy chọn thời điểm từ bây giờ đến tối đa 30 ngày tới."
+      "INVALID_SCHEDULE": "Hãy chọn thời điểm từ bây giờ đến tối đa 30 ngày tới.",
+      "MARKET_EXISTS": "Đã có thị trường với mã này.",
+      "UNKNOWN_SYMBOL": "Thị trường này không còn tồn tại. Hãy tải lại danh sách."
     },
     "roles": {
       "admin": "Quản trị viên",
@@ -563,6 +566,52 @@
     },
     "actions": {
       "cancel": "Hủy"
+    },
+    "markets": {
+      "title": "Thị trường",
+      "empty": "Chưa có thị trường spot nào.",
+      "notServed": "Chưa có shard engine",
+      "columns": {
+        "symbol": "Thị trường",
+        "tickSize": "Bước giá",
+        "stepSize": "Bước khối lượng",
+        "minNotional": "Giá trị tối thiểu",
+        "fees": "Phí maker / taker (bps)",
+        "lastPrice": "Giá gần nhất",
+        "status": "Trạng thái",
+        "actions": "Thao tác"
+      },
+      "status": { "TRADING": "Đang giao dịch", "HALTED": "Tạm dừng" },
+      "fields": {
+        "baseAsset": "Tài sản cơ sở",
+        "quoteAsset": "Tài sản định giá",
+        "symbol": "Mã",
+        "tickSize": "Bước giá (định giá trên cơ sở)",
+        "stepSize": "Bước khối lượng (cơ sở)",
+        "minNotional": "Giá trị tối thiểu (định giá)",
+        "makerFeeBps": "Phí maker (bps)",
+        "takerFeeBps": "Phí taker (bps)",
+        "priceBandBps": "Biên giá (bps)",
+        "marketMaxSlippageBps": "Trượt giá tối đa (bps)"
+      },
+      "create": {
+        "button": "Thị trường mới",
+        "title": "Thị trường spot mới",
+        "body": "Chọn tài sản cơ sở và tài sản định giá trong danh mục. Kích thước phải tạo ra số nguyên đơn vị nhỏ nhất; thị trường bắt đầu ở trạng thái giao dịch.",
+        "submit": "Tạo thị trường",
+        "done": "Đã tạo {symbol}."
+      },
+      "halt": {
+        "button": "Tạm dừng",
+        "title": "Tạm dừng {symbol}?",
+        "body": "Lệnh mới bị từ chối cho đến khi bạn mở lại. Thành viên vẫn hủy được lệnh; sổ lệnh giữ nguyên.",
+        "confirm": "Tạm dừng thị trường",
+        "done": "Đã tạm dừng {symbol}."
+      },
+      "resume": {
+        "button": "Mở lại",
+        "done": "Đã mở lại {symbol}."
+      }
     }
   },
   "legal": {

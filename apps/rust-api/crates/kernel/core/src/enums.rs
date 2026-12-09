@@ -575,6 +575,8 @@ pub enum PermissionKey {
     AdminWrite,
     #[serde(rename = "campaign:write")]
     CampaignWrite,
+    #[serde(rename = "exchange:markets_write")]
+    ExchangeMarketsWrite,
 }
 
 impl PermissionKey {
@@ -596,6 +598,7 @@ impl PermissionKey {
         PermissionKey::AppConfigWrite,
         PermissionKey::AdminWrite,
         PermissionKey::CampaignWrite,
+        PermissionKey::ExchangeMarketsWrite,
     ];
 
     /// The persisted string.
@@ -617,6 +620,7 @@ impl PermissionKey {
             PermissionKey::AppConfigWrite => "app_config:write",
             PermissionKey::AdminWrite => "admin:write",
             PermissionKey::CampaignWrite => "campaign:write",
+            PermissionKey::ExchangeMarketsWrite => "exchange:markets_write",
         }
     }
 }
