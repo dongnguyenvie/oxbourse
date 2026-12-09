@@ -57,6 +57,7 @@ Spec: `apps/specs/specs/oxbourse/` — FUT-1, RSK-1, RSK-20, RSK-30 and the rule
 | [OXB-8.11](./phase-11-admin-risk-pages-insurance-fund-funding) | Admin: risk pages, insurance fund, funding history | web | sonnet | no | OXB-8.7 |
 | [OXB-8.12](./phase-12-test-pnl-margin-liquidation-funding-tables) | Test: PnL, margin, liquidation, funding tables, conservation, replay | test | opus | no | OXB-8.1, OXB-8.2, OXB-8.3, OXB-8.4, OXB-8.5, OXB-8.6, OXB-8.7, OXB-8.8, OXB-8.9, OXB-8.10, OXB-8.11 |
 | [OXB-8.13](./phase-13-risk-service-loop-mark-funding-liquidation) | Risk service loop: mark, funding, liquidation wiring | rust | opus | no | OXB-8.7 |
+| [OXB-8.14](./phase-14-trigger-orders-stop-stop-limit-tp) | Trigger orders (stop, stop-limit, TP/SL) and futures depth | rust | opus | no | OXB-8.9 |
 <!-- phases:end -->
 
 ## Success criteria

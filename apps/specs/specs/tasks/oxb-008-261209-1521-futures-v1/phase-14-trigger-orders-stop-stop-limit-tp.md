@@ -1,0 +1,93 @@
+---
+title: "OXB-8.14 Trigger orders (stop, stop-limit, TP/SL) and futures depth"
+id: OXB-8.14
+kind: phase
+plan: OXB-8
+status: in-progress
+area: rust
+model: opus
+brainstorm: no
+priority: P0
+owner: Dong Nguyen
+branch: task/oxb-8-14
+blocked_by: [OXB-8.9]
+specs: [FUT-3, FUT-7, FUT-8, FUT-9, FUT-12, FUT-17, RSK-24, RSK-28]
+created: 2026-12-09
+updated: "2026-12-09"
+order: 14
+started: "2026-12-09"
+started_at: "2026-12-09T13:22:45.178Z"
+---
+
+# OXB-8.14 Trigger orders (stop, stop-limit, TP/SL) and futures depth
+
+Plan: [OXB-8](./plan)
+
+## Goal
+
+Stop, stop-limit and TP/SL orders are taken by `placeFuturesOrder` and the compat API, held
+`untriggered` until a mark or last tick fires them through `TriggerBook` in the risk service, and
+the futures page shows a live order book from a public futures depth operation and stream.
+
+## Spec
+
+FUT-3, FUT-7..10, FUT-12, FUT-17, RSK-24, RSK-28; new rules take the next free FUT / XAP / XUI /
+MKD ids on the branch (ENG-531).
+
+## Files owned
+
+- Create: `apps/rust-api/migrations/<ts>_futures_trigger_orders.sql`,
+  `apps/rust-api/crates/modules/futures/src/app/triggers.rs`,
+  `apps/rust-api/crates/modules/futures/src/{app,http}/get_futures_depth.rs`,
+  `apps/rust-api/crates/app/src/adapters/futures_depth.rs`, web order book panel under
+  `apps/web/app/features/futures-trade/`
+- Modify: `apps/rust-api/crates/modules/futures/**` (order types, gateway, cancel, projector,
+  streams, compat), `apps/rust-api/crates/app/src/risk/mod.rs`, `apps/rust-api/crates/app/src/adapters/{futures_matching,spot_depth,mod}.rs`,
+  `apps/rust-api/crates/app/src/modules/futures.rs`, `packages/core` (futures enums),
+  `apps/web/app/features/futures-trade/**`, the futures page, `apps/web/i18n/locales/{en,vi}.json`,
+  `apps/specs/specs/oxbourse/{futures,trading-api,trading-web,market-data}.md`
+
+## Steps
+
+1. Base `origin/plan/oxb-8`, merge `origin/task/oxb-8-9` (merge, never rebase).
+2. Migration (timestamp after every migration on the branch): `futures_orders` stop columns
+   (`stop_price`, `working_type`, `close_position`, `parent_order_id`, `trigger_msg_id`,
+   `triggered_at`), types `stop_market` / `stop_limit` / `take_profit` / `stop_loss`, status
+   `untriggered`.
+3. `placeFuturesOrder` contract: types, `stopPrice`, `workingType`, `closePosition`, attached
+   `takeProfitPrice` / `stopLossPrice`; admission (FUT-9, `WOULD_IMMEDIATELY_TRIGGER`), the
+   `untriggered` row and its hold; cancel and cancel-all of untriggered orders.
+4. Risk loop: trigger book from the stored untriggered orders on every mark tick and every last
+   price of `evt.perp.<shard>`; fired orders turn `pending` in one transaction (OCO siblings and
+   reduce-only leftovers expire) and are appended under `trigger:<symbol>:<mark|last>:<seq>:<id>`;
+   a lost append is sent again; liquidation expires the member's conditional orders.
+5. Projector: an order that ends unfilled expires its attached TP/SL; a position that goes flat
+   expires its armed TP/SL (FUT-8).
+6. Compat `/fapi/v1/order` types `STOP`, `STOP_MARKET`, `TAKE_PROFIT_MARKET` with `stopPrice`,
+   `workingType`, `closePosition`; order shapes and `ORDER_TRADE_UPDATE` carry them; private
+   `orders` frames too.
+7. `getFuturesDepth` and `depth.<symbol>` for perp symbols, on the spot market-data feed of the perp
+   shards.
+8. Web: stop / stop-limit types and TP/SL fields in `features/futures-trade`, order book panel on
+   the futures page (EN, VI).
+9. Spec, then `pnpm task done OXB-8.13 --note "triggers moved to OXB-8.14"`.
+
+## Acceptance
+
+- [ ] Conditional orders are admitted by FUT-9, held `untriggered` with their margin, fired by
+      `TriggerBook` on mark or last ticks under the FUT-7 message id, OCO and reduce-only rules
+      applied (FUT-7, FUT-8, FUT-10); integer money only, every hold released once.
+- [ ] Attached TP/SL arm on the parent's first fill and expire when it ends unfilled; armed TP/SL
+      expire when the position goes flat (FUT-8).
+- [ ] Futures depth snapshot and stream; the futures page shows the book and takes stop and TP/SL
+      orders.
+
+## Gates
+
+- [ ] `pnpm gates:rust`, `pnpm gates:web`, `pnpm lint:spec` 0 duplicates; no tests (OXB-8.12).
+
+## Notes
+
+## Log
+
+- 2026-12-09 todo → in-progress (Dong Nguyen)
