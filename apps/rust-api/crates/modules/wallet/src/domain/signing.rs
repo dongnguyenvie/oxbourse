@@ -9,8 +9,11 @@ pub const SEND_BATCH: i64 = 20;
 /// A `broadcast` transaction the node has not mined is sent again (the same signed bytes, WAL-25)
 /// this long after the last send.
 pub const REBROADCAST_AFTER: TimeDelta = TimeDelta::seconds(60);
-/// Gas of a plain value transfer.
+/// Gas of a plain value transfer to an existing account: the least a limit is, never the limit a
+/// native transfer is signed with (a transfer that creates the account costs more, WAL-22).
 pub const NATIVE_TRANSFER_GAS: u64 = 21_000;
+/// The most gas a transfer is signed with: a node estimate above it is refused, not signed.
+pub const MAX_TRANSFER_GAS: u64 = 1_000_000;
 /// The lowest tip offered, wei per gas (1 gwei): a node that suggests less would leave the
 /// transaction waiting.
 pub const MIN_PRIORITY_FEE: u128 = 1_000_000_000;
@@ -104,9 +107,13 @@ pub fn fee_caps(base_fee: u128, suggested_tip: u128) -> (u128, u128) {
 }
 
 /// The gas limit of an estimated call: the estimate plus a fifth, so a state change between the
-/// estimate and the block does not run the transaction out of gas.
-pub fn gas_limit(estimate: u64) -> u64 {
-    estimate.saturating_add(estimate / 5)
+/// estimate and the block does not run the transaction out of gas; at least a plain transfer's gas
+/// and at most `MAX_TRANSFER_GAS` (`None` when the estimate is beyond it).
+pub fn gas_limit(estimate: u64) -> Option<u64> {
+    let limit = estimate
+        .saturating_add(estimate / 5)
+        .max(NATIVE_TRANSFER_GAS);
+    (limit <= MAX_TRANSFER_GAS).then_some(limit)
 }
 
 /// Whether a transaction mined in block `mined` is final at head `head` with `required`

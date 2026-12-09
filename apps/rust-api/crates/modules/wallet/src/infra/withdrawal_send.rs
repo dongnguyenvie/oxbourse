@@ -63,14 +63,19 @@ impl ChainWriter for EvmChain {
         to: &str,
         value: u128,
         data: &[u8],
-    ) -> Result<u64, AppError> {
+    ) -> Result<Option<u64>, AppError> {
         let from = Address::parse(from).map_err(chain_err)?;
         let to = Address::parse(to).map_err(chain_err)?;
-        self.client()
+        match self
+            .client()
             .await?
             .estimate_gas(&from, &to, value, data)
             .await
-            .map_err(chain_err)
+        {
+            Ok(gas) => Ok(Some(gas)),
+            Err(e) if e.is_execution_reverted() => Ok(None),
+            Err(e) => Err(chain_err(e)),
+        }
     }
 
     async fn send_raw(&self, raw: &str) -> Result<SendOutcome, AppError> {

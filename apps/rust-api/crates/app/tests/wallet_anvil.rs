@@ -115,10 +115,6 @@ impl Anvil {
                 &port.to_string(),
                 "--chain-id",
                 &CHAIN_ID.to_string(),
-                // Sepolia's fork. From Amsterdam (EIP-8037) a transfer that creates an account costs
-                // more than the 21 000 gas the signing path gives a native transfer.
-                "--hardfork",
-                "osaka",
                 "--silent",
             ])
             .stdout(Stdio::null())
@@ -797,9 +793,7 @@ async fn wallet_end_to_end_on_anvil() {
         r.body
     );
     assert_eq!(withdrawal_status(&app, &rid).await, "approved");
-    wallet.run_withdrawal_send().await.unwrap();
-    assert_eq!(withdrawal_status(&app, &rid).await, "broadcast");
-    anvil.mine(12).await;
+    // The estimate of a call that reverts fails the withdrawal before anything is signed (WAL-22).
     wallet.run_withdrawal_send().await.unwrap();
     assert_eq!(withdrawal_status(&app, &rid).await, "failed");
     assert_eq!(funding(&app, &alice.id, ETH_ASSET, "locked").await, 0);
