@@ -847,3 +847,66 @@ async fn stats_come_from_the_portfolio_account() {
     assert_eq!((pnl, days, win), (80 * USDT, 8, 10_000));
     assert_eq!(equity, 1_000 * USDT);
 }
+
+/// ENG-575: the process stops by aborting the engine's background tasks and then closing the
+/// database pool, which waits for every connection in use. The batch tasks of the dispatcher
+/// belong to the dispatcher (a `JoinSet`), so aborting it cancels the batches in flight: none is
+/// left holding a connection, and the shutdown does not wait on a slow futures engine.
+#[tokio::test]
+async fn shutdown_with_batches_in_flight_cancels_them() {
+    use std::sync::atomic::Ordering;
+    use std::time::{Duration as Wait, Instant};
+
+    let h = harness!();
+    let lead = h.lead(10_000).await;
+    h.venue
+        .lead_leverage
+        .lock()
+        .unwrap()
+        .insert(lead.portfolio, 10);
+    let a = h.member(2_000).await;
+    h.follow_ratio(&a, lead.portfolio, 1_000).await;
+    h.lead_fill(lead.portfolio, "buy", "1", "50000").await;
+    // a futures engine that answers an order in a minute: the batch stays in flight
+    *h.venue.place_delay.lock().unwrap() = Wait::from_secs(60);
+
+    let tasks: Vec<_> = h.engine.tasks().into_iter().map(tokio::spawn).collect();
+    let began = Instant::now();
+    while h.venue.placing.load(Ordering::SeqCst) == 0 {
+        assert!(
+            began.elapsed() < Wait::from_secs(20),
+            "a batch never reached the futures engine"
+        );
+        tokio::time::sleep(Wait::from_millis(20)).await;
+    }
+
+    // the process stops: the background tasks are aborted, as `run` does
+    let stopped = Instant::now();
+    for t in &tasks {
+        t.abort();
+    }
+    for t in tasks {
+        assert!(t.await.unwrap_err().is_cancelled());
+    }
+    while h.venue.placing.load(Ordering::SeqCst) != 0 {
+        assert!(
+            stopped.elapsed() < Wait::from_secs(5),
+            "a batch task outlived its dispatcher"
+        );
+        tokio::time::sleep(Wait::from_millis(20)).await;
+    }
+    // and no connection stays checked out for the pool close to wait on
+    loop {
+        let pool = h.pool();
+        let in_use = pool.size() as usize - pool.num_idle();
+        if in_use == 0 {
+            break;
+        }
+        assert!(
+            stopped.elapsed() < Wait::from_secs(5),
+            "{in_use} connections still in use after the shutdown"
+        );
+        tokio::time::sleep(Wait::from_millis(20)).await;
+    }
+    assert!(stopped.elapsed() < Wait::from_secs(5));
+}

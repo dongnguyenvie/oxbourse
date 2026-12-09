@@ -76,6 +76,9 @@ pub struct TestVenue {
     pub unrealized: Mutex<HashMap<Uuid, i128>>,
     /// Waits before answering an order (a slow futures engine).
     pub place_delay: Mutex<Duration>,
+    /// Order placements in flight now: counted while `place` runs, and not any more once its
+    /// future is dropped (a cancelled batch).
+    pub placing: std::sync::atomic::AtomicUsize,
     next_order: AtomicI64,
 }
 
@@ -208,6 +211,14 @@ impl MirrorVenue for TestVenue {
     }
 
     async fn place(&self, order: &CopyOrder) -> Result<CopyPlaced, AppError> {
+        struct InFlight<'a>(&'a std::sync::atomic::AtomicUsize);
+        impl Drop for InFlight<'_> {
+            fn drop(&mut self) {
+                self.0.fetch_sub(1, Ordering::SeqCst);
+            }
+        }
+        self.placing.fetch_add(1, Ordering::SeqCst);
+        let _in_flight = InFlight(&self.placing);
         let delay = *self.place_delay.lock().unwrap();
         if !delay.is_zero() {
             tokio::time::sleep(delay).await;
@@ -324,6 +335,7 @@ pub async fn start() -> Option<H> {
         lead_leverage: Mutex::default(),
         unrealized: Mutex::default(),
         place_delay: Mutex::new(Duration::ZERO),
+        placing: std::sync::atomic::AtomicUsize::new(0),
         next_order: AtomicI64::new(0),
     });
     let cases = Arc::new(UseCases::new(
