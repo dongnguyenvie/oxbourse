@@ -125,10 +125,3 @@ impl UseCases {
         Ok(after)
     }
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket OXB-3.11: integration: approval by the requester is FOUR_EYES_REQUIRED; a second approval is ADJUSTMENT_DECIDED; an approved credit posts one balanced adjustment entry"]
-    fn approve_ledger_adjustment_rules() {}
-}

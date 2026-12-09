@@ -1,0 +1,13 @@
+{
+  "name": "@repo/compat-contract",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Dev-only compat API contract suite (XAP-32): a ccxt exchange class with Oxbourse base URLs against the compat spot surface",
+  "type": "module",
+  "scripts": {
+    "test:contract": "node --test --test-concurrency=1 tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "ccxt": "4.5.93"
+  }
+}

@@ -44,3 +44,12 @@ oxb_infra_eventlog = { path = "../../infra/eventlog", default-features = false }
 sha2.workspace = true
 tokio.workspace = true
 tracing.workspace = true
+
+[dev-dependencies]
+oxb_kernel_testkit = { path = "../../kernel/testkit" }
+oxb_infra_events = { path = "../../infra/events" }
+oxb_infra_queue = { path = "../../infra/queue", default-features = false }
+oxb_infra_eventlog = { path = "../../infra/eventlog" }
+# Property tests of LED-51; no fork / timeout runner.
+proptest = { version = "=1.12.0", default-features = false, features = ["std"] }
+tokio = { workspace = true, features = ["test-util"] }

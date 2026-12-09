@@ -170,3 +170,120 @@ pub async fn run<F: PriceFeed>(
         tokio::time::sleep(delay).await;
     }
 }
+
+#[cfg(all(test, feature = "contract", feature = "replay"))]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+    use crate::contract::{After, Server};
+    use crate::replay::{Pace, ReplayFeed};
+
+    #[test]
+    fn backoff_doubles_with_jitter_and_caps() {
+        let mut b = Backoff::new(Duration::from_millis(500), Duration::from_secs(30)).with_seed(1);
+        let mut ceiling = Duration::from_millis(500);
+        for _ in 0..12 {
+            let d = b.next_delay();
+            assert!(d >= ceiling / 2 && d <= ceiling, "{d:?} vs {ceiling:?}");
+            ceiling = (ceiling * 2).min(BACKOFF_MAX);
+        }
+        for _ in 0..50 {
+            assert!(b.next_delay() <= BACKOFF_MAX);
+        }
+        b.reset();
+        assert!(b.next_delay() <= BACKOFF_BASE, "reset starts over");
+        // The same seed is the same sequence.
+        let mut x = Backoff::default().with_seed(9);
+        let mut y = Backoff::default().with_seed(9);
+        assert_eq!(
+            (0..10).map(|_| x.next_delay()).collect::<Vec<_>>(),
+            (0..10).map(|_| y.next_delay()).collect::<Vec<_>>()
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn silence_past_the_heartbeat_reconnects() {
+        struct Counting(u32);
+        #[async_trait]
+        impl PriceFeed for Counting {
+            fn source(&self) -> &str {
+                "counting"
+            }
+            async fn connect(&mut self) -> Result<()> {
+                self.0 += 1;
+                Ok(())
+            }
+            async fn next_tick(&mut self) -> Result<Option<Tick>> {
+                std::future::pending().await
+            }
+        }
+        let (tx, _rx) = mpsc::channel(1);
+        let mut feed = Counting(0);
+        let mut b = Backoff::default();
+        let run = run(&mut feed, &tx, Duration::from_secs(10), &mut b);
+        let _ = tokio::time::timeout(Duration::from_secs(60), run).await;
+        assert!(feed.0 >= 3, "connected {} times in 60 s", feed.0);
+    }
+
+    #[tokio::test]
+    async fn input_error_stops_run_without_reconnect() {
+        struct Bad;
+        #[async_trait]
+        impl PriceFeed for Bad {
+            fn source(&self) -> &str {
+                "bad"
+            }
+            async fn connect(&mut self) -> Result<()> {
+                Err(FeedError::Input("no symbols".into()))
+            }
+            async fn next_tick(&mut self) -> Result<Option<Tick>> {
+                Ok(None)
+            }
+        }
+        let (tx, _rx) = mpsc::channel(1);
+        let err = run(
+            &mut Bad,
+            &tx,
+            Duration::from_secs(1),
+            &mut Backoff::default(),
+        )
+        .await
+        .unwrap_err();
+        assert!(matches!(err, FeedError::Input(_)));
+    }
+
+    #[tokio::test]
+    async fn run_stops_when_the_receiver_is_gone() {
+        let mut feed = ReplayFeed::from_jsonl(
+            r#"{"source":"a","symbol":"X","price":"1","tsMs":1}"#,
+            Pace::Instant,
+        )
+        .unwrap();
+        let (tx, rx) = mpsc::channel(1);
+        drop(rx);
+        run(
+            &mut feed,
+            &tx,
+            Duration::from_secs(1),
+            &mut Backoff::default(),
+        )
+        .await
+        .unwrap();
+    }
+
+    #[cfg(feature = "bybit")]
+    #[tokio::test]
+    async fn a_held_open_socket_is_cut_by_the_heartbeat() {
+        let server = Server::start(Vec::new(), After::Hold).await;
+        let mut feed = crate::bybit::BybitFeed::with_url(&server.url(), &["BTCUSDT"]);
+        let (tx, _rx) = mpsc::channel(1);
+        let mut b = Backoff::new(Duration::from_millis(5), Duration::from_millis(10));
+        // Nothing arrives: `run` keeps going (reconnecting) instead of returning an error.
+        let r = tokio::time::timeout(
+            Duration::from_millis(600),
+            run(&mut feed, &tx, Duration::from_millis(100), &mut b),
+        )
+        .await;
+        assert!(r.is_err(), "run keeps reconnecting");
+    }
+}

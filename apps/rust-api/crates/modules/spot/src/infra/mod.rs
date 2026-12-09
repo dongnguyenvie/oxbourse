@@ -269,6 +269,16 @@ pub async fn open_symbols(conn: Conn<'_>, member: Uuid) -> Result<Vec<String>, D
     .map_err(DbError::from_sqlx)
 }
 
+/// The member and symbol of each order in `ids` (the private frames, SPT-29).
+pub async fn order_owners(conn: Conn<'_>, ids: &[i64]) -> Result<Vec<(Uuid, String)>, DbError> {
+    let mut guard = conn.acquire().await?;
+    sqlx::query_as("SELECT DISTINCT member_id, symbol FROM spot_orders WHERE id = ANY($1)")
+        .bind(ids)
+        .fetch_all(&mut *guard)
+        .await
+        .map_err(DbError::from_sqlx)
+}
+
 /// Records the command sequence of an order's place command.
 pub async fn set_command_seq(conn: Conn<'_>, id: i64, seq: i64) -> Result<(), DbError> {
     let mut guard = conn.acquire().await?;

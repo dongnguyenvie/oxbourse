@@ -44,8 +44,9 @@ fn bad_key() -> Fail {
     Fail::new(400, -1125, "This listenKey does not exist.")
 }
 
-/// `POST` creates (or extends the live one), `PUT` keeps alive, `DELETE` closes. Signed with the
-/// `TRADE` scope: the key header alone does not authenticate here (XAP-31).
+/// `POST` creates (or extends the live one), `PUT` keeps alive, `DELETE` closes. Authenticated by
+/// the API key header alone with the `TRADE` scope, unsigned as the layout's clients send them
+/// (XAP-35); `PUT` and `DELETE` only reach a key of the same member.
 pub async fn user_data_stream(
     State(c): State<Arc<Compat>>,
     ctx: RequestContext,
@@ -56,7 +57,7 @@ pub async fn user_data_stream(
     if !matches!(method, Method::POST | Method::PUT | Method::DELETE) {
         return Err(Fail::new(405, -1000, "Method not allowed."));
     }
-    let call = c.signed(&ctx, req, RateClass::Other, scope).await?;
+    let call = c.keyed(&ctx, req, RateClass::Other, scope).await?;
     let member = call.member()?;
     let now = c.cases.clock().now();
     let expires = now + KEY_TTL;
@@ -257,11 +258,4 @@ fn account_position(balances: &[WalletBalance], now: DateTime<Utc>) -> Value {
             .map(|b| json!({ "a": b.asset, "f": shape::fixed(&b.free), "l": shape::fixed(&b.locked) }))
             .collect::<Vec<_>>(),
     })
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: listenKey lifecycle and stream events (XAP-31)"]
-    fn user_data_stream() {}
 }
