@@ -3,7 +3,7 @@ title: OXB-10.2 Cross margin
 id: OXB-10.2
 kind: phase
 plan: OXB-10
-status: in-progress
+status: done
 area: rust
 model: opus
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 2
 started: "2026-12-09"
-started_at: "2026-12-09T15:18:39.555Z"
+finished: "2026-12-09"
+minutes: 48
 ---
 
 # OXB-10.2 Cross margin
@@ -104,3 +105,4 @@ RSK-51; rules not yet specified are written into the spec in the same commit (EN
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 48m: cross margin per member and symbol: setFuturesMarginType, account ratio over the wallet's available and the cross positions, worst-first liquidation backed by the account, wallet pays before the fund in member fills, liquidation fills and funding; reconciled with hedge mode (10.3 merged)
