@@ -3,7 +3,7 @@ title: "OXB-5.3 placeBinaryOrder: limits, exposure, stake entry to the pool"
 id: OXB-5.3
 kind: phase
 plan: OXB-5
-status: in-progress
+status: done
 area: rust
 model: opus
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 3
 started: "2026-12-09"
-started_at: "2026-12-09T10:41:48.131Z"
+finished: "2026-12-09"
+minutes: 9
 ---
 
 # OXB-5.3 placeBinaryOrder: limits, exposure, stake entry to the pool
@@ -54,6 +55,11 @@ BIN-10, BIN-11, BIN-15; rules not yet specified are written into the spec in the
 
 ## Notes
 
+- Side and book are inline enums in the contract (`BinarySide` UP/DOWN, `BinaryBook`), not core enums; OXB-5.7 may promote them (ENG-320).
+- Paper (PAP-7): `book: paper` posts to the paper `binary_pool`; PAP-4 demo-mode gating is not enforced here.
+- Potential payout and exposure semantics are BIN-22; no realtime `binary.order` event yet (OXB-5.5).
+
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 9m: placeBinaryOrder: POST /v1/binary/orders, round lock, limits, exposure, one binary_stake entry to binary_pool, idempotent, real and paper
