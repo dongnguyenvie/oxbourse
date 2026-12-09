@@ -3,8 +3,10 @@
 //! under `/v1`.
 
 mod apply_lead_trader;
+mod get_lead_trader;
 mod get_my_lead_application;
 mod get_my_lead_portfolio;
+mod list_leaderboard;
 mod schemas;
 mod update_my_lead_portfolio;
 
@@ -21,6 +23,8 @@ pub fn router(cases: Arc<UseCases>) -> ModuleRouter {
         .routes(routes!(get_my_lead_application::get_my_lead_application))
         .routes(routes!(get_my_lead_portfolio::get_my_lead_portfolio))
         .routes(routes!(update_my_lead_portfolio::update_my_lead_portfolio))
+        .routes(routes!(list_leaderboard::list_leaderboard))
+        .routes(routes!(get_lead_trader::get_lead_trader))
         // gen:operations
         .with_state(cases)
 }
