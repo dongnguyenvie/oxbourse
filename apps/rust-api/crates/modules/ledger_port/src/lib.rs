@@ -5,6 +5,12 @@
 
 #![deny(missing_docs)]
 
+use std::future::Future;
+use std::pin::Pin;
+
+use chrono::{DateTime, Utc};
+use oxb_kernel_core::AppError;
+
 pub use oxb_kernel_money::Amount;
 pub use uuid::Uuid;
 
@@ -312,4 +318,50 @@ pub trait EventDecoder: Send + Sync {
     /// # Errors
     /// An event that cannot be decoded: the writer stops (LED-22).
     fn ops(&self, payload: &[u8]) -> Result<Vec<EngineOp>, oxb_kernel_core::AppError>;
+}
+
+/// One entry as an account sees it (LED-2).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AccountFlow {
+    /// The entry id.
+    pub entry_id: Uuid,
+    /// When the entry was stored.
+    pub created_at: DateTime<Utc>,
+    /// The stored label of the entry kind.
+    pub kind: String,
+    /// The reference of the entry.
+    pub reference: Option<String>,
+    /// What the entry changed the account's balance by, in minor units; 0 when the entry does
+    /// not post to it.
+    pub delta: i128,
+    /// The sum of the entry's debits, in minor units.
+    pub volume: i128,
+}
+
+/// Which entries [`AccountReader::flows`] lists.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FlowFilter {
+    /// The entries that post to the account.
+    Account,
+    /// Every liquidation entry, whether or not it posts to the account.
+    Liquidations,
+}
+
+/// What a read of [`AccountReader`] returns: a boxed future, so the trait is object safe without a
+/// macro crate (a port depends on DTO crates only, ENG-583).
+pub type Read<'a, T> = Pin<Box<dyn Future<Output = Result<T, AppError>> + Send + 'a>>;
+
+/// Reads an account without opening it.
+pub trait AccountReader: Send + Sync {
+    /// The balance of the account of `key` in minor units; 0 before its first entry.
+    fn balance<'a>(&'a self, key: &'a AccountKey) -> Read<'a, i128>;
+
+    /// Up to `limit` entries, newest first, older than the `(created_at, entry_id)` of `after`.
+    fn flows<'a>(
+        &'a self,
+        key: &'a AccountKey,
+        filter: FlowFilter,
+        after: Option<(DateTime<Utc>, Uuid)>,
+        limit: i64,
+    ) -> Read<'a, Vec<AccountFlow>>;
 }

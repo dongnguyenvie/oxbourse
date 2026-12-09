@@ -2,6 +2,7 @@
 //! case is one method in its own file; the traits they need are declared here, so a use case never
 //! sees sqlx. [`Ledger`] is what other modules use, through `oxb_app` adapters (ENG-583).
 
+mod accounts;
 mod admin_approve_ledger_adjustment;
 mod admin_ledger_adjustments;
 mod admin_reject_ledger_adjustment;
@@ -17,6 +18,7 @@ mod publish_reconciliation_drifted;
 mod reconcile_job;
 pub mod writer;
 
+pub use accounts::Accounts;
 pub use admin_ledger_adjustments::AdjustmentsFilter;
 pub use admin_request_ledger_adjustment::RequestAdjustmentInput;
 pub use audit::Meta;

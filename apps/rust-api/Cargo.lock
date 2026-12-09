@@ -4155,6 +4155,7 @@ dependencies = [
 name = "oxb_mod_ledger_port"
 version = "0.0.0"
 dependencies = [
+ "chrono",
  "oxb_kernel_core",
  "oxb_kernel_money",
  "serde",

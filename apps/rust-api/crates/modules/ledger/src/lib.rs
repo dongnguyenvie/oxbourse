@@ -19,7 +19,7 @@ use std::sync::Arc;
 
 use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
 
-pub use crate::app::Ledger;
+pub use crate::app::{Accounts, Ledger};
 use crate::app::{Audit, UseCases};
 use crate::domain::jobs::{
     PARTITION_MAINTENANCE, PARTITION_MAINTENANCE_CRON, PARTITION_MAINTENANCE_SCHEDULE, RECONCILE,
