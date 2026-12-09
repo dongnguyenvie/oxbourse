@@ -24,17 +24,29 @@ pub struct MarketRow {
     pub maker_fee_bps: i32,
     pub taker_fee_bps: i32,
     pub market_max_slippage_bps: i32,
-    pub max_leverage: i32,
-    pub mmr_bps: i32,
     pub status: String,
     pub last_price: Option<String>,
+    /// The market's `futures_market_brackets` rows, ascending, as a JSON array of
+    /// `{ "cap": "<minor units>" | null, "maxLeverage": n, "mmrBps": n }` (RSK-50).
+    pub brackets: String,
+}
+
+/// One bracket of [`MarketRow::brackets`].
+#[derive(Debug, Clone, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BracketRow {
+    pub cap: Option<String>,
+    pub max_leverage: i32,
+    pub mmr_bps: i32,
 }
 
 const MARKET_COLUMNS: &str = "symbol, base_code, settle_asset_id, settle_code, settle_scale, \
      tick_size::text AS tick_size, step_size::text AS step_size, \
      min_notional::text AS min_notional, price_band_bps, maker_fee_bps, taker_fee_bps, \
-     market_max_slippage_bps, max_leverage, mmr_bps, status::text AS status, \
-     last_price::text AS last_price";
+     market_max_slippage_bps, status::text AS status, last_price::text AS last_price, \
+     (SELECT COALESCE(json_agg(json_build_object('cap', b.notional_cap::text, \
+     'maxLeverage', b.max_leverage, 'mmrBps', b.mmr_bps) ORDER BY b.bracket), '[]'::json)::text \
+     FROM futures_market_brackets b WHERE b.symbol = futures_markets.symbol) AS brackets";
 
 /// Every market, by symbol.
 pub async fn markets(conn: Conn<'_>) -> Result<Vec<MarketRow>, DbError> {

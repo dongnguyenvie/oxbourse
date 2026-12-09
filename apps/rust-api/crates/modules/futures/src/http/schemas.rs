@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use crate::app::{FuturesMarket, FuturesOrder, FuturesPosition, FuturesTrade};
+use crate::app::{FuturesBracket, FuturesMarket, FuturesOrder, FuturesPosition, FuturesTrade};
 use crate::domain::{MarketStatus, OrderStatus, OrderType, Side, TimeInForce, WorkingType};
 
 /// The `Idempotency-Key` header name (XAP-2).
@@ -246,9 +246,12 @@ pub struct FuturesMarketBody {
     min_notional: String,
     maker_fee_bps: u32,
     taker_fee_bps: u32,
+    /// Max leverage of the first bracket (RSK-6)
     max_leverage: u32,
-    /// Maintenance margin rate, bps (RSK-3)
+    /// Maintenance margin rate of the first bracket, bps (RSK-3)
     mmr_bps: u32,
+    /// The risk-limit tiers, ascending by notional (RSK-50)
+    brackets: Vec<FuturesBracketBody>,
     #[schema(inline)]
     status: MarketStatusBody,
     #[schema(required = true)]
@@ -270,9 +273,43 @@ impl From<FuturesMarket> for FuturesMarketBody {
             taker_fee_bps: m.taker_fee_bps,
             max_leverage: m.max_leverage,
             mmr_bps: m.mmr_bps,
+            brackets: m.brackets.into_iter().map(Into::into).collect(),
             status: m.status.into(),
             last_price: m.last_price,
             mark_price: m.mark_price,
+        }
+    }
+}
+
+// One risk-limit tier of a perp market (RSK-6, RSK-50). Amounts are settle-asset decimal strings.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[schema(as = FuturesBracket)]
+pub struct FuturesBracketBody {
+    /// 1 for the lowest notional
+    bracket: u32,
+    /// The cap of the bracket below (exclusive); 0 for the first
+    notional_floor: String,
+    /// Highest notional of the bracket (inclusive); null for the last, unbounded one
+    #[schema(required = true)]
+    notional_cap: Option<String>,
+    /// Highest leverage of a position whose notional at mark falls in the bracket
+    max_leverage: u32,
+    /// Maintenance margin rate, bps
+    mmr_bps: u32,
+    /// Deducted from notional × MMR so the maintenance margin is continuous at the floor
+    maintenance_amount: String,
+}
+
+impl From<FuturesBracket> for FuturesBracketBody {
+    fn from(b: FuturesBracket) -> Self {
+        Self {
+            bracket: b.bracket,
+            notional_floor: b.notional_floor,
+            notional_cap: b.notional_cap,
+            max_leverage: b.max_leverage,
+            mmr_bps: b.mmr_bps,
+            maintenance_amount: b.maintenance_amount,
         }
     }
 }

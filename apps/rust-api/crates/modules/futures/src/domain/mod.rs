@@ -11,7 +11,7 @@ pub mod trigger;
 pub use engine::{
     Answer, BPS_DENOM, EngineEvent, EngineOrder, Fill, MarketSpec, OrderKind, Outcome,
 };
-pub use market::{Market, MarketStatus, UnitError};
+pub use market::{Market, MarketBracket, MarketStatus, Tier, UnitError};
 pub use order::{
     Checked, OrderRequest, OrderStatus, OrderType, PlaceResult, Side, TimeInForce, WorkingType,
     place_result,

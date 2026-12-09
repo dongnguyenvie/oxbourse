@@ -31,9 +31,26 @@ pub struct FuturesMarket {
     pub taker_fee_bps: u32,
     pub max_leverage: u32,
     pub mmr_bps: u32,
+    /// The risk-limit tiers, ascending (RSK-50).
+    pub brackets: Vec<FuturesBracket>,
     pub status: MarketStatus,
     pub last_price: Option<String>,
     pub mark_price: Option<String>,
+}
+
+/// One risk-limit tier of a perp market (RSK-6, RSK-50). Amounts are settle-asset decimals.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FuturesBracket {
+    /// 1 for the lowest notional.
+    pub bracket: u32,
+    /// The cap of the bracket below (exclusive); 0 for the first.
+    pub notional_floor: String,
+    /// Highest notional of the bracket (inclusive); `None` for the last.
+    pub notional_cap: Option<String>,
+    pub max_leverage: u32,
+    pub mmr_bps: u32,
+    /// The deduction that keeps the maintenance margin continuous at the floor (RSK-6).
+    pub maintenance_amount: String,
 }
 
 impl FuturesMarket {
@@ -47,8 +64,20 @@ impl FuturesMarket {
             min_notional: m.min_notional.normalize().to_string(),
             maker_fee_bps: m.maker_fee_bps,
             taker_fee_bps: m.taker_fee_bps,
-            max_leverage: m.max_leverage,
-            mmr_bps: m.mmr_bps,
+            max_leverage: m.max_leverage(),
+            mmr_bps: m.mmr_bps(),
+            brackets: m
+                .tiers()
+                .iter()
+                .map(|t| FuturesBracket {
+                    bracket: t.number,
+                    notional_floor: m.amount(t.notional_floor).to_string(),
+                    notional_cap: t.bracket.notional_cap.map(|c| m.amount(c).to_string()),
+                    max_leverage: t.bracket.max_leverage,
+                    mmr_bps: t.bracket.mmr_bps,
+                    maintenance_amount: m.maintenance_amount(t.maintenance_amount_bps).to_string(),
+                })
+                .collect(),
             status: m.status,
             last_price: m.last_price.map(|p| p.normalize().to_string()),
             mark_price: mark.map(|t| m.price(t).to_string()),

@@ -4,7 +4,7 @@
 
 use oxb_engine_matching::{MemberId, OrderId, RestingOrder, Seq};
 use oxb_engine_risk::{
-    Amount, ContractUnits, Direction, Isolated, Leverage, LiqAccount as EngineLiqAccount,
+    Amount, Bracket, ContractUnits, Direction, Isolated, Leverage, LiqAccount as EngineLiqAccount,
     LiquidationFill as EngineLiquidationFill, Lots, MarginTiers, OrderRequest, Position, RiskError,
     Side as EngineSide, Ticks, check_order, order_margin, reduce_only_excess,
     settle_liquidation_fill,
@@ -56,12 +56,21 @@ pub(crate) fn units(spec: &RiskSpec) -> Result<ContractUnits, AppError> {
     ContractUnits::new(spec.quote_per_tick_lot).map_err(refused)
 }
 
+/// The market's tier table as the engine's (RSK-6, RSK-50); a stored table that breaks RSK-6 is
+/// an internal error.
 pub(crate) fn tiers(spec: &RiskSpec) -> Result<MarginTiers, AppError> {
-    MarginTiers::single(
-        Leverage::new(spec.max_leverage).map_err(refused)?,
-        spec.mmr_bps,
-    )
-    .map_err(refused)
+    let brackets = spec
+        .brackets
+        .iter()
+        .map(|b| {
+            Ok(Bracket {
+                notional_cap: b.notional_cap.map(Amount::from_minor),
+                max_leverage: Leverage::new(b.max_leverage).map_err(refused)?,
+                mmr_bps: b.mmr_bps,
+            })
+        })
+        .collect::<Result<Vec<_>, AppError>>()?;
+    MarginTiers::new(brackets).map_err(refused)
 }
 
 fn position(p: &PositionState) -> Result<Position, AppError> {
