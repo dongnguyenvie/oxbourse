@@ -3,18 +3,21 @@ title: "OXB-14.12 Web spot market: depth resync on symbol switch, live last pric
 id: OXB-14.12
 kind: phase
 plan: OXB-14
-status: todo
+status: done
 area: web
 model: sonnet
 brainstorm: no
 priority: P1
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-14-11
 blocked_by: []
 specs: [XUI-4, XUI-8, MKD-12, ENG-140]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-09"
 order: 12
+started: "2026-12-09"
+finished: "2026-12-09"
+minutes: 2
 ---
 
 # OXB-14.12 Web spot market: depth resync on symbol switch, live last price, spread
@@ -68,3 +71,6 @@ A stale snapshot starts a resync for the current symbol (and the buffer is cappe
 ## Notes
 
 ## Log
+
+- 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 2m: fixed

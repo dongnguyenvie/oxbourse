@@ -5,6 +5,8 @@ import { applyDiff, applySnapshot, emptyBook, groupedLevels, type BookState } fr
 import type { BookRow, DepthDiff, DepthSnapshot, MarketScale } from '../spot-market-types';
 
 const LEVELS = 20;
+/** Diffs held while the snapshot loads; past this the snapshot is stale anyway and a resync starts (MKD-12). */
+const MAX_BUFFER = 500;
 
 export interface UseDepthBookOptions {
   symbol: Ref<string>;
@@ -53,7 +55,12 @@ export function useDepthBook(options: UseDepthBookOptions) {
     const forSymbol = symbol.value;
     try {
       const snapshot = await loadSnapshot(forSymbol);
-      if (forSymbol !== symbol.value) return;
+      if (forSymbol !== symbol.value) {
+        // The market changed while this snapshot loaded and `start()`'s resync was skipped: restart for the current one.
+        loading = false;
+        void resync();
+        return;
+      }
       const fresh = emptyBook();
       applySnapshot(fresh, snapshot);
       const pending = buffer;
@@ -90,6 +97,7 @@ export function useDepthBook(options: UseDepthBookOptions) {
   function onDiff(diff: DepthDiff) {
     if (!ready.value) {
       buffer.push(diff);
+      if (buffer.length > MAX_BUFFER) buffer = buffer.slice(-MAX_BUFFER);
       return;
     }
     const result = applyDiff(book.value, diff);
