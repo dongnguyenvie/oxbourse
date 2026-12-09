@@ -4,11 +4,12 @@ use std::sync::Arc;
 
 use axum::extract::State;
 use axum::http::StatusCode;
-use oxb_kernel_http::{HttpResult, Json, MemberAuth, Path};
+use oxb_kernel_http::{HttpResult, Json, Path};
 use serde::Deserialize;
 use utoipa::IntoParams;
 
-use super::schemas::{SpotOrderBody, answered_status, member_id, order_id};
+use super::native::OrderCaller;
+use super::schemas::{SpotOrderBody, answered_status, order_id};
 use crate::app::UseCases;
 
 // The path of `cancelSpotOrder`.
@@ -35,11 +36,11 @@ pub struct CancelSpotOrderPath {
 )]
 pub(super) async fn cancel_spot_order(
     State(cases): State<Arc<UseCases>>,
-    auth: MemberAuth,
     Path(path): Path<CancelSpotOrderPath>,
+    OrderCaller(member): OrderCaller,
 ) -> HttpResult<(StatusCode, Json<SpotOrderBody>)> {
     let id = order_id("path.orderId", &path.order_id)?;
-    let out = cases.cancel_spot_order(member_id(&auth)?, id).await?;
+    let out = cases.cancel_spot_order(member, id).await?;
     Ok((answered_status(out.answered), Json(out.order.into())))
 }
 

@@ -3,18 +3,21 @@ title: OXB-14.6 Native signed /v1 requests and order rate limits
 id: OXB-14.6
 kind: phase
 plan: OXB-14
-status: todo
+status: done
 area: rust
 model: sonnet
 brainstorm: no
 priority: P1
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-14-6
 blocked_by: [OXB-14.5]
 specs: [XAP-4, XAP-7]
 created: 2026-12-09
 updated: "2026-12-09"
 order: 6
+started: "2026-12-09"
+finished: "2026-12-09"
+minutes: 12
 ---
 
 # OXB-14.6 Native signed /v1 requests and order rate limits
@@ -61,3 +64,6 @@ A native-signed extractor next to `MemberAuth` for the order operations, and the
 ## Notes
 
 ## Log
+
+- 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 12m: Native /v1 place, cancel and cancel-all accept XAP-7 native signed headers (OrderCaller/OrderJson) and count the XAP-4 order class per member and IP for bearer sessions; unit tests in spot http/native.rs.
