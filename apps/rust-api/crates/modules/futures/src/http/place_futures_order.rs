@@ -86,7 +86,9 @@ pub struct PlaceFuturesOrderRequest {
     request_body = PlaceFuturesOrderRequest,
     responses(
         (status = 200, description = "The engine answered: the order as it stands (status rejected for an engine reject)", body = FuturesOrderBody),
-        (status = 202, description = "Durable on the log, not answered yet: poll getFuturesOrder (XAP-5)", body = FuturesOrderBody)
+        (status = 202, description = "Durable on the log, not answered yet: poll getFuturesOrder (XAP-5)", body = FuturesOrderBody),
+        oxb_kernel_http::openapi::Unauthorized,
+        oxb_kernel_http::openapi::ValidationFailed
     )
 )]
 pub(super) async fn place_futures_order(

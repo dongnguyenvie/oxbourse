@@ -1,0 +1,33 @@
+[package]
+name = "oxb_mod_copytrading"
+version = "0.0.0"
+edition = "2024"
+publish = false
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+oxb_kernel_core = { path = "../../kernel/core" }
+oxb_kernel_db = { path = "../../kernel/db" }
+oxb_kernel_http = { path = "../../kernel/http" }
+oxb_kernel_platform = { path = "../../kernel/platform" }
+oxb_infra_queue = { path = "../../infra/queue", default-features = false }
+oxb_mod_admin_port = { path = "../admin_port" }
+axum.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+utoipa.workspace = true
+async-trait.workspace = true
+chrono.workspace = true
+sqlx.workspace = true
+uuid.workspace = true
+rust_decimal.workspace = true
+tokio.workspace = true
+futures-util.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+oxb_kernel_http = { path = "../../kernel/http" }
+proptest = { version = "=1.12.0", default-features = false, features = ["std"] }

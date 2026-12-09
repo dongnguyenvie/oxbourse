@@ -34,7 +34,7 @@ pub struct AdminConfirmUploadResponse {
     summary = "Confirm that the staff member's own upload finished",
     security(("adminBearer" = [])),
     params(AdminConfirmUploadPath),
-    responses((status = 200, description = "OK", body = AdminConfirmUploadResponse))
+    responses((status = 200, description = "OK", body = AdminConfirmUploadResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
 )]
 pub(super) async fn admin_confirm_upload(
     State(cases): State<Arc<UseCases>>,

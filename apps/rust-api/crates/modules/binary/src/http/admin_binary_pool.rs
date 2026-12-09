@@ -93,7 +93,7 @@ fn total(report: &PoolReport) -> PoolSymbolBody {
     summary = "Binary pool P&L per symbol",
     security(("adminBearer" = [])),
     params(AdminBinaryPoolQuery),
-    responses((status = 200, description = "OK", body = AdminBinaryPoolResponse))
+    responses((status = 200, description = "OK", body = AdminBinaryPoolResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn admin_binary_pool(
     State(cases): State<Arc<UseCases>>,

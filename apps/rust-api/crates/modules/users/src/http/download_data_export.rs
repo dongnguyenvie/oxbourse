@@ -32,7 +32,7 @@ pub struct DownloadDataExportResponse {
     summary = "A 5-minute download URL",
     security(("memberBearer" = [])),
     params(DownloadDataExportPath),
-    responses((status = 200, description = "OK", body = DownloadDataExportResponse))
+    responses((status = 200, description = "OK", body = DownloadDataExportResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
 )]
 pub(super) async fn download_data_export(
     State(cases): State<Arc<UseCases>>,

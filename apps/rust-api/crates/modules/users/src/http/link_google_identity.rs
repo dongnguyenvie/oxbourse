@@ -25,7 +25,7 @@ pub struct LinkGoogleIdentityRequest {
     summary = "Link Google",
     security(("memberBearer" = [])),
     request_body = LinkGoogleIdentityRequest,
-    responses((status = 200, description = "OK", body = IdentityResponse))
+    responses((status = 200, description = "OK", body = IdentityResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn link_google_identity(
     State(cases): State<Arc<UseCases>>,

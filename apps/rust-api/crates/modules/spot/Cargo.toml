@@ -14,6 +14,9 @@ oxb_kernel_db = { path = "../../kernel/db" }
 oxb_kernel_http = { path = "../../kernel/http" }
 oxb_kernel_platform = { path = "../../kernel/platform" }
 oxb_infra_events = { path = "../../infra/events", default-features = false }
+oxb_infra_eventlog = { path = "../../infra/eventlog", default-features = false }
+oxb_infra_storage = { path = "../../infra/storage", default-features = false }
+oxb_engine_matching = { path = "../../engines/matching" }
 oxb_infra_queue = { path = "../../infra/queue", default-features = false }
 axum = { workspace = true, features = ["ws"] }
 serde.workspace = true

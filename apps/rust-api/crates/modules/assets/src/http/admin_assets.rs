@@ -24,7 +24,7 @@ pub struct AdminAssetsResponse {
     tag = "admin-assets",
     summary = "List every asset with its networks, enabled or not",
     security(("adminBearer" = [])),
-    responses((status = 200, description = "OK", body = AdminAssetsResponse))
+    responses((status = 200, description = "OK", body = AdminAssetsResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired)
 )]
 pub(super) async fn admin_assets(
     State(cases): State<Arc<UseCases>>,

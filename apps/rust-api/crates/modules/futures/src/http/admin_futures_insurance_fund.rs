@@ -34,7 +34,7 @@ pub struct AdminFuturesInsuranceFundResponse {
     tag = "admin-futures",
     summary = "The insurance fund balance and the symbols paused to reduce-only",
     security(("adminBearer" = [])),
-    responses((status = 200, description = "OK", body = AdminFuturesInsuranceFundResponse))
+    responses((status = 200, description = "OK", body = AdminFuturesInsuranceFundResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired)
 )]
 pub(super) async fn admin_futures_insurance_fund(
     State(cases): State<Arc<UseCases>>,

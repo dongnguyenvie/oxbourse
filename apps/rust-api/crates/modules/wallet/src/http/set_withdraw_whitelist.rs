@@ -34,7 +34,7 @@ pub struct SetWithdrawWhitelistResponse {
     summary = "Turn the withdrawal whitelist on or off (needs a fresh step-up)",
     security(("memberBearer" = [])),
     request_body = SetWithdrawWhitelistRequest,
-    responses((status = 200, description = "OK", body = SetWithdrawWhitelistResponse))
+    responses((status = 200, description = "OK", body = SetWithdrawWhitelistResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn set_withdraw_whitelist(
     State(cases): State<Arc<UseCases>>,

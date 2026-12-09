@@ -194,6 +194,43 @@ pub const REGISTRY: &[DataFate] = &[
         table: "api_keys",
         fate: Fate::Purge("apikeys"),
     },
+    // copytrading: the application and the lead portfolio back copiers' money (CPY-30).
+    DataFate {
+        table: "copy_lead_applications",
+        fate: Fate::Keep(
+            "Lead trader applications: the decision record staff moderate on (CPY-50), kept with the audit log.",
+        ),
+    },
+    DataFate {
+        table: "copy_lead_portfolios",
+        fate: Fate::Keep(
+            "Lead portfolios: copiers' wallets and profit shares reference them (CPY-31), kept with the ledger (LED-4).",
+        ),
+    },
+    DataFate {
+        table: "copy_wallets",
+        fate: Fate::Keep(
+            "Copy wallets: the copier's money record and the high-water mark of profit shares (CPY-30, CPY-31), kept with the ledger (LED-4).",
+        ),
+    },
+    DataFate {
+        table: "copy_mirrors",
+        fate: Fate::Keep(
+            "Mirrored copies: the record behind each copied order and its errors (CPY-23), kept with the ledger (LED-4).",
+        ),
+    },
+    DataFate {
+        table: "copy_lead_transfers",
+        fate: Fate::Keep(
+            "Lead portfolio transfers: the record behind each ledger transfer of the portfolio's funds (CPY-70), kept with the ledger (LED-4).",
+        ),
+    },
+    DataFate {
+        table: "copy_profit_shares",
+        fate: Fate::Keep(
+            "Profit-share settlements: the record behind each copy-share ledger entry (CPY-31), kept with the ledger (LED-4).",
+        ),
+    },
     // spot
     DataFate {
         table: "spot_orders",

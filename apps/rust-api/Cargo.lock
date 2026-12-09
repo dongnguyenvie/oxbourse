@@ -3262,6 +3262,7 @@ dependencies = [
  "oxb_mod_assets_port",
  "oxb_mod_auth",
  "oxb_mod_binary",
+ "oxb_mod_copytrading",
  "oxb_mod_faucet",
  "oxb_mod_files",
  "oxb_mod_futures",
@@ -3999,6 +4000,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "oxb_mod_copytrading"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "futures-util",
+ "oxb_infra_queue",
+ "oxb_kernel_core",
+ "oxb_kernel_db",
+ "oxb_kernel_http",
+ "oxb_kernel_platform",
+ "oxb_mod_admin_port",
+ "proptest",
+ "rust_decimal",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "tracing",
+ "utoipa",
+ "uuid",
+]
+
+[[package]]
 name = "oxb_mod_faucet"
 version = "0.0.0"
 dependencies = [
@@ -4120,6 +4146,7 @@ dependencies = [
 name = "oxb_mod_ledger_port"
 version = "0.0.0"
 dependencies = [
+ "oxb_kernel_core",
  "oxb_kernel_money",
  "serde",
  "uuid",
@@ -4202,9 +4229,13 @@ dependencies = [
  "oxb_kernel_http",
  "oxb_kernel_platform",
  "oxb_mod_ledger_port",
+ "rust_decimal",
  "serde",
  "serde_json",
  "sqlx",
+ "thiserror",
+ "tokio",
+ "tracing",
  "utoipa",
  "uuid",
 ]
@@ -4247,8 +4278,11 @@ dependencies = [
  "async-trait",
  "axum",
  "chrono",
+ "oxb_engine_matching",
+ "oxb_infra_eventlog",
  "oxb_infra_events",
  "oxb_infra_queue",
+ "oxb_infra_storage",
  "oxb_kernel_core",
  "oxb_kernel_db",
  "oxb_kernel_http",

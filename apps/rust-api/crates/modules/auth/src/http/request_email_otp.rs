@@ -30,7 +30,7 @@ pub struct RequestEmailOtpRequest {
     tag = "auth",
     summary = "Email a sign-in code",
     request_body = RequestEmailOtpRequest,
-    responses((status = 200, description = "OK", body = RequestOtpResponse))
+    responses((status = 200, description = "OK", body = RequestOtpResponse), oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn request_email_otp(
     State(cases): State<Arc<UseCases>>,

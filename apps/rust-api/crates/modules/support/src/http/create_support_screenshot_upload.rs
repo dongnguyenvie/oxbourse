@@ -64,7 +64,7 @@ pub struct CreateSupportScreenshotUploadResponse {
     summary = "Presign a private screenshot upload",
     security(("memberBearer" = [])),
     request_body = CreateSupportScreenshotUploadRequest,
-    responses((status = 201, description = "Created", body = CreateSupportScreenshotUploadResponse))
+    responses((status = 201, description = "Created", body = CreateSupportScreenshotUploadResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn create_support_screenshot_upload(
     State(cases): State<Arc<UseCases>>,

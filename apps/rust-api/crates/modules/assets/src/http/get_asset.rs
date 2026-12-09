@@ -31,7 +31,7 @@ pub struct GetAssetResponse {
     tag = "assets",
     summary = "Get one enabled asset by code",
     params(GetAssetPath),
-    responses((status = 200, description = "OK", body = GetAssetResponse))
+    responses((status = 200, description = "OK", body = GetAssetResponse), oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
 )]
 pub(super) async fn get_asset(
     State(cases): State<Arc<UseCases>>,

@@ -3,18 +3,21 @@ title: OXB-14.38 run test shutdown passes the budget on a dead database
 id: OXB-14.38
 kind: phase
 plan: OXB-14
-status: todo
+status: done
 area: rust
 model: sonnet
 brainstorm: no
 priority: P2
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-14-38
 blocked_by: []
 specs: [ENG-575]
 created: 2026-12-10
-updated: 2026-12-10
+updated: "2026-12-10"
 order: 38
+started: "2026-12-10"
+finished: "2026-12-10"
+minutes: 0
 ---
 
 # OXB-14.38 run test shutdown passes the budget on a dead database
@@ -49,3 +52,6 @@ ENG-575. Since master was merged into plan/oxb-14, `run_boots_and_shuts_down` fa
 ## Notes
 
 ## Log
+
+- 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 0m: the queue's Dispatcher spawned the handler detached, so cancelling a job at the shutdown budget left the handler waiting on the dead database (a pending connect holds the pool close); AbortOnDrop now aborts it with the call; unit test cancelling_dispatch_aborts_the_handler; oxb_app --test run passes 6 of 6

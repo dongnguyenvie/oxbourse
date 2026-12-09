@@ -19,7 +19,6 @@ mod common;
 use std::collections::{BTreeMap, HashMap};
 
 use common::{Gen, live_ids};
-use oxb_app::matching::ledger::{FEES_ACCOUNT, SpotDecoder, hold_reference, trade_entry};
 use oxb_engine_matching::codec::encode_batch;
 use oxb_engine_matching::{
     Asset, Command, Event, EventBatch, Lots, MarketAmount, Matcher, MemberId, NewOrder, OrderId,
@@ -27,6 +26,9 @@ use oxb_engine_matching::{
 };
 use oxb_mod_ledger::app::{EngineAccount, EngineOp, EventDecoder};
 use oxb_mod_ledger::port::{Owner, Side as Posting, SubBalance};
+use oxb_mod_spot::app::matching_service::ledger::{
+    FEES_ACCOUNT, SpotDecoder, hold_reference, trade_entry,
+};
 
 /// One open hold of the model: asset and what is left.
 #[derive(Debug, Clone, Copy)]

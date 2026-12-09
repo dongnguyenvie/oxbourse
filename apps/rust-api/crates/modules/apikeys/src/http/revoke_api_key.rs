@@ -28,7 +28,7 @@ pub struct RevokeApiKeyPath {
     summary = "Revoke an API key for good",
     security(("memberBearer" = [])),
     params(RevokeApiKeyPath),
-    responses((status = 200, description = "OK", body = OkResponse))
+    responses((status = 200, description = "OK", body = OkResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
 )]
 pub(super) async fn revoke_api_key(
     State(cases): State<Arc<UseCases>>,

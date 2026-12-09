@@ -27,7 +27,7 @@ pub struct GetFuturesOrderPath {
     summary = "One of the member's futures orders, as projected from the engine events",
     security(("memberBearer" = [])),
     params(GetFuturesOrderPath),
-    responses((status = 200, description = "OK", body = FuturesOrderBody))
+    responses((status = 200, description = "OK", body = FuturesOrderBody), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
 )]
 pub(super) async fn get_futures_order(
     State(cases): State<Arc<UseCases>>,

@@ -21,10 +21,10 @@ pub struct AdminMeResponse {
     get,
     path = "/admin/me",
     operation_id = "adminMe",
-    tag = "admin-auth",
+    tag = "admin",
     summary = "Role and permissions for the UI; the server checks every call regardless",
     security(("adminBearer" = [])),
-    responses((status = 200, description = "OK", body = AdminMeResponse))
+    responses((status = 200, description = "OK", body = AdminMeResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired)
 )]
 pub(super) async fn admin_me(
     State(cases): State<Arc<UseCases>>,

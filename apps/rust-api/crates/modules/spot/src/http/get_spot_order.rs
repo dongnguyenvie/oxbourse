@@ -27,7 +27,7 @@ pub struct GetSpotOrderPath {
     summary = "One of the member's spot orders, as projected from the engine events",
     security(("memberBearer" = [])),
     params(GetSpotOrderPath),
-    responses((status = 200, description = "OK", body = SpotOrderResponse))
+    responses((status = 200, description = "OK", body = SpotOrderResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
 )]
 pub(super) async fn get_spot_order(
     State(cases): State<Arc<UseCases>>,

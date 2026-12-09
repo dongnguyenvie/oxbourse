@@ -38,7 +38,7 @@ pub struct ListFuturesMyTradesQuery {
     summary = "The member's futures fills, newest first",
     security(("memberBearer" = [])),
     params(ListFuturesMyTradesQuery),
-    responses((status = 200, description = "OK", body = PageFuturesTradeBody))
+    responses((status = 200, description = "OK", body = PageFuturesTradeBody), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn list_futures_my_trades(
     State(cases): State<Arc<UseCases>>,

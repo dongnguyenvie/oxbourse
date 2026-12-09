@@ -31,7 +31,7 @@ pub struct AcceptConsentRequest {
     summary = "Accept the current Terms and Privacy",
     request_body = AcceptConsentRequest,
     security(("memberBearer" = [])),
-    responses((status = 200, description = "OK", body = OkResponse))
+    responses((status = 200, description = "OK", body = OkResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn accept_consent(
     State(cases): State<Arc<UseCases>>,

@@ -42,7 +42,7 @@ pub struct LegalDocumentResponse {
     tag = "appconfig",
     summary = "Current legal document (public; falls back to English)",
     params(LegalDocumentPath, LegalDocumentQuery),
-    responses((status = 200, description = "OK", body = LegalDocumentResponse))
+    responses((status = 200, description = "OK", body = LegalDocumentResponse), oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
 )]
 pub(super) async fn legal_document(
     State(cases): State<Arc<UseCases>>,

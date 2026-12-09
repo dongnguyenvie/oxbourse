@@ -32,12 +32,12 @@ pub struct AdminSetAccountRoleRequest {
     put,
     path = "/admin/accounts/{id}/role",
     operation_id = "adminSetAccountRole",
-    tag = "admin-accounts",
+    tag = "admin",
     summary = "Change the role of an account",
     security(("adminBearer" = [])),
     params(AdminSetAccountRolePath),
     request_body = AdminSetAccountRoleRequest,
-    responses((status = 200, description = "OK", body = AccountBody))
+    responses((status = 200, description = "OK", body = AccountBody), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
 )]
 pub(super) async fn admin_set_account_role(
     State(cases): State<Arc<UseCases>>,

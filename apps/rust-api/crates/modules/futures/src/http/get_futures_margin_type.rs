@@ -24,7 +24,7 @@ pub struct GetFuturesMarginTypeQuery {
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[schema(as = FuturesMarginTypeSetting)]
-pub struct GetFuturesMarginTypeOutputBody {
+pub struct GetFuturesMarginTypeResponse {
     symbol: String,
     /// ISOLATED (the default) or CROSS
     margin_type: MarginTypeBody,
@@ -38,18 +38,18 @@ pub struct GetFuturesMarginTypeOutputBody {
     summary = "The member's margin type on a perp market: isolated (the default) or cross",
     security(("memberBearer" = [])),
     params(GetFuturesMarginTypeQuery),
-    responses((status = 200, description = "OK", body = GetFuturesMarginTypeOutputBody))
+    responses((status = 200, description = "OK", body = GetFuturesMarginTypeResponse))
 )]
 pub(super) async fn get_futures_margin_type(
     State(cases): State<Arc<UseCases>>,
     auth: MemberAuth,
     Query(q): Query<GetFuturesMarginTypeQuery>,
-) -> HttpResult<Json<GetFuturesMarginTypeOutputBody>> {
+) -> HttpResult<Json<GetFuturesMarginTypeResponse>> {
     let symbol = required_symbol("query.symbol", q.symbol)?;
     let out = cases
         .get_futures_margin_type(member_id(&auth)?, &symbol)
         .await?;
-    Ok(Json(GetFuturesMarginTypeOutputBody {
+    Ok(Json(GetFuturesMarginTypeResponse {
         symbol: out.symbol,
         margin_type: match out.margin_type {
             MarginType::Isolated => MarginTypeBody::Isolated,

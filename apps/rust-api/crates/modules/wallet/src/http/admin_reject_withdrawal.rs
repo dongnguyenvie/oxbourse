@@ -44,7 +44,7 @@ pub struct AdminRejectWithdrawalResponse {
     security(("adminBearer" = [])),
     params(AdminRejectWithdrawalPath),
     request_body = AdminRejectWithdrawalRequest,
-    responses((status = 200, description = "OK", body = AdminRejectWithdrawalResponse))
+    responses((status = 200, description = "OK", body = AdminRejectWithdrawalResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
 )]
 pub(super) async fn admin_reject_withdrawal(
     State(cases): State<Arc<UseCases>>,

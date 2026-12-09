@@ -85,7 +85,7 @@ impl From<AdminUpdateAppConfigRequest> for SettingsChanges {
     summary = "Change app settings",
     security(("adminBearer" = [])),
     request_body = AdminUpdateAppConfigRequest,
-    responses((status = 200, description = "OK", body = AdminAppConfigResponse))
+    responses((status = 200, description = "OK", body = AdminAppConfigResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn admin_update_app_config(
     State(cases): State<Arc<UseCases>>,

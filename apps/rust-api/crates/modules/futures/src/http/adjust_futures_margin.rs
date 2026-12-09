@@ -57,7 +57,7 @@ pub struct AdjustFuturesMarginRequest {
         ("Idempotency-Key" = String, Header, description = "1 to 128 printable ASCII characters; a repeat returns the position as it is now (XAP-2)")
     ),
     request_body = AdjustFuturesMarginRequest,
-    responses((status = 200, description = "The position with its new margin", body = FuturesPositionBody))
+    responses((status = 200, description = "The position with its new margin", body = FuturesPositionBody), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
 )]
 pub(super) async fn adjust_futures_margin(
     State(cases): State<Arc<UseCases>>,

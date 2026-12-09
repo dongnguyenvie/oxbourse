@@ -36,7 +36,7 @@ pub struct ListFuturesPositionsResponse {
     summary = "The member's open futures positions at the mark, by symbol",
     security(("memberBearer" = [])),
     params(ListFuturesPositionsQuery),
-    responses((status = 200, description = "OK", body = ListFuturesPositionsResponse))
+    responses((status = 200, description = "OK", body = ListFuturesPositionsResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn list_futures_positions(
     State(cases): State<Arc<UseCases>>,

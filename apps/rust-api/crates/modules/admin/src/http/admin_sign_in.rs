@@ -38,11 +38,11 @@ pub struct SignInResult {
     post,
     path = "/admin/auth/sign-in",
     operation_id = "adminSignIn",
-    tag = "admin-auth",
+    tag = "admin",
     summary = "Staff sign-in, step 1: email and password",
     description = "Returns a five-minute challenge for the TOTP step (or for enrolment on the first sign-in).",
     request_body = AdminSignInRequest,
-    responses((status = 200, description = "OK", body = SignInResult))
+    responses((status = 200, description = "OK", body = SignInResult), oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn admin_sign_in(
     State(cases): State<Arc<UseCases>>,

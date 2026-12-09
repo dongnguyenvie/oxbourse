@@ -24,7 +24,7 @@ pub struct RevokeSessionPath {
     summary = "Sign out one of my devices",
     params(RevokeSessionPath),
     security(("memberBearer" = [])),
-    responses((status = 200, description = "OK", body = OkResponse))
+    responses((status = 200, description = "OK", body = OkResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
 )]
 pub(super) async fn revoke_session(
     State(cases): State<Arc<UseCases>>,

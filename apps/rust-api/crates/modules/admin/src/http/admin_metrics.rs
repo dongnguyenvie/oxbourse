@@ -240,12 +240,12 @@ fn parse_query(raw: Option<&str>) -> Result<MetricsQuery, AppError> {
     get,
     path = "/admin/metrics",
     operation_id = "adminMetrics",
-    tag = "admin-metrics",
+    tag = "admin",
     summary = "Metrics dashboard (metrics:read; revenue also needs revenue:read)",
     description = "Reads the nightly daily_metrics rows for the range and the equally long range before it.",
     security(("adminBearer" = [])),
     params(AdminMetricsQuery),
-    responses((status = 200, description = "OK", body = MetricsReportBody))
+    responses((status = 200, description = "OK", body = MetricsReportBody), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn admin_metrics(
     State(cases): State<Arc<Metrics>>,

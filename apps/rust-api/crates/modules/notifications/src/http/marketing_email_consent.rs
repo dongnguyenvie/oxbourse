@@ -95,7 +95,7 @@ impl From<ConsentState> for MarketingEmailConsentResponse {
     tag = "notifications",
     summary = "Marketing email consent",
     security(("memberBearer" = [])),
-    responses((status = 200, description = "OK", body = MarketingEmailConsentResponse))
+    responses((status = 200, description = "OK", body = MarketingEmailConsentResponse), oxb_kernel_http::openapi::Unauthorized)
 )]
 pub(super) async fn marketing_email_consent(
     State(cases): State<Arc<UseCases>>,

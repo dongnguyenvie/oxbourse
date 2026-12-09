@@ -81,7 +81,7 @@ impl SpotMmControl {
     /// Reads the typed `MM_*` settings (ENG-591) with the real `APP_ENV`; it only reads, so the
     /// offline build works. A setting that does not parse reads as a bot that is off, and says so.
     pub fn new(config: &oxb_kernel_config::Config) -> Self {
-        let cfg = match crate::mm_bot::MmConfig::from_config(config) {
+        let cfg = match super::mm_config(config) {
             Ok(c) => Some(c),
             Err(e) => {
                 tracing::warn!(error = %e, "mm-bot settings refused: the kill switch reads as off");
@@ -93,7 +93,7 @@ impl SpotMmControl {
             member_id: cfg.as_ref().map(|c| c.member_id).filter(|m| !m.is_nil()),
             symbols: cfg.as_ref().map(|c| c.symbols.clone()).unwrap_or_default(),
             kill_file: cfg.map_or_else(
-                || std::path::PathBuf::from(crate::mm_bot::DEFAULT_KILL_FILE),
+                || std::path::PathBuf::from(oxb_mod_paper::mm_bot::DEFAULT_KILL_FILE),
                 |c| c.kill_file,
             ),
         }

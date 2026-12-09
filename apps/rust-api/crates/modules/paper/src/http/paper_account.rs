@@ -79,7 +79,7 @@ pub(super) fn member_id(user_id: &str) -> Result<Uuid, AppError> {
     tag = "paper",
     summary = "Paper account: balances, faucet amount and next claim",
     security(("memberBearer" = [])),
-    responses((status = 200, description = "OK", body = PaperAccountResponse))
+    responses((status = 200, description = "OK", body = PaperAccountResponse), oxb_kernel_http::openapi::Unauthorized)
 )]
 pub(super) async fn paper_account(
     State(cases): State<Arc<UseCases>>,
