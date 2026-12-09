@@ -9,7 +9,9 @@
 //! - no header, or not the `bearer ` scheme (case-insensitive): 401 `UNAUTHENTICATED`
 //!   (`missing bearer token`);
 //! - no validator bound: 500 `INTERNAL`;
-//! - the validator refuses: its [`AppError`] as is (`SESSION_REVOKED`, `ACCOUNT_BANNED`, ...).
+//! - the validator refuses: its [`AppError`] as is (`SESSION_REVOKED`, `ACCOUNT_BANNED`, ...);
+//! - [`MemberAuth`] then checks the consent (ACC-27): 403 `CONSENT_REQUIRED`, 500 `INTERNAL` with no
+//!   checker bound; [`MemberAuthSkipConsent`] is the ACC-27 exception.
 //!
 //! The router state gives the extractor the `Guards` through [`GuardState`]: a module implements it
 //! on its own state (its use cases keep the `Arc<Guards>` of `Deps`). The realtime upgrade reads
@@ -83,6 +85,13 @@ pub trait StepUpChecker: Send + Sync {
     fn require_step_up<'a>(&'a self, member: &'a MemberPrincipal) -> ValidateFuture<'a, ()>;
 }
 
+/// Answers whether a member holds the current Terms and Privacy (ACC-27; implemented by the auth
+/// module, which binds it with the member validator).
+pub trait ConsentChecker: Send + Sync {
+    /// `Ok(())` when `member` accepted the current versions, else 403 `CONSENT_REQUIRED`.
+    fn require_consent<'a>(&'a self, member: &'a MemberPrincipal) -> ValidateFuture<'a, ()>;
+}
+
 /// A second bind of the same validator: a boot error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AlreadyBound(pub &'static str);
@@ -102,6 +111,7 @@ pub struct Guards {
     member: OnceLock<Arc<dyn MemberValidator>>,
     admin: OnceLock<Arc<dyn AdminValidator>>,
     step_up: OnceLock<Arc<dyn StepUpChecker>>,
+    consent: OnceLock<Arc<dyn ConsentChecker>>,
 }
 
 impl fmt::Debug for Guards {
@@ -110,6 +120,7 @@ impl fmt::Debug for Guards {
             .field("member", &self.member.get().is_some())
             .field("admin", &self.admin.get().is_some())
             .field("step_up", &self.step_up.get().is_some())
+            .field("consent", &self.consent.get().is_some())
             .finish()
     }
 }
@@ -133,6 +144,18 @@ impl Guards {
     /// Binds the step-up checker (SEC-9); a second bind fails.
     pub fn bind_step_up(&self, c: Arc<dyn StepUpChecker>) -> Result<(), AlreadyBound> {
         self.step_up.set(c).map_err(|_| AlreadyBound("step-up"))
+    }
+
+    /// Binds the consent checker (ACC-27, ACC-92); a second bind fails.
+    pub fn bind_consent(&self, c: Arc<dyn ConsentChecker>) -> Result<(), AlreadyBound> {
+        self.consent.set(c).map_err(|_| AlreadyBound("consent"))
+    }
+
+    /// ACC-27: refuses with 403 `CONSENT_REQUIRED` unless `member` holds the current consent; no
+    /// checker bound is a 500 (never an open door).
+    pub async fn require_consent(&self, member: &MemberPrincipal) -> Result<(), AppError> {
+        let c = self.consent.get().ok_or_else(unbound)?;
+        c.require_consent(member).await
     }
 
     /// SEC-9: refuses with 403 `STEP_UP_REQUIRED` unless `member`'s session passed an email OTP
@@ -202,11 +225,31 @@ fn authorization(parts: &Parts) -> Option<&str> {
         .and_then(|v| v.to_str().ok())
 }
 
-/// The signed-in member; refuses the request otherwise.
+/// The signed-in member holding the current consent; refuses the request otherwise: the token and
+/// session first, then 403 `CONSENT_REQUIRED` (ACC-27, ACC-92). Only the ACC-27 operations
+/// (`acceptConsent`, `signOut`, `deleteAccount`) take [`MemberAuthSkipConsent`] instead.
 #[derive(Debug, Clone)]
 pub struct MemberAuth(pub MemberPrincipal);
 
 impl<S> FromRequestParts<S> for MemberAuth
+where
+    S: GuardState + Send + Sync,
+{
+    type Rejection = HttpError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
+        let g = state.guards();
+        let m = g.member(authorization(parts)).await?;
+        g.require_consent(&m).await?;
+        Ok(Self(m))
+    }
+}
+
+/// The signed-in member without the consent check: the ACC-27 exceptions only (ENG-68).
+#[derive(Debug, Clone)]
+pub struct MemberAuthSkipConsent(pub MemberPrincipal);
+
+impl<S> FromRequestParts<S> for MemberAuthSkipConsent
 where
     S: GuardState + Send + Sync,
 {
@@ -245,8 +288,9 @@ mod tests {
     use oxb_kernel_core::{AppError, codes};
 
     use super::{
-        AdminAuth, AdminPrincipal, AdminValidator, AlreadyBound, GuardState, Guards, MemberAuth,
-        MemberPrincipal, MemberValidator, ValidateFuture, bearer,
+        AdminAuth, AdminPrincipal, AdminValidator, AlreadyBound, ConsentChecker, GuardState,
+        Guards, MemberAuth, MemberAuthSkipConsent, MemberPrincipal, MemberValidator,
+        ValidateFuture, bearer,
     };
     use crate::testutil::{call, capture_logs, json_of, settings};
     use crate::{Json, ModuleRouter, OpenApiRouter, Readiness, build};
@@ -275,6 +319,7 @@ mod tests {
         OpenApiRouter::new()
             .route("/me", get(me))
             .route("/staff", get(staff))
+            .route("/plain", get(plain))
             .with_state(Arc::new(Cases { guards }))
     }
 
@@ -329,11 +374,33 @@ mod tests {
         }
     }
 
+    /// Refuses the member `stale` with `CONSENT_REQUIRED`.
+    struct Consent;
+
+    impl ConsentChecker for Consent {
+        fn require_consent<'a>(&'a self, m: &'a MemberPrincipal) -> ValidateFuture<'a, ()> {
+            Box::pin(async move {
+                if m.user_id == "stale" {
+                    return Err(AppError::forbidden(
+                        codes::CONSENT_REQUIRED,
+                        "consent required",
+                    ));
+                }
+                Ok(())
+            })
+        }
+    }
+
+    async fn plain(MemberAuthSkipConsent(m): MemberAuthSkipConsent) -> Json<String> {
+        Json(m.user_id)
+    }
+
     /// Guards with both validators bound.
     fn bound() -> Arc<Guards> {
         let g = Guards::new();
         g.bind_member(Arc::new(Validator)).unwrap();
         g.bind_admin(Arc::new(Validator)).unwrap();
+        g.bind_consent(Arc::new(Consent)).unwrap();
         Arc::new(g)
     }
 
@@ -466,6 +533,23 @@ mod tests {
         };
         let err = Guards::new().require_step_up(&m).await.unwrap_err();
         assert_eq!((err.status(), err.code()), (500, codes::INTERNAL));
+    }
+
+    #[tokio::test]
+    async fn consent_gate() {
+        // ACC-27: stale consent is refused by `MemberAuth`, not by `MemberAuthSkipConsent`
+        let app = serve(bound());
+        let (status, code, _) = get_with(&app, "/v1/me", Some("Bearer stale")).await;
+        assert_eq!((status, code.as_str()), (403, codes::CONSENT_REQUIRED));
+        let (status, _, body) = get_with(&app, "/v1/plain", Some("Bearer stale")).await;
+        assert_eq!(status, 200, "{body}");
+        let (status, _, _) = get_with(&app, "/v1/me", Some("Bearer fresh")).await;
+        assert_eq!(status, 200);
+        // no checker bound: closed
+        let g = Guards::new();
+        g.bind_member(Arc::new(Validator)).unwrap();
+        let (status, code, _) = get_with(&serve(Arc::new(g)), "/v1/me", Some("Bearer fresh")).await;
+        assert_eq!((status, code.as_str()), (500, codes::INTERNAL));
     }
 
     #[test]

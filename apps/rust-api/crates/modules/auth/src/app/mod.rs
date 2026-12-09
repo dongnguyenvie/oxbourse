@@ -30,6 +30,7 @@ mod verify_email_otp;
 mod verify_step_up;
 
 pub use accounts::AccountsProvider;
+pub use consents::ConsentGate;
 pub use consents::ConsentProvider;
 pub use identity_tokens::{IdentityVerifier, Idp, IdpError, IdpSettings, non_empty_ids};
 pub use my_sessions::MemberSession;

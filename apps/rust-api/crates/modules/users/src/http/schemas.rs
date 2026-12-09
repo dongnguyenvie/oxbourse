@@ -15,8 +15,8 @@ use crate::app::{
     ContactChangeRequest as ContactChange, Me, MemberIdentity as IdentityRow, UseCases,
 };
 
-/// The signed-in member who also holds the current consent: `MemberAuth`, then the consent guard,
-/// in that order (ACC-27). Every operation of this module takes it.
+/// The signed-in member who also holds the current consent: `MemberAuth`, which runs the consent guard
+/// (ACC-27, ACC-92). Every operation of this module takes it.
 pub struct ConsentedMember {
     pub user_id: String,
     /// The signed-in member, for the step-up guard (SEC-9).
@@ -39,7 +39,6 @@ impl FromRequestParts<Arc<UseCases>> for ConsentedMember {
         state: &Arc<UseCases>,
     ) -> Result<Self, Self::Rejection> {
         let MemberAuth(m) = MemberAuth::from_request_parts(parts, state).await?;
-        state.require_consent(&m.user_id).await?;
         Ok(Self {
             user_id: m.user_id.clone(),
             principal: m,

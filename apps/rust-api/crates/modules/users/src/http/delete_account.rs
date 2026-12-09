@@ -5,7 +5,7 @@ use std::sync::Arc;
 use axum::extract::State;
 use chrono::{DateTime, Utc};
 use oxb_kernel_core::{AppError, FieldError};
-use oxb_kernel_http::{HttpResult, Json, MemberAuth};
+use oxb_kernel_http::{HttpResult, Json, MemberAuthSkipConsent};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -59,7 +59,7 @@ impl From<AccountDeletion> for DeleteAccountOutputBody {
 )]
 pub(super) async fn delete_account(
     State(cases): State<Arc<UseCases>>,
-    MemberAuth(member): MemberAuth,
+    MemberAuthSkipConsent(member): MemberAuthSkipConsent,
     Json(body): Json<DeleteAccountInput>,
 ) -> HttpResult<Json<DeleteAccountOutputBody>> {
     if body

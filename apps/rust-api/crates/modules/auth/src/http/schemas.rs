@@ -15,8 +15,8 @@ use utoipa::ToSchema;
 use crate::app::UseCases;
 use crate::domain::clip_user_agent;
 
-/// The signed-in member who also holds the current consent: `MemberAuth`, then the consent guard,
-/// in that order (ACC-27).
+/// The signed-in member who also holds the current consent: `MemberAuth`, which runs the consent guard
+/// (ACC-27, ACC-92).
 pub struct ConsentedMember {
     pub user_id: String,
     pub session_id: String,
@@ -30,7 +30,6 @@ impl FromRequestParts<Arc<UseCases>> for ConsentedMember {
         state: &Arc<UseCases>,
     ) -> Result<Self, Self::Rejection> {
         let MemberAuth(m) = MemberAuth::from_request_parts(parts, state).await?;
-        state.require_consent(&m.user_id).await?;
         Ok(Self {
             user_id: m.user_id,
             session_id: m.session_id,
