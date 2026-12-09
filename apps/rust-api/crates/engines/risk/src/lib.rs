@@ -27,6 +27,8 @@
 //!   (RSK-6), [`order_margin`] / [`check_order`] (FUT-5, RSK-7), [`Isolated::set_leverage`],
 //!   [`Isolated::add_margin`], [`Isolated::remove_margin`] (RSK-10, RSK-11), [`free_collateral`]
 //!   (RSK-12), the [`MarginRatio`] (RSK-3) and the liquidation and bankruptcy prices (RSK-13).
+//! - [`MarkPricer`]: the mark price of a symbol, index + EMA of the book basis capped to a band
+//!   around the index, one step per 250 ms grid time (RSK-1, RSK-8).
 //!
 //! Liquidation and funding build on these types in later phases (RSK-20, RSK-30).
 //! Ideas from lfest-rs (MIT/Apache, OSS-3); no code copied.
@@ -38,6 +40,7 @@
 
 mod book;
 mod margin;
+mod mark;
 mod position;
 
 pub use book::{PositionBook, PositionChange};
@@ -45,6 +48,10 @@ pub use margin::{
     Bracket, DEFAULT_MAX_LEVERAGE, DEFAULT_MMR_BPS, Isolated, Leverage, LeverageChange,
     MarginRatio, MarginTiers, OrderMargin, OrderRequest, check_order, fee_on, free_collateral,
     initial_margin, opening_lots, order_margin,
+};
+pub use mark::{
+    BasisSource, EMA_SCALE, MARK_BASIS_CAP_BPS, MARK_EMA_WINDOW_MS, MARK_TICK_MS, MarkConfig,
+    MarkError, MarkInput, MarkPrice, MarkPricer,
 };
 pub use oxb_engine_matching::{Lots, MemberId, Side, Ticks};
 pub use oxb_kernel_money::Amount;
