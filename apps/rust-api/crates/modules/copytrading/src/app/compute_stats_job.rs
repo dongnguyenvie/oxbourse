@@ -38,12 +38,15 @@ impl UseCases {
         infra::upsert_equity(self.db.conn(), portfolio, today, equity_now, now).await?;
         let days = self.stats.daily_facts(member).await?;
         let book = self.stats.copier_book(portfolio).await?;
-        let equity: Vec<EquityPoint> =
-            infra::equity_since(self.db.conn(), portfolio, chrono::NaiveDate::MIN)
-                .await?
-                .into_iter()
-                .map(|(day, equity)| EquityPoint { day, equity })
-                .collect();
+        let equity: Vec<EquityPoint> = infra::equity_since(
+            self.db.conn(),
+            portfolio,
+            chrono::DateTime::UNIX_EPOCH.date_naive(),
+        )
+        .await?
+        .into_iter()
+        .map(|(day, equity)| EquityPoint { day, equity })
+        .collect();
         let trading_days = stats::trading_days(&days);
         for period in Period::ALL {
             let s = stats::compute(period, today, &days, &equity);

@@ -3,7 +3,7 @@ title: "OXB-9.18 Fix: Stats job binds NaiveDate::MIN, Postgres date out of range
 id: OXB-9.18
 kind: phase
 plan: OXB-9
-status: todo
+status: done
 area: rust
 model: haiku
 brainstorm: no
@@ -14,8 +14,9 @@ blocked_by: []
 fixes: OXB-9.11
 specs: [CPY-1, CPY-20, CPY-30]
 created: 2026-12-10
-updated: 2026-12-10
+updated: "2026-12-10"
 order: 18
+finished: "2026-12-10"
 ---
 
 # OXB-9.18 Fix: Stats job binds NaiveDate::MIN, Postgres date out of range
@@ -48,3 +49,5 @@ Plan: [OXB-9](./plan) · found by [OXB-9.11](./phase-11-test-mirroring-idempoten
 - Found by OXB-9.11. Run: `TEST_DATABASE_URL=<migrated db> cargo test -p oxb_app --test copytrading_flows compute_stats_is_idempotent_with_the_copy_book -- --ignored`; un-ignore the tests that name only fixes now done. Validated locally with `1970-01-01` as the lower bound.
 
 ## Log
+
+- 2026-12-10 todo → done: equity_since lower bound is the Unix epoch date
