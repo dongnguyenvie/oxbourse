@@ -6,8 +6,11 @@ import { ROUTES } from '~/core/navigation/routes';
 import { CandleChart } from '~/features/chart';
 import { FuturesPositionsTable, useFuturesPositions } from '~/features/futures-positions';
 import {
+  FuturesModeControls,
   FuturesOrderForm,
+  MarketBrackets,
   fetchPerpDepth,
+  useFuturesModes,
   usePerpMarkets,
   type PerpSide,
   type SettleFunds,
@@ -25,7 +28,8 @@ import { Skeleton } from '~/shared/ui/skeleton';
  * XUI-5 / XUI-15: the futures screen at `/app/trade/futures/:symbol`. Spot's grid
  * `[chart 1fr | book 288 | form 304]` with the positions tab under the chart; the book is the spot
  * panel fed by `getFuturesDepth` and `depth.<symbol>` (FUT-20); under 760px one column with a
- * sticky long / short bar that jumps to the form.
+ * sticky long / short bar that jumps to the form. XUI-22: the margin type and position mode
+ * controls above the form, the market's risk-limit tiers under it.
  */
 const props = defineProps<{ symbol: string }>();
 
@@ -34,6 +38,7 @@ const marketsError = useErrorMessage('futuresTrade');
 const markets = usePerpMarkets();
 const wallet = useWallet();
 const positions = useFuturesPositions();
+const modes = useFuturesModes(computed(() => props.symbol));
 const side = ref<PerpSide>('BUY');
 
 const market = computed(() => markets.market(props.symbol));
@@ -54,8 +59,12 @@ useHead({ title: () => t('futuresTrade.title', { symbol: props.symbol }) });
 onMounted(() => {
   void markets.refresh();
   void wallet.refresh();
+  void modes.refresh();
 });
 
+function onModesChanged() {
+  void positions.refresh();
+}
 function onPlaced() {
   void positions.refresh();
   void markets.refresh();
@@ -117,14 +126,17 @@ function jumpToForm(next: PerpSide) {
       </div>
       <OrderBookPanel class="area-bk" :symbol="symbol" :scale="scale" :load-snapshot="fetchPerpDepth" />
       <div class="area-fm flex min-w-0 flex-col gap-2">
+        <FuturesModeControls :modes="modes" @changed="onModesChanged" />
         <FuturesOrderForm
           v-model:side="side"
           :market="market"
           :funds="funds"
           :position-leverage="positionLeverage"
           :signed-in="true"
+          :hedge="modes.hedge.value === true"
           @placed="onPlaced"
         />
+        <MarketBrackets :market="market" :settle-code="funds?.code ?? ''" />
       </div>
       <section class="area-bt min-w-0" :aria-label="$t('futuresTrade.positions')">
         <FuturesPositionsTable

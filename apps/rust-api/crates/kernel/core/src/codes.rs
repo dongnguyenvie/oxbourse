@@ -239,7 +239,7 @@ pub const ENGINE_BUSY: &str = "ENGINE_BUSY";
 /// `ENGINE_UNAVAILABLE`: the event log refused the command.
 pub const ENGINE_UNAVAILABLE: &str = "ENGINE_UNAVAILABLE";
 
-// ---- Futures (FUT-5, FUT-9, RSK-10, RSK-11, RSK-22).
+// ---- Futures (FUT-5, FUT-9, RSK-10, RSK-11, RSK-22, RSK-51).
 /// `INSUFFICIENT_MARGIN`: free collateral or removable margin does not cover the request.
 pub const INSUFFICIENT_MARGIN: &str = "INSUFFICIENT_MARGIN";
 /// `LEVERAGE_TOO_HIGH`: above the max leverage of the notional's bracket.
@@ -254,6 +254,11 @@ pub const MARKET_REDUCE_ONLY: &str = "MARKET_REDUCE_ONLY";
 pub const NO_MARK_PRICE: &str = "NO_MARK_PRICE";
 /// `WOULD_IMMEDIATELY_TRIGGER`: a conditional order whose condition already holds (FUT-9).
 pub const WOULD_IMMEDIATELY_TRIGGER: &str = "WOULD_IMMEDIATELY_TRIGGER";
+/// `MARGIN_TYPE_LOCKED`: a margin type change with an open position or open order on the symbol
+/// (RSK-51).
+pub const MARGIN_TYPE_LOCKED: &str = "MARGIN_TYPE_LOCKED";
+/// `MARGIN_TYPE_CROSS`: an isolated-only margin change on a cross position (RSK-10, RSK-51).
+pub const MARGIN_TYPE_CROSS: &str = "MARGIN_TYPE_CROSS";
 
 // ---- API keys and signed requests (XAP-6, XAP-7).
 /// `API_KEY_LIMIT`: the member already has the most live keys.

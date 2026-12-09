@@ -1738,6 +1738,25 @@
         "SL_TICK_OFF": "Giá cắt lỗ phải là bội số của {tick}.",
         "TP_SIDE": "Giá chốt lời phải cao hơn giá lệnh khi mua và thấp hơn khi bán.",
         "SL_SIDE": "Giá cắt lỗ phải thấp hơn giá lệnh khi mua và cao hơn khi bán."
+      },
+      "intent": "Mở hoặc đóng",
+      "intents": {
+        "OPEN": "Mở",
+        "CLOSE": "Đóng"
+      },
+      "hedgeSide": {
+        "LONG": "Giao dịch vị thế long của bạn.",
+        "SHORT": "Giao dịch vị thế short của bạn."
+      },
+      "hedgeSubmit": {
+        "OPEN": {
+          "LONG": "Mở long {asset}",
+          "SHORT": "Mở short {asset}"
+        },
+        "CLOSE": {
+          "LONG": "Đóng long {asset}",
+          "SHORT": "Đóng short {asset}"
+        }
       }
     },
     "errors": {
@@ -1750,7 +1769,39 @@
       "UNKNOWN_SYMBOL": "Thị trường này không tồn tại.",
       "ENGINE_BUSY": "Thị trường đang bận. Hãy thử lại sau giây lát.",
       "ENGINE_UNAVAILABLE": "Không kết nối được thị trường. Hãy thử lại sau giây lát.",
-      "IDEMPOTENCY_CONFLICT": "Khóa lệnh này đã dùng cho một lệnh khác. Hãy thử lại."
+      "IDEMPOTENCY_CONFLICT": "Khóa lệnh này đã dùng cho một lệnh khác. Hãy thử lại.",
+      "REDUCE_ONLY_REJECTED": "Không có vị thế ở phía này để đóng hoặc giảm.",
+      "MARGIN_TYPE_LOCKED": "Hãy đóng vị thế và hủy các lệnh đang mở trên thị trường này trước khi đổi chế độ ký quỹ."
+    },
+    "modes": {
+      "title": "Chế độ ký quỹ và vị thế",
+      "marginType": "Ký quỹ",
+      "margin": {
+        "ISOLATED": "Cô lập",
+        "CROSS": "Chéo"
+      },
+      "positionMode": "Chế độ vị thế",
+      "mode": {
+        "ONE_WAY": "Một chiều",
+        "HEDGE": "Phòng hộ"
+      },
+      "hint": "Ký quỹ chéo dùng toàn bộ số dư futures để bảo đảm vị thế của thị trường này. Chế độ phòng hộ cho phép giữ đồng thời một vị thế long và một vị thế short. Chỉ đổi được khi không có vị thế và lệnh đang mở.",
+      "errors": {
+        "MARGIN_TYPE_LOCKED": "Hãy đóng vị thế và hủy các lệnh đang mở trên thị trường này trước khi đổi chế độ ký quỹ.",
+        "VALIDATION_FAILED": "Hãy đóng mọi vị thế futures và hủy các lệnh đang mở trước khi đổi chế độ vị thế."
+      }
+    },
+    "brackets": {
+      "title": "Bậc giới hạn rủi ro",
+      "hint": "Vị thế càng lớn càng lên bậc cao hơn: đòn bẩy tối đa thấp hơn và tỷ lệ ký quỹ duy trì cao hơn.",
+      "col": {
+        "bracket": "Bậc",
+        "notional": "Giá trị vị thế ({asset})",
+        "maxLeverage": "Đòn bẩy tối đa",
+        "mmr": "Tỷ lệ ký quỹ duy trì"
+      },
+      "range": "{floor} – {cap}",
+      "above": "Trên {floor}"
     }
   },
   "futuresPositions": {
@@ -1767,7 +1818,8 @@
       "mark": "Giá đánh dấu",
       "liquidation": "Giá thanh lý",
       "margin": "Ký quỹ",
-      "pnl": "Lãi/lỗ chưa chốt"
+      "pnl": "Lãi/lỗ chưa chốt",
+      "adl": "ADL"
     },
     "direction": {
       "LONG": "Mua (Long)",
@@ -1812,7 +1864,16 @@
       "MARKET_HALTED": "Thị trường đang tạm dừng.",
       "ENGINE_BUSY": "Thị trường đang bận. Thử lại sau giây lát.",
       "ENGINE_UNAVAILABLE": "Không kết nối được thị trường. Thử lại sau giây lát.",
-      "IDEMPOTENCY_CONFLICT": "Khóa yêu cầu này đã dùng cho một yêu cầu khác. Hãy thử lại."
-    }
+      "IDEMPOTENCY_CONFLICT": "Khóa yêu cầu này đã dùng cho một yêu cầu khác. Hãy thử lại.",
+      "MARGIN_TYPE_CROSS": "Ký quỹ của vị thế chéo là toàn bộ số dư futures: không thể điều chỉnh riêng.",
+      "REDUCE_ONLY_REJECTED": "Không có vị thế ở phía này để đóng."
+    },
+    "adl": "Thứ hạng giảm đòn bẩy tự động {quintile}/5 (5 bị giảm trước, 0 là không nằm trong hàng đợi)",
+    "accountRatio": "Tỷ lệ ký quỹ tài khoản chéo",
+    "marginType": {
+      "ISOLATED": "Cô lập",
+      "CROSS": "Chéo"
+    },
+    "hedgeSide": "(phòng hộ)"
   }
 }
