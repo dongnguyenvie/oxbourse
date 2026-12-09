@@ -1,0 +1,32 @@
+import { ListBalancesWalletType } from '~/core/api/__generated__/member/models';
+
+/** XUI-6: the wallet types a member holds funds in, in display order. */
+export const WALLET_TYPES = [
+  ListBalancesWalletType.funding,
+  ListBalancesWalletType.spot,
+  ListBalancesWalletType.futures,
+  ListBalancesWalletType.binary,
+] as const;
+export type WalletType = (typeof WALLET_TYPES)[number];
+
+/** One asset the member can hold (WAL-2); `scale` is the ledger decimals (WAL-3). */
+export interface WalletAsset {
+  id: string;
+  code: string;
+  name: string;
+  scale: number;
+}
+
+/** One balance line, amounts already formatted from decimal strings (XUI-7, EXC-12). */
+export interface WalletBalanceRow {
+  assetId: string;
+  code: string;
+  scale: number;
+  walletType: WalletType;
+  /** Spendable, in minor units (bigint-safe string). */
+  availableMinor: string;
+  available: string;
+  locked: string;
+  /** True when the available amount is zero. */
+  empty: boolean;
+}
