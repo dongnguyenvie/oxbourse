@@ -1,0 +1,324 @@
+//! What the risk service loop reads and changes through the module (RSK-10, RSK-28, RSK-34,
+//! FUT-10): the markets it watches with their shards and risk specs, the open positions of a
+//! symbol, a funding event's payments applied to the positions with their ledger entries in one
+//! transaction, the re-hold of a member's open orders at a new leverage, and the resting
+//! reduce-only orders a position change leaves too large.
+
+use std::str::FromStr;
+
+use oxb_kernel_core::{AppError, codes};
+use oxb_kernel_db::Tx;
+use oxb_mod_ledger_port::{Amount, Book, NewHold, WalletType};
+use rust_decimal::Decimal;
+use uuid::Uuid;
+
+use super::gateway::{market_of, minor, position_of, risk_spec};
+use super::projector::insurance_shortfall;
+use super::streams::Outbox;
+use super::{
+    EntryKind, FundsAccount, FundsEntry, FundsPosting, FuturesPosition, LedgerSide, Risk, UseCases,
+};
+use crate::domain::{
+    FundingApplication, MarginOrder, Market, PositionState, RestingReduceOnly, RiskSpec, Side,
+    fund_shortfall, funding_effect, hold_reference, insurance_account,
+};
+use crate::infra::{self, OrderRow};
+
+/// A perp market the risk service watches (RSK-28): the market, its perp shard and its risk
+/// spec.
+#[derive(Debug, Clone)]
+pub struct RiskMarket {
+    pub market: Market,
+    pub shard: u32,
+    pub spec: RiskSpec,
+}
+
+/// Lots of a stored decimal quantity; zero for zero.
+pub(crate) fn lots_of(market: &Market, text: &str) -> Result<u64, AppError> {
+    let q = Decimal::from_str(text).map_err(|_| AppError::internal("futures: bad quantity"))?;
+    if q.is_zero() {
+        return Ok(0);
+    }
+    market
+        .lots(q)
+        .ok_or_else(|| AppError::internal("futures: quantity off the step size"))
+}
+
+/// The lots an open order has not filled yet.
+pub(crate) fn remaining_lots(market: &Market, order: &OrderRow) -> Result<u64, AppError> {
+    Ok(
+        lots_of(market, &order.quantity)?
+            .saturating_sub(lots_of(market, &order.executed_quantity)?),
+    )
+}
+
+/// One posting pair: `amount` (> 0) from `from` to `to`.
+fn pair(postings: &mut Vec<FundsPosting>, from: FundsAccount, to: FundsAccount, amount: i128) {
+    if amount > 0 {
+        postings.push(FundsPosting {
+            account: from,
+            side: LedgerSide::Debit,
+            amount,
+        });
+        postings.push(FundsPosting {
+            account: to,
+            side: LedgerSide::Credit,
+            amount,
+        });
+    }
+}
+
+impl UseCases {
+    /// The markets on a perp shard of `ENGINE_SHARDS`, by symbol (RSK-28).
+    ///
+    /// # Errors
+    /// A database error or a broken market row.
+    pub async fn risk_markets(&self) -> Result<Vec<RiskMarket>, AppError> {
+        let mut out = Vec::new();
+        for row in infra::markets(self.db.conn()).await? {
+            let Some(shard) = self.engine.shards.get(&row.symbol).copied() else {
+                continue;
+            };
+            let market = market_of(&row)?;
+            let spec = risk_spec(&market)?;
+            out.push(RiskMarket {
+                market,
+                shard,
+                spec,
+            });
+        }
+        Ok(out)
+    }
+
+    /// The open positions of `symbol` by member id, as stored now (RSK-23, RSK-28).
+    ///
+    /// # Errors
+    /// A database error or a broken position row.
+    pub async fn open_positions(
+        &self,
+        symbol: &str,
+    ) -> Result<Vec<(Uuid, PositionState)>, AppError> {
+        infra::open_positions_of_symbol(self.db.conn(), symbol)
+            .await?
+            .iter()
+            .map(|r| Ok((r.member_id, position_of(r)?)))
+            .collect()
+    }
+
+    /// Applies the payments of a stored funding event once (RSK-34): in one transaction, each
+    /// payment moves its position's margin (or a closed receiver's `available`) with its `funding`
+    /// entry against `insurance:<ASSET>`, and the event is recorded as applied; a payment the fund
+    /// does not hold turns the market reduce-only and alerts staff (RSK-22). Returns false when it
+    /// was applied before.
+    ///
+    /// # Errors
+    /// `UNKNOWN_SYMBOL`, a database or ledger error; nothing is applied then.
+    pub async fn apply_funding(&self, event: &FundingApplication) -> Result<bool, AppError> {
+        let market = self.market(&event.symbol).await?;
+        let now = self.clock.now();
+        let mut tx = self.db.begin().await?;
+        let count = i32::try_from(event.payments.len()).map_err(AppError::internal)?;
+        if !infra::mark_funding_applied(&mut tx, &event.symbol, event.funding_time, count, now)
+            .await?
+        {
+            tx.rollback().await?;
+            return Ok(false);
+        }
+        let leverage = i32::try_from(market.default_leverage()).map_err(AppError::internal)?;
+        let fund_name = insurance_account(&market.settle_code);
+        let fund = FundsAccount::System(fund_name.clone());
+        // the fund as the payments move it, for a payer's or receiver's cover it does not hold
+        // (RSK-26, RSK-22)
+        let mut fund_balance = self
+            .funds
+            .system_balance(&mut tx, &fund_name, market.settle_asset_id)
+            .await?;
+        let mut shortfall = 0_i128;
+        let mut outbox = Outbox::default();
+        let mut payments = event.payments.clone();
+        // lock the positions in member order
+        payments.sort_by_key(|p| p.member);
+        for p in &payments {
+            let row = infra::lock_position(&mut tx, p.member, &market.symbol, leverage).await?;
+            let mut position = position_of(&row)?;
+            let effect = funding_effect(&position, p);
+            let mut postings = Vec::new();
+            let locked = FundsAccount::Locked(p.member);
+            if effect.margin < 0 {
+                pair(&mut postings, locked, fund.clone(), -effect.margin);
+            } else {
+                pair(&mut postings, fund.clone(), locked, effect.margin);
+            }
+            pair(
+                &mut postings,
+                fund.clone(),
+                FundsAccount::Available(p.member),
+                effect.available,
+            );
+            if postings.is_empty() {
+                continue;
+            }
+            let cover = effect.margin.max(0) + effect.available.max(0);
+            shortfall += fund_shortfall(fund_balance, cover);
+            fund_balance += (-effect.margin).max(0) - cover;
+            self.funds
+                .post(
+                    &mut tx,
+                    &FundsEntry {
+                        idempotency_key: event.key(p.member),
+                        kind: EntryKind::Funding,
+                        reference: Some(event.key(p.member)),
+                        asset_id: market.settle_asset_id,
+                        postings,
+                    },
+                )
+                .await?;
+            if effect.margin != 0 {
+                position.margin += effect.margin;
+                infra::set_position(
+                    &mut tx,
+                    p.member,
+                    &market.symbol,
+                    position.size,
+                    &position.entry_value.to_string(),
+                    &position.margin.to_string(),
+                    i32::try_from(position.leverage).map_err(AppError::internal)?,
+                    &position.realized_pnl.to_string(),
+                    now,
+                )
+                .await?;
+                outbox
+                    .position(
+                        &mut tx,
+                        p.member,
+                        &FuturesPosition::of(&market, &position, None, None, now),
+                    )
+                    .await?;
+            }
+        }
+        insurance_shortfall(&mut tx, &market.symbol, shortfall, now).await?;
+        tx.commit().await?;
+        outbox.send(&self.realtime).await;
+        Ok(true)
+    }
+
+    /// Re-holds the member's open orders on the market at `leverage` (RSK-10), in the caller's
+    /// transaction after the position changed: each non-reduce-only order's hold is released and
+    /// placed again at the order margin of its unfilled lots at the new leverage, and the order
+    /// takes the new leverage. `INSUFFICIENT_MARGIN` when free collateral does not cover a larger
+    /// hold.
+    pub(crate) async fn rehold_orders(
+        &self,
+        tx: &mut Tx<'_>,
+        market: &Market,
+        position: &PositionState,
+        member: Uuid,
+        leverage: u32,
+        change_key: &str,
+    ) -> Result<(), AppError> {
+        let spec = risk_spec(market)?;
+        let stored = i32::try_from(leverage).map_err(AppError::internal)?;
+        let now = self.clock.now();
+        for order in infra::open_orders_for_update(tx, member, &market.symbol).await? {
+            if order.reduce_only || order.leverage == stored {
+                continue;
+            }
+            let lots = remaining_lots(market, &order)?;
+            let side = Side::parse(&order.side).ok_or_else(|| AppError::internal("bad side"))?;
+            let id = u64::try_from(order.id).map_err(AppError::internal)?;
+            let required = if lots == 0 {
+                0
+            } else {
+                self.risk.order_margin(
+                    &spec,
+                    position,
+                    &MarginOrder {
+                        side,
+                        ticks: u64::try_from(order.margin_price_ticks)
+                            .map_err(AppError::internal)?,
+                        lots,
+                        reduce_only: false,
+                    },
+                    leverage,
+                )?
+            };
+            let left =
+                minor(&order.hold_amount, "hold_amount")? - minor(&order.hold_taken, "hold_taken")?;
+            let mut hold_id = order.hold_id;
+            if required != left {
+                if let Some(old) = order.hold_id {
+                    self.funds
+                        .release(
+                            tx,
+                            old,
+                            &format!("futures:order:{id}:rehold:{member}:{change_key}:release"),
+                        )
+                        .await?;
+                }
+                hold_id = None;
+                if required > 0 {
+                    let hold = self
+                        .funds
+                        .hold(
+                            tx,
+                            &NewHold {
+                                member_id: member,
+                                asset_id: market.settle_asset_id,
+                                book: Book::Real,
+                                wallet_type: WalletType::Futures,
+                                amount: Amount::from_minor(required),
+                                idempotency_key: format!(
+                                    "futures:order:{id}:rehold:{member}:{change_key}"
+                                ),
+                                kind: EntryKind::Trade,
+                                reference: Some(hold_reference(id)),
+                            },
+                        )
+                        .await
+                        .map_err(|e| {
+                            if e.code() == codes::INSUFFICIENT_FUNDS {
+                                AppError::bad_request(
+                                    codes::INSUFFICIENT_MARGIN,
+                                    "free collateral does not cover the open orders at this leverage",
+                                )
+                            } else {
+                                e
+                            }
+                        })?;
+                    hold_id = Some(hold);
+                }
+            }
+            let left = if required == left { left } else { required };
+            infra::rehold(tx, order.id, hold_id, &left.to_string(), stored, now).await?;
+        }
+        Ok(())
+    }
+}
+
+/// The member's resting reduce-only orders on the market that `position` leaves too large
+/// (FUT-10), oldest first, in the caller's transaction.
+pub(crate) async fn reduce_only_excess(
+    tx: &mut Tx<'_>,
+    risk: &dyn Risk,
+    market: &Market,
+    position: &PositionState,
+    member: Uuid,
+) -> Result<Vec<u64>, AppError> {
+    let mut resting = Vec::new();
+    for order in infra::open_orders_for_update(tx, member, &market.symbol).await? {
+        // resting orders only: not on its way to the book, not waiting for a trigger (FUT-18)
+        if !order.reduce_only || order.status == "pending" || order.status == "untriggered" {
+            continue;
+        }
+        let side = Side::parse(&order.side).ok_or_else(|| AppError::internal("bad side"))?;
+        resting.push(RestingReduceOnly {
+            id: u64::try_from(order.id).map_err(AppError::internal)?,
+            side,
+            remaining: remaining_lots(market, &order)?,
+        });
+    }
+    if resting.is_empty() {
+        return Ok(Vec::new());
+    }
+    risk.reduce_only_excess(position, &resting)
+}

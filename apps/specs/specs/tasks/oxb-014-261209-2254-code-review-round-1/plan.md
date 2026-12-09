@@ -69,9 +69,13 @@ Wave 1 (no blockers): 14.1, 14.2, 14.4, 14.5, 14.7, 14.9, 14.10, 14.11, 14.12, 1
 | [OXB-14.28](./phase-28-web-admin-tables-keyboard-reachable-rows) | Web admin tables: keyboard-reachable rows | web | haiku | no | — |
 | [OXB-14.29](./phase-29-test-layout-shared-fakes-db-tests) | Test layout: shared fakes, DB tests in tests/, redundant lint allows | test | sonnet | no | OXB-14.25, OXB-14.26 |
 | [OXB-14.30](./phase-30-rule-citations-undefined-and-withdrawn-ids) | Rule citations: undefined and withdrawn ids | docs | haiku | no | OXB-14.1, OXB-14.2, OXB-14.4, OXB-14.5, OXB-14.6, OXB-14.7, OXB-14.8, OXB-14.9, OXB-14.10, OXB-14.14, OXB-14.15, OXB-14.16, OXB-14.17, OXB-14.18, OXB-14.20, OXB-14.21, OXB-14.22, OXB-14.24, OXB-14.25, OXB-14.26, OXB-14.29 |
-| [OXB-14.31](./phase-31-test-regressions-for-the-p0-and) | Test: regressions for the P0 and P1 fixes | test | opus | no | OXB-14.1, OXB-14.2, OXB-14.3, OXB-14.4, OXB-14.5, OXB-14.6, OXB-14.7, OXB-14.8, OXB-14.9, OXB-14.10, OXB-14.11, OXB-14.12, OXB-14.13 |
+| [OXB-14.31](./phase-31-test-regressions-for-the-p0-and) | Test: regressions for the P0 and P1 fixes | test | opus | no | OXB-14.1, OXB-14.2, OXB-14.3, OXB-14.4, OXB-14.5, OXB-14.6, OXB-14.7, OXB-14.8, OXB-14.9, OXB-14.10, OXB-14.11, OXB-14.12, OXB-14.13, OXB-14.35, OXB-14.36 |
 | [OXB-14.32](./phase-32-spot-a-late-delivered-place-command) | Spot: a late-delivered place command must never rest after the sweep released its hold | rust | opus | no | OXB-14.1 |
 | [OXB-14.33](./phase-33-spot-market-candles-from-trades) | Spot market candles from trades | rust | sonnet | no | OXB-14.7 |
+| [OXB-14.34](./phase-34-fix-files-staff-confirm-their-own) | Fix: files: staff confirm their own presigned upload | rust | sonnet | no | — |
+| [OXB-14.35](./phase-35-fix-seed-reads-mm-member-id) | Fix: seed reads MM_MEMBER_ID through the typed Config | rust | haiku | no | — |
+| [OXB-14.36](./phase-36-fix-index-grid-is-not-starved) | Fix: index grid is not starved by always-ready ticks | rust | haiku | no | — |
+| [OXB-14.37](./phase-37-wallet-faucet-asset-port) | wallet and faucet read the asset registry through a port | rust | sonnet | no | — |
 <!-- phases:end -->
 
 ## Success criteria

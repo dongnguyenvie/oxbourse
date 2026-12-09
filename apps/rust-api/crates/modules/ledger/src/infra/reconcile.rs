@@ -128,7 +128,7 @@ pub async fn insert_run(
     let mut guard = conn.acquire().await?;
     sqlx::query(
         "INSERT INTO ledger_reconciliation_runs (id, trigger, requested_by, status, created_at) \
-         VALUES ($1, $2::ledger_reconciliation_trigger, $3, 'queued', $4)",
+         VALUES ($1, $2::text, $3, 'queued', $4)",
     )
     .bind(id)
     .bind(trigger.label())
@@ -178,7 +178,7 @@ pub async fn finish_run(
         sqlx::query(
             "INSERT INTO ledger_reconciliation_drifts \
              (id, run_id, \"check\", asset_id, book, account_id, expected, actual, drift) \
-             SELECT u.id, $2, u.chk::ledger_reconciliation_check, u.asset_id, u.book::ledger_book, \
+             SELECT u.id, $2, u.chk::text, u.asset_id, u.book::text, \
              u.account_id, u.expected::numeric, u.actual::numeric, \
              u.actual::numeric - u.expected::numeric \
              FROM UNNEST($1::uuid[], $3::text[], $4::uuid[], $5::text[], $6::uuid[], $7::text[], $8::text[]) \
@@ -198,7 +198,7 @@ pub async fn finish_run(
     }
     let count = i32::try_from(drifts.len()).unwrap_or(i32::MAX);
     sqlx::query(
-        "UPDATE ledger_reconciliation_runs SET status = $2::ledger_reconciliation_status, \
+        "UPDATE ledger_reconciliation_runs SET status = $2::text, \
          drift_count = $3, error = NULL, finished_at = $4 WHERE id = $1",
     )
     .bind(id)

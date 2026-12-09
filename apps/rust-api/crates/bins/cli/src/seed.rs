@@ -39,7 +39,9 @@ pub async fn reference(cfg: &Config) -> anyhow::Result<()> {
     legal_documents(&db).await.context("legal documents")?;
     app_config(&db).await.context("app config")?;
     spot_markets(&db).await.context("spot markets")?;
-    mm_funds(&db).await.context("market-maker funds")?;
+    mm_funds(&db, cfg.mm_bot.get("MM_MEMBER_ID"))
+        .await
+        .context("market-maker funds")?;
     match (
         cfg.auth.admin_email.as_deref().filter(|e| !e.is_empty()),
         cfg.auth
@@ -125,10 +127,10 @@ const MM_FUNDS: [(&str, i64); 3] = [("USDT", 1_000_000), ("BTC", 10), ("ETH", 10
 /// Funds the market-maker member of PAP-12 in the spot wallet of the real book: per asset, one
 /// balanced `transfer` entry that debits the system account `mm` and credits the member's
 /// `available` account (LED-2, LED-3), keyed `seed:mm-funds:<asset>` so a second run posts nothing.
-/// Skipped without a valid `MM_MEMBER_ID`; the id is the only setting it reads, no key or secret.
-async fn mm_funds(db: &Db) -> anyhow::Result<()> {
-    let Some(member) = std::env::var("MM_MEMBER_ID")
-        .ok()
+/// Skipped without a valid `MM_MEMBER_ID`, read through the typed Config (`cfg.mm_bot`, so a value
+/// only in `.env` counts); the id is the only setting it reads, no key or secret.
+async fn mm_funds(db: &Db, member: Option<String>) -> anyhow::Result<()> {
+    let Some(member) = member
         .and_then(|v| v.trim().parse::<uuid::Uuid>().ok())
         .filter(|m| !m.is_nil())
     else {
@@ -180,7 +182,7 @@ async fn mm_funds(db: &Db) -> anyhow::Result<()> {
             .execute(&mut *tx)
             .await?;
         for (account, side) in [(system_account, "debit"), (member_account, "credit")] {
-            sqlx::query("INSERT INTO ledger_postings (id, entry_id, account_id, asset_id, side, amount, created_at) VALUES ($1, $2, $3, $4, $5::ledger_side, $6::numeric, $7)")
+            sqlx::query("INSERT INTO ledger_postings (id, entry_id, account_id, asset_id, side, amount, created_at) VALUES ($1, $2, $3, $4, $5::text, $6::numeric, $7)")
                 .bind(ids::new())
                 .bind(entry)
                 .bind(account)

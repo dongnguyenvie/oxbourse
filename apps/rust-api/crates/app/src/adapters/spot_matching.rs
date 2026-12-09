@@ -130,6 +130,7 @@ fn reject_reason(r: RejectReason) -> &'static str {
     match r {
         RejectReason::DuplicateOrder => "duplicate_order",
         RejectReason::ZeroSize => "zero_size",
+        RejectReason::ZeroPrice => "zero_price",
         RejectReason::Overflow => "overflow",
         RejectReason::PostOnlyWouldTake => "post_only_would_take",
         RejectReason::FokUnfillable => "fok_unfillable",

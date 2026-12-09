@@ -13,7 +13,7 @@ mod sign_in_with_google;
 mod sign_out;
 mod sign_out_everywhere;
 mod verify_email_otp;
-mod verify_step_up;
+mod verify_step_up_otp;
 
 use std::sync::Arc;
 
@@ -34,7 +34,7 @@ pub fn router(cases: Arc<UseCases>) -> ModuleRouter {
         .routes(routes!(verify_email_otp::verify_email_otp))
         .routes(routes!(sign_in_with_google::sign_in_with_google))
         .routes(routes!(request_step_up_otp::request_step_up_otp))
-        .routes(routes!(verify_step_up::verify_step_up))
+        .routes(routes!(verify_step_up_otp::verify_step_up_otp))
         // gen:operations
         .with_state(cases)
 }

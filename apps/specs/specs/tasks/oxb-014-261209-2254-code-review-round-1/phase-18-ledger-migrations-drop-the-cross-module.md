@@ -3,18 +3,21 @@ title: "OXB-14.18 Ledger migrations: drop the cross-module FK; enum columns per 
 id: OXB-14.18
 kind: phase
 plan: OXB-14
-status: todo
+status: done
 area: rust
 model: sonnet
 brainstorm: no
 priority: P2
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-14-18
 blocked_by: [OXB-14.4]
 specs: [ENG-104, ENG-129, ENG-593]
 created: 2026-12-09
-updated: "2026-12-09"
+updated: "2026-12-10"
 order: 18
+started: "2026-12-10"
+finished: "2026-12-10"
+minutes: 48
 ---
 
 # OXB-14.18 Ledger migrations: drop the cross-module FK; enum columns per ENG-104
@@ -62,3 +65,6 @@ A new migration (`pnpm gen rust:migration ledger drop-asset-fk`, never edit an a
 ## Notes
 
 ## Log
+
+- 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 48m: Dropped ledger_adjustments asset FK; ledger native enums became text + CHECK (migration 20261210150100); ENG-104 money-table exception; ledger tests pass on migrated PG

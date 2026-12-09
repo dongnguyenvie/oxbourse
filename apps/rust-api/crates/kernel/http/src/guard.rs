@@ -227,7 +227,8 @@ fn authorization(parts: &Parts) -> Option<&str> {
 
 /// The signed-in member holding the current consent; refuses the request otherwise: the token and
 /// session first, then 403 `CONSENT_REQUIRED` (ACC-27, ACC-92). Only the ACC-27 operations
-/// (`acceptConsent`, `signOut`, `deleteAccount`) take [`MemberAuthSkipConsent`] instead.
+/// (`acceptConsent`, `signOut`, `signOutEverywhere`, `deleteAccount`, `requestStepUpOtp`,
+/// `verifyStepUpOtp`) take [`MemberAuthSkipConsent`] instead.
 #[derive(Debug, Clone)]
 pub struct MemberAuth(pub MemberPrincipal);
 
@@ -498,6 +499,7 @@ mod tests {
         // one validator bound leaves the other unbound
         let g = Guards::new();
         g.bind_member(Arc::new(Validator)).unwrap();
+        g.bind_consent(Arc::new(Consent)).unwrap();
         let app = serve(Arc::new(g));
         let (status, _, _) = get_with(&app, "/v1/me", Some("Bearer tok")).await;
         assert_eq!(status, 200);
