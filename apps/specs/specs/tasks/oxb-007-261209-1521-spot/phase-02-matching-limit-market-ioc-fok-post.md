@@ -3,7 +3,7 @@ title: "OXB-7.2 Matching: limit, market, IOC, FOK, post-only, self-trade prevent
 id: OXB-7.2
 kind: phase
 plan: OXB-7
-status: in-progress
+status: done
 area: rust
 model: opus
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 2
 started: "2026-12-09"
-started_at: "2026-12-09T10:31:36.374Z"
+finished: "2026-12-09"
+minutes: 7
 ---
 
 # OXB-7.2 Matching: limit, market, IOC, FOK, post-only, self-trade prevention, fees
@@ -64,3 +65,4 @@ SPT-2, SPT-4, SPT-5, SPT-6; rules not yet specified are written into the spec in
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 7m: Matcher in oxb_engine_matching: LIMIT GTC/IOC/FOK/post-only, MARKET by size or quote with slippage cap, price-time priority, STP cancel-newest, maker/taker fees rounded up; SPT-2/4/5/6/7 written
