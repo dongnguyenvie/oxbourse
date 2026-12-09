@@ -197,23 +197,6 @@ pub struct Limits {
     pub password_hash_max_wait: Duration,
 }
 
-/// App Store and Google Play in-app purchases (subscriptions.md).
-#[derive(Debug, Clone)]
-pub struct Stores {
-    pub app_store_bundle_id: Option<String>,
-    pub app_store_issuer_id: Option<String>,
-    pub app_store_key_id: Option<String>,
-    pub app_store_private_key: Sec,
-    pub app_store_environment: String,
-    pub app_store_app_apple_id: Option<String>,
-    pub app_store_accept_sandbox: bool,
-    pub app_store_root_certs: Vec<String>,
-    pub google_play_package_name: Option<String>,
-    pub google_play_service_account: Sec,
-    pub google_play_pubsub_audience: Option<String>,
-    pub google_play_pubsub_service_account_email: Option<String>,
-}
-
 impl App {
     pub(crate) fn read(r: &mut Reader) -> Self {
         let node_env = r.string("NODE_ENV", "development");
@@ -456,26 +439,6 @@ impl Limits {
             shutdown_drain: r.millis("SHUTDOWN_DRAIN_MS", 5_000),
             password_hash_concurrency: r.parse("PASSWORD_HASH_CONCURRENCY", "0"),
             password_hash_max_wait: r.millis("PASSWORD_HASH_MAX_WAIT_MS", 2_000),
-        }
-    }
-}
-
-impl Stores {
-    pub(crate) fn read(r: &mut Reader) -> Self {
-        Self {
-            app_store_bundle_id: r.opt("APP_STORE_BUNDLE_ID"),
-            app_store_issuer_id: r.opt("APP_STORE_ISSUER_ID"),
-            app_store_key_id: r.opt("APP_STORE_KEY_ID"),
-            app_store_private_key: r.secret("APP_STORE_PRIVATE_KEY"),
-            app_store_environment: r.string("APP_STORE_ENVIRONMENT", "Sandbox"),
-            app_store_app_apple_id: r.opt("APP_STORE_APP_APPLE_ID"),
-            app_store_accept_sandbox: r.bool("APP_STORE_ACCEPT_SANDBOX", false),
-            app_store_root_certs: r.list("APP_STORE_ROOT_CERTS", ""),
-            google_play_package_name: r.opt("GOOGLE_PLAY_PACKAGE_NAME"),
-            google_play_service_account: r.secret("GOOGLE_PLAY_SERVICE_ACCOUNT"),
-            google_play_pubsub_audience: r.opt("GOOGLE_PLAY_PUBSUB_AUDIENCE"),
-            google_play_pubsub_service_account_email: r
-                .opt("GOOGLE_PLAY_PUBSUB_SERVICE_ACCOUNT_EMAIL"),
         }
     }
 }

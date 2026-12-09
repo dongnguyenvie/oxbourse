@@ -8,7 +8,7 @@ covers: 'Oxbourse product and scope, glossary, money units, services and shardin
 
 # Exchange
 
-Oxbourse is an open-source (Apache-2.0), self-hostable crypto exchange in Rust + TypeScript with
+Oxbourse is an open-source (MIT), self-hostable crypto exchange in Rust + TypeScript with
 three products on one ledger: **binary options** (MVP), **spot** (central limit order book) and
 **USDT-M perpetual futures**. It is for education and self-hosting: it is not a custodial service,
 on-chain money is EVM **Sepolia testnet** only, and binary options are restricted in many
@@ -56,7 +56,7 @@ Area specs: [Ledger](/specs/oxbourse/ledger), [Wallet](/specs/oxbourse/wallet),
 | ID | Rule |
 |---|---|
 | EXC-20 | Services: `api` (stateless REST + WebSocket gateway, N replicas), `matching` (spot and perp order books, sharded by symbol), `risk` (margin, mark, liquidation, funding, sharded by symbol), `binary` (rounds and settlement), `marketdata` (feeds → index), `ledger-writer` (applies engine events to Postgres), `wallet` (chain watcher, withdrawals, signer client), `mm-bot` (optional). Each is a binary in `apps/rust-api/crates/bins/`; `single` deploy runs them all as tasks in one process. |
-| EXC-21 | The **event log** is NATS JetStream (decision D1). Each engine shard reads one command stream and writes one event stream; subjects `cmd.<engine>.<shard>` and `evt.<engine>.<shard>`, with stream sequence = engine sequence. In `single` mode an in-process log with the same trait (`EventLog`) replaces JetStream. |
+| EXC-21 | The **event log** is NATS JetStream (decision D1). Each engine shard reads one command stream and writes one event stream; subjects `cmd.<engine>.<shard>` and `evt.<engine>.<shard>`, with stream sequence = engine sequence. In `single` mode an in-process log with the same trait (`EventLog`) replaces JetStream. The trait (crate `oxb_infra_eventlog`) has `append(subject, msgId, payload, expectLast)`, `lastSeq` and `read(subject, from)` (replay then live tail); a repeated `msgId` returns the first sequence and adds nothing (JetStream: `Nats-Msg-Id` over the stream's duplicate window, default 2 min); `expectLast` refuses the append with `WrongLastSequence` unless the subject's last sequence matches, so one writer per shard. JetStream keeps one stream per subject (`CMD_<engine>_<shard>`, `EVT_<engine>_<shard>`), file storage. |
 | EXC-22 | Engines are **deterministic**: the same command sequence from the same snapshot produces byte-identical events (no wall clock, no random, no hash-map iteration order in output; time comes in the command). Proven by a replay test per engine. |
 | EXC-23 | Each engine shard owns one or more symbols; one symbol is on one shard; one thread per symbol book (SPT-1). The shard map is config (`ENGINE_SHARDS`), changed only with the engine stopped (rebalance in v2). |
 | EXC-24 | An engine snapshots its full state every `SNAPSHOT_EVERY` events (default 10 000) and at clean shutdown to object storage, keyed by the last event sequence; restart = load newest snapshot + replay the command stream after it. Recovery time to ready ≤ 5 s for 1 M events of backlog on reference hardware. |

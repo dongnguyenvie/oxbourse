@@ -118,14 +118,14 @@ native build.
 
 | ID | Rule |
 |---|---|
-| ENG-43 | Dev environments store every object (photos, videos, voice notes, chat media, report evidence, data exports, demo seed photos) in the shared MinIO at `https://s3.example.com`, bucket `oxbourse-files`, path-style, region `us-east-1`. The bucket is private: no anonymous read, every read goes through a signed GET. Credentials live only in each machine's gitignored `apps/api/.env`. |
+| ENG-43 | Dev environments store every object in the local MinIO of `docker-compose.dev.yml` (`http://localhost:9000`), bucket `oxbourse-files`, path-style, region `us-east-1`. The bucket is private: no anonymous read, every read goes through a signed GET. Production credentials live only in the deployment's secret store; the repo holds only the public dev defaults. |
 | ENG-44 | `S3_KEY_PREFIX` (e.g. `dev/alice/`, normalised to one trailing `/`) is prepended to every object key by the `s3` driver of `infra/storage` (the only S3 client; presigned PUT and GET, HEAD, copy source and destination, delete, public URL) and by the demo seed. Stored keys (`files.key`, `photos.storage_key`…) stay unprefixed. Empty in production. |
 | ENG-47 | No code outside `infra/storage` (S3 driver) passes a stored key to an AWS SDK call. A driver that needs AWS to read an object (Rekognition) builds the object reference with the provider's helper, which applies `S3_KEY_PREFIX`. |
 | ENG-48 | Logical object keys are built only by the key builders of `infra/storage` (file folder, blur, held rejection, evidence folder, data export); its prefix normaliser is the one copy of the prefix rule (configuration and the demo seed use it). Derived objects sit under `derived/<userId>/…`. |
 | ENG-49 | A derived object (a resized copy, `derived/<userId>/<variant>/<hash>.jpg`) is deleted with its photo (owner delete, rejected-photo purge) and by the account purge. |
 | ENG-50 | The API hands presigned URLs only to clients; server-side reads and writes use the upload provider's own get and put methods. |
 | ENG-45 | The shared MinIO uses MinIO's server-level CORS, which reflects any `Origin` for preflight and actual PUT/GET, so browser uploads from `localhost:3001` need no bucket CORS rule. Native apps are not subject to CORS. |
-| ENG-46 | The local MinIO in `docker-compose.dev.yml` is an opt-in `local-s3` profile (with its bucket-init job); the default `up` starts only Postgres, Redis and Mailpit. |
+| ENG-46 | The local MinIO in `docker-compose.dev.yml` starts by default with its bucket-init job (`oxbourse-files`); its `minioadmin` credentials are public dev-only defaults and never valid outside a developer machine. |
 
 ## API errors
 
