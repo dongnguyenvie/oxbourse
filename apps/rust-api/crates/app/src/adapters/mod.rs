@@ -27,7 +27,7 @@ pub use assets_admin::AssetsAdmin;
 pub use auth_appconfig::AuthAppConfig;
 pub use auth_users::AuthUsers;
 pub use binary_ledger::BinaryLedgerAdapter;
-pub use binary_marketdata::NoIndexTicks;
+pub use binary_marketdata::IndexLogTicks;
 pub use ledger_admin::LedgerAdmin;
 pub use noop::{NoBlocks, NoChats, NoSanctions};
 pub use notifications_admin::NotificationsAdmin;

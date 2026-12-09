@@ -69,8 +69,19 @@ pub async fn run_until(
     stop: impl std::future::Future<Output = ()> + Send + 'static,
 ) -> Result<(), AppRunError> {
     check_deploy(&cfg, role.worker)?;
-    let budget = ShutdownBudget::from_config(&cfg);
     let rt = Runtime::build(cfg).await?;
+    run_on(rt, role, metrics, stop).await
+}
+
+/// [`run_until`] on a runtime already built: `single` builds it once and shares its components
+/// (the in-process event log and pub/sub) with the engine services (EXC-20).
+pub(crate) async fn run_on(
+    rt: Runtime,
+    role: Role,
+    metrics: MetricsSet,
+    stop: impl std::future::Future<Output = ()> + Send + 'static,
+) -> Result<(), AppRunError> {
+    let budget = ShutdownBudget::from_config(&rt.deps.config);
     let mods = modules::build(&rt.deps)?;
     modules::check_mail_templates(&mods, rt.deps.mail.renderer())?;
     tracing::info!(

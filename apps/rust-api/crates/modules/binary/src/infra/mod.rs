@@ -10,8 +10,10 @@ use oxb_kernel_db::{Conn, DbError};
 use uuid::Uuid;
 
 mod orders;
+mod views;
 
 pub use orders::PgOrderRepository;
+pub use views::PgViewRepository;
 
 use crate::app::{DueRound, RoundRepository, SchedulerSymbol};
 use crate::domain::rounds::{IndexTick, RoundTimes};
@@ -127,27 +129,28 @@ impl RoundRepository for PgRoundRepository {
         Ok(())
     }
 
-    async fn open_due(&self, conn: Conn<'_>, now: DateTime<Utc>) -> Result<u64, DbError> {
+    async fn open_due(&self, conn: Conn<'_>, now: DateTime<Utc>) -> Result<Vec<Uuid>, DbError> {
         let mut guard = conn.acquire().await?;
-        let opened = sqlx::query(
+        let mut changed: Vec<Uuid> = sqlx::query_scalar(
             "UPDATE binary_rounds r SET status = 'open', payout_rate = s.payout_rate, updated_at = $1 \
              FROM binary_symbols s \
              WHERE s.id = r.symbol_id AND r.status = 'scheduled' \
-             AND r.opens_at <= $1 AND r.locks_at > $1",
+             AND r.opens_at <= $1 AND r.locks_at > $1 RETURNING r.id",
         )
         .bind(now)
-        .execute(&mut *guard)
+        .fetch_all(&mut *guard)
         .await
         .map_err(DbError::from_sqlx)?;
-        sqlx::query(
+        let voided: Vec<Uuid> = sqlx::query_scalar(
             "UPDATE binary_rounds SET status = 'void', updated_at = $1 \
-             WHERE status = 'scheduled' AND locks_at <= $1",
+             WHERE status = 'scheduled' AND locks_at <= $1 RETURNING id",
         )
         .bind(now)
-        .execute(&mut *guard)
+        .fetch_all(&mut *guard)
         .await
         .map_err(DbError::from_sqlx)?;
-        Ok(opened.rows_affected())
+        changed.extend(voided);
+        Ok(changed)
     }
 
     async fn due_to_lock(

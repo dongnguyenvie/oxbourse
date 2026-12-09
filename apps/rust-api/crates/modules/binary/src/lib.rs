@@ -24,7 +24,9 @@ pub use crate::app::{BinaryLedger, IndexTicks, Payout, StakeEntry};
 use crate::domain::jobs::{ADVANCE_ROUNDS, ADVANCE_ROUNDS_CRON, ADVANCE_ROUNDS_SCHEDULE};
 pub use crate::domain::orders::{ASSET_CODE, POOL_ACCOUNT};
 pub use crate::domain::rounds::IndexTick;
-use crate::infra::{PgOrderRepository, PgRoundRepository, PgSettlementRepository};
+use crate::infra::{
+    PgOrderRepository, PgRoundRepository, PgSettlementRepository, PgViewRepository,
+};
 
 /// The ledger DTOs of the `BinaryLedger` trait, for the adapter that implements it.
 pub use oxb_mod_ledger_port as ledger_port;
@@ -53,6 +55,9 @@ impl BinaryModule {
                 ledger,
                 index,
                 Arc::new(PgSettlementRepository),
+                Arc::new(PgViewRepository),
+                deps.realtime.clone(),
+                deps.hub.clone(),
             )),
         }
     }

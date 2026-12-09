@@ -50,8 +50,11 @@ impl UseCases {
             .open_due(self.db.conn(), now)
             .await
             .map_err(|e| retry(&e))?;
-        if opened > 0 {
-            tracing::debug!(opened, "binary: rounds opened");
+        if !opened.is_empty() {
+            tracing::debug!(opened = opened.len(), "binary: rounds opened or voided");
+        }
+        for id in opened {
+            self.publish_round(id).await;
         }
 
         let due = self
@@ -111,6 +114,7 @@ impl UseCases {
         .map_err(|e| retry(&e))?;
         if moved {
             tracing::debug!(round = %round.id, ?boundary, "binary: round moved");
+            self.publish_round(round.id).await;
         }
         Ok(())
     }

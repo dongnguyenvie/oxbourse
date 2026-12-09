@@ -88,6 +88,7 @@ impl UseCases {
                 .await?
         {
             tracing::debug!(round = %round.id, ?result, "binary: round settled");
+            self.publish_round(round.id).await;
         }
         Ok(())
     }
@@ -129,7 +130,9 @@ impl UseCases {
             .close_order(&mut tx, order.id, settled.status, settled.payout, now)
             .await?
         {
+            let seq = self.views.next_event_seq(&mut tx, order.user_id).await?;
             tx.commit().await?;
+            self.publish_order(order.id, seq).await;
         }
         Ok(())
     }

@@ -33,6 +33,8 @@ pub struct PlacedBinaryOrder {
     pub order: OrderRow,
     /// True when the key was used before with the same order: nothing was written (LED-20).
     pub replayed: bool,
+    /// The `binary.order` sequence taken for a new order (XAP-21), `None` on a replay.
+    seq: Option<i64>,
 }
 
 /// The same order as the stored one (LED-20): else the key is in conflict.
@@ -63,14 +65,16 @@ impl UseCases {
         }
         let now = self.clock.now();
         let asset = self.ledger.asset(self.db.conn()).await?;
-        let (orders, ledger) = (self.orders.clone(), self.ledger.clone());
-        in_tx(&self.db, |tx| {
+        let (orders, ledger, views) =
+            (self.orders.clone(), self.ledger.clone(), self.views.clone());
+        let placed = in_tx(&self.db, |tx| {
             Box::pin(async move {
                 let replay = |row: OrderRow| {
                     if same_order(&input, &row) {
                         Ok(PlacedBinaryOrder {
                             order: row,
                             replayed: true,
+                            seq: None,
                         })
                     } else {
                         Err(errors::idempotency_conflict())
@@ -138,6 +142,7 @@ impl UseCases {
                 orders
                     .add_exposure(tx, round.id, input.side, input.stake, potential, now)
                     .await?;
+                let seq = views.next_event_seq(tx, input.member_id).await?;
                 Ok::<_, AppError>(PlacedBinaryOrder {
                     order: OrderRow {
                         id: order.id,
@@ -151,10 +156,15 @@ impl UseCases {
                         created_at: now,
                     },
                     replayed: false,
+                    seq: Some(seq),
                 })
             })
         })
-        .await
+        .await?;
+        if let Some(seq) = placed.seq {
+            self.publish_order(placed.order.id, seq).await;
+        }
+        Ok(placed)
     }
 }
 

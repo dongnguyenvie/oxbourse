@@ -142,6 +142,12 @@ pub const REGISTRY: &[DataFate] = &[
         ),
     },
     DataFate {
+        table: "binary_member_events",
+        fate: Fate::Keep(
+            "A message counter only, no personal data; kept with the binary orders it numbers (BIN-16, XAP-21).",
+        ),
+    },
+    DataFate {
         table: "ledger_adjustments",
         fate: Fate::Keep(
             "Financial records: the four-eyes record of an adjustment entry is kept with the ledger (LED-4, XAD-31).",

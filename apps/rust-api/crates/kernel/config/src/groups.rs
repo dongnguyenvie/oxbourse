@@ -227,6 +227,36 @@ pub struct Realtime {
     pub anon_max_total: u32,
 }
 
+/// EVENTLOG_DRIVER: where the engines' event log lives (EXC-21).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum EventLogDriver {
+    /// In-process, one log per process (`DEPLOY_MODE=single`).
+    #[default]
+    Memory,
+    /// NATS JetStream at `NATS_URL` (`DEPLOY_MODE=cluster`).
+    Jetstream,
+}
+
+/// The price sources `INDEX_FEEDS` accepts (MKD-1).
+pub const INDEX_FEED_NAMES: [&str; 3] = ["okx", "binance", "bybit"];
+
+/// The event log and the index of the `marketdata` service (EXC-21, MKD-1..5).
+#[derive(Debug, Clone)]
+pub struct Market {
+    /// EVENTLOG_DRIVER (memory, jetstream).
+    pub eventlog: EventLogDriver,
+    /// NATS_URL, required by the jetstream driver.
+    pub nats_url: Option<String>,
+    /// INDEX_FEEDS: the sources the index is built from, comma separated (MKD-1); empty = none.
+    pub index_feeds: Vec<String>,
+    /// INDEX_SYMBOLS: the index symbols the feeds subscribe to, such as `BTCUSDT` (MKD-2).
+    pub index_symbols: Vec<String>,
+    /// INDEX_STALE_MS: oldest source price still in the index, in ms (MKD-2).
+    pub index_stale_ms: i64,
+    /// INDEX_OUTLIER_BPS: outlier distance from the median of the others, in bps (MKD-3).
+    pub index_outlier_bps: u32,
+}
+
 /// Deadlines and shutdown budget (ENG-575).
 #[derive(Debug, Clone)]
 pub struct Limits {
@@ -438,6 +468,41 @@ impl Realtime {
             slow_after: r.millis("WS_SLOW_MS", 5_000),
             anon_max_per_ip: r.parse("REALTIME_ANON_MAX_PER_IP", "4"),
             anon_max_total: r.parse("REALTIME_ANON_MAX_TOTAL", "10000"),
+        }
+    }
+}
+
+impl Market {
+    pub(crate) fn read(r: &mut Reader) -> Self {
+        let eventlog = match r.string("EVENTLOG_DRIVER", "memory").as_str() {
+            "memory" => EventLogDriver::Memory,
+            "jetstream" => EventLogDriver::Jetstream,
+            other => {
+                r.push(crate::ConfigError::Invalid {
+                    var: "EVENTLOG_DRIVER",
+                    value: other.to_string(),
+                    reason: "is not one of memory, jetstream".into(),
+                });
+                EventLogDriver::Memory
+            }
+        };
+        let index_feeds = r.list("INDEX_FEEDS", "okx,binance,bybit");
+        for feed in &index_feeds {
+            if !INDEX_FEED_NAMES.contains(&feed.as_str()) {
+                r.push(crate::ConfigError::Invalid {
+                    var: "INDEX_FEEDS",
+                    value: feed.clone(),
+                    reason: format!("is not one of {}", INDEX_FEED_NAMES.join(", ")),
+                });
+            }
+        }
+        Self {
+            eventlog,
+            nats_url: r.opt("NATS_URL"),
+            index_feeds,
+            index_symbols: r.list("INDEX_SYMBOLS", "BTCUSDT,ETHUSDT"),
+            index_stale_ms: r.parse("INDEX_STALE_MS", "3000"),
+            index_outlier_bps: r.parse("INDEX_OUTLIER_BPS", "100"),
         }
     }
 }
