@@ -475,3 +475,63 @@ pub fn idempotency_key(headers: &HeaderMap) -> Result<String, AppError> {
     }
     Ok(value.to_owned())
 }
+
+/// The `Meta` of a staff request, for the audit log.
+pub fn meta(ctx: oxb_kernel_http::RequestContext) -> crate::app::Meta {
+    crate::app::Meta {
+        ip: ctx.client.ip,
+        user_agent: ctx.client.user_agent,
+        request_id: ctx.request_id,
+    }
+}
+
+// One ledger entry that moved the insurance fund or liquidated a position (XAD-32, RSK-25).
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[schema(as = AdminFuturesFundFlow)]
+pub struct AdminFuturesFundFlowBody {
+    #[schema(format = Uuid)]
+    entry_id: String,
+    created_at: DateTime<Utc>,
+    /// `liquidation`, `funding`, `insurance` or `adjustment`
+    kind: String,
+    /// The entry's reference: the engine event it came from
+    #[schema(required = true)]
+    reference: Option<String>,
+    /// Change of the fund balance in minor units, signed
+    fund_delta: String,
+    /// What the entry moved (the sum of its debits), minor units
+    volume: String,
+}
+
+impl From<crate::app::FundFlow> for AdminFuturesFundFlowBody {
+    fn from(f: crate::app::FundFlow) -> Self {
+        Self {
+            entry_id: f.entry_id.to_string(),
+            created_at: f.created_at,
+            kind: f.kind,
+            reference: f.reference,
+            fund_delta: f.fund_delta.to_string(),
+            volume: f.volume.to_string(),
+        }
+    }
+}
+
+// A page of fund entries (ENG-61).
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[schema(as = PageAdminFuturesFundFlow)]
+pub struct PageAdminFuturesFundFlowBody {
+    #[schema(nullable = true)]
+    pub data: Vec<AdminFuturesFundFlowBody>,
+    pub page_info: PageInfoBody,
+}
+
+impl From<oxb_kernel_core::paging::Page<crate::app::FundFlow>> for PageAdminFuturesFundFlowBody {
+    fn from(p: oxb_kernel_core::paging::Page<crate::app::FundFlow>) -> Self {
+        Self {
+            data: p.data.into_iter().map(Into::into).collect(),
+            page_info: p.page_info.into(),
+        }
+    }
+}
