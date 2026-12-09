@@ -61,6 +61,13 @@ export const ROUTES = {
     tradeSpot: '/app/trade/spot',
     tradeSpotDetail: pageWith('/app/trade/spot/:symbol()'),
     tradeFuturesDetail: pageWith('/app/trade/futures/:symbol()'),
+    /** Copy trading home: the leaderboard (XUI-18). */
+    copy: page('/app/copy'),
+    /** My copies: the member's copy wallets (XUI-20). */
+    copyMine: page('/app/copy/me'),
+    /** Lead dashboard (XUI-21). */
+    copyLead: page('/app/copy/lead'),
+    copyLeadTraderDetail: pageWith('/app/copy/:portfolioId()'),
   },
   /** Admin console — needs a session with an admin role. */
   admin: {
@@ -89,6 +96,7 @@ export const ROUTES = {
     faucet: page('/admin/faucet'),
     markets: page('/admin/markets'),
     futuresRisk: page('/admin/futures-risk'),
+    copyTrading: page('/admin/copy-trading'),
   },
 } as const;
 
@@ -127,6 +135,7 @@ export const APP_NAV = [
     match: ROUTES.app.tradeSpot,
     icon: 'CandlestickChart',
   },
+  { labelKey: 'nav.app.copy', to: ROUTES.app.copy, icon: 'Users' },
   { labelKey: 'nav.app.binary', to: ROUTES.app.tradeBinary('BTCUSDT'), icon: 'CandlestickChart' },
   { labelKey: 'nav.app.wallet', to: ROUTES.app.wallet, icon: 'Wallet' },
   { labelKey: 'nav.app.settings', to: ROUTES.app.settings, icon: 'Settings' },
@@ -217,5 +226,11 @@ export const ADMIN_NAV = [
     to: ROUTES.admin.futuresRisk,
     icon: 'ShieldAlert',
     permission: PermissionKey.EXCHANGE_RISK_READ,
+  },
+  {
+    labelKey: 'nav.admin.copyTrading',
+    to: ROUTES.admin.copyTrading,
+    icon: 'Users',
+    permission: PermissionKey.EXCHANGE_COPY_WRITE,
   },
 ] as const;

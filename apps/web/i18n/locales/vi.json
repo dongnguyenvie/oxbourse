@@ -59,6 +59,7 @@
       "home": "Trang chủ",
       "settings": "Cài đặt",
       "wallet": "Ví",
+      "copy": "Copy trading",
       "binary": "Nhị phân"
     },
     "admin": {
@@ -79,6 +80,7 @@
       "assets": "Tài sản và mạng",
       "ledger": "Sổ cái",
       "markets": "Thị trường",
+      "copyTrading": "Copy trading",
       "binary": "Quyền chọn nhị phân",
       "withdrawals": "Rút tiền",
       "faucet": "Vòi thử demo",
@@ -208,6 +210,9 @@
       "INSUFFICIENT_FUNDS": "Số dư khả dụng của thành viên không đủ cho khoản trừ này.",
       "MARKET_EXISTS": "Đã có thị trường với mã này.",
       "UNKNOWN_SYMBOL": "Thị trường này không còn tồn tại. Hãy tải lại danh sách.",
+      "LEAD_ALREADY": "Thành viên này đã là Lead.",
+      "LEAD_NICKNAME_TAKEN": "Biệt danh này đã được một Lead hoặc người đăng ký khác sử dụng.",
+      "LEAD_APPLICATION_DECIDED": "Đơn đăng ký này đã được duyệt hoặc từ chối. Hãy tải lại danh sách.",
       "WITHDRAWAL_NOT_PENDING": "Lệnh rút này đã được xử lý. Tải lại để xem kết quả.",
       "SECOND_APPROVER_REQUIRED": "Cần một nhân viên khác duyệt lần thứ hai.",
       "FAUCET_DISABLED": "Vòi thử đang tắt trên bản triển khai này.",
@@ -1035,6 +1040,84 @@
           "HALTED": "Tạm dừng"
         }
       }
+    },
+    "copyTrading": {
+      "title": "Copy trading",
+      "refresh": "Làm mới",
+      "filterAll": "Tất cả",
+      "hiddenBadge": "Đã ẩn",
+      "tabs": {
+        "applications": "Đơn đăng ký",
+        "portfolios": "Danh mục trưởng nhóm"
+      },
+      "status": {
+        "pending": "Chờ duyệt",
+        "approved": "Đã duyệt",
+        "rejected": "Đã từ chối"
+      },
+      "portfolioStatus": {
+        "active": "Hoạt động",
+        "suspended": "Tạm ngưng"
+      },
+      "columns": {
+        "nickname": "Biệt danh",
+        "member": "Thành viên",
+        "bio": "Giới thiệu",
+        "status": "Trạng thái",
+        "reason": "Lý do của nhân viên",
+        "created": "Ngày đăng ký",
+        "updated": "Cập nhật",
+        "copiers": "Tối đa / trần người sao chép"
+      },
+      "applications": {
+        "empty": "Chưa có đơn đăng ký."
+      },
+      "portfolios": {
+        "empty": "Chưa có danh mục trưởng nhóm."
+      },
+      "approve": "Duyệt",
+      "reject": "Từ chối",
+      "suspend": "Tạm ngưng",
+      "restore": "Khôi phục",
+      "hide": "Ẩn",
+      "show": "Hiện",
+      "editCap": "Sửa trần",
+      "approveTitle": "Duyệt đơn đăng ký",
+      "approveHint": "{nickname} trở thành trưởng nhóm với cài đặt danh mục mặc định. Ghi chú là tùy chọn.",
+      "rejectTitle": "Từ chối đơn đăng ký",
+      "rejectHint": "Lý do được hiển thị cho {nickname}.",
+      "fields": {
+        "reason": "Lý do (hiển thị cho trưởng nhóm)",
+        "reasonOptional": "Ghi chú (tùy chọn, hiển thị cho người đăng ký)",
+        "cap": "Trần của nhân viên về số người sao chép (1 đến {max})"
+      },
+      "dialog": {
+        "suspend": {
+          "title": "Tạm ngưng trưởng nhóm",
+          "hint": "Việc sao chép {nickname} dừng lại. Người sao chép giữ các vị thế đang mở như vị thế của riêng họ. Lý do được hiển thị cho trưởng nhóm.",
+          "confirm": "Tạm ngưng"
+        },
+        "restore": {
+          "title": "Khôi phục trưởng nhóm",
+          "hint": "{nickname} có thể được theo dõi trở lại. Lý do được hiển thị cho trưởng nhóm.",
+          "confirm": "Khôi phục"
+        },
+        "hide": {
+          "title": "Ẩn khỏi bảng xếp hạng",
+          "hint": "{nickname} không còn xuất hiện trên bảng xếp hạng. Người sao chép không bị ảnh hưởng.",
+          "confirm": "Ẩn"
+        },
+        "show": {
+          "title": "Hiện trên bảng xếp hạng",
+          "hint": "{nickname} xuất hiện trở lại trên bảng xếp hạng.",
+          "confirm": "Hiện"
+        },
+        "cap": {
+          "title": "Sửa trần số người sao chép",
+          "hint": "Số người sao chép tối đa {nickname} được đặt. Trần thấp hơn sẽ hạ mức tối đa của họ; người đang sao chép được giữ nguyên.",
+          "confirm": "Lưu"
+        }
+      }
     }
   },
   "legal": {
@@ -1317,6 +1400,10 @@
           "title": "Giao dịch futures"
         }
       }
+    },
+    "copy": {
+      "title": "Copy trading",
+      "subtitle": "Theo dõi các lead trader trên hợp đồng vĩnh cửu USDT-M. Chỉ hiển thị danh mục có ít nhất 7 ngày giao dịch."
     }
   },
   "wallet": {
@@ -1867,5 +1954,224 @@
       "CROSS": "Chéo"
     },
     "hedgeSide": "(phòng hộ)"
+  },
+  "copyDesk": {
+    "cancel": "Hủy",
+    "loadMore": "Tải thêm",
+    "nav": {
+      "mine": "Lệnh sao chép của tôi",
+      "lead": "Bàn Lead"
+    },
+    "mode": {
+      "fixed_amount": "Số tiền cố định",
+      "fixed_ratio": "Tỷ lệ cố định",
+      "fixed_amountHint": "Mỗi lệnh được sao chép dùng cùng một mức ký quỹ.",
+      "fixed_ratioHint": "Khối lượng theo khối lượng của Lead, nhân với tỷ lệ vốn ví của bạn trên vốn của Lead."
+    },
+    "side": {
+      "buy": "Mua",
+      "sell": "Bán"
+    },
+    "status": {
+      "active": "Đang sao chép",
+      "stopped": "Đã dừng",
+      "unfollowing": "Đang hủy theo dõi",
+      "detached": "Đã tách",
+      "closed": "Đã đóng"
+    },
+    "portfolioStatus": {
+      "active": "Hoạt động",
+      "suspended": "Tạm ngưng"
+    },
+    "applicationStatus": {
+      "pending": "Đang xét duyệt",
+      "approved": "Đã duyệt",
+      "rejected": "Bị từ chối"
+    },
+    "follow": {
+      "button": "Theo dõi",
+      "title": "Sao chép {nickname}",
+      "share": "Lead nhận {rate}% lợi nhuận ròng đã chốt của bạn vượt mốc cao nhất. Tối thiểu {min} USDT.",
+      "mode": "Chế độ sao chép",
+      "amount": "Số tiền (USDT)",
+      "fixedMargin": "Ký quỹ mỗi lệnh (USDT)",
+      "leverage": "Đòn bẩy",
+      "leverageLead": "Theo Lead",
+      "takeProfit": "Chốt lời %",
+      "stopLoss": "Cắt lỗ %",
+      "maxLoss": "Ngưỡng dừng lỗ tối đa %",
+      "maxLossHint": "Khi lỗ −{percent}% số tiền của bạn ({loss} USDT), mọi vị thế sao chép đóng lại và việc sao chép dừng.",
+      "off": "Tắt",
+      "invite": "Mã mời (danh mục riêng tư)",
+      "risk": "Tôi hiểu rằng sao chép giao dịch có rủi ro thua lỗ, kết quả quá khứ không đảm bảo tương lai, và {rate}% lợi nhuận ròng của tôi vượt mốc cao nhất sẽ chuyển cho Lead.",
+      "submit": "Bắt đầu sao chép",
+      "done": "Đã bắt đầu sao chép {nickname}."
+    },
+    "controls": {
+      "title": "Thiết lập cho {nickname}",
+      "description": "Thay đổi áp dụng cho các lệnh sao chép sau đó.",
+      "save": "Lưu",
+      "done": "Đã lưu thiết lập."
+    },
+    "unfollow": {
+      "title": "Ngừng sao chép {nickname}",
+      "description": "Việc sao chép dừng ngay. Phần chia lợi nhuận đến hạn được tất toán trước, sau đó số tiền còn lại về ví futures của bạn.",
+      "close": "Đóng mọi vị thế sao chép theo giá thị trường",
+      "keep": "Giữ các vị thế như vị thế của riêng tôi",
+      "submit": "Hủy theo dõi",
+      "done": "Bạn không còn sao chép {nickname}."
+    },
+    "mine": {
+      "title": "Lệnh sao chép của tôi",
+      "subtitle": "Các ví sao chép, phần lợi nhuận đã chia và các lệnh được sao chép cho bạn.",
+      "empty": "Bạn chưa sao chép ai.",
+      "emptyHint": "Chọn một Lead trên bảng xếp hạng rồi nhấn Theo dõi.",
+      "stopReason": "Lý do: {reason}",
+      "since": "Từ {date}",
+      "invested": "Đã đầu tư (USDT)",
+      "available": "Vốn rảnh (USDT)",
+      "equity": "Vốn chủ sở hữu (USDT)",
+      "margin": "Ký quỹ vị thế (USDT)",
+      "realized": "Lãi lỗ đã chốt (USDT)",
+      "unrealized": "Lãi lỗ chưa chốt (USDT)",
+      "roi": "ROI trên vốn đầu tư",
+      "sharesPaid": "Lợi nhuận đã chia (USDT)",
+      "leverage": "Đòn bẩy {value}",
+      "tp": "TP {value}",
+      "sl": "SL {value}",
+      "maxLoss": "Dừng lỗ tối đa {value}",
+      "mirrors": "Lệnh đã sao chép",
+      "controls": "Thiết lập",
+      "unfollow": "Hủy theo dõi",
+      "noMirrors": "Chưa có lệnh sao chép.",
+      "sharesTitle": "Lợi nhuận đã chia",
+      "noShares": "Chưa chia lợi nhuận lần nào."
+    },
+    "mirror": {
+      "time": "Thời gian",
+      "symbol": "Mã",
+      "side": "Phía",
+      "quantity": "Khối lượng",
+      "status": "Kết quả",
+      "statuses": {
+        "pending": "Đang chờ",
+        "placed": "Đã đặt",
+        "skipped_min_notional": "Bỏ qua: dưới khối lượng tối thiểu",
+        "skipped_margin": "Bỏ qua: không đủ ký quỹ",
+        "skipped_symbol": "Bỏ qua: mã không được sao chép",
+        "slippage_canceled": "Đã hủy: giá chạy quá xa",
+        "failed": "Thất bại"
+      }
+    },
+    "shares": {
+      "period": "Ngày",
+      "lead": "Lead",
+      "rate": "Tỷ lệ",
+      "profit": "Lợi nhuận (USDT)",
+      "share": "Phần chia (USDT)"
+    },
+    "lead": {
+      "title": "Bàn Lead",
+      "subtitle": "Đơn đăng ký, tài khoản danh mục, các lệnh và lợi nhuận bạn nhận được.",
+      "transferDone": "Đã chuyển.",
+      "account": "Tài khoản danh mục",
+      "available": "Khả dụng (USDT)",
+      "locked": "Đang khóa (USDT)",
+      "unrealized": "Lãi/lỗ chưa chốt (USDT)",
+      "equity": "Vốn (USDT)",
+      "withdrawable": "Có thể rút (USDT)",
+      "copiers": "Người sao chép",
+      "direction": "Hướng",
+      "in": "Vào danh mục",
+      "out": "Ra khỏi danh mục",
+      "transferAmount": "Số tiền (USDT)",
+      "transfer": "Chuyển",
+      "trade": "Giao dịch",
+      "reduceOnlyNote": "Danh mục đang tạm ngưng: chỉ nhận lệnh giảm vị thế.",
+      "type": "Loại",
+      "market": "Thị trường",
+      "limit": "Giới hạn",
+      "price": "Giá",
+      "reduceOnly": "Chỉ giảm vị thế",
+      "place": "Đặt lệnh",
+      "openOrders": "Lệnh đang mở",
+      "cancelAll": "Hủy tất cả",
+      "cancel": "Hủy",
+      "noOrders": "Không có lệnh đang mở.",
+      "positions": "Vị thế",
+      "noPositions": "Không có vị thế đang mở.",
+      "close": "Đóng",
+      "rate": "Chia lợi nhuận {rate}%",
+      "sharesTitle": "Lợi nhuận đã nhận",
+      "earned": "Đã nhận: {amount} USDT",
+      "noShares": "Chưa nhận lợi nhuận nào.",
+      "applied": "Đăng ký ngày {date}",
+      "reason": "Ghi chú của nhân viên:",
+      "none": "Bạn chưa là Lead.",
+      "noneHint": "Đăng ký làm Lead để mở một danh mục."
+    },
+    "errors": {
+      "COPY_OWN_PORTFOLIO": "Bạn không thể sao chép danh mục của chính mình.",
+      "LEAD_NOT_ELIGIBLE": "Tài khoản của bạn chưa đáp ứng điều kiện làm Lead.",
+      "LEAD_APPLICATION_PENDING": "Đơn đăng ký làm Lead của bạn đang chờ xét duyệt.",
+      "LEAD_ALREADY": "Bạn đã là Lead.",
+      "LEAD_NICKNAME_TAKEN": "Biệt danh này đã có người dùng. Hãy chọn biệt danh khác.",
+      "LEAD_APPLICATION_DECIDED": "Đơn đăng ký này đã được duyệt hoặc từ chối.",
+      "COPY_PORTFOLIO_SUSPENDED": "Lead này đang tạm ngưng, không thể theo dõi.",
+      "COPY_INVITE_REQUIRED": "Danh mục này riêng tư: hãy nhập mã mời hợp lệ.",
+      "COPY_ALREADY_FOLLOWING": "Bạn đã sao chép danh mục này.",
+      "COPY_FOLLOW_LIMIT": "Bạn đã sao chép số danh mục tối đa cho phép.",
+      "COPY_PORTFOLIO_FULL": "Danh mục này đã đủ số người sao chép cho phép.",
+      "COPY_AMOUNT_TOO_LOW": "Số tiền thấp hơn mức tối thiểu {min} USDT.",
+      "COPY_NOT_ACTIVE": "Bản sao chép này không còn chạy nên không thể đổi thiết lập.",
+      "COPY_WITHDRAW_LIMIT": "Danh mục chưa thể chuyển ra nhiều như vậy.",
+      "INSUFFICIENT_FUNDS": "Số dư khả dụng của bạn không đủ cho số tiền này.",
+      "INVALID_REQUEST": "Hãy kiểm tra các giá trị: số tiền, phần trăm và lưu ý rủi ro.",
+      "VALIDATION_FAILED": "Hãy kiểm tra các giá trị: số tiền, phần trăm và lưu ý rủi ro.",
+      "IDEMPOTENCY_CONFLICT": "Yêu cầu này đã được gửi với giá trị khác. Hãy tải lại và thử lại.",
+      "NOT_FOUND": "Không có gì để hiển thị."
+    }
+  },
+  "copyLeaderboard": {
+    "title": "Bảng xếp hạng",
+    "empty": "Chưa có lead trader phù hợp.",
+    "loadMore": "Xem thêm",
+    "back": "← Bảng xếp hạng",
+    "notFound": "Lead trader này không khả dụng.",
+    "periodLabel": "Kỳ",
+    "sortLabel": "Sắp xếp theo",
+    "period": {
+      "7d": "7 ngày",
+      "30d": "30 ngày",
+      "90d": "90 ngày",
+      "all": "Tất cả"
+    },
+    "sort": {
+      "roi": "ROI",
+      "pnl": "Lãi/lỗ",
+      "mdd": "Sụt giảm tối đa",
+      "winRate": "Tỷ lệ thắng",
+      "aum": "AUM",
+      "copiers": "Người sao chép"
+    },
+    "roiPeriod": "ROI {period}",
+    "roi": "ROI",
+    "pnl": "Lãi/lỗ",
+    "mdd": "Sụt giảm tối đa",
+    "winRate": "Tỷ lệ thắng",
+    "aum": "AUM",
+    "copiers": "Người sao chép",
+    "tradingDays": "Ngày giao dịch",
+    "profitShare": "Chia sẻ lợi nhuận",
+    "minCopy": "Số tiền sao chép tối thiểu (USDT)",
+    "computedAt": "Cập nhật",
+    "notComputed": "Chưa tính",
+    "copiersCount": "{count} người sao chép | {count} người sao chép | {count} người sao chép",
+    "share": "chia {percent}%",
+    "leadSince": "Lead từ {date}",
+    "statsTitle": "Hiệu suất",
+    "noStats": "Chưa có thống kê.",
+    "equityTitle": "Vốn, 90 ngày gần nhất",
+    "noEquity": "Chưa đủ lịch sử để vẽ biểu đồ."
   }
 }
