@@ -49,6 +49,21 @@ pub struct SignedRequest {
     pub scope: ApiKeyScope,
 }
 
+/// A request authenticated by its API key header alone, with no signature: the listen key calls
+/// of the compat user data stream (XAP-35). The key must exist, be unrevoked and allow the IP; the
+/// rate limits and the scope apply as for a signed request.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeyRequest {
+    /// The public key (`X-OXB-APIKEY`).
+    pub api_key: String,
+    /// The client IP (`RequestContext`).
+    pub client_ip: String,
+    /// The rate-limit class of the operation.
+    pub class: RateClass,
+    /// The scope the operation needs.
+    pub scope: ApiKeyScope,
+}
+
 /// Who a verified signed request acts for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ApiPrincipal {

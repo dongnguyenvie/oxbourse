@@ -7,11 +7,11 @@ use oxb_infra_ratelimit::Rule;
 use oxb_infra_security::{equal_hex, hmac_sha256_hex};
 use oxb_kernel_core::enums::ApiKeyScope;
 use oxb_kernel_core::{AppError, codes};
-use oxb_mod_apikeys_port::{ApiPrincipal, RateClass, SignedRequest};
+use oxb_mod_apikeys_port::{ApiPrincipal, KeyRequest, RateClass, SignedRequest};
 
 use super::{UseCases, cache, crypto, scopes_of};
 use crate::domain::{self, LAST_USED_EVERY};
-use crate::infra;
+use crate::infra::{self, KeyRow};
 
 /// The fixed-window rule of a class (XAP-4): orders 100 per 2 s (50/s, burst 100), others 20 per
 /// 1 s.
@@ -55,15 +55,7 @@ impl UseCases {
     /// `TIMESTAMP_OUT_OF_WINDOW`, 401 `SIGNATURE_INVALID`, 401 `SIGNATURE_REPLAY`, 429
     /// `RATE_LIMITED` with `Retry-After`, 403 `SCOPE_REQUIRED`, a database, cache or cipher error.
     pub async fn verify_signed(&self, req: &SignedRequest) -> Result<ApiPrincipal, AppError> {
-        let row = infra::by_api_key(self.db.conn(), req.api_key.trim())
-            .await?
-            .ok_or_else(|| unauthenticated(codes::API_KEY_INVALID, "unknown or revoked API key"))?;
-        if !domain::ip_allowed(&row.ip_allowlist, &req.client_ip) {
-            return Err(AppError::forbidden(
-                codes::IP_NOT_ALLOWED,
-                "this IP is not on the key's allow-list",
-            ));
-        }
+        let row = self.key_row(&req.api_key, &req.client_ip).await?;
         let window = domain::recv_window(req.recv_window)?;
         let now = self.clock.now();
         domain::check_timestamp(now.timestamp_millis(), req.timestamp, window)?;
@@ -97,11 +89,53 @@ impl UseCases {
             ));
         }
 
-        let rule = rule(req.class);
-        let class = class_name(req.class);
+        self.admit(row, &req.client_ip, req.class, req.scope, now)
+            .await
+    }
+
+    /// Authenticates a request by its API key header alone, with no signature (XAP-35: the listen
+    /// key calls of the compat user data stream), and counts it against the rate limits: key,
+    /// allow-list, rate limits, scope.
+    ///
+    /// # Errors
+    /// 401 `API_KEY_INVALID`, 403 `IP_NOT_ALLOWED`, 429 `RATE_LIMITED` with `Retry-After`, 403
+    /// `SCOPE_REQUIRED`, a database or cache error.
+    pub async fn verify_key(&self, req: &KeyRequest) -> Result<ApiPrincipal, AppError> {
+        let row = self.key_row(&req.api_key, &req.client_ip).await?;
+        let now = self.clock.now();
+        self.admit(row, &req.client_ip, req.class, req.scope, now)
+            .await
+    }
+
+    /// The unrevoked key `api_key`, its allow-list checked against `client_ip`.
+    async fn key_row(&self, api_key: &str, client_ip: &str) -> Result<KeyRow, AppError> {
+        let row = infra::by_api_key(self.db.conn(), api_key.trim())
+            .await?
+            .ok_or_else(|| unauthenticated(codes::API_KEY_INVALID, "unknown or revoked API key"))?;
+        if !domain::ip_allowed(&row.ip_allowlist, client_ip) {
+            return Err(AppError::forbidden(
+                codes::IP_NOT_ALLOWED,
+                "this IP is not on the key's allow-list",
+            ));
+        }
+        Ok(row)
+    }
+
+    /// The last checks of an authenticated key: the rate limits of `class` per member and per IP,
+    /// then `scope`; marks the key used.
+    async fn admit(
+        &self,
+        row: KeyRow,
+        client_ip: &str,
+        class: RateClass,
+        scope: ApiKeyScope,
+        now: chrono::DateTime<chrono::Utc>,
+    ) -> Result<ApiPrincipal, AppError> {
+        let rule = rule(class);
+        let class = class_name(class);
         for key in [
             format!("apikeys:{class}:member:{}", row.member_id),
-            format!("apikeys:{class}:ip:{}", req.client_ip),
+            format!("apikeys:{class}:ip:{client_ip}"),
         ] {
             let out = self.limiter.allow(&key, rule).await.map_err(cache)?;
             if !out.allowed {
@@ -110,7 +144,7 @@ impl UseCases {
         }
 
         let scopes = scopes_of(&row.scopes);
-        if !grants(&scopes, req.scope) {
+        if !grants(&scopes, scope) {
             return Err(AppError::forbidden(
                 codes::SCOPE_REQUIRED,
                 "the API key lacks the scope of this operation",
