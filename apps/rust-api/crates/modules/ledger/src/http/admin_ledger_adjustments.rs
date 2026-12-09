@@ -80,10 +80,3 @@ pub(super) async fn admin_ledger_adjustments(
         .await?;
     Ok(Json(PageAdjustmentBody::of(page)))
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket OXB-3.11: http: GET /v1/admin/ledger/adjustments filters by status"]
-    fn admin_ledger_adjustments_http() {}
-}

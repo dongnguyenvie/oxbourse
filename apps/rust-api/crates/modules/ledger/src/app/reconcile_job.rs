@@ -172,10 +172,3 @@ impl UseCases {
         Ok(Some((run, drifts)))
     }
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket OXB-3.11: integration: a balanced ledger records an ok run; a corrupted cached balance records one balance_cache drift, the metric and one outbox event; a replayed staff job does nothing"]
-    fn run_reconcile_records_drift() {}
-}

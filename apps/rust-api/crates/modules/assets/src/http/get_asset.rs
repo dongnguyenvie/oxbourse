@@ -42,10 +42,3 @@ pub(super) async fn get_asset(
         asset: out.asset.into(),
     }))
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: GET /v1/assets/{code} answers its contract and the problem codes"]
-    fn get_asset_http() {}
-}
