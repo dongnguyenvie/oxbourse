@@ -49,7 +49,7 @@ use oxb_kernel_core::{AppError, Clock};
 use oxb_kernel_db::{Db, Tx};
 use oxb_kernel_platform::BackgroundTask;
 pub use oxb_mod_admin_port::StaffAction;
-pub use oxb_mod_apikeys_port::{ApiPrincipal, KeyRequest, SignedRequest};
+pub use oxb_mod_apikeys_port::{ApiPrincipal, KeyRequest, RateClass, SignedRequest};
 pub use oxb_mod_ledger_port::NewHold;
 use uuid::Uuid;
 

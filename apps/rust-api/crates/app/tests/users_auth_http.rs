@@ -649,6 +649,49 @@ async fn create_api_key_needs_a_step_up() {
     );
 }
 
+/// ACC-72, XAP-7: a key of a banned member is refused like a revoked one (401 `API_KEY_INVALID`).
+#[tokio::test]
+async fn a_banned_members_api_key_is_invalid() {
+    use oxb_app::adapters::ApikeysUsers;
+    use oxb_kernel_core::enums::ApiKeyScope;
+    use oxb_mod_apikeys::SignedRequests;
+    use oxb_mod_spot::app::{KeyRequest, RateClass};
+    let Some(app) = app().await else { return };
+    let m = app.sign_in("apikey-banned").await;
+    app.step_up(&m).await;
+    let r = app
+        .call(
+            "POST",
+            "/v1/api-keys",
+            Some(&m.access),
+            Some(json!({"label": "bot", "scopes": ["READ"]})),
+        )
+        .await;
+    assert_eq!(r.status, 201, "{:?}", r.body);
+    let deps = &app.rt.deps;
+    let check = SignedRequests::new(deps, std::sync::Arc::new(ApikeysUsers::new(deps)));
+    let req = KeyRequest {
+        api_key: r.body["apiKey"]["apiKey"].as_str().unwrap().to_owned(),
+        client_ip: "127.0.0.1".into(),
+        class: RateClass::Other,
+        scope: ApiKeyScope::Read,
+    };
+    check
+        .verify_key(&req)
+        .await
+        .expect("an active member's key passes");
+    let pool = sqlx::PgPool::connect(&std::env::var("TEST_DATABASE_URL").unwrap())
+        .await
+        .unwrap();
+    sqlx::query("UPDATE users SET status = 'BANNED' WHERE id = $1::uuid")
+        .bind(&m.id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let err = check.verify_key(&req).await.unwrap_err();
+    assert_eq!((err.status(), err.code()), (401, "API_KEY_INVALID"));
+}
+
 #[tokio::test]
 async fn members_directory_and_profile() {
     let Some(app) = app().await else { return };
