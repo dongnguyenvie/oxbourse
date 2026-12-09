@@ -125,10 +125,12 @@ mod tests {
 
     const EXAMPLE: &str = include_str!("../../../../.env.example");
 
-    const NO_DEFAULT: [&str; 7] = [
+    const NO_DEFAULT: [&str; 9] = [
         "SUPPORT_INBOX_EMAIL",
         "REDIS_URL",
         "S3_BUCKET",
+        "S3_ACCESS_KEY_ID",
+        "S3_SECRET_ACCESS_KEY",
         "S3_ENDPOINT",
         "S3_FORCE_PATH_STYLE",
         "S3_PUBLIC_URL",

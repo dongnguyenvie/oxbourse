@@ -22,7 +22,7 @@ import { Textarea } from '~/shared/ui/textarea';
 
 /**
  * ACC-60 / ACC-104: confirm screen with an optional reason (≤ 500), the
- * 30-day restore window and the store-subscription note. On success the
+ * 30-day restore window. On success the
  * browser is signed out and the member lands on the home page.
  */
 const props = defineProps<{ state: AccountSettingsState }>();
@@ -62,7 +62,6 @@ async function confirmDelete() {
 
       <ul class="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
         <li>{{ $t('settings.delete.restoreNote') }}</li>
-        <li>{{ $t('settings.delete.subscriptionNote') }}</li>
       </ul>
 
       <div class="flex flex-col gap-2">

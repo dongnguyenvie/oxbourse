@@ -212,7 +212,7 @@ mod tests {
             rig.db.clone(),
             q.clone() as Arc<dyn Queue>,
         ));
-        out.route("safety", "a.b");
+        out.route("audit", "a.b");
         out
     }
 
@@ -346,7 +346,7 @@ mod tests {
         names.sort();
         assert_eq!(
             names,
-            ["push.on-a-b", "safety.on-a-b"],
+            ["push.on-a-b", "audit.on-a-b"],
             "one job per listening lane"
         );
         assert_eq!(
@@ -372,7 +372,7 @@ mod tests {
     #[tokio::test]
     async fn relay_once_records_failure() {
         let Some(rig) = rig().await else { return };
-        let q = Arc::new(RecQueue::new(Mode::FailOn("safety")));
+        let q = Arc::new(RecQueue::new(Mode::FailOn("audit")));
         let out = outbox(&rig, &q);
         publish_one(&rig.db, &out, "a.b", 1).await;
 
@@ -384,7 +384,7 @@ mod tests {
                 .unwrap();
         assert!(relayed.is_none(), "the row stays");
         assert_eq!(attempts, 1);
-        assert!(err.unwrap().contains("safety.on-a-b"));
+        assert!(err.unwrap().contains("audit.on-a-b"));
         assert_eq!(out.relay_once().await.unwrap(), 0);
         assert_eq!(count(&rig.db, "attempts = 2").await, 1);
 
@@ -500,7 +500,7 @@ mod tests {
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
         relay.shutdown(Duration::from_secs(2)).await;
-        assert_eq!(q.names(), ["safety.on-a-b"]);
+        assert_eq!(q.names(), ["audit.on-a-b"]);
     }
 
     #[tokio::test]
@@ -518,8 +518,8 @@ mod tests {
         listen(
             &mut reg,
             &*out,
-            "safety",
-            "chats.messageSent",
+            "audit",
+            "ledger.entryPosted",
             move |p: serde_json::Value, d| {
                 let g = Arc::clone(&g);
                 async move {
@@ -540,7 +540,7 @@ mod tests {
             in_tx(&rig.db, |tx| {
                 let out = out.clone();
                 Box::pin(async move {
-                    out.publish_json(tx, "chats.messageSent", &serde_json::json!({ "id": id }))
+                    out.publish_json(tx, "ledger.entryPosted", &serde_json::json!({ "id": id }))
                         .await
                 })
             })
