@@ -148,6 +148,8 @@ impl Runtime {
             HubConfig {
                 max_sockets_per_member: cfg.realtime.max_sockets_per_member as usize,
                 allowed_origins: cfg.http.cors_allowed_origins.clone(),
+                client_queue: cfg.realtime.client_queue as usize,
+                slow_after: cfg.realtime.slow_after,
                 ..HubConfig::default()
             },
         );
