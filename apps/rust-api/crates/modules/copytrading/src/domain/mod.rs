@@ -3,6 +3,7 @@
 
 pub mod copy_wallet;
 pub mod mirror;
+pub mod stats;
 
 /// The member's account is at least this many days old to apply (CPY-1).
 pub const LEAD_MIN_ACCOUNT_AGE_DAYS: i64 = 30;
@@ -119,3 +120,5 @@ mod tests {
         assert_eq!(symbol("BTC-USDT"), None);
     }
 }
+
+pub mod jobs;

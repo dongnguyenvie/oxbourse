@@ -3,8 +3,10 @@
 pub mod copy_wallets;
 pub mod mirrors;
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use oxb_kernel_db::{Conn, DbError};
+
+use crate::domain::stats::SortColumn;
 use uuid::Uuid;
 
 pub mod moderation;
@@ -230,4 +232,213 @@ pub async fn approve_application(
     .fetch_optional(&mut *guard)
     .await
     .map_err(DbError::from_sqlx)
+}
+
+/// Every lead portfolio as `(portfolio id, member id)`, the stats job's worklist (CPY-8).
+pub async fn all_portfolio_members(conn: Conn<'_>) -> Result<Vec<(Uuid, Uuid)>, DbError> {
+    let mut guard = conn.acquire().await?;
+    sqlx::query_as("SELECT id, member_id FROM copy_lead_portfolios ORDER BY id")
+        .fetch_all(&mut *guard)
+        .await
+        .map_err(DbError::from_sqlx)
+}
+
+/// Records the equity of `day`; the last run of a day wins.
+pub async fn upsert_equity(
+    conn: Conn<'_>,
+    portfolio_id: Uuid,
+    day: NaiveDate,
+    equity: i64,
+    now: DateTime<Utc>,
+) -> Result<(), DbError> {
+    let mut guard = conn.acquire().await?;
+    sqlx::query(
+        "INSERT INTO copy_lead_equity_daily (portfolio_id, day, equity, updated_at) \
+         VALUES ($1, $2, $3, $4) ON CONFLICT (portfolio_id, day) DO UPDATE SET \
+         equity = EXCLUDED.equity, updated_at = EXCLUDED.updated_at",
+    )
+    .bind(portfolio_id)
+    .bind(day)
+    .bind(equity)
+    .bind(now)
+    .execute(&mut *guard)
+    .await
+    .map_err(DbError::from_sqlx)?;
+    Ok(())
+}
+
+/// The daily equity of a portfolio from `since` on, oldest first.
+pub async fn equity_since(
+    conn: Conn<'_>,
+    portfolio_id: Uuid,
+    since: NaiveDate,
+) -> Result<Vec<(NaiveDate, i64)>, DbError> {
+    let mut guard = conn.acquire().await?;
+    sqlx::query_as(
+        "SELECT day, equity FROM copy_lead_equity_daily WHERE portfolio_id = $1 AND day >= $2 \
+         ORDER BY day",
+    )
+    .bind(portfolio_id)
+    .bind(since)
+    .fetch_all(&mut *guard)
+    .await
+    .map_err(DbError::from_sqlx)
+}
+
+/// One computed `copy_lead_stats` row to write.
+#[derive(Debug, Clone, Copy)]
+pub struct StatsWrite<'a> {
+    pub portfolio_id: Uuid,
+    pub period: &'a str,
+    pub roi_bps: i64,
+    pub pnl: i64,
+    pub mdd_bps: i32,
+    pub win_rate_bps: i32,
+    pub closed_trades: i64,
+    pub aum: i64,
+    pub copiers: i32,
+    pub trading_days: i32,
+    pub computed_at: DateTime<Utc>,
+}
+
+/// Replaces the stats row of a portfolio and period.
+pub async fn upsert_stats(conn: Conn<'_>, s: &StatsWrite<'_>) -> Result<(), DbError> {
+    let mut guard = conn.acquire().await?;
+    sqlx::query(
+        "INSERT INTO copy_lead_stats (portfolio_id, period, roi_bps, pnl, mdd_bps, win_rate_bps, \
+         closed_trades, aum, copiers, trading_days, computed_at) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) \
+         ON CONFLICT (portfolio_id, period) DO UPDATE SET roi_bps = EXCLUDED.roi_bps, \
+         pnl = EXCLUDED.pnl, mdd_bps = EXCLUDED.mdd_bps, win_rate_bps = EXCLUDED.win_rate_bps, \
+         closed_trades = EXCLUDED.closed_trades, aum = EXCLUDED.aum, copiers = EXCLUDED.copiers, \
+         trading_days = EXCLUDED.trading_days, computed_at = EXCLUDED.computed_at",
+    )
+    .bind(s.portfolio_id)
+    .bind(s.period)
+    .bind(s.roi_bps)
+    .bind(s.pnl)
+    .bind(s.mdd_bps)
+    .bind(s.win_rate_bps)
+    .bind(s.closed_trades)
+    .bind(s.aum)
+    .bind(s.copiers)
+    .bind(s.trading_days)
+    .bind(s.computed_at)
+    .execute(&mut *guard)
+    .await
+    .map_err(DbError::from_sqlx)?;
+    Ok(())
+}
+
+/// One `copy_lead_stats` row.
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct StatsRow {
+    pub period: String,
+    pub roi_bps: i64,
+    pub pnl: i64,
+    pub mdd_bps: i32,
+    pub win_rate_bps: i32,
+    pub closed_trades: i64,
+    pub aum: i64,
+    pub copiers: i32,
+    pub trading_days: i32,
+    pub computed_at: DateTime<Utc>,
+}
+
+/// The stats rows of a portfolio, whatever periods are stored.
+pub async fn stats_of(conn: Conn<'_>, portfolio_id: Uuid) -> Result<Vec<StatsRow>, DbError> {
+    let mut guard = conn.acquire().await?;
+    sqlx::query_as(
+        "SELECT period, roi_bps, pnl, mdd_bps, win_rate_bps, closed_trades, aum, copiers, \
+         trading_days, computed_at FROM copy_lead_stats WHERE portfolio_id = $1",
+    )
+    .bind(portfolio_id)
+    .fetch_all(&mut *guard)
+    .await
+    .map_err(DbError::from_sqlx)
+}
+
+/// A portfolio by id.
+pub async fn portfolio_by_id(conn: Conn<'_>, id: Uuid) -> Result<Option<PortfolioRow>, DbError> {
+    let mut guard = conn.acquire().await?;
+    sqlx::query_as(&format!(
+        "SELECT {PORTFOLIO_COLUMNS} FROM copy_lead_portfolios WHERE id = $1"
+    ))
+    .bind(id)
+    .fetch_optional(&mut *guard)
+    .await
+    .map_err(DbError::from_sqlx)
+}
+
+fn sort_column(sort: SortColumn) -> &'static str {
+    match sort {
+        SortColumn::Roi => "s.roi_bps",
+        SortColumn::Pnl => "s.pnl",
+        SortColumn::Mdd => "s.mdd_bps",
+        SortColumn::WinRate => "s.win_rate_bps",
+        SortColumn::Aum => "s.aum",
+        SortColumn::Copiers => "s.copiers",
+    }
+}
+
+/// One leaderboard row: a public portfolio with its stats of the period.
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct LeaderboardRow {
+    pub portfolio_id: Uuid,
+    pub nickname: String,
+    pub avatar_file_id: Option<Uuid>,
+    pub profit_share_bps: i32,
+    pub roi_bps: i64,
+    pub pnl: i64,
+    pub mdd_bps: i32,
+    pub win_rate_bps: i32,
+    pub aum: i64,
+    pub copiers: i32,
+    pub trading_days: i32,
+    pub computed_at: DateTime<Utc>,
+    /// The value of the sort column, the keyset of the page.
+    pub sort_value: i64,
+}
+
+/// A page of the leaderboard: public, active, not hidden portfolios with at least
+/// `min_trading_days` (CPY-40), ordered by `sort` then portfolio id, after the keyset
+/// `(value, id)` when given.
+pub async fn leaderboard(
+    conn: Conn<'_>,
+    period: &str,
+    sort: SortColumn,
+    min_trading_days: i32,
+    after: Option<(i64, Uuid)>,
+    limit: i64,
+) -> Result<Vec<LeaderboardRow>, DbError> {
+    let col = sort_column(sort);
+    let (dir, cmp) = if sort.ascending() {
+        ("ASC", ">")
+    } else {
+        ("DESC", "<")
+    };
+    let keyset = if after.is_some() {
+        format!("AND ({col} {cmp} $4 OR ({col} = $4 AND p.id > $5))")
+    } else {
+        String::new()
+    };
+    let sql = format!(
+        "SELECT p.id AS portfolio_id, p.nickname, p.avatar_file_id, p.profit_share_bps, \
+         s.roi_bps, s.pnl, s.mdd_bps, s.win_rate_bps, s.aum, s.copiers, s.trading_days, \
+         s.computed_at, ({col})::bigint AS sort_value \
+         FROM copy_lead_stats s JOIN copy_lead_portfolios p ON p.id = s.portfolio_id \
+         WHERE s.period = $1 AND s.trading_days >= $2 AND p.visibility = 'public' \
+         AND p.status = 'active' AND NOT p.hidden {keyset} \
+         ORDER BY {col} {dir}, p.id ASC LIMIT $3"
+    );
+    let mut guard = conn.acquire().await?;
+    let q = sqlx::query_as(&sql)
+        .bind(period)
+        .bind(min_trading_days)
+        .bind(limit);
+    let q = match after {
+        Some((v, id)) => q.bind(v).bind(id),
+        None => q,
+    };
+    q.fetch_all(&mut *guard).await.map_err(DbError::from_sqlx)
 }
