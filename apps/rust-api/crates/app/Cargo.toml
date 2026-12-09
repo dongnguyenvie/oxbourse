@@ -35,6 +35,8 @@ oxb_mod_realtime = { path = "../modules/realtime" }
 oxb_mod_files = { path = "../modules/files" }
 oxb_mod_support = { path = "../modules/support" }
 oxb_mod_notifications = { path = "../modules/notifications" }
+oxb_mod_assets = { path = "../modules/assets" }
+oxb_mod_ledger = { path = "../modules/ledger" }
 async-trait.workspace = true
 serde_json.workspace = true
 chrono.workspace = true

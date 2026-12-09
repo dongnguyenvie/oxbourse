@@ -54,6 +54,7 @@ export const ROUTES = {
     settings: page('/app/settings'),
     /** Download my data; the export-ready email links here (ACC-142). */
     settingsData: page('/app/settings/data'),
+    wallet: page('/app/wallet'),
   },
   /** Admin console — needs a session with an admin role. */
   admin: {
@@ -71,7 +72,10 @@ export const ROUTES = {
     settings: page('/admin/settings'),
     /** Legal document versions (ADM-31). */
     legal: page('/admin/legal'),
+    /** Assets and networks (XAD-12). */
+    assets: page('/admin/assets'),
     admins: page('/admin/admins'),
+    ledger: page('/admin/ledger'),
   },
 } as const;
 
@@ -101,6 +105,7 @@ export const PUBLIC_FOOTER_LINKS = [
  */
 export const APP_NAV = [
   { labelKey: 'nav.app.home', to: ROUTES.app.home, icon: 'House' },
+  { labelKey: 'nav.app.wallet', to: ROUTES.app.wallet, icon: 'Wallet' },
   { labelKey: 'nav.app.settings', to: ROUTES.app.settings, icon: 'Settings' },
 ] as const;
 
@@ -143,9 +148,21 @@ export const ADMIN_NAV = [
     permission: PermissionKey.APP_CONFIG_WRITE,
   },
   {
+    labelKey: 'nav.admin.assets',
+    to: ROUTES.admin.assets,
+    icon: 'Coins',
+    permission: PermissionKey.EXCHANGE_ASSETS_WRITE,
+  },
+  {
     labelKey: 'nav.admin.admins',
     to: ROUTES.admin.admins,
     icon: 'UserCog',
     permission: PermissionKey.ADMIN_WRITE,
+  },
+  {
+    labelKey: 'nav.admin.ledger',
+    to: ROUTES.admin.ledger,
+    icon: 'BookOpenCheck',
+    permission: PermissionKey.EXCHANGE_LEDGER_READ,
   },
 ] as const;
