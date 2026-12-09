@@ -126,7 +126,6 @@ mod tests {
     use super::*;
 
     #[test]
-    #[ignore = "test ticket OXB-6.11: RLP vectors (0, 0x7f, 0x80, 56-byte string, long list)"]
     fn rlp_vectors() {
         let mut o = Vec::new();
         uint(&mut o, 0);
@@ -140,5 +139,23 @@ mod tests {
         let mut o = Vec::new();
         bytes(&mut o, &[0xaa; 56]);
         assert_eq!(&o[..2], &[0xb8, 56]);
+        assert_eq!(o.len(), 58);
+        let mut o = Vec::new();
+        bytes(&mut o, &[0x00]);
+        assert_eq!(o, [0x00], "a single byte below 0x80 is itself");
+        let mut o = Vec::new();
+        list(&mut o, &[]);
+        assert_eq!(o, [0xc0]);
+        let mut o = Vec::new();
+        list(&mut o, &[0x01; 55]);
+        assert_eq!(o[0], 0xf7, "a 55-byte payload is still a short list");
+        let mut o = Vec::new();
+        list(&mut o, &[0x01; 1024]);
+        assert_eq!(
+            &o[..3],
+            &[0xf9, 0x04, 0x00],
+            "a long list carries its length"
+        );
+        assert_eq!(o.len(), 1027);
     }
 }
