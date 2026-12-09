@@ -15,6 +15,8 @@ pub fn names() -> Vec<&'static str> {
         "binance",
         #[cfg(feature = "bybit")]
         "bybit",
+        #[cfg(feature = "cryptocom")]
+        "cryptocom",
     ]
     .to_vec()
 }
@@ -47,6 +49,10 @@ pub fn spawn(
         #[cfg(feature = "bybit")]
         "bybit" => {
             tasks.spawn(drive(crate::bybit::BybitFeed::new(symbols), out));
+        }
+        #[cfg(feature = "cryptocom")]
+        "cryptocom" => {
+            tasks.spawn(drive(crate::cryptocom::CryptocomFeed::new(symbols), out));
         }
         _ => return false,
     }
