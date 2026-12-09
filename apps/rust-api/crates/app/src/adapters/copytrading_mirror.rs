@@ -228,7 +228,7 @@ impl CopyBook {
             })
             .await
         {
-            tracing::warn!(account = %account, err = %e, "copy wallet: cancel failed");
+            tracing::warn!(account = %account, error = %e, "copy wallet: cancel failed");
         }
         let positions: Vec<(String, i64, String)> = {
             let mut guard = self.db.conn().acquire().await?;
@@ -271,7 +271,7 @@ impl CopyBook {
                 })
                 .await;
             if let Err(e) = placed {
-                tracing::warn!(account = %account, symbol, err = %e, "copy wallet: close failed");
+                tracing::warn!(account = %account, symbol, error = %e, "copy wallet: close failed");
             }
         }
         Ok(())
@@ -432,8 +432,10 @@ impl MirrorVenue for CopytradingMirror {
             let mut guard = self.book.db.conn().acquire().await?;
             sqlx::query_as(
                 "SELECT tick_size::text AS tick_size, step_size::text AS step_size, \
-                 min_notional::text AS min_notional, max_leverage, taker_fee_bps, settle_scale, \
-                 settle_asset_id FROM futures_markets WHERE symbol = $1",
+                 min_notional::text AS min_notional, \
+                 (SELECT COALESCE(MAX(b.max_leverage), 1) FROM futures_market_brackets b \
+                  WHERE b.symbol = futures_markets.symbol) AS max_leverage, taker_fee_bps, \
+                 settle_scale, settle_asset_id FROM futures_markets WHERE symbol = $1",
             )
             .bind(symbol)
             .fetch_optional(&mut *guard)

@@ -209,8 +209,16 @@ pub fn add_default_problem(doc: &mut OpenApi) {
 }
 
 /// The document as YAML (`oxb_bin_cli openapi`, `/openapi.yaml`).
-pub fn to_yaml(doc: &OpenApi) -> Result<String, String> {
-    doc.to_yaml().map_err(|e| e.to_string())
+pub fn to_yaml(doc: &OpenApi) -> Result<String, OpenApiError> {
+    doc.to_yaml().map_err(|e| OpenApiError::Yaml(Box::new(e)))
+}
+
+/// Why the contract could not be written (ENG-585).
+#[derive(Debug, thiserror::Error)]
+pub enum OpenApiError {
+    /// The YAML serializer failed.
+    #[error("openapi yaml: {0}")]
+    Yaml(#[source] Box<dyn std::error::Error + Send + Sync>),
 }
 
 #[cfg(test)]

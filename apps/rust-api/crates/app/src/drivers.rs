@@ -250,7 +250,7 @@ pub(crate) async fn step(
 ) {
     match tokio::time::timeout_at(deadline, fut).await {
         Ok(Ok(())) => tracing::debug!(component = name, "closed"),
-        Ok(Err(e)) => tracing::warn!(component = name, err = %e, "close failed"),
+        Ok(Err(e)) => tracing::warn!(component = name, error = %e, "close failed"),
         Err(_) => tracing::warn!(
             component = name,
             "close: past the shutdown deadline, dropped"

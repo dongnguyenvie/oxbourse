@@ -61,9 +61,20 @@ fn level_directive(level: &str) -> &'static str {
     }
 }
 
+/// Why the logger or the trace exporter did not start.
+#[derive(Debug, thiserror::Error)]
+pub enum TelemetryError {
+    /// The OTLP exporter was refused (a bad endpoint).
+    #[error("otlp exporter: {0}")]
+    Exporter(#[from] opentelemetry_otlp::ExporterBuildError),
+    /// A global subscriber is already installed.
+    #[error("subscriber: {0}")]
+    Subscriber(#[from] tracing_subscriber::util::TryInitError),
+}
+
 /// Installs the global subscriber. `RUST_LOG`, when set, replaces the level.
 /// Fails when a subscriber is already installed.
-pub fn init_logging(o: &LogOptions) -> Result<(), String> {
+pub fn init_logging(o: &LogOptions) -> Result<(), TelemetryError> {
     init_telemetry(o, "oxb", None).map(|_| ())
 }
 
@@ -73,7 +84,7 @@ pub fn init_telemetry(
     o: &LogOptions,
     service: &str,
     otlp_endpoint: Option<&str>,
-) -> Result<Option<OtelGuard>, String> {
+) -> Result<Option<OtelGuard>, TelemetryError> {
     let filter = EnvFilter::try_from_default_env()
         .unwrap_or_else(|_| EnvFilter::new(level_directive(&o.level)));
     let (guard, layer) = match otel::init_tracer(service, otlp_endpoint)? {
@@ -95,22 +106,8 @@ pub fn init_telemetry(
             )
             .try_init(),
         LogFormat::Pretty => registry.with(fmt::layer().pretty()).try_init(),
-    }
-    .map_err(|e| e.to_string())?;
+    }?;
     Ok(guard)
-}
-
-/// The per-request / per-command span of OBS-1. `member_id`, `symbol` and `order_id` start empty;
-/// fill them with `span.record(..)`. Never put an email in a field.
-pub fn request_span(name: &'static str, request_id: &str) -> tracing::Span {
-    tracing::info_span!(
-        "request",
-        otel.name = name,
-        request_id = %request_id,
-        member_id = tracing::field::Empty,
-        symbol = tracing::field::Empty,
-        order_id = tracing::field::Empty,
-    )
 }
 
 #[cfg(test)]
