@@ -14,20 +14,33 @@ use tokio::sync::{broadcast, mpsc};
 
 use crate::{Aggregator, IndexConfig, IndexLog, IndexMetrics, IndexTick};
 
-/// The first grid time at or after `ms`.
+/// The latest feed timestamp accepted, ms since the Unix epoch (the end of year 9999). A tick
+/// outside `0..=MAX_TS_MS` is dropped, so stepping the grid to it is bounded (MKD-27).
+pub const MAX_TS_MS: i64 = 253_402_300_799_999;
+
+/// Whether a feed timestamp is inside the accepted range (MKD-27).
+#[must_use]
+pub fn ts_in_range(ts_ms: i64) -> bool {
+    (0..=MAX_TS_MS).contains(&ts_ms)
+}
+
+/// The first grid time at or after `ms`; where that would pass `i64::MAX` it is the last grid
+/// time at or before it, never a panic or a wrap (MKD-27).
 #[must_use]
 pub fn grid_ceil(ms: i64, tick_ms: i64) -> i64 {
     let step = tick_ms.max(1);
-    ms.div_euclid(step)
-        .saturating_add(i64::from(ms.rem_euclid(step) != 0))
-        * step
+    let floor = grid_floor(ms, step);
+    if floor == ms {
+        return floor;
+    }
+    floor.checked_add(step).unwrap_or(floor)
 }
 
 /// The last grid time at or before `ms`.
 #[must_use]
 pub fn grid_floor(ms: i64, tick_ms: i64) -> i64 {
     let step = tick_ms.max(1);
-    ms.div_euclid(step) * step
+    ms.div_euclid(step).saturating_mul(step)
 }
 
 /// Wall clock, ms since the Unix epoch.
@@ -93,7 +106,11 @@ pub async fn run(
             () = &mut stop => return,
             t = ticks.recv(), if open => match t {
                 Some(t) => {
-                    agg.apply(&t);
+                    if ts_in_range(t.ts_ms) {
+                        agg.apply(&t);
+                    } else {
+                        tracing::warn!(ts_ms = t.ts_ms, "index: tick timestamp out of range, dropped");
+                    }
                 }
                 None => {
                     tracing::warn!("index: every feed stopped");
@@ -131,6 +148,9 @@ impl Replayer {
     /// Feeds one recorded tick: first steps every grid time before its timestamp, then applies
     /// it. Returns the index ticks of those steps.
     pub fn push(&mut self, tick: &Tick, metrics: Option<&IndexMetrics>) -> Vec<IndexTick> {
+        if !ts_in_range(tick.ts_ms) {
+            return Vec::new();
+        }
         let tick_ms = self.agg.config().tick_ms;
         let next = self
             .next
@@ -284,9 +304,17 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "bug filed from OXB-4.9: grid_ceil overflows on a timestamp near i64::MAX"]
     fn grid_ceil_does_not_overflow() {
         assert_eq!(grid_ceil(i64::MAX, 250) % 250, 0);
+    }
+
+    #[test]
+    fn grid_extremes_are_defined() {
+        assert_eq!(grid_floor(i64::MIN, 250), i64::MIN, "saturates");
+        assert_eq!(grid_ceil(i64::MIN, 250), i64::MIN);
+        assert!(!ts_in_range(i64::MAX));
+        assert!(!ts_in_range(-1));
+        assert!(ts_in_range(MAX_TS_MS));
     }
 
     #[test]
