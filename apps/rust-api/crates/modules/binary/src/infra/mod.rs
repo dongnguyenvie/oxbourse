@@ -5,6 +5,10 @@ use chrono::{DateTime, Utc};
 use oxb_kernel_db::{Conn, DbError};
 use uuid::Uuid;
 
+mod orders;
+
+pub use orders::PgOrderRepository;
+
 use crate::app::{DueRound, RoundRepository, SchedulerSymbol};
 use crate::domain::rounds::{IndexTick, RoundTimes};
 
