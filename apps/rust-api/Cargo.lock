@@ -3375,6 +3375,7 @@ dependencies = [
  "flate2",
  "futures-util",
  "oxb_infra_feeds",
+ "reqwest",
  "rust_decimal",
  "serde",
  "serde_json",
