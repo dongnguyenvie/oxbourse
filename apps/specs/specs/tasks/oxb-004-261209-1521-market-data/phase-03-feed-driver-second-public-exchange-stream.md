@@ -55,7 +55,7 @@ MKD-1; rules not yet specified are written into the spec in the same commit (ENG
 
 ## Notes
 
-Source assigned by the coordinator: bybit (4.2 binance, 4.4 okx). Pings are sent only after 20 s of silence; the run loop's 10 s heartbeat reconnects first on a silent stream, so ping matters only for the handshake-idle case. Not run against the live endpoint.
+Source assigned by the coordinator: bybit (4.2 the first public exchange, 4.4 okx). Pings are sent only after 20 s of silence; the run loop's 10 s heartbeat reconnects first on a silent stream, so ping matters only for the handshake-idle case. Not run against the live endpoint.
 
 ## Log
 
