@@ -32,8 +32,32 @@ Matching reuses the spot engine (`crates/engines/matching`) on perp symbols; ris
 | RSK-3 | Maintenance margin = notional at mark × MMR (default 0.5 %, v2 by tier). Margin ratio = maintenance margin / (position margin + unrealized PnL). |
 | RSK-4 | A position holds its **entry value** (Σ price × size of the opening fills in settle minor units, exact); entry price = entry value / size, for display and formulas only. A partial reduction removes entry value × closed / size, rounded up for a long and down for a short (against the member, EXC-11); a full close removes the rest, so realized PnL over a position's life equals its exact cash flows and sums to zero across members once a symbol is flat. |
 | RSK-5 | One-way netting (FUT-2): a fill in the position's direction adds size and entry value; an opposite fill closes first and any size left opens the other direction at the fill price (a flip), realizing PnL on the closed part only. |
-| RSK-10 | `setLeverage { symbol, leverage }` is allowed while it keeps margin ratio < 1; `addMargin` / `removeMargin` on an isolated position; remove only down to initial margin. |
+| RSK-6 | Margin brackets per symbol: ascending notional caps (the last unbounded), each with a max leverage (non-increasing) and an MMR (non-decreasing), and MMR × max leverage < 100 % in every bracket. Maintenance margin = ⌈notional × MMR − offset⌉ of the notional's bracket, the offset (Σ cap below × MMR step) keeping it continuous at an edge. v1 symbols have one bracket (max leverage, default MMR 0.5 %); more brackets are RSK-50. |
+| RSK-7 | Order margin (FUT-5) = ⌈notional of the opening lots / leverage⌉ + ⌈taker fee on the whole order⌉ at the order price (a market or stop-market order: its slippage cap, SPT-2). Opening lots: all of the order when the position is flat or on its side, else what is left once the position is closed; none for reduce-only. Refused with `INSUFFICIENT_MARGIN` when it exceeds free collateral, or when the position it would leave falls in a bracket whose max leverage is below the member's leverage. |
+| RSK-10 | `setLeverage { symbol, leverage }` (1× up to the max of the bracket of the notional at mark, else `LEVERAGE_TOO_HIGH`) is refused on a liquidatable position (margin ratio ≥ 1). Lowering it tops the isolated margin up to ⌈entry value / new leverage⌉ from free collateral (`INSUFFICIENT_MARGIN` if short); raising it keeps the margin. Open orders' held margin is recomputed at the new leverage by the risk service. `addMargin` / `removeMargin` on an open isolated position only. |
+| RSK-11 | `removeMargin` takes at most margin + min(unrealized PnL, 0) − ⌈notional at mark / leverage⌉, never below zero: unrealized profit is not released and what stays covers the initial margin, so the ratio stays below 1 (RSK-6). `addMargin` takes at most the free collateral. |
 | RSK-12 | Transfers out of the futures wallet (LED-30) take only free collateral: wallet balance − order margins − position margins. |
+| RSK-13 | Liquidation price (isolated): for a long the highest tick at which the margin ratio is ≥ 1, for a short the lowest, found on the exact integer test of RSK-3 (brackets included); closed form for one bracket: long (entry value − margin) / (size × (1 − MMR)), short (entry value + margin) / (size × (1 + MMR)). Bankruptcy price (equity zero): long ⌈(entry value − margin) / size⌉, short ⌊(entry value + margin) / size⌋ in ticks. A long with margin ≥ entry value has neither. Every division rounds against the member (EXC-11). |
+
+### Worked margin examples
+
+`BTC-USDT-PERP`, one bracket 20× / MMR 0.5 %, taker fee 0.10 %; a long or short of 1 BTC opened
+at 50,000 at 10× (entry value 50,000, isolated margin 5,000).
+
+| Case | Computation | Result |
+|---|---|---|
+| Order margin, buy 1 BTC limit 50,000 at 10×, flat (RSK-7) | 50,000 / 10 + 50,000 × 0.10 % | 5,050 held |
+| Buy 1.5 BTC at 50,000 at 10× against a 1 BTC short (RSK-7) | 0.5 opens: 25,000 / 10 + 75,000 × 0.10 % | 2,575 held |
+| Maintenance margin at mark 50,000 (RSK-3) | 50,000 × 0.5 % | 250 |
+| Long liquidation price, tick 0.1 (RSK-13) | 45,000 / 0.995 = 45,226.13…; at 45,226.1 equity 226.1 ≤ MM 226.1305 | 45,226.1 |
+| Short liquidation price (RSK-13) | 55,000 / 1.005 = 54,726.36…; at 54,726.4 equity 273.6 ≤ MM 273.632 | 54,726.4 |
+| Bankruptcy price, long / short (RSK-13) | (50,000 ∓ 5,000) / 1 | 45,000 / 55,000 |
+| Long with margin 6,000, mark 49,000 (RSK-11) | 6,000 − 1,000 − 4,900 | 100 removable |
+| Long with margin 6,000, mark 51,000 (RSK-11) | 6,000 + 0 − 5,100 (profit not released) | 900 removable |
+| Long 10× → 5× (RSK-10) | ⌈50,000 / 5⌉ − 5,000 | 5,000 added from free collateral |
+| Long 10× → 20×, then remove at mark 50,000 (RSK-10, RSK-11) | margin stays 5,000; 5,000 − 2,500 | 2,500 removable |
+| Free collateral (RSK-12) | 20,000 balance − 5,050 order margin − 5,000 position margin | 9,950 |
+| Brackets ≤ 50,000: 20× / 0.5 %, ≤ 250,000: 10× / 1 %, above: 5× / 2.5 % (RSK-6) | offsets 0, 250, 4,000; MM at 100,000 = 1,000 − 250 | 750 (250 on both sides of 50,000) |
 
 ## Liquidation
 
