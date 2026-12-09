@@ -17,7 +17,7 @@
                             tier components may use, via Tailwind utilities
                             (bg-primary, text-muted-foreground, text-like, …),
                             plus the gradient utilities bg-brand, bg-plum,
-                            bg-photo-overlay and text-brand, and the named
+                            bg-image-scrim and text-brand, and the named
                             font sizes (text-2xs, text-13, … — ENG-141).
      TIER 3  Scopes       — .theme-app (public pages + member app) and
                             .theme-admin (admin console, denser radius and
@@ -138,9 +138,9 @@
   background-image: var(--plum-gradient);
 }
 
-/* Bottom scrim on photo tiles and cards so white text over a photo reads. */
-@utility bg-photo-overlay {
-  background-image: var(--overlay-photo);
+/* Bottom scrim on image tiles and cards so white text over an image reads. */
+@utility bg-image-scrim {
+  background-image: var(--overlay-scrim);
 }
 
 @utility text-brand {
@@ -213,8 +213,8 @@
   --brand-to: var(--orange-400);
   --brand-gradient: linear-gradient(135deg, var(--brand-from) 0%, var(--brand-via) 45%, var(--brand-to) 100%);
   --plum-gradient: linear-gradient(135deg, #4f46e5 0%, #818cf8 100%);
-  /* Photo scrim: transparent → plum-black at 85%, same in both modes */
-  --overlay-photo: linear-gradient(transparent, rgb(10 6 20 / 85%));
+  /* Image scrim: transparent → plum-black at 85%, same in both modes */
+  --overlay-scrim: linear-gradient(transparent, rgb(10 6 20 / 85%));
 
   /* ------------------------------------------------------------------------
      Non-color foundations

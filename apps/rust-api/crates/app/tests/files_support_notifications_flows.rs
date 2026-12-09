@@ -1202,7 +1202,7 @@ async fn support_request_mails_the_inbox_and_the_requester_and_the_close_reply()
             "/v1/support-requests",
             Some(&tok),
             Some(
-                json!({"category": "BUG", "message": "the photo grid never loads for me",
+                json!({"category": "BUG", "message": "the chart never loads for me",
                 "locale": "vi"}),
             ),
         )

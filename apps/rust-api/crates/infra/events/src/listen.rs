@@ -101,13 +101,16 @@ mod tests {
     fn listen_registers_and_routes() {
         let out = MemoryOutbox::new(None);
         let mut reg = JobRegistry::new();
-        listen(&mut reg, &out, "safety", "chats.messageSent", ok).unwrap();
-        listen(&mut reg, &out, "push", "chats.messageSent", ok).unwrap();
+        listen(&mut reg, &out, "audit", "ledger.entryPosted", ok).unwrap();
+        listen(&mut reg, &out, "push", "ledger.entryPosted", ok).unwrap();
         assert_eq!(
             reg.names().collect::<Vec<_>>(),
-            ["push.on-chats-message-sent", "safety.on-chats-message-sent"]
+            [
+                "audit.on-ledger-entry-posted",
+                "push.on-ledger-entry-posted"
+            ]
         );
-        assert_eq!(out.routes().lanes("chats.messageSent"), ["safety", "push"]);
+        assert_eq!(out.routes().lanes("ledger.entryPosted"), ["audit", "push"]);
         assert!(reg.check().is_ok());
     }
 
@@ -115,12 +118,12 @@ mod tests {
     fn listen_refuses_duplicate() {
         let out = MemoryOutbox::new(None);
         let mut reg = JobRegistry::new();
-        listen(&mut reg, &out, "safety", "a.b", ok).unwrap();
+        listen(&mut reg, &out, "audit", "a.b", ok).unwrap();
         assert!(matches!(
-            listen(&mut reg, &out, "safety", "a.b", ok),
+            listen(&mut reg, &out, "audit", "a.b", ok),
             Err(QueueError::DuplicateHandler(_))
         ));
-        assert_eq!(out.routes().lanes("a.b"), ["safety"], "not routed twice");
+        assert_eq!(out.routes().lanes("a.b"), ["audit"], "not routed twice");
         // an invalid lane is refused before routing
         assert!(matches!(
             listen(&mut reg, &out, "Bad Lane", "a.c", ok),
@@ -143,7 +146,7 @@ mod tests {
         listen_with(
             &mut reg,
             &out,
-            "safety",
+            "audit",
             "a.b",
             HandlerOptions::default()
                 .attempts(5)
@@ -176,7 +179,7 @@ mod tests {
         };
         // a good one reaches the handler with the delivery
         svc.enqueue(
-            "safety.on-a-b",
+            "audit.on-a-b",
             ev(serde_json::json!({ "n": 3 })),
             Default::default(),
         )
@@ -184,14 +187,14 @@ mod tests {
         .unwrap();
         // a payload of the wrong shape, and a body that is not an event, never reach it
         svc.enqueue(
-            "safety.on-a-b",
+            "audit.on-a-b",
             ev(serde_json::json!({ "n": "x" })),
             Default::default(),
         )
         .await
         .unwrap();
         svc.enqueue(
-            "safety.on-a-b",
+            "audit.on-a-b",
             serde_json::json!("not an event"),
             Default::default(),
         )

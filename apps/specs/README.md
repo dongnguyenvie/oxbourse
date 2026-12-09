@@ -40,12 +40,12 @@ Create `specs/my-feature.md`. Subfolders work:
 
 ```yaml
 ---
-title: Photos
-description: The member gallery: upload, list, delete and reorder.
+title: Wallet
+description: On-chain deposits and withdrawals on EVM Sepolia.
 order: 13
-depends_on: ['boilerplate/accounts']
-prefixes: [PHO]
-covers: 'Upload, HEIC conversion, gallery order, limits'
+depends_on: ['oxbourse/accounts']
+prefixes: [WAL]
+covers: 'Deposit addresses, confirmations, withdrawals'
 ---
 ```
 
@@ -99,7 +99,7 @@ server, so the deployed board is read-only.
 
 `dist/` is static, but this is a client-routed SPA: whatever serves it must fall
 back to `index.html` for unknown paths, or a deep link like
-`/specs/oxbourse/photos` will 404 on refresh. `vite preview` already
+`/specs/oxbourse/wallet` will 404 on refresh. `vite preview` already
 does this.
 
 ## Where the specs come from

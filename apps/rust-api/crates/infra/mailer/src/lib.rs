@@ -134,7 +134,7 @@ mod tests {
     fn renders_exported_templates() {
         let r = renderer();
         let m = manifest();
-        assert!(m.as_object().unwrap().len() >= 9);
+        assert!(m.as_object().unwrap().len() >= 5);
         for (name, e) in m.as_object().unwrap() {
             assert!(r.has(name));
             let dims: Vec<String> = e["dims"]
@@ -329,10 +329,7 @@ mod tests {
         #[test]
         fn smtp_builds_multipart_message() {
             let w = wire(&base());
-            assert!(
-                w.contains("From: Boilerplate <no-reply@example.test>"),
-                "{w}"
-            );
+            assert!(w.contains("From: Oxbourse <no-reply@example.test>"), "{w}");
             assert!(w.contains("To: a@b.test, Bee <c@d.test>"), "{w}");
             assert!(w.contains("Reply-To: support@example.test"), "{w}");
             assert!(w.contains("Subject: Hello"), "{w}");
