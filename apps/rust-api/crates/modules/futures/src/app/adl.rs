@@ -12,13 +12,13 @@ use uuid::Uuid;
 use super::gateway::{position_of, risk_spec};
 use super::projector::insurance_shortfall;
 use super::risk_loop::{pair, reduce_only_excess_on};
-use super::streams::Outbox;
+use super::streams::{Outbox, TradeUpdate};
 use super::triggers::expire_armed_tp_sl;
 use super::{EntryKind, FundsAccount, FundsEntry, FuturesPosition, UseCases};
 use crate::domain::{
-    AdlApplied, AdlExecution, FEES_ACCOUNT, LiqAccount, LiquidationFill, MarginType, PositionSide,
-    PositionState, Side, WalletCover, fund_shortfall, insurance_account, pnl_account, settle_fill,
-    wallet_cover,
+    AdlApplied, AdlExecution, AdlLeg, FEES_ACCOUNT, LiqAccount, LiquidationFill, MarginType,
+    PositionSide, PositionState, Side, WalletCover, fund_shortfall, insurance_account, pnl_account,
+    settle_fill, wallet_cover,
 };
 use crate::infra;
 
@@ -103,6 +103,8 @@ impl UseCases {
         let mut left = adl.bankrupt.lots.min(bankrupt.lots());
         let mut outbox = Outbox::default();
         let mut cancels = Vec::new();
+        // each reduction's fill: its key, lots and realized PnL (FUT-14)
+        let mut fills: Vec<(&AdlLeg, u64, i128)> = Vec::new();
         for r in &adl.reductions {
             if left == 0 {
                 break;
@@ -197,6 +199,7 @@ impl UseCases {
                 cancels.push((id, r.member));
             }
             positions.insert(key, after);
+            fills.push((r, take, effect.realized_pnl));
             left -= take;
             applied.lots += take;
         }
@@ -260,6 +263,8 @@ impl UseCases {
             };
             self.write_adl_side(&mut tx, &mut outbox, &market, bankrupt_key, &after, cross)
                 .await?;
+            self.record_adl_fills(&mut tx, &mut outbox, &market, adl, &fills, s.realized_pnl)
+                .await?;
         }
         infra::set_adl_lots(&mut tx, &adl.id, as_i64(applied.lots)?).await?;
         insurance_shortfall(&market.symbol, applied.shortfall);
@@ -284,8 +289,92 @@ impl UseCases {
         Ok(Some(applied))
     }
 
-    /// Writes a position an ADL changed and queues its frame; a one-way position left flat
-    /// expires its armed TP/SL (FUT-8).
+    /// Records each reduction of an applied ADL as a fill (RSK-52, FUT-14): the reduced
+    /// position's side and the bankrupt one's at the bankruptcy price, no fee, the bankrupt
+    /// position's realized `PnL` shared by the reductions' lots (the rounding on the last), and
+    /// queues both members' `trades` frames.
+    async fn record_adl_fills(
+        &self,
+        tx: &mut oxb_kernel_db::Tx<'_>,
+        outbox: &mut Outbox,
+        market: &crate::domain::Market,
+        adl: &AdlExecution,
+        fills: &[(&AdlLeg, u64, i128)],
+        bankrupt_pnl: i128,
+    ) -> Result<(), AppError> {
+        let now = self.clock.now();
+        let spec = market
+            .spec()
+            .map_err(|e| AppError::internal(format!("{}: {e}", market.symbol)))?;
+        let total: u64 = fills.iter().map(|f| f.1).sum();
+        let mut pnl_left = bankrupt_pnl;
+        // the bankrupt long closes by selling, a short by buying
+        let bankrupt_trades = if adl.long { Side::Sell } else { Side::Buy };
+        for (i, (r, lots, pnl)) in fills.iter().enumerate() {
+            let share = if i + 1 == fills.len() {
+                pnl_left
+            } else {
+                bankrupt_pnl * i128::from(*lots) / i128::from(total.max(1))
+            };
+            pnl_left -= share;
+            let quote = spec
+                .value(adl.ticks, *lots)
+                .ok_or_else(|| AppError::internal("futures adl: notional overflow"))?;
+            let quote = market.amount(i128::try_from(quote).map_err(AppError::internal)?);
+            let price = market.price(adl.ticks).to_string();
+            let quantity = market.quantity(*lots).to_string();
+            let Some(trade_id) = infra::insert_adl_trade(
+                tx,
+                &infra::NewAdlTrade {
+                    key: adl.key(r),
+                    symbol: &market.symbol,
+                    reduced_member: r.member,
+                    reduced_side: r.side.as_str(),
+                    bankrupt_member: adl.bankrupt.member,
+                    bankrupt_side: adl.bankrupt.side.as_str(),
+                    bankrupt_trades: bankrupt_trades.as_str(),
+                    price: price.clone(),
+                    quantity: quantity.clone(),
+                    quote_quantity: quote.to_string(),
+                    reduced_realized_pnl: pnl.to_string(),
+                    bankrupt_realized_pnl: share.to_string(),
+                    now,
+                },
+            )
+            .await?
+            else {
+                continue;
+            };
+            for (member, side, realized) in [
+                (r.member, bankrupt_trades.opposite(), *pnl),
+                (adl.bankrupt.member, bankrupt_trades, share),
+            ] {
+                outbox
+                    .trade(
+                        tx,
+                        member,
+                        TradeUpdate {
+                            seq: 0,
+                            product: "futures",
+                            trade_id: trade_id.to_string(),
+                            symbol: market.symbol.clone(),
+                            order_id: "0".to_owned(),
+                            side: side.as_str().to_owned(),
+                            is_maker: member == r.member,
+                            price: price.clone(),
+                            quantity: quantity.clone(),
+                            fee: "0".to_owned(),
+                            realized_pnl: market.amount(realized).to_string(),
+                        },
+                    )
+                    .await?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Writes a position an ADL changed and queues its frame; a position left flat expires its
+    /// armed TP/SL of that side (FUT-8, RSK-53).
     async fn write_adl_side(
         &self,
         tx: &mut oxb_kernel_db::Tx<'_>,
@@ -306,9 +395,15 @@ impl UseCases {
                     .with_margin_type(MarginType::of(cross)),
             )
             .await?;
-        if after.size == 0 && !side.is_hedge() {
-            expire_armed_tp_sl(self.funds.as_ref(), tx, outbox, member, &market.symbol, now)
-                .await?;
+        if after.size == 0 {
+            expire_armed_tp_sl(
+                self.funds.as_ref(),
+                tx,
+                outbox,
+                (member, &market.symbol, side),
+                now,
+            )
+            .await?;
         }
         Ok(())
     }

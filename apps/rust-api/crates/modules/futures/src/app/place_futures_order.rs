@@ -74,8 +74,10 @@ fn same_request(row: &OrderRow, input: &PlaceFuturesOrderInput, side: PositionSi
 
 /// The position side of an order in the member's mode (RSK-53), and the request as hedge mode
 /// reads it: an order that closes its side is reduce-only. In one-way mode `positionSide` is
-/// absent or `BOTH`; in hedge mode it is `LONG` or `SHORT`, `reduceOnly` is not given, and
-/// conditional orders and attached TP/SL are refused (not available in hedge mode yet).
+/// absent or `BOTH`; in hedge mode it is `LONG` or `SHORT` and `reduceOnly` is not given. A
+/// conditional order, `closePosition` and attached TP/SL work on the side's position (FUT-3,
+/// FUT-7, FUT-8): a TP/SL or `closePosition` order that does not close its side is refused by the
+/// admission like any reduce-only order on a flat or same-side position (`REDUCE_ONLY_REJECTED`).
 fn hedge_request(
     request: &mut OrderRequest,
     dual_side: bool,
@@ -99,16 +101,6 @@ fn hedge_request(
         return Err(AppError::validation([FieldError::new(
             "body.reduceOnly",
             "not used in hedge mode: an order that closes its position side is reduce-only (RSK-53)",
-        )]));
-    }
-    if request.order_type.is_conditional()
-        || request.close_position
-        || request.take_profit_price.is_some()
-        || request.stop_loss_price.is_some()
-    {
-        return Err(AppError::validation([FieldError::new(
-            "body.type",
-            "conditional orders and attached TP/SL are not available in hedge mode (RSK-53)",
         )]));
     }
     request.reduce_only = side.closes(request.side);
@@ -333,6 +325,7 @@ impl UseCases {
                 input.member_id,
                 &market.symbol,
                 r.order_type.as_str(),
+                position_side.as_str(),
             )
             .await
             .map_err(AppError::from)?
@@ -425,7 +418,7 @@ impl UseCases {
                 &mut tx,
                 input,
                 market,
-                (id, shard, leverage, checked.lots),
+                (id, shard, leverage, checked.lots, position_side),
                 order_type,
                 stop,
             )
@@ -538,14 +531,15 @@ impl UseCases {
     }
 
     /// The row and hold of a TP/SL attached to order `parent` (FUT-8): the opposite side, the
-    /// parent's size, reduce-only market at trigger, watching what the parent watches (else the
-    /// mark), its margin the taker fee at the slippage cap around its stop price (RSK-7).
+    /// parent's size and position side (RSK-53), reduce-only market at trigger, watching what the
+    /// parent watches (else the mark), its margin the taker fee at the slippage cap around its
+    /// stop price (RSK-7).
     async fn insert_attached(
         &self,
         tx: &mut oxb_kernel_db::Tx<'_>,
         input: &PlaceFuturesOrderInput,
         market: &Market,
-        (parent, shard, leverage, lots): (i64, u32, i32, u64),
+        (parent, shard, leverage, lots, position_side): (i64, u32, i32, u64, PositionSide),
         order_type: OrderType,
         stop: u64,
     ) -> Result<(), AppError> {
@@ -590,7 +584,7 @@ impl UseCases {
                 working_type: Some(r.watching().unwrap_or(WorkingType::Mark).as_str()),
                 close_position: false,
                 parent_order_id: Some(parent),
-                position_side: PositionSide::Both.as_str(),
+                position_side: position_side.as_str(),
                 now: self.clock.now(),
             },
         )
