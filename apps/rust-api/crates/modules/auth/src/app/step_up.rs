@@ -101,3 +101,126 @@ impl StepUpChecker for StepUpGate {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use oxb_infra_cache::Cache;
+    use oxb_kernel_core::enums::Locale;
+    use oxb_kernel_http::{MemberPrincipal, StepUpChecker};
+
+    use super::{STEP_UP_TTL, StepUpGate, step_up_key};
+    use crate::app::testing::{Harness, member};
+
+    fn principal(user: &str, session: &str) -> MemberPrincipal {
+        MemberPrincipal {
+            user_id: user.into(),
+            session_id: session.into(),
+            status: "ACTIVE".into(),
+        }
+    }
+
+    fn gate(h: &Harness) -> StepUpGate {
+        StepUpGate::new(h.cache.clone(), h.clock.clone())
+    }
+
+    #[tokio::test]
+    async fn step_up_rules() {
+        let h = Harness::new();
+        h.members
+            .rows
+            .lock()
+            .unwrap()
+            .push(member("u1", "a@x.io", "ACTIVE"));
+        h.members
+            .rows
+            .lock()
+            .unwrap()
+            .push(member("u2", "b@x.io", "ACTIVE"));
+        let c = &h.cases;
+        let g = gate(&h);
+        let me = principal("u1", "s1");
+        // SEC-9: no mark yet
+        assert_eq!(
+            g.require_step_up(&me).await.unwrap_err().code(),
+            "STEP_UP_REQUIRED"
+        );
+        let ch = c.request_step_up_otp("u1", Locale::En).await.unwrap();
+        let code = h.mailed_code("a@x.io");
+        // a step-up code never signs in nor confirms a contact change
+        assert_eq!(
+            c.verify_email_code(&ch.challenge_id, &code)
+                .await
+                .unwrap_err()
+                .code(),
+            "OTP_EXPIRED"
+        );
+        // another member cannot use my code, and it is burnt
+        let other = principal("u2", "s2");
+        assert!(
+            c.verify_step_up_otp("u2", "s2", &ch.challenge_id, &code)
+                .await
+                .is_err()
+        );
+        assert!(g.require_step_up(&other).await.is_err());
+        assert!(
+            c.verify_step_up_otp("u1", "s1", &ch.challenge_id, &code)
+                .await
+                .is_err()
+        );
+        h.clear_cooldown("stepup:a@x.io").await;
+        let ch = c.request_step_up_otp("u1", Locale::En).await.unwrap();
+        let code = h.mailed_code("a@x.io");
+        c.verify_step_up_otp("u1", "s1", &ch.challenge_id, &code)
+            .await
+            .unwrap();
+        g.require_step_up(&me).await.unwrap();
+        // the mark is bound to the session: another session of the same member is refused
+        assert_eq!(
+            g.require_step_up(&principal("u1", "s9"))
+                .await
+                .unwrap_err()
+                .code(),
+            "STEP_UP_REQUIRED"
+        );
+        // and to its member
+        assert!(g.require_step_up(&principal("u2", "s1")).await.is_err());
+        // and ends with its 5 minutes
+        h.cache.delete(&[step_up_key("s1").as_str()]).await.unwrap();
+        assert!(g.require_step_up(&me).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn a_step_up_mark_lives_five_minutes() {
+        // SEC-9 (OXB-14.31): the mark ends 5 minutes after the code, never later.
+        assert_eq!(STEP_UP_TTL.as_secs(), 300);
+        let h = Harness::new();
+        h.members
+            .rows
+            .lock()
+            .unwrap()
+            .push(member("u1", "a@x.io", "ACTIVE"));
+        let c = &h.cases;
+        let ch = c.request_step_up_otp("u1", Locale::En).await.unwrap();
+        let code = h.mailed_code("a@x.io");
+        let ends = c
+            .verify_step_up_otp("u1", "s1", &ch.challenge_id, &code)
+            .await
+            .unwrap();
+        assert_eq!(
+            ends - *h.clock.0.lock().unwrap(),
+            chrono::TimeDelta::minutes(5)
+        );
+        gate(&h)
+            .require_step_up(&principal("u1", "s1"))
+            .await
+            .unwrap();
+        // the clock past the 5 minutes: no longer fresh even while the cache entry lingers
+        *h.clock.0.lock().unwrap() += chrono::TimeDelta::minutes(5);
+        assert!(
+            gate(&h)
+                .require_step_up(&principal("u1", "s1"))
+                .await
+                .is_err()
+        );
+    }
+}

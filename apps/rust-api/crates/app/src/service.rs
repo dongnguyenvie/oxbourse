@@ -260,3 +260,82 @@ pub async fn run_service(cfg: Config, service: Service) -> Result<(), AppRunErro
     internal?;
     engine
 }
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+
+    use std::time::Duration;
+
+    use oxb_kernel_config::Vars;
+    use oxb_mod_marketdata::MarketdataModule;
+    use oxb_mod_marketdata::app::CandlesInput;
+
+    use super::*;
+
+    fn now_ms() -> i64 {
+        chrono::Utc::now().timestamp_millis()
+    }
+
+    /// OXB-14.7: `marketdata` used to fall into `_ => stop.await`; it now runs the feeds and the
+    /// index and folds each index tick into the index candles (MKD-2, MKD-11).
+    #[tokio::test]
+    async fn the_marketdata_service_runs_its_feeds_index_and_candles() {
+        assert!(Service::Marketdata.needs_deps());
+        let none = Config::from_vars(&Vars::default()).unwrap();
+        let metrics = oxb_infra_observability::Metrics::new("marketdata").unwrap();
+        assert!(
+            engine(Service::Marketdata, none, metrics, None, async {})
+                .await
+                .is_err(),
+            "without the shared components it fails instead of idling"
+        );
+        let Ok(url) = std::env::var("TEST_DATABASE_URL") else {
+            eprintln!("skipped: set TEST_DATABASE_URL (after `oxb_bin_cli migrate up`)");
+            return;
+        };
+        let fixture = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../infra/feeds/fixtures/btcusdt.jsonl"
+        );
+        let cfg = Config::from_vars(&Vars::from_pairs([
+            ("DATABASE_URL", url.as_str()),
+            ("AUTH_OTP_SECRET", "otp-secret-otp-secret-otp-secret"),
+            ("SMTP_HOST", ""),
+            (
+                "APP_ENCRYPTION_KEY",
+                "MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=",
+            ),
+            ("MARKET_FEED", "replay"),
+            ("MARKET_REPLAY_FILE", fixture),
+            ("MARKET_REPLAY_SPEED", "1"),
+            ("MARKET_REPLAY_LOOP", "true"),
+            ("INDEX_SYMBOLS", "BTCUSDT"),
+        ]))
+        .unwrap();
+        let rt = Runtime::build(cfg.clone()).await.unwrap();
+        let from = now_ms() - 60_000;
+        let metrics = oxb_infra_observability::Metrics::new("marketdata").unwrap();
+        engine(
+            Service::Marketdata,
+            cfg,
+            metrics,
+            Some(rt.deps.clone()),
+            tokio::time::sleep(Duration::from_secs(3)),
+        )
+        .await
+        .unwrap();
+        let out = MarketdataModule::new(&rt.deps)
+            .writer()
+            .candles(CandlesInput {
+                symbol: "BTCUSDT".into(),
+                interval: "1m".into(),
+                kind: Some("index".into()),
+                from,
+                to: now_ms() + 60_000,
+            })
+            .await
+            .unwrap();
+        assert!(!out.candles.is_empty(), "the replayed index made candles");
+    }
+}
