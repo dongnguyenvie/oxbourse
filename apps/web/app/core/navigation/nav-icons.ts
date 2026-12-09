@@ -25,6 +25,7 @@ export const APP_NAV_ICONS: Record<(typeof APP_NAV)[number]['icon'], Component> 
   CandlestickChart,
   Wallet,
   Settings,
+  Users,
 };
 
 /** Resolves the icon names in ADMIN_NAV. */

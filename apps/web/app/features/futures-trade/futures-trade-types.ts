@@ -8,6 +8,12 @@ export type PerpKind = 'LIMIT' | 'MARKET' | 'STOP_MARKET' | 'STOP_LIMIT';
 /** The price a stop order watches (FUT-3). */
 export type PerpWorking = 'MARK' | 'LAST';
 export type PerpTif = 'GTC' | 'IOC' | 'FOK' | 'POST_ONLY';
+/** The position an order trades (RSK-53): `BOTH` in one-way mode, `LONG` / `SHORT` in hedge mode. */
+export type PerpPositionSide = 'BOTH' | 'LONG' | 'SHORT';
+/** In hedge mode, whether the order opens (adds to) or closes its side's position (RSK-53). */
+export type PerpIntent = 'OPEN' | 'CLOSE';
+/** The member's margin type on a symbol (RSK-51). */
+export type PerpMarginType = 'ISOLATED' | 'CROSS';
 
 /** What the member typed in the futures order form; every number stays a decimal string (XUI-7). */
 export interface PerpDraft {
@@ -17,6 +23,8 @@ export interface PerpDraft {
   price: string;
   quantity: string;
   reduceOnly: boolean;
+  /** Hedge mode only (RSK-53): open or close; one-way mode ignores it. */
+  intent: PerpIntent;
   /** Whole number, 1 up to the market's max leverage (RSK-10). */
   leverage: number;
   /** Trigger price of a stop order (FUT-18); ignored for `LIMIT` / `MARKET`. */
