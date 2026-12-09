@@ -104,8 +104,6 @@ impl From<Me> for MeOutputBody {
 pub struct MemberCard {
     id: String,
     name: String,
-    #[schema(required = true)]
-    photo_url: Option<String>,
 }
 
 impl From<MemberRow> for MemberCard {
@@ -113,7 +111,6 @@ impl From<MemberRow> for MemberCard {
         Self {
             id: m.id,
             name: m.name,
-            photo_url: m.photo_url,
         }
     }
 }

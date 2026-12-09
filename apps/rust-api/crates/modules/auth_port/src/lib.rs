@@ -108,7 +108,7 @@ pub struct BanListQuery {
     pub subject: String,
 }
 
-/// What an `ACCOUNT_BANNED` / `ACCOUNT_SUSPENDED` refusal carries (MOD-81).
+/// What an `ACCOUNT_BANNED` / `ACCOUNT_SUSPENDED` refusal carries.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AppealOffer {
     /// `NONE`, `PENDING`, `UPHELD`, `OVERTURNED` or `UNAVAILABLE`.

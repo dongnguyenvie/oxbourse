@@ -100,7 +100,7 @@ A reload restores it through that cookie.
 | `success` / `danger` / `info` / `accent` / `warning` | `#10B981` / `#F43F5E` / `#3B82F6` / `#A855F7` / `#F5B83D` | same | status and action accents |
 | `plum-50 … plum-900` | `#F5F0FF … #26124F` | 50/100 darkened | chips, badges |
 | `spotify` / `facebook` | `#1DB954` / `#1877F2` | same | Spotify card button, Facebook sign-in |
-| `bg-photo-overlay` | transparent → `rgb(10 6 20 / 85%)` | same | scrim under text on photo cards and tiles |
+| `bg-image-scrim` | transparent → `rgb(10 6 20 / 85%)` | same | scrim under text on image cards and tiles |
 
 Font sizes are Tailwind's steps plus `text-4xs` 9px, `text-3xs` 10px,
 `text-2xs` 11px, `text-13`, `text-15` (member body copy and inputs), `text-26`

@@ -1,8 +1,8 @@
 import { FileStatus } from '../enums/file-media.enum';
 
 /**
- * `ATTACHED` must never be here: an attached file backs a gallery photo or a
- * chat message, so the orphan cleanup deleting its S3 object would break it.
+ * `ATTACHED` must never be here: an attached file backs a record (a profile image or a
+ * support screenshot), so the orphan cleanup deleting its S3 object would break it.
  */
 export const DELETABLE_FILE_STATUSES: readonly FileStatus[] = [
   FileStatus.PENDING,

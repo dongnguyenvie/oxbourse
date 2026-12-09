@@ -4,4 +4,4 @@ pub mod errors;
 pub mod file;
 pub mod jobs;
 
-pub use file::{File, ORPHAN_AGE, PHOTO_MAX_BYTES, SUPPORT_SCREENSHOT_MAX_BYTES, UPLOAD_MAX_BYTES};
+pub use file::{File, IMAGE_MAX_BYTES, ORPHAN_AGE, SUPPORT_SCREENSHOT_MAX_BYTES, UPLOAD_MAX_BYTES};
