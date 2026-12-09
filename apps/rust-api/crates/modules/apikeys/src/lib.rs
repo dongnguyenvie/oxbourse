@@ -1,0 +1,121 @@
+//! `oxb_mod_apikeys`: members' API keys and the check of signed requests (trading-api.md XAP-3,
+//! XAP-4, XAP-6, XAP-7): the key operations under tag `apikeys`, the secret stored only encrypted
+//! under `APP_ENCRYPTION_KEY`, the HMAC-SHA256 check with `recvWindow` and replay refusal, and the
+//! per-member and per-IP rate limits on the shared limiter.
+//!
+//! Layout every module follows (RB-1 Design):
+//! - [`domain`]: entities and rules, no IO.
+//! - [`app`]: one use case per file on [`app::UseCases`].
+//! - [`infra`]: the sqlx repository.
+//! - [`http`]: one file per operation (handler, query / path / body DTOs), plus the router.
+//!
+//! A consumer of signed requests (the compat API, XAP-30) builds a [`SignedRequests`] from `Deps`
+//! in an `oxb_app` adapter and reaches it through the trait it declares in its own crate, with the
+//! types of `oxb_mod_apikeys_port` (ENG-581, ENG-583).
+//!
+//! `ApikeysModule::new` only wires structs: no query, no dial (the offline build of
+//! `oxb_bin_cli openapi` calls it).
+
+pub mod app;
+pub mod domain;
+pub mod http;
+pub mod infra;
+
+use std::sync::Arc;
+
+use oxb_infra_events::{Delivery, listen};
+use oxb_kernel_core::AppError;
+use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
+use oxb_mod_apikeys_port::{ApiPrincipal, SignedRequest};
+use oxb_mod_users_port::{DELETED, Deleted, PURGED, Purged};
+
+use crate::app::UseCases;
+
+/// The module name: the tag of its operations and its job lane.
+pub const NAME: &str = "apikeys";
+
+fn cases(deps: &Deps) -> UseCases {
+    UseCases::new(
+        deps.db.clone(),
+        deps.clock.clone(),
+        deps.cipher.clone(),
+        deps.cache.clone(),
+        deps.ratelimit.clone(),
+        deps.guards.clone(),
+    )
+}
+
+/// The apikeys module, built once at boot by `oxb_app::modules::apikeys`.
+pub struct ApikeysModule {
+    cases: Arc<UseCases>,
+}
+
+impl ApikeysModule {
+    /// Wires the use cases on the shared components.
+    pub fn new(deps: &Deps) -> Self {
+        Self {
+            cases: Arc::new(cases(deps)),
+        }
+    }
+}
+
+impl Module for ApikeysModule {
+    fn name(&self) -> &'static str {
+        NAME
+    }
+
+    fn router(&self) -> ModuleRouter {
+        http::router(self.cases.clone())
+    }
+
+    /// `users.deleted` revokes the member's keys, `users.purged` deletes them (ENG-129).
+    fn jobs(&self, jobs: &mut JobRegistry, outbox: &dyn EventRouter) -> Result<(), QueueError> {
+        let cases = self.cases.clone();
+        listen(
+            jobs,
+            outbox,
+            NAME,
+            DELETED,
+            move |e: Deleted, _: Delivery| {
+                let cases = cases.clone();
+                async move { cases.on_user_deleted(&e.user_id).await }
+            },
+        )?;
+        let cases = self.cases.clone();
+        listen(jobs, outbox, NAME, PURGED, move |e: Purged, _: Delivery| {
+            let cases = cases.clone();
+            async move { cases.on_user_purged(&e.user_id).await }
+        })?;
+        Ok(())
+    }
+}
+
+/// The check of signed requests (XAP-4, XAP-7), for the adapters of `oxb_app`: stateless over the
+/// shared components, so an adapter builds its own from `Deps`.
+pub struct SignedRequests {
+    cases: UseCases,
+}
+
+impl SignedRequests {
+    /// Wires the check on the shared components (no query, no dial).
+    pub fn new(deps: &Deps) -> Self {
+        Self { cases: cases(deps) }
+    }
+
+    /// Verifies `req` and counts it against the rate limits; the principal it acts for.
+    ///
+    /// # Errors
+    /// The refusals of XAP-7 (`API_KEY_INVALID`, `IP_NOT_ALLOWED`, `BAD_REQUEST`,
+    /// `TIMESTAMP_OUT_OF_WINDOW`, `SIGNATURE_INVALID`, `SIGNATURE_REPLAY`, `RATE_LIMITED`,
+    /// `SCOPE_REQUIRED`), or a server error.
+    pub async fn verify(&self, req: &SignedRequest) -> Result<ApiPrincipal, AppError> {
+        self.cases.verify_signed(req).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    #[ignore = "test ticket: router exposes the operations of the module under tag apikeys"]
+    fn router_operations() {}
+}

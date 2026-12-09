@@ -179,3 +179,19 @@ pub const UNKNOWN_SYMBOL: &str = "UNKNOWN_SYMBOL";
 pub const ENGINE_BUSY: &str = "ENGINE_BUSY";
 /// `ENGINE_UNAVAILABLE`: the event log refused the command.
 pub const ENGINE_UNAVAILABLE: &str = "ENGINE_UNAVAILABLE";
+
+// ---- API keys and signed requests (XAP-6, XAP-7).
+/// `API_KEY_LIMIT`: the member already has the most live keys.
+pub const API_KEY_LIMIT: &str = "API_KEY_LIMIT";
+/// `API_KEY_INVALID`: an unknown or revoked API key.
+pub const API_KEY_INVALID: &str = "API_KEY_INVALID";
+/// `IP_NOT_ALLOWED`: the caller's IP is not on the key's allow-list.
+pub const IP_NOT_ALLOWED: &str = "IP_NOT_ALLOWED";
+/// `TIMESTAMP_OUT_OF_WINDOW`: the signed timestamp is outside `recvWindow`.
+pub const TIMESTAMP_OUT_OF_WINDOW: &str = "TIMESTAMP_OUT_OF_WINDOW";
+/// `SIGNATURE_INVALID`: the HMAC does not match.
+pub const SIGNATURE_INVALID: &str = "SIGNATURE_INVALID";
+/// `SIGNATURE_REPLAY`: a signature already used.
+pub const SIGNATURE_REPLAY: &str = "SIGNATURE_REPLAY";
+/// `SCOPE_REQUIRED`: the key lacks the scope of the operation.
+pub const SCOPE_REQUIRED: &str = "SCOPE_REQUIRED";

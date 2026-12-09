@@ -127,6 +127,11 @@ pub const REGISTRY: &[DataFate] = &[
             "Financial records: the ledger is append-only and kept for reconciliation (LED-4).",
         ),
     },
+    // apikeys: revoked on users.deleted, deleted on users.purged (XAP-6).
+    DataFate {
+        table: "api_keys",
+        fate: Fate::Purge("apikeys"),
+    },
     // spot
     DataFate {
         table: "spot_orders",

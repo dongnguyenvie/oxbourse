@@ -860,3 +860,26 @@ impl SpotMarketStatus {
         }
     }
 }
+
+/// `ApiKeyScope` (`packages/core` `api-key.enum.ts`).
+/// API key scope (XAP-3); WITHDRAW is never granted in v1
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ApiKeyScope {
+    #[serde(rename = "READ")]
+    Read,
+    #[serde(rename = "TRADE")]
+    Trade,
+}
+
+impl ApiKeyScope {
+    /// Every value, in declaration order.
+    pub const ALL: &'static [ApiKeyScope] = &[ApiKeyScope::Read, ApiKeyScope::Trade];
+
+    /// The persisted string.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ApiKeyScope::Read => "READ",
+            ApiKeyScope::Trade => "TRADE",
+        }
+    }
+}
