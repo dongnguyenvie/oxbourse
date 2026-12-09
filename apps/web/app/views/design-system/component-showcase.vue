@@ -75,20 +75,20 @@ const tableRows = [
     <section class="space-y-2">
       <Alert variant="destructive">
         <TriangleAlert class="size-4" />
-        <AlertTitle>Photo rejected</AlertTitle>
-        <AlertDescription>This photo breaks the Community Guidelines. Upload another one.</AlertDescription>
+        <AlertTitle>Upload rejected</AlertTitle>
+        <AlertDescription>This file type is not supported. Upload another one.</AlertDescription>
       </Alert>
       <div class="rounded-lg border border-warning/25 bg-warning/10 p-3 text-sm">
-        <p class="font-semibold text-warning">Message limit reached</p>
-        <p class="text-foreground">Your daily messages reset in 4:12:09.</p>
+        <p class="font-semibold text-warning">Request limit reached</p>
+        <p class="text-foreground">Your daily requests reset in 4:12:09.</p>
       </div>
       <div class="rounded-lg border border-success/25 bg-success/10 p-3 text-sm">
-        <p class="font-semibold text-success">Conversation opened</p>
-        <p class="text-foreground">Linh accepted your message. Say hi!</p>
+        <p class="font-semibold text-success">Order placed</p>
+        <p class="text-foreground">Your order was accepted.</p>
       </div>
       <div class="rounded-lg border border-info/25 bg-info/10 p-3 text-sm">
         <p class="font-semibold text-info">Heads up</p>
-        <p class="text-foreground">Add a photo so other members can recognise you.</p>
+        <p class="text-foreground">Add a profile image so support can recognise you.</p>
       </div>
     </section>
 
@@ -120,12 +120,12 @@ const tableRows = [
     <Tabs default-value="members">
       <TabsList>
         <TabsTrigger value="members">Members</TabsTrigger>
-        <TabsTrigger value="messages">Messages</TabsTrigger>
-        <TabsTrigger value="blocked">Blocked</TabsTrigger>
+        <TabsTrigger value="orders">Orders</TabsTrigger>
+        <TabsTrigger value="history">History</TabsTrigger>
       </TabsList>
       <TabsContent value="members" class="text-sm text-muted-foreground">3 new members.</TabsContent>
-      <TabsContent value="messages" class="text-sm text-muted-foreground">5 conversations.</TabsContent>
-      <TabsContent value="blocked" class="text-sm text-muted-foreground">2 blocked members.</TabsContent>
+      <TabsContent value="orders" class="text-sm text-muted-foreground">5 open orders.</TabsContent>
+      <TabsContent value="history" class="text-sm text-muted-foreground">2 settled orders.</TabsContent>
     </Tabs>
 
     <!-- Table -->

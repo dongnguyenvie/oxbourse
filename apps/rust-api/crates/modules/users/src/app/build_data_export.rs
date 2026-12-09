@@ -1,4 +1,3 @@
-use std::collections::{HashMap, HashSet};
 use std::io::{Cursor, Write};
 
 use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
@@ -6,11 +5,11 @@ use oxb_infra_mailer::Data;
 use oxb_infra_queue::{EnqueueOptions, JobError, JobResult, QueueExt};
 use oxb_kernel_core::AppError;
 use oxb_kernel_core::enums::DataExportStatus;
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 use zip::write::SimpleFileOptions;
 
 use super::UseCases;
-use super::exports::{ExportContent, ExportFile, ExportRecord};
+use super::exports::{ExportContent, ExportFile};
 use crate::domain::jobs::{
     BUILD_DATA_EXPORT, BuildDataExportPayload, EXPORT_TRIES, EXPORT_TTL_DAYS,
 };
@@ -20,14 +19,9 @@ use crate::domain::{User, contact_email};
 const EXPORT_README: &str = "Boilerplate: a copy of your personal data
 
 account.json                 your account and linked sign-in methods
-photos/                      your photos (originals) and photos.json
-messages.json                the messages you sent
-blocks_reports_made.json     blocks you made and reports you filed
 consents.json                the documents you accepted
-subscriptions.json           your store purchases and entitlements
 
-Not included: messages you received, reports about you, moderation notes and
-internal flags, and other members' personal data beyond a first name.
+Not included: internal notes and flags, and other members' personal data.
 ";
 
 impl UseCases {
@@ -136,11 +130,9 @@ impl UseCases {
         }
     }
 
-    /// Every file of a member: `account.json`, `consents.json` and the modules'.
+    /// Every file of a member: `account.json` and `consents.json`.
     async fn member_files(&self, m: &User) -> Result<Vec<ExportFile>, AppError> {
-        let mut files = self.own_files(m).await?;
-        files.extend(self.module_files(&m.id).await?);
-        Ok(files)
+        self.own_files(m).await
     }
 
     /// `account.json` and `consents.json`.
@@ -189,75 +181,6 @@ impl UseCases {
             ExportFile::json("consents.json", Value::Array(accepted)),
         ])
     }
-
-    /// The files of the other modules, each other member named by first name (ACC-141).
-    async fn module_files(&self, user_id: &str) -> Result<Vec<ExportFile>, AppError> {
-        let x = &self.consumers.exports;
-        let pics = x.photos(user_id).await?;
-        let messages = x.messages(user_id).await?;
-        let made = x.safety(user_id).await?;
-        let subs = x.subscriptions(user_id).await?;
-
-        let others: Vec<String> = made
-            .blocks
-            .iter()
-            .chain(&made.reports)
-            .map(|r| r.ref_id.clone())
-            .collect();
-        let names = self.first_names(&others).await?;
-
-        let mut files = vec![ExportFile::json("photos/photos.json", pics.photos)];
-        files.extend(pics.bodies);
-        files.push(ExportFile::json(
-            "messages.json",
-            Value::Array(messages.into_iter().map(|r| r.row).collect()),
-        ));
-        let blocks = with_names(made.blocks, "firstName", &names);
-        let reports = with_names(made.reports, "aboutFirstName", &names);
-        files.push(ExportFile::json(
-            "blocks_reports_made.json",
-            json!({ "blocks": blocks, "reports": reports }),
-        ));
-        files.push(ExportFile::json("subscriptions.json", subs));
-        Ok(files)
-    }
-
-    /// The first names of the members among `ids` that still exist (`None` when unset).
-    async fn first_names(
-        &self,
-        ids: &[String],
-    ) -> Result<HashMap<String, Option<String>>, AppError> {
-        let mut seen = HashSet::new();
-        let uniq: Vec<String> = ids
-            .iter()
-            .filter(|i| seen.insert(i.as_str()))
-            .cloned()
-            .collect();
-        if uniq.is_empty() {
-            return Ok(HashMap::new());
-        }
-        let rows = self.repo.find_users(self.db.conn(), &uniq).await?;
-        Ok(rows.into_iter().map(|u| (u.id, u.first_name)).collect())
-    }
-}
-
-/// Each row as an object with the first name of its member next to it.
-fn with_names(
-    rows: Vec<ExportRecord>,
-    field: &str,
-    names: &HashMap<String, Option<String>>,
-) -> Vec<Value> {
-    rows.into_iter()
-        .map(|r| {
-            let mut obj = match r.row {
-                Value::Object(m) => m,
-                _ => Map::new(),
-            };
-            let name = names.get(&r.ref_id).cloned().flatten();
-            obj.insert(field.to_owned(), json!(name));
-            Value::Object(obj)
-        })
-        .collect()
 }
 
 /// `README.txt` then every file, JSON indented by two spaces.
@@ -305,8 +228,6 @@ mod tests {
         use std::io::Read;
         let Some((h, db)) = Harness::pg() else { return };
         let member = seed_member(&db, "ACTIVE").await;
-        let other = seed_member(&db, "ACTIVE").await;
-        *h.module_exports.blocked.lock().unwrap() = Some(other);
         oxb_kernel_testkit::exec(
             &db,
             "INSERT INTO consents (id, user_id, document, version) VALUES ($1::uuid, $2::uuid, 'TERMS', 'v1')",
@@ -340,25 +261,7 @@ mod tests {
         let mut zip = zip::ZipArchive::new(std::io::Cursor::new(body)).unwrap();
         let mut names: Vec<String> = zip.file_names().map(str::to_owned).collect();
         names.sort();
-        assert_eq!(
-            names,
-            [
-                "README.txt",
-                "account.json",
-                "blocks_reports_made.json",
-                "consents.json",
-                "messages.json",
-                "photos/p1.jpg",
-                "photos/photos.json",
-                "subscriptions.json",
-            ]
-        );
-        let mut blocks = String::new();
-        zip.by_name("blocks_reports_made.json")
-            .unwrap()
-            .read_to_string(&mut blocks)
-            .unwrap();
-        assert!(blocks.contains("\"firstName\": \"Lan\""), "{blocks}");
+        assert_eq!(names, ["README.txt", "account.json", "consents.json",]);
         let mut consents = String::new();
         zip.by_name("consents.json")
             .unwrap()
@@ -385,44 +288,6 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(h.mail.sent().len(), 1);
-
-        // A failing build retries until the last attempt, which marks the export FAILED.
-        let eid2 = oxb_kernel_core::ids::new_string();
-        PgDataExports
-            .create_export(db.conn(), &eid2, &member, h.clock.now())
-            .await
-            .unwrap();
-        h.module_exports
-            .fail
-            .store(true, std::sync::atomic::Ordering::SeqCst);
-        let again = |n| {
-            h.cases.run_build_data_export(
-                BuildDataExportPayload {
-                    export_id: eid2.clone(),
-                },
-                n,
-            )
-        };
-        assert!(again(1).await.is_err());
-        assert_eq!(
-            PgDataExports
-                .find_export(db.conn(), &eid2)
-                .await
-                .unwrap()
-                .unwrap()
-                .status,
-            "PENDING"
-        );
-        assert!(again(3).await.is_err());
-        assert_eq!(
-            PgDataExports
-                .find_export(db.conn(), &eid2)
-                .await
-                .unwrap()
-                .unwrap()
-                .status,
-            "FAILED"
-        );
     }
 
     #[tokio::test]
