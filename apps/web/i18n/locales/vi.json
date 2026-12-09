@@ -58,7 +58,8 @@
       "trade": "Giao dịch",
       "home": "Trang chủ",
       "settings": "Cài đặt",
-      "wallet": "Ví"
+      "wallet": "Ví",
+      "copy": "Copy trading"
     },
     "admin": {
       "label": "Quản trị",
@@ -1250,6 +1251,10 @@
           "title": "Giao dịch futures"
         }
       }
+    },
+    "copy": {
+      "title": "Copy trading",
+      "subtitle": "Theo dõi các lead trader trên hợp đồng vĩnh cửu USDT-M. Chỉ hiển thị danh mục có ít nhất 7 ngày giao dịch."
     }
   },
   "wallet": {
@@ -1569,5 +1574,47 @@
       "ENGINE_UNAVAILABLE": "Không kết nối được thị trường. Thử lại sau giây lát.",
       "IDEMPOTENCY_CONFLICT": "Khóa yêu cầu này đã dùng cho một yêu cầu khác. Hãy thử lại."
     }
+  },
+  "copyLeaderboard": {
+    "title": "Bảng xếp hạng",
+    "empty": "Chưa có lead trader phù hợp.",
+    "loadMore": "Xem thêm",
+    "back": "← Bảng xếp hạng",
+    "notFound": "Lead trader này không khả dụng.",
+    "periodLabel": "Kỳ",
+    "sortLabel": "Sắp xếp theo",
+    "period": {
+      "7d": "7 ngày",
+      "30d": "30 ngày",
+      "90d": "90 ngày",
+      "all": "Tất cả"
+    },
+    "sort": {
+      "roi": "ROI",
+      "pnl": "Lãi/lỗ",
+      "mdd": "Sụt giảm tối đa",
+      "winRate": "Tỷ lệ thắng",
+      "aum": "AUM",
+      "copiers": "Người sao chép"
+    },
+    "roiPeriod": "ROI {period}",
+    "roi": "ROI",
+    "pnl": "Lãi/lỗ",
+    "mdd": "Sụt giảm tối đa",
+    "winRate": "Tỷ lệ thắng",
+    "aum": "AUM",
+    "copiers": "Người sao chép",
+    "tradingDays": "Ngày giao dịch",
+    "profitShare": "Chia sẻ lợi nhuận",
+    "minCopy": "Số tiền sao chép tối thiểu (USDT)",
+    "computedAt": "Cập nhật",
+    "notComputed": "Chưa tính",
+    "copiersCount": "{count} người sao chép | {count} người sao chép | {count} người sao chép",
+    "share": "chia {percent}%",
+    "leadSince": "Lead từ {date}",
+    "statsTitle": "Hiệu suất",
+    "noStats": "Chưa có thống kê.",
+    "equityTitle": "Vốn, 90 ngày gần nhất",
+    "noEquity": "Chưa đủ lịch sử để vẽ biểu đồ."
   }
 }

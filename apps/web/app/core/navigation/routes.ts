@@ -59,6 +59,9 @@ export const ROUTES = {
     tradeSpot: '/app/trade/spot',
     tradeSpotDetail: pageWith('/app/trade/spot/:symbol()'),
     tradeFuturesDetail: pageWith('/app/trade/futures/:symbol()'),
+    /** Copy trading home: the leaderboard (XUI-18). */
+    copy: page('/app/copy'),
+    copyLeadTraderDetail: pageWith('/app/copy/:portfolioId()'),
   },
   /** Admin console — needs a session with an admin role. */
   admin: {
@@ -121,6 +124,7 @@ export const APP_NAV = [
     match: ROUTES.app.tradeSpot,
     icon: 'CandlestickChart',
   },
+  { labelKey: 'nav.app.copy', to: ROUTES.app.copy, icon: 'Users' },
   { labelKey: 'nav.app.wallet', to: ROUTES.app.wallet, icon: 'Wallet' },
   { labelKey: 'nav.app.settings', to: ROUTES.app.settings, icon: 'Settings' },
 ] as const;
