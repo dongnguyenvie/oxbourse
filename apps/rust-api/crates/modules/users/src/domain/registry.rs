@@ -127,10 +127,66 @@ pub const REGISTRY: &[DataFate] = &[
             "Financial records: the ledger is append-only and kept for reconciliation (LED-4).",
         ),
     },
+    // paper
+    DataFate {
+        table: "paper_accounts",
+        fate: Fate::Keep(
+            "Faucet cooldown counters only, no personal data; the paper ledger rows stay with the ledger (LED-42).",
+        ),
+    },
+    // binary
+    DataFate {
+        table: "binary_orders",
+        fate: Fate::Keep(
+            "Financial records: stakes and payouts match ledger entries and the pool, kept for reconciliation (BIN-13, LED-4).",
+        ),
+    },
+    DataFate {
+        table: "binary_member_events",
+        fate: Fate::Keep(
+            "A message counter only, no personal data; kept with the binary orders it numbers (BIN-16, XAP-21).",
+        ),
+    },
     DataFate {
         table: "ledger_adjustments",
         fate: Fate::Keep(
             "Financial records: the four-eyes record of an adjustment entry is kept with the ledger (LED-4, XAD-31).",
+        ),
+    },
+    // faucet
+    DataFate {
+        table: "faucet_grants",
+        fate: Fate::Keep(
+            "Financial records: each grant mirrors a faucet ledger entry and is kept with the ledger (LED-4, FCT-24).",
+        ),
+    },
+    // wallet
+    DataFate {
+        table: "wallet_withdrawals",
+        fate: Fate::Keep(
+            "Financial records: each withdrawal holds and moves ledger funds and is kept with the ledger (LED-4, WAL-27).",
+        ),
+    },
+    DataFate {
+        table: "wallet_withdraw_addresses",
+        fate: Fate::Keep(
+            "The destinations the member authorised, kept with the withdrawal records they cover (WAL-29).",
+        ),
+    },
+    DataFate {
+        table: "wallet_withdraw_settings",
+        fate: Fate::Keep("The whitelist setting behind the member's withdrawal records (WAL-29)."),
+    },
+    DataFate {
+        table: "wallet_deposit_addresses",
+        fate: Fate::Keep(
+            "The member's deposit address: deposits to it are credited to the member and its index is never reused (WAL-10, WAL-11).",
+        ),
+    },
+    DataFate {
+        table: "wallet_deposits",
+        fate: Fate::Keep(
+            "Financial records: each credited deposit is a ledger entry and is kept with the ledger (LED-4, WAL-11, WAL-27).",
         ),
     },
     // apikeys: revoked on users.deleted, deleted on users.purged (XAP-6).

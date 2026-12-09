@@ -41,7 +41,7 @@ impl UseCases {
         let equity: Vec<EquityPoint> = infra::equity_since(
             self.db.conn(),
             portfolio,
-            chrono::NaiveDate::from_ymd_opt(1970, 1, 1).unwrap_or_default(),
+            chrono::DateTime::UNIX_EPOCH.date_naive(),
         )
         .await?
         .into_iter()

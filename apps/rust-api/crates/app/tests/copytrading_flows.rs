@@ -51,7 +51,6 @@ async fn follow_amount(
 /// partial reduction and the close of the lead; the margin moves out of `copy:<walletId>` before
 /// each opening order and back once flat; `listMyCopyMirrors` shows the copies (CPY-44).
 #[tokio::test]
-#[ignore = "OXB-9.15, OXB-9.16, OXB-9.17: copy wallets cannot be funded (ledger account name), follow deadlocks, every fan-out fails"]
 async fn mirrors_fixed_ratio_and_fixed_amount() {
     let h = harness!();
     let lead = h.lead(10_000).await;
@@ -210,7 +209,6 @@ async fn mirrors_fixed_ratio_and_fixed_amount() {
 /// cursor, and a copy worked again never places its order twice (the order key is the lead
 /// fill's). A fill before the wallet existed is not copied (CPY-26).
 #[tokio::test]
-#[ignore = "OXB-9.15, OXB-9.16, OXB-9.17: copy wallets cannot be funded (ledger account name), follow deadlocks, every fan-out fails"]
 async fn fan_out_and_work_are_idempotent() {
     let h = harness!();
     let lead = h.lead(10_000).await;
@@ -279,7 +277,6 @@ async fn fan_out_and_work_are_idempotent() {
 /// `allowedSymbols`, no lead balance, and an IOC filled short of its size are recorded on the copy;
 /// the portfolio's own slippage cap prices the limits and is written on the copy.
 #[tokio::test]
-#[ignore = "OXB-9.15, OXB-9.16, OXB-9.17: copy wallets cannot be funded (ledger account name), follow deadlocks, every fan-out fails"]
 async fn skips_and_slippage() {
     let h = harness!();
     let lead = h.lead(10_000).await;
@@ -348,7 +345,6 @@ async fn skips_and_slippage() {
 /// errors are recorded on their own copies (retried, then `failed` after 5 attempts) while every
 /// other copy is placed.
 #[tokio::test]
-#[ignore = "OXB-9.15, OXB-9.16, OXB-9.17: copy wallets cannot be funded (ledger account name), follow deadlocks, every fan-out fails"]
 async fn batches_of_fifty_and_failure_isolation() {
     let h = harness!();
     let lead = h.lead(10_000).await;
@@ -409,7 +405,6 @@ async fn batches_of_fifty_and_failure_isolation() {
 /// max loss stop stops the wallet, a copy already pending fails `COPY_NOT_ACTIVE`, the wallet is no
 /// longer mirrored, and its unfollow returns what is left.
 #[tokio::test]
-#[ignore = "OXB-9.15, OXB-9.16, OXB-9.17: copy wallets cannot be funded (ledger account name), follow deadlocks, every fan-out fails"]
 async fn controls_and_the_max_loss_stop() {
     let h = harness!();
     let lead = h.lead(10_000).await;
@@ -530,7 +525,6 @@ fn period(k: i64) -> String {
 /// once; the close of the wallet settles last, then refunds; the lead earns into their own futures
 /// wallet; the reads show the settlements and the shares paid.
 #[tokio::test]
-#[ignore = "OXB-9.15, OXB-9.16: copy wallets cannot be funded (ledger account name) and follow deadlocks"]
 async fn profit_share_with_a_high_water_mark() {
     let h = harness!();
     let lead = h.lead(10_000).await;
@@ -713,7 +707,6 @@ async fn profit_share_with_a_high_water_mark() {
 /// last share (`detach-<walletId>`); what it makes after is the copier's own: its close, once flat,
 /// takes no share and returns everything.
 #[tokio::test]
-#[ignore = "OXB-9.15, OXB-9.16, OXB-9.17: copy wallets cannot be funded (ledger account name), follow deadlocks, every fan-out fails"]
 async fn detach_takes_the_last_share() {
     let h = harness!();
     let lead = h.lead(10_000).await;
@@ -766,7 +759,6 @@ async fn detach_takes_the_last_share() {
 /// CPY-8: the stats job is idempotent; AUM and the copier count come from the copy book (the
 /// active wallets' funds, CPY-4); the equity of the day is recorded once per day.
 #[tokio::test]
-#[ignore = "OXB-9.15, OXB-9.16, OXB-9.18: copy wallets cannot be funded, follow deadlocks, the stats job fails on NaiveDate::MIN"]
 async fn compute_stats_is_idempotent_with_the_copy_book() {
     let h = harness!();
     let lead = h.lead(1_000).await;

@@ -15,7 +15,22 @@ const core = join(root, 'packages/core/src');
 const rustCore = join(root, 'apps/rust-api/crates/kernel/core/src');
 
 // { name, tsFile, tsConst, rustFile, rustConst }: a shared limit copied into Rust.
-const LIMITS = [];
+const LIMITS = [
+  {
+    name: 'FAUCET_RATE_LIMIT',
+    tsFile: 'packages/core/src/constants/faucet.constant.ts',
+    tsConst: 'FAUCET_RATE_LIMIT',
+    rustFile: 'apps/rust-api/crates/modules/faucet/src/domain/mod.rs',
+    rustConst: 'FAUCET_RATE_LIMIT',
+  },
+  {
+    name: 'FAUCET_RATE_WINDOW_S',
+    tsFile: 'packages/core/src/constants/faucet.constant.ts',
+    tsConst: 'FAUCET_RATE_WINDOW_S',
+    rustFile: 'apps/rust-api/crates/modules/faucet/src/domain/mod.rs',
+    rustConst: 'FAUCET_RATE_WINDOW_S',
+  },
+];
 
 const failures = [];
 const fail = (m) => failures.push(m);

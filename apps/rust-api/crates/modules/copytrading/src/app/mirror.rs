@@ -52,6 +52,9 @@ const PASS_LIMIT: i64 = 1_000;
 pub const BATCH: usize = 50;
 /// Batches worked at once, at most; bounded further by half the pool.
 pub const MAX_BATCHES: usize = 16;
+/// Portfolios fanned out at once by a pass, at most; bounded further by a quarter of the pool, so
+/// the fan-out never takes the connections the copiers and the API need (CPY-25).
+pub const MAX_FAN_OUTS: usize = 8;
 /// The after-copy work (sweep, max loss stop) of a batch run at once.
 const AFTER_COPY_CONCURRENCY: usize = 8;
 /// Tries of a copy that fails with a server error before it is recorded `failed`.
@@ -110,6 +113,46 @@ pub struct CopyOrder {
     pub key: String,
 }
 
+/// What sizing a copy reads of its wallet (CPY-21): money in minor units.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct WalletMoney {
+    /// The balance of the wallet's funds account `copy:<walletId>`.
+    pub funds: i128,
+    /// The futures balance (available plus locked) of the wallet's account.
+    pub balance: i128,
+    /// The futures `available` (free collateral) of the wallet's account.
+    pub free: i128,
+    /// The net position on the copy's symbol, signed (zero without a symbol).
+    pub position: Decimal,
+}
+
+/// A wallet whose money a batch reads: its settle asset and the symbol of its copy.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MoneyQuery<'a> {
+    pub wallet: Uuid,
+    pub asset: Uuid,
+    pub symbol: Option<&'a str>,
+}
+
+/// A margin move of a copy: `amount` from `copy:<walletId>` to the wallet's futures `available`,
+/// keyed `key` (LED-20).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Funding {
+    pub wallet: Uuid,
+    pub asset: Uuid,
+    pub amount: i128,
+    pub key: String,
+}
+
+/// The sweep after a copy: once the wallet's futures account holds no position and no open
+/// order, its `available` returns to `copy:<walletId>`, keyed `key`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Sweep {
+    pub wallet: Uuid,
+    pub asset: Uuid,
+    pub key: String,
+}
+
 /// What the order path answered.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CopyPlaced {
@@ -152,26 +195,20 @@ pub trait MirrorVenue: Send + Sync {
     /// The unrealized PnL of every position of `account` at the marks, minor units.
     async fn unrealized(&self, account: Uuid) -> Result<i128, AppError>;
 
-    /// The net position of `account` on `symbol`, signed.
-    async fn position(&self, account: Uuid, symbol: &str) -> Result<Decimal, AppError>;
-
-    /// The balance of the wallet's funds account `copy:<walletId>`, minor units.
-    async fn funds(&self, tx: &mut Tx<'_>, wallet: Uuid, asset: Uuid) -> Result<i128, AppError>;
-
-    /// Moves `amount` from `copy:<walletId>` to the wallet's futures `available`, keyed `key`
-    /// (LED-20). The caller checked [`MirrorVenue::funds`] first.
-    async fn fund(
+    /// The money and position of each wallet of `wallets`, in order, read on the batch's
+    /// transaction in a few statements whatever their number (CPY-24).
+    async fn money(
         &self,
         tx: &mut Tx<'_>,
-        wallet: Uuid,
-        asset: Uuid,
-        amount: i128,
-        key: &str,
-    ) -> Result<(), AppError>;
+        wallets: &[MoneyQuery<'_>],
+    ) -> Result<Vec<WalletMoney>, AppError>;
 
-    /// When the wallet's futures account holds no position and no open order, moves its
-    /// `available` back to `copy:<walletId>`, keyed `key`.
-    async fn sweep(&self, wallet: Uuid, asset: Uuid, key: &str) -> Result<(), AppError>;
+    /// Moves each margin of `moves` on the batch's transaction (CPY-21, CPY-24). The caller
+    /// checked each wallet's funds first ([`MirrorVenue::money`]).
+    async fn fund(&self, tx: &mut Tx<'_>, moves: &[Funding]) -> Result<(), AppError>;
+
+    /// The sweeps of a batch, in one transaction ([`Sweep`]).
+    async fn sweep(&self, sweeps: &[Sweep]) -> Result<(), AppError>;
 
     /// Sets the leverage of the wallet's futures account on `symbol` (RSK-10).
     async fn set_leverage(
@@ -225,6 +262,8 @@ pub struct MirrorEngine {
     woken: Notify,
     /// The batches worked at once.
     batches: Arc<Semaphore>,
+    /// The portfolios a fan-out pass works at once.
+    fan_outs: usize,
 }
 
 /// The wake set of the copiers (CPY-23): a wallet is queued at most once, so its queue is bounded
@@ -251,6 +290,7 @@ impl MirrorEngine {
     ) -> Self {
         let pool = usize::try_from(db.pool().options().get_max_connections()).unwrap_or(2);
         let batches = (pool / 2).clamp(1, MAX_BATCHES);
+        let fan_outs = (pool / 4).clamp(1, MAX_FAN_OUTS);
         Self {
             db,
             clock,
@@ -260,6 +300,7 @@ impl MirrorEngine {
             wakes: Mutex::new(Wakes::default()),
             woken: Notify::new(),
             batches: Arc::new(Semaphore::new(batches)),
+            fan_outs,
         }
     }
 
@@ -297,24 +338,23 @@ impl MirrorEngine {
         }
     }
 
-    /// One fan-out of every mirrored portfolio, each on its own task: a slow portfolio never
-    /// holds up another (CPY-25).
+    /// One fan-out of every mirrored portfolio, at most `fan_outs` at once (a quarter of the
+    /// pool, [`MAX_FAN_OUTS`]): a slow portfolio holds up no other beyond its slot, and the pass
+    /// never takes the connections the copiers and the API need, however many portfolios there
+    /// are (CPY-25).
     async fn fan_out_pass(self: &Arc<Self>) -> Result<(), AppError> {
         let portfolios = mirrors::mirrored_portfolios(self.db.conn()).await?;
-        let mut set = tokio::task::JoinSet::new();
-        for p in portfolios {
-            let engine = Arc::clone(self);
-            set.spawn(async move {
-                let slippage = engine.slippage_of(p.max_slippage_bps);
-                match engine.fan_out(p.id, &p.allowed_symbols, slippage).await {
-                    Ok(wallets) => wallets.into_iter().for_each(|w| engine.wake(w)),
+        futures_util::stream::iter(portfolios)
+            .for_each_concurrent(self.fan_outs, |p| async move {
+                let slippage = self.slippage_of(p.max_slippage_bps);
+                match self.fan_out(p.id, &p.allowed_symbols, slippage).await {
+                    Ok(wallets) => wallets.into_iter().for_each(|w| self.wake(w)),
                     Err(e) => {
                         tracing::warn!(portfolio = %p.id, err = %e, "copy mirroring: fan-out failed");
                     }
                 }
-            });
-        }
-        while set.join_next().await.is_some() {}
+            })
+            .await;
         Ok(())
     }
 
@@ -568,11 +608,9 @@ impl MirrorEngine {
         }
         let ids: Vec<Uuid> = prepared.iter().map(|p| p.state.id).collect();
         worked(&ids);
-        futures_util::stream::iter(prepared.iter())
-            .for_each_concurrent(AFTER_COPY_CONCURRENCY, |p| {
-                self.after_copy(&p.state, &p.row)
-            })
-            .await;
+        let copies: Vec<(&WalletState, &MirrorRow)> =
+            prepared.iter().map(|p| (&p.state, &p.row)).collect();
+        self.after_copies(&copies).await;
         ids
     }
 
@@ -591,14 +629,28 @@ impl MirrorEngine {
         let mut states: HashMap<Uuid, WalletState> =
             states.into_iter().map(|w| (w.id, w)).collect();
         let rows = mirrors::next_pending_many(tx.conn(), &ids).await?;
-        let mut batch = Vec::with_capacity(rows.len());
+        let copies: Vec<(WalletState, MirrorRow)> = rows
+            .into_iter()
+            .filter_map(|row| states.remove(&row.wallet_id).map(|state| (state, row)))
+            .collect();
+        let active = |s: &WalletState| s.status == WalletStatus::Active.as_str();
+        let sized = {
+            let mirrored: Vec<(&WalletState, &MirrorRow)> = copies
+                .iter()
+                .filter(|(s, _)| active(s))
+                .map(|(s, r)| (s, r))
+                .collect();
+            self.prepare(&mut tx, &mirrored).await?
+        };
+        let mut sized = sized.into_iter();
+        let mut batch = Vec::with_capacity(copies.len());
         let mut done = Vec::new();
-        for row in rows {
-            let Some(state) = states.remove(&row.wallet_id) else {
-                continue;
-            };
-            let job = if state.status == WalletStatus::Active.as_str() {
-                match self.copy(&mut tx, &state, &row).await? {
+        for (state, row) in copies {
+            let job = if active(&state) {
+                match sized
+                    .next()
+                    .ok_or_else(|| AppError::internal("a copy of the batch was not sized"))?
+                {
                     Prepared::Done(outcome) => {
                         done.push((row.id, Settle::Finish(outcome)));
                         None
@@ -637,7 +689,14 @@ impl MirrorEngine {
             tx.commit().await?;
             return Ok(true);
         }
-        match self.copy(&mut tx, &state, &row).await {
+        let sized = self
+            .prepare(&mut tx, &[(&state, &row)])
+            .await
+            .and_then(|mut one| {
+                one.pop()
+                    .ok_or_else(|| AppError::internal("the copy was not sized"))
+            });
+        match sized {
             Ok(Prepared::Done(outcome)) => {
                 mirrors::finish(tx.conn(), row.id, &outcome, now).await?;
                 tx.commit().await?;
@@ -653,7 +712,7 @@ impl MirrorEngine {
                 self.record(&row, Err(e)).await?;
             }
         }
-        self.after_copy(&state, &row).await;
+        self.after_copies(&[(&state, &row)]).await;
         Ok(true)
     }
 
@@ -668,95 +727,47 @@ impl MirrorEngine {
         Ok(())
     }
 
-    /// Sizes a copy and, for its opening part, moves the margin from the wallet's funds after
-    /// checking they hold it (CPY-21), on the wallet's transaction.
-    async fn copy(
+    /// Sizes the copies of a batch and moves their margin on its transaction (CPY-21, CPY-24):
+    /// each symbol is read once, the wallets' money in one call ([`MirrorVenue::money`]) and the
+    /// margins move in one ([`MirrorVenue::fund`]), so a batch costs a few round trips, not a few
+    /// per copier. Returns what each copy needs, in order.
+    async fn prepare(
         &self,
         tx: &mut Tx<'_>,
-        state: &WalletState,
-        row: &MirrorRow,
-    ) -> Result<Prepared, AppError> {
-        let Some(market) = self.venue.market(&row.symbol).await? else {
-            return Ok(Prepared::Done(failed(
-                "UNKNOWN_SYMBOL: no such perp symbol",
-            )));
-        };
-        if market.settle_asset_id != state.asset_id {
-            return Ok(Prepared::Done(failed(
-                "COPY_ASSET_MISMATCH: the symbol settles in another asset",
-            )));
-        }
-        let side = Side::parse(&row.lead_side).ok_or_else(|| AppError::internal("lead side"))?;
-        let fill = LeadFill {
-            side,
-            quantity: dec(&row.lead_quantity)?,
-            price: dec(&row.lead_price)?,
-            position_before: dec(&row.lead_position_before)?,
-            equity: row
-                .lead_equity
-                .parse::<i128>()
-                .map_err(AppError::internal)?,
-            leverage: u32::try_from(row.lead_leverage).unwrap_or(1),
-            slippage_bps: u32::try_from(row.slippage_bps)
-                .unwrap_or(mirror::COPY_MAX_SLIPPAGE_BPS)
-                .clamp(mirror::MIN_SLIPPAGE_BPS, mirror::MAX_SLIPPAGE_BPS),
-        };
-        let funds = self.venue.funds(tx, state.id, state.asset_id).await?;
-        let account = self.venue.balance(state.id, state.asset_id).await?;
-        let copier = Copier {
-            mode: CopyMode::parse(&row.mode).unwrap_or(CopyMode::FixedRatio),
-            fixed_margin: row.fixed_margin,
-            leverage: u32::try_from(row.leverage).unwrap_or(0),
-            take_profit_bps: u32::try_from(row.take_profit_bps).unwrap_or(0),
-            stop_loss_bps: u32::try_from(row.stop_loss_bps).unwrap_or(0),
-            position: self.venue.position(state.id, &row.symbol).await?,
-            equity: funds + account,
-        };
-        let plan = mirror::plan(&fill, &copier, &market.rules);
-        let mut job = Job {
-            plan,
-            open_skip: None,
-            set_leverage: None,
-        };
-        if let Ok(Some(open)) = plan.open {
-            let free = self.venue.free(state.id, state.asset_id).await?;
-            let shortfall = open.margin - free;
-            if shortfall > 0 {
-                // a ledger system account may go below zero; a copy wallet must not
-                if funds < shortfall {
-                    job.open_skip = Some("skipped_margin");
-                } else {
-                    let key = format!("copy-margin:{}:{}", state.id, row.lead_fill_key);
-                    self.venue
-                        .fund(tx, state.id, state.asset_id, shortfall, &key)
-                        .await?;
-                }
-            }
-            let closes = plan
-                .reduce
-                .is_some_and(|r| r.quantity >= copier.position.abs());
-            if job.open_skip.is_none() && (copier.position.is_zero() || closes) {
-                job.set_leverage = Some(open.leverage);
+        copies: &[(&WalletState, &MirrorRow)],
+    ) -> Result<Vec<Prepared>, AppError> {
+        let mut markets: HashMap<&str, Option<VenueMarket>> = HashMap::new();
+        for (_, row) in copies {
+            if !markets.contains_key(row.symbol.as_str()) {
+                markets.insert(&row.symbol, self.venue.market(&row.symbol).await?);
             }
         }
-        if plan.reduce.is_none() {
-            match (plan.open, job.open_skip) {
-                (Ok(None), _) => {
-                    return Ok(Prepared::Done(Outcome {
-                        status: "placed",
-                        reduce_quantity: None,
-                        reduce_order_id: None,
-                        open_quantity: None,
-                        open_order_id: None,
-                        error: Some("nothing to copy: the copy holds no position".to_owned()),
-                    }));
-                }
-                (Err(skip), _) => return Ok(Prepared::Done(skipped(skip))),
-                (Ok(Some(_)), Some(status)) => return Ok(Prepared::Done(skip_status(status))),
-                (Ok(Some(_)), None) => {}
-            }
+        let queries: Vec<MoneyQuery<'_>> = copies
+            .iter()
+            .map(|(state, row)| MoneyQuery {
+                wallet: state.id,
+                asset: state.asset_id,
+                symbol: Some(&row.symbol),
+            })
+            .collect();
+        let money = self.venue.money(tx, &queries).await?;
+        if money.len() != copies.len() {
+            return Err(AppError::internal(
+                "the venue read another number of wallets",
+            ));
         }
-        Ok(Prepared::Place(job))
+        let mut moves = Vec::new();
+        let mut out = Vec::with_capacity(copies.len());
+        for ((state, row), money) in copies.iter().zip(money) {
+            let market = markets.get(row.symbol.as_str()).copied().flatten();
+            let (prepared, funding) = size(state, row, market, money)?;
+            moves.extend(funding);
+            out.push(prepared);
+        }
+        if !moves.is_empty() {
+            self.venue.fund(tx, &moves).await?;
+        }
+        Ok(out)
     }
 
     /// Places the orders of a sized copy: the reduction first, then the opening part.
@@ -834,17 +845,38 @@ impl MirrorEngine {
         Ok(outcome)
     }
 
-    /// After a copy: the wallet's free futures funds return to its funds account once it holds
-    /// nothing, and the max loss stop is checked (CPY-13). Errors are logged: the next pass
-    /// retries.
-    async fn after_copy(&self, state: &WalletState, row: &MirrorRow) {
-        let key = format!("copy-sweep:{}:{}", state.id, row.lead_fill_key);
-        if let Err(e) = self.venue.sweep(state.id, state.asset_id, &key).await {
-            tracing::warn!(wallet = %state.id, err = %e, "copy mirroring: sweep failed");
+    /// After copies: each wallet's free futures funds return to its funds account once it holds
+    /// nothing (one transaction for them all; when it fails, one per wallet so a wallet's error
+    /// stays its own), and the max loss stop is checked (CPY-13). Errors are logged: the next
+    /// copy retries.
+    async fn after_copies(&self, copies: &[(&WalletState, &MirrorRow)]) {
+        let sweeps: Vec<Sweep> = copies
+            .iter()
+            .map(|(state, row)| Sweep {
+                wallet: state.id,
+                asset: state.asset_id,
+                key: format!("copy-sweep:{}:{}", state.id, row.lead_fill_key),
+            })
+            .collect();
+        if let Err(e) = self.venue.sweep(&sweeps).await {
+            if sweeps.len() == 1 {
+                tracing::warn!(wallet = %sweeps[0].wallet, err = %e, "copy mirroring: sweep failed");
+            } else {
+                tracing::debug!(err = %e, "copy mirroring: batch sweep failed, one by one");
+                for one in &sweeps {
+                    if let Err(e) = self.venue.sweep(std::slice::from_ref(one)).await {
+                        tracing::warn!(wallet = %one.wallet, err = %e, "copy mirroring: sweep failed");
+                    }
+                }
+            }
         }
-        if let Err(e) = self.check_max_loss(state).await {
-            tracing::warn!(wallet = %state.id, err = %e, "copy mirroring: max loss check failed");
-        }
+        futures_util::stream::iter(copies.iter().filter(|(s, _)| s.max_loss_bps != 0))
+            .for_each_concurrent(AFTER_COPY_CONCURRENCY, |(state, _)| async move {
+                if let Err(e) = self.check_max_loss(state).await {
+                    tracing::warn!(wallet = %state.id, err = %e, "copy mirroring: max loss check failed");
+                }
+            })
+            .await;
     }
 
     /// Stops a wallet whose equity fell by its max loss (CPY-13): it is no longer mirrored and
@@ -854,12 +886,16 @@ impl MirrorEngine {
         if bps == 0 {
             return Ok(());
         }
+        let query = MoneyQuery {
+            wallet: state.id,
+            asset: state.asset_id,
+            symbol: None,
+        };
         let mut tx = self.db.begin().await?;
-        let funds = self.venue.funds(&mut tx, state.id, state.asset_id).await?;
+        let money = self.venue.money(&mut tx, &[query]).await?.pop();
         tx.commit().await?;
-        let equity = funds
-            + self.venue.balance(state.id, state.asset_id).await?
-            + self.venue.unrealized(state.id).await?;
+        let money = money.unwrap_or_default();
+        let equity = money.funds + money.balance + self.venue.unrealized(state.id).await?;
         if !mirror::max_loss_hit(state.invested, equity, bps) {
             return Ok(());
         }
@@ -925,6 +961,102 @@ impl MirrorEngine {
             .await?;
         Ok(())
     }
+}
+
+/// Sizes one copy on its wallet's money (CPY-21): the copy to record or the orders to place, and
+/// the margin to move from the wallet's funds for its opening part, when they hold it (a ledger
+/// system account may go below zero, a copy wallet must not).
+fn size(
+    state: &WalletState,
+    row: &MirrorRow,
+    market: Option<VenueMarket>,
+    money: WalletMoney,
+) -> Result<(Prepared, Option<Funding>), AppError> {
+    let Some(market) = market else {
+        return Ok((
+            Prepared::Done(failed("UNKNOWN_SYMBOL: no such perp symbol")),
+            None,
+        ));
+    };
+    if market.settle_asset_id != state.asset_id {
+        return Ok((
+            Prepared::Done(failed(
+                "COPY_ASSET_MISMATCH: the symbol settles in another asset",
+            )),
+            None,
+        ));
+    }
+    let side = Side::parse(&row.lead_side).ok_or_else(|| AppError::internal("lead side"))?;
+    let fill = LeadFill {
+        side,
+        quantity: dec(&row.lead_quantity)?,
+        price: dec(&row.lead_price)?,
+        position_before: dec(&row.lead_position_before)?,
+        equity: row
+            .lead_equity
+            .parse::<i128>()
+            .map_err(AppError::internal)?,
+        leverage: u32::try_from(row.lead_leverage).unwrap_or(1),
+        slippage_bps: u32::try_from(row.slippage_bps)
+            .unwrap_or(mirror::COPY_MAX_SLIPPAGE_BPS)
+            .clamp(mirror::MIN_SLIPPAGE_BPS, mirror::MAX_SLIPPAGE_BPS),
+    };
+    let copier = Copier {
+        mode: CopyMode::parse(&row.mode).unwrap_or(CopyMode::FixedRatio),
+        fixed_margin: row.fixed_margin,
+        leverage: u32::try_from(row.leverage).unwrap_or(0),
+        take_profit_bps: u32::try_from(row.take_profit_bps).unwrap_or(0),
+        stop_loss_bps: u32::try_from(row.stop_loss_bps).unwrap_or(0),
+        position: money.position,
+        equity: money.funds + money.balance,
+    };
+    let plan = mirror::plan(&fill, &copier, &market.rules);
+    let mut job = Job {
+        plan,
+        open_skip: None,
+        set_leverage: None,
+    };
+    let mut funding = None;
+    if let Ok(Some(open)) = plan.open {
+        let shortfall = open.margin - money.free;
+        if shortfall > 0 {
+            if money.funds < shortfall {
+                job.open_skip = Some("skipped_margin");
+            } else {
+                funding = Some(Funding {
+                    wallet: state.id,
+                    asset: state.asset_id,
+                    amount: shortfall,
+                    key: format!("copy-margin:{}:{}", state.id, row.lead_fill_key),
+                });
+            }
+        }
+        let closes = plan
+            .reduce
+            .is_some_and(|r| r.quantity >= copier.position.abs());
+        if job.open_skip.is_none() && (copier.position.is_zero() || closes) {
+            job.set_leverage = Some(open.leverage);
+        }
+    }
+    if plan.reduce.is_none() {
+        let done = match (plan.open, job.open_skip) {
+            (Ok(None), _) => Some(Outcome {
+                status: "placed",
+                reduce_quantity: None,
+                reduce_order_id: None,
+                open_quantity: None,
+                open_order_id: None,
+                error: Some("nothing to copy: the copy holds no position".to_owned()),
+            }),
+            (Err(skip), _) => Some(skipped(skip)),
+            (Ok(Some(_)), Some(status)) => Some(skip_status(status)),
+            (Ok(Some(_)), None) => None,
+        };
+        if let Some(outcome) = done {
+            return Ok((Prepared::Done(outcome), None));
+        }
+    }
+    Ok((Prepared::Place(job), funding))
 }
 
 /// A copy of a batch, sized and funded.

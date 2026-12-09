@@ -18,7 +18,7 @@ export function formatScaled(value: bigint, scale: number): string {
 }
 
 /** A reason the margin dialog refuses before sending; the key is under `futuresPositions.margin.issues`. */
-export type MarginIssue = 'AMOUNT_REQUIRED' | 'INVALID_AMOUNT' | 'NOT_ENOUGH';
+export type MarginIssue = 'AMOUNT_REQUIRED' | 'AMOUNT_INVALID' | 'NOT_ENOUGH';
 
 /**
  * XUI-14: checks a margin amount on scaled integers only (XUI-7): a positive decimal with no more
@@ -35,7 +35,7 @@ export function marginIssue(
   const text = amount.trim();
   if (!text) return 'AMOUNT_REQUIRED';
   const minor = parseScaled(text, scale);
-  if (minor === null || minor <= 0n) return 'INVALID_AMOUNT';
+  if (minor === null || minor <= 0n) return 'AMOUNT_INVALID';
   if (type === 'ADD' && minor > availableMinor) return 'NOT_ENOUGH';
   return null;
 }

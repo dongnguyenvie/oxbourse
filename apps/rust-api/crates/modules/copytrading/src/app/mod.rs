@@ -83,8 +83,8 @@ pub use list_my_lead_portfolio_order_history::ListMyLeadPortfolioOrderHistory;
 pub use list_my_lead_portfolio_positions::ListMyLeadPortfolioPositions;
 pub use list_my_lead_portfolio_transfers::ListMyLeadPortfolioTransfers;
 pub use mirror::{
-    BATCH, CopyOrder, CopyPlaced, MAX_BATCHES, MirrorEngine, MirrorVenue, VenueFill, VenueMarket,
-    Worked,
+    BATCH, CopyOrder, CopyPlaced, Funding, MAX_BATCHES, MAX_FAN_OUTS, MirrorEngine, MirrorVenue,
+    MoneyQuery, Sweep, VenueFill, VenueMarket, WalletMoney, Worked,
 };
 pub use oxb_mod_admin_port::StaffAction;
 pub use place_my_lead_portfolio_order::{

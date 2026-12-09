@@ -41,10 +41,18 @@ const WORKER_CONCURRENCY: usize = 4;
 /// How long the runtime waits for blocking tasks once [`block_on`]'s future has returned.
 pub const BLOCKING_GRACE: std::time::Duration = std::time::Duration::from_secs(1);
 
+/// Installs the process-wide rustls provider (aws-lc-rs) once, before any TLS connection: the
+/// dependency tree holds two providers, so rustls cannot pick one itself and panics (ENG-604).
+pub fn install_tls_provider() {
+    // Err means a provider is already installed, which is fine
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+}
+
 /// Runs `fut` on a new multi-thread runtime, then shuts the runtime down within
 /// [`BLOCKING_GRACE`]: a blocking task cannot be cancelled, and a plain `#[tokio::main]` waits for
 /// every one of them, so a burst of hashes could keep a stopped process alive for minutes.
 pub fn block_on<T>(fut: impl std::future::Future<Output = T>) -> std::io::Result<T> {
+    install_tls_provider();
     let rt = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?;
@@ -69,8 +77,19 @@ pub async fn run_until(
     stop: impl std::future::Future<Output = ()> + Send + 'static,
 ) -> Result<(), AppRunError> {
     check_deploy(&cfg, role.worker)?;
-    let budget = ShutdownBudget::from_config(&cfg);
     let rt = Runtime::build(cfg).await?;
+    run_on(rt, role, metrics, stop).await
+}
+
+/// [`run_until`] on a runtime already built: `single` builds it once and shares its components
+/// (the in-process event log and pub/sub) with the engine services (EXC-20).
+pub(crate) async fn run_on(
+    rt: Runtime,
+    role: Role,
+    metrics: MetricsSet,
+    stop: impl std::future::Future<Output = ()> + Send + 'static,
+) -> Result<(), AppRunError> {
+    let budget = ShutdownBudget::from_config(&rt.deps.config);
     let mods = modules::build(&rt.deps)?;
     modules::check_mail_templates(&mods, rt.deps.mail.renderer())?;
     tracing::info!(

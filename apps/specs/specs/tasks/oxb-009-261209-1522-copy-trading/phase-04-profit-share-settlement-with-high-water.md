@@ -37,12 +37,12 @@ CPY-30, CPY-31; rules not yet specified are written into the spec in the same co
 <!-- Only these change. Shared wiring: per-owner files (one registration file per module) rather than
      one list two phases append to; a shared root file (package.json scripts, lockfile) names its owner. -->
 
-- Create: `apps/rust-api/migrations/20261210010400_copytrading_profit_shares.sql`; in `crates/modules/copytrading/src`: `domain/profit_share.rs`, `domain/jobs.rs`, `infra/profit_shares.rs`, `app/profit_share.rs`, `app/settle_profit_shares_job.rs`
+- Create: `apps/rust-api/migrations/20261210180400_copytrading_profit_shares.sql`; in `crates/modules/copytrading/src`: `domain/profit_share.rs`, `domain/jobs.rs`, `infra/profit_shares.rs`, `app/profit_share.rs`, `app/settle_profit_shares_job.rs`
 - Modify: the copytrading module's `lib.rs` (`Module::jobs`), `Cargo.toml` (`oxb_infra_queue`, `tracing`) and `apps/rust-api/Cargo.lock` (those two lines), `app/mod.rs`, `domain/mod.rs`, `infra/mod.rs` (registration lines only), `app/unfollow_lead_trader.rs` (settle before the refund); `crates/modules/users/src/domain/registry.rs` (`copy_profit_shares`); `apps/specs/specs/oxbourse/copy-trading.md` (CPY-18 wording, CPY-33, CPY-34)
 
 ## Steps
 
-1. `pnpm gen rust:job copytrading settle-profit-shares --cron "0 0 * * *"`; `pnpm gen rust:migration copytrading profit_shares` (renamed to the reserved timestamp `20261210010400`).
+1. `pnpm gen rust:job copytrading settle-profit-shares --cron "0 0 * * *"`; `pnpm gen rust:migration copytrading profit_shares` (renamed to the reserved timestamp `20261210180400`).
 2. Spec CPY-33, CPY-34; domain rule `settle(equity, hwm, rate)`; repository; `settle_profit_share` on the caller's transaction; the daily job; the close and detach settlements in `unfollow_lead_trader.rs`.
 
 ## Acceptance
