@@ -1,0 +1,35 @@
+[package]
+name = "rb_mod_support"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+rb_kernel_core = { path = "../../kernel/core" }
+rb_kernel_db = { path = "../../kernel/db" }
+rb_kernel_http = { path = "../../kernel/http" }
+rb_kernel_platform = { path = "../../kernel/platform" }
+rb_infra_events = { path = "../../infra/events", default-features = false }
+rb_infra_queue = { path = "../../infra/queue", default-features = false }
+axum.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+utoipa.workspace = true
+rb_mod_files_port = { path = "../files_port" }
+rb_mod_users_port = { path = "../users_port" }
+rb_infra_ratelimit = { path = "../../infra/ratelimit", default-features = false }
+rb_infra_mailer = { path = "../../infra/mailer", default-features = false }
+rb_infra_audit = { path = "../../infra/audit" }
+async-trait.workspace = true
+chrono.workspace = true
+sqlx.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+rb_infra_cache = { path = "../../infra/cache", default-features = false }
+rb_kernel_testkit = { path = "../../kernel/testkit" }
+tokio = { workspace = true, features = ["test-util"] }

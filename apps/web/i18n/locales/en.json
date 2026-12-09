@@ -1,0 +1,1515 @@
+{
+  "brand": {
+    "name": "Boilerplate"
+  },
+  "common": {
+    "empty": "Nothing here yet.",
+    "retry": "Try again",
+    "loading": "Loading",
+    "searchPlaceholder": "Search…",
+    "dismiss": "Dismiss",
+    "urlPlaceholder": "https://"
+  },
+  "errors": {
+    "NETWORK": "No connection. Check your internet and try again.",
+    "RATE_LIMITED": "Too many attempts. Try again later.",
+    "TOO_MANY_ATTEMPTS": "Too many attempts. Try again in an hour.",
+    "TEMPORARILY_UNAVAILABLE": "Something went wrong on our side. Try again in a moment.",
+    "NOT_FOUND": "This isn't available any more.",
+    "PERMISSION_REQUIRED": "You don't have permission to do that.",
+    "OPERATION_IN_PROGRESS": "This is already in progress. Wait a moment and try again.",
+    "ONBOARDING_REQUIRED": "Finish setting up your profile first.",
+    "ENTITLEMENT_REQUIRED": "This is part of Boilerplate Plus and Gold.",
+    "INVALID_EMAIL": "Enter a valid email address.",
+    "INVALID_PHONE": "Enter a valid phone number.",
+    "PHONE_COUNTRY_NOT_ALLOWED": "We can't send codes to this country yet.",
+    "FILE_INVALID": "This file type or size isn't supported.",
+    "FILE_MISMATCH": "The upload didn't finish correctly. Try again.",
+    "FILE_UNAVAILABLE": "This upload is no longer available. Try again.",
+    "FILE_ATTACHED": "This file is in use and can't be deleted.",
+    "unknown": "Something went wrong. Please try again."
+  },
+  "loadError": {
+    "title": "Something went wrong",
+    "message": "We could not load this. Check your connection and try again."
+  },
+  "pagination": {
+    "label": "Pagination",
+    "total": "Total: {count}",
+    "previous": "Previous page",
+    "next": "Next page",
+    "page": "Page {page}"
+  },
+  "colorMode": {
+    "toLight": "Switch to light mode",
+    "toDark": "Switch to dark mode"
+  },
+  "language": {
+    "label": "Change language"
+  },
+  "nav": {
+    "public": {
+      "label": "Main",
+      "home": "Home",
+      "terms": "Terms of Service",
+      "privacy": "Privacy Policy",
+      "communityGuidelines": "Community Guidelines",
+      "support": "Support"
+    },
+    "app": {
+      "label": "App",
+      "home": "Home",
+      "members": "Members",
+      "chats": "Chat",
+      "gallery": "Gallery",
+      "settings": "Settings"
+    },
+    "admin": {
+      "label": "Admin",
+      "dashboard": "Dashboard",
+      "reports": "Reports",
+      "users": "Users",
+      "audit": "Audit log",
+      "flags": "Flags",
+      "banList": "Ban list",
+      "support": "Support",
+      "settings": "App config",
+      "admins": "Admins",
+      "legal": "Legal documents",
+      "metrics": "Metrics",
+      "appeals": "Appeals",
+      "campaigns": "Campaigns",
+      "groups": {
+        "queues": "Queues",
+        "manage": "Manage",
+        "setup": "Setup"
+      }
+    }
+  },
+  "auth": {
+    "signIn": "Sign in",
+    "openApp": "Open app",
+    "signOut": "Sign out",
+    "signInTitle": "Sign in",
+    "subtitle": "Welcome to Boilerplate",
+    "or": "or",
+    "apple": "Continue with Apple",
+    "facebook": "Continue with Facebook",
+    "legalNote": "By continuing you agree to our {terms} and {privacy}.",
+    "troubleSigningIn": "Can't sign in? Contact support",
+    "email": {
+      "label": "Email",
+      "placeholder": "you{'@'}example.com",
+      "submit": "Continue with email",
+      "sending": "Sending code…"
+    },
+    "code": {
+      "title": "Enter your code",
+      "subtitle": "It expires in 10 minutes.",
+      "label": "6-digit code",
+      "sentTo": "We sent a 6-digit code to {email}.",
+      "submit": "Verify",
+      "verifying": "Verifying…",
+      "changeEmail": "Use another email",
+      "resend": "Send a new code",
+      "resendIn": "New code in {time}",
+      "sentToPhone": "We sent a 6-digit code by SMS to {phone}.",
+      "changePhone": "Use another number",
+      "demoInbox": "Demo: the SMS is not sent; read the code in the demo inbox under {address}."
+    },
+    "consent": {
+      "title": "Updated terms",
+      "subtitle": "Our Terms of Service or Privacy Policy changed. Please review and accept them to continue.",
+      "acceptTerms": "I accept the {link}",
+      "acceptPrivacy": "I accept the {link}",
+      "accept": "Accept and continue"
+    },
+    "errors": {
+      "NETWORK": "We couldn't reach Boilerplate. Check your connection and try again.",
+      "IDENTITY_IN_USE": "This email already belongs to an account. Sign in with the method you used before, then link Facebook in Settings.",
+      "OTP_EXPIRED": "This code has expired. Request a new one.",
+      "OTP_INVALID": "That code isn't right. {attemptsLeft} attempts left.",
+      "OTP_LOCKED": "Too many wrong attempts. Request a new code.",
+      "OTP_COOLDOWN": "Please wait {seconds} seconds before requesting another code.",
+      "RATE_LIMITED": "Too many attempts. Try again in {seconds} seconds.",
+      "INVALID_ID_TOKEN": "Sign-in failed. Please try again.",
+      "CONSENT_REQUIRED": "Please accept the Terms of Service and Privacy Policy to continue.",
+      "CONSENT_OUTDATED": "Our terms just changed. Please try again.",
+      "ACCOUNT_SUSPENDED": "Your account is suspended until {until}.",
+      "ACCOUNT_BANNED": "This account has been banned for breaking our Community Guidelines.",
+      "ACCOUNT_PENDING_DELETION": "This account is scheduled for deletion on {purgeAt}.",
+      "PROVIDER_UNAVAILABLE": "This sign-in option is unavailable right now. Try email instead.",
+      "RESTORE_UNAVAILABLE": "This account can no longer be restored. Sign in again to get a new link."
+    },
+    "appeal": {
+      "pageTitle": "Appeal",
+      "title": "Your account is banned",
+      "suspendedTitle": "Your account is suspended until {date}",
+      "reason": "Reason: {reason}",
+      "reasons": {
+        "fake_profile": "Fake profile",
+        "harassment": "Harassment",
+        "inappropriate_messages": "Inappropriate messages",
+        "inappropriate_photos": "Inappropriate photos",
+        "offline_behavior": "Offline behavior",
+        "spam_scam": "Spam or scam",
+        "underage": "Under 18",
+        "other": "Other"
+      },
+      "guidelines": "Read our Community Guidelines",
+      "formTitle": "Appeal this decision",
+      "hint": "Tell us why you think this was a mistake. You can appeal once.",
+      "placeholder": "Your message (at least {min} characters)",
+      "submit": "Send appeal",
+      "sending": "Sending…",
+      "close": "Back to sign in",
+      "sent": "Thanks. We'll review your appeal within 3 days and email you.",
+      "pending": "Your appeal is being reviewed. We'll email you.",
+      "upheld": "Your appeal was reviewed and the decision stands.",
+      "unavailable": "Appeals aren't available for this decision. Contact support.",
+      "contactSupport": "Contact support",
+      "signInFirst": "Sign in to appeal. If your account is banned or suspended, you can appeal from there.",
+      "nothingTitle": "Nothing to appeal",
+      "nothingBody": "Your account is in good standing. Appeals are only for banned or suspended accounts.",
+      "signIn": "Sign in to appeal",
+      "errors": {
+        "MESSAGE_LENGTH": "Write at least {min} characters.",
+        "APPEAL_TOKEN_INVALID": "This appeal link has expired. Sign in again to appeal.",
+        "ALREADY_APPEALED": "You have already appealed this decision.",
+        "NOT_ELIGIBLE": "This decision can no longer be appealed."
+      }
+    },
+    "restore": {
+      "title": "Restore your account?",
+      "body": "Your account is scheduled for deletion on {date}. Restore it to pick up where you left off.",
+      "unavailable": "This account was deleted and can no longer be restored.",
+      "restore": "Restore account",
+      "restoring": "Restoring…",
+      "notNow": "Not now"
+    },
+    "phone": {
+      "label": "Phone number",
+      "placeholder": "912 345 678",
+      "country": "Country",
+      "submit": "Continue with phone",
+      "sending": "Sending code…",
+      "usePhone": "Use your phone number instead",
+      "useEmail": "Use your email instead"
+    }
+  },
+  "footer": {
+    "label": "Legal and support",
+    "copyright": "© {year} Boilerplate"
+  },
+  "admin": {
+    "consoleName": "Boilerplate Admin",
+    "expandNav": "Expand navigation",
+    "collapseNav": "Collapse navigation",
+    "signedOut": "Not signed in",
+    "signIn": {
+      "title": "Sign in to the admin console",
+      "email": "Email",
+      "password": "Password",
+      "continue": "Continue",
+      "code": "Authentication code",
+      "recoveryHint": "No phone? Enter one of your recovery codes instead.",
+      "back": "Back",
+      "verify": "Verify",
+      "confirm": "Confirm and sign in",
+      "enrolIntro": "Two-step verification is required. Scan this QR code with an authenticator app, then enter the 6-digit code it shows.",
+      "qrAlt": "QR code for your authenticator app",
+      "secretLabel": "Can't scan? Enter this key by hand",
+      "recoveryIntro": "Save these recovery codes somewhere safe. Each one signs you in once if you lose your authenticator. They are shown only now.",
+      "copy": "Copy",
+      "copied": "Copied",
+      "savedCodes": "I have saved my recovery codes",
+      "steps": {
+        "credentials": "Use your admin email and password.",
+        "totp": "Enter the code from your authenticator app.",
+        "enrol": "Set up two-step verification.",
+        "recovery": "Your recovery codes"
+      }
+    },
+    "errors": {
+      "INVALID_CREDENTIALS": "Email or password is incorrect.",
+      "ADMIN_LOCKED": "Too many failed attempts. Try again after {until}.",
+      "INVALID_TOTP": "That code is not valid. Try the newest code.",
+      "CHALLENGE_EXPIRED": "Sign-in took too long. Please start again.",
+      "TOTP_ALREADY_ENROLLED": "Two-step verification is already set up for this account.",
+      "WEAK_PASSWORD": "Choose a longer, less common password.",
+      "EMAIL_IN_USE": "An admin with this email already exists.",
+      "SELF_CHANGE": "You can't change your own role or disable yourself.",
+      "LAST_ADMIN": "This is the last active admin; it can't be demoted or disabled.",
+      "NOT_FOUND": "Not found. It may have been removed.",
+      "FORBIDDEN": "You don't have permission to do that.",
+      "CONFLICT": "Someone else changed this just now. Reload and try again.",
+      "RATE_LIMITED": "Too many requests. Wait a moment and try again.",
+      "NETWORK": "Couldn't reach the server. Check your connection.",
+      "PASSWORD_CHANGE_REQUIRED": "Change your password before doing anything else.",
+      "CLAIMED": "{name} is reviewing this item right now.",
+      "ALREADY_RESOLVED": "This item was already decided. Reload to see the outcome.",
+      "VERSION_EXISTS": "This version is already published for that document and language. Choose a new version.",
+      "NOTE_REQUIRED": "Write a note to email it to the requester.",
+      "NO_RECIPIENT": "This request has no email address to reply to.",
+      "ALREADY_CLOSED": "This request is already closed.",
+      "INVALID_RANGE": "Choose a range of 1 to 366 days that does not end after today.",
+      "CAMPAIGN_NOT_EDITABLE": "This campaign can no longer be changed. Reload to see its current state.",
+      "INVALID_SCHEDULE": "Choose a time from now up to 30 days ahead."
+    },
+    "roles": {
+      "admin": "Admin",
+      "moderator": "Moderator"
+    },
+    "memberStatus": {
+      "ONBOARDING": "Onboarding",
+      "ACTIVE": "Active",
+      "PAUSED": "Paused",
+      "HIDDEN": "Hidden",
+      "SUSPENDED": "Suspended",
+      "BANNED": "Banned",
+      "DELETED": "Deleted"
+    },
+    "enums": {
+      "reportResolution": {
+        "ACTIONED": "Actioned",
+        "NO_ACTION": "No action needed",
+        "NOT_A_VIOLATION": "Not a violation",
+        "WARN": "Warned",
+        "SUSPEND": "Suspended",
+        "BAN": "Banned",
+        "RESTORE": "Restored"
+      },
+      "sanctionType": {
+        "WARN": "Warning",
+        "SUSPEND": "Suspension",
+        "BAN": "Ban",
+        "RESTORE": "Restore"
+      }
+    },
+    "tier": {
+      "FREE": "Free",
+      "PLUS": "Plus",
+      "GOLD": "Gold",
+      "PLATINUM": "Platinum"
+    },
+    "reasons": {
+      "fake_profile": "Fake profile",
+      "harassment": "Harassment",
+      "inappropriate_messages": "Inappropriate messages",
+      "inappropriate_photos": "Inappropriate photos",
+      "offline_behavior": "Offline behaviour",
+      "spam_scam": "Spam or scam",
+      "underage": "Underage",
+      "other": "Other"
+    },
+    "users": {
+      "searchPlaceholder": "Search by id, email, name or report id",
+      "allStatuses": "All statuses",
+      "allTiers": "All tiers",
+      "tier": "Tier",
+      "flagged": "Flagged",
+      "openReport": "Open report",
+      "deleted": "(deleted)",
+      "empty": "No members match these filters.",
+      "columns": {
+        "name": "Name",
+        "email": "Email",
+        "status": "Status",
+        "flags": "Flags",
+        "joined": "Joined",
+        "id": "ID"
+      },
+      "title": "Users"
+    },
+    "detail": {
+      "back": "Back to users",
+      "noName": "No name yet",
+      "flag": "Flag: {type} ({priority})",
+      "suspendedUntil": "Suspended until {date}",
+      "none": "Nothing here.",
+      "onBanList": "On the ban list",
+      "yes": "Yes",
+      "no": "No",
+      "hidden": "Hidden (needs private data permission)",
+      "tabs": {
+        "profile": "Profile",
+        "photos": "Photos",
+        "reports": "Reports",
+        "moderation": "Moderation history",
+        "sessions": "Sessions"
+      },
+      "account": "Account",
+      "profile": "Profile",
+      "activity": "Activity",
+      "email": "Email",
+      "signInMethods": "Sign-in methods",
+      "joined": "Joined",
+      "lastActive": "Last active",
+      "deletedAt": "Deleted",
+      "purgeAfter": "purged after {date}",
+      "subscription": "Subscription",
+      "expires": "expires {date}",
+      "locale": "Language",
+      "counts": {
+        "messagesSent": "Messages sent",
+        "reportsReceived": "Reports received",
+        "reportsMade": "Reports made",
+        "blocksMade": "Blocks made",
+        "blocksReceived": "Blocked by others"
+      },
+      "photos": {
+        "uploaded": "Uploaded",
+        "deleted": "Deleted",
+        "image": "Photo"
+      },
+      "reportsReceived": "Reports received",
+      "reportsMade": "Reports made",
+      "reports": {
+        "reasons": "Reasons",
+        "reporter": "Reporter",
+        "target": "Reported member",
+        "status": "Status",
+        "created": "Created",
+        "resolved": "Resolved"
+      },
+      "sanctions": "Sanctions",
+      "sanction": {
+        "type": "Type",
+        "reason": "Reason",
+        "note": "Note",
+        "expires": "Ends",
+        "created": "Date"
+      },
+      "history": "Moderation history",
+      "session": {
+        "device": "Device",
+        "platform": "Platform",
+        "ip": "IP",
+        "lastUsed": "Last used",
+        "created": "Started"
+      },
+      "title": "User {id}"
+    },
+    "actions": {
+      "reason": "Reason",
+      "reasonPlaceholder": "Choose a reason",
+      "days": "Days",
+      "daysRange": "Between {min} and {max} days.",
+      "note": "Note",
+      "noteHint": "At least {min} characters. Only moderators see it; the member gets a generic message.",
+      "confirmTitle": "Please confirm",
+      "back": "Back",
+      "cancel": "Cancel",
+      "continue": "Continue",
+      "warn": {
+        "button": "Warn",
+        "title": "Warn this member",
+        "effect": "The member sees a warning with the Community Guidelines the next time they open the app.",
+        "confirm": "Send warning",
+        "done": "Warning recorded.",
+        "intro": "Record a warning for this member."
+      },
+      "suspend": {
+        "button": "Suspend",
+        "title": "Suspend this member",
+        "effect": "This ends their sessions and hides the profile for {days} days. Conversations stay and come back when it ends.",
+        "confirm": "Suspend",
+        "done": "Member suspended.",
+        "intro": "Suspend this member for a number of days."
+      },
+      "ban": {
+        "button": "Ban",
+        "title": "Ban this member",
+        "effect": "This ends their sessions, removes the profile, closes their conversations and adds their identities to the ban list. It is permanent.",
+        "confirm": "Ban permanently",
+        "done": "Member banned.",
+        "intro": "Ban this member permanently."
+      },
+      "restore": {
+        "button": "Restore",
+        "title": "Restore this member",
+        "effect": "This lifts the suspension, ban or auto-hide and removes the ban-list entries from that ban. Conversations closed by a ban stay closed.",
+        "confirm": "Restore",
+        "done": "Member restored.",
+        "intro": "Lift this member's suspension, ban or auto-hide."
+      },
+      "field": "Field to clear",
+      "fieldPlaceholder": "Choose a field"
+    },
+    "audit": {
+      "columns": {
+        "date": "Date",
+        "action": "Action",
+        "actor": "Actor",
+        "entity": "Entity",
+        "target": "Target member"
+      },
+      "allActions": "All actions",
+      "idPlaceholder": "ID",
+      "from": "From",
+      "to": "To",
+      "apply": "Apply",
+      "clear": "Clear",
+      "empty": "No audit events match these filters.",
+      "system": "System",
+      "requestId": "Request",
+      "field": "Field",
+      "before": "Before",
+      "after": "After",
+      "noChanges": "No before / after recorded.",
+      "actions": {
+        "admin_sign_in": "Admin signed in",
+        "admin_sign_in_failed": "Admin sign-in failed",
+        "admin_locked": "Admin locked out",
+        "admin_sign_out": "Admin signed out",
+        "admin_totp_enrolled": "Authenticator set up",
+        "admin_totp_reset": "Authenticator reset",
+        "admin_password_change": "Password changed",
+        "admin_create": "Admin invited",
+        "admin_role_set": "Admin role changed",
+        "admin_disable": "Admin disabled",
+        "admin_enable": "Admin enabled",
+        "permission_denied": "Permission denied",
+        "user_hide": "Member hidden",
+        "user_warn": "Member warned",
+        "user_suspend": "Member suspended",
+        "user_ban": "Member banned",
+        "user_restore": "Member restored",
+        "user_privileges_set": "Member privileges changed",
+        "user_roles_set": "Member roles changed",
+        "role_create": "Role created",
+        "role_update": "Role updated",
+        "role_delete": "Role deleted",
+        "report_resolve": "Report resolved",
+        "flag_dismiss": "Flag dismissed",
+        "evidence_view": "Evidence viewed",
+        "ban_list_add": "Added to ban list",
+        "ban_list_remove": "Removed from ban list",
+        "appeal_uphold": "Appeal upheld",
+        "appeal_overturn": "Appeal overturned",
+        "app_config_update": "App settings updated",
+        "legal_document_publish": "Legal document published",
+        "support_request_close": "Support request closed",
+        "campaign_create": "Campaign created",
+        "campaign_update": "Campaign updated",
+        "campaign_schedule": "Campaign scheduled",
+        "campaign_test_send": "Campaign test sent"
+      },
+      "title": "Audit log"
+    },
+    "accounts": {
+      "columns": {
+        "email": "Email",
+        "role": "Role",
+        "status": "Status",
+        "totp": "Two-step",
+        "lastSignIn": "Last sign-in",
+        "actions": "Actions"
+      },
+      "status": {
+        "ACTIVE": "Active",
+        "DISABLED": "Disabled"
+      },
+      "you": "you",
+      "locked": "Locked",
+      "mustChangePassword": "Must change password",
+      "totpOn": "On",
+      "totpOff": "Not set up",
+      "roleChanged": "Role changed for {email}.",
+      "invite": {
+        "button": "Invite admin",
+        "title": "Invite an admin",
+        "body": "They get a temporary password and must change it and set up two-step verification at first sign-in.",
+        "submit": "Create account",
+        "created": "Account created for {email}.",
+        "onceOnly": "This password is shown only once.",
+        "done": "Done",
+        "emailQueued": "An invite email with this temporary password is on its way.",
+        "emailNotQueued": "The invite email could not be sent. Hand this temporary password over on a safe channel."
+      },
+      "disable": {
+        "button": "Disable",
+        "title": "Disable this admin?",
+        "body": "{email} is signed out everywhere and can't sign in until enabled again.",
+        "done": "{email} disabled."
+      },
+      "enable": {
+        "button": "Enable",
+        "done": "{email} enabled."
+      },
+      "resetTotp": {
+        "button": "Reset two-step",
+        "title": "Reset two-step verification?",
+        "body": "{email} is signed out everywhere and must set up an authenticator again at next sign-in.",
+        "done": "Two-step reset for {email}."
+      },
+      "title": "Admins"
+    },
+    "account": {
+      "menu": "Account",
+      "title": "Your account",
+      "email": "Email",
+      "role": "Role",
+      "totp": "Two-step",
+      "mustChangeTitle": "Change your password to continue",
+      "mustChangeBody": "Your account uses a temporary password. Choose your own before using the console.",
+      "changePassword": "Change password",
+      "changePasswordHint": "At least {min} characters. Your other admin sessions are signed out.",
+      "currentPassword": "Current password",
+      "newPassword": "New password",
+      "confirmPassword": "Confirm new password",
+      "tooShort": "Use at least {min} characters.",
+      "sameAsCurrent": "Choose a password different from the current one.",
+      "mismatch": "The passwords don't match.",
+      "submit": "Change password",
+      "changed": "Password changed."
+    },
+    "queues": {
+      "dashboard": {
+        "openReports": "Open reports",
+        "autoHidden": "Auto-hidden members",
+        "openFlags": "Open flags",
+        "myClaims": "Items I'm reviewing",
+        "oldest": "Oldest {age}",
+        "pendingAppeals": "Appeals to review",
+        "title": "Dashboard"
+      },
+      "appeal": {
+        "intro": "Members appealing a ban or suspension, oldest first. Answer within 3 days.",
+        "statusFilter": "Status",
+        "status": {
+          "PENDING": "Pending",
+          "UPHELD": "Upheld",
+          "OVERTURNED": "Overturned"
+        },
+        "type": {
+          "BAN": "Ban",
+          "SUSPEND": "Suspension",
+          "WARN": "Warning",
+          "RESTORE": "Restore"
+        },
+        "message": "Member's appeal",
+        "action": "Original action",
+        "until": "Until {date}",
+        "by": "By {name}",
+        "banEntries": "No ban-list entries | 1 ban-list entry | {count} ban-list entries",
+        "sourceReport": "Open the report behind this action",
+        "reports": "Reports against this member ({count})",
+        "evidence": "{count} evidence item | {count} evidence items",
+        "decisionNote": "Decision note",
+        "uphold": {
+          "button": "Uphold",
+          "title": "Uphold this decision",
+          "effect": "The sanction stays. The member gets an email saying the decision stands.",
+          "confirm": "Uphold",
+          "done": "Appeal upheld."
+        },
+        "overturn": {
+          "button": "Overturn",
+          "title": "Overturn this decision",
+          "effect": "This restores the member and removes the ban-list entries from that ban. The member gets an email saying they can sign in again.",
+          "confirm": "Overturn and restore",
+          "done": "Appeal overturned; member restored."
+        },
+        "title": "Appeals",
+        "emptyTitle": "No appeals to review",
+        "emptyBody": "Appeals from banned or suspended members will queue here."
+      },
+      "report": {
+        "columns": {
+          "target": "Reported member",
+          "signals": "Signals",
+          "reasons": "Reasons",
+          "openAgainst": "Open on member",
+          "status": "Status",
+          "age": "Filed",
+          "claim": "Reviewer"
+        },
+        "tabs": {
+          "open": "Open",
+          "ACTIONED": "Actioned",
+          "DISMISSED": "Dismissed"
+        },
+        "autoHidden": "Auto-hidden",
+        "urgent": "Urgent",
+        "lowTrust": "Low-trust reporter",
+        "allReasons": "All reasons",
+        "autoHiddenCount": "{count} member(s) auto-hidden",
+        "empty": "No reports here.",
+        "closesAll": "This also closes every open report against this member.",
+        "queueEmpty": "No more open reports in the queue.",
+        "back": "Report queue",
+        "heading": "Report on {name}",
+        "dismiss": "Dismiss",
+        "takeAction": "Take action",
+        "next": "Next",
+        "case": "Report",
+        "reported": "Reported member",
+        "reporter": "Reporter",
+        "context": "Filed from",
+        "filed": "Filed",
+        "resolved": "Resolved",
+        "details": "Details",
+        "openAgainst": "Other reports against {name} ({count} open)",
+        "title": "Reports",
+        "detailTitle": "Report {id}"
+      },
+      "reportStatus": {
+        "OPEN": "Open",
+        "IN_REVIEW": "In review",
+        "ACTIONED": "Actioned",
+        "DISMISSED": "Dismissed"
+      },
+      "reportContext": {
+        "CHAT": "Chat",
+        "PROFILE": "Member profile"
+      },
+      "claim": {
+        "heldBy": "Being reviewed by {name}",
+        "heldByUntil": "Being reviewed by {name} until {until}. You can read it but not decide it."
+      },
+      "evidence": {
+        "heading": "Evidence",
+        "none": "No evidence was captured for this report.",
+        "title": "Snapshot taken {date}",
+        "profile": "Profile at the time",
+        "fields": {
+          "firstName": "First name",
+          "jobTitle": "Job title",
+          "company": "Company",
+          "school": "School",
+          "bio": "Bio"
+        },
+        "noProfile": "No profile snapshot.",
+        "chat": "Chat transcript",
+        "noChat": "No chat transcript (none attached, or you lack evidence access).",
+        "purged": "The conversation was already purged when the report was filed.",
+        "unsent": "Unsent {date}",
+        "noMessages": "The conversation had no messages.",
+        "reporter": "Reporter",
+        "gifAlt": "GIF"
+      },
+      "dismiss": {
+        "title": "Dismiss report",
+        "intro": "Closes this report only. Other open reports against the member stay in the queue.",
+        "reason": "Outcome",
+        "reasons": {
+          "NO_ACTION": "No action needed",
+          "NOT_A_VIOLATION": "Not a violation"
+        },
+        "lowersTrust": "Not a violation lowers the weight of this reporter's future reports.",
+        "confirm": "Dismiss report",
+        "done": "Report dismissed."
+      },
+      "flagTypes": {
+        "RATE_LIMITED": "Rate limited",
+        "AUTO_HIDDEN": "Auto-hidden",
+        "OFFENSIVE_MESSAGES": "Offensive messages"
+      },
+      "flags": {
+        "all": "All",
+        "empty": "No open flags.",
+        "columns": {
+          "member": "Member",
+          "type": "Flag",
+          "details": "Details",
+          "age": "Raised"
+        },
+        "dismiss": "Dismiss",
+        "dismissTitle": "Dismiss flag",
+        "dismissIntro": "Closes this flag without a sanction. To sanction the member, open their page instead.",
+        "dismissAutoHidden": "Closes this flag and makes the member visible again. Their open reports stay in the report queue.",
+        "dismissed": "Flag dismissed.",
+        "title": "Flags"
+      }
+    },
+    "config": {
+      "updatedAt": "Last changed {date}",
+      "platform": {
+        "Ios": "iOS",
+        "Android": "Android"
+      },
+      "versionsHint": "Builds below the minimum must update to continue. Builds below the latest see a dismissible update banner.",
+      "minVersion": "Minimum version",
+      "latestVersion": "Latest version",
+      "storeUrl": "Store URL",
+      "versionFormat": "Use major.minor.patch, for example 1.2.0.",
+      "urlFormat": "Enter a full http(s) URL.",
+      "latestBelowMin": "The latest version can’t be lower than the minimum.",
+      "maintenance": {
+        "title": "Maintenance mode",
+        "hint": "While on, the apps show a blocking maintenance screen and the API refuses member requests. The admin console keeps working.",
+        "on": "Maintenance is on",
+        "off": "Maintenance is off",
+        "messageEn": "Message (English)",
+        "messageVi": "Message (Vietnamese)",
+        "endsAt": "Expected back by",
+        "endsAtHint": "Optional, in your local time. Shown to members; it doesn’t turn maintenance off by itself."
+      },
+      "reset": "Discard changes",
+      "save": "Save",
+      "saved": "App config saved.",
+      "confirm": {
+        "title": "Apply these changes?",
+        "maintenance": "Turning maintenance on blocks every member in the apps until you turn it off.",
+        "minVersion": "{platform} builds below {version} will be blocked until they update.",
+        "button": "Apply"
+      },
+      "title": "App config"
+    },
+    "legal": {
+      "columns": {
+        "document": "Document"
+      },
+      "type": {
+        "TERMS": "Terms of Service",
+        "PRIVACY": "Privacy Policy",
+        "COMMUNITY_GUIDELINES": "Community Guidelines"
+      },
+      "locale": {
+        "EN": "English",
+        "VI": "Vietnamese"
+      },
+      "language": "Language",
+      "version": "Version",
+      "versionFormat": "Up to 32 letters, digits, dots, dashes or underscores, for example 2026-11-01.",
+      "otherLocaleVersion": "The other language is at version {version}. Publish both languages under the same version.",
+      "notPublished": "Not published",
+      "edit": "Edit this document",
+      "newVersion": "Publish a new version",
+      "newVersionHint": "Published versions are never edited: each publish adds a new version. The English version decides which version is current.",
+      "currentIs": "Current: version {version}, published {date}",
+      "startFromCurrent": "Start from current text",
+      "reconsentWarning": "Publishing a new Terms of Service or Privacy Policy version makes every member accept it again before they can continue using the app.",
+      "publish": "Publish",
+      "published": "{type} version {version} published.",
+      "confirm": {
+        "title": "Publish this version?",
+        "body": "{type} ({locale}) version {version} goes live on the website and in the apps right away."
+      },
+      "editor": {
+        "write": "Write",
+        "preview": "Preview",
+        "placeholder": "Markdown: # headings, lists, **bold**, [links](https://…)",
+        "empty": "Nothing to preview yet."
+      },
+      "title": "Legal documents"
+    },
+    "support": {
+      "allStatuses": "All statuses",
+      "allCategories": "All categories",
+      "columns": {
+        "category": "Category",
+        "message": "Message",
+        "email": "Email",
+        "status": "Status",
+        "created": "Received"
+      },
+      "status": {
+        "OPEN": "Open",
+        "CLOSED": "Closed"
+      },
+      "category": {
+        "ACCOUNT": "Account",
+        "BILLING": "Payment",
+        "SAFETY": "Safety",
+        "BUG": "Bug",
+        "FEEDBACK": "Feedback",
+        "OTHER": "Other"
+      },
+      "empty": "No support requests match these filters.",
+      "total": "{count} requests",
+      "member": "Member",
+      "signedOut": "Not signed in",
+      "app": "App",
+      "locale": "Language",
+      "closedAt": "Closed",
+      "message": "Message",
+      "note": "Note",
+      "notePlaceholder": "What was done. Stays internal unless you email it.",
+      "replyToMember": "Email this note to the requester",
+      "replyHint": "Sent in their language to the form email, or their account email.",
+      "noteRequired": "Write a note to email it to the requester.",
+      "close": "Close request",
+      "closeAndReply": "Close and email",
+      "closed": "Request closed.",
+      "closedAndReplied": "Request closed and reply queued.",
+      "title": "Support tickets"
+    },
+    "metrics": {
+      "names": {
+        "DAU": "Daily active users",
+        "WAU": "Weekly active users",
+        "MAU": "Monthly active users",
+        "SIGN_UPS": "Sign-ups",
+        "ONBOARDING_COMPLETIONS": "Onboarding completed",
+        "FIRST_MESSAGES": "First messages",
+        "MESSAGES": "Messages",
+        "REPORTS": "Reports",
+        "BANS": "Bans",
+        "ACTIVE_SUBSCRIPTIONS": "Active subscriptions",
+        "REVENUE": "Revenue (gross estimate)"
+      },
+      "aggregation": {
+        "SUM": "Total for the period",
+        "AVERAGE": "Daily average for the period",
+        "LAST": "Latest day of the period"
+      },
+      "platforms": {
+        "IOS": "iOS",
+        "ANDROID": "Android",
+        "WEB": "Web"
+      },
+      "stores": {
+        "APP_STORE": "App Store",
+        "PLAY_STORE": "Google Play"
+      },
+      "range": "Date range",
+      "lastDays": "Last {count} days",
+      "custom": "Custom range",
+      "from": "From",
+      "to": "To",
+      "platform": "Platform",
+      "allPlatforms": "All platforms",
+      "exportCsv": "Export CSV",
+      "new": "New",
+      "vsPrevious": "vs previous period",
+      "timeZoneNote": "Days in Vietnam time (UTC+7).",
+      "latestDayNote": "Figures are computed nightly; a day appears after 00:30 Vietnam time. Days not computed yet read 0.",
+      "invalidRange": "Pick a range of 1 to 366 days that does not end after today.",
+      "title": "Metrics"
+    },
+    "campaigns": {
+      "new": "New campaign",
+      "empty": "No campaigns yet.",
+      "loadMore": "Load more",
+      "columns": {
+        "name": "Name",
+        "status": "Status",
+        "segment": "Audience",
+        "scheduledAt": "Send time"
+      },
+      "stats": {
+        "recipients": "Recipients",
+        "queued": "Queued",
+        "sent": "Sent",
+        "skipped": "Skipped",
+        "failed": "Failed",
+        "opened": "Opened"
+      },
+      "status": {
+        "DRAFT": "Draft",
+        "SCHEDULED": "Scheduled",
+        "SENDING": "Sending",
+        "SENT": "Sent",
+        "CANCELLED": "Cancelled"
+      },
+      "segments": {
+        "ALL_OPTED_IN": "Everyone opted in",
+        "INACTIVE_14_DAYS": "Inactive 14+ days",
+        "INACTIVE_30_DAYS": "Inactive 30+ days",
+        "NO_PHOTOS": "No photos yet"
+      },
+      "locales": {
+        "EN": "English",
+        "VI": "Vietnamese"
+      },
+      "fields": {
+        "name": "Internal name",
+        "segment": "Audience",
+        "subject": "Subject",
+        "preview": "Preview line (optional)",
+        "body": "Body",
+        "ctaLabel": "Button label (optional)",
+        "ctaUrl": "Button link (optional, shared by both languages)"
+      },
+      "bodyHint": "Plain text. A blank line starts a new paragraph; {'{firstName}'} is replaced with the member's first name.",
+      "audience": "Members who would get it now: {count}",
+      "save": "Save draft",
+      "saved": "Draft saved.",
+      "preview": "Preview",
+      "testSend": "Send me a test",
+      "testSent": "Test sent to your admin email address.",
+      "schedule": "Schedule",
+      "scheduleTitle": "Schedule this campaign",
+      "scheduleIntro": "It goes to members in \"{segment}\" who are opted in when it starts, about {count} right now. Members who got a marketing email in the last 7 days are skipped.",
+      "sendNow": "Send now",
+      "sendLater": "Send at (your local time)",
+      "scheduleHint": "Up to 30 days ahead. You can cancel until sending starts.",
+      "confirmSchedule": "Schedule",
+      "scheduled": "Campaign scheduled.",
+      "cancel": "Cancel sending",
+      "cancelTitle": "Cancel this campaign?",
+      "cancelIntro": "The campaign goes back to draft and nothing is sent. You can edit and schedule it again.",
+      "cancelled": "Campaign moved back to draft.",
+      "title": "Campaigns"
+    },
+    "banList": {
+      "title": "Ban list",
+      "emptyTitle": "No entries",
+      "emptyBody": "Banned emails and sign-in identities will be listed here.",
+      "add": "Add entry",
+      "addHint": "The value is hashed when you save it and is never stored or shown again. A value already on the list keeps its original entry.",
+      "addConfirm": "Add to ban list",
+      "added": "Added to the ban list.",
+      "value": "Value",
+      "valuePlaceholder": {
+        "EMAIL": "name{'@'}example.com",
+        "PHONE": "+84 912 345 678",
+        "PROVIDER_SUBJECT": "google:1234567890"
+      },
+      "noteHint": "At least {min} characters. Only staff see it.",
+      "remove": "Remove",
+      "removeTitle": "Remove this entry?",
+      "removeBody": "The {kind} with hash {hash}… can sign up again once removed.",
+      "removeConfirm": "Remove entry",
+      "removed": "Entry removed.",
+      "manual": "Added by hand",
+      "kinds": {
+        "EMAIL": "Email",
+        "PHONE": "Phone",
+        "PROVIDER_SUBJECT": "Sign-in identity"
+      },
+      "columns": {
+        "kind": "Type",
+        "hash": "Hash",
+        "reason": "Reason",
+        "member": "Member",
+        "createdBy": "Created by",
+        "createdAt": "Created"
+      }
+    }
+  },
+  "legal": {
+    "version": "Version {version}",
+    "published": "Published {date}",
+    "englishOnly": "This document is not available in your language yet. The English version is shown.",
+    "loadFailedTitle": "We could not load this document",
+    "loadFailedBody": "Check your connection and try again in a moment.",
+    "missingTitle": "This document is not published yet",
+    "missingBody": "Please check back soon.",
+    "descriptions": {
+      "terms": "The terms that apply when you use Boilerplate.",
+      "privacy": "What data Boilerplate collects, why, and the choices you have.",
+      "communityGuidelines": "The rules that keep Boilerplate kind and safe for everyone."
+    },
+    "terms": {
+      "title": "Terms of Service"
+    },
+    "privacy": {
+      "title": "Privacy Policy"
+    },
+    "communityGuidelines": {
+      "title": "Community Guidelines"
+    }
+  },
+  "support": {
+    "description": "Contact Boilerplate support: account, safety, billing, bugs and feedback.",
+    "intro": "Tell us what happened and we will reply by email. To report a person, use Report in their profile or chat, so we can act on it faster.",
+    "categories": {
+      "SAFETY": "Safety",
+      "ACCOUNT": "Account",
+      "BILLING": "Billing",
+      "BUG": "Something is broken",
+      "FEEDBACK": "Feedback",
+      "OTHER": "Other"
+    },
+    "form": {
+      "email": "Your email",
+      "emailPlaceholder": "you{'@'}example.com",
+      "category": "Topic",
+      "categoryPlaceholder": "Choose a topic",
+      "message": "Message",
+      "messagePlaceholder": "Describe the problem or your idea",
+      "safetyHint": "To report a member, open their profile or chat and use Report. Use this form for anything else about safety.",
+      "screenshot": {
+        "label": "Screenshot (optional)",
+        "add": "Add a screenshot",
+        "remove": "Remove screenshot",
+        "hint": "Choose an image or paste one here. JPEG, PNG or WebP up to 5 MB; only our support team sees it."
+      },
+      "submit": "Send",
+      "sending": "Sending…",
+      "errors": {
+        "RATE_LIMITED": "You have sent the maximum number of requests today. Please try again tomorrow.",
+        "SCREENSHOT_TYPE": "Use a JPEG, PNG or WebP image.",
+        "SCREENSHOT_TOO_LARGE": "That screenshot is too large (5 MB at most).",
+        "INVALID_ATTACHMENT": "We couldn't attach your screenshot. Remove it or pick it again."
+      },
+      "validation": {
+        "email": "Enter a valid email address.",
+        "category": "Choose a topic.",
+        "message": "Write at least {min} characters."
+      }
+    },
+    "success": {
+      "title": "Thank you, we got it",
+      "body": "We sent a confirmation to {email} and will reply there.",
+      "bodySignedIn": "We will reply to the email on your account.",
+      "another": "Send another request"
+    },
+    "faq": {
+      "title": "Frequently asked questions",
+      "placeholder": "More answers are coming soon.",
+      "items": {
+        "account": {
+          "q": "I cannot sign in",
+          "a": "Request a new code on the sign-in screen. If it still fails, tell us the email you use in the form above."
+        },
+        "safety": {
+          "q": "Someone is bothering me",
+          "a": "Block them from their profile or chat, then report them. They are not told."
+        },
+        "delete": {
+          "q": "How do I delete my account?",
+          "a": "Open Settings in the app or on the web and choose Delete account."
+        },
+        "report": {
+          "q": "How do I report someone?",
+          "a": "Open their profile or your chat, then choose Report."
+        }
+      }
+    },
+    "title": "Support"
+  },
+  "maintenance": {
+    "title": "Back soon",
+    "body": "Boilerplate is undergoing maintenance. We will be back shortly.",
+    "until": "Expected back by {date}"
+  },
+  "errorPage": {
+    "notFoundTitle": "Page not found",
+    "notFoundBody": "The page you are looking for does not exist or has moved.",
+    "genericTitle": "Something went wrong",
+    "genericBody": "We could not show this page. Please try again in a moment.",
+    "home": "Back to home",
+    "code": "Error {code}"
+  },
+  "photos": {
+    "gridLabel": "Your photos",
+    "photoLabel": "Photo {position}. Drag, or press Alt and an arrow key, to move it.",
+    "main": "Main",
+    "delete": "Delete photo",
+    "add": "Add a photo",
+    "hint": "Add up to 9 photos. Drop files here or click an empty slot. Drag to reorder; the first photo is shown first.",
+    "errors": {
+      "UPLOAD_FAILED": "Upload failed. Try again.",
+      "PHOTO_UNREADABLE": "We can't read this file. Use a JPEG, PNG or WebP photo.",
+      "PHOTO_TOO_SMALL": "This photo is too small (at least 320 px on its shortest side).",
+      "PHOTO_TOO_LARGE": "This photo is larger than 10 MB.",
+      "PHOTO_INVALID": "This photo can't be used. Try another one.",
+      "PHOTOS_MAX": "You can have up to 9 photos.",
+      "PHOTOS_MIN": "Keep at least 2 photos on your profile.",
+      "INVALID_ORDER": "Your photos changed. Reload and try again.",
+      "NOT_FOUND": "This photo no longer exists."
+    }
+  },
+  "gallery": {
+    "title": "Gallery",
+    "mine": {
+      "title": "My photos",
+      "body": "Upload, reorder and delete your photos."
+    },
+    "members": {
+      "title": "Members",
+      "body": "Open a member's gallery, or block or report them.",
+      "search": "Search by name",
+      "empty": "No members found.",
+      "more": "Load more"
+    },
+    "member": {
+      "title": "Member gallery",
+      "empty": "This member has no photos."
+    }
+  },
+  "onboarding": {
+    "title": "Set up your profile",
+    "continue": "Continue",
+    "back": "Back",
+    "retry": "Try again",
+    "loadFailed": "We could not load your profile",
+    "progress": "Step {step} of {total}",
+    "name": {
+      "title": "What's your first name?",
+      "subtitle": "This is how you'll appear on Boilerplate.",
+      "label": "First name",
+      "placeholder": "Your first name",
+      "hint": "Letters, spaces, hyphens and apostrophes. You can change it later."
+    },
+    "errors": {
+      "INVALID_FIRST_NAME": "Use 1–30 letters, spaces, hyphens or apostrophes.",
+      "ONBOARDING_INCOMPLETE": "A step is still missing. Please check your answers."
+    }
+  },
+  "settings": {
+    "title": "Settings",
+    "appearance": {
+      "title": "Appearance",
+      "light": "Light",
+      "dark": "Dark",
+      "system": "Same as device"
+    },
+    "language": {
+      "title": "Language"
+    },
+    "account": {
+      "title": "Account"
+    },
+    "email": {
+      "title": "Email",
+      "change": "Change",
+      "changeTitle": "Change email",
+      "addTitle": "Add an email",
+      "enterNew": "Enter the new address. We'll send a 6-digit code to it.",
+      "newEmail": "New email",
+      "sendCode": "Send code",
+      "codeSent": "Enter the code we sent to {email}.",
+      "back": "Use another address",
+      "confirm": "Confirm",
+      "changed": "Your email was updated"
+    },
+    "methods": {
+      "title": "Sign-in methods",
+      "unlink": "Unlink",
+      "addEmail": "Add email",
+      "linkGoogle": "Link Google",
+      "linkApple": "Link Apple",
+      "linkFacebook": "Link Facebook",
+      "providers": {
+        "EMAIL": "Email",
+        "GOOGLE": "Google",
+        "APPLE": "Apple",
+        "FACEBOOK": "Facebook",
+        "PHONE": "Phone"
+      },
+      "addPhone": "Add phone number"
+    },
+    "sessions": {
+      "title": "Where you're signed in",
+      "thisDevice": "This device",
+      "lastUsed": "Last used {date}",
+      "signOut": "Sign out",
+      "platforms": {
+        "WEB": "Web",
+        "IOS": "iPhone",
+        "ANDROID": "Android"
+      }
+    },
+    "signOut": "Sign out",
+    "signOutEverywhere": "Sign out everywhere",
+    "signOutEverywhereHint": "Signs you out on every device, this one included.",
+    "signOutEverywhereConfirm": {
+      "title": "Sign out on every device?",
+      "body": "This ends every session on every device, this one included. You will need to sign in again.",
+      "cancel": "Cancel",
+      "confirm": "Sign out everywhere"
+    },
+    "delete": {
+      "button": "Delete account",
+      "confirmTitle": "Delete your account?",
+      "confirmBody": "Your account is hidden right away; you can restore it until it is deleted.",
+      "restoreNote": "You have 30 days to change your mind: sign in again to restore your account. After that it's gone for good.",
+      "subscriptionNote": "If you subscribed through the App Store or Google Play, cancel it there: deleting your account doesn't stop billing.",
+      "reason": "Why are you leaving? (optional)",
+      "reasonPlaceholder": "Your answer helps us improve.",
+      "acknowledge": "I understand my account will be deleted.",
+      "cancel": "Cancel",
+      "confirm": "Delete account",
+      "done": "Your account is deleted. Sign in before {date} to restore it."
+    },
+    "errors": {
+      "IDENTITY_IN_USE": "This sign-in is already used by another account.",
+      "ACCOUNT_BANNED": "This sign-in can't be used.",
+      "LAST_IDENTITY": "You need at least one way to sign in.",
+      "OTP_INVALID": "That code is wrong. Try again.",
+      "OTP_EXPIRED": "This code expired. Send a new one.",
+      "OTP_LOCKED": "Too many wrong codes. Send a new one.",
+      "OTP_COOLDOWN": "Wait a moment before asking for a new code.",
+      "INVALID_ID_TOKEN": "That sign-in didn't work. Try again.",
+      "PROVIDER_UNAVAILABLE": "This sign-in option isn't available right now.",
+      "NOT_FOUND": "This was already removed.",
+      "EXPORT_RATE_LIMITED": "You can request your data once every 24 hours. Try again later.",
+      "EXPORT_EXPIRED": "This download has expired. Request a new one.",
+      "EXPORT_NOT_READY": "Your file is not ready yet."
+    },
+    "analytics": {
+      "title": "Privacy",
+      "label": "Help improve the app",
+      "explanation": "Share anonymous usage data from this browser. It never includes your messages, photos or profile text."
+    },
+    "dataExport": {
+      "title": "Download my data",
+      "open": "Download my data",
+      "hint": "Get a copy of your personal data as a ZIP file: account, profile, photos, conversations, messages you sent, safety actions, consents and subscriptions. We email you when it is ready.",
+      "request": "Request my data",
+      "download": "Download",
+      "pending": "Requested {date}. We are preparing your file and will email you.",
+      "ready": "Your file is ready. You can download it until {date}.",
+      "expired": "The last download has expired. You can request a new one.",
+      "failed": "We could not prepare your file. Please try again."
+    },
+    "phone": {
+      "title": "Phone",
+      "change": "Change",
+      "changeTitle": "Change phone number",
+      "addTitle": "Add a phone number",
+      "enterNew": "Enter the new number. We'll text a 6-digit code to it.",
+      "newPhone": "New phone number",
+      "sendCode": "Send code",
+      "codeSent": "Enter the code we texted to {phone}.",
+      "back": "Use another number",
+      "confirm": "Confirm",
+      "changed": "Your phone number was updated"
+    },
+    "notifications": {
+      "title": "Notifications",
+      "hint": "Push notifications on your phones. These choices apply on all your devices.",
+      "types": {
+        "newMessage": {
+          "title": "Messages",
+          "body": "When a member sends you a message."
+        }
+      }
+    },
+    "marketingEmail": {
+      "title": "Email",
+      "label": "Tips, news and offers by email",
+      "consent": "Get occasional emails from Boilerplate with tips, news and offers. At most one a week; unsubscribe at any time. Account and safety emails are always sent."
+    }
+  },
+  "chat": {
+    "someone": "Someone",
+    "photoMessage": "📷 Photo",
+    "unsentMessage": "Message unsent",
+    "youSaid": "You: {text}",
+    "unread": "{count} unread message | {count} unread messages",
+    "unreadBadge": "{count} unread",
+    "loadMore": "Show more",
+    "back": "Back to chats",
+    "empty": {
+      "title": "No conversations yet",
+      "body": "Send a message to a member and your conversation shows up here.",
+      "action": "Find members"
+    },
+    "pick": {
+      "title": "Your messages",
+      "body": "Pick a conversation to start chatting."
+    },
+    "emptyConversation": "Say hi to {name}!",
+    "typing": "{name} is typing",
+    "openPhoto": "Open photo",
+    "photo": "Photo",
+    "photoDescription": "A photo sent in this conversation.",
+    "dropPhoto": "Drop a photo to send it",
+    "unsend": {
+      "menu": "Message options",
+      "action": "Unsend",
+      "title": "Unsend this message?",
+      "body": "It will be removed for both of you.",
+      "cancel": "Cancel",
+      "confirm": "Unsend"
+    },
+    "retry": "Retry",
+    "discard": "Remove",
+    "status": {
+      "sending": "Sending…",
+      "sent": "Sent",
+      "seen": "Seen"
+    },
+    "composer": {
+      "placeholder": "Type a message",
+      "send": "Send",
+      "photo": "Send a photo",
+      "counter": "{count} / {max}",
+      "gif": "Send a GIF"
+    },
+    "errors": {
+      "MESSAGE_EMPTY": "Type a message first.",
+      "MESSAGE_TOO_LONG": "Messages can be up to 1000 characters.",
+      "RATE_LIMITED": "You're sending messages too fast. Wait a moment and try again.",
+      "PHOTO_UNSUPPORTED": "This photo can't be sent. Try a JPEG or PNG.",
+      "PHOTO_TOO_LARGE": "This photo is over 10 MB.",
+      "PHOTO_REJECTED": "This photo wasn't sent because it breaks our Community Guidelines.",
+      "NETWORK": "Not sent. Check your connection.",
+      "UNSEND_EXPIRED": "Messages can only be unsent within 15 minutes.",
+      "UNSEND_FAILED": "Couldn't unsend this message. Try again."
+    },
+    "title": "Chat",
+    "conversation": {
+      "title": "Conversation"
+    },
+    "newConversationPreview": "Say hi"
+  },
+  "safety": {
+    "someone": "this person",
+    "menu": "More options for {name}",
+    "cancel": "Cancel",
+    "block": {
+      "action": "Block {name}",
+      "title": "Block {name}?",
+      "body": "You won't see each other anywhere in Boilerplate again, and your conversation ends. {name} won't be told. This can't be undone.",
+      "confirm": "Block",
+      "done": "{name} is blocked."
+    },
+    "report": {
+      "action": "Report {name}",
+      "title": "Report {name}",
+      "reasonPrompt": "Why are you reporting this person? They won't know it was you.",
+      "next": "Next",
+      "back": "Back",
+      "alsoBlocks": "Reporting also blocks {name}: you won't see each other again and your conversation ends.",
+      "details": "Anything else we should know? (optional)",
+      "detailsRequired": "Tell us what happened",
+      "detailsPlaceholder": "Add details for our safety team",
+      "evidenceNote": "Recent messages from this conversation are attached for our safety team.",
+      "submit": "Report and block",
+      "doneTitle": "Thanks, we'll review this",
+      "doneBody": "{name} is blocked. Our team will look into your report.",
+      "close": "Done"
+    },
+    "reasons": {
+      "FAKE_PROFILE": "Fake profile / not a real person",
+      "INAPPROPRIATE_PHOTOS": "Inappropriate photos",
+      "INAPPROPRIATE_MESSAGES": "Inappropriate or offensive messages",
+      "HARASSMENT": "Harassment or threats",
+      "SPAM_SCAM": "Spam, scam or selling something",
+      "UNDERAGE": "Appears to be under 18",
+      "OFFLINE_BEHAVIOR": "Bad behaviour in person",
+      "OTHER": "Something else"
+    },
+    "errors": {
+      "DETAILS_REQUIRED": "Please describe what happened.",
+      "RATE_LIMITED": "You've sent a lot of reports today. Please try again tomorrow, or contact support.",
+      "NOT_FOUND": "This person is no longer on Boilerplate."
+    },
+    "center": {
+      "title": "Safety",
+      "settingsHint": "Block or report members, and read our Community Guidelines.",
+      "open": "Open safety center",
+      "helpTitle": "Staying safe",
+      "helpBody": "Read what's allowed on Boilerplate, or contact us if something is wrong.",
+      "guidelines": "Community Guidelines",
+      "support": "Contact support",
+      "membersTitle": "Block or report a member",
+      "membersBody": "Find a member in the gallery, then use the menu next to their name or on their gallery. Reporting also blocks them.",
+      "membersLink": "Open the members list"
+    },
+    "moderationNotice": {
+      "title": "A warning from our moderators",
+      "body": "On {date} our moderators found that something on your account went against our Community Guidelines. Please read them and keep Boilerplate kind and safe. Further breaks can lead to a suspension or a ban.",
+      "guidelines": "Read the Community Guidelines",
+      "acknowledge": "I understand"
+    }
+  },
+  "marketing": {
+    "tagline": "Members, chat, photos",
+    "title": "A foundation worth building on",
+    "subtitle": "Browse the members, share photos and chat in real time. Block or report anyone, any time.",
+    "description": "Boilerplate is a Go and TypeScript foundation with a members list, chat, a photo gallery, block and report, and store subscriptions.",
+    "orWeb": "Or use Boilerplate right in your browser",
+    "useOnWeb": "Use on the web",
+    "how": {
+      "title": "How it works",
+      "join": {
+        "title": "Join",
+        "body": "Sign in with email, phone, Google, Apple or Facebook and pick a name."
+      },
+      "connect": {
+        "title": "Connect",
+        "body": "Open the members list and start a conversation with anyone who has not blocked you."
+      },
+      "chat": {
+        "title": "Chat",
+        "body": "Send text and photos in real time, with read receipts and typing."
+      }
+    },
+    "safety": {
+      "title": "Our safety promise",
+      "body": "Boilerplate is built to be kind. You decide who you talk to, and you can leave any conversation at any time.",
+      "link": "Read the Community Guidelines",
+      "promises": {
+        "block": "Block anyone, any time. They are never told.",
+        "report": "Report profiles and messages. A person reviews every report.",
+        "verified": "Photos you report are reviewed by a person.",
+        "private": "Your email and phone number are never shown to other members."
+      }
+    },
+    "final": {
+      "title": "Get Boilerplate"
+    },
+    "stores": {
+      "comingSoon": "Coming soon",
+      "appStore": {
+        "kicker": "Download on the",
+        "name": "App Store"
+      },
+      "playStore": {
+        "kicker": "Get it on",
+        "name": "Google Play"
+      }
+    },
+    "demo": {
+      "label": "Demo only.",
+      "notLive": "This is not a live service: no real emails are sent.",
+      "inbox": "Read your sign-in code (OTP) at {inbox}.",
+      "contact": "For work, contact {contact}."
+    },
+    "hero": {
+      "badge": "Demo modules included",
+      "title": "A foundation {highlight} building on.",
+      "highlight": "worth",
+      "proof": "Block and report on every conversation · Your data stays yours",
+      "visualLabel": "Preview of a member card in Boilerplate",
+      "card": {
+        "name": "Minh",
+        "age": "27",
+        "meta": "Product designer"
+      },
+      "message": "New message from Lan",
+      "photo": "Lan shared a photo"
+    },
+    "unsubscribe": {
+      "intro": "Stop getting tips, news and offers from Boilerplate by email. Account and safety emails are not affected.",
+      "confirm": "Unsubscribe",
+      "done": "You are unsubscribed. You will not get marketing emails from us any more.",
+      "doneHint": "Changed your mind? Turn emails back on in the app under Settings.",
+      "invalid": "This unsubscribe link is not valid. Open the latest email again, or turn emails off in the app under Settings.",
+      "home": "Go to Boilerplate",
+      "title": "Unsubscribe"
+    }
+  },
+  "app": {
+    "home": {
+      "title": "Home",
+      "welcome": "Welcome to Boilerplate. Pick up where you left off.",
+      "links": {
+        "chats": {
+          "title": "Chats",
+          "body": "Your conversations and unread messages."
+        },
+        "safety": {
+          "title": "Safety",
+          "body": "Block and report members, read the guidelines."
+        },
+        "settings": {
+          "title": "Settings",
+          "body": "Language, notifications and your account."
+        },
+        "gallery": {
+          "title": "Gallery",
+          "body": "Your photos and other members' galleries."
+        }
+      }
+    },
+    "members": {
+      "title": "Members"
+    }
+  },
+  "members": {
+    "message": "Message",
+    "empty": {
+      "title": "No other members yet",
+      "body": "When someone else joins, they show up here."
+    }
+  }
+}

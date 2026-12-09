@@ -1,0 +1,13 @@
+[package]
+name = "rb_mod_chats_port"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lints]
+workspace = true
+
+# What other modules may use of chats: topics and payloads (DTOs) only, no storage, no HTTP (ENG-583).
+[dependencies]
+serde.workspace = true
+chrono.workspace = true

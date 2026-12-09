@@ -1,0 +1,13 @@
+[package]
+name = "rb_mod_subscriptions_port"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lints]
+workspace = true
+
+# What other modules may use of subscriptions: topics and payloads (DTOs) only, no storage, no HTTP (ENG-583).
+[dependencies]
+chrono.workspace = true
+serde.workspace = true

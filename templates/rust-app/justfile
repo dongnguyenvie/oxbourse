@@ -1,0 +1,21 @@
+default:
+    @just --list
+
+# API on :8080 and Vite on :5173 (proxies /api)
+dev:
+    (cd ui && npm run dev) & cargo run -p app-server -- serve; kill %1
+
+build-ui:
+    cd ui && npm ci && npm run build
+
+# UI first, so the binary embeds it
+build: build-ui
+    cargo build --release -p app-server
+
+test:
+    cargo test --workspace
+
+lint:
+    cargo fmt --all --check
+    cargo clippy --workspace --all-targets -- -D warnings
+    cd ui && npm run typecheck

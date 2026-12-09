@@ -1,0 +1,26 @@
+# Secret scanning config. Run: gitleaks dir . && gitleaks git .
+# Only public, throwaway test fixtures are allowlisted. Never add a real key here.
+[extend]
+useDefault = true
+
+[[rules]]
+id = "evm-private-key"
+description = "Raw 32-byte hex private key (EVM)"
+regex = '''(?i)(?:priv(?:ate)?_?key|secret|signer)[\w\s"':=]{0,20}(0x)?[a-f0-9]{64}\b'''
+keywords = ["key", "secret", "signer"]
+
+[[rules]]
+id = "bip39-mnemonic"
+description = "12/24-word seed phrase assigned to a mnemonic/seed variable"
+regex = '''(?i)(?:mnemonic|seed)[\w\s"':=]{0,10}["']([a-z]{3,8}\s){11,23}[a-z]{3,8}["']'''
+keywords = ["mnemonic", "seed"]
+
+[allowlist]
+description = "Public test fixtures inherited from the boilerplate"
+paths = [
+  '''apps/rust-api/crates/infra/storeverify/tests/fixtures/''',
+  '''apps/rust-api/tests/fixtures/go-security\.json''',
+  '''apps/rust-api/crates/app/src/testutil\.rs''',
+  '''apps/rust-api/crates/app/tests/.*_flows\.rs''',
+  '''packages/email/src/templates/admin-invite\.tsx''',
+]

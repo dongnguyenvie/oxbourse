@@ -1,0 +1,28 @@
+[package]
+name = "rb_infra_realtime"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+rb_infra_pubsub = { path = "../pubsub", default-features = false }
+async-trait.workspace = true
+# `ws`: the WebSocket upgrade of axum (tokio-tungstenite), only in this crate.
+axum = { workspace = true, features = ["ws"] }
+# Only to tell an oversized inbound frame (close 1009) from other read errors; the version axum uses.
+tungstenite = { version = "=0.29.0", default-features = false }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+rb_infra_pubsub = { path = "../pubsub", features = ["memory"] }
+# Real WebSocket client for the hub tests (the version axum already uses).
+tokio-tungstenite = "=0.29.0"
+futures-util.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
+
+[lints]
+workspace = true

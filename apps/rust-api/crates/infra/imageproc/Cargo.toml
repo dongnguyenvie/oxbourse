@@ -1,0 +1,18 @@
+[package]
+name = "rb_infra_imageproc"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lints]
+workspace = true
+
+[features]
+# HEIC / HEIF input through libheif (the Docker image installs it).
+heic = ["dep:libheif-rs"]
+
+[dependencies]
+image.workspace = true
+webp.workspace = true
+libheif-rs = { workspace = true, optional = true }
+thiserror.workspace = true

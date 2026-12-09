@@ -1,0 +1,11 @@
+{
+  "name": "@repo/repo-skills",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Tasks as markdown in the repo: the `pnpm task` CLI, task templates and the task-plan / task-run / task-coordinate agent skills",
+  "type": "module",
+  "scripts": {
+    "task": "node scripts/task.mjs",
+    "link": "node scripts/link-skills.mjs"
+  }
+}

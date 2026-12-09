@@ -1,0 +1,2587 @@
+<!doctype html>
+<!-- REFERENCE ONLY: a visual design study kept from the app this boilerplate was stripped from. Its swipe, match and like screens are not part of the boilerplate; take tokens and layout ideas only. -->
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Boilerplate — UI refresh</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      /* ---------- Design tokens: "Ember & Plum" ---------- */
+      :root {
+        --ember-400: #ff7a59;
+        --ember-500: #ff5a5f;
+        --rose-500: #f43f73;
+        --plum-50: #f5f0ff;
+        --plum-100: #ebe1ff;
+        --plum-300: #b69cff;
+        --plum-500: #7c4dff;
+        --plum-600: #6a35f0;
+        --plum-700: #5524c9;
+        --plum-900: #26124f;
+        --brand-gradient: linear-gradient(135deg, #f43f73 0%, #ff5a5f 45%, #ff8a3d 100%);
+        --plum-gradient: linear-gradient(135deg, #6a35f0 0%, #9b5cff 100%);
+
+        --like: #10b981;
+        --pass: #f43f5e;
+        --super: #3b82f6;
+        --boost: #a855f7;
+        --gold: #f5b83d;
+
+        --bg: #fbf8f6;
+        --surface: #ffffff;
+        --surface-2: #f6f1ee;
+        --line: #ece4df;
+        --ink: #1b1530;
+        --ink-2: #4b4360;
+        --muted: #7a718b;
+        --focus: #7c4dff;
+        --radius-sm: 10px;
+        --radius: 16px;
+        --radius-lg: 24px;
+        --radius-xl: 32px;
+        --shadow-sm: 0 1px 2px rgba(27, 21, 48, 0.06), 0 1px 1px rgba(27, 21, 48, 0.04);
+        --shadow: 0 10px 30px -12px rgba(27, 21, 48, 0.18), 0 2px 6px rgba(27, 21, 48, 0.06);
+        --shadow-lg: 0 30px 60px -20px rgba(85, 36, 201, 0.35), 0 8px 20px rgba(27, 21, 48, 0.08);
+        --font: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+        --font-display: 'Fraunces', 'Plus Jakarta Sans', Georgia, serif;
+      }
+      [data-theme='dark'] {
+        --bg: #110d19;
+        --surface: #1a1424;
+        --surface-2: #221a2f;
+        --line: #2e2540;
+        --ink: #f4f0fa;
+        --ink-2: #cfc6de;
+        --muted: #9a90ad;
+        --plum-50: #241a3a;
+        --plum-100: #2c2147;
+        --shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.6);
+        --shadow-lg: 0 30px 60px -20px rgba(0, 0, 0, 0.7);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+      }
+      body {
+        margin: 0;
+        font-family: var(--font);
+        color: var(--ink);
+        background: var(--bg);
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+        transition:
+          background 0.3s,
+          color 0.3s;
+      }
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+      .wrap {
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 0 24px;
+      }
+      h1,
+      h2,
+      h3 {
+        line-height: 1.15;
+        margin: 0;
+        letter-spacing: -0.02em;
+      }
+      .display {
+        font-family: var(--font-display);
+        font-weight: 700;
+      }
+      .eyebrow {
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--plum-600);
+      }
+      [data-theme='dark'] .eyebrow {
+        color: var(--plum-300);
+      }
+      .muted {
+        color: var(--muted);
+      }
+
+      /* ---------- Doc chrome ---------- */
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 50;
+        backdrop-filter: saturate(180%) blur(14px);
+        background: color-mix(in srgb, var(--bg) 80%, transparent);
+        border-bottom: 1px solid var(--line);
+      }
+      .topbar .wrap {
+        display: flex;
+        align-items: center;
+        gap: 20px;
+        height: 60px;
+      }
+      .logo {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 800;
+        font-size: 18px;
+      }
+      .logo-mark {
+        width: 32px;
+        height: 32px;
+        border-radius: 10px;
+        background: var(--brand-gradient);
+        display: grid;
+        place-items: center;
+        box-shadow: 0 6px 16px -6px rgba(244, 63, 115, 0.6);
+      }
+      .logo-mark svg {
+        width: 18px;
+        height: 18px;
+      }
+      .toc {
+        display: flex;
+        gap: 4px;
+        margin-left: auto;
+        flex-wrap: wrap;
+      }
+      .toc a {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--ink-2);
+        padding: 6px 10px;
+        border-radius: 999px;
+      }
+      .toc a:hover {
+        background: var(--surface-2);
+        color: var(--ink);
+      }
+      .theme-btn {
+        border: 1px solid var(--line);
+        background: var(--surface);
+        color: var(--ink);
+        border-radius: 999px;
+        height: 36px;
+        padding: 0 14px;
+        font: 600 13px var(--font);
+        cursor: pointer;
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+
+      section.block {
+        padding: 72px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .block-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: end;
+        gap: 24px;
+        margin-bottom: 32px;
+        flex-wrap: wrap;
+      }
+      .block-head h2 {
+        font-size: clamp(26px, 3vw, 36px);
+        margin-top: 8px;
+      }
+      .block-head p {
+        max-width: 520px;
+        margin: 10px 0 0;
+        color: var(--ink-2);
+      }
+      .note {
+        font-size: 13px;
+        color: var(--ink-2);
+        background: var(--surface);
+        border: 1px dashed var(--line);
+        border-radius: var(--radius);
+        padding: 12px 14px;
+      }
+      .note b {
+        color: var(--ink);
+      }
+
+      /* ---------- Buttons ---------- */
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        height: 48px;
+        padding: 0 22px;
+        border-radius: 999px;
+        font: 700 15px var(--font);
+        border: 0;
+        cursor: pointer;
+        transition:
+          transform 0.15s,
+          box-shadow 0.2s,
+          background 0.2s;
+        white-space: nowrap;
+      }
+      .btn:active {
+        transform: scale(0.98);
+      }
+      .btn:focus-visible {
+        outline: 3px solid color-mix(in srgb, var(--focus) 45%, transparent);
+        outline-offset: 2px;
+      }
+      .btn-primary {
+        color: #fff;
+        background: var(--brand-gradient);
+        box-shadow: 0 10px 24px -10px rgba(244, 63, 115, 0.7);
+      }
+      .btn-primary:hover {
+        box-shadow: 0 14px 30px -10px rgba(244, 63, 115, 0.85);
+        transform: translateY(-1px);
+      }
+      .btn-plum {
+        color: #fff;
+        background: var(--plum-gradient);
+        box-shadow: 0 10px 24px -10px rgba(106, 53, 240, 0.6);
+      }
+      .btn-ghost {
+        background: var(--surface);
+        color: var(--ink);
+        border: 1.5px solid var(--line);
+      }
+      .btn-ghost:hover {
+        border-color: var(--plum-300);
+      }
+      .btn-sm {
+        height: 38px;
+        padding: 0 16px;
+        font-size: 13px;
+      }
+      .store-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        height: 52px;
+        padding: 0 18px;
+        border-radius: 14px;
+        background: var(--ink);
+        color: var(--bg);
+        font-weight: 700;
+      }
+      [data-theme='dark'] .store-btn {
+        background: #fff;
+        color: #120e1a;
+      }
+      .store-btn small {
+        display: block;
+        font-size: 10px;
+        font-weight: 600;
+        opacity: 0.7;
+        line-height: 1;
+      }
+      .store-btn span {
+        line-height: 1.1;
+        text-align: left;
+      }
+      .store-btn svg {
+        width: 22px;
+        height: 22px;
+      }
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 30px;
+        padding: 0 12px;
+        border-radius: 999px;
+        font-size: 13px;
+        font-weight: 600;
+        background: var(--surface-2);
+        color: var(--ink-2);
+        border: 1px solid var(--line);
+      }
+      .chip.on {
+        background: var(--plum-50);
+        color: var(--plum-700);
+        border-color: var(--plum-100);
+      }
+      [data-theme='dark'] .chip.on {
+        color: var(--plum-300);
+      }
+
+      /* ---------- Palette ---------- */
+      .swatches {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+        gap: 14px;
+      }
+      .sw {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        overflow: hidden;
+        box-shadow: var(--shadow-sm);
+      }
+      .sw .c {
+        height: 84px;
+      }
+      .sw .m {
+        padding: 10px 12px;
+        font-size: 12px;
+      }
+      .sw .m b {
+        display: block;
+        font-size: 13px;
+      }
+      .sw code {
+        color: var(--muted);
+      }
+      .compare {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 18px;
+        margin-top: 28px;
+      }
+      .compare > div {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: var(--radius-lg);
+        padding: 20px;
+      }
+      .compare h4 {
+        margin: 0 0 12px;
+        font-size: 14px;
+      }
+      .compare ul {
+        margin: 0;
+        padding-left: 18px;
+        color: var(--ink-2);
+        font-size: 14px;
+      }
+      .compare li {
+        margin: 6px 0;
+      }
+      .tag {
+        display: inline-block;
+        font-size: 11px;
+        font-weight: 700;
+        padding: 3px 8px;
+        border-radius: 999px;
+      }
+      .tag.old {
+        background: #f3f0f7;
+        color: #757e90;
+      }
+      .tag.new {
+        background: var(--plum-50);
+        color: var(--plum-600);
+      }
+
+      /* ---------- Landing ---------- */
+      .browser {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow);
+        overflow: hidden;
+      }
+      .browser-bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 40px;
+        padding: 0 14px;
+        border-bottom: 1px solid var(--line);
+        background: var(--surface-2);
+      }
+      .browser-bar i {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: #e4dcd7;
+      }
+      .browser-bar .url {
+        margin-left: 10px;
+        font-size: 12px;
+        color: var(--muted);
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 3px 12px;
+      }
+      .site-nav {
+        display: flex;
+        align-items: center;
+        gap: 22px;
+        padding: 16px 32px;
+      }
+      .site-nav .links {
+        display: flex;
+        gap: 22px;
+        margin-left: 20px;
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--ink-2);
+      }
+      .site-nav .links a.active {
+        color: var(--ink);
+      }
+      .site-nav .right {
+        margin-left: auto;
+        display: flex;
+        gap: 10px;
+        align-items: center;
+      }
+      .lang {
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--ink-2);
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 6px 10px;
+        background: var(--surface);
+      }
+      .hero {
+        position: relative;
+        display: grid;
+        grid-template-columns: 1.05fr 0.95fr;
+        gap: 40px;
+        align-items: center;
+        padding: 48px 56px 64px;
+        overflow: hidden;
+      }
+      .hero::before {
+        content: '';
+        position: absolute;
+        width: 620px;
+        height: 620px;
+        right: -160px;
+        top: -200px;
+        background:
+          radial-gradient(circle at 30% 30%, rgba(255, 90, 95, 0.35), transparent 60%),
+          radial-gradient(circle at 70% 70%, rgba(124, 77, 255, 0.35), transparent 60%);
+        filter: blur(10px);
+        z-index: 0;
+      }
+      .hero > * {
+        position: relative;
+        z-index: 1;
+      }
+      .hero h1 {
+        font-size: clamp(38px, 5vw, 60px);
+      }
+      .hero h1 em {
+        font-style: normal;
+        background: var(--brand-gradient);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+      .hero p.lead {
+        font-size: 18px;
+        color: var(--ink-2);
+        margin: 18px 0 28px;
+        max-width: 460px;
+      }
+      .hero .cta {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      .hero .proof {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-top: 26px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .avatars {
+        display: flex;
+      }
+      .avatars span {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        border: 2px solid var(--surface);
+        margin-left: -8px;
+        background-size: cover;
+      }
+      .avatars span:first-child {
+        margin-left: 0;
+      }
+      .hero-visual {
+        position: relative;
+        height: 470px;
+      }
+      .float-card {
+        position: absolute;
+        border-radius: var(--radius-lg);
+        background: var(--surface);
+        box-shadow: var(--shadow-lg);
+      }
+      .float-badge {
+        position: absolute;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 14px;
+        border-radius: 16px;
+        background: var(--surface);
+        box-shadow: var(--shadow);
+        font-size: 13px;
+        font-weight: 700;
+      }
+      .float-badge .dot {
+        width: 30px;
+        height: 30px;
+        border-radius: 10px;
+        display: grid;
+        place-items: center;
+        color: #fff;
+      }
+      .steps {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 16px;
+        padding: 0 56px 56px;
+      }
+      .step {
+        padding: 22px;
+        border-radius: var(--radius-lg);
+        background: var(--surface-2);
+        border: 1px solid var(--line);
+      }
+      .step .ic {
+        width: 44px;
+        height: 44px;
+        border-radius: 14px;
+        display: grid;
+        place-items: center;
+        color: #fff;
+        margin-bottom: 14px;
+      }
+      .step h4 {
+        margin: 0 0 6px;
+        font-size: 16px;
+      }
+      .step p {
+        margin: 0;
+        font-size: 14px;
+        color: var(--ink-2);
+      }
+
+      /* ---------- Phone frame ---------- */
+      .phone {
+        width: 340px;
+        height: 700px;
+        border-radius: 48px;
+        background: #0d0a13;
+        padding: 12px;
+        box-shadow: var(--shadow-lg);
+        position: relative;
+        flex: none;
+      }
+      .screen {
+        width: 100%;
+        height: 100%;
+        border-radius: 38px;
+        overflow: hidden;
+        background: var(--bg);
+        position: relative;
+        display: flex;
+        flex-direction: column;
+      }
+      .notch {
+        position: absolute;
+        top: 10px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 110px;
+        height: 30px;
+        background: #0d0a13;
+        border-radius: 20px;
+        z-index: 5;
+      }
+      .status {
+        height: 48px;
+        flex: none;
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        padding: 0 26px 6px;
+        font-size: 13px;
+        font-weight: 700;
+      }
+      .app-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 8px 18px;
+      }
+      .seg {
+        display: flex;
+        gap: 4px;
+        padding: 4px;
+        background: var(--surface-2);
+        border-radius: 999px;
+        border: 1px solid var(--line);
+      }
+      .seg button {
+        border: 0;
+        background: transparent;
+        font: 700 12px var(--font);
+        color: var(--muted);
+        padding: 6px 12px;
+        border-radius: 999px;
+        cursor: pointer;
+      }
+      .seg button.on {
+        background: var(--surface);
+        color: var(--ink);
+        box-shadow: var(--shadow-sm);
+      }
+      .icon-btn {
+        width: 38px;
+        height: 38px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        color: var(--ink-2);
+      }
+      .tabbar {
+        margin-top: auto;
+        flex: none;
+        display: flex;
+        justify-content: space-around;
+        padding: 10px 10px 24px;
+        background: var(--surface);
+        border-top: 1px solid var(--line);
+      }
+      .tabbar a {
+        display: grid;
+        place-items: center;
+        gap: 2px;
+        font-size: 10px;
+        font-weight: 700;
+        color: var(--muted);
+        position: relative;
+      }
+      .tabbar a.on {
+        color: var(--plum-600);
+      }
+      [data-theme='dark'] .tabbar a.on {
+        color: var(--plum-300);
+      }
+      .tabbar a .badge {
+        position: absolute;
+        top: -4px;
+        right: 2px;
+        min-width: 16px;
+        height: 16px;
+        border-radius: 8px;
+        background: var(--rose-500);
+        color: #fff;
+        font-size: 9px;
+        display: grid;
+        place-items: center;
+        padding: 0 4px;
+      }
+
+      /* ---------- Deck ---------- */
+      .deck {
+        position: relative;
+        flex: 1;
+        margin: 6px 14px 0;
+      }
+      .card {
+        position: absolute;
+        inset: 0;
+        border-radius: 26px;
+        overflow: hidden;
+        background-size: cover;
+        background-position: center;
+        box-shadow: var(--shadow);
+        touch-action: none;
+        user-select: none;
+        cursor: grab;
+      }
+      .card:active {
+        cursor: grabbing;
+      }
+      .card.back {
+        transform: scale(0.95) translateY(10px);
+        opacity: 0.9;
+      }
+      .card .bars {
+        position: absolute;
+        top: 10px;
+        left: 12px;
+        right: 12px;
+        display: flex;
+        gap: 4px;
+      }
+      .card .bars i {
+        flex: 1;
+        height: 3px;
+        border-radius: 2px;
+        background: rgba(255, 255, 255, 0.45);
+      }
+      .card .bars i.on {
+        background: #fff;
+      }
+      .card .info {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        padding: 70px 18px 18px;
+        color: #fff;
+        background: linear-gradient(transparent, rgba(10, 6, 20, 0.85));
+      }
+      .card .info h3 {
+        font-size: 26px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .card .info h3 span {
+        font-weight: 500;
+        opacity: 0.9;
+      }
+      .verified {
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: var(--super);
+        display: inline-grid;
+        place-items: center;
+      }
+      .card .meta {
+        font-size: 13px;
+        opacity: 0.9;
+        display: flex;
+        gap: 10px;
+        margin-top: 4px;
+        align-items: center;
+      }
+      .card .meta .on {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      }
+      .card .meta .on::before {
+        content: '';
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--like);
+        box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.3);
+      }
+      .card .tags {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        margin-top: 10px;
+      }
+      .card .tags span {
+        font-size: 11px;
+        font-weight: 700;
+        padding: 5px 10px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.18);
+        backdrop-filter: blur(6px);
+      }
+      .stamp {
+        position: absolute;
+        top: 46px;
+        padding: 6px 12px;
+        border: 3px solid;
+        border-radius: 10px;
+        font: 800 28px var(--font);
+        letter-spacing: 0.06em;
+        opacity: 0;
+        transform: rotate(-14deg);
+      }
+      .stamp.like {
+        left: 18px;
+        color: var(--like);
+        border-color: var(--like);
+      }
+      .stamp.nope {
+        right: 18px;
+        color: var(--pass);
+        border-color: var(--pass);
+        transform: rotate(14deg);
+      }
+      .actions {
+        flex: none;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 14px;
+        padding: 16px 0 12px;
+      }
+      .act {
+        border: 0;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background: var(--surface);
+        box-shadow: var(--shadow);
+        cursor: pointer;
+        transition: transform 0.15s;
+      }
+      .act:hover {
+        transform: scale(1.08);
+      }
+      .act.s {
+        width: 46px;
+        height: 46px;
+      }
+      .act.l {
+        width: 62px;
+        height: 62px;
+      }
+      .act svg {
+        width: 24px;
+        height: 24px;
+      }
+      .act.l svg {
+        width: 30px;
+        height: 30px;
+      }
+
+      /* ---------- Auth ---------- */
+      .auth-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 28px;
+        align-items: start;
+      }
+      .auth-card {
+        width: 100%;
+        max-width: 420px;
+        margin: 0 auto;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: var(--radius-xl);
+        padding: 36px 32px 28px;
+        box-shadow: var(--shadow);
+      }
+      .auth-card .logo-mark {
+        width: 52px;
+        height: 52px;
+        border-radius: 16px;
+        margin: 0 auto 18px;
+      }
+      .auth-card .logo-mark svg {
+        width: 26px;
+        height: 26px;
+      }
+      .auth-card h3 {
+        text-align: center;
+        font-size: 26px;
+      }
+      .auth-card .sub {
+        text-align: center;
+        color: var(--ink-2);
+        margin: 8px 0 24px;
+        font-size: 15px;
+      }
+      .social {
+        display: grid;
+        gap: 10px;
+      }
+      .social .btn {
+        width: 100%;
+        justify-content: center;
+        height: 50px;
+      }
+      .divider {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin: 22px 0;
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--muted);
+        letter-spacing: 0.08em;
+      }
+      .divider::before,
+      .divider::after {
+        content: '';
+        flex: 1;
+        height: 1px;
+        background: var(--line);
+      }
+      .field label {
+        display: block;
+        font-size: 13px;
+        font-weight: 700;
+        margin-bottom: 8px;
+      }
+      .input {
+        width: 100%;
+        height: 52px;
+        border-radius: 14px;
+        border: 1.5px solid var(--line);
+        background: var(--surface);
+        color: var(--ink);
+        padding: 0 16px;
+        font: 500 15px var(--font);
+        transition:
+          border 0.2s,
+          box-shadow 0.2s;
+      }
+      .input:focus {
+        outline: 0;
+        border-color: var(--plum-500);
+        box-shadow: 0 0 0 4px color-mix(in srgb, var(--plum-500) 18%, transparent);
+      }
+      .auth-card .btn-primary {
+        width: 100%;
+        margin-top: 14px;
+        height: 52px;
+      }
+      .switch-link {
+        display: block;
+        text-align: center;
+        margin-top: 16px;
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--plum-600);
+      }
+      [data-theme='dark'] .switch-link {
+        color: var(--plum-300);
+      }
+      .fine {
+        text-align: center;
+        font-size: 12px;
+        color: var(--muted);
+        margin-top: 20px;
+        line-height: 1.6;
+      }
+      .fine a {
+        text-decoration: underline;
+        text-underline-offset: 2px;
+      }
+      .otp {
+        display: flex;
+        gap: 10px;
+        justify-content: center;
+        margin: 6px 0 4px;
+      }
+      .otp span {
+        width: 48px;
+        height: 58px;
+        border-radius: 14px;
+        border: 1.5px solid var(--line);
+        display: grid;
+        place-items: center;
+        font-size: 24px;
+        font-weight: 800;
+        background: var(--surface);
+      }
+      .otp span.f {
+        border-color: var(--plum-500);
+        box-shadow: 0 0 0 4px color-mix(in srgb, var(--plum-500) 18%, transparent);
+      }
+
+      /* ---------- Chat ---------- */
+      .row-phones {
+        display: flex;
+        gap: 32px;
+        justify-content: center;
+        flex-wrap: wrap;
+      }
+      .newmatches {
+        display: flex;
+        gap: 12px;
+        padding: 4px 18px 14px;
+        overflow: hidden;
+      }
+      .nm {
+        width: 66px;
+        text-align: center;
+        font-size: 11px;
+        font-weight: 700;
+        flex: none;
+      }
+      .nm .av {
+        width: 66px;
+        height: 66px;
+        border-radius: 50%;
+        background-size: cover;
+        background-position: center;
+        position: relative;
+        padding: 3px;
+        background-clip: content-box;
+      }
+      .nm .ring {
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        background: conic-gradient(var(--rose-500) 0 70%, var(--line) 70% 100%);
+        -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
+        mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
+      }
+      .likes-tile {
+        width: 66px;
+        height: 66px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #f5b83d, #ff8a3d);
+        display: grid;
+        place-items: center;
+        color: #fff;
+        font-weight: 800;
+        position: relative;
+        overflow: hidden;
+      }
+      .section-label {
+        padding: 6px 18px;
+        font-size: 12px;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+      .convo {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        padding: 10px 18px;
+      }
+      .convo .av {
+        width: 52px;
+        height: 52px;
+        border-radius: 50%;
+        background-size: cover;
+        flex: none;
+        position: relative;
+      }
+      .convo .av.online::after {
+        content: '';
+        position: absolute;
+        right: 1px;
+        bottom: 1px;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: var(--like);
+        border: 2px solid var(--bg);
+      }
+      .convo .t {
+        flex: 1;
+        min-width: 0;
+      }
+      .convo .t b {
+        font-size: 15px;
+      }
+      .convo .t p {
+        margin: 2px 0 0;
+        font-size: 13px;
+        color: var(--muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .convo .t p.unread {
+        color: var(--ink);
+        font-weight: 700;
+      }
+      .convo .r {
+        text-align: right;
+        font-size: 11px;
+        color: var(--muted);
+      }
+      .convo .r .n {
+        display: inline-grid;
+        place-items: center;
+        min-width: 20px;
+        height: 20px;
+        border-radius: 10px;
+        background: var(--brand-gradient);
+        color: #fff;
+        font-weight: 800;
+        margin-top: 4px;
+        padding: 0 6px;
+      }
+      .chat-head {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 6px 14px 10px;
+        border-bottom: 1px solid var(--line);
+      }
+      .chat-head .av {
+        width: 38px;
+        height: 38px;
+        border-radius: 50%;
+        background-size: cover;
+      }
+      .chat-head b {
+        font-size: 15px;
+        display: block;
+      }
+      .chat-head small {
+        font-size: 11px;
+        color: var(--like);
+        font-weight: 700;
+      }
+      .msgs {
+        flex: 1;
+        padding: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        overflow: hidden;
+      }
+      .day {
+        align-self: center;
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--muted);
+        background: var(--surface-2);
+        padding: 4px 10px;
+        border-radius: 999px;
+      }
+      .bubble {
+        max-width: 76%;
+        padding: 10px 14px;
+        border-radius: 20px;
+        font-size: 14px;
+        line-height: 1.4;
+      }
+      .bubble.in {
+        align-self: flex-start;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-bottom-left-radius: 6px;
+      }
+      .bubble.out {
+        align-self: flex-end;
+        background: var(--plum-gradient);
+        color: #fff;
+        border-bottom-right-radius: 6px;
+      }
+      .seen {
+        align-self: flex-end;
+        font-size: 11px;
+        color: var(--muted);
+        margin-top: -4px;
+      }
+      .voice {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .voice .play {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.25);
+        display: grid;
+        place-items: center;
+      }
+      .wave {
+        display: flex;
+        gap: 2px;
+        align-items: center;
+        height: 22px;
+      }
+      .wave i {
+        width: 3px;
+        border-radius: 2px;
+        background: currentColor;
+        opacity: 0.85;
+      }
+      .typing {
+        align-self: flex-start;
+        display: flex;
+        gap: 4px;
+        padding: 12px 14px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        border-bottom-left-radius: 6px;
+      }
+      .typing i {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--muted);
+        animation: blink 1.2s infinite;
+      }
+      .typing i:nth-child(2) {
+        animation-delay: 0.2s;
+      }
+      .typing i:nth-child(3) {
+        animation-delay: 0.4s;
+      }
+      @keyframes blink {
+        0%,
+        80%,
+        100% {
+          opacity: 0.3;
+        }
+        40% {
+          opacity: 1;
+        }
+      }
+      .composer {
+        flex: none;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        padding: 10px 12px 26px;
+        border-top: 1px solid var(--line);
+        background: var(--surface);
+      }
+      .composer .in {
+        flex: 1;
+        height: 42px;
+        border-radius: 999px;
+        background: var(--surface-2);
+        border: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        padding: 0 14px;
+        font-size: 14px;
+        color: var(--muted);
+      }
+      .composer .send {
+        width: 42px;
+        height: 42px;
+        border-radius: 50%;
+        background: var(--brand-gradient);
+        display: grid;
+        place-items: center;
+        color: #fff;
+      }
+
+      /* ---------- Match overlay ---------- */
+      .match-screen {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 24px;
+        color: #fff;
+        background:
+          radial-gradient(circle at 50% 30%, rgba(255, 138, 61, 0.55), transparent 55%),
+          linear-gradient(160deg, #2a1060 0%, #6a35f0 55%, #f43f73 100%);
+      }
+      .match-screen h3 {
+        font-family: var(--font-display);
+        font-size: 42px;
+        font-style: italic;
+      }
+      .match-pair {
+        display: flex;
+        margin: 26px 0 30px;
+      }
+      .match-pair span {
+        width: 118px;
+        height: 118px;
+        border-radius: 50%;
+        border: 4px solid #fff;
+        background-size: cover;
+        box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+      }
+      .match-pair span:last-child {
+        margin-left: -26px;
+      }
+      .match-screen .btn {
+        width: 100%;
+      }
+      .match-screen .btn-ghost {
+        background: transparent;
+        color: #fff;
+        border-color: rgba(255, 255, 255, 0.4);
+        margin-top: 10px;
+      }
+
+      /* ---------- Admin ---------- */
+      .admin {
+        display: grid;
+        grid-template-columns: 220px 1fr;
+        min-height: 560px;
+      }
+      .admin aside {
+        border-right: 1px solid var(--line);
+        padding: 20px 14px;
+        background: var(--surface-2);
+      }
+      .admin aside a {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 9px 12px;
+        border-radius: 10px;
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--ink-2);
+        margin-bottom: 2px;
+      }
+      .admin aside a.on {
+        background: var(--surface);
+        color: var(--ink);
+        box-shadow: var(--shadow-sm);
+      }
+      .admin aside a .c {
+        font-size: 11px;
+        font-weight: 800;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: var(--plum-50);
+        color: var(--plum-700);
+      }
+      .admin aside a .c.hot {
+        background: #ffe4ea;
+        color: #c81e4b;
+      }
+      .admin aside .grp {
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.1em;
+        color: var(--muted);
+        padding: 14px 12px 6px;
+        text-transform: uppercase;
+      }
+      .admin main {
+        padding: 24px 28px;
+      }
+      .kpis {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 14px;
+        margin: 18px 0 22px;
+      }
+      .kpi {
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: 16px;
+        background: var(--surface);
+      }
+      .kpi small {
+        color: var(--muted);
+        font-weight: 700;
+        font-size: 12px;
+      }
+      .kpi b {
+        display: block;
+        font-size: 26px;
+        margin: 4px 0;
+        letter-spacing: -0.02em;
+      }
+      .kpi .d {
+        font-size: 12px;
+        font-weight: 700;
+      }
+      .up {
+        color: var(--like);
+      }
+      .down {
+        color: var(--pass);
+      }
+      .spark {
+        height: 34px;
+        margin-top: 8px;
+      }
+      table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        font-size: 14px;
+      }
+      th {
+        text-align: left;
+        font-size: 12px;
+        color: var(--muted);
+        font-weight: 700;
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--line);
+      }
+      td {
+        padding: 12px;
+        border-bottom: 1px solid var(--line);
+      }
+      td .who {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 700;
+      }
+      td .who span {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        background-size: cover;
+      }
+      .pill {
+        font-size: 11px;
+        font-weight: 800;
+        padding: 4px 10px;
+        border-radius: 999px;
+      }
+      .pill.r {
+        background: #ffe4ea;
+        color: #c81e4b;
+      }
+      .pill.y {
+        background: #fff3d6;
+        color: #a16207;
+      }
+      .pill.g {
+        background: #dcfce7;
+        color: #15803d;
+      }
+      [data-theme='dark'] .pill.r {
+        background: #3b1220;
+        color: #fda4b8;
+      }
+      [data-theme='dark'] .pill.y {
+        background: #3a2a0b;
+        color: #fcd57a;
+      }
+      [data-theme='dark'] .pill.g {
+        background: #0d2e1f;
+        color: #86efac;
+      }
+
+      /* ---------- Tokens code ---------- */
+      pre {
+        background: #120e1a;
+        color: #e9e3f5;
+        border-radius: var(--radius-lg);
+        padding: 22px;
+        overflow: auto;
+        font:
+          13px/1.6 ui-monospace,
+          'SF Mono',
+          Menlo,
+          monospace;
+      }
+      pre .k {
+        color: #ff8a9a;
+      }
+      pre .s {
+        color: #b9f2c8;
+      }
+      pre .c {
+        color: #8a80a0;
+      }
+
+      footer {
+        padding: 40px 0 60px;
+        font-size: 13px;
+        color: var(--muted);
+        text-align: center;
+      }
+
+      @media (max-width: 960px) {
+        .hero,
+        .auth-grid,
+        .compare {
+          grid-template-columns: 1fr;
+        }
+        .hero {
+          padding: 32px 24px;
+        }
+        .hero-visual {
+          height: 420px;
+        }
+        .steps {
+          grid-template-columns: 1fr;
+          padding: 0 24px 32px;
+        }
+        .kpis {
+          grid-template-columns: repeat(2, 1fr);
+        }
+        .admin {
+          grid-template-columns: 1fr;
+        }
+        .admin aside {
+          display: none;
+        }
+        .site-nav .links {
+          display: none;
+        }
+        .toc {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- ======= SVG icon sprite ======= -->
+    <svg width="0" height="0" style="position: absolute">
+      <symbol id="i-flame" viewBox="0 0 24 24">
+        <path
+          fill="#fff"
+          d="M12 2c.6 3.2-1.2 5-2.7 6.6C7.7 10.3 6 12 6 14.8 6 18.2 8.7 21 12 21s6-2.8 6-6.2c0-2.3-1-3.7-2-4.9-.4 1.4-1.2 2.3-2.4 2.6.6-3.9-.3-7.3-1.6-10.5z"
+        />
+      </symbol>
+      <symbol id="i-x" viewBox="0 0 24 24">
+        <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" />
+      </symbol>
+      <symbol id="i-heart" viewBox="0 0 24 24">
+        <path
+          fill="currentColor"
+          d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.8 4.5c2.1 0 3.6 1.2 4.4 2.5.8-1.3 2.3-2.5 4.4-2.5 3.8 0 5.9 3.9 4.4 7.3C19.5 16.4 12 21 12 21z"
+        />
+      </symbol>
+      <symbol id="i-star" viewBox="0 0 24 24">
+        <path
+          fill="currentColor"
+          d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"
+        />
+      </symbol>
+      <symbol id="i-undo" viewBox="0 0 24 24">
+        <path
+          d="M9 7H5V3M5.5 7.5A8 8 0 1 1 4 13"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.4"
+          stroke-linecap="round"
+        />
+      </symbol>
+      <symbol id="i-bolt" viewBox="0 0 24 24">
+        <path fill="currentColor" d="M13 2L4 14h7l-1 8 9-12h-7z" />
+      </symbol>
+      <symbol id="i-chat" viewBox="0 0 24 24">
+        <path
+          d="M4 5h16v11H9l-5 4z"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linejoin="round"
+        />
+      </symbol>
+      <symbol id="i-user" viewBox="0 0 24 24">
+        <circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2" />
+        <path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="2" />
+      </symbol>
+      <symbol id="i-sliders" viewBox="0 0 24 24">
+        <path
+          d="M4 7h10M18 7h2M4 17h4M12 17h8"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+        />
+        <circle cx="16" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="2" />
+        <circle cx="10" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="2" />
+      </symbol>
+      <symbol id="i-check" viewBox="0 0 24 24">
+        <path
+          d="M5 12l4 4 10-10"
+          fill="none"
+          stroke="#fff"
+          stroke-width="3"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24">
+        <path
+          d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+        />
+      </symbol>
+      <symbol id="i-apple" viewBox="0 0 24 24">
+        <path
+          fill="currentColor"
+          d="M16.4 12.6c0-2.4 2-3.5 2-3.6-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9s-1.8-.9-3-.8C7 7.3 5.6 8.2 4.8 9.6c-1.7 2.9-.4 7.2 1.2 9.5.8 1.1 1.7 2.4 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7c1.3 0 2.1-1.1 2.8-2.3.9-1.3 1.3-2.5 1.3-2.6 0 0-2.6-1-2.6-3.9zM14.1 5.6c.6-.8 1.1-1.9 1-3-.9 0-2.1.6-2.7 1.4-.6.7-1.1 1.8-1 2.9 1 .1 2.1-.5 2.7-1.3z"
+        />
+      </symbol>
+      <symbol id="i-google" viewBox="0 0 24 24">
+        <path
+          fill="#4285F4"
+          d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3z"
+        />
+        <path
+          fill="#34A853"
+          d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22z"
+        />
+        <path fill="#FBBC05" d="M6.4 14c-.2-.6-.3-1.3-.3-2s.1-1.4.3-2V7.4H3.1a10 10 0 0 0 0 9.2z" />
+        <path
+          fill="#EA4335"
+          d="M12 6c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.4L6.4 10C7.2 7.7 9.4 6 12 6z"
+        />
+      </symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5v14l11-7z" /></symbol>
+      <symbol id="i-send" viewBox="0 0 24 24"><path fill="currentColor" d="M3 11l17-8-6 18-3-7z" /></symbol>
+      <symbol id="i-video" viewBox="0 0 24 24">
+        <rect x="3" y="6" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2" />
+        <path
+          d="M15 10l6-3v10l-6-3"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linejoin="round"
+        />
+      </symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24">
+        <path fill="currentColor" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z" />
+      </symbol>
+    </svg>
+
+    <header class="topbar">
+      <div class="wrap">
+        <div class="logo">
+          <div class="logo-mark">
+            <svg><use href="#i-flame" /></svg>
+          </div>
+          Boilerplate <span class="muted" style="font-weight: 600; font-size: 13px">· UI refresh</span>
+        </div>
+        <nav class="toc">
+          <a href="#palette">Màu</a><a href="#landing">Landing</a><a href="#auth">Đăng nhập</a
+          ><a href="#discover">Discover</a><a href="#chat">Match &amp; Chat</a><a href="#admin">Admin</a
+          ><a href="#tokens">Tokens</a>
+        </nav>
+        <button class="theme-btn" id="themeBtn">
+          <svg width="14" height="14"><use href="#i-moon" /></svg><span>Dark</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ======= Palette ======= -->
+    <section class="block" id="palette">
+      <div class="wrap">
+        <div class="block-head">
+          <div>
+            <div class="eyebrow">01 · Bảng màu mới</div>
+            <h2 class="display">Ember &amp; Plum</h2>
+            <p>
+              Giữ tím thương hiệu nhưng chuyển sang tím sáng, sâu hơn, kết hợp gradient hồng–cam ấm cho mọi
+              hành động chính (like, CTA). Nền trắng ấm thay xám lạnh, chữ mực tím đậm thay đen thuần.
+            </p>
+          </div>
+          <div class="note">
+            <b>Nguyên tắc:</b> gradient chỉ dùng cho 1 hành động chính mỗi màn · tím cho điều hướng, link,
+            trạng thái chọn · màu semantic chỉ cho like / pass / super like / boost.
+          </div>
+        </div>
+        <div class="swatches">
+          <div class="sw">
+            <div class="c" style="background: var(--brand-gradient)"></div>
+            <div class="m"><b>Brand gradient</b><code>#F43F73 → #FF8A3D</code></div>
+          </div>
+          <div class="sw">
+            <div class="c" style="background: var(--plum-gradient)"></div>
+            <div class="m"><b>Plum gradient</b><code>#6A35F0 → #9B5CFF</code></div>
+          </div>
+          <div class="sw">
+            <div class="c" style="background: #6a35f0"></div>
+            <div class="m"><b>Plum 600 · primary</b><code>#6A35F0</code></div>
+          </div>
+          <div class="sw">
+            <div class="c" style="background: #26124f"></div>
+            <div class="m"><b>Plum 900</b><code>#26124F</code></div>
+          </div>
+          <div class="sw">
+            <div class="c" style="background: #1b1530"></div>
+            <div class="m"><b>Ink · text</b><code>#1B1530</code></div>
+          </div>
+          <div class="sw">
+            <div class="c" style="background: #fbf8f6; border-bottom: 1px solid var(--line)"></div>
+            <div class="m"><b>Canvas · warm</b><code>#FBF8F6</code></div>
+          </div>
+          <div class="sw">
+            <div class="c" style="background: #10b981"></div>
+            <div class="m"><b>Like</b><code>#10B981</code></div>
+          </div>
+          <div class="sw">
+            <div class="c" style="background: #f43f5e"></div>
+            <div class="m"><b>Pass</b><code>#F43F5E</code></div>
+          </div>
+          <div class="sw">
+            <div class="c" style="background: #3b82f6"></div>
+            <div class="m"><b>Super like</b><code>#3B82F6</code></div>
+          </div>
+          <div class="sw">
+            <div class="c" style="background: #a855f7"></div>
+            <div class="m"><b>Boost</b><code>#A855F7</code></div>
+          </div>
+          <div class="sw">
+            <div class="c" style="background: #f5b83d"></div>
+            <div class="m"><b>Gold / Platinum</b><code>#F5B83D</code></div>
+          </div>
+          <div class="sw">
+            <div class="c" style="background: #110d19"></div>
+            <div class="m"><b>Dark canvas</b><code>#110D19</code></div>
+          </div>
+        </div>
+        <div class="compare">
+          <div>
+            <h4><span class="tag old">Hiện tại</span></h4>
+            <ul>
+              <li>Tím <code>#7444C0</code> hơi xỉn, dùng cho mọi thứ nên CTA không nổi bật.</li>
+              <li>Nút "App Store / Google Play" màu xám — trông như bị disable.</li>
+              <li>Trang Sign in: vạch "OR" không có gì phía trên, nội dung sát mép card.</li>
+              <li>Hero phẳng, không có hình sản phẩm; card "How it works" thiếu nhấn.</li>
+              <li>Font Karla nhỏ, độ tương phản xám–xám thấp ở chữ phụ.</li>
+            </ul>
+          </div>
+          <div>
+            <h4><span class="tag new">Đề xuất</span></h4>
+            <ul>
+              <li>1 CTA chính dùng gradient ấm, phụ dùng nút viền — thứ bậc rõ ràng.</li>
+              <li>Nút store màu mực/đen chuẩn theo guideline Apple/Google.</li>
+              <li>Social login chỉ hiện khi có provider; vạch "OR" chỉ hiện khi có cả hai.</li>
+              <li>Hero có mockup thẻ swipe + badge "It's a match" để kể đúng sản phẩm.</li>
+              <li>Plus Jakarta Sans (UI) + Fraunces (tiêu đề nhấn), chữ phụ đạt AA 4.5:1.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======= Landing ======= -->
+    <section class="block" id="landing">
+      <div class="wrap">
+        <div class="block-head">
+          <div>
+            <div class="eyebrow">02 · Landing</div>
+            <h2 class="display">Trang chủ kể đúng sản phẩm</h2>
+            <p>
+              Hero 2 cột với hình sản phẩm, CTA chính "Dùng trên web", nút store màu chuẩn, social proof và 3
+              bước có màu riêng.
+            </p>
+          </div>
+        </div>
+        <div class="browser">
+          <div class="browser-bar">
+            <i></i><i></i><i></i>
+            <div class="url">localhost:3001</div>
+          </div>
+          <div class="site-nav">
+            <div class="logo">
+              <div class="logo-mark">
+                <svg><use href="#i-flame" /></svg>
+              </div>
+              Boilerplate
+            </div>
+            <div class="links">
+              <a class="active" href="#">Trang chủ</a><a href="#">An toàn</a><a href="#">Cộng đồng</a
+              ><a href="#">Hỗ trợ</a>
+            </div>
+            <div class="right">
+              <span class="lang">EN · VI</span><a class="btn btn-ghost btn-sm" href="#auth">Đăng nhập</a>
+            </div>
+          </div>
+          <div class="hero">
+            <div>
+              <span class="chip on">✨ Mới · Video call an toàn</span>
+              <h1 class="display" style="margin-top: 16px">Gặp người <em>đáng để</em> quẹt phải.</h1>
+              <p class="lead">
+                Mỗi lần một người gần bạn. Cả hai cùng thích là match — và cuộc trò chuyện bắt đầu.
+              </p>
+              <div class="cta">
+                <a class="btn btn-primary" href="#discover">Dùng ngay trên web</a>
+                <a class="store-btn" href="#"
+                  ><svg><use href="#i-apple" /></svg><span><small>Sắp có trên</small>App Store</span></a
+                >
+                <a class="store-btn" href="#"
+                  ><svg viewBox="0 0 24 24">
+                    <path
+                      fill="currentColor"
+                      d="M4 3l10.5 9L4 21c-.4-.2-.6-.6-.6-1.1V4.1c0-.5.2-.9.6-1.1zm11.6 10L18 15.3l-10.6 6zM18 8.7l-2.4 2.3L7.4 2.7zM19 9.3l2.4 1.4c.8.5.8 1.6 0 2.1L19 14.2 16.6 12z"
+                    /></svg
+                  ><span><small>Sắp có trên</small>Google Play</span></a
+                >
+              </div>
+              <div class="proof">
+                <div class="avatars">
+                  <span style="background-image: url(https://i.pravatar.cc/80?img=47)"></span
+                  ><span style="background-image: url(https://i.pravatar.cc/80?img=12)"></span
+                  ><span style="background-image: url(https://i.pravatar.cc/80?img=32)"></span
+                  ><span style="background-image: url(https://i.pravatar.cc/80?img=15)"></span>
+                </div>
+                Ảnh được duyệt trước khi hiển thị · Vị trí chính xác không bao giờ lộ
+              </div>
+            </div>
+            <div class="hero-visual">
+              <div
+                class="float-card"
+                style="
+                  left: 60px;
+                  top: 10px;
+                  width: 300px;
+                  height: 420px;
+                  transform: rotate(-6deg);
+                  background: url(https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=600&q=70)
+                    center/cover;
+                "
+              ></div>
+              <div
+                class="float-card"
+                style="
+                  left: 120px;
+                  top: 30px;
+                  width: 300px;
+                  height: 420px;
+                  transform: rotate(4deg);
+                  overflow: hidden;
+                  background: url(https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=600&q=70)
+                    center/cover;
+                "
+              >
+                <div
+                  style="
+                    position: absolute;
+                    inset: auto 0 0 0;
+                    padding: 60px 18px 18px;
+                    color: #fff;
+                    background: linear-gradient(transparent, rgba(10, 6, 20, 0.85));
+                  "
+                >
+                  <div style="font-size: 24px; font-weight: 800">
+                    Minh <span style="font-weight: 500">27</span>
+                  </div>
+                  <div style="font-size: 13px; opacity: 0.9">📍 2 km · Thiết kế sản phẩm</div>
+                </div>
+              </div>
+              <div class="float-badge" style="left: 0; top: 250px">
+                <span class="dot" style="background: var(--brand-gradient)"
+                  ><svg width="16" height="16" style="color: #fff"><use href="#i-heart" /></svg></span
+                >It's a match!
+              </div>
+              <div class="float-badge" style="right: 0; top: 70px">
+                <span class="dot" style="background: var(--super)"
+                  ><svg width="16" height="16" style="color: #fff"><use href="#i-star" /></svg></span
+                >Lan đã Super Like bạn
+              </div>
+            </div>
+          </div>
+          <div class="steps">
+            <div class="step">
+              <div class="ic" style="background: var(--brand-gradient)">
+                <svg width="22" height="22" style="color: #fff"><use href="#i-heart" /></svg>
+              </div>
+              <h4>1. Quẹt</h4>
+              <p>Thích, bỏ qua hoặc Super Like — bằng tay hoặc phím ← → ↑.</p>
+            </div>
+            <div class="step">
+              <div class="ic" style="background: var(--plum-gradient)">
+                <svg width="22" height="22"><use href="#i-check" /></svg>
+              </div>
+              <h4>2. Match</h4>
+              <p>Cả hai cùng thích thì match. Không ai biết bạn đã bỏ qua họ.</p>
+            </div>
+            <div class="step">
+              <div class="ic" style="background: linear-gradient(135deg, #10b981, #34d399)">
+                <svg width="22" height="22" style="color: #fff"><use href="#i-chat" /></svg>
+              </div>
+              <h4>3. Trò chuyện</h4>
+              <p>Chỉ người đã match mới nhắn được — mọi tin nhắn đều được chào đón.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======= Auth ======= -->
+    <section class="block" id="auth">
+      <div class="wrap">
+        <div class="block-head">
+          <div>
+            <div class="eyebrow">03 · Đăng nhập</div>
+            <h2 class="display">Sign in rõ ràng, không thừa</h2>
+            <p>
+              Social login hiển thị theo provider đã cấu hình. Không có provider thì không có vạch "OR".
+              Padding 32–36px, nút 52px dễ bấm, OTP 6 ô lớn.
+            </p>
+          </div>
+        </div>
+        <div class="auth-grid">
+          <div class="auth-card">
+            <div class="logo-mark">
+              <svg><use href="#i-flame" /></svg>
+            </div>
+            <h3 class="display">Chào mừng trở lại</h3>
+            <p class="sub">Đăng nhập để tiếp tục quẹt và trò chuyện.</p>
+            <div class="social">
+              <button class="btn btn-ghost">
+                <svg width="20" height="20"><use href="#i-google" /></svg>Tiếp tục với Google
+              </button>
+              <button class="btn" style="background: #000; color: #fff">
+                <svg width="20" height="20"><use href="#i-apple" /></svg>Tiếp tục với Apple
+              </button>
+            </div>
+            <div class="divider">HOẶC</div>
+            <div class="field"><label>Email</label><input class="input" placeholder="ban@example.com" /></div>
+            <button class="btn btn-primary">Gửi mã đăng nhập</button>
+            <a class="switch-link" href="#">Dùng số điện thoại</a>
+            <p class="fine">
+              Bằng việc tiếp tục, bạn đồng ý với <a href="#">Điều khoản</a> và
+              <a href="#">Chính sách riêng tư</a>.<br /><a href="#">Không đăng nhập được? Liên hệ hỗ trợ</a>
+            </p>
+          </div>
+          <div class="auth-card">
+            <div class="logo-mark" style="background: var(--plum-gradient)">
+              <svg><use href="#i-shield" /></svg>
+            </div>
+            <h3 class="display">Nhập mã 6 số</h3>
+            <p class="sub">
+              Đã gửi tới <b>nolan@boilerplate.test</b> ·
+              <a class="switch-link" style="display: inline; margin: 0" href="#">Đổi email</a>
+            </p>
+            <div class="otp">
+              <span>3</span><span>9</span><span>7</span><span class="f">4</span><span></span><span></span>
+            </div>
+            <button class="btn btn-primary" style="margin-top: 22px">Xác nhận</button>
+            <p class="fine" style="margin-top: 16px">Gửi lại mã sau <b style="color: var(--ink)">00:42</b></p>
+            <div class="note" style="margin-top: 16px">
+              <b>Khi chưa cấu hình social:</b> ẩn khối nút Google/Apple và vạch "HOẶC" — card bắt đầu thẳng
+              bằng ô email.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======= Discover ======= -->
+    <section class="block" id="discover">
+      <div class="wrap">
+        <div class="block-head">
+          <div>
+            <div class="eyebrow">04 · Discover</div>
+            <h2 class="display">Thẻ lớn, hành động rõ</h2>
+            <p>
+              Thử kéo thẻ (chuột hoặc cảm ứng) hoặc bấm nút. Thông tin trên ảnh có lớp gradient đọc được, nút
+              like/pass/super like có màu semantic, Boost &amp; rewind nhỏ hơn.
+            </p>
+          </div>
+        </div>
+        <div class="row-phones">
+          <div class="phone">
+            <div class="screen">
+              <div class="notch"></div>
+              <div class="status"><span>9:41</span><span>●●● 100%</span></div>
+              <div class="app-head">
+                <div class="icon-btn">
+                  <svg width="18" height="18"><use href="#i-sliders" /></svg>
+                </div>
+                <div class="seg">
+                  <button class="on">Cho bạn</button><button>Top Picks</button><button>Khám phá</button>
+                </div>
+                <div class="icon-btn" style="color: var(--boost)">
+                  <svg width="18" height="18"><use href="#i-bolt" /></svg>
+                </div>
+              </div>
+              <div class="deck" id="deck"></div>
+              <div class="actions">
+                <button class="act s" style="color: var(--gold)" data-act="undo" title="Hoàn tác">
+                  <svg><use href="#i-undo" /></svg>
+                </button>
+                <button class="act l" style="color: var(--pass)" data-act="nope" title="Bỏ qua">
+                  <svg><use href="#i-x" /></svg>
+                </button>
+                <button class="act s" style="color: var(--super)" data-act="super" title="Super Like">
+                  <svg><use href="#i-star" /></svg>
+                </button>
+                <button class="act l" style="color: var(--like)" data-act="like" title="Thích">
+                  <svg><use href="#i-heart" /></svg>
+                </button>
+                <button class="act s" style="color: var(--boost)" data-act="boost" title="Boost">
+                  <svg><use href="#i-bolt" /></svg>
+                </button>
+              </div>
+              <div class="tabbar">
+                <a class="on"
+                  ><svg width="22" height="22"><use href="#i-flame" /></svg>Discover</a
+                >
+                <a
+                  ><svg width="22" height="22"><use href="#i-heart" /></svg>Matches<span class="badge"
+                    >3</span
+                  ></a
+                >
+                <a
+                  ><svg width="22" height="22"><use href="#i-chat" /></svg>Chat<span class="badge">2</span></a
+                >
+                <a
+                  ><svg width="22" height="22"><use href="#i-user" /></svg>Hồ sơ</a
+                >
+              </div>
+            </div>
+          </div>
+
+          <div class="phone">
+            <div class="screen">
+              <div class="notch"></div>
+              <div class="match-screen">
+                <div class="eyebrow" style="color: rgba(255, 255, 255, 0.75)">Bạn và Lan</div>
+                <h3>It's a match!</h3>
+                <div class="match-pair">
+                  <span
+                    style="
+                      background-image: url(https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=300&q=70);
+                    "
+                  ></span
+                  ><span
+                    style="
+                      background-image: url(https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=300&q=70);
+                    "
+                  ></span>
+                </div>
+                <p style="opacity: 0.85; margin: 0 0 24px">
+                  Match hết hạn sau 48 giờ nếu chưa ai nhắn trước.
+                </p>
+                <a class="btn btn-primary" href="#chat">Gửi lời chào</a>
+                <a class="btn btn-ghost" href="#discover">Tiếp tục quẹt</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======= Chat ======= -->
+    <section class="block" id="chat">
+      <div class="wrap">
+        <div class="block-head">
+          <div>
+            <div class="eyebrow">05 · Matches &amp; Chat</div>
+            <h2 class="display">Ấm áp, dễ đọc</h2>
+            <p>
+              Vòng đếm ngược quanh avatar match mới, ô Likes-you màu vàng, tin chưa đọc in đậm + badge
+              gradient. Bong bóng tím cho tin của mình, typing &amp; Seen nhẹ nhàng.
+            </p>
+          </div>
+        </div>
+        <div class="row-phones">
+          <div class="phone">
+            <div class="screen">
+              <div class="notch"></div>
+              <div class="status"><span>9:41</span><span>●●● 100%</span></div>
+              <div class="app-head">
+                <h3 style="font-size: 24px">Matches</h3>
+                <div class="icon-btn">
+                  <svg width="18" height="18"><use href="#i-shield" /></svg>
+                </div>
+              </div>
+              <div class="section-label">Match mới</div>
+              <div class="newmatches">
+                <div class="nm">
+                  <div class="likes-tile">
+                    12<span style="position: absolute; inset: 0; backdrop-filter: blur(2px)"></span>
+                  </div>
+                  <div style="margin-top: 6px">Thích bạn</div>
+                </div>
+                <div class="nm">
+                  <div
+                    class="av"
+                    style="
+                      background-image: url(https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200&q=70);
+                    "
+                  >
+                    <span class="ring"></span>
+                  </div>
+                  <div style="margin-top: 6px">Lan</div>
+                </div>
+                <div class="nm">
+                  <div
+                    class="av"
+                    style="
+                      background-image: url(https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=200&q=70);
+                    "
+                  >
+                    <span
+                      class="ring"
+                      style="background: conic-gradient(var(--rose-500) 0 25%, var(--line) 25% 100%)"
+                    ></span>
+                  </div>
+                  <div style="margin-top: 6px">Hà</div>
+                </div>
+                <div class="nm">
+                  <div
+                    class="av"
+                    style="
+                      background-image: url(https://images.unsplash.com/photo-1517841905240-472988babdf9?w=200&q=70);
+                    "
+                  >
+                    <span
+                      class="ring"
+                      style="background: conic-gradient(var(--rose-500) 0 90%, var(--line) 90% 100%)"
+                    ></span>
+                  </div>
+                  <div style="margin-top: 6px">Mai</div>
+                </div>
+              </div>
+              <div class="section-label">Tin nhắn</div>
+              <div class="convo">
+                <div
+                  class="av online"
+                  style="
+                    background-image: url(https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&q=70);
+                  "
+                ></div>
+                <div class="t">
+                  <b>Thảo</b>
+                  <p class="unread">Cuối tuần này đi cà phê không? ☕</p>
+                </div>
+                <div class="r">2 phút<br /><span class="n">2</span></div>
+              </div>
+              <div class="convo">
+                <div
+                  class="av"
+                  style="
+                    background-image: url(https://images.unsplash.com/photo-1488426862026-3ee34a7d66df?w=200&q=70);
+                  "
+                ></div>
+                <div class="t">
+                  <b>Ngọc</b>
+                  <p>🎤 Tin nhắn thoại · 0:12</p>
+                </div>
+                <div class="r">1 giờ</div>
+              </div>
+              <div class="convo">
+                <div
+                  class="av online"
+                  style="
+                    background-image: url(https://images.unsplash.com/photo-1531123897727-8f129e1688ce?w=200&q=70);
+                  "
+                ></div>
+                <div class="t">
+                  <b>Vy</b>
+                  <p>Bạn: Haha chuẩn luôn</p>
+                </div>
+                <div class="r">Hôm qua</div>
+              </div>
+              <div class="tabbar">
+                <a
+                  ><svg width="22" height="22"><use href="#i-flame" /></svg>Discover</a
+                >
+                <a class="on"
+                  ><svg width="22" height="22"><use href="#i-heart" /></svg>Matches</a
+                >
+                <a
+                  ><svg width="22" height="22"><use href="#i-chat" /></svg>Chat<span class="badge">2</span></a
+                >
+                <a
+                  ><svg width="22" height="22"><use href="#i-user" /></svg>Hồ sơ</a
+                >
+              </div>
+            </div>
+          </div>
+
+          <div class="phone">
+            <div class="screen">
+              <div class="notch"></div>
+              <div class="status"><span>9:41</span><span>●●● 100%</span></div>
+              <div class="chat-head">
+                <span style="font-size: 22px; color: var(--ink-2)">‹</span>
+                <div
+                  class="av"
+                  style="
+                    background-image: url(https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&q=70);
+                  "
+                ></div>
+                <div style="flex: 1"><b>Thảo</b><small>● Đang hoạt động</small></div>
+                <div class="icon-btn">
+                  <svg width="18" height="18"><use href="#i-video" /></svg>
+                </div>
+              </div>
+              <div class="msgs">
+                <span class="day">Hôm nay</span>
+                <div class="bubble in">Chào! Mình thấy bạn cũng thích leo núi 🏔️</div>
+                <div class="bubble out">Đúng rồi! Tháng trước mình vừa đi Tà Xùa</div>
+                <div class="bubble out">
+                  <div class="voice">
+                    <span class="play"
+                      ><svg width="14" height="14"><use href="#i-play" /></svg></span
+                    ><span class="wave" id="wave"></span
+                    ><span style="font-size: 12px; opacity: 0.85">0:12</span>
+                  </div>
+                </div>
+                <span class="seen">Đã xem</span>
+                <div class="bubble in">Cuối tuần này đi cà phê không? ☕</div>
+                <div class="typing"><i></i><i></i><i></i></div>
+              </div>
+              <div class="composer">
+                <span class="icon-btn" style="width: 42px; height: 42px">GIF</span>
+                <div class="in">Nhắn tin…</div>
+                <span class="send"
+                  ><svg width="18" height="18"><use href="#i-send" /></svg
+                ></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======= Admin ======= -->
+    <section class="block" id="admin">
+      <div class="wrap">
+        <div class="block-head">
+          <div>
+            <div class="eyebrow">06 · Admin console</div>
+            <h2 class="display">Gọn, tập trung vào hàng chờ</h2>
+            <p>
+              Sidebar có số đếm theo hàng chờ (đỏ khi gấp), KPI có sparkline, bảng report có trạng thái màu
+              nhẹ. Dùng chung tokens với app nên cùng một cảm giác thương hiệu.
+            </p>
+          </div>
+        </div>
+        <div class="browser">
+          <div class="browser-bar">
+            <i></i><i></i><i></i>
+            <div class="url">localhost:3001/admin</div>
+          </div>
+          <div class="admin">
+            <aside>
+              <div class="logo" style="padding: 0 12px 14px">
+                <div class="logo-mark">
+                  <svg><use href="#i-flame" /></svg>
+                </div>
+                Admin
+              </div>
+              <a class="on" href="#">Tổng quan</a>
+              <div class="grp">Hàng chờ</div>
+              <a href="#">Report <span class="c hot">14</span></a>
+              <a href="#">Ảnh <span class="c">32</span></a>
+              <a href="#">Xác minh <span class="c">6</span></a>
+              <a href="#">Kháng nghị <span class="c">2</span></a>
+              <a href="#">Cờ cảnh báo <span class="c hot">5</span></a>
+              <div class="grp">Quản lý</div>
+              <a href="#">Người dùng</a><a href="#">Hỗ trợ <span class="c">9</span></a
+              ><a href="#">Chiến dịch email</a><a href="#">Số liệu</a><a href="#">Audit log</a>
+            </aside>
+            <main>
+              <div
+                style="
+                  display: flex;
+                  justify-content: space-between;
+                  align-items: center;
+                  gap: 12px;
+                  flex-wrap: wrap;
+                "
+              >
+                <div>
+                  <h3 style="font-size: 24px">Chào buổi sáng, Nolan 👋</h3>
+                  <p class="muted" style="margin: 4px 0 0; font-size: 14px">
+                    14 report đang chờ, 3 report gấp (auto-hidden).
+                  </p>
+                </div>
+                <a class="btn btn-plum btn-sm" href="#">Mở hàng chờ report</a>
+              </div>
+              <div class="kpis">
+                <div class="kpi">
+                  <small>DAU</small><b>12.480</b><span class="d up">▲ 8,2%</span
+                  ><svg class="spark" viewBox="0 0 120 34">
+                    <path
+                      d="M0 26 L15 22 L30 24 L45 16 L60 18 L75 10 L90 13 L105 6 L120 8"
+                      fill="none"
+                      stroke="#10b981"
+                      stroke-width="2.5"
+                    />
+                  </svg>
+                </div>
+                <div class="kpi">
+                  <small>Match hôm nay</small><b>3.214</b><span class="d up">▲ 4,1%</span
+                  ><svg class="spark" viewBox="0 0 120 34">
+                    <path
+                      d="M0 20 L15 24 L30 18 L45 20 L60 12 L75 14 L90 9 L105 11 L120 5"
+                      fill="none"
+                      stroke="#6a35f0"
+                      stroke-width="2.5"
+                    />
+                  </svg>
+                </div>
+                <div class="kpi">
+                  <small>Tin nhắn</small><b>58.902</b><span class="d down">▼ 1,3%</span
+                  ><svg class="spark" viewBox="0 0 120 34">
+                    <path
+                      d="M0 8 L15 10 L30 9 L45 14 L60 12 L75 18 L90 16 L105 20 L120 19"
+                      fill="none"
+                      stroke="#f43f5e"
+                      stroke-width="2.5"
+                    />
+                  </svg>
+                </div>
+                <div class="kpi">
+                  <small>Doanh thu (ước tính)</small><b>₫ 84,6tr</b><span class="d up">▲ 12%</span
+                  ><svg class="spark" viewBox="0 0 120 34">
+                    <path
+                      d="M0 28 L15 26 L30 22 L45 23 L60 17 L75 15 L90 12 L105 8 L120 4"
+                      fill="none"
+                      stroke="#f5b83d"
+                      stroke-width="2.5"
+                    />
+                  </svg>
+                </div>
+              </div>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Người bị report</th>
+                    <th>Lý do</th>
+                    <th>Số report</th>
+                    <th>Trạng thái</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>
+                      <div class="who">
+                        <span style="background-image: url(https://i.pravatar.cc/80?img=8)"></span>Khoa, 29
+                      </div>
+                    </td>
+                    <td>Quấy rối</td>
+                    <td>4</td>
+                    <td><span class="pill r">Auto-hidden</span></td>
+                    <td><a class="btn btn-ghost btn-sm" href="#">Xem</a></td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <div class="who">
+                        <span style="background-image: url(https://i.pravatar.cc/80?img=5)"></span>Linh, 24
+                      </div>
+                    </td>
+                    <td>Hồ sơ giả</td>
+                    <td>2</td>
+                    <td><span class="pill y">Đang xem</span></td>
+                    <td><a class="btn btn-ghost btn-sm" href="#">Xem</a></td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <div class="who">
+                        <span style="background-image: url(https://i.pravatar.cc/80?img=53)"></span>Tuấn, 31
+                      </div>
+                    </td>
+                    <td>Spam / lừa đảo</td>
+                    <td>1</td>
+                    <td><span class="pill g">Đã xử lý</span></td>
+                    <td><a class="btn btn-ghost btn-sm" href="#">Xem</a></td>
+                  </tr>
+                </tbody>
+              </table>
+            </main>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======= Tokens ======= -->
+    <section class="block" id="tokens" style="border-bottom: 0">
+      <div class="wrap">
+        <div class="block-head">
+          <div>
+            <div class="eyebrow">07 · Áp dụng</div>
+            <h2 class="display">Tokens cho web &amp; mobile</h2>
+            <p>
+              Cùng một bộ token cho Nuxt (Tailwind + shadcn-vue CSS variables) và Expo (NativeWind). Đổi tại
+              một chỗ, cả hai app đổi theo.
+            </p>
+          </div>
+        </div>
+        <pre><span class="c">/* apps/web/assets/css/main.css — :root (light) và .dark */</span>
+<span class="k">--primary</span>: <span class="s">265 85% 57%</span>;          <span class="c">/* #6A35F0 plum 600 */</span>
+<span class="k">--primary-foreground</span>: <span class="s">0 0% 100%</span>;
+<span class="k">--brand-from</span>: <span class="s">#F43F73</span>; <span class="k">--brand-via</span>: <span class="s">#FF5A5F</span>; <span class="k">--brand-to</span>: <span class="s">#FF8A3D</span>;
+<span class="k">--background</span>: <span class="s">24 33% 97%</span>;      <span class="c">/* #FBF8F6 warm canvas */</span>
+<span class="k">--foreground</span>: <span class="s">254 39% 14%</span>;     <span class="c">/* #1B1530 ink */</span>
+<span class="k">--muted-foreground</span>: <span class="s">262 10% 49%</span>; <span class="c">/* #7A718B, AA on canvas */</span>
+<span class="k">--border</span>: <span class="s">22 24% 90%</span>;
+<span class="k">--radius</span>: <span class="s">1rem</span>;
+<span class="k">--like</span>: <span class="s">#10B981</span>; <span class="k">--pass</span>: <span class="s">#F43F5E</span>; <span class="k">--super</span>: <span class="s">#3B82F6</span>; <span class="k">--boost</span>: <span class="s">#A855F7</span>; <span class="k">--gold</span>: <span class="s">#F5B83D</span>;
+<span class="k">--font-family-app</span>: <span class="s">'Plus Jakarta Sans Variable', system-ui, sans-serif</span>;
+<span class="k">--font-family-display</span>: <span class="s">'Fraunces Variable', serif</span>;
+
+<span class="c">// apps/mobile/tailwind.config.js — theme.extend.colors</span>
+plum: { 50: <span class="s">'#F5F0FF'</span>, 100: <span class="s">'#EBE1FF'</span>, 300: <span class="s">'#B69CFF'</span>, 500: <span class="s">'#7C4DFF'</span>, 600: <span class="s">'#6A35F0'</span>, 700: <span class="s">'#5524C9'</span>, 900: <span class="s">'#26124F'</span> },
+ember: { 400: <span class="s">'#FF7A59'</span>, 500: <span class="s">'#FF5A5F'</span>, rose: <span class="s">'#F43F73'</span>, orange: <span class="s">'#FF8A3D'</span> },
+ink: <span class="s">'#1B1530'</span>, canvas: <span class="s">'#FBF8F6'</span>, like: <span class="s">'#10B981'</span>, pass: <span class="s">'#F43F5E'</span>, superlike: <span class="s">'#3B82F6'</span>, boost: <span class="s">'#A855F7'</span>, gold: <span class="s">'#F5B83D'</span>,
+<span class="c">// gradient CTA: expo-linear-gradient ['#F43F73', '#FF5A5F', '#FF8A3D'] at 135°</span></pre>
+      </div>
+    </section>
+
+    <footer>Boilerplate · bản đề xuất UI nội bộ, chỉ xem local — không publish.</footer>
+
+    <script>
+      // Theme toggle
+      const btn = document.getElementById('themeBtn');
+      btn.addEventListener('click', () => {
+        const dark = document.documentElement.dataset.theme === 'dark';
+        document.documentElement.dataset.theme = dark ? '' : 'dark';
+        btn.querySelector('span').textContent = dark ? 'Dark' : 'Light';
+      });
+
+      // Voice waveform
+      const wave = document.getElementById('wave');
+      [6, 12, 18, 10, 20, 14, 8, 16, 22, 12, 7, 15, 19, 9, 13].forEach((h) => {
+        const i = document.createElement('i');
+        i.style.height = h + 'px';
+        wave.appendChild(i);
+      });
+
+      // Swipe deck
+      const people = [
+        {
+          name: 'Lan',
+          age: 25,
+          km: 3,
+          job: 'Kiến trúc sư',
+          tags: ['☕ Cà phê', '🏔️ Leo núi', '📚 Đọc sách'],
+          img: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=700&q=70',
+          verified: true,
+          on: true,
+        },
+        {
+          name: 'Hà',
+          age: 27,
+          km: 5,
+          job: 'Product designer',
+          tags: ['🎨 Vẽ', '🎧 Indie', '🍜 Ăn vặt'],
+          img: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=700&q=70',
+          verified: false,
+          on: true,
+        },
+        {
+          name: 'Mai',
+          age: 24,
+          km: 2,
+          job: 'Giáo viên tiếng Anh',
+          tags: ['🧘 Yoga', '✈️ Du lịch'],
+          img: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=700&q=70',
+          verified: true,
+          on: false,
+        },
+        {
+          name: 'Thảo',
+          age: 26,
+          km: 8,
+          job: 'Marketing',
+          tags: ['🎬 Phim', '🐶 Chó mèo', '🏃 Chạy bộ'],
+          img: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=700&q=70',
+          verified: false,
+          on: true,
+        },
+      ];
+      let idx = 0;
+      const deck = document.getElementById('deck');
+
+      function cardEl(p, back) {
+        const el = document.createElement('div');
+        el.className = 'card' + (back ? ' back' : '');
+        el.style.backgroundImage = `url(${p.img})`;
+        el.innerHTML = `
+      <div class="bars"><i class="on"></i><i></i><i></i></div>
+      <div class="stamp like">LIKE</div><div class="stamp nope">NOPE</div>
+      <div class="info">
+        <h3>${p.name} <span>${p.age}</span> ${p.verified ? '<span class="verified"><svg width="12" height="12"><use href="#i-check"/></svg></span>' : ''}</h3>
+        <div class="meta">${p.on ? '<span class="on">Vừa hoạt động</span>' : ''}<span>📍 ${p.km} km</span><span>💼 ${p.job}</span></div>
+        <div class="tags">${p.tags.map((t) => `<span>${t}</span>`).join('')}</div>
+      </div>`;
+        return el;
+      }
+
+      function render() {
+        deck.innerHTML = '';
+        const next = people[(idx + 1) % people.length],
+          cur = people[idx % people.length];
+        deck.appendChild(cardEl(next, true));
+        const top = cardEl(cur, false);
+        deck.appendChild(top);
+        bindDrag(top);
+      }
+
+      function fly(card, dir) {
+        const x = dir === 'super' ? 0 : (dir === 'like' ? 1 : -1) * 520;
+        const y = dir === 'super' ? -700 : 40;
+        card.style.transition = 'transform .45s ease-in, opacity .45s';
+        card.style.transform = `translate(${x}px, ${y}px) rotate(${x / 20}deg)`;
+        card.style.opacity = '0';
+        setTimeout(() => {
+          idx++;
+          render();
+        }, 380);
+      }
+
+      function bindDrag(card) {
+        let sx = 0,
+          sy = 0,
+          dx = 0,
+          dy = 0,
+          drag = false;
+        const like = card.querySelector('.stamp.like'),
+          nope = card.querySelector('.stamp.nope');
+        card.addEventListener('pointerdown', (e) => {
+          drag = true;
+          sx = e.clientX;
+          sy = e.clientY;
+          card.setPointerCapture(e.pointerId);
+          card.style.transition = 'none';
+        });
+        card.addEventListener('pointermove', (e) => {
+          if (!drag) return;
+          dx = e.clientX - sx;
+          dy = e.clientY - sy;
+          card.style.transform = `translate(${dx}px, ${dy}px) rotate(${dx / 18}deg)`;
+          like.style.opacity = Math.max(0, Math.min(1, dx / 90));
+          nope.style.opacity = Math.max(0, Math.min(1, -dx / 90));
+        });
+        const end = () => {
+          if (!drag) return;
+          drag = false;
+          if (dx > 110) return fly(card, 'like');
+          if (dx < -110) return fly(card, 'nope');
+          if (dy < -130) return fly(card, 'super');
+          card.style.transition = 'transform .35s cubic-bezier(.2,.9,.3,1.3)';
+          card.style.transform = '';
+          like.style.opacity = 0;
+          nope.style.opacity = 0;
+          dx = dy = 0;
+        };
+        card.addEventListener('pointerup', end);
+        card.addEventListener('pointercancel', end);
+      }
+
+      document.querySelectorAll('[data-act]').forEach((b) =>
+        b.addEventListener('click', () => {
+          const top = deck.lastElementChild;
+          const a = b.dataset.act;
+          if (a === 'undo') {
+            idx = Math.max(0, idx - 1);
+            return render();
+          }
+          if (a === 'boost') {
+            b.animate(
+              [{ transform: 'scale(1)' }, { transform: 'scale(1.25)' }, { transform: 'scale(1)' }],
+              400,
+            );
+            return;
+          }
+          if (a === 'like') top.querySelector('.stamp.like').style.opacity = 1;
+          if (a === 'nope') top.querySelector('.stamp.nope').style.opacity = 1;
+          fly(top, a);
+        }),
+      );
+      document.addEventListener('keydown', (e) => {
+        const map = { ArrowRight: 'like', ArrowLeft: 'nope', ArrowUp: 'super' };
+        if (map[e.key]) document.querySelector(`[data-act="${map[e.key]}"]`).click();
+      });
+      render();
+    </script>
+  </body>
+</html>

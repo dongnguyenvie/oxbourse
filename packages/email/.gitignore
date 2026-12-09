@@ -1,0 +1,4 @@
+.react-email/
+dist/
+out/
+node_modules/

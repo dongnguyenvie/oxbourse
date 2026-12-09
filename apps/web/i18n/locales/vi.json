@@ -1,0 +1,1515 @@
+{
+  "brand": {
+    "name": "Boilerplate"
+  },
+  "common": {
+    "empty": "Chưa có gì ở đây.",
+    "retry": "Thử lại",
+    "loading": "Đang tải",
+    "searchPlaceholder": "Tìm kiếm…",
+    "dismiss": "Đóng",
+    "urlPlaceholder": "https://"
+  },
+  "errors": {
+    "NETWORK": "Không có kết nối. Kiểm tra mạng rồi thử lại.",
+    "RATE_LIMITED": "Quá nhiều lần thử. Hãy thử lại sau.",
+    "TOO_MANY_ATTEMPTS": "Thử quá nhiều lần. Hãy thử lại sau một giờ.",
+    "TEMPORARILY_UNAVAILABLE": "Hệ thống đang gặp sự cố. Hãy thử lại sau ít phút.",
+    "NOT_FOUND": "Mục này không còn nữa.",
+    "PERMISSION_REQUIRED": "Bạn không có quyền làm việc này.",
+    "OPERATION_IN_PROGRESS": "Thao tác này đang được xử lý. Đợi một chút rồi thử lại.",
+    "ONBOARDING_REQUIRED": "Hãy hoàn tất hồ sơ trước.",
+    "ENTITLEMENT_REQUIRED": "Tính năng này có trong gói Boilerplate Plus và Gold.",
+    "INVALID_EMAIL": "Nhập địa chỉ email hợp lệ.",
+    "INVALID_PHONE": "Nhập số điện thoại hợp lệ.",
+    "PHONE_COUNTRY_NOT_ALLOWED": "Chúng tôi chưa gửi mã tới quốc gia này.",
+    "FILE_INVALID": "Loại tệp hoặc dung lượng này không được hỗ trợ.",
+    "FILE_MISMATCH": "Tệp tải lên chưa hoàn tất đúng cách. Hãy thử lại.",
+    "FILE_UNAVAILABLE": "Tệp tải lên này không còn khả dụng. Hãy thử lại.",
+    "FILE_ATTACHED": "Tệp này đang được dùng nên không thể xóa.",
+    "unknown": "Đã có lỗi xảy ra. Vui lòng thử lại."
+  },
+  "loadError": {
+    "title": "Đã xảy ra lỗi",
+    "message": "Không tải được nội dung. Kiểm tra kết nối mạng rồi thử lại."
+  },
+  "pagination": {
+    "label": "Phân trang",
+    "total": "Tổng: {count}",
+    "previous": "Trang trước",
+    "next": "Trang sau",
+    "page": "Trang {page}"
+  },
+  "colorMode": {
+    "toLight": "Chuyển sang chế độ sáng",
+    "toDark": "Chuyển sang chế độ tối"
+  },
+  "language": {
+    "label": "Đổi ngôn ngữ"
+  },
+  "nav": {
+    "public": {
+      "label": "Điều hướng chính",
+      "home": "Trang chủ",
+      "terms": "Điều khoản dịch vụ",
+      "privacy": "Chính sách quyền riêng tư",
+      "communityGuidelines": "Tiêu chuẩn cộng đồng",
+      "support": "Hỗ trợ"
+    },
+    "app": {
+      "label": "Ứng dụng",
+      "home": "Trang chủ",
+      "members": "Thành viên",
+      "chats": "Trò chuyện",
+      "gallery": "Thư viện ảnh",
+      "settings": "Cài đặt"
+    },
+    "admin": {
+      "label": "Quản trị",
+      "dashboard": "Tổng quan",
+      "reports": "Báo cáo",
+      "users": "Người dùng",
+      "audit": "Nhật ký thao tác",
+      "flags": "Gắn cờ",
+      "banList": "Danh sách cấm",
+      "support": "Hỗ trợ",
+      "settings": "Cấu hình ứng dụng",
+      "admins": "Quản trị viên",
+      "legal": "Văn bản pháp lý",
+      "metrics": "Số liệu",
+      "appeals": "Khiếu nại",
+      "campaigns": "Chiến dịch email",
+      "groups": {
+        "queues": "Hàng chờ",
+        "manage": "Quản lý",
+        "setup": "Cấu hình"
+      }
+    }
+  },
+  "auth": {
+    "signIn": "Đăng nhập",
+    "openApp": "Mở ứng dụng",
+    "signOut": "Đăng xuất",
+    "signInTitle": "Đăng nhập",
+    "subtitle": "Chào mừng đến với Boilerplate",
+    "or": "hoặc",
+    "apple": "Tiếp tục với Apple",
+    "facebook": "Tiếp tục với Facebook",
+    "legalNote": "Khi tiếp tục, bạn đồng ý với {terms} và {privacy} của chúng tôi.",
+    "troubleSigningIn": "Không đăng nhập được? Liên hệ hỗ trợ",
+    "email": {
+      "label": "Email",
+      "placeholder": "ban{'@'}example.com",
+      "submit": "Tiếp tục với email",
+      "sending": "Đang gửi mã…"
+    },
+    "code": {
+      "title": "Nhập mã xác minh",
+      "subtitle": "Mã hết hạn sau 10 phút.",
+      "label": "Mã 6 chữ số",
+      "sentTo": "Chúng tôi đã gửi mã 6 chữ số tới {email}.",
+      "submit": "Xác minh",
+      "verifying": "Đang xác minh…",
+      "changeEmail": "Dùng email khác",
+      "resend": "Gửi mã mới",
+      "resendIn": "Gửi mã mới sau {time}",
+      "sentToPhone": "Chúng tôi đã gửi mã 6 chữ số qua SMS tới {phone}.",
+      "changePhone": "Dùng số khác",
+      "demoInbox": "Demo: SMS không được gửi; hãy xem mã trong hộp thư demo tại {address}."
+    },
+    "consent": {
+      "title": "Điều khoản đã cập nhật",
+      "subtitle": "Điều khoản dịch vụ hoặc Chính sách quyền riêng tư đã thay đổi. Vui lòng xem và chấp nhận để tiếp tục.",
+      "acceptTerms": "Tôi chấp nhận {link}",
+      "acceptPrivacy": "Tôi chấp nhận {link}",
+      "accept": "Chấp nhận và tiếp tục"
+    },
+    "errors": {
+      "NETWORK": "Không kết nối được tới Boilerplate. Kiểm tra mạng và thử lại.",
+      "IDENTITY_IN_USE": "Email này đã thuộc về một tài khoản. Hãy đăng nhập bằng cách bạn đã dùng trước đó, rồi liên kết Facebook trong Cài đặt.",
+      "OTP_EXPIRED": "Mã đã hết hạn. Hãy yêu cầu mã mới.",
+      "OTP_INVALID": "Mã không đúng. Còn {attemptsLeft} lần thử.",
+      "OTP_LOCKED": "Nhập sai quá nhiều lần. Hãy yêu cầu mã mới.",
+      "OTP_COOLDOWN": "Vui lòng đợi {seconds} giây trước khi yêu cầu mã khác.",
+      "RATE_LIMITED": "Quá nhiều lần thử. Thử lại sau {seconds} giây.",
+      "INVALID_ID_TOKEN": "Đăng nhập không thành công. Vui lòng thử lại.",
+      "CONSENT_REQUIRED": "Vui lòng chấp nhận Điều khoản dịch vụ và Chính sách quyền riêng tư để tiếp tục.",
+      "CONSENT_OUTDATED": "Điều khoản vừa thay đổi. Vui lòng thử lại.",
+      "ACCOUNT_SUSPENDED": "Tài khoản của bạn bị tạm khóa đến {until}.",
+      "ACCOUNT_BANNED": "Tài khoản này đã bị cấm vì vi phạm Nguyên tắc cộng đồng.",
+      "ACCOUNT_PENDING_DELETION": "Tài khoản này sẽ bị xóa vào {purgeAt}.",
+      "PROVIDER_UNAVAILABLE": "Cách đăng nhập này hiện không khả dụng. Hãy thử bằng email.",
+      "RESTORE_UNAVAILABLE": "Không thể khôi phục tài khoản này nữa. Hãy đăng nhập lại để nhận liên kết mới."
+    },
+    "appeal": {
+      "pageTitle": "Khiếu nại",
+      "title": "Tài khoản của bạn đã bị cấm",
+      "suspendedTitle": "Tài khoản của bạn bị tạm khóa đến {date}",
+      "reason": "Lý do: {reason}",
+      "reasons": {
+        "fake_profile": "Hồ sơ giả",
+        "harassment": "Quấy rối",
+        "inappropriate_messages": "Tin nhắn không phù hợp",
+        "inappropriate_photos": "Ảnh không phù hợp",
+        "offline_behavior": "Hành vi ngoài đời",
+        "spam_scam": "Spam hoặc lừa đảo",
+        "underage": "Dưới 18 tuổi",
+        "other": "Khác"
+      },
+      "guidelines": "Đọc Nguyên tắc cộng đồng",
+      "formTitle": "Khiếu nại quyết định này",
+      "hint": "Hãy cho chúng tôi biết vì sao bạn nghĩ đây là nhầm lẫn. Bạn chỉ được khiếu nại một lần.",
+      "placeholder": "Nội dung (ít nhất {min} ký tự)",
+      "submit": "Gửi khiếu nại",
+      "sending": "Đang gửi…",
+      "close": "Quay lại đăng nhập",
+      "sent": "Cảm ơn bạn. Chúng tôi sẽ xem xét khiếu nại trong vòng 3 ngày và gửi email cho bạn.",
+      "pending": "Khiếu nại của bạn đang được xem xét. Chúng tôi sẽ gửi email cho bạn.",
+      "upheld": "Khiếu nại của bạn đã được xem xét và quyết định được giữ nguyên.",
+      "unavailable": "Quyết định này không thể khiếu nại. Hãy liên hệ hỗ trợ.",
+      "contactSupport": "Liên hệ hỗ trợ",
+      "signInFirst": "Hãy đăng nhập để khiếu nại. Nếu tài khoản của bạn bị cấm hoặc tạm khóa, bạn có thể khiếu nại từ đó.",
+      "nothingTitle": "Không có gì để kháng nghị",
+      "nothingBody": "Tài khoản của bạn đang hoạt động bình thường. Kháng nghị chỉ dành cho tài khoản bị cấm hoặc tạm khóa.",
+      "signIn": "Đăng nhập để khiếu nại",
+      "errors": {
+        "MESSAGE_LENGTH": "Hãy viết ít nhất {min} ký tự.",
+        "APPEAL_TOKEN_INVALID": "Liên kết khiếu nại đã hết hạn. Hãy đăng nhập lại để khiếu nại.",
+        "ALREADY_APPEALED": "Bạn đã khiếu nại quyết định này rồi.",
+        "NOT_ELIGIBLE": "Quyết định này không còn khiếu nại được."
+      }
+    },
+    "restore": {
+      "title": "Khôi phục tài khoản?",
+      "body": "Tài khoản của bạn sẽ bị xóa vào {date}. Khôi phục để tiếp tục.",
+      "unavailable": "Tài khoản này đã bị xóa và không thể khôi phục.",
+      "restore": "Khôi phục tài khoản",
+      "restoring": "Đang khôi phục…",
+      "notNow": "Để sau"
+    },
+    "phone": {
+      "label": "Số điện thoại",
+      "placeholder": "912 345 678",
+      "country": "Quốc gia",
+      "submit": "Tiếp tục với số điện thoại",
+      "sending": "Đang gửi mã…",
+      "usePhone": "Dùng số điện thoại",
+      "useEmail": "Dùng email"
+    }
+  },
+  "footer": {
+    "label": "Pháp lý và hỗ trợ",
+    "copyright": "© {year} Boilerplate"
+  },
+  "admin": {
+    "consoleName": "Boilerplate Admin",
+    "expandNav": "Mở rộng thanh điều hướng",
+    "collapseNav": "Thu gọn thanh điều hướng",
+    "signedOut": "Chưa đăng nhập",
+    "signIn": {
+      "title": "Đăng nhập trang quản trị",
+      "email": "Email",
+      "password": "Mật khẩu",
+      "continue": "Tiếp tục",
+      "code": "Mã xác thực",
+      "recoveryHint": "Không có điện thoại? Nhập một mã khôi phục của bạn.",
+      "back": "Quay lại",
+      "verify": "Xác minh",
+      "confirm": "Xác nhận và đăng nhập",
+      "enrolIntro": "Bắt buộc xác minh hai bước. Quét mã QR này bằng ứng dụng xác thực, rồi nhập mã 6 chữ số mà ứng dụng hiển thị.",
+      "qrAlt": "Mã QR cho ứng dụng xác thực",
+      "secretLabel": "Không quét được? Nhập khóa này thủ công",
+      "recoveryIntro": "Hãy lưu các mã khôi phục này ở nơi an toàn. Mỗi mã giúp bạn đăng nhập một lần nếu mất ứng dụng xác thực. Mã chỉ hiển thị lúc này.",
+      "copy": "Sao chép",
+      "copied": "Đã sao chép",
+      "savedCodes": "Tôi đã lưu các mã khôi phục",
+      "steps": {
+        "credentials": "Dùng email và mật khẩu quản trị của bạn.",
+        "totp": "Nhập mã từ ứng dụng xác thực.",
+        "enrol": "Thiết lập xác minh hai bước.",
+        "recovery": "Mã khôi phục của bạn"
+      }
+    },
+    "errors": {
+      "INVALID_CREDENTIALS": "Email hoặc mật khẩu không đúng.",
+      "ADMIN_LOCKED": "Quá nhiều lần thử sai. Hãy thử lại sau {until}.",
+      "INVALID_TOTP": "Mã không hợp lệ. Hãy dùng mã mới nhất.",
+      "CHALLENGE_EXPIRED": "Đăng nhập quá lâu. Vui lòng bắt đầu lại.",
+      "TOTP_ALREADY_ENROLLED": "Tài khoản này đã thiết lập xác minh hai bước.",
+      "WEAK_PASSWORD": "Hãy chọn mật khẩu dài hơn và ít phổ biến hơn.",
+      "EMAIL_IN_USE": "Đã có quản trị viên dùng email này.",
+      "SELF_CHANGE": "Bạn không thể đổi vai trò hoặc vô hiệu hóa chính mình.",
+      "LAST_ADMIN": "Đây là quản trị viên hoạt động cuối cùng; không thể hạ quyền hoặc vô hiệu hóa.",
+      "NOT_FOUND": "Không tìm thấy. Có thể mục này đã bị xóa.",
+      "FORBIDDEN": "Bạn không có quyền thực hiện thao tác này.",
+      "CONFLICT": "Người khác vừa thay đổi mục này. Hãy tải lại và thử lại.",
+      "RATE_LIMITED": "Quá nhiều yêu cầu. Hãy chờ một chút rồi thử lại.",
+      "NETWORK": "Không kết nối được máy chủ. Hãy kiểm tra kết nối.",
+      "PASSWORD_CHANGE_REQUIRED": "Hãy đổi mật khẩu trước khi làm việc khác.",
+      "CLAIMED": "{name} đang xem xét mục này.",
+      "ALREADY_RESOLVED": "Mục này đã được quyết định. Hãy tải lại để xem kết quả.",
+      "VERSION_EXISTS": "Phiên bản này đã được công bố cho văn bản và ngôn ngữ đó. Hãy chọn phiên bản mới.",
+      "NOTE_REQUIRED": "Hãy viết ghi chú để gửi email cho người yêu cầu.",
+      "NO_RECIPIENT": "Yêu cầu này không có địa chỉ email để trả lời.",
+      "ALREADY_CLOSED": "Yêu cầu này đã được đóng.",
+      "INVALID_RANGE": "Chọn khoảng từ 1 đến 366 ngày, không kết thúc sau hôm nay.",
+      "CAMPAIGN_NOT_EDITABLE": "Không thể sửa chiến dịch này nữa. Hãy tải lại để xem trạng thái hiện tại.",
+      "INVALID_SCHEDULE": "Hãy chọn thời điểm từ bây giờ đến tối đa 30 ngày tới."
+    },
+    "roles": {
+      "admin": "Quản trị viên",
+      "moderator": "Kiểm duyệt viên"
+    },
+    "memberStatus": {
+      "ONBOARDING": "Đang thiết lập",
+      "ACTIVE": "Hoạt động",
+      "PAUSED": "Tạm dừng",
+      "HIDDEN": "Bị ẩn",
+      "SUSPENDED": "Bị tạm khóa",
+      "BANNED": "Bị cấm",
+      "DELETED": "Đã xóa"
+    },
+    "enums": {
+      "reportResolution": {
+        "ACTIONED": "Đã xử lý",
+        "NO_ACTION": "Không cần xử lý",
+        "NOT_A_VIOLATION": "Không vi phạm",
+        "WARN": "Đã cảnh cáo",
+        "SUSPEND": "Đã tạm khóa",
+        "BAN": "Đã cấm",
+        "RESTORE": "Đã khôi phục"
+      },
+      "sanctionType": {
+        "WARN": "Cảnh cáo",
+        "SUSPEND": "Tạm khóa",
+        "BAN": "Cấm",
+        "RESTORE": "Khôi phục"
+      }
+    },
+    "tier": {
+      "FREE": "Miễn phí",
+      "PLUS": "Plus",
+      "GOLD": "Gold",
+      "PLATINUM": "Platinum"
+    },
+    "reasons": {
+      "fake_profile": "Hồ sơ giả",
+      "harassment": "Quấy rối",
+      "inappropriate_messages": "Tin nhắn không phù hợp",
+      "inappropriate_photos": "Ảnh không phù hợp",
+      "offline_behavior": "Hành vi ngoài đời",
+      "spam_scam": "Spam hoặc lừa đảo",
+      "underage": "Chưa đủ tuổi",
+      "other": "Khác"
+    },
+    "users": {
+      "searchPlaceholder": "Tìm theo id, email, tên hoặc id báo cáo",
+      "allStatuses": "Mọi trạng thái",
+      "allTiers": "Mọi gói",
+      "tier": "Gói",
+      "flagged": "Bị gắn cờ",
+      "openReport": "Có báo cáo mở",
+      "deleted": "(đã xóa)",
+      "empty": "Không có thành viên nào khớp bộ lọc.",
+      "columns": {
+        "name": "Tên",
+        "email": "Email",
+        "status": "Trạng thái",
+        "flags": "Cờ",
+        "joined": "Ngày tham gia",
+        "id": "ID"
+      },
+      "title": "Người dùng"
+    },
+    "detail": {
+      "back": "Quay lại danh sách",
+      "noName": "Chưa có tên",
+      "flag": "Cờ: {type} ({priority})",
+      "suspendedUntil": "Tạm khóa đến {date}",
+      "none": "Không có gì.",
+      "onBanList": "Trong danh sách cấm",
+      "yes": "Có",
+      "no": "Không",
+      "hidden": "Bị ẩn (cần quyền xem dữ liệu riêng tư)",
+      "tabs": {
+        "profile": "Hồ sơ",
+        "photos": "Ảnh",
+        "reports": "Báo cáo",
+        "moderation": "Lịch sử kiểm duyệt",
+        "sessions": "Phiên đăng nhập"
+      },
+      "account": "Tài khoản",
+      "profile": "Hồ sơ",
+      "activity": "Hoạt động",
+      "email": "Email",
+      "signInMethods": "Cách đăng nhập",
+      "joined": "Ngày tham gia",
+      "lastActive": "Hoạt động gần nhất",
+      "deletedAt": "Đã xóa",
+      "purgeAfter": "xóa hẳn sau {date}",
+      "subscription": "Gói đăng ký",
+      "expires": "hết hạn {date}",
+      "locale": "Ngôn ngữ",
+      "counts": {
+        "messagesSent": "Tin nhắn đã gửi",
+        "reportsReceived": "Bị báo cáo",
+        "reportsMade": "Đã báo cáo",
+        "blocksMade": "Đã chặn",
+        "blocksReceived": "Bị chặn"
+      },
+      "photos": {
+        "uploaded": "Tải lên",
+        "deleted": "Đã xóa",
+        "image": "Ảnh"
+      },
+      "reportsReceived": "Báo cáo nhận được",
+      "reportsMade": "Báo cáo đã gửi",
+      "reports": {
+        "reasons": "Lý do",
+        "reporter": "Người báo cáo",
+        "target": "Thành viên bị báo cáo",
+        "status": "Trạng thái",
+        "created": "Ngày tạo",
+        "resolved": "Ngày xử lý"
+      },
+      "sanctions": "Xử phạt",
+      "sanction": {
+        "type": "Loại",
+        "reason": "Lý do",
+        "note": "Ghi chú",
+        "expires": "Kết thúc",
+        "created": "Ngày"
+      },
+      "history": "Lịch sử kiểm duyệt",
+      "session": {
+        "device": "Thiết bị",
+        "platform": "Nền tảng",
+        "ip": "IP",
+        "lastUsed": "Dùng gần nhất",
+        "created": "Bắt đầu"
+      },
+      "title": "Người dùng {id}"
+    },
+    "actions": {
+      "reason": "Lý do",
+      "reasonPlaceholder": "Chọn lý do",
+      "days": "Số ngày",
+      "daysRange": "Từ {min} đến {max} ngày.",
+      "note": "Ghi chú",
+      "noteHint": "Tối thiểu {min} ký tự. Chỉ kiểm duyệt viên thấy; thành viên nhận thông báo chung.",
+      "confirmTitle": "Vui lòng xác nhận",
+      "back": "Quay lại",
+      "cancel": "Hủy",
+      "continue": "Tiếp tục",
+      "warn": {
+        "button": "Cảnh cáo",
+        "title": "Cảnh cáo thành viên",
+        "effect": "Thành viên sẽ thấy cảnh cáo kèm Nguyên tắc cộng đồng ở lần mở ứng dụng tiếp theo.",
+        "confirm": "Gửi cảnh cáo",
+        "done": "Đã ghi nhận cảnh cáo.",
+        "intro": "Ghi nhận cảnh cáo cho thành viên này."
+      },
+      "suspend": {
+        "button": "Tạm khóa",
+        "title": "Tạm khóa thành viên",
+        "effect": "Thao tác này kết thúc các phiên đăng nhập và ẩn hồ sơ trong {days} ngày. Các cuộc trò chuyện được giữ và trở lại khi hết hạn.",
+        "confirm": "Tạm khóa",
+        "done": "Đã tạm khóa thành viên.",
+        "intro": "Tạm khóa thành viên này trong một số ngày."
+      },
+      "ban": {
+        "button": "Cấm",
+        "title": "Cấm thành viên",
+        "effect": "Thao tác này kết thúc các phiên đăng nhập, gỡ hồ sơ, đóng các cuộc trò chuyện và thêm danh tính vào danh sách cấm. Đây là vĩnh viễn.",
+        "confirm": "Cấm vĩnh viễn",
+        "done": "Đã cấm thành viên.",
+        "intro": "Cấm vĩnh viễn thành viên này."
+      },
+      "restore": {
+        "button": "Khôi phục",
+        "title": "Khôi phục thành viên",
+        "effect": "Thao tác này gỡ tạm khóa, lệnh cấm hoặc ẩn tự động và xóa các mục cấm từ lệnh cấm đó. Các cuộc trò chuyện đã đóng do bị cấm không được mở lại.",
+        "confirm": "Khôi phục",
+        "done": "Đã khôi phục thành viên.",
+        "intro": "Gỡ tạm khóa, lệnh cấm hoặc ẩn tự động của thành viên này."
+      },
+      "field": "Trường cần xóa",
+      "fieldPlaceholder": "Chọn trường"
+    },
+    "audit": {
+      "columns": {
+        "date": "Ngày",
+        "action": "Hành động",
+        "actor": "Người thực hiện",
+        "entity": "Đối tượng",
+        "target": "Thành viên liên quan"
+      },
+      "allActions": "Mọi hành động",
+      "idPlaceholder": "ID",
+      "from": "Từ",
+      "to": "Đến",
+      "apply": "Áp dụng",
+      "clear": "Xóa lọc",
+      "empty": "Không có sự kiện nào khớp bộ lọc.",
+      "system": "Hệ thống",
+      "requestId": "Yêu cầu",
+      "field": "Trường",
+      "before": "Trước",
+      "after": "Sau",
+      "noChanges": "Không có dữ liệu trước / sau.",
+      "actions": {
+        "admin_sign_in": "Quản trị viên đăng nhập",
+        "admin_sign_in_failed": "Đăng nhập quản trị thất bại",
+        "admin_locked": "Quản trị viên bị khóa",
+        "admin_sign_out": "Quản trị viên đăng xuất",
+        "admin_totp_enrolled": "Đã thiết lập ứng dụng xác thực",
+        "admin_totp_reset": "Đã đặt lại ứng dụng xác thực",
+        "admin_password_change": "Đã đổi mật khẩu",
+        "admin_create": "Đã mời quản trị viên",
+        "admin_role_set": "Đã đổi vai trò quản trị",
+        "admin_disable": "Đã vô hiệu hóa quản trị viên",
+        "admin_enable": "Đã kích hoạt quản trị viên",
+        "permission_denied": "Bị từ chối quyền",
+        "user_hide": "Đã ẩn thành viên",
+        "user_warn": "Đã cảnh cáo thành viên",
+        "user_suspend": "Đã tạm khóa thành viên",
+        "user_ban": "Đã cấm thành viên",
+        "user_restore": "Đã khôi phục thành viên",
+        "user_privileges_set": "Đã đổi đặc quyền thành viên",
+        "user_roles_set": "Đã đổi vai trò thành viên",
+        "role_create": "Đã tạo vai trò",
+        "role_update": "Đã cập nhật vai trò",
+        "role_delete": "Đã xóa vai trò",
+        "report_resolve": "Đã xử lý báo cáo",
+        "flag_dismiss": "Đã bỏ qua cờ",
+        "evidence_view": "Đã xem bằng chứng",
+        "ban_list_add": "Đã thêm vào danh sách cấm",
+        "ban_list_remove": "Đã gỡ khỏi danh sách cấm",
+        "appeal_uphold": "Giữ nguyên quyết định khiếu nại",
+        "appeal_overturn": "Đã đảo ngược quyết định",
+        "app_config_update": "Đã cập nhật cài đặt ứng dụng",
+        "legal_document_publish": "Đã công bố văn bản pháp lý",
+        "support_request_close": "Đã đóng yêu cầu hỗ trợ",
+        "campaign_create": "Đã tạo chiến dịch",
+        "campaign_update": "Đã cập nhật chiến dịch",
+        "campaign_schedule": "Đã lên lịch chiến dịch",
+        "campaign_test_send": "Đã gửi thử chiến dịch"
+      },
+      "title": "Nhật ký thao tác"
+    },
+    "accounts": {
+      "columns": {
+        "email": "Email",
+        "role": "Vai trò",
+        "status": "Trạng thái",
+        "totp": "Hai bước",
+        "lastSignIn": "Đăng nhập gần nhất",
+        "actions": "Thao tác"
+      },
+      "status": {
+        "ACTIVE": "Hoạt động",
+        "DISABLED": "Vô hiệu"
+      },
+      "you": "bạn",
+      "locked": "Bị khóa",
+      "mustChangePassword": "Phải đổi mật khẩu",
+      "totpOn": "Bật",
+      "totpOff": "Chưa thiết lập",
+      "roleChanged": "Đã đổi vai trò cho {email}.",
+      "invite": {
+        "button": "Mời quản trị viên",
+        "title": "Mời quản trị viên",
+        "body": "Họ nhận mật khẩu tạm thời và phải đổi mật khẩu, thiết lập xác minh hai bước ở lần đăng nhập đầu.",
+        "submit": "Tạo tài khoản",
+        "created": "Đã tạo tài khoản cho {email}.",
+        "onceOnly": "Mật khẩu này chỉ hiển thị một lần.",
+        "done": "Xong",
+        "emailQueued": "Email mời kèm mật khẩu tạm thời này đang được gửi.",
+        "emailNotQueued": "Không gửi được email mời. Hãy trao mật khẩu tạm thời này qua kênh an toàn."
+      },
+      "disable": {
+        "button": "Vô hiệu hóa",
+        "title": "Vô hiệu hóa quản trị viên này?",
+        "body": "{email} bị đăng xuất khỏi mọi nơi và không thể đăng nhập cho đến khi được bật lại.",
+        "done": "Đã vô hiệu hóa {email}."
+      },
+      "enable": {
+        "button": "Bật lại",
+        "done": "Đã bật lại {email}."
+      },
+      "resetTotp": {
+        "button": "Đặt lại hai bước",
+        "title": "Đặt lại xác minh hai bước?",
+        "body": "{email} bị đăng xuất khỏi mọi nơi và phải thiết lập lại ứng dụng xác thực ở lần đăng nhập tới.",
+        "done": "Đã đặt lại hai bước cho {email}."
+      },
+      "title": "Quản trị viên"
+    },
+    "account": {
+      "menu": "Tài khoản",
+      "title": "Tài khoản của bạn",
+      "email": "Email",
+      "role": "Vai trò",
+      "totp": "Hai bước",
+      "mustChangeTitle": "Đổi mật khẩu để tiếp tục",
+      "mustChangeBody": "Tài khoản của bạn đang dùng mật khẩu tạm thời. Hãy đặt mật khẩu riêng trước khi dùng trang quản trị.",
+      "changePassword": "Đổi mật khẩu",
+      "changePasswordHint": "Tối thiểu {min} ký tự. Các phiên quản trị khác của bạn sẽ bị đăng xuất.",
+      "currentPassword": "Mật khẩu hiện tại",
+      "newPassword": "Mật khẩu mới",
+      "confirmPassword": "Nhập lại mật khẩu mới",
+      "tooShort": "Dùng ít nhất {min} ký tự.",
+      "sameAsCurrent": "Hãy chọn mật khẩu khác mật khẩu hiện tại.",
+      "mismatch": "Mật khẩu không khớp.",
+      "submit": "Đổi mật khẩu",
+      "changed": "Đã đổi mật khẩu."
+    },
+    "queues": {
+      "dashboard": {
+        "openReports": "Báo cáo đang mở",
+        "autoHidden": "Thành viên bị tự động ẩn",
+        "openFlags": "Cờ đang mở",
+        "myClaims": "Mục tôi đang xem xét",
+        "oldest": "Cũ nhất {age}",
+        "pendingAppeals": "Khiếu nại cần xem xét",
+        "title": "Tổng quan"
+      },
+      "appeal": {
+        "intro": "Thành viên khiếu nại lệnh cấm hoặc tạm khóa, cũ nhất trước. Trả lời trong vòng 3 ngày.",
+        "statusFilter": "Trạng thái",
+        "status": {
+          "PENDING": "Đang chờ",
+          "UPHELD": "Giữ nguyên",
+          "OVERTURNED": "Đã huỷ bỏ"
+        },
+        "type": {
+          "BAN": "Cấm",
+          "SUSPEND": "Tạm khóa",
+          "WARN": "Cảnh cáo",
+          "RESTORE": "Khôi phục"
+        },
+        "message": "Khiếu nại của thành viên",
+        "action": "Quyết định ban đầu",
+        "until": "Đến {date}",
+        "by": "Bởi {name}",
+        "banEntries": "Không có mục trong danh sách cấm | 1 mục trong danh sách cấm | {count} mục trong danh sách cấm",
+        "sourceReport": "Mở báo cáo dẫn đến quyết định này",
+        "reports": "Báo cáo về thành viên này ({count})",
+        "evidence": "{count} bằng chứng | {count} bằng chứng",
+        "decisionNote": "Ghi chú quyết định",
+        "uphold": {
+          "button": "Giữ nguyên",
+          "title": "Giữ nguyên quyết định",
+          "effect": "Hình phạt được giữ. Thành viên nhận email báo quyết định được giữ nguyên.",
+          "confirm": "Giữ nguyên",
+          "done": "Đã giữ nguyên khiếu nại."
+        },
+        "overturn": {
+          "button": "Huỷ bỏ",
+          "title": "Huỷ bỏ quyết định",
+          "effect": "Thao tác này khôi phục thành viên và xoá các mục trong danh sách cấm của lệnh cấm đó. Thành viên nhận email báo có thể đăng nhập lại.",
+          "confirm": "Huỷ bỏ và khôi phục",
+          "done": "Đã huỷ bỏ quyết định; thành viên đã được khôi phục."
+        },
+        "title": "Khiếu nại",
+        "emptyTitle": "Không có khiếu nại cần xem xét",
+        "emptyBody": "Khiếu nại của thành viên bị cấm hoặc tạm khóa sẽ xuất hiện ở đây."
+      },
+      "report": {
+        "columns": {
+          "target": "Thành viên bị báo cáo",
+          "signals": "Tín hiệu",
+          "reasons": "Lý do",
+          "openAgainst": "Đang mở với thành viên",
+          "status": "Trạng thái",
+          "age": "Gửi lúc",
+          "claim": "Người xem xét"
+        },
+        "tabs": {
+          "open": "Đang mở",
+          "ACTIONED": "Đã xử lý",
+          "DISMISSED": "Đã bỏ qua"
+        },
+        "autoHidden": "Tự động ẩn",
+        "urgent": "Khẩn cấp",
+        "lowTrust": "Người báo cáo độ tin cậy thấp",
+        "allReasons": "Tất cả lý do",
+        "autoHiddenCount": "{count} thành viên bị tự động ẩn",
+        "empty": "Không có báo cáo nào.",
+        "closesAll": "Thao tác này cũng đóng mọi báo cáo đang mở về thành viên này.",
+        "queueEmpty": "Không còn báo cáo đang mở trong hàng đợi.",
+        "back": "Hàng đợi báo cáo",
+        "heading": "Báo cáo về {name}",
+        "dismiss": "Bỏ qua",
+        "takeAction": "Xử lý",
+        "next": "Tiếp",
+        "case": "Báo cáo",
+        "reported": "Thành viên bị báo cáo",
+        "reporter": "Người báo cáo",
+        "context": "Gửi từ",
+        "filed": "Gửi lúc",
+        "resolved": "Giải quyết lúc",
+        "details": "Chi tiết",
+        "openAgainst": "Các báo cáo khác về {name} ({count} đang mở)",
+        "title": "Báo cáo",
+        "detailTitle": "Báo cáo {id}"
+      },
+      "reportStatus": {
+        "OPEN": "Đang mở",
+        "IN_REVIEW": "Đang xem xét",
+        "ACTIONED": "Đã xử lý",
+        "DISMISSED": "Đã bỏ qua"
+      },
+      "reportContext": {
+        "CHAT": "Trò chuyện",
+        "PROFILE": "Hồ sơ thành viên"
+      },
+      "claim": {
+        "heldBy": "{name} đang xem xét",
+        "heldByUntil": "{name} đang xem xét đến {until}. Bạn có thể xem nhưng không thể quyết định."
+      },
+      "evidence": {
+        "heading": "Bằng chứng",
+        "none": "Không có bằng chứng nào được lưu cho báo cáo này.",
+        "title": "Ảnh chụp lúc {date}",
+        "profile": "Hồ sơ tại thời điểm đó",
+        "fields": {
+          "firstName": "Tên",
+          "jobTitle": "Chức danh",
+          "company": "Công ty",
+          "school": "Trường",
+          "bio": "Giới thiệu"
+        },
+        "noProfile": "Không có ảnh chụp hồ sơ.",
+        "chat": "Nội dung trò chuyện",
+        "noChat": "Không có nội dung trò chuyện (không đính kèm, hoặc bạn không có quyền xem bằng chứng).",
+        "purged": "Cuộc trò chuyện đã bị xóa khi báo cáo được gửi.",
+        "unsent": "Đã thu hồi {date}",
+        "noMessages": "Cuộc trò chuyện không có tin nhắn.",
+        "reporter": "Người báo cáo",
+        "gifAlt": "GIF"
+      },
+      "dismiss": {
+        "title": "Bỏ qua báo cáo",
+        "intro": "Chỉ đóng báo cáo này. Các báo cáo đang mở khác về thành viên vẫn ở trong hàng đợi.",
+        "reason": "Kết quả",
+        "reasons": {
+          "NO_ACTION": "Không cần xử lý",
+          "NOT_A_VIOLATION": "Không vi phạm"
+        },
+        "lowersTrust": "Không vi phạm sẽ giảm trọng số các báo cáo sau này của người báo cáo.",
+        "confirm": "Bỏ qua báo cáo",
+        "done": "Đã bỏ qua báo cáo."
+      },
+      "flagTypes": {
+        "RATE_LIMITED": "Bị giới hạn tần suất",
+        "AUTO_HIDDEN": "Tự động ẩn",
+        "OFFENSIVE_MESSAGES": "Tin nhắn xúc phạm"
+      },
+      "flags": {
+        "all": "Tất cả",
+        "empty": "Không có cờ nào đang mở.",
+        "columns": {
+          "member": "Thành viên",
+          "type": "Cờ",
+          "details": "Chi tiết",
+          "age": "Gắn lúc"
+        },
+        "dismiss": "Bỏ qua",
+        "dismissTitle": "Bỏ qua cờ",
+        "dismissIntro": "Đóng cờ này mà không xử phạt. Để xử phạt thành viên, hãy mở trang của họ.",
+        "dismissAutoHidden": "Đóng cờ này và hiển thị lại thành viên. Các báo cáo đang mở về họ vẫn ở trong hàng đợi báo cáo.",
+        "dismissed": "Đã bỏ qua cờ.",
+        "title": "Gắn cờ"
+      }
+    },
+    "config": {
+      "updatedAt": "Thay đổi lần cuối {date}",
+      "platform": {
+        "Ios": "iOS",
+        "Android": "Android"
+      },
+      "versionsHint": "Bản dựng thấp hơn phiên bản tối thiểu phải cập nhật để tiếp tục. Bản dựng thấp hơn phiên bản mới nhất sẽ thấy thông báo cập nhật có thể bỏ qua.",
+      "minVersion": "Phiên bản tối thiểu",
+      "latestVersion": "Phiên bản mới nhất",
+      "storeUrl": "Đường dẫn cửa hàng",
+      "versionFormat": "Dùng dạng major.minor.patch, ví dụ 1.2.0.",
+      "urlFormat": "Nhập đường dẫn http(s) đầy đủ.",
+      "latestBelowMin": "Phiên bản mới nhất không được thấp hơn phiên bản tối thiểu.",
+      "maintenance": {
+        "title": "Chế độ bảo trì",
+        "hint": "Khi bật, ứng dụng hiển thị màn hình bảo trì chặn mọi thao tác và API từ chối yêu cầu của thành viên. Trang quản trị vẫn hoạt động.",
+        "on": "Đang bật bảo trì",
+        "off": "Đang tắt bảo trì",
+        "messageEn": "Thông báo (tiếng Anh)",
+        "messageVi": "Thông báo (tiếng Việt)",
+        "endsAt": "Dự kiến hoạt động lại lúc",
+        "endsAtHint": "Không bắt buộc, theo giờ địa phương của bạn. Hiển thị cho thành viên; không tự động tắt bảo trì."
+      },
+      "reset": "Bỏ thay đổi",
+      "save": "Lưu",
+      "saved": "Đã lưu cấu hình ứng dụng.",
+      "confirm": {
+        "title": "Áp dụng các thay đổi này?",
+        "maintenance": "Bật bảo trì sẽ chặn mọi thành viên trong ứng dụng cho đến khi bạn tắt.",
+        "minVersion": "Bản dựng {platform} thấp hơn {version} sẽ bị chặn cho đến khi cập nhật.",
+        "button": "Áp dụng"
+      },
+      "title": "Cấu hình ứng dụng"
+    },
+    "legal": {
+      "columns": {
+        "document": "Văn bản"
+      },
+      "type": {
+        "TERMS": "Điều khoản dịch vụ",
+        "PRIVACY": "Chính sách quyền riêng tư",
+        "COMMUNITY_GUIDELINES": "Nguyên tắc cộng đồng"
+      },
+      "locale": {
+        "EN": "Tiếng Anh",
+        "VI": "Tiếng Việt"
+      },
+      "language": "Ngôn ngữ",
+      "version": "Phiên bản",
+      "versionFormat": "Tối đa 32 ký tự gồm chữ, số, dấu chấm, gạch ngang hoặc gạch dưới, ví dụ 2026-11-01.",
+      "otherLocaleVersion": "Ngôn ngữ còn lại đang ở phiên bản {version}. Hãy công bố cả hai ngôn ngữ cùng một phiên bản.",
+      "notPublished": "Chưa công bố",
+      "edit": "Sửa văn bản này",
+      "newVersion": "Công bố phiên bản mới",
+      "newVersionHint": "Phiên bản đã công bố không bao giờ được sửa: mỗi lần công bố thêm một phiên bản mới. Bản tiếng Anh quyết định phiên bản hiện hành.",
+      "currentIs": "Hiện hành: phiên bản {version}, công bố {date}",
+      "startFromCurrent": "Bắt đầu từ nội dung hiện hành",
+      "reconsentWarning": "Công bố phiên bản mới của Điều khoản dịch vụ hoặc Chính sách quyền riêng tư buộc mọi thành viên đồng ý lại trước khi tiếp tục dùng ứng dụng.",
+      "publish": "Công bố",
+      "published": "Đã công bố {type} phiên bản {version}.",
+      "confirm": {
+        "title": "Công bố phiên bản này?",
+        "body": "{type} ({locale}) phiên bản {version} sẽ có hiệu lực ngay trên trang web và trong ứng dụng."
+      },
+      "editor": {
+        "write": "Soạn",
+        "preview": "Xem trước",
+        "placeholder": "Markdown: # tiêu đề, danh sách, **đậm**, [liên kết](https://…)",
+        "empty": "Chưa có gì để xem trước."
+      },
+      "title": "Văn bản pháp lý"
+    },
+    "support": {
+      "allStatuses": "Mọi trạng thái",
+      "allCategories": "Mọi danh mục",
+      "columns": {
+        "category": "Danh mục",
+        "message": "Nội dung",
+        "email": "Email",
+        "status": "Trạng thái",
+        "created": "Nhận lúc"
+      },
+      "status": {
+        "OPEN": "Đang mở",
+        "CLOSED": "Đã đóng"
+      },
+      "category": {
+        "ACCOUNT": "Tài khoản",
+        "BILLING": "Thanh toán",
+        "SAFETY": "An toàn",
+        "BUG": "Lỗi",
+        "FEEDBACK": "Góp ý",
+        "OTHER": "Khác"
+      },
+      "empty": "Không có yêu cầu hỗ trợ nào khớp bộ lọc.",
+      "total": "{count} yêu cầu",
+      "member": "Thành viên",
+      "signedOut": "Chưa đăng nhập",
+      "app": "Ứng dụng",
+      "locale": "Ngôn ngữ",
+      "closedAt": "Đã đóng",
+      "message": "Nội dung",
+      "note": "Ghi chú",
+      "notePlaceholder": "Đã xử lý thế nào. Chỉ nội bộ, trừ khi bạn gửi email.",
+      "replyToMember": "Gửi ghi chú này qua email cho người yêu cầu",
+      "replyHint": "Gửi bằng ngôn ngữ của họ tới email trên biểu mẫu hoặc email tài khoản.",
+      "noteRequired": "Hãy viết ghi chú để gửi email cho người yêu cầu.",
+      "close": "Đóng yêu cầu",
+      "closeAndReply": "Đóng và gửi email",
+      "closed": "Đã đóng yêu cầu.",
+      "closedAndReplied": "Đã đóng yêu cầu và xếp hàng gửi trả lời.",
+      "title": "Yêu cầu hỗ trợ"
+    },
+    "metrics": {
+      "names": {
+        "DAU": "Người dùng hoạt động hằng ngày",
+        "WAU": "Người dùng hoạt động hằng tuần",
+        "MAU": "Người dùng hoạt động hằng tháng",
+        "SIGN_UPS": "Đăng ký mới",
+        "ONBOARDING_COMPLETIONS": "Hoàn tất giới thiệu",
+        "FIRST_MESSAGES": "Tin nhắn đầu tiên",
+        "MESSAGES": "Tin nhắn",
+        "REPORTS": "Báo cáo",
+        "BANS": "Lệnh cấm",
+        "ACTIVE_SUBSCRIPTIONS": "Gói đăng ký đang hoạt động",
+        "REVENUE": "Doanh thu (ước tính gộp)"
+      },
+      "aggregation": {
+        "SUM": "Tổng trong kỳ",
+        "AVERAGE": "Trung bình mỗi ngày trong kỳ",
+        "LAST": "Ngày gần nhất trong kỳ"
+      },
+      "platforms": {
+        "IOS": "iOS",
+        "ANDROID": "Android",
+        "WEB": "Web"
+      },
+      "stores": {
+        "APP_STORE": "App Store",
+        "PLAY_STORE": "Google Play"
+      },
+      "range": "Khoảng thời gian",
+      "lastDays": "{count} ngày qua",
+      "custom": "Tùy chọn",
+      "from": "Từ",
+      "to": "Đến",
+      "platform": "Nền tảng",
+      "allPlatforms": "Mọi nền tảng",
+      "exportCsv": "Xuất CSV",
+      "new": "Mới",
+      "vsPrevious": "so với kỳ trước",
+      "timeZoneNote": "Ngày theo giờ Việt Nam (UTC+7).",
+      "latestDayNote": "Số liệu được tính mỗi đêm; một ngày xuất hiện sau 00:30 giờ Việt Nam. Ngày chưa được tính hiển thị 0.",
+      "invalidRange": "Chọn khoảng từ 1 đến 366 ngày, không kết thúc sau hôm nay.",
+      "title": "Số liệu"
+    },
+    "campaigns": {
+      "new": "Chiến dịch mới",
+      "empty": "Chưa có chiến dịch nào.",
+      "loadMore": "Tải thêm",
+      "columns": {
+        "name": "Tên",
+        "status": "Trạng thái",
+        "segment": "Đối tượng",
+        "scheduledAt": "Thời điểm gửi"
+      },
+      "stats": {
+        "recipients": "Người nhận",
+        "queued": "Đang chờ",
+        "sent": "Đã gửi",
+        "skipped": "Bỏ qua",
+        "failed": "Lỗi",
+        "opened": "Đã mở"
+      },
+      "status": {
+        "DRAFT": "Bản nháp",
+        "SCHEDULED": "Đã lên lịch",
+        "SENDING": "Đang gửi",
+        "SENT": "Đã gửi",
+        "CANCELLED": "Đã hủy"
+      },
+      "segments": {
+        "ALL_OPTED_IN": "Tất cả người đã đồng ý",
+        "INACTIVE_14_DAYS": "Không hoạt động từ 14 ngày",
+        "INACTIVE_30_DAYS": "Không hoạt động từ 30 ngày",
+        "NO_PHOTOS": "Chưa có ảnh"
+      },
+      "locales": {
+        "EN": "Tiếng Anh",
+        "VI": "Tiếng Việt"
+      },
+      "fields": {
+        "name": "Tên nội bộ",
+        "segment": "Đối tượng",
+        "subject": "Tiêu đề",
+        "preview": "Dòng xem trước (không bắt buộc)",
+        "body": "Nội dung",
+        "ctaLabel": "Nhãn nút (không bắt buộc)",
+        "ctaUrl": "Liên kết của nút (không bắt buộc, dùng chung cho hai ngôn ngữ)"
+      },
+      "bodyHint": "Văn bản thuần. Một dòng trống bắt đầu đoạn mới; {'{firstName}'} được thay bằng tên của thành viên.",
+      "audience": "Số thành viên sẽ nhận nếu gửi bây giờ: {count}",
+      "save": "Lưu bản nháp",
+      "saved": "Đã lưu bản nháp.",
+      "preview": "Xem trước",
+      "testSend": "Gửi thử cho tôi",
+      "testSent": "Đã gửi thử đến email quản trị của bạn.",
+      "schedule": "Lên lịch",
+      "scheduleTitle": "Lên lịch chiến dịch",
+      "scheduleIntro": "Email gửi đến thành viên thuộc \"{segment}\" đã đồng ý nhận khi bắt đầu gửi, hiện khoảng {count} người. Thành viên đã nhận email tiếp thị trong 7 ngày qua sẽ được bỏ qua.",
+      "sendNow": "Gửi ngay",
+      "sendLater": "Gửi lúc (giờ địa phương của bạn)",
+      "scheduleHint": "Tối đa 30 ngày tới. Bạn có thể hủy cho đến khi bắt đầu gửi.",
+      "confirmSchedule": "Lên lịch",
+      "scheduled": "Đã lên lịch chiến dịch.",
+      "cancel": "Hủy gửi",
+      "cancelTitle": "Hủy chiến dịch này?",
+      "cancelIntro": "Chiến dịch trở lại bản nháp và không có email nào được gửi. Bạn có thể sửa và lên lịch lại.",
+      "cancelled": "Chiến dịch đã trở lại bản nháp.",
+      "title": "Chiến dịch email"
+    },
+    "banList": {
+      "title": "Danh sách cấm",
+      "emptyTitle": "Chưa có mục nào",
+      "emptyBody": "Email và danh tính đăng nhập bị cấm sẽ được liệt kê tại đây.",
+      "add": "Thêm mục",
+      "addHint": "Giá trị được băm khi lưu và không bao giờ được lưu trữ hay hiển thị lại. Giá trị đã có trong danh sách giữ nguyên mục cũ.",
+      "addConfirm": "Thêm vào danh sách cấm",
+      "added": "Đã thêm vào danh sách cấm.",
+      "value": "Giá trị",
+      "valuePlaceholder": {
+        "EMAIL": "ten{'@'}example.com",
+        "PHONE": "+84 912 345 678",
+        "PROVIDER_SUBJECT": "google:1234567890"
+      },
+      "noteHint": "Tối thiểu {min} ký tự. Chỉ nhân viên xem được.",
+      "remove": "Xoá",
+      "removeTitle": "Xoá mục này?",
+      "removeBody": "{kind} có mã băm {hash}… sẽ có thể đăng ký lại sau khi xoá.",
+      "removeConfirm": "Xoá mục",
+      "removed": "Đã xoá mục.",
+      "manual": "Thêm thủ công",
+      "kinds": {
+        "EMAIL": "Email",
+        "PHONE": "Số điện thoại",
+        "PROVIDER_SUBJECT": "Danh tính đăng nhập"
+      },
+      "columns": {
+        "kind": "Loại",
+        "hash": "Mã băm",
+        "reason": "Lý do",
+        "member": "Thành viên",
+        "createdBy": "Người tạo",
+        "createdAt": "Ngày tạo"
+      }
+    }
+  },
+  "legal": {
+    "version": "Phiên bản {version}",
+    "published": "Công bố ngày {date}",
+    "englishOnly": "Tài liệu này chưa có bằng ngôn ngữ của bạn. Đang hiển thị bản tiếng Anh.",
+    "loadFailedTitle": "Không thể tải tài liệu này",
+    "loadFailedBody": "Hãy kiểm tra kết nối và thử lại sau ít phút.",
+    "missingTitle": "Tài liệu này chưa được công bố",
+    "missingBody": "Vui lòng quay lại sau.",
+    "descriptions": {
+      "terms": "Điều khoản áp dụng khi bạn sử dụng Boilerplate.",
+      "privacy": "Boilerplate thu thập dữ liệu nào, vì sao, và các lựa chọn của bạn.",
+      "communityGuidelines": "Những quy tắc giữ Boilerplate tử tế và an toàn cho mọi người."
+    },
+    "terms": {
+      "title": "Điều khoản dịch vụ"
+    },
+    "privacy": {
+      "title": "Chính sách quyền riêng tư"
+    },
+    "communityGuidelines": {
+      "title": "Tiêu chuẩn cộng đồng"
+    }
+  },
+  "support": {
+    "description": "Liên hệ hỗ trợ Boilerplate: tài khoản, an toàn, thanh toán, lỗi và góp ý.",
+    "intro": "Hãy cho chúng tôi biết điều đã xảy ra, chúng tôi sẽ trả lời qua email. Để báo cáo một người, hãy dùng nút Báo cáo trong hồ sơ hoặc cuộc trò chuyện của họ để chúng tôi xử lý nhanh hơn.",
+    "categories": {
+      "SAFETY": "An toàn",
+      "ACCOUNT": "Tài khoản",
+      "BILLING": "Thanh toán",
+      "BUG": "Có lỗi xảy ra",
+      "FEEDBACK": "Góp ý",
+      "OTHER": "Khác"
+    },
+    "form": {
+      "email": "Email của bạn",
+      "emailPlaceholder": "ban{'@'}example.com",
+      "category": "Chủ đề",
+      "categoryPlaceholder": "Chọn một chủ đề",
+      "message": "Nội dung",
+      "messagePlaceholder": "Mô tả vấn đề hoặc ý tưởng của bạn",
+      "safetyHint": "Để báo cáo một thành viên, hãy mở hồ sơ hoặc cuộc trò chuyện của họ và chọn Báo cáo. Dùng biểu mẫu này cho các vấn đề an toàn khác.",
+      "screenshot": {
+        "label": "Ảnh chụp màn hình (không bắt buộc)",
+        "add": "Thêm ảnh chụp màn hình",
+        "remove": "Xóa ảnh chụp màn hình",
+        "hint": "Chọn ảnh hoặc dán ảnh vào đây. JPEG, PNG hoặc WebP, tối đa 5 MB; chỉ đội hỗ trợ nhìn thấy ảnh này."
+      },
+      "submit": "Gửi",
+      "sending": "Đang gửi…",
+      "errors": {
+        "RATE_LIMITED": "Hôm nay bạn đã gửi tối đa số yêu cầu. Vui lòng thử lại vào ngày mai.",
+        "SCREENSHOT_TYPE": "Hãy dùng ảnh JPEG, PNG hoặc WebP.",
+        "SCREENSHOT_TOO_LARGE": "Ảnh chụp màn hình quá lớn (tối đa 5 MB).",
+        "INVALID_ATTACHMENT": "Không đính kèm được ảnh chụp màn hình. Hãy xóa hoặc chọn lại ảnh."
+      },
+      "validation": {
+        "email": "Hãy nhập địa chỉ email hợp lệ.",
+        "category": "Hãy chọn một chủ đề.",
+        "message": "Hãy viết ít nhất {min} ký tự."
+      }
+    },
+    "success": {
+      "title": "Cảm ơn bạn, chúng tôi đã nhận được",
+      "body": "Chúng tôi đã gửi email xác nhận tới {email} và sẽ trả lời tại đó.",
+      "bodySignedIn": "Chúng tôi sẽ trả lời qua email của tài khoản bạn.",
+      "another": "Gửi yêu cầu khác"
+    },
+    "faq": {
+      "title": "Câu hỏi thường gặp",
+      "placeholder": "Sẽ có thêm câu trả lời sớm.",
+      "items": {
+        "account": {
+          "q": "Tôi không đăng nhập được",
+          "a": "Hãy yêu cầu mã mới ở màn hình đăng nhập. Nếu vẫn lỗi, hãy cho chúng tôi biết email bạn dùng trong biểu mẫu phía trên."
+        },
+        "safety": {
+          "q": "Có người làm phiền tôi",
+          "a": "Hãy chặn họ từ hồ sơ hoặc cuộc trò chuyện, rồi báo cáo. Họ sẽ không được báo."
+        },
+        "delete": {
+          "q": "Làm sao để xoá tài khoản?",
+          "a": "Mở Cài đặt trong ứng dụng hoặc trên web và chọn Xoá tài khoản."
+        },
+        "report": {
+          "q": "Làm sao để báo cáo một người?",
+          "a": "Mở hồ sơ của họ hoặc cuộc trò chuyện, rồi chọn Báo cáo."
+        }
+      }
+    },
+    "title": "Hỗ trợ"
+  },
+  "maintenance": {
+    "title": "Sẽ sớm quay lại",
+    "body": "Boilerplate đang bảo trì. Chúng tôi sẽ sớm hoạt động trở lại.",
+    "until": "Dự kiến hoạt động lại lúc {date}"
+  },
+  "errorPage": {
+    "notFoundTitle": "Không tìm thấy trang",
+    "notFoundBody": "Trang bạn tìm không tồn tại hoặc đã được chuyển đi.",
+    "genericTitle": "Đã xảy ra lỗi",
+    "genericBody": "Chúng tôi không thể hiển thị trang này. Vui lòng thử lại sau giây lát.",
+    "home": "Về trang chủ",
+    "code": "Lỗi {code}"
+  },
+  "photos": {
+    "gridLabel": "Ảnh của bạn",
+    "photoLabel": "Ảnh {position}. Kéo, hoặc nhấn Alt và phím mũi tên, để di chuyển.",
+    "main": "Ảnh chính",
+    "delete": "Xóa ảnh",
+    "add": "Thêm ảnh",
+    "hint": "Thêm tối đa 9 ảnh. Thả tệp vào đây hoặc bấm vào ô trống. Kéo để sắp xếp; ảnh đầu tiên được hiển thị trước.",
+    "errors": {
+      "UPLOAD_FAILED": "Tải lên thất bại. Hãy thử lại.",
+      "PHOTO_UNREADABLE": "Không đọc được tệp này. Hãy dùng ảnh JPEG, PNG hoặc WebP.",
+      "PHOTO_TOO_SMALL": "Ảnh quá nhỏ (cạnh ngắn nhất tối thiểu 320 px).",
+      "PHOTO_TOO_LARGE": "Ảnh lớn hơn 10 MB.",
+      "PHOTO_INVALID": "Không dùng được ảnh này. Hãy thử ảnh khác.",
+      "PHOTOS_MAX": "Bạn có thể có tối đa 9 ảnh.",
+      "PHOTOS_MIN": "Hồ sơ cần ít nhất 2 ảnh.",
+      "INVALID_ORDER": "Ảnh của bạn đã thay đổi. Tải lại và thử lại.",
+      "NOT_FOUND": "Ảnh này không còn tồn tại."
+    }
+  },
+  "gallery": {
+    "title": "Thư viện ảnh",
+    "mine": {
+      "title": "Ảnh của tôi",
+      "body": "Tải lên, sắp xếp và xoá ảnh của bạn."
+    },
+    "members": {
+      "title": "Thành viên",
+      "body": "Mở thư viện của một thành viên, hoặc chặn hay báo cáo họ.",
+      "search": "Tìm theo tên",
+      "empty": "Không tìm thấy thành viên nào.",
+      "more": "Tải thêm"
+    },
+    "member": {
+      "title": "Thư viện của thành viên",
+      "empty": "Thành viên này chưa có ảnh."
+    }
+  },
+  "onboarding": {
+    "title": "Thiết lập hồ sơ",
+    "continue": "Tiếp tục",
+    "back": "Quay lại",
+    "retry": "Thử lại",
+    "loadFailed": "Không tải được hồ sơ của bạn",
+    "progress": "Bước {step} / {total}",
+    "name": {
+      "title": "Tên của bạn là gì?",
+      "subtitle": "Đây là tên hiển thị của bạn trên Boilerplate.",
+      "label": "Tên",
+      "placeholder": "Tên của bạn",
+      "hint": "Chữ cái, khoảng trắng, dấu gạch ngang và dấu nháy đơn. Bạn có thể đổi sau."
+    },
+    "errors": {
+      "INVALID_FIRST_NAME": "Dùng 1–30 chữ cái, khoảng trắng, dấu gạch ngang hoặc dấu nháy đơn.",
+      "ONBOARDING_INCOMPLETE": "Còn thiếu một bước. Vui lòng kiểm tra lại."
+    }
+  },
+  "settings": {
+    "title": "Cài đặt",
+    "appearance": {
+      "title": "Giao diện",
+      "light": "Sáng",
+      "dark": "Tối",
+      "system": "Theo thiết bị"
+    },
+    "language": {
+      "title": "Ngôn ngữ"
+    },
+    "account": {
+      "title": "Tài khoản"
+    },
+    "email": {
+      "title": "Email",
+      "change": "Đổi",
+      "changeTitle": "Đổi email",
+      "addTitle": "Thêm email",
+      "enterNew": "Nhập địa chỉ mới. Chúng tôi sẽ gửi mã 6 chữ số đến đó.",
+      "newEmail": "Email mới",
+      "sendCode": "Gửi mã",
+      "codeSent": "Nhập mã chúng tôi đã gửi đến {email}.",
+      "back": "Dùng địa chỉ khác",
+      "confirm": "Xác nhận",
+      "changed": "Đã cập nhật email"
+    },
+    "methods": {
+      "title": "Phương thức đăng nhập",
+      "unlink": "Hủy liên kết",
+      "addEmail": "Thêm email",
+      "linkGoogle": "Liên kết Google",
+      "linkApple": "Liên kết Apple",
+      "linkFacebook": "Liên kết Facebook",
+      "providers": {
+        "EMAIL": "Email",
+        "GOOGLE": "Google",
+        "APPLE": "Apple",
+        "FACEBOOK": "Facebook",
+        "PHONE": "Số điện thoại"
+      },
+      "addPhone": "Thêm số điện thoại"
+    },
+    "sessions": {
+      "title": "Nơi bạn đang đăng nhập",
+      "thisDevice": "Thiết bị này",
+      "lastUsed": "Dùng lần cuối {date}",
+      "signOut": "Đăng xuất",
+      "platforms": {
+        "WEB": "Web",
+        "IOS": "iPhone",
+        "ANDROID": "Android"
+      }
+    },
+    "signOut": "Đăng xuất",
+    "signOutEverywhere": "Đăng xuất khỏi mọi thiết bị",
+    "signOutEverywhereHint": "Đăng xuất bạn trên mọi thiết bị, kể cả thiết bị này.",
+    "signOutEverywhereConfirm": {
+      "title": "Đăng xuất trên mọi thiết bị?",
+      "body": "Mọi phiên đăng nhập trên mọi thiết bị sẽ kết thúc, kể cả thiết bị này. Bạn sẽ cần đăng nhập lại.",
+      "cancel": "Hủy",
+      "confirm": "Đăng xuất khỏi mọi thiết bị"
+    },
+    "delete": {
+      "button": "Xóa tài khoản",
+      "confirmTitle": "Xóa tài khoản của bạn?",
+      "confirmBody": "Tài khoản của bạn bị ẩn ngay; bạn có thể khôi phục cho đến khi nó bị xóa.",
+      "restoreNote": "Bạn có 30 ngày để đổi ý: đăng nhập lại để khôi phục tài khoản. Sau đó tài khoản bị xóa vĩnh viễn.",
+      "subscriptionNote": "Nếu bạn đăng ký qua App Store hoặc Google Play, hãy hủy ở đó: xóa tài khoản không dừng việc thanh toán.",
+      "reason": "Vì sao bạn rời đi? (không bắt buộc)",
+      "reasonPlaceholder": "Câu trả lời giúp chúng tôi cải thiện.",
+      "acknowledge": "Tôi hiểu tài khoản của tôi sẽ bị xóa.",
+      "cancel": "Hủy",
+      "confirm": "Xóa tài khoản",
+      "done": "Tài khoản của bạn đã bị xóa. Đăng nhập trước {date} để khôi phục."
+    },
+    "errors": {
+      "IDENTITY_IN_USE": "Phương thức đăng nhập này đã được tài khoản khác sử dụng.",
+      "ACCOUNT_BANNED": "Không thể dùng phương thức đăng nhập này.",
+      "LAST_IDENTITY": "Bạn cần ít nhất một cách để đăng nhập.",
+      "OTP_INVALID": "Mã không đúng. Hãy thử lại.",
+      "OTP_EXPIRED": "Mã đã hết hạn. Hãy gửi mã mới.",
+      "OTP_LOCKED": "Nhập sai quá nhiều lần. Hãy gửi mã mới.",
+      "OTP_COOLDOWN": "Chờ một chút trước khi yêu cầu mã mới.",
+      "INVALID_ID_TOKEN": "Đăng nhập không thành công. Hãy thử lại.",
+      "PROVIDER_UNAVAILABLE": "Phương thức đăng nhập này hiện không khả dụng.",
+      "NOT_FOUND": "Mục này đã được gỡ.",
+      "EXPORT_RATE_LIMITED": "Bạn chỉ có thể yêu cầu dữ liệu mỗi 24 giờ một lần. Hãy thử lại sau.",
+      "EXPORT_EXPIRED": "Lượt tải này đã hết hạn. Hãy yêu cầu lại.",
+      "EXPORT_NOT_READY": "Tệp của bạn chưa sẵn sàng."
+    },
+    "analytics": {
+      "title": "Quyền riêng tư",
+      "label": "Giúp cải thiện ứng dụng",
+      "explanation": "Chia sẻ dữ liệu sử dụng ẩn danh từ trình duyệt này. Dữ liệu không bao gồm tin nhắn, ảnh hay nội dung hồ sơ của bạn."
+    },
+    "dataExport": {
+      "title": "Tải dữ liệu của tôi",
+      "open": "Tải dữ liệu của tôi",
+      "hint": "Nhận bản sao dữ liệu cá nhân của bạn dưới dạng tệp ZIP: tài khoản, hồ sơ, ảnh, cuộc trò chuyện, tin nhắn bạn đã gửi, thao tác an toàn, các đồng ý và gói đăng ký. Chúng tôi sẽ gửi email khi sẵn sàng.",
+      "request": "Yêu cầu dữ liệu của tôi",
+      "download": "Tải về",
+      "pending": "Đã yêu cầu lúc {date}. Chúng tôi đang chuẩn bị tệp và sẽ gửi email cho bạn.",
+      "ready": "Tệp của bạn đã sẵn sàng. Bạn có thể tải về đến {date}.",
+      "expired": "Lần tải trước đã hết hạn. Bạn có thể yêu cầu lại.",
+      "failed": "Chúng tôi không thể chuẩn bị tệp của bạn. Hãy thử lại."
+    },
+    "phone": {
+      "title": "Số điện thoại",
+      "change": "Đổi",
+      "changeTitle": "Đổi số điện thoại",
+      "addTitle": "Thêm số điện thoại",
+      "enterNew": "Nhập số mới. Chúng tôi sẽ nhắn mã 6 chữ số tới số đó.",
+      "newPhone": "Số điện thoại mới",
+      "sendCode": "Gửi mã",
+      "codeSent": "Nhập mã chúng tôi đã nhắn tới {phone}.",
+      "back": "Dùng số khác",
+      "confirm": "Xác nhận",
+      "changed": "Đã cập nhật số điện thoại"
+    },
+    "notifications": {
+      "title": "Thông báo",
+      "hint": "Thông báo đẩy trên điện thoại của bạn. Các lựa chọn này áp dụng trên mọi thiết bị.",
+      "types": {
+        "newMessage": {
+          "title": "Tin nhắn",
+          "body": "Khi một thành viên gửi tin nhắn cho bạn."
+        }
+      }
+    },
+    "marketingEmail": {
+      "title": "Email",
+      "label": "Mẹo, tin tức và ưu đãi qua email",
+      "consent": "Thỉnh thoảng nhận email từ Boilerplate với mẹo, tin tức và ưu đãi. Tối đa một email mỗi tuần; hủy đăng ký bất cứ lúc nào. Email về tài khoản và an toàn luôn được gửi."
+    }
+  },
+  "chat": {
+    "someone": "Một thành viên",
+    "photoMessage": "📷 Ảnh",
+    "unsentMessage": "Tin nhắn đã bị thu hồi",
+    "youSaid": "Bạn: {text}",
+    "unread": "{count} tin nhắn chưa đọc | {count} tin nhắn chưa đọc",
+    "unreadBadge": "{count} chưa đọc",
+    "loadMore": "Xem thêm",
+    "back": "Quay lại trò chuyện",
+    "empty": {
+      "title": "Chưa có cuộc trò chuyện nào",
+      "body": "Gửi tin nhắn cho một thành viên và cuộc trò chuyện sẽ hiện ở đây.",
+      "action": "Tìm thành viên"
+    },
+    "pick": {
+      "title": "Tin nhắn của bạn",
+      "body": "Chọn một cuộc trò chuyện để bắt đầu."
+    },
+    "emptyConversation": "Hãy chào {name}!",
+    "typing": "{name} đang nhập",
+    "openPhoto": "Mở ảnh",
+    "photo": "Ảnh",
+    "photoDescription": "Một ảnh được gửi trong cuộc trò chuyện này.",
+    "dropPhoto": "Thả ảnh vào đây để gửi",
+    "unsend": {
+      "menu": "Tùy chọn tin nhắn",
+      "action": "Thu hồi",
+      "title": "Thu hồi tin nhắn này?",
+      "body": "Tin nhắn sẽ bị gỡ ở cả hai phía.",
+      "cancel": "Hủy",
+      "confirm": "Thu hồi"
+    },
+    "retry": "Thử lại",
+    "discard": "Xóa",
+    "status": {
+      "sending": "Đang gửi…",
+      "sent": "Đã gửi",
+      "seen": "Đã xem"
+    },
+    "composer": {
+      "placeholder": "Nhập tin nhắn",
+      "send": "Gửi",
+      "photo": "Gửi ảnh",
+      "counter": "{count} / {max}",
+      "gif": "Gửi GIF"
+    },
+    "errors": {
+      "MESSAGE_EMPTY": "Hãy nhập tin nhắn trước.",
+      "MESSAGE_TOO_LONG": "Tin nhắn tối đa 1000 ký tự.",
+      "RATE_LIMITED": "Bạn đang gửi quá nhanh. Đợi một chút rồi thử lại.",
+      "PHOTO_UNSUPPORTED": "Không gửi được ảnh này. Hãy thử ảnh JPEG hoặc PNG.",
+      "PHOTO_TOO_LARGE": "Ảnh này lớn hơn 10 MB.",
+      "PHOTO_REJECTED": "Ảnh này không được gửi vì vi phạm Nguyên tắc cộng đồng.",
+      "NETWORK": "Chưa gửi được. Hãy kiểm tra kết nối.",
+      "UNSEND_EXPIRED": "Chỉ có thể thu hồi tin nhắn trong vòng 15 phút.",
+      "UNSEND_FAILED": "Không thu hồi được tin nhắn. Hãy thử lại."
+    },
+    "title": "Trò chuyện",
+    "conversation": {
+      "title": "Cuộc trò chuyện"
+    },
+    "newConversationPreview": "Hãy chào nhau"
+  },
+  "safety": {
+    "someone": "người này",
+    "menu": "Tùy chọn khác cho {name}",
+    "cancel": "Hủy",
+    "block": {
+      "action": "Chặn {name}",
+      "title": "Chặn {name}?",
+      "body": "Hai bạn sẽ không còn thấy nhau ở bất kỳ đâu trên Boilerplate, và cuộc trò chuyện sẽ kết thúc. {name} sẽ không được thông báo. Không thể hoàn tác.",
+      "confirm": "Chặn",
+      "done": "Đã chặn {name}."
+    },
+    "report": {
+      "action": "Báo cáo {name}",
+      "title": "Báo cáo {name}",
+      "reasonPrompt": "Vì sao bạn báo cáo người này? Họ sẽ không biết là bạn.",
+      "next": "Tiếp",
+      "back": "Quay lại",
+      "alsoBlocks": "Báo cáo cũng sẽ chặn {name}: hai bạn sẽ không còn thấy nhau và cuộc trò chuyện kết thúc.",
+      "details": "Bạn có muốn cho chúng tôi biết thêm? (không bắt buộc)",
+      "detailsRequired": "Hãy cho chúng tôi biết chuyện gì đã xảy ra",
+      "detailsPlaceholder": "Thêm chi tiết cho đội ngũ an toàn",
+      "evidenceNote": "Các tin nhắn gần đây trong cuộc trò chuyện này sẽ được gửi kèm cho đội ngũ an toàn.",
+      "submit": "Báo cáo và chặn",
+      "doneTitle": "Cảm ơn, chúng tôi sẽ xem xét",
+      "doneBody": "Đã chặn {name}. Đội ngũ của chúng tôi sẽ xem xét báo cáo của bạn.",
+      "close": "Xong"
+    },
+    "reasons": {
+      "FAKE_PROFILE": "Hồ sơ giả / không phải người thật",
+      "INAPPROPRIATE_PHOTOS": "Ảnh không phù hợp",
+      "INAPPROPRIATE_MESSAGES": "Tin nhắn không phù hợp hoặc xúc phạm",
+      "HARASSMENT": "Quấy rối hoặc đe dọa",
+      "SPAM_SCAM": "Spam, lừa đảo hoặc rao bán",
+      "UNDERAGE": "Có vẻ dưới 18 tuổi",
+      "OFFLINE_BEHAVIOR": "Hành vi xấu ngoài đời",
+      "OTHER": "Lý do khác"
+    },
+    "errors": {
+      "DETAILS_REQUIRED": "Vui lòng mô tả chuyện đã xảy ra.",
+      "RATE_LIMITED": "Hôm nay bạn đã gửi nhiều báo cáo. Vui lòng thử lại vào ngày mai hoặc liên hệ hỗ trợ.",
+      "NOT_FOUND": "Người này không còn trên Boilerplate."
+    },
+    "center": {
+      "title": "An toàn",
+      "settingsHint": "Chặn hoặc báo cáo thành viên, và đọc Nguyên tắc cộng đồng.",
+      "open": "Mở trung tâm an toàn",
+      "helpTitle": "Giữ an toàn",
+      "helpBody": "Đọc những điều được phép trên Boilerplate, hoặc liên hệ chúng tôi nếu có vấn đề.",
+      "guidelines": "Quy tắc cộng đồng",
+      "support": "Liên hệ hỗ trợ",
+      "membersTitle": "Chặn hoặc báo cáo thành viên",
+      "membersBody": "Tìm thành viên trong thư viện ảnh, rồi dùng menu cạnh tên hoặc trong thư viện của họ. Báo cáo cũng sẽ chặn họ.",
+      "membersLink": "Mở danh sách thành viên"
+    },
+    "moderationNotice": {
+      "title": "Cảnh báo từ đội ngũ kiểm duyệt",
+      "body": "Ngày {date}, đội ngũ kiểm duyệt nhận thấy tài khoản của bạn có nội dung vi phạm Nguyên tắc cộng đồng. Hãy đọc lại các nguyên tắc và cùng giữ Boilerplate thân thiện, an toàn. Nếu tiếp tục vi phạm, tài khoản có thể bị tạm khóa hoặc bị cấm.",
+      "guidelines": "Đọc Nguyên tắc cộng đồng",
+      "acknowledge": "Tôi đã hiểu"
+    }
+  },
+  "marketing": {
+    "tagline": "Thành viên, trò chuyện, ảnh",
+    "title": "Nền tảng đáng để xây dựng",
+    "subtitle": "Xem danh sách thành viên, chia sẻ ảnh và trò chuyện theo thời gian thực. Chặn hoặc báo cáo bất kỳ ai, bất cứ lúc nào.",
+    "description": "Boilerplate là nền tảng Go và TypeScript có danh sách thành viên, trò chuyện, thư viện ảnh, chặn và báo cáo, và gói đăng ký trên cửa hàng ứng dụng.",
+    "orWeb": "Hoặc dùng Boilerplate ngay trên trình duyệt",
+    "useOnWeb": "Dùng trên web",
+    "how": {
+      "title": "Cách hoạt động",
+      "join": {
+        "title": "Tham gia",
+        "body": "Đăng nhập bằng email, điện thoại, Google, Apple hoặc Facebook và chọn tên."
+      },
+      "connect": {
+        "title": "Kết nối",
+        "body": "Mở danh sách thành viên và bắt đầu trò chuyện với bất kỳ ai chưa chặn bạn."
+      },
+      "chat": {
+        "title": "Trò chuyện",
+        "body": "Gửi tin nhắn và ảnh theo thời gian thực, có xác nhận đã đọc và trạng thái đang nhập."
+      }
+    },
+    "safety": {
+      "title": "Cam kết an toàn của chúng tôi",
+      "body": "Boilerplate được xây dựng để tử tế. Bạn quyết định nói chuyện với ai và có thể rời khỏi bất kỳ cuộc trò chuyện nào bất cứ lúc nào.",
+      "link": "Đọc Quy tắc cộng đồng",
+      "promises": {
+        "block": "Chặn bất kỳ ai, bất cứ lúc nào. Họ sẽ không được báo.",
+        "report": "Báo cáo hồ sơ và tin nhắn. Mỗi báo cáo đều do người thật xem xét.",
+        "verified": "Ảnh bị báo cáo sẽ do người thật xem xét.",
+        "private": "Email và số điện thoại của bạn không bao giờ hiển thị với thành viên khác."
+      }
+    },
+    "final": {
+      "title": "Tải Boilerplate"
+    },
+    "stores": {
+      "comingSoon": "Sắp ra mắt",
+      "appStore": {
+        "kicker": "Tải trên",
+        "name": "App Store"
+      },
+      "playStore": {
+        "kicker": "Tải trên",
+        "name": "Google Play"
+      }
+    },
+    "demo": {
+      "label": "Bản demo.",
+      "notLive": "Đây không phải dịch vụ đang chạy thật: không có email nào được gửi đi.",
+      "inbox": "Xem mã đăng nhập (OTP) tại {inbox}.",
+      "contact": "Liên hệ công việc: {contact}."
+    },
+    "hero": {
+      "badge": "Có sẵn các mô-đun mẫu",
+      "title": "Một nền tảng {highlight} xây dựng.",
+      "highlight": "đáng để",
+      "proof": "Chặn và báo cáo trong mọi cuộc trò chuyện · Dữ liệu của bạn vẫn là của bạn",
+      "visualLabel": "Xem trước thẻ thành viên trên Boilerplate",
+      "card": {
+        "name": "Minh",
+        "age": "27",
+        "meta": "Thiết kế sản phẩm"
+      },
+      "message": "Tin nhắn mới từ Lan",
+      "photo": "Lan đã chia sẻ một ảnh"
+    },
+    "unsubscribe": {
+      "intro": "Ngừng nhận mẹo, tin tức và ưu đãi từ Boilerplate qua email. Email về tài khoản và an toàn không bị ảnh hưởng.",
+      "confirm": "Hủy đăng ký",
+      "done": "Bạn đã hủy đăng ký. Bạn sẽ không nhận email tiếp thị từ chúng tôi nữa.",
+      "doneHint": "Đổi ý? Hãy bật lại email trong ứng dụng ở phần Cài đặt.",
+      "invalid": "Liên kết hủy đăng ký này không hợp lệ. Hãy mở lại email mới nhất, hoặc tắt email trong ứng dụng ở phần Cài đặt.",
+      "home": "Đến Boilerplate",
+      "title": "Hủy đăng ký"
+    }
+  },
+  "app": {
+    "home": {
+      "title": "Trang chủ",
+      "welcome": "Chào mừng đến với Boilerplate. Tiếp tục từ nơi bạn đã dừng.",
+      "links": {
+        "chats": {
+          "title": "Trò chuyện",
+          "body": "Các cuộc trò chuyện và tin nhắn chưa đọc."
+        },
+        "safety": {
+          "title": "An toàn",
+          "body": "Chặn và báo cáo thành viên, đọc nguyên tắc."
+        },
+        "settings": {
+          "title": "Cài đặt",
+          "body": "Ngôn ngữ, thông báo và tài khoản của bạn."
+        },
+        "gallery": {
+          "title": "Thư viện ảnh",
+          "body": "Ảnh của bạn và thư viện của các thành viên khác."
+        }
+      }
+    },
+    "members": {
+      "title": "Thành viên"
+    }
+  },
+  "members": {
+    "message": "Nhắn tin",
+    "empty": {
+      "title": "Chưa có thành viên khác",
+      "body": "Khi có người khác tham gia, họ sẽ hiện ở đây."
+    }
+  }
+}

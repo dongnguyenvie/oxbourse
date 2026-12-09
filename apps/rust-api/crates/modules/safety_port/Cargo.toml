@@ -1,0 +1,14 @@
+[package]
+name = "rb_mod_safety_port"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lints]
+workspace = true
+
+# What other modules may use of safety: topics and payloads (DTOs) only, no storage, no HTTP (ENG-583).
+[dependencies]
+chrono.workspace = true
+serde.workspace = true
+serde_json.workspace = true

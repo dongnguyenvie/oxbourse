@@ -1,0 +1,30 @@
+{
+  "prefix": "RB",
+  "tasksDir": "apps/specs/specs/tasks",
+  "areas": ["api", "rust", "web", "mobile", "core", "email", "spec", "docs", "infra", "test"],
+  "models": ["opus", "sonnet", "haiku"],
+  "defaultModel": "sonnet",
+  "fixModel": "haiku",
+  "defaultBranch": "master",
+  "agentGuide": "CLAUDE.md",
+  "commitFormat": "<area>: <what>",
+  "fastChecks": "the gate command of the area (pnpm gates:<area>); pnpm format:check (markdown is formatted by hand)",
+  "gates": {
+    "rust": "pnpm gates:rust",
+    "web": "pnpm gates:web",
+    "mobile": "pnpm gates:mobile",
+    "core": "pnpm gates:core",
+    "email": "pnpm gates:email",
+    "spec": "pnpm gates:spec",
+    "docs": "pnpm gates:docs",
+    "infra": "pnpm gates:infra"
+  },
+  "toolchain": [
+    "Node 24.22 from .nvmrc (`nvm use`, or put its bin first on PATH), pnpm 10",
+    "Rust stable through rustup (apps/rust-api/rust-toolchain.toml) for apps/rust-api",
+    "after a pull or a fresh worktree: pnpm install && pnpm generate (no DB needed)"
+  ],
+  "syncCommand": "scripts/worker-sync.sh",
+  "worktreeDir": ".worktrees",
+  "worktreeSetup": ["pnpm install --prefer-offline", "pnpm generate"]
+}

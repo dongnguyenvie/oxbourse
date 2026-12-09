@@ -1,0 +1,95 @@
+# Local dev services: Postgres, Redis and Mailpit. The API runs on memory drivers by default
+# (DEPLOY_MODE=single); Redis is read when CACHE_DRIVER, PUBSUB_DRIVER or QUEUE_DRIVER is redis
+# (REDIS_URL=redis://localhost:6379/0). DEPLOY_MODE=cluster needs all three on redis and runs
+# `rb_bin_api --worker=false` beside `rb_bin_worker` (apps/rust-api/README.md, ENG-488).
+#
+#   docker compose -f docker-compose.dev.yml up -d
+#
+# File storage in dev is the shared MinIO at https://s3.nolandev.space (see the
+# README "Object storage" section), so MinIO is not started by default.
+# Offline fallback: a local MinIO behind the `local-s3` profile,
+#
+#   docker compose -f docker-compose.dev.yml --profile local-s3 up -d
+#
+# console http://localhost:9001 (minioadmin / minioadmin); the `minio-init` job
+# creates the `go-ts-boilerplate-photos` bucket on first start.
+# MinIO no longer publishes images on Docker Hub or quay.io; pgsty/minio and pgsty/mc
+# are drop-in community builds of the same server and client.
+# Point the API at it with, in apps/rust-api/.env:
+#   S3_BUCKET=go-ts-boilerplate-photos
+#   S3_ACCESS_KEY_ID=minioadmin
+#   S3_SECRET_ACCESS_KEY=minioadmin
+#   S3_ENDPOINT=http://localhost:9000
+#   S3_FORCE_PATH_STYLE=true
+#   S3_PUBLIC_URL=
+#   S3_KEY_PREFIX=
+
+# Mailpit catches all outgoing mail: SMTP localhost:1025, inbox UI http://localhost:8025.
+# The API defaults (SMTP_HOST=localhost, SMTP_PORT=1025) already point at it.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: go-ts-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: boilerplate
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    container_name: go-ts-redis
+    restart: unless-stopped
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis_data:/data
+
+  minio:
+    image: pgsty/minio:latest
+    container_name: go-ts-minio
+    profiles: ['local-s3']
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - '9000:9000'
+      - '9001:9001'
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ['CMD', 'mc', 'ready', 'local']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  minio-init:
+    image: pgsty/mc:latest
+    container_name: go-ts-minio-init
+    profiles: ['local-s3']
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      sh -c "mc alias set local http://minio:9000 minioadmin minioadmin &&
+             mc mb --ignore-existing local/go-ts-boilerplate-photos"
+    restart: 'no'
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: go-ts-mailpit
+    restart: unless-stopped
+    ports:
+      - '1025:1025'
+      - '8025:8025'
+
+volumes:
+  postgres_data:
+  redis_data:
+  minio_data:

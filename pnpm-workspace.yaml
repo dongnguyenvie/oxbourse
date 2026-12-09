@@ -1,0 +1,27 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+
+# One version of react / react-dom / their types for the whole workspace
+# (apps/mobile pins react for Expo SDK 58 / RN 0.88). Bump here, never per package.
+overrides:
+  react: 19.3.0
+  react-dom: 19.3.0
+  '@types/react': 19.3.0
+  '@types/react-dom': 19.3.0
+
+# pnpm 10 runs no dependency build scripts unless listed here.
+onlyBuiltDependencies:
+  - '@parcel/watcher'
+  - '@sentry/cli'
+  - argon2
+  - bcrypt
+  - esbuild
+  - msgpackr-extract
+  - sharp
+  - unrs-resolver
+
+# Reviewed and not needed (telemetry / version-check scripts only).
+ignoredBuiltDependencies:
+  - '@scarf/scarf'
+  - core-js

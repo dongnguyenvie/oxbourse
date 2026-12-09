@@ -1,0 +1,13 @@
+[package]
+name = "rb_mod_realtime_port"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lints]
+workspace = true
+
+# What the modules that push realtime events give the realtime module: the event types and their
+# payload schemas (ENG-583). No storage, no HTTP.
+[dependencies]
+utoipa.workspace = true

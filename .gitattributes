@@ -1,0 +1,32 @@
+# Line endings are LF in the repository and in every checkout (ENG-556): `pnpm format:check` and the
+# generated files (openapi.yaml, the Orval clients, the exported mail templates) are LF, so a CRLF checkout fails them.
+* text=auto eol=lf
+
+# Windows scripts keep CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Binary files are never converted.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.avif binary
+*.ico binary
+*.icns binary
+*.pdf binary
+*.mp3 binary
+*.mp4 binary
+*.mov binary
+*.webm binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.eot binary
+*.zip binary
+*.gz binary
+*.keystore binary
+*.jks binary
