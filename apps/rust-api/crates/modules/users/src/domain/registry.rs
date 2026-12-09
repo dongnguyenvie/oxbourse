@@ -127,4 +127,17 @@ pub const REGISTRY: &[DataFate] = &[
             "Financial records: the ledger is append-only and kept for reconciliation (LED-4).",
         ),
     },
+    // spot
+    DataFate {
+        table: "spot_orders",
+        fate: Fate::Keep(
+            "Trading records: the order behind each ledger trade entry, kept with the ledger (LED-4).",
+        ),
+    },
+    DataFate {
+        table: "spot_trades",
+        fate: Fate::Keep(
+            "Trading records: the fills behind the ledger trade entries, kept with the ledger (LED-4).",
+        ),
+    },
 ];

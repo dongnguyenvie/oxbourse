@@ -21,6 +21,7 @@ mod files;
 mod ledger;
 mod notifications;
 mod realtime;
+mod spot;
 mod support;
 mod users;
 
@@ -39,6 +40,7 @@ pub fn build(deps: &Deps) -> Result<Vec<Box<dyn Module>>, AppRunError> {
         support::module(deps),
         notifications::module(deps),
         ledger::module(deps),
+        spot::module(deps),
     ])
 }
 
