@@ -512,26 +512,6 @@ impl DataExportStatus {
     }
 }
 
-/// `NotificationType` (`packages/core` `notification.enum.ts`).
-/// notifications.md "Types": the kind of a push. Carried in queued jobs and push data; add values, never rename.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum NotificationType {
-    #[serde(rename = "new_message")]
-    NewMessage,
-}
-
-impl NotificationType {
-    /// Every value, in declaration order.
-    pub const ALL: &'static [NotificationType] = &[NotificationType::NewMessage];
-
-    /// The persisted string.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            NotificationType::NewMessage => "new_message",
-        }
-    }
-}
-
 /// `PermissionKey` (`packages/core` `permission.enum.ts`).
 /// Every grantable staff permission, in `resource:verb` form.
 /// RBAC covers staff only (admin console): members carry no

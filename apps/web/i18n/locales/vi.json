@@ -1351,16 +1351,6 @@
       "expired": "Lần tải trước đã hết hạn. Bạn có thể yêu cầu lại.",
       "failed": "Chúng tôi không thể chuẩn bị tệp của bạn. Hãy thử lại."
     },
-    "notifications": {
-      "title": "Thông báo",
-      "hint": "Thông báo đẩy trên điện thoại của bạn. Các lựa chọn này áp dụng trên mọi thiết bị.",
-      "types": {
-        "newMessage": {
-          "title": "Tin nhắn",
-          "body": "Khi một thành viên gửi tin nhắn cho bạn."
-        }
-      }
-    },
     "marketingEmail": {
       "title": "Email",
       "label": "Mẹo, tin tức và ưu đãi qua email",

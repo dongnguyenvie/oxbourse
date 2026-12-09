@@ -22,15 +22,11 @@ impl UseCases {
             .map_err(retry)
     }
 
-    /// `users.purged`: drops the tokens, the toggles and the marketing rows (MKT-6).
+    /// `users.purged`: drops the tokens and the marketing rows (MKT-6).
     pub async fn on_user_purged(&self, user_id: &str) -> JobResult {
         self.on_user_gone(user_id).await?;
         self.consents
             .delete_user_marketing(self.db.conn(), user_id)
-            .await
-            .map_err(retry)?;
-        self.repo
-            .delete_preferences(self.db.conn(), user_id)
             .await
             .map_err(retry)
     }
@@ -82,13 +78,8 @@ mod tests {
         assert_eq!(live(&h, &uid).await, 0);
         h.cases.on_user_gone(&uid).await.unwrap();
 
-        // users.purged also drops preferences and the marketing consent
+        // users.purged also drops the marketing consent
         let uid = two_devices(&h).await;
-        h.cases
-            .repo
-            .save_preferences(h.db.conn(), &uid, Some(false), h.now())
-            .await
-            .unwrap();
         h.cases
             .set_marketing_consent(
                 &uid,
@@ -100,14 +91,6 @@ mod tests {
             .unwrap();
         h.cases.on_user_purged(&uid).await.unwrap();
         assert_eq!(live(&h, &uid).await, 0);
-        assert!(
-            h.cases
-                .repo
-                .preferences(h.db.conn(), &uid)
-                .await
-                .unwrap()
-                .is_none()
-        );
         assert!(!h.cases.marketing_consent(&uid).await.unwrap().opt_in);
         assert!(
             h.cases

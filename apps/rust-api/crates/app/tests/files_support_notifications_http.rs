@@ -190,7 +190,7 @@ macro_rules! app {
     };
 }
 
-const MEMBER_OPS: [(&str, &str); 10] = [
+const MEMBER_OPS: [(&str, &str); 7] = [
     (
         "POST",
         "/v1/files/00000000-0000-7000-8000-000000000001/confirm",
@@ -200,13 +200,10 @@ const MEMBER_OPS: [(&str, &str); 10] = [
         "POST",
         "/v1/support-requests/screenshots/00000000-0000-7000-8000-000000000001/confirm",
     ),
-    ("GET", "/v1/notification-preferences"),
-    ("PATCH", "/v1/notification-preferences"),
     ("POST", "/v1/push-tokens"),
     ("DELETE", "/v1/push-tokens?token=x"),
     ("GET", "/v1/marketing-email-consent"),
     ("PUT", "/v1/marketing-email-consent"),
-    ("GET", "/v1/notification-preferences"),
 ];
 
 const ADMIN_OPS: [(&str, &str); 13] = [
@@ -567,40 +564,9 @@ async fn support_queue_detail_and_close_rbac() {
 }
 
 #[tokio::test]
-async fn push_tokens_and_preferences() {
+async fn push_tokens_register_and_unregister() {
     let app = app!();
     let (_, tok) = app.member().await;
-    // defaults
-    let r = app
-        .call("GET", "/v1/notification-preferences", Some(&tok), None)
-        .await;
-    assert_eq!(r.status, 200, "{:?}", r.body);
-    assert_eq!(r.body["preferences"]["newMessage"], true);
-    // empty body keeps, false is stored
-    let r = app
-        .call(
-            "PATCH",
-            "/v1/notification-preferences",
-            Some(&tok),
-            Some(json!({"newMessage": false})),
-        )
-        .await;
-    assert_eq!(r.status, 200, "{:?}", r.body);
-    assert_eq!(r.body["preferences"]["newMessage"], false);
-    let r = app
-        .call(
-            "PATCH",
-            "/v1/notification-preferences",
-            Some(&tok),
-            Some(json!({})),
-        )
-        .await;
-    assert_eq!(r.body["preferences"]["newMessage"], false);
-    let r = app
-        .call("GET", "/v1/notification-preferences", Some(&tok), None)
-        .await;
-    assert_eq!(r.body["preferences"]["newMessage"], false);
-
     // push token
     let t = format!("ExponentPushToken[{}]", oxb_kernel_core::ids::new_string());
     let r = app

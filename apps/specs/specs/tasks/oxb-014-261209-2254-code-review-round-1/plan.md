@@ -65,7 +65,7 @@ Wave 1 (no blockers): 14.1, 14.2, 14.4, 14.5, 14.7, 14.9, 14.10, 14.11, 14.12, 1
 | [OXB-14.23](./phase-23-exposure-internal-metrics-staff-only-generic) | Exposure: internal /metrics, staff-only generic upload | rust | haiku | no | — |
 | [OXB-14.24](./phase-24-observability-request-and-job-spans-typed) | Observability: request and job spans, typed library errors, log field names | rust | sonnet | no | OXB-14.9, OXB-14.16, OXB-14.23 |
 | [OXB-14.25](./phase-25-module-errors-and-discarded-results) | Module errors and discarded results | rust | sonnet | no | OXB-14.14, OXB-14.15, OXB-14.21 |
-| [OXB-14.26](./phase-26-demo-leftovers-from-the-oxb-1) | Demo leftovers from the OXB-1 strip | rust | haiku | no | OXB-14.24 |
+| [OXB-14.26](./phase-26-demo-leftovers-from-the-oxb-1) | Demo leftovers from the OXB-1 strip | rust | haiku | no | OXB-14.24, OXB-14.45 |
 | [OXB-14.27](./phase-27-matching-engine-refuses-a-zero-price) | Matching engine refuses a zero price | rust | haiku | no | OXB-14.1, OXB-14.14 |
 | [OXB-14.28](./phase-28-web-admin-tables-keyboard-reachable-rows) | Web admin tables: keyboard-reachable rows | web | haiku | no | — |
 | [OXB-14.29](./phase-29-test-layout-shared-fakes-db-tests) | Test layout: shared fakes, DB tests in tests/, redundant lint allows | test | sonnet | no | OXB-14.25, OXB-14.26 |
@@ -84,6 +84,7 @@ Wave 1 (no blockers): 14.1, 14.2, 14.4, 14.5, 14.7, 14.9, 14.10, 14.11, 14.12, 1
 | [OXB-14.42](./phase-42-paper-owns-the-market-maker-bot) | Paper module owns the market-maker bot | rust | sonnet | no | OXB-14.9, OXB-14.40 |
 | [OXB-14.43](./phase-43-futures-owns-the-risk-service) | Futures module owns the risk service: mark, funding and liquidation loops | rust | opus | no | OXB-14.40, OXB-14.41 |
 | [OXB-14.44](./phase-44-fix-admin-module-operations-carry-the) | Fix: admin module operations carry the admin tag | api | haiku | no | — |
+| [OXB-14.45](./phase-45-fix-demo-leftovers-remove-the-chat) | Fix: demo leftovers: remove the chat push path and unused no-op providers | rust | haiku | no | — |
 <!-- phases:end -->
 
 ## Success criteria
