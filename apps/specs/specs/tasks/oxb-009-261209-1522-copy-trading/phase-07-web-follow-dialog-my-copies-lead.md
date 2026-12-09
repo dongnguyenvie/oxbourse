@@ -3,18 +3,20 @@ title: "OXB-9.7 Web: follow dialog, my copies, lead dashboard"
 id: OXB-9.7
 kind: phase
 plan: OXB-9
-status: todo
+status: in-progress
 area: web
 model: sonnet
 brainstorm: no
 priority: P2
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-9-7
 blocked_by: [OXB-9.2, OXB-9.4]
 specs: [CPY-41]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-09"
 order: 7
+started: "2026-12-09"
+started_at: "2026-12-09T16:05:18.494Z"
 ---
 
 # OXB-9.7 Web: follow dialog, my copies, lead dashboard
@@ -53,3 +55,5 @@ CPY-41; rules not yet specified are written into the spec in the same commit (EN
 ## Notes
 
 ## Log
+
+- 2026-12-09 todo → in-progress (Dong Nguyen)
