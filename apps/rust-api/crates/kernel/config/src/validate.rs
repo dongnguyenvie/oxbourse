@@ -1,6 +1,6 @@
 //! Boot refusals (ENG-74, ENG-75, ENG-488, ENG-575, ENG-576).
 
-use crate::{Config, ConfigError, DeployMode, Driver, SignerDriver, SmsProvider};
+use crate::{Config, ConfigError, DeployMode, Driver, SignerDriver};
 
 /// The public half of the RS256 pair `.env.example` once shipped (ENG-576); its private half is
 /// public, so production refuses it.
@@ -38,12 +38,6 @@ impl Config {
                 errs.push(ConfigError::Refused {
                     var: "JWT_PUBLIC_KEY",
                     reason: "is the sample key; generate a pair".into(),
-                });
-            }
-            if matches!(self.sms.provider, SmsProvider::Stub | SmsProvider::Email) {
-                errs.push(ConfigError::Refused {
-                    var: "SMS_PROVIDER",
-                    reason: "stub and email are refused in production".into(),
                 });
             }
             if self.signer.driver == SignerDriver::Mock {

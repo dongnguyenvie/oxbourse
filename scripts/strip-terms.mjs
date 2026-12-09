@@ -43,6 +43,50 @@ export const ALLOW = [
     path: 'packages/repo-skills/IMPROVEMENTS.md',
     why: 'retrospective of past plans: it names the product those plans built (history, not code)',
   },
+  // The demo modules' spec files are permanent stubs (ENG-540): a title and withdrawn rule IDs.
+  ...['chat', 'photos', 'safety', 'moderation', 'subscriptions'].map((f) => ({
+    path: `apps/specs/specs/oxbourse/${f}.md`,
+    why: 'withdrawn spec file kept as stubs (ENG-540, ENG-562)',
+  })),
+  {
+    path: 'apps/specs/specs/oxbourse/_index.md',
+    line: 'demo modules|SUB-2|Photos',
+    why: 'the withdrawn demo modules are named once, in the product paragraph and spec conventions',
+  },
+  {
+    path: 'apps/specs/specs/oxbourse/engineering.md',
+    why: 'foundation conventions that use the removed demo modules as examples (chats, photos, conversation); each example is reworded when its rule is next edited',
+  },
+  {
+    path: 'apps/specs/specs/oxbourse/admin.md',
+    line: 'ADM-25|ADM-47|^## |hidden|suspended',
+    why: 'staff sanctions (suspend, ban, restore) are part of the exchange admin',
+  },
+  {
+    path: 'apps/specs/specs/oxbourse/accounts.md',
+    line: 'ACC-60|ACC-141|ACC-180|ACC-62|ACC-104|ACC-105',
+    why: "account deletion and export rules name the removed modules' data only to say it is gone",
+  },
+  {
+    path: 'apps/specs/specs/oxbourse/notifications.md',
+    line: 'NTF-16|MKT-20',
+    why: 'generic push and email-provider wording (a subscription to an SNS topic)',
+  },
+  {
+    path: 'apps/specs/specs/oxbourse/web-shell.md',
+    line: 'photo-overlay|WSH-43',
+    why: 'a design token name and the design-system gallery',
+  },
+  {
+    path: 'docs/web-architecture.md',
+    line: 'owns the subscription',
+    why: 'generic event subscription',
+  },
+  {
+    path: 'docs/design-guidelines.md',
+    line: 'photo-overlay',
+    why: 'design token name',
+  },
   // Withdrawn sections keep their heading and a one-line note (ENG-562): the anchors stay valid.
   ...[
     ['apps/specs/specs/oxbourse/subscriptions.md', '^## Promo codes|^## Consumable packs'],
@@ -93,12 +137,8 @@ export const GROUPS = [
       'blocked[ _-]?members?',
       'report[ _-]?(?:reasons?|sheet|member|snapshots?)',
       'underage',
-      // moderation
-      'moderation',
-      'suspend(?:ed|s)?',
-      'suspension',
-      'ban[ _-]?list',
-      'appeals?',
+      // moderation: `suspend`, `ban list` and `appeal` stay out of this list; the status table of
+      // accounts and the exchange's staff actions use them (OXB-1.7).
       // subscriptions
       'subscriptions?',
       'entitlements?',

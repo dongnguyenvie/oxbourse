@@ -7,7 +7,6 @@ import {
   useAccountSettings,
   SettingsDeleteAccountDialog,
   SettingsEmailChangeDialog,
-  SettingsPhoneChangeDialog,
   SettingsSignOutEverywhereDialog,
 } from '~/features/settings';
 import AccountColumn from './account-column.vue';
@@ -29,7 +28,6 @@ useHead({ title: () => t('settings.title') });
 const { signOut } = useSession();
 const account = useAccountSettings();
 const emailOpen = ref(false);
-const phoneOpen = ref(false);
 const deleteOpen = ref(false);
 const signOutEverywhereOpen = ref(false);
 const signingOut = ref(false);
@@ -46,11 +44,6 @@ const hasEmailIdentity = computed(
 
 async function onEmailChanged() {
   pushAlert(t('settings.email.changed'), { status: 'success' });
-  await account.refresh();
-}
-
-async function onPhoneChanged() {
-  pushAlert(t('settings.phone.changed'), { status: 'success' });
   await account.refresh();
 }
 
@@ -92,18 +85,11 @@ async function signOutEverywhere() {
         :has-email-identity="hasEmailIdentity"
         :signing-out="signingOut"
         @edit-email="emailOpen = true"
-        @edit-phone="phoneOpen = true"
         @sign-out="signOutHere"
         @sign-out-everywhere="signOutEverywhereOpen = true"
         @delete-account="deleteOpen = true"
       />
     </div>
-
-    <SettingsPhoneChangeDialog
-      v-model:open="phoneOpen"
-      :has-phone="!!account.account.value?.me.phone"
-      @changed="onPhoneChanged"
-    />
 
     <SettingsEmailChangeDialog
       v-model:open="emailOpen"

@@ -43,18 +43,8 @@ pub fn clip_user_agent(ua: &str) -> String {
     ua[..end].to_owned()
 }
 
-/// How long a pending change of email or phone lasts (ACC-47), the OTP TTL.
+/// How long a pending change of email lasts (ACC-47), the OTP TTL.
 pub const CONTACT_CHANGE_TTL: std::time::Duration = std::time::Duration::from_secs(10 * 60);
-
-/// The `users.email` of a member without an email identity (ACC-152).
-pub fn phone_user_email(user_id: &str) -> String {
-    format!("phone-{user_id}@phone.invalid")
-}
-
-/// A placeholder address: never mailed, never an identity value (ACC-152).
-pub fn is_placeholder_email(email: &str) -> bool {
-    email.ends_with(".invalid")
-}
 
 /// The ban-list form of an address (ACC-73): lower case, no `+tag`, no dots for Gmail.
 pub fn canonical_email(raw: &str) -> String {
@@ -75,9 +65,9 @@ pub fn provider_subject(provider: &str, subject: &str) -> String {
 }
 
 /// The member's contact address from their identities (ACC-23): the email identity first, then
-/// Google, Apple, Facebook; empty when none carries one.
+/// Google; empty when none carries one.
 pub fn contact_email_of(identities: &[oxb_mod_auth_port::UserIdentity]) -> String {
-    for provider in ["EMAIL", "GOOGLE", "APPLE", "FACEBOOK"] {
+    for provider in ["EMAIL", "GOOGLE"] {
         for i in identities {
             if i.provider == provider
                 && let Some(e) = i.email.as_deref()

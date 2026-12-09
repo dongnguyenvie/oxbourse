@@ -10,6 +10,7 @@ use crate::SignerError;
 pub struct Address(pub [u8; 20]);
 
 impl Address {
+    /// The 20 raw bytes.
     pub fn as_bytes(&self) -> &[u8; 20] {
         &self.0
     }
@@ -65,13 +66,21 @@ impl fmt::Display for KeyRef {
 /// transfer has `value` 0 and the `transfer(to, amount)` call in `data`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Eip1559Tx {
+    /// The chain id (replay protection).
     pub chain_id: u64,
+    /// The sender's nonce.
     pub nonce: u64,
+    /// Tip to the block producer, wei per gas.
     pub max_priority_fee_per_gas: u128,
+    /// Fee cap, wei per gas.
     pub max_fee_per_gas: u128,
+    /// Gas limit.
     pub gas_limit: u64,
+    /// The recipient: the beneficiary, or the token contract.
     pub to: Address,
+    /// Wei sent; 0 for an ERC-20 transfer.
     pub value: u128,
+    /// The call data.
     pub data: Vec<u8>,
 }
 
@@ -87,6 +96,7 @@ pub enum SignPurpose {
 }
 
 impl SignPurpose {
+    /// The stable wire name of the purpose.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Withdrawal => "withdrawal",
@@ -101,10 +111,13 @@ impl SignPurpose {
 /// ERC-20 transfer the recipient, not the token contract).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SignAudit {
+    /// Why the transaction is signed.
     pub purpose: SignPurpose,
     /// The withdrawal or sweep id.
     pub reference: String,
+    /// The amount as the ledger shows it (decimal string with the asset).
     pub amount: String,
+    /// The beneficiary.
     pub destination: Address,
     /// The staff member who approved the withdrawal, if any.
     pub approved_by: Option<String>,
@@ -113,8 +126,11 @@ pub struct SignAudit {
 /// One signing request.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SignRequest {
+    /// The key that signs.
     pub key: KeyRef,
+    /// The transaction to sign.
     pub tx: Eip1559Tx,
+    /// What the audit log records.
     pub audit: SignAudit,
 }
 
@@ -130,10 +146,12 @@ pub struct SignedTx {
 }
 
 impl SignedTx {
+    /// The signed raw transaction, `0x` hex.
     pub fn raw_hex(&self) -> String {
         to_hex(&self.raw)
     }
 
+    /// The transaction hash, `0x` hex.
     pub fn hash_hex(&self) -> String {
         to_hex(&self.hash)
     }

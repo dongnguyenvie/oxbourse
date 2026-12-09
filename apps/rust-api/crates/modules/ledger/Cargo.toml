@@ -2,10 +2,24 @@
 name = "oxb_mod_ledger"
 version = "0.0.0"
 edition = "2024"
+rust-version.workspace = true
 publish = false
 
-[lints]
-workspace = true
+# Strict profile (OSS-7): copied from `oxb_kernel_money`; `check:lint-profile` enforces it.
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+float_arithmetic = "deny"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+# Pedantic lints that fight the ledger API (listed allows, OSS-7).
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+missing_errors_doc = "allow"
 
 [dependencies]
 oxb_kernel_core = { path = "../../kernel/core" }
@@ -23,3 +37,8 @@ oxb_mod_ledger_port = { path = "../ledger_port" }
 chrono.workspace = true
 sqlx.workspace = true
 uuid.workspace = true
+prometheus.workspace = true
+oxb_infra_eventlog = { path = "../../infra/eventlog", default-features = false }
+sha2.workspace = true
+tokio.workspace = true
+tracing.workspace = true

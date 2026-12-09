@@ -2,6 +2,8 @@
 //! ERC-20 `Transfer` logs and balances, and refuses any chain id but Sepolia (WAL-1). It signs and
 //! sends nothing: transactions go through the signer interface (WAL-30).
 
+#![deny(missing_docs)]
+
 mod client;
 mod hex;
 mod transport;

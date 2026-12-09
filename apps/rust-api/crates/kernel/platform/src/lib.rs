@@ -15,6 +15,7 @@
 //! In the offline build (`oxb_bin_cli openapi`) every component is a memory or log driver and the
 //! pool is lazy: a module's `new` and `router` must not query, enqueue or dial anything.
 
+#![deny(missing_docs)]
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -34,7 +35,9 @@ pub struct Deps {
     pub config: Arc<Config>,
     /// The Postgres pool (lazy: built without connecting).
     pub db: Db,
+    /// Clock.
     pub clock: Arc<dyn Clock>,
+    /// Cache.
     pub cache: Arc<dyn oxb_infra_cache::Cache>,
     /// Realtime fan-out only (ENG-36); domain events go through [`Deps::events`].
     pub pubsub: Arc<dyn oxb_infra_pubsub::PubSub>,
@@ -43,19 +46,25 @@ pub struct Deps {
     pub events: Arc<dyn oxb_infra_events::Publisher>,
     /// Enqueues background jobs (ENG-588).
     pub jobs: Arc<dyn oxb_infra_queue::Queue>,
+    /// Ratelimit.
     pub ratelimit: Arc<dyn oxb_infra_ratelimit::Limiter>,
+    /// Tokens.
     pub tokens: Arc<dyn oxb_infra_security::TokenProvider>,
     /// Password hashing, bounded per process (ENG-602).
     pub hasher: Arc<dyn oxb_infra_security::PasswordHashing>,
+    /// Cipher.
     pub cipher: Arc<dyn oxb_infra_security::Cipher>,
+    /// Storage.
     pub storage: Arc<dyn oxb_infra_storage::ObjectStore>,
     /// The raw mailer (one message).
     pub mailer: Arc<dyn oxb_infra_mailer::Mailer>,
     /// Renders a template of `packages/email` and sends it through [`Deps::mailer`].
     pub mail: Arc<oxb_infra_mailer::TemplatedMailer>,
-    pub sms: Arc<dyn oxb_infra_sms::Sender>,
+    /// Push.
     pub push: Arc<dyn oxb_infra_push::Sender>,
+    /// Audit.
     pub audit: Arc<dyn oxb_infra_audit::AuditWriter>,
+    /// Analytics.
     pub analytics: Arc<dyn oxb_infra_observability::Analytics>,
     /// Sends realtime events to members and rooms, on every process.
     pub realtime: Arc<dyn oxb_infra_realtime::Sender>,
