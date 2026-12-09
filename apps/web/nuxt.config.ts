@@ -14,7 +14,7 @@ export default defineNuxtConfig({
     pageTransition: { name: 'hf-page', mode: 'out-in' },
 
     head: {
-      title: 'Boilerplate',
+      title: 'Oxbourse',
       link: [{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
     },
   },
@@ -120,6 +120,8 @@ export default defineNuxtConfig({
       'admin/users/index': false,
       'admin/users/[id]': false,
       'app/home': false,
+      'admin/ledger': false,
+      'app/wallet': false,
     },
     langDir: 'locales',
     locales: [
@@ -147,14 +149,6 @@ export default defineNuxtConfig({
       // Anything other than 'production' closes the site to crawlers, so a
       // preview deployment cannot compete with the real one.
       siteEnv: 'development', // NUXT_PUBLIC_SITE_ENV
-      // Store listings for the landing badges; a badge without a URL shows "coming soon".
-      appStoreUrl: '', // NUXT_PUBLIC_APP_STORE_URL
-      playStoreUrl: '', // NUXT_PUBLIC_PLAY_STORE_URL
-      // Demo deployments only: a notice on the landing page that this is not a live service, where the sign-in
-      // codes land (a catch-all inbox) and who to contact. All empty (the default) hides it.
-      demoInboxUrl: '', // NUXT_PUBLIC_DEMO_INBOX_URL
-      demoContactName: '', // NUXT_PUBLIC_DEMO_CONTACT_NAME
-      demoContactEmail: '', // NUXT_PUBLIC_DEMO_CONTACT_EMAIL
       // Member sign-in (ACC-13): the web Google OAuth client id.
       // Empty hides the button.
       googleClientId: '', // NUXT_PUBLIC_GOOGLE_CLIENT_ID

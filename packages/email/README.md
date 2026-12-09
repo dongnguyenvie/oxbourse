@@ -39,12 +39,10 @@ Every template takes a `locale` prop (`en` | `vi`, default `en`); staff mail to 
 | `otp-code` | A member asks to sign in with email; carries the one-time code |
 | `email-changed-notice` | The account email changed; goes to the previous address (ACC-47) |
 | `data-export-ready` | The personal data export is ready (ACC-142) |
-| `appeal-decided` | A moderator decided a member's appeal (MOD-88) |
 | `support-request-received` | A support request came in: full request to the support inbox, acknowledgement to the requester |
 | `support-request-reply` | A support request is closed with a note; carries the reply |
 | `admin-invite` | An admin console account was created (ADM-20) |
 | `marketing-campaign` | An admin sends a marketing / re-engagement campaign (MKT-7) |
-| `sms-sandbox` | Demo only: an SMS delivered by email to `<E.164 digits>@<SMS_EMAIL_DOMAIN>` when `SMS_PROVIDER=email` (ACC-155) |
 
 Copy lives next to each template, keyed by locale, so a template and its
 translations change together.

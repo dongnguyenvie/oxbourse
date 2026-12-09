@@ -4,7 +4,6 @@
 //! needs from modules that are not ported yet or live in other crates; `oxb_app` adapts providers
 //! to them in `adapters/users_<provider>.rs` (ENG-583, ENG-570).
 
-use std::collections::HashMap;
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -27,12 +26,11 @@ pub struct DirectoryCursor {
     pub id: String,
 }
 
-/// One page read of the directory: ACTIVE members except `viewer_id` and `exclude`, whose first
+/// One page read of the directory: ACTIVE members except `viewer_id`, whose first
 /// name contains `query`, newest first after `after`.
 #[derive(Debug, Clone)]
 pub struct DirectoryQuery {
     pub viewer_id: String,
-    pub exclude: Vec<String>,
     pub query: String,
     pub after: Option<(DateTime<Utc>, String)>,
     pub limit: i64,
@@ -219,51 +217,9 @@ pub trait ConsentCheck: Send + Sync {
     async fn has_current_consent(&self, user_id: &str) -> Result<bool, AppError>;
 }
 
-/// The blocks of a member, either way (safety module).
-#[async_trait]
-pub trait Blocks: Send + Sync {
-    async fn blocked_ids(&self, user_id: &str) -> Result<Vec<String>, AppError>;
-}
-
-/// The first photo of members (photos module).
-#[async_trait]
-pub trait Photos: Send + Sync {
-    /// The URL of the first visible photo by member id, in one batch; a member without a photo is
-    /// absent.
-    async fn first_photo_urls(&self, ids: &[String]) -> Result<HashMap<String, String>, AppError>;
-}
-
-/// The search filters and list marks other modules own (ADM-8, ADM-9): one batch per page of
-/// members.
-#[async_trait]
-pub trait AdminIndex: Send + Sync {
-    /// The reported member of a report id (search by report id).
-    async fn reported_user_of(&self, report_id: &str) -> Result<Option<String>, AppError>;
-    /// The ids with an active or grace entitlement of `tier`; `None` is any paid tier.
-    async fn paid_among(
-        &self,
-        ids: &[String],
-        tier: Option<&str>,
-    ) -> Result<std::collections::HashSet<String>, AppError>;
-    /// The ids with an unresolved automatic flag.
-    async fn flagged_among(
-        &self,
-        ids: &[String],
-    ) -> Result<std::collections::HashSet<String>, AppError>;
-    /// The ids with an open report against them.
-    async fn open_reported_among(
-        &self,
-        ids: &[String],
-    ) -> Result<std::collections::HashSet<String>, AppError>;
-}
-
 /// The providers the users module consumes, bound at boot by `oxb_app::modules::users`.
 #[derive(Clone)]
 pub struct Consumers {
     pub accounts: std::sync::Arc<dyn Accounts>,
     pub consent: std::sync::Arc<dyn ConsentCheck>,
-    pub blocks: std::sync::Arc<dyn Blocks>,
-    pub photos: std::sync::Arc<dyn Photos>,
-    pub exports: std::sync::Arc<dyn super::Exports>,
-    pub admin_index: std::sync::Arc<dyn AdminIndex>,
 }

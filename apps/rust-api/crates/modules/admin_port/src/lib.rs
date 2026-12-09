@@ -20,14 +20,9 @@ const MODERATOR: &[PermissionKey] = &[
     PermissionKey::UserRead,
     PermissionKey::UserWarn,
     PermissionKey::UserSuspend,
-    PermissionKey::ReportRead,
-    PermissionKey::ReportResolve,
-    PermissionKey::FlagReview,
-    PermissionKey::EvidenceRead,
     PermissionKey::BanListRead,
     PermissionKey::SupportRead,
     PermissionKey::SupportReply,
-    PermissionKey::SubscriptionRead,
     PermissionKey::MetricsRead,
 ];
 
@@ -35,14 +30,9 @@ const ADMIN: &[PermissionKey] = &[
     PermissionKey::UserRead,
     PermissionKey::UserWarn,
     PermissionKey::UserSuspend,
-    PermissionKey::ReportRead,
-    PermissionKey::ReportResolve,
-    PermissionKey::FlagReview,
-    PermissionKey::EvidenceRead,
     PermissionKey::BanListRead,
     PermissionKey::SupportRead,
     PermissionKey::SupportReply,
-    PermissionKey::SubscriptionRead,
     PermissionKey::MetricsRead,
     PermissionKey::UserReadPrivate,
     PermissionKey::UserBan,
@@ -53,6 +43,10 @@ const ADMIN: &[PermissionKey] = &[
     PermissionKey::AppConfigWrite,
     PermissionKey::AdminWrite,
     PermissionKey::CampaignWrite,
+    PermissionKey::ExchangeAssetsWrite,
+    PermissionKey::ExchangeWalletApprove,
+    PermissionKey::ExchangeLedgerRead,
+    PermissionKey::ExchangeLedgerAdjust,
 ];
 
 /// The role of a stored name; `None` for an unknown one (which grants nothing).
@@ -152,21 +146,16 @@ mod tests {
     use oxb_kernel_core::enums::{PermissionKey as P, RoleName};
 
     // packages/core ROLE_PERMISSIONS, in order
-    const CORE_MODERATOR: [P; 12] = [
+    const CORE_MODERATOR: [P; 7] = [
         P::UserRead,
         P::UserWarn,
         P::UserSuspend,
-        P::ReportRead,
-        P::ReportResolve,
-        P::FlagReview,
-        P::EvidenceRead,
         P::BanListRead,
         P::SupportRead,
         P::SupportReply,
-        P::SubscriptionRead,
         P::MetricsRead,
     ];
-    const CORE_ADMIN_EXTRA: [P; 9] = [
+    const CORE_ADMIN_EXTRA: [P; 11] = [
         P::UserReadPrivate,
         P::UserBan,
         P::UserRestore,
@@ -176,6 +165,8 @@ mod tests {
         P::AppConfigWrite,
         P::AdminWrite,
         P::CampaignWrite,
+        P::ExchangeAssetsWrite,
+        P::ExchangeWalletApprove,
     ];
 
     #[test]

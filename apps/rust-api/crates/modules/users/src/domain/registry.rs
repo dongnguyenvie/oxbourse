@@ -127,4 +127,10 @@ pub const REGISTRY: &[DataFate] = &[
             "Financial records: the ledger is append-only and kept for reconciliation (LED-4).",
         ),
     },
+    DataFate {
+        table: "ledger_adjustments",
+        fate: Fate::Keep(
+            "Financial records: the four-eyes record of an adjustment entry is kept with the ledger (LED-4, XAD-31).",
+        ),
+    },
 ];

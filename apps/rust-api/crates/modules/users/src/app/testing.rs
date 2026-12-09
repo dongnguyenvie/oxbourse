@@ -30,7 +30,7 @@ use oxb_mod_users_port::AuthMember;
 use oxb_mod_users_port::notifications::{MailAudienceMember, MailAudienceQuery, MailMember};
 use serde_json::Value;
 
-use super::exports::{ExportConsent, ExportIdentity, ExportRecord, PhotosExport, SafetyExport};
+use super::exports::{ExportConsent, ExportIdentity};
 use super::*;
 use crate::domain::User;
 
@@ -201,7 +201,7 @@ impl Repository for FakeRepo {
             .lock()
             .unwrap()
             .iter()
-            .filter(|u| u.status == "ACTIVE" && u.id != q.viewer_id && !q.exclude.contains(&u.id))
+            .filter(|u| u.status == "ACTIVE" && u.id != q.viewer_id)
             .filter(|u| match &q.after {
                 Some((at, id)) => (u.created_at, &u.id) < (*at, id),
                 None => true,
@@ -607,121 +607,6 @@ impl ConsentCheck for FakeConsent {
     }
 }
 
-/// The blocked ids the test sets, for every viewer.
-#[derive(Default)]
-pub struct FakeBlocks(pub Mutex<Vec<String>>);
-
-#[async_trait]
-impl Blocks for FakeBlocks {
-    async fn blocked_ids(&self, _: &str) -> Result<Vec<String>, AppError> {
-        Ok(self.0.lock().unwrap().clone())
-    }
-}
-
-/// The first photo URLs the test sets.
-#[derive(Default)]
-pub struct FakePhotos(pub Mutex<HashMap<String, String>>);
-
-#[async_trait]
-impl Photos for FakePhotos {
-    async fn first_photo_urls(&self, ids: &[String]) -> Result<HashMap<String, String>, AppError> {
-        let all = self.0.lock().unwrap();
-        Ok(ids
-            .iter()
-            .filter_map(|i| all.get(i).map(|u| (i.clone(), u.clone())))
-            .collect())
-    }
-}
-
-/// The other modules' export files: one photo, one message, one block of `blocked` and one
-/// subscriptions document (empty photo / safety parts when `blocked` is unset).
-#[derive(Default)]
-pub struct FakeModuleExports {
-    pub blocked: Mutex<Option<String>>,
-    /// `messages` fails, so the build fails with a retryable error.
-    pub fail: AtomicBool,
-}
-
-#[async_trait]
-impl Exports for FakeModuleExports {
-    async fn photos(&self, _: &str) -> Result<PhotosExport, AppError> {
-        Ok(PhotosExport {
-            photos: serde_json::json!([{"id": "p1"}]),
-            bodies: vec![super::exports::ExportFile::body(
-                "photos/p1.jpg",
-                b"jpeg".to_vec(),
-            )],
-        })
-    }
-    async fn messages(&self, _: &str) -> Result<Vec<ExportRecord>, AppError> {
-        if self.fail.load(Ordering::SeqCst) {
-            return Err(AppError::internal("messages down"));
-        }
-        Ok(vec![ExportRecord {
-            row: serde_json::json!({"text": "hi"}),
-            key: "m1".into(),
-            ref_id: "c1".into(),
-        }])
-    }
-    async fn safety(&self, _: &str) -> Result<SafetyExport, AppError> {
-        let blocks = self
-            .blocked
-            .lock()
-            .unwrap()
-            .clone()
-            .map(|id| {
-                vec![ExportRecord {
-                    row: serde_json::json!({"blockedAt": "2026-11-01T00:00:00Z"}),
-                    key: "b1".into(),
-                    ref_id: id,
-                }]
-            })
-            .unwrap_or_default();
-        Ok(SafetyExport {
-            blocks,
-            reports: vec![],
-        })
-    }
-    async fn subscriptions(&self, _: &str) -> Result<Value, AppError> {
-        Ok(serde_json::json!({"entitlements": []}))
-    }
-}
-
-/// The admin console's marks, set by the test; nothing is paid, flagged or reported by default.
-#[derive(Default)]
-pub struct FakeAdminIndex {
-    pub paid: Mutex<HashSet<String>>,
-    pub flagged: Mutex<HashSet<String>>,
-    pub reported: Mutex<HashSet<String>>,
-    /// Report id -> the member it is about.
-    pub reports: Mutex<HashMap<String, String>>,
-}
-
-fn among(set: &Mutex<HashSet<String>>, ids: &[String]) -> HashSet<String> {
-    let all = set.lock().unwrap();
-    ids.iter().filter(|i| all.contains(*i)).cloned().collect()
-}
-
-#[async_trait]
-impl AdminIndex for FakeAdminIndex {
-    async fn reported_user_of(&self, id: &str) -> Result<Option<String>, AppError> {
-        Ok(self.reports.lock().unwrap().get(id).cloned())
-    }
-    async fn paid_among(
-        &self,
-        ids: &[String],
-        _: Option<&str>,
-    ) -> Result<HashSet<String>, AppError> {
-        Ok(among(&self.paid, ids))
-    }
-    async fn flagged_among(&self, ids: &[String]) -> Result<HashSet<String>, AppError> {
-        Ok(among(&self.flagged, ids))
-    }
-    async fn open_reported_among(&self, ids: &[String]) -> Result<HashSet<String>, AppError> {
-        Ok(among(&self.reported, ids))
-    }
-}
-
 /// A folder with a manifest of the two templates the suites mail, so `CaptureMailer` sees them.
 fn mail_fixture() -> std::path::PathBuf {
     // Written once: parallel tests rewriting the files would let one read a half-written file.
@@ -776,15 +661,11 @@ pub struct Harness {
     pub exports: Arc<FakeExports>,
     pub accounts: Arc<FakeAccounts>,
     pub consent: Arc<FakeConsent>,
-    pub blocks: Arc<FakeBlocks>,
-    pub photos: Arc<FakePhotos>,
     pub clock: Arc<FixedClock>,
     pub cache: Arc<MemoryCache>,
     pub queue: Arc<RecordingQueue>,
     pub storage: Arc<MemoryStore>,
     pub mail: Arc<CaptureMailer>,
-    pub module_exports: Arc<FakeModuleExports>,
-    pub admin_index: Arc<FakeAdminIndex>,
 }
 
 impl Harness {
@@ -808,15 +689,11 @@ impl Harness {
         *accounts.resend_at.lock().unwrap() =
             Some(Utc.with_ymd_and_hms(2026, 11, 8, 12, 1, 0).unwrap());
         let consent = Arc::new(FakeConsent(AtomicBool::new(true)));
-        let blocks = Arc::new(FakeBlocks::default());
-        let photos = Arc::new(FakePhotos::default());
         let clock = FixedClock::at_noon();
         let cache = Arc::new(MemoryCache::new(1000));
         let queue = Arc::new(RecordingQueue::default());
         let storage = Arc::new(MemoryStore::new());
         let mail = Arc::new(CaptureMailer::new());
-        let module_exports = Arc::new(FakeModuleExports::default());
-        let admin_index = Arc::new(FakeAdminIndex::default());
         let cache_dyn: Arc<dyn Cache> = cache.clone();
         let (repo_dyn, exports_dyn, events): (
             Arc<dyn Repository>,
@@ -846,10 +723,6 @@ impl Harness {
             consumers: Consumers {
                 accounts: accounts.clone(),
                 consent: consent.clone(),
-                blocks: blocks.clone(),
-                photos: photos.clone(),
-                exports: module_exports.clone(),
-                admin_index: admin_index.clone(),
             },
             exports_repo: exports_dyn,
             mail: Arc::new(TemplatedMailer::new(
@@ -869,15 +742,11 @@ impl Harness {
             exports,
             accounts,
             consent,
-            blocks,
-            photos,
             clock,
             cache,
             queue,
             storage,
             mail,
-            module_exports,
-            admin_index,
         }
     }
 
