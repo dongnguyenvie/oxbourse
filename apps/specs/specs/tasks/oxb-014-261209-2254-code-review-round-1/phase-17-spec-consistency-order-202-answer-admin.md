@@ -3,18 +3,21 @@ title: "OXB-14.17 Spec consistency: order 202 answer, admin ledger operations, t
 id: OXB-14.17
 kind: phase
 plan: OXB-14
-status: todo
+status: done
 area: spec
 model: sonnet
 brainstorm: no
 priority: P2
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-14-17
 blocked_by: [OXB-14.6, OXB-14.8]
 specs: [XAP-1, XAP-5, XAD-33, XAD-34, ENG-58, ENG-62, ENG-64, ENG-580]
 created: 2026-12-09
-updated: "2026-12-09"
+updated: "2026-12-10"
 order: 17
+started: "2026-12-10"
+finished: "2026-12-10"
+minutes: 0
 ---
 
 # OXB-14.17 Spec consistency: order 202 answer, admin ledger operations, tags, list names, layout
@@ -69,3 +72,6 @@ Spec text matches the code (or a phase is opened for the code); `pnpm lint:spec`
 ## Notes
 
 ## Log
+
+- 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 0m: Spec text aligned: XAP-5 202 pending order, XAP-1 apikeys, XAD-33/34 admin ledger ops, ENG-58 admin tag exception, ENG-64 list<Plural>, ENG-580 bins/engines, docs adapters path
