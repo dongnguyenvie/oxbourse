@@ -27,6 +27,8 @@ pub mod kraken;
 pub mod gate;
 #[cfg(feature = "cryptocom")]
 pub mod cryptocom;
+#[cfg(feature = "htx")]
+pub mod htx;
 #[cfg(feature = "okx")]
 pub mod okx;
 mod registry;
