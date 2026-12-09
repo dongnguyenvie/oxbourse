@@ -16,7 +16,7 @@ loading). The visual reference is [`mockups/boilerplate-redesign.html`](../mocku
 | Tier | What | Who may reference it |
 | --- | --- | --- |
 | 1. Primitives | Raw hex ramps: plum, ember, warm neutral, action and status colours | `main.css` only (the plum ramp is also exposed as `bg-plum-50 …` for chips) |
-| 2. Semantic | The shadcn set (`background`, `foreground`, `card`, `primary`, `muted`, `destructive`, `border`, `ring`, `sidebar-*`, `chart-1…5`, …) plus `success`, `warning`, `info`, the action colours (`like`, `pass`, … in `main.css`) and `soft-foreground` | **The only tier components may use** (ENG-140), via Tailwind utilities (`bg-primary`, `text-muted-foreground`, `text-like`, …), plus the gradient utilities `bg-brand`, `bg-plum`, `bg-photo-overlay`, `text-brand` |
+| 2. Semantic | The shadcn set (`background`, `foreground`, `card`, `primary`, `muted`, `destructive`, `border`, `ring`, `sidebar-*`, `chart-1…5`, …) plus `success`, `warning`, `info`, the action colours (`like`, `pass`, … in `main.css`) and `soft-foreground` | **The only tier components may use** (ENG-140), via Tailwind utilities (`bg-primary`, `text-muted-foreground`, `text-like`, …), plus the gradient utilities `bg-brand`, `bg-plum`, `bg-image-scrim`, `text-brand` |
 | 3. Scopes | `.theme-app` (public pages and member app) and `.theme-admin` (admin console: denser radius and controls) | Layout files only |
 
 Why three tiers: a component that names a primitive cannot follow dark mode or the admin scope, so

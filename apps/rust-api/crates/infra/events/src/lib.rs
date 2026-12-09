@@ -36,10 +36,10 @@
 //! use serde::{Deserialize, Serialize};
 //!
 //! // In the publishing module's `domain/events.rs` (re-exported from its `_port`).
-//! const MESSAGE_SENT: &str = "chats.messageSent";
+//! const ENTRY_POSTED: &str = "ledger.entryPosted";
 //! #[derive(Serialize, Deserialize)]
-//! struct MessageSent {
-//!     message_id: String,
+//! struct EntryPosted {
+//!     entry_id: String,
 //! }
 //!
 //! # async fn demo() -> Result<(), Box<dyn std::error::Error>> {
@@ -58,11 +58,11 @@
 //! listen(
 //!     &mut registry,
 //!     &*outbox,
-//!     "safety",
-//!     MESSAGE_SENT,
-//!     |payload: MessageSent, delivery| async move {
-//!         if payload.message_id.is_empty() {
-//!             return Err(JobError::permanent(format!("event {}: no message", delivery.event_id)));
+//!     "audit",
+//!     ENTRY_POSTED,
+//!     |payload: EntryPosted, delivery| async move {
+//!         if payload.entry_id.is_empty() {
+//!             return Err(JobError::permanent(format!("event {}: no entry", delivery.event_id)));
 //!         }
 //!         Ok(())
 //!     },
@@ -78,7 +78,7 @@
 //!     Box::pin(async move {
 //!         // ... the module's own writes on `tx` ...
 //!         events
-//!             .publish_json(tx, MESSAGE_SENT, &MessageSent { message_id: "m1".into() })
+//!             .publish_json(tx, ENTRY_POSTED, &EntryPosted { entry_id: "m1".into() })
 //!             .await
 //!     })
 //! })
@@ -224,7 +224,7 @@ pub const SCHEDULE_SWEEP: &str = "housekeeping-events-outbox-sweep";
 pub const CRON_SWEEP: &str = "40 4 * * *";
 
 /// The listener job of `lane` for `topic`: `<lane>.on-<topic-kebab>` (ENG-102), e.g.
-/// `safety` + `chats.messageSent` = `safety.on-chats-message-sent`.
+/// `audit` + `ledger.entryPosted` = `audit.on-ledger-entry-posted`.
 pub fn job_name(lane: &str, topic: &str) -> String {
     let mut out = String::with_capacity(lane.len() + topic.len() + 8);
     out.push_str(lane);
@@ -296,23 +296,23 @@ mod tests {
     #[test]
     fn job_name_kebabs_topic() {
         assert_eq!(
-            job_name("safety", "chats.messageSent"),
-            "safety.on-chats-message-sent"
+            job_name("audit", "ledger.entryPosted"),
+            "audit.on-ledger-entry-posted"
         );
         assert_eq!(job_name("a", "users.registered"), "a.on-users-registered");
         assert_eq!(
-            job_name("push", "store.subscriptionRenewedEarly"),
-            "push.on-store-subscription-renewed-early"
+            job_name("push", "wallet.depositConfirmed"),
+            "push.on-wallet-deposit-confirmed"
         );
         // every produced name is a valid queue job name
-        for (l, t) in [("safety", "chats.messageSent"), ("x", "a.bC")] {
+        for (l, t) in [("audit", "ledger.entryPosted"), ("x", "a.bC")] {
             oxb_infra_queue::validate_name(&job_name(l, t)).unwrap();
         }
     }
 
     #[test]
     fn job_id_format() {
-        assert_eq!(job_id("safety", "0190-abc"), "safety:on:0190-abc");
+        assert_eq!(job_id("audit", "0190-abc"), "audit:on:0190-abc");
     }
 
     #[test]

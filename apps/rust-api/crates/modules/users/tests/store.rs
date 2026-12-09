@@ -148,36 +148,24 @@ async fn list_directory() {
     s.set_first_name(db.conn(), &hidden, &format!("Zed{tag}x"), Utc::now())
         .await
         .unwrap();
-    let q = |viewer: &str, exclude: Vec<String>, after| oxb_mod_users::app::ports::DirectoryQuery {
+    let q = |viewer: &str, after| oxb_mod_users::app::ports::DirectoryQuery {
         viewer_id: viewer.to_owned(),
-        exclude,
         query: format!("zed{tag}"),
         after,
         limit: 10,
     };
     // ACTIVE only, name contains (case-insensitive), the viewer left out, newest first.
-    let all = s
-        .list_directory(db.conn(), &q(&a, vec![], None))
-        .await
-        .unwrap();
+    let all = s.list_directory(db.conn(), &q(&a, None)).await.unwrap();
     assert_eq!(
         all.iter().map(|u| u.id.clone()).collect::<Vec<_>>(),
         vec![c.clone(), b.clone()]
-    );
-    let blocked = s
-        .list_directory(db.conn(), &q(&a, vec![c.clone()], None))
-        .await
-        .unwrap();
-    assert_eq!(
-        blocked.iter().map(|u| u.id.clone()).collect::<Vec<_>>(),
-        vec![b.clone()]
     );
     // Keyset after the first row.
     let first = &all[0];
     let page2 = s
         .list_directory(
             db.conn(),
-            &q(&a, vec![], Some((first.created_at, first.id.clone()))),
+            &q(&a, Some((first.created_at, first.id.clone()))),
         )
         .await
         .unwrap();
@@ -186,7 +174,7 @@ async fn list_directory() {
         vec![b.clone()]
     );
     // `%` is literal, not a wildcard.
-    let mut lit = q(&a, vec![], None);
+    let mut lit = q(&a, None);
     lit.query = "%".into();
     assert!(
         s.list_directory(db.conn(), &lit)

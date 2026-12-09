@@ -11,14 +11,9 @@ const MODERATOR_PERMS: PermissionKey[] = [
   PermissionKey.USER_READ,
   PermissionKey.USER_WARN,
   PermissionKey.USER_SUSPEND,
-  PermissionKey.REPORT_READ,
-  PermissionKey.REPORT_RESOLVE,
-  PermissionKey.FLAG_REVIEW,
-  PermissionKey.EVIDENCE_READ,
   PermissionKey.BAN_LIST_READ,
   PermissionKey.SUPPORT_READ,
   PermissionKey.SUPPORT_REPLY,
-  PermissionKey.SUBSCRIPTION_READ,
   PermissionKey.METRICS_READ,
 ];
 

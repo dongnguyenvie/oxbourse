@@ -6,7 +6,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use oxb_kernel_core::AppError;
-use oxb_mod_users_port::notifications::{MailAudienceMember, MailAudienceQuery, MailMember};
+use oxb_mod_users_port::notifications::{
+    MailAudienceMember, MailAudienceQuery, MailMember, PushMember,
+};
 
 use super::UseCases;
 
@@ -18,6 +20,26 @@ pub struct NotificationsReadsProvider {
 impl NotificationsReadsProvider {
     pub(crate) fn new(cases: Arc<UseCases>) -> Self {
         Self { cases }
+    }
+
+    /// The member `id` when the push gate may address them: SUSPENDED, BANNED and DELETED members
+    /// are absent.
+    pub async fn push_member(&self, id: &str) -> Result<Option<PushMember>, AppError> {
+        let rows = self
+            .cases
+            .repo
+            .find_users(self.cases.db.conn(), &[id.to_owned()])
+            .await?;
+        Ok(rows
+            .into_iter()
+            .find(|u| !matches!(u.status.as_str(), "SUSPENDED" | "BANNED" | "DELETED"))
+            .map(|u| PushMember {
+                id: u.id,
+                status: u.status,
+                first_name: u.first_name,
+                locale: u.locale,
+                purged: u.purged_at.is_some(),
+            }))
     }
 
     /// The members among `ids`, keyed by id; an unknown id is missing. One query.

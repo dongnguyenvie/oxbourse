@@ -1,6 +1,6 @@
 {
   "brand": {
-    "name": "Boilerplate"
+    "name": "Oxbourse"
   },
   "common": {
     "empty": "Chưa có gì ở đây.",
@@ -19,10 +19,7 @@
     "PERMISSION_REQUIRED": "Bạn không có quyền làm việc này.",
     "OPERATION_IN_PROGRESS": "Thao tác này đang được xử lý. Đợi một chút rồi thử lại.",
     "ONBOARDING_REQUIRED": "Hãy hoàn tất hồ sơ trước.",
-    "ENTITLEMENT_REQUIRED": "Tính năng này có trong gói Boilerplate Plus và Gold.",
     "INVALID_EMAIL": "Nhập địa chỉ email hợp lệ.",
-    "INVALID_PHONE": "Nhập số điện thoại hợp lệ.",
-    "PHONE_COUNTRY_NOT_ALLOWED": "Chúng tôi chưa gửi mã tới quốc gia này.",
     "FILE_INVALID": "Loại tệp hoặc dung lượng này không được hỗ trợ.",
     "FILE_MISMATCH": "Tệp tải lên chưa hoàn tất đúng cách. Hãy thử lại.",
     "FILE_UNAVAILABLE": "Tệp tải lên này không còn khả dụng. Hãy thử lại.",
@@ -83,10 +80,8 @@
     "openApp": "Mở ứng dụng",
     "signOut": "Đăng xuất",
     "signInTitle": "Đăng nhập",
-    "subtitle": "Chào mừng đến với Boilerplate",
+    "subtitle": "Chào mừng đến với Oxbourse",
     "or": "hoặc",
-    "apple": "Tiếp tục với Apple",
-    "facebook": "Tiếp tục với Facebook",
     "legalNote": "Khi tiếp tục, bạn đồng ý với {terms} và {privacy} của chúng tôi.",
     "troubleSigningIn": "Không đăng nhập được? Liên hệ hỗ trợ",
     "email": {
@@ -105,8 +100,6 @@
       "changeEmail": "Dùng email khác",
       "resend": "Gửi mã mới",
       "resendIn": "Gửi mã mới sau {time}",
-      "sentToPhone": "Chúng tôi đã gửi mã 6 chữ số qua SMS tới {phone}.",
-      "changePhone": "Dùng số khác",
       "demoInbox": "Demo: SMS không được gửi; hãy xem mã trong hộp thư demo tại {address}."
     },
     "consent": {
@@ -117,7 +110,7 @@
       "accept": "Chấp nhận và tiếp tục"
     },
     "errors": {
-      "NETWORK": "Không kết nối được tới Boilerplate. Kiểm tra mạng và thử lại.",
+      "NETWORK": "Không kết nối được tới Oxbourse. Kiểm tra mạng và thử lại.",
       "IDENTITY_IN_USE": "Email này đã thuộc về một tài khoản. Hãy đăng nhập bằng cách bạn đã dùng trước đó, rồi liên kết Facebook trong Cài đặt.",
       "OTP_EXPIRED": "Mã đã hết hạn. Hãy yêu cầu mã mới.",
       "OTP_INVALID": "Mã không đúng. Còn {attemptsLeft} lần thử.",
@@ -133,44 +126,6 @@
       "PROVIDER_UNAVAILABLE": "Cách đăng nhập này hiện không khả dụng. Hãy thử bằng email.",
       "RESTORE_UNAVAILABLE": "Không thể khôi phục tài khoản này nữa. Hãy đăng nhập lại để nhận liên kết mới."
     },
-    "appeal": {
-      "pageTitle": "Khiếu nại",
-      "title": "Tài khoản của bạn đã bị cấm",
-      "suspendedTitle": "Tài khoản của bạn bị tạm khóa đến {date}",
-      "reason": "Lý do: {reason}",
-      "reasons": {
-        "fake_profile": "Hồ sơ giả",
-        "harassment": "Quấy rối",
-        "inappropriate_messages": "Tin nhắn không phù hợp",
-        "inappropriate_photos": "Ảnh không phù hợp",
-        "offline_behavior": "Hành vi ngoài đời",
-        "spam_scam": "Spam hoặc lừa đảo",
-        "underage": "Dưới 18 tuổi",
-        "other": "Khác"
-      },
-      "guidelines": "Đọc Nguyên tắc cộng đồng",
-      "formTitle": "Khiếu nại quyết định này",
-      "hint": "Hãy cho chúng tôi biết vì sao bạn nghĩ đây là nhầm lẫn. Bạn chỉ được khiếu nại một lần.",
-      "placeholder": "Nội dung (ít nhất {min} ký tự)",
-      "submit": "Gửi khiếu nại",
-      "sending": "Đang gửi…",
-      "close": "Quay lại đăng nhập",
-      "sent": "Cảm ơn bạn. Chúng tôi sẽ xem xét khiếu nại trong vòng 3 ngày và gửi email cho bạn.",
-      "pending": "Khiếu nại của bạn đang được xem xét. Chúng tôi sẽ gửi email cho bạn.",
-      "upheld": "Khiếu nại của bạn đã được xem xét và quyết định được giữ nguyên.",
-      "unavailable": "Quyết định này không thể khiếu nại. Hãy liên hệ hỗ trợ.",
-      "contactSupport": "Liên hệ hỗ trợ",
-      "signInFirst": "Hãy đăng nhập để khiếu nại. Nếu tài khoản của bạn bị cấm hoặc tạm khóa, bạn có thể khiếu nại từ đó.",
-      "nothingTitle": "Không có gì để kháng nghị",
-      "nothingBody": "Tài khoản của bạn đang hoạt động bình thường. Kháng nghị chỉ dành cho tài khoản bị cấm hoặc tạm khóa.",
-      "signIn": "Đăng nhập để khiếu nại",
-      "errors": {
-        "MESSAGE_LENGTH": "Hãy viết ít nhất {min} ký tự.",
-        "APPEAL_TOKEN_INVALID": "Liên kết khiếu nại đã hết hạn. Hãy đăng nhập lại để khiếu nại.",
-        "ALREADY_APPEALED": "Bạn đã khiếu nại quyết định này rồi.",
-        "NOT_ELIGIBLE": "Quyết định này không còn khiếu nại được."
-      }
-    },
     "restore": {
       "title": "Khôi phục tài khoản?",
       "body": "Tài khoản của bạn sẽ bị xóa vào {date}. Khôi phục để tiếp tục.",
@@ -178,23 +133,14 @@
       "restore": "Khôi phục tài khoản",
       "restoring": "Đang khôi phục…",
       "notNow": "Để sau"
-    },
-    "phone": {
-      "label": "Số điện thoại",
-      "placeholder": "912 345 678",
-      "country": "Quốc gia",
-      "submit": "Tiếp tục với số điện thoại",
-      "sending": "Đang gửi mã…",
-      "usePhone": "Dùng số điện thoại",
-      "useEmail": "Dùng email"
     }
   },
   "footer": {
     "label": "Pháp lý và hỗ trợ",
-    "copyright": "© {year} Boilerplate"
+    "copyright": "© {year} Oxbourse"
   },
   "admin": {
-    "consoleName": "Boilerplate Admin",
+    "consoleName": "Oxbourse Admin",
     "expandNav": "Mở rộng thanh điều hướng",
     "collapseNav": "Thu gọn thanh điều hướng",
     "signedOut": "Chưa đăng nhập",
@@ -279,19 +225,14 @@
       }
     },
     "users": {
-      "searchPlaceholder": "Tìm theo id, email, tên hoặc id báo cáo",
+      "searchPlaceholder": "Tìm theo id, email hoặc tên",
       "allStatuses": "Mọi trạng thái",
-      "allTiers": "Mọi gói",
-      "tier": "Gói",
-      "flagged": "Bị gắn cờ",
-      "openReport": "Có báo cáo mở",
       "deleted": "(đã xóa)",
       "empty": "Không có thành viên nào khớp bộ lọc.",
       "columns": {
         "name": "Tên",
         "email": "Email",
         "status": "Trạng thái",
-        "flags": "Cờ",
         "joined": "Ngày tham gia",
         "id": "ID"
       },
@@ -309,9 +250,6 @@
       "hidden": "Bị ẩn (cần quyền xem dữ liệu riêng tư)",
       "tabs": {
         "profile": "Hồ sơ",
-        "photos": "Ảnh",
-        "reports": "Báo cáo",
-        "moderation": "Lịch sử kiểm duyệt",
         "sessions": "Phiên đăng nhập"
       },
       "account": "Tài khoản",
@@ -323,31 +261,8 @@
       "lastActive": "Hoạt động gần nhất",
       "deletedAt": "Đã xóa",
       "purgeAfter": "xóa hẳn sau {date}",
-      "subscription": "Gói đăng ký",
       "expires": "hết hạn {date}",
       "locale": "Ngôn ngữ",
-      "counts": {
-        "messagesSent": "Tin nhắn đã gửi",
-        "reportsReceived": "Bị báo cáo",
-        "reportsMade": "Đã báo cáo",
-        "blocksMade": "Đã chặn",
-        "blocksReceived": "Bị chặn"
-      },
-      "photos": {
-        "uploaded": "Tải lên",
-        "deleted": "Đã xóa",
-        "image": "Ảnh"
-      },
-      "reportsReceived": "Báo cáo nhận được",
-      "reportsMade": "Báo cáo đã gửi",
-      "reports": {
-        "reasons": "Lý do",
-        "reporter": "Người báo cáo",
-        "target": "Thành viên bị báo cáo",
-        "status": "Trạng thái",
-        "created": "Ngày tạo",
-        "resolved": "Ngày xử lý"
-      },
       "sanctions": "Xử phạt",
       "sanction": {
         "type": "Loại",
@@ -614,11 +529,7 @@
         "MAU": "Người dùng hoạt động hằng tháng",
         "SIGN_UPS": "Đăng ký mới",
         "ONBOARDING_COMPLETIONS": "Hoàn tất giới thiệu",
-        "FIRST_MESSAGES": "Tin nhắn đầu tiên",
-        "MESSAGES": "Tin nhắn",
-        "REPORTS": "Báo cáo",
         "BANS": "Lệnh cấm",
-        "ACTIVE_SUBSCRIPTIONS": "Gói đăng ký đang hoạt động",
         "REVENUE": "Doanh thu (ước tính gộp)"
       },
       "aggregation": {
@@ -630,10 +541,6 @@
         "IOS": "iOS",
         "ANDROID": "Android",
         "WEB": "Web"
-      },
-      "stores": {
-        "APP_STORE": "App Store",
-        "PLAY_STORE": "Google Play"
       },
       "range": "Khoảng thời gian",
       "lastDays": "{count} ngày qua",
@@ -667,9 +574,9 @@
     "missingTitle": "Tài liệu này chưa được công bố",
     "missingBody": "Vui lòng quay lại sau.",
     "descriptions": {
-      "terms": "Điều khoản áp dụng khi bạn sử dụng Boilerplate.",
-      "privacy": "Boilerplate thu thập dữ liệu nào, vì sao, và các lựa chọn của bạn.",
-      "communityGuidelines": "Những quy tắc giữ Boilerplate tử tế và an toàn cho mọi người."
+      "terms": "Điều khoản áp dụng khi bạn sử dụng Oxbourse.",
+      "privacy": "Oxbourse thu thập dữ liệu nào, vì sao, và các lựa chọn của bạn.",
+      "communityGuidelines": "Những quy tắc giữ Oxbourse tử tế và an toàn cho mọi người."
     },
     "terms": {
       "title": "Điều khoản dịch vụ"
@@ -682,7 +589,7 @@
     }
   },
   "support": {
-    "description": "Liên hệ hỗ trợ Boilerplate: tài khoản, an toàn, thanh toán, lỗi và góp ý.",
+    "description": "Liên hệ hỗ trợ Oxbourse: tài khoản, an toàn, thanh toán, lỗi và góp ý.",
     "intro": "Hãy cho chúng tôi biết điều đã xảy ra, chúng tôi sẽ trả lời qua email. Để báo cáo một người, hãy dùng nút Báo cáo trong hồ sơ hoặc cuộc trò chuyện của họ để chúng tôi xử lý nhanh hơn.",
     "categories": {
       "SAFETY": "An toàn",
@@ -752,7 +659,7 @@
   },
   "maintenance": {
     "title": "Sẽ sớm quay lại",
-    "body": "Boilerplate đang bảo trì. Chúng tôi sẽ sớm hoạt động trở lại.",
+    "body": "Oxbourse đang bảo trì. Chúng tôi sẽ sớm hoạt động trở lại.",
     "until": "Dự kiến hoạt động lại lúc {date}"
   },
   "errorPage": {
@@ -772,7 +679,7 @@
     "progress": "Bước {step} / {total}",
     "name": {
       "title": "Tên của bạn là gì?",
-      "subtitle": "Đây là tên hiển thị của bạn trên Boilerplate.",
+      "subtitle": "Đây là tên hiển thị của bạn trên Oxbourse.",
       "label": "Tên",
       "placeholder": "Tên của bạn",
       "hint": "Chữ cái, khoảng trắng, dấu gạch ngang và dấu nháy đơn. Bạn có thể đổi sau."
@@ -814,16 +721,10 @@
       "unlink": "Hủy liên kết",
       "addEmail": "Thêm email",
       "linkGoogle": "Liên kết Google",
-      "linkApple": "Liên kết Apple",
-      "linkFacebook": "Liên kết Facebook",
       "providers": {
         "EMAIL": "Email",
-        "GOOGLE": "Google",
-        "APPLE": "Apple",
-        "FACEBOOK": "Facebook",
-        "PHONE": "Số điện thoại"
-      },
-      "addPhone": "Thêm số điện thoại"
+        "GOOGLE": "Google"
+      }
     },
     "sessions": {
       "title": "Nơi bạn đang đăng nhập",
@@ -850,7 +751,6 @@
       "confirmTitle": "Xóa tài khoản của bạn?",
       "confirmBody": "Tài khoản của bạn bị ẩn ngay; bạn có thể khôi phục cho đến khi nó bị xóa.",
       "restoreNote": "Bạn có 30 ngày để đổi ý: đăng nhập lại để khôi phục tài khoản. Sau đó tài khoản bị xóa vĩnh viễn.",
-      "subscriptionNote": "Nếu bạn đăng ký qua App Store hoặc Google Play, hãy hủy ở đó: xóa tài khoản không dừng việc thanh toán.",
       "reason": "Vì sao bạn rời đi? (không bắt buộc)",
       "reasonPlaceholder": "Câu trả lời giúp chúng tôi cải thiện.",
       "acknowledge": "Tôi hiểu tài khoản của tôi sẽ bị xóa.",
@@ -876,31 +776,18 @@
     "analytics": {
       "title": "Quyền riêng tư",
       "label": "Giúp cải thiện ứng dụng",
-      "explanation": "Chia sẻ dữ liệu sử dụng ẩn danh từ trình duyệt này. Dữ liệu không bao gồm tin nhắn, ảnh hay nội dung hồ sơ của bạn."
+      "explanation": "Chia sẻ dữ liệu sử dụng ẩn danh từ trình duyệt này. Dữ liệu không bao gồm thông tin cá nhân của bạn."
     },
     "dataExport": {
       "title": "Tải dữ liệu của tôi",
       "open": "Tải dữ liệu của tôi",
-      "hint": "Nhận bản sao dữ liệu cá nhân của bạn dưới dạng tệp ZIP: tài khoản, hồ sơ, ảnh, cuộc trò chuyện, tin nhắn bạn đã gửi, thao tác an toàn, các đồng ý và gói đăng ký. Chúng tôi sẽ gửi email khi sẵn sàng.",
+      "hint": "Nhận bản sao dữ liệu cá nhân của bạn dưới dạng tệp ZIP: tài khoản, hồ sơ và các lần đồng ý. Chúng tôi sẽ gửi email khi tệp sẵn sàng.",
       "request": "Yêu cầu dữ liệu của tôi",
       "download": "Tải về",
       "pending": "Đã yêu cầu lúc {date}. Chúng tôi đang chuẩn bị tệp và sẽ gửi email cho bạn.",
       "ready": "Tệp của bạn đã sẵn sàng. Bạn có thể tải về đến {date}.",
       "expired": "Lần tải trước đã hết hạn. Bạn có thể yêu cầu lại.",
       "failed": "Chúng tôi không thể chuẩn bị tệp của bạn. Hãy thử lại."
-    },
-    "phone": {
-      "title": "Số điện thoại",
-      "change": "Đổi",
-      "changeTitle": "Đổi số điện thoại",
-      "addTitle": "Thêm số điện thoại",
-      "enterNew": "Nhập số mới. Chúng tôi sẽ nhắn mã 6 chữ số tới số đó.",
-      "newPhone": "Số điện thoại mới",
-      "sendCode": "Gửi mã",
-      "codeSent": "Nhập mã chúng tôi đã nhắn tới {phone}.",
-      "back": "Dùng số khác",
-      "confirm": "Xác nhận",
-      "changed": "Đã cập nhật số điện thoại"
     },
     "notifications": {
       "title": "Thông báo",
@@ -915,90 +802,29 @@
     "marketingEmail": {
       "title": "Email",
       "label": "Mẹo, tin tức và ưu đãi qua email",
-      "consent": "Thỉnh thoảng nhận email từ Boilerplate với mẹo, tin tức và ưu đãi. Tối đa một email mỗi tuần; hủy đăng ký bất cứ lúc nào. Email về tài khoản và an toàn luôn được gửi."
+      "consent": "Thỉnh thoảng nhận email từ Oxbourse với mẹo, tin tức và ưu đãi. Tối đa một email mỗi tuần; hủy đăng ký bất cứ lúc nào. Email về tài khoản và an toàn luôn được gửi."
     }
   },
   "marketing": {
-    "tagline": "Thành viên, trò chuyện, ảnh",
-    "title": "Nền tảng đáng để xây dựng",
-    "subtitle": "Xem danh sách thành viên, chia sẻ ảnh và trò chuyện theo thời gian thực. Chặn hoặc báo cáo bất kỳ ai, bất cứ lúc nào.",
-    "description": "Boilerplate là nền tảng Go và TypeScript có danh sách thành viên, trò chuyện, thư viện ảnh, chặn và báo cáo, và gói đăng ký trên cửa hàng ứng dụng.",
-    "orWeb": "Hoặc dùng Boilerplate ngay trên trình duyệt",
-    "useOnWeb": "Dùng trên web",
-    "how": {
-      "title": "Cách hoạt động",
-      "join": {
-        "title": "Tham gia",
-        "body": "Đăng nhập bằng email, điện thoại, Google, Apple hoặc Facebook và chọn tên."
-      },
-      "connect": {
-        "title": "Kết nối",
-        "body": "Mở danh sách thành viên và bắt đầu trò chuyện với bất kỳ ai chưa chặn bạn."
-      },
-      "chat": {
-        "title": "Trò chuyện",
-        "body": "Gửi tin nhắn và ảnh theo thời gian thực, có xác nhận đã đọc và trạng thái đang nhập."
-      }
-    },
-    "safety": {
-      "title": "Cam kết an toàn của chúng tôi",
-      "body": "Boilerplate được xây dựng để tử tế. Bạn quyết định nói chuyện với ai và có thể rời khỏi bất kỳ cuộc trò chuyện nào bất cứ lúc nào.",
-      "link": "Đọc Quy tắc cộng đồng",
-      "promises": {
-        "block": "Chặn bất kỳ ai, bất cứ lúc nào. Họ sẽ không được báo.",
-        "report": "Báo cáo hồ sơ và tin nhắn. Mỗi báo cáo đều do người thật xem xét.",
-        "verified": "Ảnh bị báo cáo sẽ do người thật xem xét.",
-        "private": "Email và số điện thoại của bạn không bao giờ hiển thị với thành viên khác."
-      }
-    },
-    "final": {
-      "title": "Tải Boilerplate"
-    },
-    "stores": {
-      "comingSoon": "Sắp ra mắt",
-      "appStore": {
-        "kicker": "Tải trên",
-        "name": "App Store"
-      },
-      "playStore": {
-        "kicker": "Tải trên",
-        "name": "Google Play"
-      }
-    },
-    "demo": {
-      "label": "Bản demo.",
-      "notLive": "Đây không phải dịch vụ đang chạy thật: không có email nào được gửi đi.",
-      "inbox": "Xem mã đăng nhập (OTP) tại {inbox}.",
-      "contact": "Liên hệ công việc: {contact}."
-    },
-    "hero": {
-      "badge": "Có sẵn các mô-đun mẫu",
-      "title": "Một nền tảng {highlight} xây dựng.",
-      "highlight": "đáng để",
-      "proof": "Chặn và báo cáo trong mọi cuộc trò chuyện · Dữ liệu của bạn vẫn là của bạn",
-      "visualLabel": "Xem trước thẻ thành viên trên Boilerplate",
-      "card": {
-        "name": "Minh",
-        "age": "27",
-        "meta": "Thiết kế sản phẩm"
-      },
-      "message": "Tin nhắn mới từ Lan",
-      "photo": "Lan đã chia sẻ một ảnh"
-    },
+    "tagline": "Sàn giao dịch tiền mã hóa mã nguồn mở",
+    "title": "Sàn giao dịch tiền mã hóa mã nguồn mở, tự triển khai được",
+    "subtitle": "Quyền chọn nhị phân, giao ngay và hợp đồng vĩnh cửu trên một sổ cái. Chỉ chạy trên testnet EVM Sepolia.",
+    "description": "Oxbourse là sàn giao dịch tiền mã hóa mã nguồn mở, tự triển khai được: quyền chọn nhị phân, giao ngay, hợp đồng vĩnh cửu và sao chép giao dịch trên một sổ cái ghi sổ kép.",
+    "signIn": "Đăng nhập",
     "unsubscribe": {
-      "intro": "Ngừng nhận mẹo, tin tức và ưu đãi từ Boilerplate qua email. Email về tài khoản và an toàn không bị ảnh hưởng.",
+      "intro": "Ngừng nhận mẹo, tin tức và ưu đãi từ Oxbourse qua email. Email về tài khoản và an toàn không bị ảnh hưởng.",
       "confirm": "Hủy đăng ký",
       "done": "Bạn đã hủy đăng ký. Bạn sẽ không nhận email tiếp thị từ chúng tôi nữa.",
       "doneHint": "Đổi ý? Hãy bật lại email trong ứng dụng ở phần Cài đặt.",
       "invalid": "Liên kết hủy đăng ký này không hợp lệ. Hãy mở lại email mới nhất, hoặc tắt email trong ứng dụng ở phần Cài đặt.",
-      "home": "Đến Boilerplate",
+      "home": "Đến Oxbourse",
       "title": "Hủy đăng ký"
     }
   },
   "app": {
     "home": {
       "title": "Trang chủ",
-      "welcome": "Chào mừng đến với Boilerplate. Tiếp tục từ nơi bạn đã dừng."
+      "welcome": "Chào mừng đến với Oxbourse. Tiếp tục từ nơi bạn đã dừng."
     }
   }
 }

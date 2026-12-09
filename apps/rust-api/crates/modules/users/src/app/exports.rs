@@ -49,45 +49,6 @@ impl ExportFile {
     }
 }
 
-/// One row of a module's export file. `row` is serialised as the owning module exports it; `key`
-/// is the row's own id and `ref_id` the member the row names (a block's or report's member) or,
-/// for a message, the conversation it belongs to.
-#[derive(Debug, Clone, PartialEq)]
-pub struct ExportRecord {
-    pub row: Value,
-    pub key: String,
-    pub ref_id: String,
-}
-
-/// The photos part of the export: `photos.json` and the original files.
-#[derive(Debug, Clone, PartialEq)]
-pub struct PhotosExport {
-    pub photos: Value,
-    pub bodies: Vec<ExportFile>,
-}
-
-/// What the member blocked and reported.
-#[derive(Debug, Clone, PartialEq, Default)]
-pub struct SafetyExport {
-    pub blocks: Vec<ExportRecord>,
-    pub reports: Vec<ExportRecord>,
-}
-
-/// The files each module owns (`photos/`, `messages.json`, ..., ACC-141). Other members appear by
-/// first name only: the rule is the users module's, the data is the module's. `oxb_app` adapts the
-/// providers to it in `adapters/users_exports.rs`.
-#[async_trait]
-pub trait Exports: Send + Sync {
-    async fn photos(&self, user_id: &str) -> Result<PhotosExport, AppError>;
-
-    /// The messages the member sent; `ref_id` is the conversation id.
-    async fn messages(&self, user_id: &str) -> Result<Vec<ExportRecord>, AppError>;
-
-    async fn safety(&self, user_id: &str) -> Result<SafetyExport, AppError>;
-
-    async fn subscriptions(&self, user_id: &str) -> Result<Value, AppError>;
-}
-
 /// A sign-in method of the member (`account.json` `signInMethods`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExportIdentity {
