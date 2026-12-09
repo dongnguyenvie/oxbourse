@@ -58,17 +58,6 @@ mod tests {
         })
     }
 
-    /// Writes the Rust-made artifacts for a one-off `go verify` run when `RB_EMIT_DIR` is set.
-    fn emit(path: &str, v: &Value) {
-        if let Ok(dir) = std::env::var("RB_EMIT_DIR") {
-            std::fs::write(
-                std::path::Path::new(&dir).join(path),
-                serde_json::to_string_pretty(v).unwrap(),
-            )
-            .unwrap();
-        }
-    }
-
     #[test]
     fn jwt_interoperates_with_go() {
         let f = go();
@@ -116,7 +105,7 @@ mod tests {
         )
         .unwrap();
         assert!(payload.get("sid").is_none());
-        // Rust -> former Go API: artifacts for a one-off verifier, signed with the fixture key.
+        // a long-lived token still round-trips through the same provider
         let long = p
             .issue(
                 Claims {
@@ -126,12 +115,9 @@ mod tests {
                 Duration::days(36500),
             )
             .unwrap();
-        emit(
-            "rust-token.json",
-            &serde_json::json!({
-                "token": long.value, "tokenSubject": "user-123", "tokenSession": "sess-456",
-                "tokenId": "jti-789"
-            }),
+        assert_eq!(
+            p.parse(&long.value, AUDIENCE_MEMBER).unwrap().subject,
+            "user-123"
         );
     }
 
@@ -270,10 +256,6 @@ mod tests {
         assert_ne!(mine, h.hash(&pw).unwrap(), "salts differ");
         let l = light().hash(&pw).unwrap();
         assert!(l.starts_with("$argon2id$v=19$m=1024,t=1,p=1$"));
-        emit(
-            "rust-hash.json",
-            &serde_json::json!({ "password": pw, "hash": mine, "hashLight": l }),
-        );
     }
 
     #[test]
@@ -314,10 +296,6 @@ mod tests {
         assert_eq!(c.decrypt(&mine).unwrap(), plain);
         assert_ne!(mine, c.encrypt(&plain).unwrap(), "iv differs");
         assert_eq!(c.decrypt(&c.encrypt("").unwrap()).unwrap(), "");
-        emit(
-            "rust-cipher.json",
-            &serde_json::json!({ "plain": plain, "cipher": mine }),
-        );
     }
 
     #[test]
