@@ -9,8 +9,11 @@
 //! Prices are ticks and sizes lots, as integers in decimal strings (EXC-10): a client scales them
 //! with the market config.
 
+mod candles;
 mod service;
 mod view;
+
+pub use candles::{CandleFold, Units, UnitsSource};
 
 pub(crate) use service::spawn_replay;
 
@@ -40,6 +43,9 @@ pub enum FeedError {
     /// A stream frame was refused.
     #[error("marketdata: {0}")]
     Publish(#[from] RealtimeError),
+    /// Folding a trade into the candles failed (MKD-29).
+    #[error("marketdata: candles: {0}")]
+    Candles(String),
     /// The log ended while the feed was running.
     #[error("marketdata: event stream closed")]
     Closed,
@@ -80,14 +86,25 @@ impl MarketBoard {
     }
 }
 
+/// What a feed publishes into: the realtime hub and, for spot, the candle fold (MKD-29).
+#[derive(Clone)]
+pub struct Sinks {
+    /// Where stream frames go.
+    pub hub: Arc<dyn StreamSender>,
+    /// Folds the fills into candles, when the symbols are markets with candles.
+    pub candles: Option<Arc<CandleFold>>,
+}
+
 /// Reads `evt.<engine>.<shard>` from sequence `from` (1 = the whole history, which rebuilds the
 /// books) and publishes what each record changed, until `stop` resolves or the log fails.
 ///
 /// A depth diff goes out per record that changed a level, `trades.<symbol>` once per fill and
-/// `ticker.<symbol>` when the last price or the best bid or ask moved.
+/// `ticker.<symbol>` when the last price or the best bid or ask moved. With a candle fold, each fill
+/// is also folded into the symbol's candles at the record's time and `candles.<symbol>.<interval>`
+/// goes out for the candles it changed (MKD-29).
 pub async fn run_feed(
     log: Arc<dyn EventLog>,
-    hub: Arc<dyn StreamSender>,
+    sinks: Sinks,
     board: MarketBoard,
     engine: &str,
     shard: u32,
@@ -108,7 +125,17 @@ pub async fn run_feed(
             continue;
         };
         let update = board.apply(&symbol, &events);
-        publish(hub.as_ref(), &symbol, &update).await?;
+        publish(sinks.hub.as_ref(), &symbol, &update).await?;
+        if let Some(fold) = &sinks.candles {
+            fold.fold(
+                &symbol,
+                shard,
+                record.seq,
+                i64::try_from(record.at_ms).unwrap_or(i64::MAX),
+                &update.trades,
+            )
+            .await?;
+        }
     }
 }
 

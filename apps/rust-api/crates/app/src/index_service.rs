@@ -138,10 +138,7 @@ async fn fan_out(
             Ok(candles) => {
                 // MKD-25: the candle being built, as an item of the REST `candles` answer.
                 for (interval, c) in candles {
-                    let frame = serde_json::json!({
-                        "time": c.time, "open": c.open, "high": c.high,
-                        "low": c.low, "close": c.close, "volume": c.volume,
-                    });
+                    let frame = c.to_json();
                     let stream = format!("candles.{}.{}", tick.symbol, interval.as_str());
                     if let Err(e) = streams.send_to_stream(&stream, &frame).await {
                         tracing::debug!(%stream, error = %e, "marketdata: candle frame not sent");
