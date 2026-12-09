@@ -4,7 +4,7 @@
   "private": true,
   "description": "Oxbourse: open-source self-hostable crypto exchange (Rust API, Nuxt web, spec hub)",
   "author": "dongnguyenvie",
-  "license": "Apache-2.0",
+  "license": "MIT",
   "scripts": {
     "dev": "turbo run dev",
     "build": "turbo run build",
