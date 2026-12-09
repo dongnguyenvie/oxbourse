@@ -201,6 +201,12 @@ pub struct Chain {
     /// `CHAIN_WATCH_START_BLOCK`: the first block of a chain the watcher never scanned; unset
     /// starts at the head.
     pub watch_start_block: Option<u64>,
+    /// `CHAIN_COLD_ADDRESS`: the cold storage address, an address only, never a key (WAL-23);
+    /// the chain reconciliation counts its balance (WAL-35). Unset: no cold balance.
+    pub cold_address: Option<String>,
+    /// `RECON_TOLERANCE`: the drift between the ledger and the chain, in minor units of the asset,
+    /// above which staff are alerted (WAL-27, WAL-35).
+    pub recon_tolerance: u64,
 }
 
 /// Push.
@@ -458,6 +464,8 @@ impl Chain {
             allow_mainnet: r.bool("WALLET_ALLOW_MAINNET", false),
             watch_batch_blocks: r.parse("CHAIN_WATCH_BATCH_BLOCKS", "100"),
             watch_start_block: r.parse_opt("CHAIN_WATCH_START_BLOCK"),
+            cold_address: r.opt("CHAIN_COLD_ADDRESS"),
+            recon_tolerance: r.parse("RECON_TOLERANCE", "0"),
         }
     }
 }

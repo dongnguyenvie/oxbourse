@@ -3,7 +3,7 @@
 //! an xpub (WAL-10), the chain watcher that records and credits deposits (WAL-11..13), and the
 //! signing path that signs, broadcasts and confirms withdrawals through the signer (WAL-22, WAL-25,
 //! WAL-32), and the sweeps of deposit addresses to the hot wallet with their gas top-ups and the
-//! hot wallet limit alert (WAL-23, WAL-24, WAL-33, WAL-34), on the asset registry (WAL-2).
+//! hot wallet limit alert (WAL-23, WAL-24, WAL-33, WAL-34), and the chain reconciliation against the ledger (WAL-27, WAL-35), on the asset registry (WAL-2).
 //!
 //! Layout every module follows (RB-1 Design):
 //! - [`domain`]: entities and rules, no IO.
@@ -24,14 +24,15 @@ use std::time::Duration;
 
 use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
 
-use crate::app::{Components, UseCases, WatchSettings};
+use crate::app::{Components, ReconSettings, UseCases, WatchSettings};
 pub use crate::app::{
     DepositCredit, Funds, Members, Providers, Staff, StepUp, SweepGas, Trades, WithdrawalCapture,
 };
 use crate::domain::DepositKeys;
 use crate::domain::jobs::{
-    CHAIN_WATCH, CHAIN_WATCH_CRON, CHAIN_WATCH_SCHEDULE, SWEEP, SWEEP_CRON, SWEEP_SCHEDULE,
-    WITHDRAWAL_SEND, WITHDRAWAL_SEND_CRON, WITHDRAWAL_SEND_SCHEDULE,
+    CHAIN_RECONCILE, CHAIN_RECONCILE_CRON, CHAIN_RECONCILE_SCHEDULE, CHAIN_WATCH, CHAIN_WATCH_CRON,
+    CHAIN_WATCH_SCHEDULE, SWEEP, SWEEP_CRON, SWEEP_SCHEDULE, WITHDRAWAL_SEND, WITHDRAWAL_SEND_CRON,
+    WITHDRAWAL_SEND_SCHEDULE,
 };
 use oxb_infra_queue::HandlerOptions;
 /// The ledger DTOs of [`Funds`], for the `oxb_app` adapter.
@@ -64,6 +65,11 @@ impl WalletModule {
                 writer: chain.clone(),
                 send_store: Arc::new(infra::PgStore),
                 sweep_store: Arc::new(infra::PgStore),
+                recon_store: Arc::new(infra::PgStore),
+                recon: ReconSettings {
+                    cold_address: deps.config.chain.cold_address.clone(),
+                    tolerance: deps.config.chain.recon_tolerance,
+                },
                 signer: deps.signer.clone(),
                 db: deps.db.clone(),
                 clock: deps.clock.clone(),
@@ -156,6 +162,27 @@ impl Module for WalletModule {
             )?;
             // WAL-33: every minute; one open transaction per deposit address (a unique index).
             jobs.schedule(SWEEP_SCHEDULE, SWEEP_CRON, SWEEP, &serde_json::json!({}))?;
+        }
+        {
+            let cases = self.cases.clone();
+            jobs.register_typed(
+                CHAIN_RECONCILE,
+                // A failed run is not retried: the next hour tries again.
+                HandlerOptions::default()
+                    .attempts(1)
+                    .timeout(Duration::from_secs(120)),
+                move |_payload: serde_json::Value, _job| {
+                    let cases = cases.clone();
+                    async move { cases.run_chain_reconcile().await }
+                },
+            )?;
+            // WAL-35: hourly, at minute 20.
+            jobs.schedule(
+                CHAIN_RECONCILE_SCHEDULE,
+                CHAIN_RECONCILE_CRON,
+                CHAIN_RECONCILE,
+                &serde_json::json!({}),
+            )?;
         }
         // gen:jobs
         Ok(())

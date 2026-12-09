@@ -6,11 +6,11 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use oxb_kernel_core::AppError;
-use oxb_kernel_db::Tx;
+use oxb_kernel_db::{Conn, Tx};
 use oxb_kernel_platform::Deps;
 use oxb_mod_ledger::Ledger;
 use oxb_mod_wallet::ledger_port::{
-    AccountKey, Book, EntryKind, HoldStatus, NewEntry, NewHold, NewPosting, Owner, Side,
+    AccountKey, Amount, Book, EntryKind, HoldStatus, NewEntry, NewHold, NewPosting, Owner, Side,
     SubBalance, Uuid, WalletType,
 };
 use oxb_mod_wallet::{DepositCredit, Funds, SweepGas, WithdrawalCapture};
@@ -201,5 +201,9 @@ impl Funds for WalletLedger {
             ],
         };
         Ok(self.ledger.post(tx, &entry).await?.id)
+    }
+
+    async fn liabilities(&self, conn: Conn<'_>, asset_id: Uuid) -> Result<Amount, AppError> {
+        self.ledger.liabilities(conn, asset_id).await
     }
 }

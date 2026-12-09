@@ -7,7 +7,7 @@ use std::sync::Arc;
 use oxb_kernel_core::{AppError, Clock, codes, ids};
 use oxb_kernel_db::{Conn, Tx};
 use oxb_mod_ledger_port::{
-    AccountKey, Balance, EntryKind, Hold, HoldStatus, NewEntry, NewHold, NewPosting, Owner,
+    AccountKey, Amount, Balance, EntryKind, Hold, HoldStatus, NewEntry, NewHold, NewPosting, Owner,
     PostedEntry, Side, SubBalance, Uuid,
 };
 
@@ -44,6 +44,17 @@ impl Ledger {
         accounts: &[Uuid],
     ) -> Result<Vec<Balance>, AppError> {
         Ok(infra::balances(conn, accounts).await?)
+    }
+
+    /// What the exchange owes in an asset on the real book (WAL-27): Σ the cached balances of its
+    /// credit-normal accounts (members' available and locked, system liabilities), minor units.
+    ///
+    /// # Errors
+    /// A database error.
+    pub async fn liabilities(&self, conn: Conn<'_>, asset_id: Uuid) -> Result<Amount, AppError> {
+        let sum = infra::real_liabilities(conn, asset_id).await?;
+        sum.parse::<Amount>()
+            .map_err(|_| AppError::internal("liabilities out of range"))
     }
 
     /// Posts one entry: checks conservation (LED-3), locks the balance rows in account-id order
