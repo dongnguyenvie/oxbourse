@@ -1,7 +1,7 @@
 {
   "prefix": "OXB",
   "tasksDir": "apps/specs/specs/tasks",
-  "areas": ["api", "rust", "web", "mobile", "core", "email", "spec", "docs", "infra", "test"],
+  "areas": ["api", "rust", "web", "core", "email", "spec", "docs", "infra", "test"],
   "models": ["opus", "sonnet", "haiku"],
   "defaultModel": "sonnet",
   "fixModel": "haiku",
@@ -12,7 +12,6 @@
   "gates": {
     "rust": "pnpm gates:rust",
     "web": "pnpm gates:web",
-    "mobile": "pnpm gates:mobile",
     "core": "pnpm gates:core",
     "email": "pnpm gates:email",
     "spec": "pnpm gates:spec",

@@ -5,7 +5,7 @@
 // EDGE_RULES / LAYER_RULES below and nothing else.
 //
 // Why a Node script and not a bin crate: no extra crate to compile before the gate, no
-// dependency to pin (ENG-597), and the repo's other structure checks (web, mobile) are Node too.
+// dependency to pin (ENG-597), and the repo's other structure checks (web) are Node too.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
