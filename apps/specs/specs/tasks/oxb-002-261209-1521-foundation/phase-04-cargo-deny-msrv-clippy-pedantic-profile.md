@@ -3,7 +3,7 @@ title: "OXB-2.4 cargo-deny, MSRV, clippy pedantic profile and missing_docs for l
 id: OXB-2.4
 kind: phase
 plan: OXB-2
-status: in-progress
+status: done
 area: rust
 model: sonnet
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 4
 started: "2026-12-09"
-started_at: "2026-12-09T09:15:08.291Z"
+finished: "2026-12-09"
+minutes: 10
 ---
 
 # OXB-2.4 cargo-deny, MSRV, clippy pedantic profile and missing_docs for library crates
@@ -63,3 +64,4 @@ SEC-10, OSS-6, OSS-7, OSS-8; rules not yet specified are written into the spec i
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 10m: cargo-deny policy, MSRV 1.99.1 pinned, missing_docs on library crates, strict clippy profile (kernel/money) with check:lint-profile, wired into gates:rust
