@@ -50,4 +50,4 @@ Plan: [OXB-9](./plan) · found by [OXB-9.11](./phase-11-test-mirroring-idempoten
 
 ## Log
 
-- 2026-12-10 todo → done: Migration 20261210160000 widens ledger_accounts_system_name to accept copy:<uuid>; LED-1 names it
+- 2026-12-10 todo → done: Migration 20261210180100 widens ledger_accounts_system_name to accept copy:<uuid>; LED-1 names it
