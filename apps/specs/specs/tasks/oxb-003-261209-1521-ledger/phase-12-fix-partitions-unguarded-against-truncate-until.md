@@ -3,19 +3,22 @@ title: "OXB-3.12 Fix: Partitions unguarded against TRUNCATE until the first main
 id: OXB-3.12
 kind: phase
 plan: OXB-3
-status: todo
+status: done
 area: rust
 model: opus
 brainstorm: no
 priority: P0
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-3-12
 blocked_by: []
 fixes: OXB-3.11
 specs: [LED-1, LED-3, WAL-2]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-09"
 order: 12
+started: "2026-12-09"
+finished: "2026-12-09"
+minutes: 29
 ---
 
 # OXB-3.12 Fix: Partitions unguarded against TRUNCATE until the first maintenance run
@@ -46,3 +49,6 @@ Plan: [OXB-3](./plan) · found by [OXB-3.11](./phase-11-test-ledger-conservation
 ## Notes
 
 ## Log
+
+- 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 29m: New migration 20261209170800_ledger_guard_new_partitions adds ledger_guard_partitions() and replaces ledger_ensure_partitions to call it, so every partition gets its <partition>_no_truncate trigger at creation; it also guards existing partitions. LED-40 updated; the job's guard pass stays as the safety net. Verified on a throwaway Postgres 18: partitions_are_guarded_when_created and all ledger suites pass (ledger_guards 3/3), TRUNCATE ledger_postings_<current month> refused with LEDGER_APPEND_ONLY right after migrate. gates:rust ok, lint:spec 0 duplicates.
