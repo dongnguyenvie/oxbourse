@@ -154,8 +154,9 @@ pub trait Notify: Send + Sync {
 /// 503 `ENGINE_UNAVAILABLE`.
 #[async_trait]
 pub trait Matching: Send + Sync {
-    /// Commands appended to `shard` and not yet answered (EXC-28).
-    async fn backlog(&self, shard: u32) -> Result<u64, AppError>;
+    /// True when `shard` lags `max_inflight` or more commands behind (EXC-28): the one busy
+    /// check, `oxb_app::matching::engine_busy`.
+    async fn busy(&self, shard: u32, max_inflight: usize) -> Result<bool, AppError>;
 
     /// The sequence of the last command appended to `shard` (0 when none): every place command
     /// stored so far is at or below it (SPT-14, the sweep of `pending` orders).

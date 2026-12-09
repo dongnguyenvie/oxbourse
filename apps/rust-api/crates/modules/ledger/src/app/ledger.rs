@@ -73,6 +73,12 @@ impl Ledger {
         }
 
         let locked = infra::lock_balances(tx, &ids_in).await?;
+        // A concurrent post of the same key may have committed while this one waited on the
+        // locks: look again before the funds check, so the repeat replays (LED-20) instead of
+        // seeing the balance the first one spent (`INSUFFICIENT_FUNDS`).
+        if let Some(first) = infra::find_key(tx, book, &entry.idempotency_key).await? {
+            return replayed(&first, &fingerprint);
+        }
         let now = self.clock.now();
         let mut next = Vec::with_capacity(locked.len());
         for b in &locked {
