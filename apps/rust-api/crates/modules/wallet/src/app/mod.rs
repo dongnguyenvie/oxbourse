@@ -40,14 +40,17 @@ use oxb_infra_events::Publisher;
 use oxb_infra_queue::Queue;
 use oxb_infra_signer::Signer;
 use oxb_kernel_core::enums::{PermissionKey, WithdrawalStatus};
-use oxb_kernel_core::{AppError, Clock, codes};
+use oxb_kernel_core::{AppError, Clock};
 use oxb_kernel_db::{Conn, Db, DbError, Tx};
 use oxb_kernel_http::{AdminPrincipal, GuardState, Guards};
 use oxb_kernel_money::Amount;
 use oxb_mod_ledger_port::NewHold;
 use uuid::Uuid;
 
-use crate::domain::{AssetNetwork, DepositKeys, WhitelistAddress, WithdrawSettings, Withdrawal};
+use crate::domain::{
+    AssetNetwork, DepositKeys, WhitelistAddress, WithdrawSettings, Withdrawal, invalid_member_id,
+    permission_required,
+};
 
 /// The tables of the module (`wallet_*`) and the asset registry it reads (WAL-2). `conn` is the
 /// pool or the open transaction.
@@ -357,7 +360,7 @@ impl UseCases {
         if self.staff.grants(&admin.role, permission) {
             Ok(())
         } else {
-            Err(AppError::forbidden(codes::PERMISSION_REQUIRED, ""))
+            Err(permission_required())
         }
     }
 
@@ -379,7 +382,7 @@ impl UseCases {
 
 /// A member id of a principal as a uuid; a principal that does not parse is not a member.
 pub(crate) fn member_uuid(user_id: &str) -> Result<Uuid, AppError> {
-    Uuid::parse_str(user_id).map_err(|_| AppError::unauthenticated("invalid member id"))
+    Uuid::parse_str(user_id).map_err(|_| invalid_member_id())
 }
 
 /// Gives the `AdminAuth` and `MemberAuth` extractors the guards of `Deps`.

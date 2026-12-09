@@ -3,8 +3,8 @@
 
 use axum::http::HeaderMap;
 use chrono::{DateTime, Utc};
+use oxb_kernel_core::AppError;
 use oxb_kernel_core::enums::FaucetGrantSource;
-use oxb_kernel_core::{AppError, FieldError};
 use oxb_kernel_money::Amount;
 use serde::Serialize;
 use utoipa::ToSchema;
@@ -14,10 +14,8 @@ use crate::app::{AdminGetFaucetStats, Issued, StatsAsset};
 /// The idempotency header (XAP-2).
 pub const IDEMPOTENCY_KEY: &str = "Idempotency-Key";
 
-/// 422 `VALIDATION_FAILED` on one field.
-pub fn invalid(location: &str, message: &str) -> AppError {
-    AppError::validation([FieldError::new(location, message)])
-}
+/// A 422 `VALIDATION_FAILED` on one field.
+pub use oxb_kernel_core::validate::invalid;
 
 /// The `Idempotency-Key` header: present, 1..=128 printable ASCII characters (XAP-2).
 pub fn idempotency_key(headers: &HeaderMap) -> Result<String, AppError> {
