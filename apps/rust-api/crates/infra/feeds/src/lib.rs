@@ -16,6 +16,8 @@ use tokio::sync::mpsc;
 
 #[cfg(feature = "binance")]
 pub mod binance;
+#[cfg(feature = "bybit")]
+pub mod bybit;
 #[cfg(feature = "contract")]
 pub mod contract;
 #[cfg(feature = "okx")]
