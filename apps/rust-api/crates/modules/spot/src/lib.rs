@@ -20,7 +20,8 @@ use std::sync::Arc;
 
 use oxb_kernel_platform::{BackgroundTask, Deps, Module, ModuleRouter};
 
-use crate::app::{Assets, Audit, Depth, Engine, Funds, Matching, UseCases};
+use crate::app::{Assets, Audit, Depth, Engine, Funds, Matching, Signer, UseCases, Wallet};
+use crate::http::compat::Compat;
 
 /// What the module consumes of other modules (ENG-583).
 pub struct Providers {
@@ -34,6 +35,10 @@ pub struct Providers {
     pub audit: Arc<dyn Audit>,
     /// The public depth of the books (MKD-12, MKD-13).
     pub depth: Arc<dyn Depth>,
+    /// The check of signed compat requests (XAP-7, XAP-30).
+    pub signer: Arc<dyn Signer>,
+    /// Balances and asset codes for the compat API (XAP-30).
+    pub wallet: Arc<dyn Wallet>,
 }
 
 /// The module name: the tag of its operations and its job lane.
@@ -42,28 +47,36 @@ pub const NAME: &str = "spot";
 /// The spot module, built once at boot by `oxb_app::modules::spot`.
 pub struct SpotModule {
     cases: Arc<UseCases>,
+    compat: Arc<Compat>,
 }
 
 impl SpotModule {
     /// Wires the use cases on the shared components.
     pub fn new(deps: &Deps, providers: Providers) -> Self {
+        let (signer, wallet) = (providers.signer, providers.wallet);
+        let cases = Arc::new(UseCases::new(
+            deps.db.clone(),
+            deps.clock.clone(),
+            deps.jobs.clone(),
+            deps.events.clone(),
+            providers.funds,
+            Engine {
+                matching: providers.matching,
+                depth: providers.depth,
+                shards: deps.config.engine.shards.clone(),
+                max_inflight: deps.config.engine.max_inflight,
+            },
+            deps.guards.clone(),
+            providers.assets,
+            providers.audit,
+        ));
         Self {
-            cases: Arc::new(UseCases::new(
-                deps.db.clone(),
-                deps.clock.clone(),
-                deps.jobs.clone(),
-                deps.events.clone(),
-                providers.funds,
-                Engine {
-                    matching: providers.matching,
-                    depth: providers.depth,
-                    shards: deps.config.engine.shards.clone(),
-                    max_inflight: deps.config.engine.max_inflight,
-                },
-                deps.guards.clone(),
-                providers.assets,
-                providers.audit,
-            )),
+            compat: Arc::new(Compat {
+                cases: cases.clone(),
+                signer,
+                wallet,
+            }),
+            cases,
         }
     }
 }
@@ -75,6 +88,11 @@ impl Module for SpotModule {
 
     fn router(&self) -> ModuleRouter {
         http::router(self.cases.clone())
+    }
+
+    /// The compat API: `/api/v3` and `/ws/<listenKey>` (XAP-30, XAP-31).
+    fn extra_router(&self) -> Option<axum::Router> {
+        Some(http::compat::router(self.compat.clone()))
     }
 
     /// One projector (SPT-13) and one public market-data feed (MKD-13) per spot shard.

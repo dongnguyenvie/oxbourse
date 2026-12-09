@@ -103,6 +103,12 @@ pub trait Module: Send + Sync {
     /// The module's routes and their contract, its state applied; `oxb_app` nests them under `/v1`.
     fn router(&self) -> ModuleRouter;
 
+    /// Routes served outside `/v1` and outside the contract, such as the compat API (XAP-30);
+    /// `oxb_app` merges them under the same middleware stack.
+    fn extra_router(&self) -> Option<oxb_kernel_http::Router> {
+        None
+    }
+
     /// Binds the module's job handlers, schedules and event listeners. `outbox` routes a listener
     /// to the relay: pass it to `oxb_infra_events::listen`.
     fn jobs(&self, _jobs: &mut JobRegistry, _outbox: &dyn EventRouter) -> Result<(), QueueError> {
