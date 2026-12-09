@@ -25,6 +25,7 @@ const ADMIN_TAGS = [
   'admin-metrics',
   'admin-support',
   'admin-users',
+  'admin-wallet',
 ];
 
 const INPUT = '../rust-api/openapi.yaml';

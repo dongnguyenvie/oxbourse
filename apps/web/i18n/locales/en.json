@@ -75,7 +75,8 @@
         "setup": "Setup"
       },
       "assets": "Assets and networks",
-      "ledger": "Ledger"
+      "ledger": "Ledger",
+      "withdrawals": "Withdrawals"
     }
   },
   "auth": {
@@ -198,7 +199,9 @@
       "INVALID_SCHEDULE": "Choose a time from now up to 30 days ahead.",
       "FOUR_EYES_REQUIRED": "Another staff member has to approve or reject your own request.",
       "ADJUSTMENT_DECIDED": "This adjustment was already decided. Reload to see the outcome.",
-      "INSUFFICIENT_FUNDS": "The member's available balance is too low for this debit."
+      "INSUFFICIENT_FUNDS": "The member's available balance is too low for this debit.",
+      "WITHDRAWAL_NOT_PENDING": "This withdrawal was already decided. Reload to see the outcome.",
+      "SECOND_APPROVER_REQUIRED": "A different staff member has to give the second approval."
     },
     "roles": {
       "admin": "Admin",
@@ -754,6 +757,44 @@
           "liquidation": "Liquidation",
           "insurance": "Insurance",
           "adjustment": "Adjustment"
+        }
+      }
+    },
+    "withdrawals": {
+      "title": "Withdrawals",
+      "hint": "Requests at or above the review threshold wait here. Above the dual threshold a second staff member approves.",
+      "allStatuses": "All states",
+      "empty": "No withdrawals in this state.",
+      "awaitingSecond": "Awaiting second approver",
+      "approve": "Approve",
+      "reject": "Reject",
+      "approveTitle": "Approve withdrawal",
+      "rejectTitle": "Reject withdrawal",
+      "reason": "Reason (shown to the member)",
+      "dualHint": "a second approver is still needed",
+      "columns": {
+        "requested": "Requested",
+        "member": "Member",
+        "amount": "Amount",
+        "to": "To",
+        "risk": "Risk flags",
+        "approvals": "Approvals",
+        "status": "Status"
+      },
+      "enums": {
+        "status": {
+          "REQUESTED": "Requested",
+          "APPROVED": "Approved",
+          "SIGNING": "Signing",
+          "BROADCAST": "Broadcast",
+          "CONFIRMED": "Confirmed",
+          "REJECTED": "Rejected",
+          "FAILED": "Failed"
+        },
+        "risk": {
+          "NEW_ACCOUNT": "New account",
+          "SECURITY_CHANGE": "Security change",
+          "UNTRADED_DEPOSIT": "Deposit not traded"
         }
       }
     }
