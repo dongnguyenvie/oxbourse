@@ -40,6 +40,7 @@ oxb_mod_assets = { path = "../modules/assets" }
 oxb_mod_ledger = { path = "../modules/ledger" }
 oxb_mod_spot = { path = "../modules/spot" }
 oxb_mod_apikeys = { path = "../modules/apikeys" }
+rust_decimal.workspace = true
 oxb_engine_matching = { path = "../engines/matching" }
 async-trait.workspace = true
 uuid.workspace = true
