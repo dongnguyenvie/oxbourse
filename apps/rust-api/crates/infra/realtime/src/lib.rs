@@ -6,7 +6,7 @@
 //! sockets receive what is sent to the member ([`Sender::send_to_user`]) and to the rooms the
 //! member joined ([`Sender::send_to_room`], [`Sender::join`]). Fan-out, join / leave and close
 //! requests travel through pub/sub on the topics `realtime:user:<id>` and `realtime:room:<room>`
-//! as [`Frame`] JSON, so a member connected to any API process (on a shared `PUBSUB_DRIVER`)
+//! as `Frame` JSON, so a member connected to any API process (on a shared `PUBSUB_DRIVER`)
 //! gets the event.
 //!
 //! Public market streams (MKD-20, XAP-20, [`streams`]): a client subscribes with a text frame
@@ -29,6 +29,7 @@
 //! [`Hub::set_session_check`], serve upgrades with [`Hub::upgrade`] (see [`upgrade`] for the
 //! subprotocol token), and call [`Hub::close`] with the shutdown budget.
 
+#![deny(missing_docs)]
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 
@@ -125,14 +126,17 @@ pub enum RealtimeError {
     ShutdownTimeout(usize),
 }
 
+/// Result of this crate's fallible operations.
 pub type Result<T> = std::result::Result<T, RealtimeError>;
 
 /// One frame sent to a client: `type` names the event (e.g. `match.created`); the payload shapes
 /// are documented as OpenAPI components by the modules that send them.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Envelope {
+    /// Kind.
     #[serde(rename = "type")]
     pub kind: String,
+    /// Data.
     pub data: serde_json::Value,
 }
 
@@ -200,6 +204,7 @@ pub enum ClientOp {
 /// answers it. `false` closes the socket with [`close_code::SESSION_ENDED`].
 #[async_trait]
 pub trait SessionCheck: Send + Sync {
+    /// Whether the token is still valid.
     async fn still_valid(&self, token: &str) -> bool;
 }
 

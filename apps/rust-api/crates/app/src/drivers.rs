@@ -13,7 +13,7 @@ use oxb_infra_events::{MemoryOutbox, Outbox, PostgresOutbox};
 use oxb_infra_queue::{PostgresOptions, Queue, QueueDriver, QueueService, RedisOptions};
 use oxb_infra_realtime::{Hub, HubConfig};
 use oxb_infra_security::{Claims, Token, TokenError, TokenProvider};
-use oxb_kernel_config::{Config, Driver, Secret, SmsProvider};
+use oxb_kernel_config::{Config, Driver, Secret};
 use oxb_kernel_core::{Clock, SystemClock};
 use oxb_kernel_db::{Db, DbOptions};
 use oxb_kernel_platform::Deps;
@@ -51,7 +51,6 @@ struct Drivers {
     queue: QueueService,
     outbox: Arc<dyn Outbox>,
     mailer: Arc<dyn oxb_infra_mailer::Mailer>,
-    sms: Arc<dyn oxb_infra_sms::Sender>,
     audit: Arc<dyn oxb_infra_audit::AuditWriter>,
     analytics: Arc<dyn oxb_infra_observability::Analytics>,
 }
@@ -108,7 +107,6 @@ impl Runtime {
         let jobs: Arc<dyn Queue> = Arc::new(queue.clone());
         let outbox: Arc<dyn Outbox> = Arc::new(PostgresOutbox::new(db.clone(), jobs));
         let mailer = mailer(&cfg)?;
-        let sms = sms(&cfg, Arc::clone(&mailer))?;
         let analytics = analytics(&cfg)?;
         let drivers = Drivers {
             cache,
@@ -116,7 +114,6 @@ impl Runtime {
             queue,
             outbox,
             mailer,
-            sms,
             audit: Arc::new(oxb_infra_audit::PostgresAuditWriter),
             analytics,
         };
@@ -138,7 +135,6 @@ impl Runtime {
             queue,
             outbox: Arc::new(MemoryOutbox::new(Some(jobs))),
             mailer,
-            sms: Arc::new(oxb_infra_sms::StubSender),
             audit: Arc::new(oxb_infra_audit::MemoryAuditWriter::new()),
             analytics: Arc::new(oxb_infra_observability::NoopAnalytics),
         };
@@ -205,7 +201,6 @@ impl Runtime {
             storage: Arc::new(storage),
             mailer: d.mailer,
             mail,
-            sms: d.sms,
             push,
             audit: d.audit,
             analytics: d.analytics,
@@ -354,40 +349,6 @@ fn push(cfg: &Config) -> Result<Arc<dyn oxb_infra_push::Sender>, AppRunError> {
     Ok(Arc::new(sender))
 }
 
-/// `SMS_PROVIDER`: stub, email (a catch-all SMTP sandbox only) or twilio.
-fn sms(
-    cfg: &Config,
-    mailer: Arc<dyn oxb_infra_mailer::Mailer>,
-) -> Result<Arc<dyn oxb_infra_sms::Sender>, AppRunError> {
-    let s = &cfg.sms;
-    Ok(match s.provider {
-        SmsProvider::Stub => Arc::new(oxb_infra_sms::StubSender),
-        SmsProvider::Email => {
-            if !oxb_infra_sms::allowed_smtp_host(&cfg.mail.smtp_host) {
-                return Err(AppRunError::component(
-                    "sms",
-                    "SMS_PROVIDER=email needs SMTP_HOST of a catch-all sandbox (Mailpit)",
-                ));
-            }
-            Arc::new(oxb_infra_sms::EmailSandboxSender::new(
-                mailer,
-                &s.email_domain,
-            ))
-        }
-        SmsProvider::Twilio => Arc::new(oxb_infra_sms::TwilioSender::new(
-            oxb_infra_sms::TwilioOptions {
-                account_sid: s.twilio_account_sid.clone().unwrap_or_default(),
-                auth_token: secret(&s.twilio_auth_token).to_owned(),
-                from: s
-                    .twilio_messaging_service_sid
-                    .clone()
-                    .or_else(|| s.twilio_from.clone())
-                    .unwrap_or_default(),
-            },
-        )),
-    })
-}
-
 /// PostHog when `POSTHOG_KEY` is set, otherwise nothing is captured.
 fn analytics(cfg: &Config) -> Result<Arc<dyn oxb_infra_observability::Analytics>, AppRunError> {
     let key = secret(&cfg.observability.posthog_key);
@@ -410,7 +371,6 @@ mod tests {
     use tracing::Level;
 
     use super::{Runtime, step};
-    use crate::AppRunError;
     use crate::testutil::*;
 
     const DEAD_DB: (&str, &str) = (
@@ -449,27 +409,6 @@ mod tests {
     async fn drivers_that_need_redis_refuse_without_a_url() {
         // The config refuses it first; the build refuses an empty URL too.
         assert!(try_cfg(&[("CACHE_DRIVER", "redis")]).is_err());
-    }
-
-    #[tokio::test]
-    async fn sms_email_refuses_real_smtp() {
-        let real = cfg(&[("SMS_PROVIDER", "email"), ("SMTP_HOST", "smtp.gmail.com")]);
-        let err = Runtime::build(real).await.unwrap_err();
-        assert!(
-            matches!(
-                &err,
-                AppRunError::Component {
-                    component: "sms",
-                    ..
-                }
-            ),
-            "{err:?}"
-        );
-        assert!(err.to_string().contains("catch-all sandbox"), "{err}");
-        // A sandbox host is accepted.
-        let sandbox = cfg(&[("SMS_PROVIDER", "email"), ("SMTP_HOST", "localhost")]);
-        let rt = Runtime::build(sandbox).await.unwrap();
-        rt.close(Instant::now() + Duration::from_secs(2)).await;
     }
 
     #[tokio::test]

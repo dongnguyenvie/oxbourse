@@ -29,8 +29,6 @@ pub const DELETION_GRACE_DAYS: i64 = 30;
 pub const PUBLIC_REFRESH_RATE_LIMIT: u32 = 100;
 /// The window of the public rate limits.
 pub const PUBLIC_RATE_WINDOW: Duration = Duration::from_secs(10 * 60);
-/// A phone-only account has a synthetic email with this suffix; it is never shown.
-pub const PHONE_EMAIL_SUFFIX: &str = "@phone.invalid";
 /// The stored user agent is truncated to this many characters.
 pub const USER_AGENT_MAX: usize = 300;
 
@@ -165,11 +163,11 @@ pub fn member_refused(status: &str) -> bool {
         || status == MemberStatus::Banned.as_str()
 }
 
-/// The member of a session payload: a phone account's synthetic email is hidden.
+/// The member of a session payload.
 pub fn to_auth_user(m: &AuthMember) -> AuthUser {
     AuthUser {
         id: m.id.clone(),
-        email: (!m.email.ends_with(PHONE_EMAIL_SUFFIX)).then(|| m.email.clone()),
+        email: Some(m.email.clone()),
         name: m.name.clone(),
         status: m.status.clone(),
     }
@@ -189,11 +187,6 @@ pub struct Identity {
     pub client_id: Option<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
-}
-
-/// The `users.email` of a member who signed up with a phone number (ACC-152).
-pub fn phone_user_email(user_id: &str) -> String {
-    format!("phone-{user_id}{PHONE_EMAIL_SUFFIX}")
 }
 
 /// The ban-list form of an address (ACC-73): lower case, no `+tag`, Gmail dots dropped.
@@ -281,11 +274,7 @@ mod tests {
             to_auth_user(&member("ACTIVE")).email.as_deref(),
             Some("a@b.co")
         );
-        let mut m = member("ACTIVE");
-        m.email = phone_user_email("u1");
-        assert_eq!(m.email, "phone-u1@phone.invalid");
-        let u = to_auth_user(&m);
-        assert_eq!(u.email, None);
+        let u = to_auth_user(&member("ACTIVE"));
         assert_eq!((u.id.as_str(), u.name.as_deref()), ("u1", Some("Ann")));
     }
 

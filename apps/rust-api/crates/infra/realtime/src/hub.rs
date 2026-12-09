@@ -63,6 +63,7 @@ impl Default for HubConfig {
 /// The authenticated member behind an upgrade request (the auth guard resolves it).
 #[derive(Debug, Clone)]
 pub struct Member {
+    /// User id.
     pub user_id: String,
     /// Session behind the token: [`Closer::close_session`] targets it.
     pub session_id: String,
@@ -133,6 +134,7 @@ enum Added {
 }
 
 impl Hub {
+    /// Creates a new instance.
     pub fn new(ps: Arc<dyn PubSub>, cfg: HubConfig) -> Arc<Self> {
         let origin_hosts = cfg
             .allowed_origins

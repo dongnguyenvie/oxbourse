@@ -11,6 +11,7 @@
 //!   plus the HMAC / SHA-256 helpers.
 //! - [`keys`]: a throwaway RS256 pair for outside production.
 
+#![deny(missing_docs)]
 pub mod crypto;
 pub mod hasher;
 pub mod keys;

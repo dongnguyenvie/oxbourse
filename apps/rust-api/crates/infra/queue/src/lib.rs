@@ -77,6 +77,7 @@
 //! # }
 //! ```
 
+#![deny(missing_docs)]
 mod backend;
 mod drivers;
 mod job;
@@ -109,20 +110,33 @@ pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 /// Errors of the queue component; converted into `AppError` at the `app` boundary (ENG-585).
 #[derive(Debug, thiserror::Error)]
 pub enum QueueError {
+    /// Invalid name.
     #[error("queue: invalid job name {0:?} (want <lane>.<job-kebab>)")]
     InvalidName(String),
+    /// Duplicate handler.
     #[error("queue: a handler is already registered for {0}")]
     DuplicateHandler(String),
+    /// Missing handler.
     #[error("queue: no handler registered for {0}")]
     MissingHandler(String),
+    /// Invalid schedule.
     #[error("queue: schedule {id}: {reason}")]
-    InvalidSchedule { id: String, reason: String },
+    InvalidSchedule {
+        /// The schedule id.
+        id: String,
+        /// Why it is invalid.
+        reason: String,
+    },
+    /// Payload.
     #[error("queue: payload: {0}")]
     Payload(String),
+    /// Already started.
     #[error("queue: workers already started")]
     AlreadyStarted,
+    /// Closed.
     #[error("queue: closed")]
     Closed,
+    /// Backend.
     #[error("queue: backend: {0}")]
     Backend(String),
 }
@@ -162,9 +176,12 @@ impl<Q: Queue + ?Sized> QueueExt for Q {}
 /// The driver chosen by `QUEUE_DRIVER`; `oxb_app` builds it from config.
 #[derive(Debug, Clone)]
 pub enum QueueDriver {
+    /// Memory.
     Memory,
+    /// Postgres.
     #[cfg(feature = "postgres")]
     Postgres(PostgresOptions),
+    /// Redis.
     #[cfg(feature = "redis")]
     Redis(RedisOptions),
 }

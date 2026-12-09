@@ -38,10 +38,18 @@ impl MetricsSet {
     }
 
     /// Prometheus text exposition of every series of every registry, one family block per name.
+    /// The process-wide default registry is rendered too: a module registers there the series of
+    /// work any service of the process may run, such as `oxb_ledger_reconciliation_drift`
+    /// (LED-50, OBS-3).
     pub fn render(&self) -> String {
         let mut families: BTreeMap<String, MetricFamily> = BTreeMap::new();
-        for (_, m) in &self.0 {
-            for f in m.registry().gather() {
+        let gathered = self
+            .0
+            .iter()
+            .map(|(_, m)| m.registry().gather())
+            .chain(std::iter::once(prometheus::gather()));
+        for set in gathered {
+            for f in set {
                 match families.get_mut(f.name()) {
                     Some(have) => have.mut_metric().extend(f.get_metric().iter().cloned()),
                     None => {
