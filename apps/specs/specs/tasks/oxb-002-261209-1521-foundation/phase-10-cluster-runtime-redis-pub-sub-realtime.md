@@ -3,7 +3,7 @@ title: "OXB-2.10 Cluster runtime: Redis pub/sub realtime, transactional outbox r
 id: OXB-2.10
 kind: phase
 plan: OXB-2
-status: in-progress
+status: done
 area: rust
 model: opus
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 10
 started: "2026-12-09"
-started_at: "2026-12-09T09:04:25.985Z"
+finished: "2026-12-09"
+minutes: 9
 ---
 
 # OXB-2.10 Cluster runtime: Redis pub/sub realtime, transactional outbox relay, DEPLOY_MODE cluster
@@ -62,3 +63,4 @@ Most of the cluster runtime predates this ticket (boilerplate ENG-488/ENG-589). 
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 9m: forward_to_log outbox listener (EXC-26); Redis pubsub/ratelimit/DEPLOY_MODE cluster already present, documented in EXC-26
