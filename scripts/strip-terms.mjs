@@ -65,7 +65,7 @@ export const ALLOW = [
   {
     path: 'apps/specs/specs/oxbourse/accounts.md',
     line: 'ACC-60|ACC-141|ACC-180|ACC-62|ACC-104|ACC-105',
-    why: 'account deletion and export rules name the removed modules\' data only to say it is gone',
+    why: "account deletion and export rules name the removed modules' data only to say it is gone",
   },
   {
     path: 'apps/specs/specs/oxbourse/notifications.md',
