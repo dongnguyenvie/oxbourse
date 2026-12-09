@@ -205,8 +205,6 @@ mod tests {
             "downloadDataExport",
             "linkGoogleIdentity",
             "me",
-            "member",
-            "members",
             "myDataExport",
             "myIdentities",
             "requestDataExport",

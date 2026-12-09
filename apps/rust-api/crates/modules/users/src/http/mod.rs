@@ -8,8 +8,6 @@ mod delete_account;
 mod download_data_export;
 mod link_google_identity;
 mod me;
-mod member;
-mod members;
 mod my_data_export;
 mod my_identities;
 mod request_data_export;
@@ -33,8 +31,6 @@ pub fn router(cases: Arc<UseCases>) -> ModuleRouter {
         .routes(routes!(update_onboarding::update_onboarding))
         .routes(routes!(complete_onboarding::complete_onboarding))
         .routes(routes!(update_locale::update_locale))
-        .routes(routes!(members::members))
-        .routes(routes!(member::member))
         .routes(routes!(delete_account::delete_account))
         .routes(routes!(restore_account::restore_account))
         .routes(routes!(request_data_export::request_data_export))
