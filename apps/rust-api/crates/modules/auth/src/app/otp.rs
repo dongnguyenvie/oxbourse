@@ -1,4 +1,4 @@
-//! The OTP challenge engine (ACC-1..11, ACC-152..154): issuing a code (cooldown, the caller's
+//! The OTP challenge engine (ACC-1..11): issuing a code (cooldown, the caller's
 //! limits, one open challenge per subject) and checking it (attempts, single use). Challenges live
 //! in the cache.
 
@@ -31,13 +31,6 @@ pub(crate) const OTP_RESEND_COOLDOWN: Duration = Duration::from_secs(60);
 pub(crate) const OTP_PER_EMAIL_PER_DAY: u32 = 10;
 /// Email codes per client address and hour.
 pub(crate) const OTP_PER_IP_PER_HOUR: u32 = 30;
-/// SMS-pumping caps of phone OTP (ACC-153).
-pub(crate) const SMS_NUMBER_DAILY_CAP: u32 = 5;
-pub(crate) const SMS_IP_HOURLY_CAP: u32 = 10;
-pub(crate) const SMS_IP_DAILY_CAP: u32 = 30;
-pub(crate) const SMS_PREFIX_HOURLY_CAP: u32 = 60;
-pub(crate) const SMS_PREFIX_DAILY_CAP: u32 = 300;
-pub(crate) const SMS_COUNTRY_DAILY_CAP: u32 = 2000;
 /// Hits per client address and window of a public sign-in operation.
 pub(crate) const PUBLIC_RATE_LIMIT: u32 = 10;
 
@@ -75,13 +68,10 @@ pub(crate) fn hashed(v: &str) -> String {
     sha256_hex(v.as_bytes())
 }
 
-/// One rate limit an OTP request consumes. `alert_at` logs `sms_spike` once when the counter
-/// reaches it (ACC-154).
+/// One rate limit an OTP request consumes.
 pub(crate) struct OtpLimit {
     pub key: String,
     pub rule: Rule,
-    pub alert_at: u32,
-    pub alert_label: String,
 }
 
 impl OtpLimit {
@@ -89,44 +79,26 @@ impl OtpLimit {
         Self {
             key,
             rule: Rule { limit, window },
-            alert_at: 0,
-            alert_label: String::new(),
         }
-    }
-
-    pub(crate) fn alert(mut self, at: u32, label: String) -> Self {
-        self.alert_at = at;
-        self.alert_label = label;
-        self
     }
 }
 
-/// The channel a challenge's code went to (ACC-152): a verify call accepts only its own kind.
+/// The channel a challenge's code went to: a verify call accepts only its own kind (email is the
+/// only one, EXC-2; the kind stays in the stored challenge).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum OtpKind {
     Email,
-    Phone,
 }
 
 impl OtpKind {
     fn as_str(self) -> &'static str {
         match self {
             Self::Email => "EMAIL",
-            Self::Phone => "PHONE",
-        }
-    }
-
-    /// An email address has an `@`, an E.164 number never does.
-    fn of(subject: &str) -> Self {
-        if subject.contains('@') {
-            Self::Email
-        } else {
-            Self::Phone
         }
     }
 }
 
-/// The cached challenge as JSON (`email` holds the subject of either kind).
+/// The cached challenge as JSON (`email` holds the address).
 #[derive(Serialize, Deserialize)]
 struct StoredChallenge {
     #[serde(rename = "email")]
@@ -146,7 +118,7 @@ fn cache_err(e: impl std::error::Error + Send + Sync + 'static) -> AppError {
 }
 
 impl UseCases {
-    /// Creates a challenge for a subject (email or E.164): cooldown, the caller's limits, one open
+    /// Creates a challenge for a subject (an email address): cooldown, the caller's limits, one open
     /// challenge per subject (ACC-8), then `send` with the challenge id and the code.
     pub(crate) async fn issue_otp<F, Fut>(
         &self,
@@ -207,7 +179,7 @@ impl UseCases {
         let hash = self.otp_hash(&id, &code)?;
         let raw = serde_json::to_vec(&StoredChallenge {
             subject: subject.to_owned(),
-            kind: OtpKind::of(subject).as_str().to_owned(),
+            kind: OtpKind::Email.as_str().to_owned(),
             hash,
         })
         .map_err(AppError::internal)?;
@@ -243,7 +215,7 @@ impl UseCases {
         Ok(Some(stored.subject))
     }
 
-    /// Checks the code of a challenge of `kind` and burns it (ACC-152); a challenge of the other
+    /// Checks the code of a challenge of `kind` and burns it ; a challenge of the other
     /// kind, or one stored without a kind, answers `OTP_EXPIRED`. Returns the verified subject.
     pub(crate) async fn verify_otp(
         &self,
@@ -342,19 +314,6 @@ impl UseCases {
             }
             return Err(otp_rate_limited().with_extra("retryAfterSeconds", retry));
         }
-        if l.alert_at > 0 && l.rule.limit.saturating_sub(res.remaining) == l.alert_at {
-            let label = if l.alert_label.is_empty() {
-                l.key.as_str()
-            } else {
-                l.alert_label.as_str()
-            };
-            tracing::error!(
-                "sms_spike {label} reached {}/{} in {}s",
-                l.alert_at,
-                l.rule.limit,
-                seconds(l.rule.window)
-            );
-        }
         Ok(())
     }
 
@@ -450,15 +409,6 @@ mod tests {
         let h = Harness::new();
         let (id, code) = issue(&h, "a@x.io", &[]).await.unwrap();
         let wrong = if code == "000000" { "000001" } else { "000000" };
-        // another kind is expired and does not count an attempt
-        assert_eq!(
-            h.cases
-                .verify_otp(OtpKind::Phone, &id, &code)
-                .await
-                .unwrap_err()
-                .code(),
-            "OTP_EXPIRED"
-        );
         for left in [4, 3, 2, 1] {
             let e = h
                 .cases
@@ -521,20 +471,6 @@ mod tests {
         assert_eq!(v["hash"], want);
         assert_eq!(v["kind"], "EMAIL");
         assert_eq!(v["email"], "a@x.io");
-        // a challenge in the stored JSON shape (kind PHONE) verifies
-        let go_id = "01GOCHALLENGE";
-        let go = serde_json::json!({"email":"+84900000001","kind":"PHONE","hash":hmac_sha256_hex(b"secret", format!("{go_id}123456").as_bytes())});
-        h.cache
-            .set(&challenge_key(go_id), go.to_string().as_bytes(), OTP_TTL)
-            .await
-            .unwrap();
-        assert_eq!(
-            h.cases
-                .verify_otp(OtpKind::Phone, go_id, "123456")
-                .await
-                .unwrap(),
-            "+84900000001"
-        );
     }
 
     #[tokio::test]

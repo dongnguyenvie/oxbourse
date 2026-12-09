@@ -136,15 +136,6 @@ pub trait Repository: Send + Sync {
         now: DateTime<Utc>,
     ) -> Result<String, DbError>;
 
-    /// Upserts the PHONE identity; the previous number, empty when none.
-    async fn set_phone_identity(
-        &self,
-        conn: Conn<'_>,
-        user_id: &str,
-        phone: &str,
-        now: DateTime<Utc>,
-    ) -> Result<String, DbError>;
-
     /// Another member's identity holds the address.
     async fn email_taken(
         &self,
@@ -152,21 +143,6 @@ pub trait Repository: Send + Sync {
         user_id: &str,
         email: &str,
     ) -> Result<bool, DbError>;
-
-    /// Another member's identity holds the number.
-    async fn phone_taken(
-        &self,
-        conn: Conn<'_>,
-        user_id: &str,
-        phone: &str,
-    ) -> Result<bool, DbError>;
-
-    /// The stored Apple refresh token and client id of a member.
-    async fn apple_grant_of(
-        &self,
-        conn: Conn<'_>,
-        user_id: &str,
-    ) -> Result<Option<(String, String)>, DbError>;
 
     /// Deletes the sessions, identities and consents rows of a member.
     async fn purge_member(&self, conn: Conn<'_>, user_id: &str) -> Result<(), DbError>;
@@ -178,7 +154,7 @@ pub trait Repository: Send + Sync {
 pub trait Members: Send + Sync {
     /// The member, or `None`.
     async fn find(&self, conn: Conn<'_>, id: &str) -> Result<Option<AuthMember>, AppError>;
-    /// Inserts the member (sign-up); a taken email or phone is
+    /// Inserts the member (sign-up); a taken email is
     /// [`CreateAuthMemberError::Conflict`].
     async fn create(&self, conn: Conn<'_>, m: &AuthMember) -> Result<(), CreateAuthMemberError>;
     /// Sets the display name.
