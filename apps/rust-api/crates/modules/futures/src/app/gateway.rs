@@ -10,8 +10,8 @@ use rust_decimal::Decimal;
 use chrono::{DateTime, Utc};
 
 use super::{FuturesPosition, UseCases};
-use crate::domain::{Market, MarketStatus, PositionState, RiskSpec};
-use crate::infra::{self, MarketRow, PositionRow};
+use crate::domain::{Market, MarketBracket, MarketStatus, PositionState, RiskSpec};
+use crate::infra::{self, BracketRow, MarketRow, PositionRow};
 
 fn bad_row(what: &str) -> AppError {
     AppError::internal(format!("futures: bad {what}"))
@@ -34,6 +34,24 @@ pub(crate) fn minor(text: &str, what: &str) -> Result<i128, AppError> {
         .map_err(|_| bad_row(what))
 }
 
+/// The stored tier table of a market (RSK-50), ascending.
+fn brackets_of(json: &str) -> Result<Vec<MarketBracket>, AppError> {
+    let rows: Vec<BracketRow> = serde_json::from_str(json).map_err(|_| bad_row("brackets"))?;
+    rows.iter()
+        .map(|b| {
+            Ok(MarketBracket {
+                notional_cap: b
+                    .cap
+                    .as_deref()
+                    .map(|c| minor(c, "notional_cap"))
+                    .transpose()?,
+                max_leverage: small(b.max_leverage, "max_leverage")?,
+                mmr_bps: small(b.mmr_bps, "mmr_bps")?,
+            })
+        })
+        .collect()
+}
+
 /// A market row as the domain market.
 pub(crate) fn market_of(r: &MarketRow) -> Result<Market, AppError> {
     Ok(Market {
@@ -49,8 +67,7 @@ pub(crate) fn market_of(r: &MarketRow) -> Result<Market, AppError> {
         maker_fee_bps: small(r.maker_fee_bps, "maker_fee_bps")?,
         taker_fee_bps: small(r.taker_fee_bps, "taker_fee_bps")?,
         market_max_slippage_bps: small(r.market_max_slippage_bps, "market_max_slippage_bps")?,
-        max_leverage: small(r.max_leverage, "max_leverage")?,
-        mmr_bps: small(r.mmr_bps, "mmr_bps")?,
+        brackets: brackets_of(&r.brackets)?,
         status: MarketStatus::parse(&r.status),
         last_price: r
             .last_price
@@ -78,8 +95,7 @@ pub(crate) fn risk_spec(market: &Market) -> Result<RiskSpec, AppError> {
         .map_err(|e| AppError::internal(format!("{}: {e}", market.symbol)))?;
     Ok(RiskSpec {
         quote_per_tick_lot: spec.quote_per_tick_lot,
-        max_leverage: market.max_leverage,
-        mmr_bps: market.mmr_bps,
+        brackets: market.brackets(),
         taker_fee_bps: market.taker_fee_bps,
     })
 }

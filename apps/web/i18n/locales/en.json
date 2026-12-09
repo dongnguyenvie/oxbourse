@@ -1817,6 +1817,25 @@
         "SL_TICK_OFF": "The stop-loss price must be a multiple of {tick}.",
         "TP_SIDE": "A take-profit must be above the order price for a buy and below it for a sell.",
         "SL_SIDE": "A stop-loss must be below the order price for a buy and above it for a sell."
+      },
+      "intent": "Open or close",
+      "intents": {
+        "OPEN": "Open",
+        "CLOSE": "Close"
+      },
+      "hedgeSide": {
+        "LONG": "Trades your long position.",
+        "SHORT": "Trades your short position."
+      },
+      "hedgeSubmit": {
+        "OPEN": {
+          "LONG": "Open long {asset}",
+          "SHORT": "Open short {asset}"
+        },
+        "CLOSE": {
+          "LONG": "Close long {asset}",
+          "SHORT": "Close short {asset}"
+        }
       }
     },
     "errors": {
@@ -1829,7 +1848,39 @@
       "UNKNOWN_SYMBOL": "This market doesn't exist.",
       "ENGINE_BUSY": "The market is busy. Try again in a moment.",
       "ENGINE_UNAVAILABLE": "The market is not reachable. Try again in a moment.",
-      "IDEMPOTENCY_CONFLICT": "This order key was already used for a different order. Try again."
+      "IDEMPOTENCY_CONFLICT": "This order key was already used for a different order. Try again.",
+      "REDUCE_ONLY_REJECTED": "There is no position on this side to close or reduce.",
+      "MARGIN_TYPE_LOCKED": "Close your position and cancel your open orders on this market before changing the margin type."
+    },
+    "modes": {
+      "title": "Margin and position mode",
+      "marginType": "Margin",
+      "margin": {
+        "ISOLATED": "Isolated",
+        "CROSS": "Cross"
+      },
+      "positionMode": "Position mode",
+      "mode": {
+        "ONE_WAY": "One-way",
+        "HEDGE": "Hedge"
+      },
+      "hint": "Cross margin backs this market's positions with your whole futures balance. Hedge mode lets you hold a long and a short at once. Both can change only with no position and no open order.",
+      "errors": {
+        "MARGIN_TYPE_LOCKED": "Close your position and cancel your open orders on this market before changing the margin type.",
+        "VALIDATION_FAILED": "Close all your futures positions and cancel your open orders before changing the position mode."
+      }
+    },
+    "brackets": {
+      "title": "Risk-limit tiers",
+      "hint": "A larger position moves to a higher tier: lower max leverage and a higher maintenance margin rate.",
+      "col": {
+        "bracket": "Tier",
+        "notional": "Position value ({asset})",
+        "maxLeverage": "Max leverage",
+        "mmr": "Maint. margin rate"
+      },
+      "range": "{floor} – {cap}",
+      "above": "Above {floor}"
     }
   },
   "futuresPositions": {
@@ -1846,7 +1897,8 @@
       "mark": "Mark price",
       "liquidation": "Liq. price",
       "margin": "Margin",
-      "pnl": "Unrealized PnL"
+      "pnl": "Unrealized PnL",
+      "adl": "ADL"
     },
     "direction": {
       "LONG": "Long",
@@ -1891,8 +1943,17 @@
       "MARKET_HALTED": "This market is halted.",
       "ENGINE_BUSY": "The market is busy. Try again in a moment.",
       "ENGINE_UNAVAILABLE": "The market is not reachable. Try again in a moment.",
-      "IDEMPOTENCY_CONFLICT": "This request key was already used for a different request. Try again."
-    }
+      "IDEMPOTENCY_CONFLICT": "This request key was already used for a different request. Try again.",
+      "MARGIN_TYPE_CROSS": "A cross position's margin is your whole futures balance: it can't be adjusted on its own.",
+      "REDUCE_ONLY_REJECTED": "There is no position on this side to close."
+    },
+    "adl": "Auto-deleveraging rank {quintile} of 5 (5 is deleveraged first, 0 is not in the queue)",
+    "accountRatio": "Cross account margin ratio",
+    "marginType": {
+      "ISOLATED": "Isolated",
+      "CROSS": "Cross"
+    },
+    "hedgeSide": "(hedge)"
   },
   "copyDesk": {
     "cancel": "Cancel",

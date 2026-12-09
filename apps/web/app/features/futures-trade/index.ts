@@ -7,7 +7,10 @@
  * registration, anything that touches `process.server`): import those by path
  * where they are needed, so the barrel stays cheap and cycle-free.
  */
+export { default as FuturesModeControls } from './components/futures-mode-controls.vue';
 export { default as FuturesOrderForm } from './components/futures-order-form.vue';
+export { default as MarketBrackets } from './components/market-brackets.vue';
+export { useFuturesModes } from './composables/use-futures-modes';
 export { usePerpMarkets } from './composables/use-perp-markets';
 export { fetchPerpDepth } from './futures-trade-api';
 export type { PerpMarket, PerpSide, SettleFunds } from './futures-trade-types';
