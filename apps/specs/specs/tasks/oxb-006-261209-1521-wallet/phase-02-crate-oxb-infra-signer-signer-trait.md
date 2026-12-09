@@ -3,7 +3,7 @@ title: "OXB-6.2 Crate oxb_infra_signer: Signer trait, mock driver, remote driver
 id: OXB-6.2
 kind: phase
 plan: OXB-6
-status: in-progress
+status: done
 area: rust
 model: opus
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 2
 started: "2026-12-09"
-started_at: "2026-12-09T09:25:26.267Z"
+finished: "2026-12-09"
+minutes: 10
 ---
 
 # OXB-6.2 Crate oxb_infra_signer: Signer trait, mock driver, remote driver
@@ -81,3 +82,4 @@ WAL-30, WAL-31, SEC-5; rules not yet specified are written into the spec in the 
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 10m: oxb_infra_signer: Signer trait (address, sign EIP-1559), mock (Anvil mnemonic, BIP-32, chain ids 31337/11155111) and remote (HMAC-signed HTTP, signature recovered and checked) drivers; SIGNER config, production refuses mock (WAL-31)
