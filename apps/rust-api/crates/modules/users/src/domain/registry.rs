@@ -196,4 +196,11 @@ pub const REGISTRY: &[DataFate] = &[
             "Financial records: the ledger is append-only and kept for reconciliation (LED-4).",
         ),
     },
+    // paper
+    DataFate {
+        table: "paper_accounts",
+        fate: Fate::Keep(
+            "Faucet cooldown counters only, no personal data; the paper ledger rows stay with the ledger (LED-42).",
+        ),
+    },
 ];
