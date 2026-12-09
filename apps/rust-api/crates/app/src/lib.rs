@@ -1,7 +1,7 @@
 //! `oxb_app`: the wiring of the Rust API (ENG-584).
 //!
 //! - [`drivers`]: [`Runtime`], the [`Deps`](oxb_kernel_platform::Deps) built from config with the
-//!   driver of each component (`CACHE_DRIVER`, `PUBSUB_DRIVER`, `QUEUE_DRIVER`, `SMS_PROVIDER`,
+//!   driver of each component (`CACHE_DRIVER`, `PUBSUB_DRIVER`, `QUEUE_DRIVER`,
 //!   ENG-587), plus what the process owns and closes; [`Runtime::offline`] is the build of
 //!   `oxb_bin_cli openapi`: memory and log drivers, a lazy pool, nothing dialled.
 //! - [`modules`]: the module list in dependency order, one registration file per module

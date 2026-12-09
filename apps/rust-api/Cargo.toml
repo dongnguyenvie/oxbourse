@@ -41,7 +41,6 @@ uuid = { version = "=1.29.1", features = ["v7", "serde"] }
 chrono = { version = "=0.4.45", default-features = false, features = ["std", "clock", "serde"] }
 base64 = "=0.22.1"
 regex = "=1.13.1"
-phonenumber = { version = "=0.3.10", default-features = false }
 unicode-normalization = "=0.1.26"
 apalis = { version = "=0.7.4", default-features = false }
 apalis-sql = { version = "=0.7.4", default-features = false, features = ["postgres", "tokio-comp"] }
