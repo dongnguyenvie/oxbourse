@@ -45,7 +45,7 @@ use oxb_kernel_core::{AppError, Clock};
 use oxb_kernel_db::{Db, Tx};
 use oxb_kernel_platform::BackgroundTask;
 pub use oxb_mod_admin_port::StaffAction;
-pub use oxb_mod_apikeys_port::{ApiPrincipal, SignedRequest};
+pub use oxb_mod_apikeys_port::{ApiPrincipal, KeyRequest, SignedRequest};
 pub use oxb_mod_ledger_port::NewHold;
 use uuid::Uuid;
 
@@ -98,6 +98,10 @@ pub trait Audit: Send + Sync {
 pub trait Signer: Send + Sync {
     /// Verifies `req` and counts it against the rate limits; the principal it acts for.
     async fn verify(&self, req: &SignedRequest) -> Result<ApiPrincipal, AppError>;
+
+    /// Authenticates `req` by its API key alone, with no signature (XAP-35: the listen key
+    /// calls), and counts it against the rate limits; the principal it acts for.
+    async fn verify_key(&self, req: &KeyRequest) -> Result<ApiPrincipal, AppError>;
 }
 
 /// One asset balance of a member, in whole units as decimal text.

@@ -65,6 +65,26 @@ pub fn compat_code(code: &str) -> i32 {
     }
 }
 
+/// The message text of a compat error (XAP-33): the layout's own texts for the codes a ccxt client
+/// classifies by message, the native message otherwise.
+fn compat_msg(code: &str, native: &str) -> String {
+    match code {
+        codes::INVALID_TICK | codes::PRICE_BAND => {
+            format!("Filter failure: PRICE_FILTER. {native}")
+        }
+        codes::INVALID_LOT => format!("Filter failure: LOT_SIZE. {native}"),
+        codes::MIN_NOTIONAL => format!("Filter failure: NOTIONAL. {native}"),
+        codes::INSUFFICIENT_FUNDS => {
+            "Account has insufficient balance for requested action.".into()
+        }
+        codes::SCOPE_REQUIRED => "You are not authorized to execute this request.".into(),
+        codes::API_KEY_INVALID | codes::IP_NOT_ALLOWED => {
+            "Invalid API-key, IP, or permissions for action.".into()
+        }
+        _ => native.to_string(),
+    }
+}
+
 impl From<AppError> for Fail {
     fn from(e: AppError) -> Self {
         if e.status() == 500 {
@@ -80,7 +100,14 @@ impl From<AppError> for Fail {
             s @ (401 | 403 | 429 | 500..=599) => s,
             _ => 400,
         };
-        Self::new(status, compat_code(e.code()), e.message())
+        let code = e.code();
+        // -2015 is a 401 whatever the native status: the layout's 403 is its firewall (XAP-33)
+        let status = if compat_code(code) == -2015 {
+            401
+        } else {
+            status
+        };
+        Self::new(status, compat_code(code), compat_msg(code, e.message()))
     }
 }
 
