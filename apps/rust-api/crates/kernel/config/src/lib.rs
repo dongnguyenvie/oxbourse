@@ -12,8 +12,8 @@ mod vars;
 
 pub use error::{ConfigError, ConfigErrors};
 pub use groups::{
-    App, Auth, Db, DeployMode, Driver, Drivers, Http, Limits, Mail, Observability, Push, Realtime,
-    Redis, Storage,
+    App, Auth, Db, DeployMode, Driver, Drivers, EventLogDriver, Http, INDEX_FEED_NAMES, Limits,
+    Mail, Market, Observability, Push, Realtime, Redis, Storage,
 };
 pub use secret::Secret;
 pub use vars::{Reader, Vars};
@@ -45,6 +45,8 @@ pub struct Config {
     pub realtime: Realtime,
     /// Limits.
     pub limits: Limits,
+    /// The event log and the index (EXC-21, MKD-1..5).
+    pub market: Market,
 }
 
 impl Config {
@@ -70,6 +72,7 @@ impl Config {
             observability: Observability::read(&mut r),
             realtime: Realtime::read(&mut r),
             limits: Limits::read(&mut r),
+            market: Market::read(&mut r),
         };
         let mut errors = r.into_errors();
         if errors.is_empty() {
@@ -122,7 +125,8 @@ mod tests {
 
     const EXAMPLE: &str = include_str!("../../../../.env.example");
 
-    const NO_DEFAULT: [&str; 9] = [
+    const NO_DEFAULT: [&str; 10] = [
+        "NATS_URL",
         "SUPPORT_INBOX_EMAIL",
         "REDIS_URL",
         "S3_BUCKET",
@@ -193,6 +197,8 @@ mod tests {
         }
         let err = cfg(&[
             ("DEPLOY_MODE", "cluster"),
+            ("EVENTLOG_DRIVER", "jetstream"),
+            ("NATS_URL", "nats://localhost:4222"),
             ("CACHE_DRIVER", "redis"),
             ("PUBSUB_DRIVER", "redis"),
             ("QUEUE_DRIVER", "redis"),
@@ -201,6 +207,8 @@ mod tests {
         assert_eq!(vars_of(&err), ["REDIS_URL"]);
         let ok = cfg(&[
             ("DEPLOY_MODE", "cluster"),
+            ("EVENTLOG_DRIVER", "jetstream"),
+            ("NATS_URL", "nats://localhost:4222"),
             ("CACHE_DRIVER", "redis"),
             ("PUBSUB_DRIVER", "redis"),
             ("QUEUE_DRIVER", "redis"),
@@ -211,6 +219,8 @@ mod tests {
         // a postgres queue is not redis, so a cluster refuses it too
         let err = cfg(&[
             ("DEPLOY_MODE", "cluster"),
+            ("EVENTLOG_DRIVER", "jetstream"),
+            ("NATS_URL", "nats://localhost:4222"),
             ("CACHE_DRIVER", "redis"),
             ("PUBSUB_DRIVER", "redis"),
             ("QUEUE_DRIVER", "postgres"),

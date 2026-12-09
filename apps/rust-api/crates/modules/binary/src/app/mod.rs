@@ -5,7 +5,13 @@
 mod advance_rounds_job;
 mod place_binary_order;
 
+pub use binary_rounds::BinaryRoundsFilter;
+pub use my_binary_orders::MyBinaryOrdersFilter;
 pub use place_binary_order::{PlaceBinaryOrder, PlacedBinaryOrder};
+pub use publish::{ORDER_EVENT, ROUND_EVENT, round_stream};
+mod binary_rounds;
+mod my_binary_orders;
+mod publish;
 mod settle_rounds;
 
 use std::sync::Arc;
@@ -14,6 +20,7 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use oxb_infra_events::Publisher;
 use oxb_infra_queue::Queue;
+use oxb_infra_realtime::{Sender, StreamSender};
 use oxb_kernel_core::{AppError, Clock};
 use oxb_kernel_db::{Conn, Db, DbError, Tx};
 use oxb_kernel_http::{GuardState, Guards};
@@ -74,8 +81,8 @@ pub trait RoundRepository: Send + Sync {
 
     /// `scheduled` rounds with `opens_at` ≤ `now` < `locks_at` become `open`, the symbol's payout
     /// rate copied onto them (BIN-18); `scheduled` rounds already past `locks_at` (the scheduler was
-    /// down) never took an order and become `void`. Returns the rounds opened.
-    async fn open_due(&self, conn: Conn<'_>, now: DateTime<Utc>) -> Result<u64, DbError>;
+    /// down) never took an order and become `void`. Returns the ids of the rounds it changed.
+    async fn open_due(&self, conn: Conn<'_>, now: DateTime<Utc>) -> Result<Vec<Uuid>, DbError>;
 
     /// `open` rounds with `locks_at` ≤ `now`, oldest first.
     async fn due_to_lock(
@@ -311,6 +318,103 @@ pub trait SettlementRepository: Send + Sync {
     ) -> Result<bool, DbError>;
 }
 
+/// A round as `binaryRounds` and the `binary.round` stream show it (BIN-16). Money is in minor units
+/// and prices are decimal strings without trailing zeros.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RoundView {
+    pub id: Uuid,
+    pub symbol_code: String,
+    /// The database value of the round status (BIN-18).
+    pub status: String,
+    pub opens_at: DateTime<Utc>,
+    pub locks_at: DateTime<Utc>,
+    pub settles_at: DateTime<Utc>,
+    /// `"0.8500"`.
+    pub payout_rate: String,
+    pub open_price: Option<String>,
+    pub open_tick_id: Option<String>,
+    pub close_price: Option<String>,
+    pub close_tick_id: Option<String>,
+    pub up_stake: String,
+    pub down_stake: String,
+}
+
+/// An order of a member as `myBinaryOrders` and the `binary.order` event show it (BIN-16), with the
+/// boundaries and prices of its round.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OrderView {
+    pub id: Uuid,
+    pub user_id: Uuid,
+    pub round_id: Uuid,
+    pub symbol_code: String,
+    /// `real` or `paper`.
+    pub book: String,
+    /// `up` or `down`.
+    pub side: String,
+    pub stake: String,
+    pub payout_rate: String,
+    /// The database value of the order status (BIN-18).
+    pub status: String,
+    /// What settlement paid, `None` while `open` (BIN-23).
+    pub payout: Option<String>,
+    pub created_at: DateTime<Utc>,
+    pub settled_at: Option<DateTime<Utc>>,
+    pub round_status: String,
+    pub locks_at: DateTime<Utc>,
+    pub settles_at: DateTime<Utc>,
+    pub open_price: Option<String>,
+    pub close_price: Option<String>,
+}
+
+/// What narrows `binaryRounds`; `None` is no filter.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RoundQuery {
+    pub symbol: Option<String>,
+    pub status: Option<String>,
+}
+
+/// What narrows `myBinaryOrders`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OrderQuery {
+    /// `real` or `paper`.
+    pub book: String,
+    pub symbol: Option<String>,
+    pub status: Option<String>,
+}
+
+/// The read side of the module (BIN-16) and the per-member counter of `binary.order` (XAP-21).
+#[async_trait]
+pub trait ViewRepository: Send + Sync {
+    /// Rounds, newest `opens_at` first, after the keyset `after`.
+    async fn rounds(
+        &self,
+        conn: Conn<'_>,
+        query: &RoundQuery,
+        after: Option<(DateTime<Utc>, Uuid)>,
+        limit: i64,
+    ) -> Result<Vec<RoundView>, DbError>;
+
+    /// One round, `None` when it does not exist.
+    async fn round(&self, conn: Conn<'_>, id: Uuid) -> Result<Option<RoundView>, DbError>;
+
+    /// The member's orders, newest first, after the keyset `after`.
+    async fn orders(
+        &self,
+        conn: Conn<'_>,
+        user_id: Uuid,
+        query: &OrderQuery,
+        after: Option<(DateTime<Utc>, Uuid)>,
+        limit: i64,
+    ) -> Result<Vec<OrderView>, DbError>;
+
+    /// One order, `None` when it does not exist.
+    async fn order(&self, conn: Conn<'_>, id: Uuid) -> Result<Option<OrderView>, DbError>;
+
+    /// The next `binary.order` sequence of the member, taken on the transaction that changes the
+    /// order so that the numbers follow the commits (XAP-21).
+    async fn next_event_seq(&self, tx: &mut Tx<'_>, user_id: Uuid) -> Result<i64, DbError>;
+}
+
 /// The use cases of the module on their shared components.
 // `jobs` and `events` are read by the use cases later phases add.
 #[allow(dead_code)]
@@ -325,6 +429,11 @@ pub struct UseCases {
     pub(crate) ledger: Arc<dyn BinaryLedger>,
     index: Arc<dyn IndexTicks>,
     settlement: Arc<dyn SettlementRepository>,
+    pub(crate) views: Arc<dyn ViewRepository>,
+    /// `binary.order` to the member (XAP-20).
+    realtime: Arc<dyn Sender>,
+    /// The public `binary.round.<symbol>` streams (MKD-20).
+    streams: Arc<dyn StreamSender>,
 }
 
 impl UseCases {
@@ -341,6 +450,9 @@ impl UseCases {
         ledger: Arc<dyn BinaryLedger>,
         index: Arc<dyn IndexTicks>,
         settlement: Arc<dyn SettlementRepository>,
+        views: Arc<dyn ViewRepository>,
+        realtime: Arc<dyn Sender>,
+        streams: Arc<dyn StreamSender>,
     ) -> Self {
         Self {
             db,
@@ -353,6 +465,9 @@ impl UseCases {
             ledger,
             index,
             settlement,
+            views,
+            realtime,
+            streams,
         }
     }
 }

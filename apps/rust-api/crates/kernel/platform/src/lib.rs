@@ -70,8 +70,12 @@ pub struct Deps {
     pub realtime: Arc<dyn oxb_infra_realtime::Sender>,
     /// Ends a member's sockets (sign-out, ban; ENG-37).
     pub realtime_closer: Arc<dyn oxb_infra_realtime::Closer>,
-    /// The hub itself: only the realtime module (the `/v1/realtime` upgrade) uses it.
+    /// The hub itself: the realtime module (the `/v1/realtime` upgrade) and the publishers of
+    /// public streams (`StreamSender`, MKD-20) use it.
     pub hub: Arc<oxb_infra_realtime::Hub>,
+    /// The engines' event log (EXC-21): in-process in single mode, JetStream in a cluster. The
+    /// index ticks live on it (MKD-4).
+    pub eventlog: Arc<dyn oxb_infra_eventlog::EventLog>,
     /// The member and staff validators of the `MemberAuth` / `AdminAuth` extractors, bound late:
     /// auth binds the member one, admin the staff one.
     pub guards: Arc<oxb_kernel_http::Guards>,

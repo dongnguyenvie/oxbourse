@@ -10,7 +10,8 @@
 //! - [`deploy`]: the process role (`--worker`, `DEPLOY_MODE`) and the refusals of ENG-488.
 //! - [`run()`]: HTTP, the queue workers, the events relay and the schedules under one shutdown in
 //!   the steps of ENG-575.
-//! - [`service`]: the engine services of EXC-20 (skeletons) and [`run_service`], one per binary.
+//! - [`service`]: the engine services of EXC-20 and [`run_service`], one per binary; `marketdata`
+//!   runs the feeds, the index, the index candles and the public `index.<symbol>` stream.
 //! - [`single`]: [`run_single`], every service as a task of one process (`DEPLOY_MODE=single`).
 //! - [`metrics`]: [`MetricsSet`], the `GET /metrics` of one or several services (OBS-3).
 //! - [`document`]: the contract, built offline.
@@ -20,6 +21,7 @@ pub mod adapters;
 pub mod deploy;
 pub mod drivers;
 mod error;
+mod marketdata;
 pub mod metrics;
 pub mod modules;
 mod observe;

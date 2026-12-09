@@ -13,7 +13,7 @@ use oxb_infra_events::{MemoryOutbox, Outbox, PostgresOutbox};
 use oxb_infra_queue::{PostgresOptions, Queue, QueueDriver, QueueService, RedisOptions};
 use oxb_infra_realtime::{Hub, HubConfig};
 use oxb_infra_security::{Claims, Token, TokenError, TokenProvider};
-use oxb_kernel_config::{Config, Driver, Secret};
+use oxb_kernel_config::{Config, Driver, EventLogDriver, Secret};
 use oxb_kernel_core::{Clock, SystemClock};
 use oxb_kernel_db::{Db, DbOptions};
 use oxb_kernel_platform::Deps;
@@ -53,6 +53,7 @@ struct Drivers {
     mailer: Arc<dyn oxb_infra_mailer::Mailer>,
     audit: Arc<dyn oxb_infra_audit::AuditWriter>,
     analytics: Arc<dyn oxb_infra_observability::Analytics>,
+    eventlog: Arc<dyn oxb_infra_eventlog::EventLog>,
 }
 
 impl Runtime {
@@ -108,6 +109,7 @@ impl Runtime {
         let outbox: Arc<dyn Outbox> = Arc::new(PostgresOutbox::new(db.clone(), jobs));
         let mailer = mailer(&cfg)?;
         let analytics = analytics(&cfg)?;
+        let eventlog = eventlog(&cfg).await?;
         let drivers = Drivers {
             cache,
             pubsub,
@@ -116,6 +118,7 @@ impl Runtime {
             mailer,
             audit: Arc::new(oxb_infra_audit::PostgresAuditWriter),
             analytics,
+            eventlog,
         };
         Self::assemble(cfg, db, drivers)
     }
@@ -137,6 +140,7 @@ impl Runtime {
             mailer,
             audit: Arc::new(oxb_infra_audit::MemoryAuditWriter::new()),
             analytics: Arc::new(oxb_infra_observability::NoopAnalytics),
+            eventlog: Arc::new(oxb_infra_eventlog::memory::MemoryEventLog::new()),
         };
         Self::assemble(cfg, db, drivers)
     }
@@ -209,6 +213,7 @@ impl Runtime {
             realtime: Arc::clone(&hub) as Arc<dyn oxb_infra_realtime::Sender>,
             realtime_closer: Arc::clone(&hub) as Arc<dyn oxb_infra_realtime::Closer>,
             hub,
+            eventlog: d.eventlog,
             guards: Arc::new(oxb_kernel_http::Guards::new()),
         };
         Ok(Self {
@@ -258,6 +263,25 @@ pub(crate) async fn step(
             "close: past the shutdown deadline, dropped"
         ),
     }
+}
+
+/// The engines' event log (EXC-21) on the driver `EVENTLOG_DRIVER` names.
+async fn eventlog(cfg: &Config) -> Result<Arc<dyn oxb_infra_eventlog::EventLog>, AppRunError> {
+    Ok(match cfg.market.eventlog {
+        EventLogDriver::Memory => Arc::new(oxb_infra_eventlog::memory::MemoryEventLog::new()),
+        EventLogDriver::Jetstream => {
+            let url = cfg
+                .market
+                .nats_url
+                .as_deref()
+                .ok_or_else(|| AppRunError::component("eventlog", "NATS_URL is not set"))?;
+            Arc::new(
+                oxb_infra_eventlog::jetstream::JetStreamEventLog::connect(url)
+                    .await
+                    .map_err(|e| AppRunError::component("eventlog", e))?,
+            )
+        }
+    })
 }
 
 fn lazy_db(cfg: &Config) -> Result<Db, AppRunError> {
