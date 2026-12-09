@@ -994,6 +994,34 @@ async fn identity_unlink_keeps_the_last(port: u16, logs: &Logs) {
     let ids = list.body["identities"].as_array().unwrap().clone();
     assert_eq!(ids.len(), 1, "{ids:?}");
     let email_id = ids[0]["id"].as_str().unwrap().to_owned();
+    // SEC-9: refused without a step-up, then the step-up code mailed to me passes it
+    let path = format!("/v1/me/identities/{email_id}");
+    let r = call(port, "DELETE", &path, Some(&token), None).await;
+    assert_eq!(r.status, 403, "{:?}", r.body);
+    assert_eq!(r.body["code"], "STEP_UP_REQUIRED");
+    let r = call(
+        port,
+        "POST",
+        "/v1/auth/step-up/email-otp",
+        Some(&token),
+        Some(json!({})),
+    )
+    .await;
+    assert_eq!(r.status, 200, "{:?}", r.body);
+    let challenge = r.body["challenge"]["challengeId"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let code = code_for(logs, &email).await;
+    let r = call(
+        port,
+        "POST",
+        "/v1/auth/step-up/verify",
+        Some(&token),
+        Some(json!({ "challengeId": challenge, "code": code })),
+    )
+    .await;
+    assert_eq!(r.status, 200, "{:?}", r.body);
     let r = call(
         port,
         "DELETE",

@@ -57,6 +57,8 @@ pub const OTP_INVALID: &str = "OTP_INVALID";
 pub const OTP_LOCKED: &str = "OTP_LOCKED";
 /// `OTP_COOLDOWN`.
 pub const OTP_COOLDOWN: &str = "OTP_COOLDOWN";
+/// `STEP_UP_REQUIRED` (SEC-9): the operation needs an email OTP step-up within the last 5 minutes.
+pub const STEP_UP_REQUIRED: &str = "STEP_UP_REQUIRED";
 /// `INVALID_ID_TOKEN`.
 pub const INVALID_ID_TOKEN: &str = "INVALID_ID_TOKEN";
 /// `IDENTITY_IN_USE`.

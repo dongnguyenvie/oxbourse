@@ -76,6 +76,13 @@ pub trait AdminValidator: Send + Sync {
     fn validate_admin_token<'a>(&'a self, token: &'a str) -> ValidateFuture<'a, AdminPrincipal>;
 }
 
+/// Answers whether a member session passed an email OTP step-up within the last 5 minutes (SEC-9;
+/// implemented by the auth module, which binds it with the member validator).
+pub trait StepUpChecker: Send + Sync {
+    /// `Ok(())` when the session holds a live step-up proof, else 403 `STEP_UP_REQUIRED`.
+    fn require_step_up<'a>(&'a self, member: &'a MemberPrincipal) -> ValidateFuture<'a, ()>;
+}
+
 /// A second bind of the same validator: a boot error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AlreadyBound(pub &'static str);
@@ -94,6 +101,7 @@ impl std::error::Error for AlreadyBound {}
 pub struct Guards {
     member: OnceLock<Arc<dyn MemberValidator>>,
     admin: OnceLock<Arc<dyn AdminValidator>>,
+    step_up: OnceLock<Arc<dyn StepUpChecker>>,
 }
 
 impl fmt::Debug for Guards {
@@ -101,6 +109,7 @@ impl fmt::Debug for Guards {
         f.debug_struct("Guards")
             .field("member", &self.member.get().is_some())
             .field("admin", &self.admin.get().is_some())
+            .field("step_up", &self.step_up.get().is_some())
             .finish()
     }
 }
@@ -119,6 +128,18 @@ impl Guards {
     /// Binds the admin validator; a second bind fails.
     pub fn bind_admin(&self, v: Arc<dyn AdminValidator>) -> Result<(), AlreadyBound> {
         self.admin.set(v).map_err(|_| AlreadyBound("admin"))
+    }
+
+    /// Binds the step-up checker (SEC-9); a second bind fails.
+    pub fn bind_step_up(&self, c: Arc<dyn StepUpChecker>) -> Result<(), AlreadyBound> {
+        self.step_up.set(c).map_err(|_| AlreadyBound("step-up"))
+    }
+
+    /// SEC-9: refuses with 403 `STEP_UP_REQUIRED` unless `member`'s session passed an email OTP
+    /// step-up in the last 5 minutes; no checker bound is a 500 (never an open door).
+    pub async fn require_step_up(&self, member: &MemberPrincipal) -> Result<(), AppError> {
+        let c = self.step_up.get().ok_or_else(unbound)?;
+        c.require_step_up(member).await
     }
 
     /// The member of `authorization` (the raw header).
@@ -433,6 +454,18 @@ mod tests {
         }
         let err = bound().member(Some("Bearer revoked")).await.unwrap_err();
         assert_eq!((err.status(), err.code()), (401, codes::SESSION_REVOKED));
+    }
+
+    #[tokio::test]
+    async fn step_up_unbound_is_closed() {
+        // SEC-9: no checker bound never lets a guarded operation through
+        let m = MemberPrincipal {
+            user_id: "u".into(),
+            session_id: "s".into(),
+            status: "ACTIVE".into(),
+        };
+        let err = Guards::new().require_step_up(&m).await.unwrap_err();
+        assert_eq!((err.status(), err.code()), (500, codes::INTERNAL));
     }
 
     #[test]

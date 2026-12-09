@@ -16,6 +16,7 @@ mod publish_signed_out_everywhere;
 mod publish_signed_up;
 mod refresh_session;
 mod request_email_otp;
+mod request_step_up_otp;
 mod revoke_session;
 mod session_issuer;
 mod sign_in;
@@ -26,6 +27,7 @@ mod sign_out_everywhere;
 pub(crate) mod testing;
 mod validator;
 mod verify_email_otp;
+mod verify_step_up;
 
 pub use accounts::AccountsProvider;
 pub use consents::ConsentProvider;
@@ -38,6 +40,7 @@ pub use ports::{
 };
 pub use sign_in::SignInContext;
 pub use validator::MemberTokenValidator;
+pub use verify_step_up::{StepUpGate, step_up_required};
 
 use std::sync::Arc;
 use std::time::Duration;

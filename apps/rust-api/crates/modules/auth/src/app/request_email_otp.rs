@@ -42,23 +42,33 @@ impl UseCases {
             ),
         ];
         let locale = otp_locale(locale);
-        self.issue_otp(&email, &limits, |id, code| async move {
-            let sealed = self
-                .otp_mail_cipher()?
-                .encrypt(&code)
-                .map_err(AppError::internal)?;
-            self.cache
-                .set(&mail_code_key(&id), sealed.as_bytes(), OTP_TTL)
-                .await
-                .map_err(AppError::internal)?;
-            self.enqueue_otp_mail(&OtpMailPayload {
-                challenge_id: id,
-                locale,
-            })
-            .await
-            .map(|_| ())
+        self.issue_otp(&email, &limits, |id, code| {
+            self.queue_otp_mail(id, code, locale)
         })
         .await
+    }
+
+    /// Seals a challenge's code in the cache and enqueues `auth.otp-mail` for it (ACC-11a, ACC-12).
+    pub(crate) async fn queue_otp_mail(
+        &self,
+        id: String,
+        code: String,
+        locale: Locale,
+    ) -> Result<(), AppError> {
+        let sealed = self
+            .otp_mail_cipher()?
+            .encrypt(&code)
+            .map_err(AppError::internal)?;
+        self.cache
+            .set(&mail_code_key(&id), sealed.as_bytes(), OTP_TTL)
+            .await
+            .map_err(AppError::internal)?;
+        self.enqueue_otp_mail(&OtpMailPayload {
+            challenge_id: id,
+            locale,
+        })
+        .await
+        .map(|_| ())
     }
 }
 

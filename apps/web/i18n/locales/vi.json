@@ -140,6 +140,12 @@
       "restore": "Khôi phục tài khoản",
       "restoring": "Đang khôi phục…",
       "notNow": "Để sau"
+    },
+    "stepUp": {
+      "title": "Xác nhận đó là bạn",
+      "description": "Chúng tôi đã gửi mã 6 chữ số tới email của bạn. Nhập mã để tiếp tục.",
+      "confirm": "Xác nhận",
+      "cancel": "Hủy"
     }
   },
   "footer": {
@@ -1080,7 +1086,8 @@
       "NOT_FOUND": "Mục này đã được gỡ.",
       "EXPORT_RATE_LIMITED": "Bạn chỉ có thể yêu cầu dữ liệu mỗi 24 giờ một lần. Hãy thử lại sau.",
       "EXPORT_EXPIRED": "Lượt tải này đã hết hạn. Hãy yêu cầu lại.",
-      "EXPORT_NOT_READY": "Tệp của bạn chưa sẵn sàng."
+      "EXPORT_NOT_READY": "Tệp của bạn chưa sẵn sàng.",
+      "STEP_UP_REQUIRED": "Hãy xác nhận bằng mã trong email của bạn trước."
     },
     "analytics": {
       "title": "Quyền riêng tư",
