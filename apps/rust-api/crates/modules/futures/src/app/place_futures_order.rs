@@ -94,6 +94,7 @@ impl UseCases {
         }
         let market = self.market(&input.symbol).await?;
         let r = &input.request;
+        r.require_stop_price()?;
         Self::ensure_trading(&market, r.is_reduce_only())?;
         let shard = self.shard_of(&market.symbol)?;
         let reference = self.mark_ticks(&market).await?.map(|t| market.price(t));

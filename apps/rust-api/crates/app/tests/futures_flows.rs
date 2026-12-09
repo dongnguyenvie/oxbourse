@@ -911,7 +911,7 @@ async fn the_depth_snapshot_follows_the_book() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn conditional_orders_are_held_untriggered_with_their_margin_or_refused() {
     // FUT-9, FUT-12, FUT-18: a stop order is held `untriggered` with a margin hold and never
-    // reaches the book; one whose stop is already reached, and a TP/SL on a flat position are refused, and a repeated key returns the same order.
+    // reaches the book; one whose stop is already reached, and a stop price missing or a TP/SL on a flat position are refused, and a repeated key returns the same order.
     let Some(mut h) = harness().await else { return };
     let a = h.member(20_000).await;
     h.set_mark(50_000);
@@ -966,6 +966,21 @@ async fn conditional_orders_are_held_untriggered_with_their_margin_or_refused() 
     let again = h.cases.place_futures_order(input).await.unwrap();
     assert_eq!(again.order.id, id);
     assert_eq!(h.locked(a).await, hold);
+    // a stop, stop-limit, take-profit or stop-loss order without a stop price is a validation
+    // error on stopPrice, before any price lookup
+    for order_type in [
+        OrderType::StopMarket,
+        OrderType::StopLimit,
+        OrderType::TakeProfit,
+        OrderType::StopLoss,
+    ] {
+        let err = h
+            .cases
+            .place_futures_order(stop(order_type, Side::Sell, None))
+            .await
+            .unwrap_err();
+        assert_eq!(err.code(), "VALIDATION_FAILED", "{order_type:?}");
+    }
     // a take-profit on a flat position closes nothing
     let err = h
         .cases
