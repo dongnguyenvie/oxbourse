@@ -2,6 +2,7 @@ use oxb_kernel_core::AppError;
 use uuid::Uuid;
 
 use super::UseCases;
+use crate::domain::errors;
 use crate::infra;
 
 /// What `revokeApiKey` returns.
@@ -22,7 +23,7 @@ impl UseCases {
         id: Uuid,
     ) -> Result<RevokeApiKey, AppError> {
         if !infra::revoke(self.db.conn(), member_id, id, self.clock.now()).await? {
-            return Err(AppError::not_found("no such API key"));
+            return Err(errors::api_key_not_found());
         }
         Ok(RevokeApiKey { id })
     }

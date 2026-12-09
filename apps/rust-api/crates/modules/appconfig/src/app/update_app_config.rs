@@ -1,4 +1,5 @@
-use oxb_kernel_core::{AppError, codes};
+use crate::domain::errors;
+use oxb_kernel_core::AppError;
 use serde_json::{Value, json};
 
 use super::cache::SETTINGS_KEY;
@@ -21,7 +22,7 @@ impl UseCases {
         meta: Meta,
     ) -> Result<Settings, AppError> {
         if !changes.validate() {
-            return Err(AppError::bad_request(codes::INVALID_VERSION, ""));
+            return Err(errors::invalid_version());
         }
         let before = self.settings().await?;
         let mut tx = self.db.begin().await.map_err(AppError::internal)?;
@@ -33,28 +34,24 @@ impl UseCases {
         {
             Ok(row) => row,
             Err(e) => {
-                let _ = tx.rollback().await;
                 return Err(e);
             }
         };
-        if let Err(e) = self
-            .record(
-                &mut tx,
-                actor_id,
-                AUDIT_ACTION_CONFIG_UPDATE,
-                AUDIT_ENTITY_APP_CONFIG,
-                CONFIG_ROW_ID,
-                Some(state(&before)),
-                Some(state(&after)),
-                &meta,
-            )
-            .await
-        {
-            let _ = tx.rollback().await;
-            return Err(e);
-        }
+        self.record(
+            &mut tx,
+            actor_id,
+            AUDIT_ACTION_CONFIG_UPDATE,
+            AUDIT_ENTITY_APP_CONFIG,
+            CONFIG_ROW_ID,
+            Some(state(&before)),
+            Some(state(&after)),
+            &meta,
+        )
+        .await?;
         tx.commit().await.map_err(AppError::internal)?;
-        let _ = self.cache.delete(&[SETTINGS_KEY]).await;
+        if let Err(e) = self.cache.delete(&[SETTINGS_KEY]).await {
+            tracing::warn!(error = %e, "app config cache invalidation failed (ENG-80)");
+        }
         Ok(after)
     }
 }

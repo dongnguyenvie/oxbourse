@@ -1,6 +1,7 @@
+use crate::domain::errors;
 use std::str::FromStr;
 
-use oxb_kernel_core::{AppError, FieldError, codes};
+use oxb_kernel_core::{AppError, FieldError};
 use rust_decimal::Decimal;
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -151,13 +152,9 @@ impl UseCases {
             last_price: None,
         };
         if market.spec().is_err() {
-            return Err(AppError::validation([FieldError::new(
-                "body.stepSize",
-                "tick and step sizes that make whole minor units (SPT-10)",
-            )]));
+            return Err(errors::invalid_market_sizes());
         }
-        let exists =
-            || AppError::conflict(codes::MARKET_EXISTS, "a market with that symbol exists");
+        let exists = errors::market_exists;
         if infra::market(self.db.conn(), &market.symbol)
             .await?
             .is_some()
@@ -183,30 +180,23 @@ impl UseCases {
         let inserted = match infra::insert_market(&mut tx, &row).await {
             Ok(v) => v,
             Err(e) => {
-                let _ = tx.rollback().await;
                 return Err(e.into());
             }
         };
         if !inserted {
-            let _ = tx.rollback().await;
             return Err(exists());
         }
-        if let Err(e) = self
-            .record(
-                &mut tx,
-                actor_id,
-                AUDIT_ACTION_MARKET_CREATE,
-                AUDIT_ENTITY_SPOT_MARKET,
-                &market.symbol,
-                None,
-                Some(state(&market)),
-                &meta,
-            )
-            .await
-        {
-            let _ = tx.rollback().await;
-            return Err(e);
-        }
+        self.record(
+            &mut tx,
+            actor_id,
+            AUDIT_ACTION_MARKET_CREATE,
+            AUDIT_ENTITY_SPOT_MARKET,
+            &market.symbol,
+            None,
+            Some(state(&market)),
+            &meta,
+        )
+        .await?;
         tx.commit().await.map_err(AppError::internal)?;
         let served = match self.engine.shards.get(&market.symbol) {
             Some(shard) => {

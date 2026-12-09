@@ -1,6 +1,6 @@
 //! `adminRequestLedgerAdjustment` (XAD-31): the first half of a four-eyes adjustment.
 
-use oxb_kernel_core::{AppError, FieldError, ids};
+use oxb_kernel_core::{AppError, ids};
 use oxb_kernel_db::{ConstraintKind, DbError};
 use oxb_mod_ledger_port::{Amount, Book, Side, Uuid, WalletType};
 
@@ -25,9 +25,7 @@ pub struct RequestAdjustmentInput {
     pub reason: String,
 }
 
-fn field(location: &str, message: &str) -> AppError {
-    AppError::validation([FieldError::new(location, message)])
-}
+use crate::domain::errors::field;
 
 /// The audit snapshot of an adjustment.
 pub(super) fn snapshot(a: &Adjustment) -> serde_json::Value {
@@ -81,7 +79,6 @@ impl UseCases {
         };
         let mut tx = self.db.begin().await?;
         if let Err(e) = store::insert(&mut tx, &a).await {
-            let _ = tx.rollback().await;
             return Err(match e {
                 DbError::Constraint {
                     kind: ConstraintKind::ForeignKey,

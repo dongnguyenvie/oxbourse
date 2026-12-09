@@ -1,3 +1,4 @@
+use crate::domain::errors;
 use oxb_kernel_core::{AppError, FieldError};
 
 use super::UseCases;
@@ -52,13 +53,10 @@ impl UseCases {
             bad.push(FieldError::new("query.to", "to must be after from"));
         }
         let (Some(interval), Some(kind), true) = (interval, kind, bad.is_empty()) else {
-            return Err(AppError::validation(bad));
+            return Err(errors::invalid_query(bad));
         };
         if (input.to - input.from) / interval.millis() > MAX_CANDLES {
-            return Err(AppError::validation([FieldError::new(
-                "query.to",
-                format!("at most {MAX_CANDLES} candles per call"),
-            )]));
+            return Err(errors::too_many_candles(MAX_CANDLES));
         }
         let candles = self
             .repo
