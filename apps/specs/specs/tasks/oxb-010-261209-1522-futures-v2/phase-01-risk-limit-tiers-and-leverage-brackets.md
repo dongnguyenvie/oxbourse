@@ -3,7 +3,7 @@ title: OXB-10.1 Risk-limit tiers and leverage brackets
 id: OXB-10.1
 kind: phase
 plan: OXB-10
-status: in-progress
+status: done
 area: rust
 model: opus
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 1
 started: "2026-12-09"
-started_at: "2026-12-09T15:00:39.604Z"
+finished: "2026-12-09"
+minutes: 15
 ---
 
 # OXB-10.1 Risk-limit tiers and leverage brackets
@@ -76,3 +77,4 @@ RSK-50; rules not yet specified are written into the spec in the same commit (EN
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 15m: futures_market_brackets table with seeded BTC/ETH tier tables; brackets drive MMR, liquidation, setLeverage and order admission; listFuturesMarkets brackets; compat leverageBracket and maxNotionalValue; RSK-50/RSK-7 spec
