@@ -14,9 +14,9 @@ use admin_common::*;
 use async_trait::async_trait;
 use chrono::{TimeZone, Utc};
 use oxb_infra_audit::AuditEvent;
-use oxb_infra_queue::{BoxFuture, EnqueueOptions, Queue, QueueError};
 use oxb_kernel_core::enums::AdminMetric;
 use oxb_kernel_core::{AppError, FixedClock};
+use oxb_kernel_testkit::{QueueFail, RecordingQueue};
 use oxb_mod_admin::app::{MetricDay, MetricSource, MetricValue, Metrics, MetricsComponents};
 use oxb_mod_admin::domain::jobs::{INITIAL_BACKFILL_ID, METRICS_BACKFILL, MetricsBackfillPayload};
 use oxb_mod_admin::infra::PgDailyMetrics;
@@ -189,37 +189,6 @@ async fn refused_account_change_leaves_no_audit_row() {
 
 // ---- metrics jobs ---------------------------------------------------------------------------
 
-/// Records the enqueues instead of running them.
-#[derive(Default)]
-struct RecQueue {
-    jobs: Mutex<Vec<(String, serde_json::Value, EnqueueOptions)>>,
-    fail: Mutex<bool>,
-}
-
-impl Queue for RecQueue {
-    fn enqueue<'a>(
-        &'a self,
-        name: &'a str,
-        payload: serde_json::Value,
-        opts: EnqueueOptions,
-    ) -> BoxFuture<'a, Result<String, QueueError>> {
-        Box::pin(async move {
-            if *self.fail.lock().unwrap() {
-                return Err(QueueError::Payload("down".into()));
-            }
-            let id = opts.dedupe_id.clone().unwrap_or_default();
-            self.jobs
-                .lock()
-                .unwrap()
-                .push((name.to_owned(), payload, opts));
-            Ok(id)
-        })
-    }
-    fn cancel<'a>(&'a self, _id: &'a str) -> BoxFuture<'a, Result<(), QueueError>> {
-        Box::pin(async { Ok(()) })
-    }
-}
-
 /// One event metric (SIGN_UPS), one snapshot (DAU); the value is the day's day-of-month, so a
 /// rewrite of another day is visible. `fail` makes the source error.
 struct Src {
@@ -282,7 +251,7 @@ async fn rows(a: &App, metric: &str) -> BTreeMap<String, f64> {
     r.into_iter().collect()
 }
 
-fn metrics(a: &App, srcs: Vec<Arc<dyn MetricSource>>, q: Arc<RecQueue>) -> Metrics {
+fn metrics(a: &App, srcs: Vec<Arc<dyn MetricSource>>, q: Arc<RecordingQueue>) -> Metrics {
     // 2030-03-10 12:00 UTC = 19:00 in UTC+7, so "yesterday" is 2030-03-09.
     let clock = Arc::new(FixedClock::new(
         Utc.with_ymd_and_hms(2030, 3, 10, 12, 0, 0).unwrap(),
@@ -306,7 +275,7 @@ async fn metrics_jobs_daily_backfill_and_initial_backfill() {
         .execute(a.pool())
         .await
         .unwrap();
-    let q = Arc::new(RecQueue::default());
+    let q = Arc::new(RecordingQueue::default());
     let src = Src::new(vec![AdminMetric::SignUps, AdminMetric::Dau], false);
     let m = metrics(&a, vec![src.clone()], q.clone());
 
@@ -315,9 +284,9 @@ async fn metrics_jobs_daily_backfill_and_initial_backfill() {
     {
         let jobs = q.jobs.lock().unwrap();
         assert_eq!(jobs.len(), 1);
-        assert_eq!(jobs[0].0, METRICS_BACKFILL);
-        assert_eq!(jobs[0].1, json!({"days": 90}));
-        assert_eq!(jobs[0].2.dedupe_id.as_deref(), Some(INITIAL_BACKFILL_ID));
+        assert_eq!(jobs[0].name, METRICS_BACKFILL);
+        assert_eq!(jobs[0].payload, json!({"days": 90}));
+        assert_eq!(jobs[0].opts.dedupe_id.as_deref(), Some(INITIAL_BACKFILL_ID));
     }
 
     // daily: yesterday with snapshots, the day before without; a second run changes nothing
@@ -384,7 +353,7 @@ async fn metrics_jobs_daily_backfill_and_initial_backfill() {
         .execute(a.pool())
         .await
         .unwrap();
-    *q.fail.lock().unwrap() = true;
+    q.set_fail(QueueFail::Always);
     m.initial_backfill().await;
     assert_eq!(q.jobs.lock().unwrap().len(), 1);
 

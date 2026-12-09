@@ -1,9 +1,10 @@
-//! The `UseCases` harness of the unit tests (RB-3.17): in-memory fakes for the repository and the
-//! consumer traits, a fixed clock and a lazy pool that is never queried (fakes ignore `Conn`).
-//! A test that needs a transaction runs against Postgres in `crates/app/tests` instead.
+//! The `UseCases` harness (RB-3.17): in-memory fakes for the repository and the consumer traits,
+//! a fixed clock and a pool. The unit tests of the crate compile this file as `app::testing` on a
+//! pool that is never queried (fakes ignore `Conn`); a test that opens a transaction is in
+//! `tests/use_cases.rs` and runs on `TEST_DATABASE_URL` (ENG-440, ENG-442).
 #![allow(dead_code)]
 
-use std::sync::{Arc, Mutex, OnceLock, Weak};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -12,40 +13,24 @@ use oxb_infra_cache::Cache;
 use oxb_infra_cache::memory::MemoryCache;
 use oxb_infra_mailer::{Renderer, TemplatedMailer};
 use oxb_infra_observability::NoopAnalytics;
-use oxb_infra_queue::{BoxFuture, EnqueueOptions, Queue, QueueError};
+use oxb_infra_queue::QueueError;
 use oxb_infra_ratelimit::FixedWindow;
 use oxb_infra_security::JwtProvider;
 use oxb_kernel_core::{AppError, Clock};
 use oxb_kernel_db::{Conn, Db, DbError, DbOptions};
 use oxb_kernel_http::Guards;
-use oxb_kernel_testkit::CaptureMailer;
+use oxb_kernel_testkit::{CaptureMailer, FixedClock, RecordingQueue, clock_at_noon};
 use oxb_mod_auth_port::{AppealOffer, BanListQuery, VerifiedIdentity};
 use oxb_mod_users_port::{AuthMember, CreateAuthMemberError};
 
-use super::*;
-use crate::domain::{Consent, Identity, Session};
+use oxb_mod_auth::app::{
+    AccountsProvider, BanListChecker, Components, ConsentProvider, Consumers, IdentityVerifier,
+    Idp, IdpError, IdpSettings, Legal, LegalVersions, Members, Repository, SanctionAppeals,
+    Settings, SignInContext, UseCases,
+};
+use oxb_mod_auth::domain::jobs::OTP_MAIL;
+use oxb_mod_auth::domain::{Consent, Identity, Session};
 use oxb_mod_auth_port::{ClientMeta, DeviceInput};
-
-/// A clock that only moves when the test says so.
-pub struct FixedClock(pub Mutex<DateTime<Utc>>);
-
-impl FixedClock {
-    pub fn at_noon() -> Arc<Self> {
-        Arc::new(Self(Mutex::new(
-            Utc.with_ymd_and_hms(2026, 11, 8, 12, 0, 0).unwrap(),
-        )))
-    }
-    pub fn advance(&self, by: Duration) {
-        let mut t = self.0.lock().unwrap();
-        *t += chrono::Duration::from_std(by).unwrap();
-    }
-}
-
-impl Clock for FixedClock {
-    fn now(&self) -> DateTime<Utc> {
-        *self.0.lock().unwrap()
-    }
-}
 
 /// `sessions` and `consents` in memory; every other method is a test bug when reached.
 #[derive(Default)]
@@ -546,7 +531,7 @@ pub fn session_row(h: &Harness, id: &str, user: &str, device: &str, token: &str)
         device_name: None,
         platform: "ios".into(),
         app_version: None,
-        refresh_token_hash: crate::domain::hash_token(token),
+        refresh_token_hash: oxb_mod_auth::domain::hash_token(token),
         previous_refresh_token_hash: None,
         expires_at: now + chrono::Duration::days(1),
         last_used_at: now,
@@ -560,6 +545,8 @@ pub fn session_row(h: &Harness, id: &str, user: &str, device: &str, token: &str)
 
 /// The use cases and the fakes a test reads back.
 pub struct Harness {
+    /// The pool of the use cases, for a test that opens its own transaction.
+    pub db: Db,
     pub cases: Arc<UseCases>,
     pub repo: Arc<FakeRepo>,
     pub clock: Arc<FixedClock>,
@@ -571,114 +558,49 @@ pub struct Harness {
     pub events: Arc<FakeEvents>,
     pub bans: Arc<FakeBans>,
     pub tokens: Arc<JwtProvider>,
-    pub jobs: Arc<OtpQueue>,
+    pub jobs: Arc<RecordingQueue>,
 }
 
-/// The queue of the harness: records every job; with `inline` on (the default harness) it runs an
-/// `auth.otp-mail` job at once, so a test reads the mailed code right after the request.
-#[derive(Default)]
-pub struct OtpQueue {
-    inline: bool,
-    cases: OnceLock<Weak<UseCases>>,
-    jobs: Mutex<Vec<(String, serde_json::Value)>>,
-}
-
-impl OtpQueue {
-    /// Takes the recorded jobs of one name.
-    pub fn taken(&self, name: &str) -> Vec<serde_json::Value> {
-        let mut jobs = self.jobs.lock().unwrap();
-        let (hit, rest): (Vec<_>, Vec<_>) = jobs.drain(..).partition(|(n, _)| n == name);
-        *jobs = rest;
-        hit.into_iter().map(|(_, v)| v).collect()
-    }
-}
-
-impl Queue for OtpQueue {
-    fn enqueue<'a>(
-        &'a self,
-        name: &'a str,
-        payload: serde_json::Value,
-        _: EnqueueOptions,
-    ) -> BoxFuture<'a, Result<String, QueueError>> {
-        Box::pin(async move {
-            let cases = self.cases.get().and_then(Weak::upgrade);
-            if self.inline
-                && name == crate::domain::jobs::OTP_MAIL
-                && let Some(cases) = cases
-            {
-                let p = serde_json::from_value(payload)
-                    .map_err(|e| QueueError::Payload(e.to_string()))?;
-                // a failed send is the queue's to retry: the request already answered
-                let _ = cases.run_otp_mail(p).await;
-            } else {
-                self.jobs.lock().unwrap().push((name.to_owned(), payload));
-            }
-            Ok(oxb_kernel_core::ids::new_string())
-        })
-    }
-
-    fn cancel<'a>(&'a self, _: &'a str) -> BoxFuture<'a, Result<(), QueueError>> {
-        Box::pin(async { Ok(()) })
-    }
-}
-
-/// A Postgres for the tests that open a transaction (the fakes ignore it): `TEST_DATABASE_URL`.
-/// Without it the test is skipped, as the booted tests are.
-pub fn database_url() -> Option<String> {
-    std::env::var("TEST_DATABASE_URL")
-        .ok()
-        .filter(|u| !u.is_empty())
+/// A pool nothing can reach.
+fn unreachable_db() -> Db {
+    let mut opts = DbOptions::new("postgres://u:p@127.0.0.1:1/none");
+    opts.min_connections = 0;
+    Db::connect_lazy(&opts).unwrap()
 }
 
 impl Harness {
     /// For tests that never open a transaction (the pool is never queried).
     pub fn new() -> Self {
-        Self::build(IdpSettings::default(), "postgres://u:p@127.0.0.1:1/none")
+        Self::with(IdpSettings::default())
     }
 
     pub fn with(idp: IdpSettings) -> Self {
-        Self::build(idp, "postgres://u:p@127.0.0.1:1/none")
+        Self::build_with(idp, unreachable_db(), true, true)
     }
 
     /// For tests that open a transaction: `None` (skip) without `TEST_DATABASE_URL`.
     pub fn with_db() -> Option<Self> {
-        let url = database_url()?;
-        Some(Self::build(IdpSettings::default(), &url))
+        Self::with_db_and(IdpSettings::default())
     }
 
-    /// `with_db` with provider settings; skips (panics) only when called without a database.
-    pub fn with_db_and(idp: IdpSettings) -> Self {
-        let url = database_url().expect("TEST_DATABASE_URL");
-        Self::build(idp, &url)
+    /// [`Harness::with_db`] with provider settings.
+    pub fn with_db_and(idp: IdpSettings) -> Option<Self> {
+        Some(Self::build_with(idp, oxb_kernel_testkit::db()?, true, true))
     }
 
     /// Code mails stay in [`Harness::jobs`] until the test runs them (ACC-12).
     pub fn queued() -> Self {
-        Self::build_with(
-            IdpSettings::default(),
-            "postgres://u:p@127.0.0.1:1/none",
-            false,
-            true,
-        )
+        Self::build_with(IdpSettings::default(), unreachable_db(), false, true)
     }
 
     /// [`Harness::queued`] with no mail templates at all.
     pub fn queued_without_templates() -> Self {
-        Self::build_with(
-            IdpSettings::default(),
-            "postgres://u:p@127.0.0.1:1/none",
-            false,
-            false,
-        )
+        Self::build_with(IdpSettings::default(), unreachable_db(), false, false)
     }
 
-    fn build(idp: IdpSettings, url: &str) -> Self {
-        Self::build_with(idp, url, true, true)
-    }
-
-    fn build_with(idp: IdpSettings, url: &str, inline: bool, templates: bool) -> Self {
+    fn build_with(idp: IdpSettings, db: Db, inline: bool, templates: bool) -> Self {
         let repo = Arc::new(FakeRepo::default());
-        let clock = FixedClock::at_noon();
+        let clock = clock_at_noon();
         let cache = Arc::new(MemoryCache::new(1000));
         let legal = Arc::new(FakeLegal(Mutex::new(LegalVersions {
             terms: "t1".into(),
@@ -691,15 +613,10 @@ impl Harness {
         let bans = Arc::new(FakeBans::default());
         let (private, public) = keys();
         let tokens = Arc::new(JwtProvider::new(private, public).unwrap());
-        let mut opts = DbOptions::new(url);
-        opts.min_connections = 0;
-        opts.max_connections = 4;
-        let db = Db::connect_lazy(&opts).unwrap();
         let cache_dyn: Arc<dyn Cache> = cache.clone();
-        let jobs = Arc::new(OtpQueue {
-            inline,
-            ..OtpQueue::default()
-        });
+        // with `inline` on (the default harness) an `auth.otp-mail` job runs at once, so a test
+        // reads the mailed code right after the request
+        let jobs = Arc::new(RecordingQueue::default());
         let cases = UseCases::new(Components {
             repo: repo.clone(),
             db: db.clone(),
@@ -727,7 +644,7 @@ impl Harness {
             },
             consents: Arc::new(ConsentProvider::new(
                 repo.clone(),
-                db,
+                db.clone(),
                 cache_dyn,
                 legal.clone(),
             )),
@@ -743,8 +660,21 @@ impl Harness {
             },
         });
         let cases = Arc::new(cases);
-        let _ = jobs.cases.set(Arc::downgrade(&cases));
+        if inline {
+            let weak = Arc::downgrade(&cases);
+            jobs.run_inline(move |name, payload| {
+                let cases = weak.upgrade().filter(|_| name == OTP_MAIL)?;
+                let payload = serde_json::from_value(payload.clone());
+                Some(Box::pin(async move {
+                    let p = payload.map_err(|e| QueueError::Payload(e.to_string()))?;
+                    // a failed send is the queue's to retry: the request already answered
+                    let _ = cases.run_otp_mail(p).await;
+                    Ok(())
+                }))
+            });
+        }
         Self {
+            db,
             jobs,
             cases,
             repo,
@@ -783,7 +713,7 @@ impl Harness {
 
     /// Lets `subject` ask for a new code at once.
     pub async fn clear_cooldown(&self, subject: &str) {
-        use super::otp::{cooldown_at, cooldown_gate};
+        use oxb_mod_auth::app::{cooldown_at, cooldown_gate};
         self.cache
             .delete(&[
                 cooldown_gate(subject).as_str(),

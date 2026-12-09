@@ -200,7 +200,6 @@ impl PriceFeed for GateFeed {
 }
 
 #[cfg(test)]
-#[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
     use crate::contract::{self, After, Server};

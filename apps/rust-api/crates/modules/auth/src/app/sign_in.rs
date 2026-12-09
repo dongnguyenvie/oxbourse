@@ -29,7 +29,7 @@ pub struct SignInContext {
 
 /// A verified identity to sign in.
 #[derive(Debug, Clone)]
-pub(crate) struct VerifiedSignIn {
+pub struct VerifiedSignIn {
     pub provider: AuthProvider,
     pub subject: String,
     pub email: Option<String>,
@@ -97,7 +97,7 @@ fn wire_time(t: DateTime<Utc>) -> String {
 impl UseCases {
     /// Signs a verified identity in: refused when on the ban list, otherwise the member found,
     /// linked or created, and a new session.
-    pub(crate) async fn sign_in(
+    pub async fn sign_in(
         &self,
         v: &VerifiedSignIn,
         sc: &SignInContext,
@@ -351,7 +351,6 @@ mod tests {
     use super::*;
     use crate::app::testing::{Harness, member, sign_in_ctx};
     use oxb_kernel_core::Clock;
-    use oxb_mod_auth_port::SIGNED_UP;
     use std::sync::atomic::Ordering;
 
     fn email(addr: &str) -> VerifiedSignIn {
@@ -409,88 +408,6 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn sign_up() {
-        let Some(h) = Harness::with_db() else {
-            return;
-        };
-        let ctx = sign_in_ctx("d1");
-        let p = h.cases.sign_in(&email("a@x.io"), &ctx).await.unwrap();
-        assert!(p.is_new_user);
-        assert!(!p.needs_consent);
-        let rows = h.members.rows.lock().unwrap().clone();
-        assert_eq!(rows.len(), 1);
-        assert_eq!(rows[0].status, "ONBOARDING");
-        assert_eq!(rows[0].email, "a@x.io");
-        assert_eq!(p.user.id, rows[0].id);
-        let ids = h.repo.identities.lock().unwrap().clone();
-        assert_eq!(ids.len(), 1);
-        assert_eq!(
-            (ids[0].provider.as_str(), ids[0].user_id.as_str()),
-            ("EMAIL", rows[0].id.as_str())
-        );
-        let mut docs: Vec<(String, String)> = h
-            .repo
-            .consents
-            .lock()
-            .unwrap()
-            .iter()
-            .map(|c| (c.document.clone(), c.version.clone()))
-            .collect();
-        docs.sort();
-        assert_eq!(
-            docs,
-            vec![
-                ("PRIVACY".to_owned(), "p1".to_owned()),
-                ("TERMS".to_owned(), "t1".to_owned())
-            ]
-        );
-        assert_eq!(h.repo.sessions.lock().unwrap().len(), 1);
-        h.until("auth.signedUp", || h.events.topics() == vec![SIGNED_UP])
-            .await;
-        // the next sign-in is the same member
-        let again = h.cases.sign_in(&email("a@x.io"), &ctx).await.unwrap();
-        assert!(!again.is_new_user);
-        assert!(!again.needs_consent);
-        assert_eq!(again.user.id, p.user.id);
-        assert_eq!(h.members.rows.lock().unwrap().len(), 1);
-        // no consent given and none on record: the first sign-in is refused
-        let mut none = sign_in_ctx("d2");
-        none.consent = None;
-        let e = h.cases.sign_in(&email("b@x.io"), &none).await.unwrap_err();
-        assert_eq!(e.code(), "CONSENT_REQUIRED");
-    }
-
-    #[tokio::test]
-    async fn link_by_email() {
-        let Some(h) = Harness::with_db() else {
-            return;
-        };
-        let ctx = sign_in_ctx("d1");
-        h.members.put(member("u1", "a@x.io", "ACTIVE"));
-        h.repo
-            .identities
-            .lock()
-            .unwrap()
-            .push(identity("u1", "EMAIL", "a@x.io", "a@x.io"));
-        let google = VerifiedSignIn {
-            provider: AuthProvider::Google,
-            subject: "g1".into(),
-            email: Some("a@x.io".into()),
-            email_verified: true,
-            name: Some("Ada".into()),
-        };
-        let p = h.cases.sign_in(&google, &ctx).await.unwrap();
-        assert_eq!(p.user.id, "u1");
-        assert!(!p.is_new_user);
-        assert_eq!(h.repo.identities.lock().unwrap().len(), 2);
-        // the missing name is filled from the provider
-        assert_eq!(
-            h.members.rows.lock().unwrap()[0].name.as_deref(),
-            Some("Ada")
-        );
-    }
-
-    #[tokio::test]
     async fn deleted_pending() {
         let h = Harness::new();
         let ctx = sign_in_ctx("d1");
@@ -532,31 +449,5 @@ mod tests {
             .push(identity("u1", "EMAIL", "a@x.io", "a@x.io"));
         let e = h.cases.sign_in(&email("a@x.io"), &ctx).await.unwrap_err();
         assert_eq!(e.code(), "ACCOUNT_PENDING_DELETION");
-    }
-
-    #[tokio::test]
-    async fn lost_race() {
-        let Some(h) = Harness::with_db() else {
-            return;
-        };
-        let ctx = sign_in_ctx("d1");
-        // the other sign-in wins: its member and identity exist on the second pass
-        h.members.conflicts.store(1, Ordering::SeqCst);
-        *h.members.winner.lock().unwrap() = Some(member("u9", "a@x.io", "ONBOARDING"));
-        h.repo
-            .identities
-            .lock()
-            .unwrap()
-            .push(identity("u9", "EMAIL", "a@x.io", "a@x.io"));
-        let p = h.cases.sign_in(&email("a@x.io"), &ctx).await.unwrap();
-        assert_eq!(p.user.id, "u9");
-        assert!(!p.is_new_user);
-        assert_eq!(h.members.creates.load(Ordering::SeqCst), 1);
-        // two lost races in a row: IDENTITY_IN_USE
-        let h = Harness::with_db().unwrap();
-        h.members.conflicts.store(2, Ordering::SeqCst);
-        let e = h.cases.sign_in(&email("c@x.io"), &ctx).await.unwrap_err();
-        assert_eq!((e.status(), e.code()), (409, "IDENTITY_IN_USE"));
-        assert_eq!(h.members.creates.load(Ordering::SeqCst), 2);
     }
 }

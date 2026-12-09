@@ -160,7 +160,6 @@ pub fn max_drawdown_bps(curve: &[i64]) -> i32 {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used)]
     use super::*;
 
     fn day(n: i64) -> NaiveDate {

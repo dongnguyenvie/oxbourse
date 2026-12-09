@@ -162,7 +162,6 @@ pub(super) fn audiences(claims: &Claims) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used, clippy::expect_used)]
 
     use std::sync::atomic::Ordering;
     use std::time::{Duration, Instant};

@@ -347,7 +347,6 @@ impl Workers {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used, clippy::expect_used)]
     //! The driver suite: every case runs on memory, and on Redis and Postgres when `REDIS_URL` /
     //! `DATABASE_URL` are set (the Postgres schema comes from the SQL migrations, apalis
     //! included). Postgres jobs share one namespace, so those tests run one at a time on a

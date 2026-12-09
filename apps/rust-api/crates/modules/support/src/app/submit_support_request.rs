@@ -178,7 +178,7 @@ mod tests {
         );
 
         // an anonymous request: email normalised, inbox + acknowledgement queued
-        h.queue.0.lock().unwrap().clear();
+        h.queue.jobs.lock().unwrap().clear();
         let row = c
             .submit_support_request(
                 None,
@@ -206,7 +206,7 @@ mod tests {
                 first_name: Some("Mem".into()),
             },
         );
-        h.queue.0.lock().unwrap().clear();
+        h.queue.jobs.lock().unwrap().clear();
         let row = c
             .submit_support_request(Some(&uid), input("", ok))
             .await

@@ -104,7 +104,6 @@ pub fn check_caps(caps: Caps, amount: Amount, used_today: Option<Amount>) -> Res
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used)]
     use super::*;
     use chrono::TimeZone;
 

@@ -80,7 +80,6 @@ fn boxed(msg: impl Into<String>) -> BoxError {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used, clippy::expect_used)]
 
     use serde_json::json;
 

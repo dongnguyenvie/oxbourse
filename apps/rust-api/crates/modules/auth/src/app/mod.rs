@@ -25,6 +25,7 @@ mod sign_out;
 mod sign_out_everywhere;
 mod step_up;
 #[cfg(test)]
+#[path = "../../tests/harness/mod.rs"]
 pub(crate) mod testing;
 mod validator;
 mod verify_email_otp;
@@ -35,12 +36,13 @@ pub use consents::ConsentGate;
 pub use consents::ConsentProvider;
 pub use identity_tokens::{IdentityVerifier, Idp, IdpError, IdpSettings, non_empty_ids};
 pub use my_sessions::MemberSession;
+pub use otp::{cooldown_at, cooldown_gate};
 pub(crate) use otp_mail_job::otp_mail_options;
 pub use platform_reads::PlatformReadsProvider;
 pub use ports::{
     BanListChecker, Consumers, Legal, LegalVersions, Members, Repository, SanctionAppeals,
 };
-pub use sign_in::SignInContext;
+pub use sign_in::{SignInContext, VerifiedSignIn};
 pub use step_up::{STEP_UP_TTL, StepUpGate, StepUpProvider, step_up_required};
 pub use validator::MemberTokenValidator;
 

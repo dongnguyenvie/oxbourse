@@ -8,12 +8,23 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod doubles;
+mod queue;
 
 pub use doubles::{CaptureMailer, FakePush, MemoryStore};
+pub use oxb_kernel_core::FixedClock;
+pub use queue::{Enqueued, QueueFail, RecordingQueue};
 
-use chrono::{DateTime, Duration, Utc};
+use std::sync::Arc;
+
+use chrono::{DateTime, Duration, TimeZone, Utc};
 use oxb_kernel_core::ids;
 use oxb_kernel_db::{ConstraintKind, Db, DbError, DbOptions};
+
+/// A [`FixedClock`] stopped at noon UTC of 2026-11-08 (ENG-445).
+pub fn clock_at_noon() -> Arc<FixedClock> {
+    let noon = Utc.with_ymd_and_hms(2026, 11, 8, 12, 0, 0).unwrap();
+    Arc::new(FixedClock::new(noon))
+}
 
 /// The pool of `TEST_DATABASE_URL`, or `None` (the suite prints that it is skipped).
 pub fn db() -> Option<Db> {

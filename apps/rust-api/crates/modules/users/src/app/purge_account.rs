@@ -171,7 +171,7 @@ mod tests {
             assert_eq!(jobs.len(), 1);
             assert_eq!(jobs[0].name, PURGE_ACCOUNT);
             assert_eq!(
-                jobs[0].dedupe_id.as_deref(),
+                jobs[0].opts.dedupe_id.as_deref(),
                 Some(crate::domain::jobs::purge_job_id(&id, out.purge_at).as_str())
             );
         }
@@ -274,11 +274,11 @@ mod tests {
         assert_eq!(jobs[0].name, "users.purge-account");
         assert_eq!(jobs[0].payload, serde_json::json!({"userId": "u1"}));
         assert_eq!(
-            jobs[0].dedupe_id.as_deref(),
+            jobs[0].opts.dedupe_id.as_deref(),
             Some(format!("purge:u1:{}", at.timestamp_millis()).as_str())
         );
         assert_eq!(
-            jobs[0].delay,
+            jobs[0].opts.delay,
             Some(std::time::Duration::from_secs(30 * 86400))
         );
     }

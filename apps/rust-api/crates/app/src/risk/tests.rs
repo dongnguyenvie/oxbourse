@@ -5,8 +5,6 @@
 //! Units: tick 0.1, step 0.001, USDT scale 6 (one lot at one tick = 100 minor units), so
 //! 1 BTC = 1 000 lots and 50 000 USDT = 500 000 ticks.
 
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-
 use std::collections::BTreeMap;
 
 use oxb_engine_matching::{Command, MemberId, OrderKind, Symbol, Ticks};

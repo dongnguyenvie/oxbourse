@@ -155,9 +155,8 @@ impl Outbox for MemoryOutbox {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used, clippy::expect_used)]
     use super::*;
-    use crate::testutil::{Mode, RecQueue};
+    use oxb_kernel_testkit::{QueueFail, RecordingQueue};
 
     #[test]
     fn record_and_published() {
@@ -183,7 +182,7 @@ mod tests {
 
     #[tokio::test]
     async fn relay_once_marks_relayed() {
-        let q = Arc::new(RecQueue::new(Mode::Ok));
+        let q = Arc::new(RecordingQueue::default());
         let out = MemoryOutbox::new(Some(q.clone() as Arc<dyn Queue>));
         out.route("safety", "a.b");
         out.route("push", "a.b");
@@ -203,16 +202,16 @@ mod tests {
         assert_eq!(q.names().len(), 2);
 
         // a failing enqueue leaves the event unrelayed for the next call
-        let q = Arc::new(RecQueue::new(Mode::FailOn("safety")));
+        let q = Arc::new(RecordingQueue::failing(QueueFail::OnName("safety")));
         let out = MemoryOutbox::new(Some(q.clone() as Arc<dyn Queue>));
         out.route("safety", "a.b");
         out.record("a.b", serde_json::json!(1)).unwrap();
         assert_eq!(out.relay_once().await.unwrap(), 0);
-        q.set(Mode::Ok);
+        q.set_fail(QueueFail::Never);
         assert_eq!(out.relay_once().await.unwrap(), 1);
 
         // a closed queue is returned
-        let q = Arc::new(RecQueue::new(Mode::Closed));
+        let q = Arc::new(RecordingQueue::failing(QueueFail::Closed));
         let out = MemoryOutbox::new(Some(q as Arc<dyn Queue>));
         out.route("safety", "a.b");
         out.record("a.b", serde_json::json!(1)).unwrap();
@@ -221,7 +220,7 @@ mod tests {
 
     #[tokio::test]
     async fn sweep_respects_limit() {
-        let q = Arc::new(RecQueue::new(Mode::Ok));
+        let q = Arc::new(RecordingQueue::default());
         let out = MemoryOutbox::new(Some(q as Arc<dyn Queue>));
         for i in 0..5 {
             out.record("a.b", serde_json::json!(i)).unwrap();

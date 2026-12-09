@@ -14,7 +14,7 @@ use super::UseCases;
 use crate::domain::{Session, hash_token, new_opaque_token, non_empty, session_cache_key};
 
 /// A session just opened.
-pub(crate) struct Issued {
+pub struct Issued {
     pub refresh_token: String,
     pub access: Token,
 }
@@ -22,7 +22,7 @@ pub(crate) struct Issued {
 impl UseCases {
     /// Opens a session for `user_id` on `device`: the same device's earlier sessions are deleted
     /// and the oldest beyond `max_sessions` revoked, their cached checks dropped after commit.
-    pub(crate) async fn create_session(
+    pub async fn create_session(
         &self,
         tx: &mut Tx<'_>,
         user_id: &str,
@@ -99,10 +99,8 @@ async fn forget(cache: &dyn Cache, session_ids: Vec<String>) {
 
 #[cfg(test)]
 mod tests {
-    use crate::app::testing::{Harness, sign_in_ctx};
-    use crate::domain::session_cache_key;
+    use crate::app::testing::Harness;
     use base64::Engine;
-    use oxb_infra_cache::Cache;
     use oxb_infra_security::{AUDIENCE_MEMBER, TokenProvider};
 
     #[tokio::test]
@@ -128,78 +126,5 @@ mod tests {
         // two tokens never share a jti
         let t2 = h.cases.sign_access("u1", "s1").unwrap();
         assert_ne!(t.value, t2.value);
-    }
-
-    #[tokio::test]
-    async fn create_session_forgets() {
-        let Some(h) = Harness::with_db() else {
-            return;
-        };
-        let ctx = sign_in_ctx("d1");
-        let mut ids = vec![];
-        for _ in 0..5 {
-            let mut tx = h.cases.db.begin().await.unwrap();
-            h.cases
-                .create_session(&mut tx, "u1", &ctx.device, &ctx.meta)
-                .await
-                .unwrap();
-            tx.commit().await.unwrap();
-            h.clock.advance(std::time::Duration::from_secs(1));
-            ids.push(h.repo.sessions.lock().unwrap().last().unwrap().id.clone());
-        }
-        for id in &ids {
-            h.cache
-                .set(
-                    &session_cache_key(id),
-                    b"x",
-                    std::time::Duration::from_secs(60),
-                )
-                .await
-                .unwrap();
-        }
-        // a rolled back sixth session drops nothing from the cache
-        let mut tx = h.cases.db.begin().await.unwrap();
-        h.cases
-            .create_session(&mut tx, "u1", &ctx.device, &ctx.meta)
-            .await
-            .unwrap();
-        tx.rollback().await.unwrap();
-        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
-        assert!(
-            h.cache
-                .get(&session_cache_key(&ids[0]))
-                .await
-                .unwrap()
-                .is_some()
-        );
-        // a committed one revokes the oldest (limit 5) and forgets its cached check
-        // the fake repository is not transactional: undo the rolled back sixth session
-        {
-            let mut all = h.repo.sessions.lock().unwrap();
-            all.retain(|s| ids.contains(&s.id));
-            all.iter_mut().for_each(|s| s.revoked_at = None);
-        }
-        let mut tx = h.cases.db.begin().await.unwrap();
-        h.cases
-            .create_session(&mut tx, "u1", &ctx.device, &ctx.meta)
-            .await
-            .unwrap();
-        tx.commit().await.unwrap();
-        let cache = h.cache.clone();
-        let key = session_cache_key(&ids[0]);
-        for _ in 0..200 {
-            if cache.get(&key).await.unwrap().is_none() {
-                break;
-            }
-            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
-        }
-        assert!(cache.get(&key).await.unwrap().is_none());
-        assert!(
-            cache
-                .get(&session_cache_key(&ids[1]))
-                .await
-                .unwrap()
-                .is_some()
-        );
     }
 }

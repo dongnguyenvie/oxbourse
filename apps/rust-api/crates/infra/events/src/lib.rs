@@ -97,8 +97,6 @@ mod drivers;
 mod listen;
 mod relay;
 mod routes;
-#[cfg(test)]
-mod testutil;
 mod to_log;
 
 use std::sync::Arc;
@@ -305,7 +303,6 @@ pub fn register_sweep(
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used, clippy::expect_used)]
     use super::*;
     use oxb_kernel_core::FixedClock;
 
@@ -363,7 +360,7 @@ mod tests {
     async fn sweep_job_deletes_old_relayed_events() {
         // The registered job sweeps what was relayed more than RETENTION before the clock.
         let out = Arc::new(MemoryOutbox::new(Some(Arc::new(
-            crate::testutil::RecQueue::new(crate::testutil::Mode::Ok),
+            oxb_kernel_testkit::RecordingQueue::default(),
         ))));
         out.routes().route("l", "a.b");
         out.record("a.b", serde_json::json!(1)).unwrap();

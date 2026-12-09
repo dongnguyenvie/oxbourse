@@ -3,7 +3,7 @@
 //! traits, a recording queue that keeps the enqueue options, the memory audit writer, a fake push
 //! sender and a capturing mailer. Every test works on its own rows (random ids) and never reads
 //! global state. Without the variable, [`Harness::with_db`] is `None` and the test returns.
-#![allow(dead_code, clippy::unwrap_used, clippy::expect_used)]
+#![allow(dead_code)]
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
@@ -14,81 +14,16 @@ use oxb_infra_audit::MemoryAuditWriter;
 use oxb_infra_cache::CacheError;
 use oxb_infra_cache::memory::MemoryCache;
 use oxb_infra_mailer::{Renderer, TemplatedMailer};
-use oxb_infra_queue::{BoxFuture, EnqueueOptions, Queue, QueueError};
 use oxb_infra_ratelimit::{Limiter, Outcome, Rule};
-use oxb_kernel_core::{AppError, Clock};
+use oxb_kernel_core::AppError;
 use oxb_kernel_db::Db;
 use oxb_kernel_http::Guards;
-use oxb_kernel_testkit::{CaptureMailer, FakePush};
+use oxb_kernel_testkit::{CaptureMailer, FakePush, FixedClock, RecordingQueue};
 use oxb_mod_users_port::notifications::{MailAudienceMember, MailAudienceQuery, MailMember};
 
 use super::*;
 use crate::domain::campaign::{Campaign, Delivery};
 use crate::infra::PgStore;
-
-/// A clock that only moves when the test says so.
-pub struct FixedClock(pub Mutex<DateTime<Utc>>);
-
-impl Clock for FixedClock {
-    fn now(&self) -> DateTime<Utc> {
-        *self.0.lock().unwrap()
-    }
-}
-
-/// One enqueue the queue saw.
-#[derive(Debug, Clone)]
-pub struct Enqueued {
-    pub name: String,
-    pub payload: serde_json::Value,
-    pub opts: EnqueueOptions,
-}
-
-/// Records every enqueue and cancel.
-#[derive(Default)]
-pub struct RecQueue {
-    /// Makes `enqueue` fail.
-    pub fail: std::sync::atomic::AtomicBool,
-    pub jobs: Mutex<Vec<Enqueued>>,
-    pub cancelled: Mutex<Vec<String>>,
-}
-
-impl RecQueue {
-    pub fn named(&self, name: &str) -> Vec<Enqueued> {
-        self.jobs
-            .lock()
-            .unwrap()
-            .iter()
-            .filter(|j| j.name == name)
-            .cloned()
-            .collect()
-    }
-}
-
-impl Queue for RecQueue {
-    fn enqueue<'a>(
-        &'a self,
-        name: &'a str,
-        payload: serde_json::Value,
-        opts: EnqueueOptions,
-    ) -> BoxFuture<'a, Result<String, QueueError>> {
-        if self.fail.load(std::sync::atomic::Ordering::SeqCst) {
-            return Box::pin(std::future::ready(Err(QueueError::Payload(
-                "queue down".into(),
-            ))));
-        }
-        let id = opts.dedupe_id.clone().unwrap_or_else(|| "job".to_owned());
-        self.jobs.lock().unwrap().push(Enqueued {
-            name: name.to_owned(),
-            payload,
-            opts,
-        });
-        Box::pin(std::future::ready(Ok(id)))
-    }
-    fn cancel<'a>(&'a self, id: &'a str) -> BoxFuture<'a, Result<(), QueueError>> {
-        self.cancelled.lock().unwrap().push(id.to_owned());
-        Box::pin(std::future::ready(Ok(())))
-    }
-}
 
 /// Lets every call through.
 pub struct OpenLimiter;
@@ -248,7 +183,7 @@ pub struct Harness {
     pub db: Db,
     pub clock: Arc<FixedClock>,
     pub world: Arc<World>,
-    pub queue: Arc<RecQueue>,
+    pub queue: Arc<RecordingQueue>,
     pub audit: Arc<MemoryAuditWriter>,
     pub push: Arc<FakePush>,
     pub mailer: Arc<CaptureMailer>,
@@ -274,12 +209,12 @@ impl Harness {
     }
 
     fn build(db: Db, marketing: Marketing) -> Self {
-        let clock = Arc::new(FixedClock(Mutex::new(
+        let clock = Arc::new(FixedClock::new(
             Utc.with_ymd_and_hms(2026, 11, 8, 12, 0, 0).unwrap(),
-        )));
+        ));
         let world = Arc::new(World::default());
         *world.open.lock().unwrap() = Some(true);
-        let queue = Arc::new(RecQueue::default());
+        let queue = Arc::new(RecordingQueue::default());
         let audit = Arc::new(MemoryAuditWriter::new());
         let push = Arc::new(FakePush::new());
         let mailer = Arc::new(CaptureMailer::new());
@@ -415,7 +350,7 @@ impl Harness {
 
     /// Moves the fixed clock.
     pub fn set_now(&self, t: DateTime<Utc>) {
-        *self.clock.0.lock().unwrap() = t;
+        self.clock.set(t);
     }
 }
 
