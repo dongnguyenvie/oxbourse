@@ -1,0 +1,12 @@
+[package]
+name = "oxb_engine_matching"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Pure order book and matching (SPT-1): no IO, no async, no allocation-heavy dependencies.
+[lints]
+workspace = true
+
+[dependencies]
+thiserror.workspace = true

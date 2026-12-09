@@ -15,7 +15,7 @@ dingir-exchange (Apache-2.0 / check before copying, OSS-3).
 
 | ID | Rule |
 |---|---|
-| SPT-1 | One order book per symbol, owned by one thread of a matching shard (EXC-23); the book is a price-level map (BTreeMap of price → FIFO queue) with O(1) cancel by order id. |
+| SPT-1 | One order book per symbol, owned by one thread of a matching shard (EXC-23); the book is a price-level map (BTreeMap of price → FIFO queue) with O(1) cancel by order id. Crate `oxb_engine_matching`: prices in ticks and sizes in lots as integers (converted by the gateway), FIFO queues as linked slots in one arena indexed by order id; a fill reduces a resting order in place and keeps its queue position. |
 | SPT-2 | Order types: `LIMIT` (GTC, IOC, FOK, post-only), `MARKET` (by size or by quote amount, with a slippage cap `MARKET_MAX_SLIPPAGE_BPS`). Stop orders are spot v2. |
 | SPT-3 | Validation before the engine: tick size, lot size, min notional, price band (± `PRICE_BAND_BPS` from last/index), member funds held (LED-10) for the worst case; errors `INVALID_TICK`, `INVALID_LOT`, `MIN_NOTIONAL`, `PRICE_BAND`, `INSUFFICIENT_FUNDS`. |
 | SPT-4 | Matching is **price-time priority**: best price first, then earliest accepted sequence. A taker fills against resting makers until filled, limit price crossed, or book empty; the remainder rests (GTC), is cancelled (IOC, MARKET), or the whole order is rejected before any fill (FOK); post-only that would take is rejected. |
