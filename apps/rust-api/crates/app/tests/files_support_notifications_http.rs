@@ -315,7 +315,7 @@ async fn presigned_upload_and_confirm_refusals() {
         .await;
     assert_eq!(r.status, 404);
 
-    // too large for a photo (10 MiB cap), unsupported type, a public non-profile feature
+    // too large for an image (10 MiB cap), unsupported type, a public non-profile feature
     for (ct, size, status) in [
         ("image/jpeg", 11 * 1024 * 1024, 400),
         ("text/plain", 100, 400),

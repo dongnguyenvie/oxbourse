@@ -159,7 +159,7 @@ mod tests {
     #[test]
     fn base_document() {
         let v = serde_json::to_value(base()).unwrap();
-        assert_eq!(v["info"]["title"], "API");
+        assert_eq!(v["info"]["title"], "Oxbourse API");
         assert_eq!(v["info"]["version"], VERSION);
         assert_eq!(VERSION, "1.0.0");
         assert!(

@@ -12,8 +12,6 @@ use crate::domain::File as FileRow;
 pub enum FeatureChoice {
     #[serde(rename = "PROFILE_PHOTO")]
     ProfilePhoto,
-    #[serde(rename = "CHAT_PHOTO")]
-    ChatPhoto,
     #[serde(rename = "SUPPORT_SCREENSHOT")]
     SupportScreenshot,
 }
@@ -22,7 +20,6 @@ impl From<FeatureChoice> for FileFeatureType {
     fn from(f: FeatureChoice) -> Self {
         match f {
             FeatureChoice::ProfilePhoto => Self::ProfilePhoto,
-            FeatureChoice::ChatPhoto => Self::ChatPhoto,
             FeatureChoice::SupportScreenshot => Self::SupportScreenshot,
         }
     }
@@ -32,7 +29,6 @@ impl From<FileFeatureType> for FeatureChoice {
     fn from(f: FileFeatureType) -> Self {
         match f {
             FileFeatureType::ProfilePhoto => Self::ProfilePhoto,
-            FileFeatureType::ChatPhoto => Self::ChatPhoto,
             FileFeatureType::SupportScreenshot => Self::SupportScreenshot,
         }
     }

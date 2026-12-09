@@ -359,24 +359,5 @@ mod tests {
                 .unwrap(),
             0
         );
-
-        // staff_emails: id to email of the staff accounts among the ids; malformed ids match nothing.
-        use crate::app::StaffReads;
-        let none: [String; 0] = [];
-        assert!(
-            repo.staff_emails(db.conn(), &none)
-                .await
-                .unwrap()
-                .is_empty()
-        );
-        let wanted = [
-            creator.clone(),
-            admin2.id.clone(),
-            "nope".to_owned(),
-            ids::new_string(),
-        ];
-        let got = repo.staff_emails(db.conn(), &wanted).await.unwrap();
-        assert_eq!(got.len(), 2);
-        assert_eq!(got.get(&admin2.id), Some(&admin2.email));
     }
 }

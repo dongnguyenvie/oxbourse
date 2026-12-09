@@ -20,19 +20,13 @@ export enum PermissionKey {
   USER_BAN = 'user:ban',
   USER_RESTORE = 'user:restore',
 
-  // Moderation queues
-  REPORT_READ = 'report:read',
-  REPORT_RESOLVE = 'report:resolve',
-  FLAG_REVIEW = 'flag:review',
-  /** Chat snapshots attached to a report. */
-  EVIDENCE_READ = 'evidence:read',
+  // Ban list
   BAN_LIST_READ = 'ban_list:read',
   BAN_LIST_WRITE = 'ban_list:write',
 
-  // Support and billing
+  // Support
   SUPPORT_READ = 'support:read',
   SUPPORT_REPLY = 'support:reply',
-  SUBSCRIPTION_READ = 'subscription:read',
 
   // Metrics dashboard
   METRICS_READ = 'metrics:read',

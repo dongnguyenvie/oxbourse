@@ -34,7 +34,7 @@ export const dataExportReadyCopy: Record<EmailLocale, ReadyCopy> = {
     subject: 'Your Boilerplate data is ready to download',
     preview: 'Your copy of your Boilerplate data is ready',
     heading: 'Your data is ready',
-    body: 'The copy of your Boilerplate data that you asked for is ready. It is a ZIP file with your account, photos, messages you sent, safety actions, consents and subscriptions.',
+    body: 'The copy of your Boilerplate data that you asked for is ready. It is a ZIP file with your account, profile, consents and support requests.',
     expires: (when) => `The download is available until ${when}.`,
     cta: 'Download my data',
     signIn: 'You need to be signed in to Boilerplate to download it.',

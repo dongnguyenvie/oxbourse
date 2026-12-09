@@ -27,10 +27,9 @@ use std::sync::Arc;
 use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
 
 pub use crate::app::{
-    Accounts, AdminDirectoryProvider, AdminIndex, AdminListItem, AdminSearch, AuthMembersProvider,
-    Blocks, ChatsReadsProvider, ConsentCheck, Consumers, ExportFile, ExportRecord, Exports,
-    MemberMetricsProvider, NotificationsReadsProvider, Photos, PhotosExport, SafetyExport,
-    SafetyReadsProvider, SubscriptionsReadsProvider, SupportReadsProvider,
+    Accounts, AdminDirectoryProvider, AdminListItem, AdminSearch, AuthMembersProvider,
+    ConsentCheck, Consumers, ExportFile, MemberMetricsProvider, NotificationsReadsProvider,
+    SupportReadsProvider,
 };
 use crate::app::{Components, UseCases};
 use crate::domain::jobs::{
@@ -75,24 +74,9 @@ impl UsersModule {
         Arc::new(AdminDirectoryProvider::new(self.cases.clone()))
     }
 
-    /// The member reads of the chats module (RB-7.4 adapts it).
-    pub fn chats_reads(&self) -> Arc<ChatsReadsProvider> {
-        Arc::new(ChatsReadsProvider::new(self.cases.clone()))
-    }
-
-    /// The member reads of the safety module (RB-7.2 adapts it).
-    pub fn safety_reads(&self) -> Arc<SafetyReadsProvider> {
-        Arc::new(SafetyReadsProvider::new(self.cases.clone()))
-    }
-
     /// The member reads of the support module (RB-5.8 adapts it).
     pub fn support_reads(&self) -> Arc<SupportReadsProvider> {
         Arc::new(SupportReadsProvider::new(self.cases.clone()))
-    }
-
-    /// The member reads of the subscriptions module (RB-7.8 adapts it).
-    pub fn subscriptions_reads(&self) -> Arc<SubscriptionsReadsProvider> {
-        Arc::new(SubscriptionsReadsProvider::new(self.cases.clone()))
     }
 
     /// The member reads of the notifications module (RB-5.3 adapts it).

@@ -1,4 +1,4 @@
-import type { MemberStatus, SubscriptionTier } from '@repo/core';
+import type { MemberStatus } from '@repo/core';
 import type { AdminUsersParams, UserListItem } from '~/core/api/__generated__/admin/models';
 import { adminUsers } from '~/core/api/__generated__/admin/admin-users/admin-users';
 import type { ApiFailure } from '~/core/api/api-errors';
@@ -13,22 +13,16 @@ const PAGE_SIZE = 25;
 export interface AdminUsersFilters {
   query: string;
   status: MemberStatus | null;
-  tier: SubscriptionTier | null;
-  flagged: boolean;
-  hasOpenReport: boolean;
 }
 
 /**
- * Member search (ADM-8..10). Searching by email or Google/Apple subject
+ * Member search (ADM-8..10). Searching by email or Google subject
  * without `user:read_private` answers `FORBIDDEN`, shown as the error.
  */
 export function useAdminUsers() {
   const filters = reactive<AdminUsersFilters>({
     query: '',
     status: null,
-    tier: null,
-    flagged: false,
-    hasOpenReport: false,
   });
   const rows = ref<AdminUserRow[]>([]);
   const loading = ref(true);
@@ -43,9 +37,6 @@ export function useAdminUsers() {
       after: pages.after.value ?? undefined,
       query: filters.query.trim() || undefined,
       status: filters.status ?? undefined,
-      tier: filters.tier ?? undefined,
-      flagged: filters.flagged ? 'true' : undefined,
-      hasOpenReport: filters.hasOpenReport ? 'true' : undefined,
     };
     const result = await adminCall(() => adminUsers(params));
     busy.value = false;
