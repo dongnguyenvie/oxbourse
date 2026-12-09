@@ -131,10 +131,3 @@ impl ReadSource for MemoryReader {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket OXB-2.13: memory passes the shared contract suite"]
-    fn memory_contract() {}
-}
