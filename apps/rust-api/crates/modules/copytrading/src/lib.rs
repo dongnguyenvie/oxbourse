@@ -24,7 +24,7 @@ use oxb_kernel_platform::{
     BackgroundTask, Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError,
 };
 
-use crate::app::{CopyAccounts, LeadDesk, LeadEligibility, MirrorEngine, MirrorVenue, UseCases};
+use crate::app::{Audit, CopyAccounts, LeadDesk, LeadEligibility, MirrorEngine, MirrorVenue, UseCases};
 use crate::domain::jobs::{
     SETTLE_PROFIT_SHARES, SETTLE_PROFIT_SHARES_CRON, SETTLE_PROFIT_SHARES_SCHEDULE,
 };
@@ -47,6 +47,7 @@ impl CopytradingModule {
         accounts: Arc<dyn CopyAccounts>,
         venue: Arc<dyn MirrorVenue>,
         desk: Arc<dyn LeadDesk>,
+        audit: Arc<dyn Audit>,
     ) -> Self {
         let cases = Arc::new(UseCases::new(
             deps.db.clone(),
@@ -55,6 +56,7 @@ impl CopytradingModule {
             accounts,
             desk,
             deps.guards.clone(),
+            audit,
         ));
         let mirror = Arc::new(MirrorEngine::new(
             deps.db.clone(),

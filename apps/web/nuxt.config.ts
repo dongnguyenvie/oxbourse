@@ -126,6 +126,7 @@ export default defineNuxtConfig({
       'app/trade/spot/[symbol]': false,
       'admin/futures-risk': false,
       'app/trade/futures/[symbol]': false,
+      'admin/copy-trading': false,
     },
     langDir: 'locales',
     locales: [

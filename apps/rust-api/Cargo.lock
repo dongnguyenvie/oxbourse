@@ -3844,6 +3844,7 @@ dependencies = [
  "oxb_kernel_db",
  "oxb_kernel_http",
  "oxb_kernel_platform",
+ "oxb_mod_admin_port",
  "rust_decimal",
  "serde",
  "serde_json",

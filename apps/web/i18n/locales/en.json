@@ -78,7 +78,8 @@
       "assets": "Assets and networks",
       "ledger": "Ledger",
       "markets": "Markets",
-      "futuresRisk": "Futures risk"
+      "futuresRisk": "Futures risk",
+      "copyTrading": "Copy trading"
     }
   },
   "auth": {
@@ -892,6 +893,84 @@
           "TRADING": "Trading",
           "REDUCE_ONLY": "Reduce only",
           "HALTED": "Halted"
+        }
+      }
+    },
+    "copyTrading": {
+      "title": "Copy trading",
+      "refresh": "Refresh",
+      "filterAll": "All",
+      "hiddenBadge": "Hidden",
+      "tabs": {
+        "applications": "Applications",
+        "portfolios": "Lead portfolios"
+      },
+      "status": {
+        "pending": "Pending",
+        "approved": "Approved",
+        "rejected": "Rejected"
+      },
+      "portfolioStatus": {
+        "active": "Active",
+        "suspended": "Suspended"
+      },
+      "columns": {
+        "nickname": "Nickname",
+        "member": "Member",
+        "bio": "Bio",
+        "status": "Status",
+        "reason": "Staff reason",
+        "created": "Applied",
+        "updated": "Updated",
+        "copiers": "Max copiers / cap"
+      },
+      "applications": {
+        "empty": "No applications."
+      },
+      "portfolios": {
+        "empty": "No lead portfolios."
+      },
+      "approve": "Approve",
+      "reject": "Reject",
+      "suspend": "Suspend",
+      "restore": "Restore",
+      "hide": "Hide",
+      "show": "Show",
+      "editCap": "Edit cap",
+      "approveTitle": "Approve application",
+      "approveHint": "{nickname} becomes a lead trader with the default portfolio settings. A note is optional.",
+      "rejectTitle": "Reject application",
+      "rejectHint": "The reason is shown to {nickname}.",
+      "fields": {
+        "reason": "Reason (shown to the lead trader)",
+        "reasonOptional": "Note (optional, shown to the applicant)",
+        "cap": "Staff cap on max copiers (1 to {max})"
+      },
+      "dialog": {
+        "suspend": {
+          "title": "Suspend lead trader",
+          "hint": "Copying of {nickname} stops. Copiers keep their open positions as their own. The reason is shown to the lead trader.",
+          "confirm": "Suspend"
+        },
+        "restore": {
+          "title": "Restore lead trader",
+          "hint": "{nickname} can be followed again. The reason is shown to the lead trader.",
+          "confirm": "Restore"
+        },
+        "hide": {
+          "title": "Hide from the leaderboard",
+          "hint": "{nickname} no longer appears on the leaderboard. Copiers are not affected.",
+          "confirm": "Hide"
+        },
+        "show": {
+          "title": "Show on the leaderboard",
+          "hint": "{nickname} appears on the leaderboard again.",
+          "confirm": "Show"
+        },
+        "cap": {
+          "title": "Edit the copier cap",
+          "hint": "The most copiers {nickname} can set. A lower cap lowers their max copiers to it; current copiers stay.",
+          "confirm": "Save"
         }
       }
     }
