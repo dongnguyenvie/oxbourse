@@ -3,7 +3,7 @@ title: "OXB-8.12 Test: PnL, margin, liquidation, funding tables, conservation, r
 id: OXB-8.12
 kind: phase
 plan: OXB-8
-status: blocked
+status: done
 area: test
 model: opus
 brainstorm: no
@@ -18,6 +18,7 @@ order: 12
 started: "2026-12-09"
 rerun: yes
 minutes: 12
+finished: "2026-12-09"
 ---
 
 # OXB-8.12 Test: PnL, margin, liquidation, funding tables, conservation, replay
@@ -84,3 +85,4 @@ RSK-40; rules not yet specified are written into the spec in the same commit (EN
 - 2026-12-09 in-progress → blocked (Dong Nguyen): waiting for OXB-8.14
 - 2026-12-09 waiting for OXB-8.15 too
 - 2026-12-09 waiting for OXB-8.16 too
+- 2026-12-09 blocked → done (Dong Nguyen): All futures_flows (8) and oxb_engine_risk suites pass on Postgres with 8.14, 8.15 and 8.16 merged; 4 stop/TP-SL stubs stay ignored for OXB-8.17; the pnl helper of the flows harness uses pnl_account
