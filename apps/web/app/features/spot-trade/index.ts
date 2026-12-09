@@ -13,3 +13,4 @@ export { useSpotMarkets } from './composables/use-spot-markets';
 export { useSpotOrders } from './composables/use-spot-orders';
 export { fetchDepthSnapshot } from './spot-trade-api';
 export type { AssetFunds, OrderSide, TradeBalanceRow, TradeMarket } from './spot-trade-types';
+export { decimalsOf, floorToStep, formatScaled, notionalOf, parseScaled, pow10 } from './decimal';
