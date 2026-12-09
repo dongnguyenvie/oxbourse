@@ -41,4 +41,8 @@ export enum PermissionKey {
   ADMIN_WRITE = 'admin:write',
   /** Marketing email campaigns (notifications.md MKT-7..19). */
   CAMPAIGN_WRITE = 'campaign:write',
+
+  // Exchange
+  /** Binary symbols: payout, limits, exposure, enable (XAD-20). */
+  EXCHANGE_BINARY_WRITE = 'exchange:binary_write',
 }

@@ -1,6 +1,9 @@
 //! The sqlx repository (runtime queries, `FromRow`, no `query!` macros, ENG-582).
 
+mod admin;
 mod settlement;
+
+pub use admin::PgAdminRepository;
 
 pub use settlement::PgSettlementRepository;
 

@@ -2,9 +2,15 @@
 //! case is one method in its own file; the traits they need are declared here, so a use case never
 //! sees sqlx or another module (ENG-583).
 
+mod admin_binary;
 mod advance_rounds_job;
 mod place_binary_order;
 
+pub use admin_binary::{
+    ACTION_SYMBOL_UPDATE, AdminMeta, AdminRepository, AdminRound, AdminSymbol,
+    ENTITY_BINARY_SYMBOL, POOL_DAYS_DEFAULT, PoolReport, PoolRow, ROUND_STATUSES, RoundCursor,
+    RoundFilter, SymbolEdit,
+};
 pub use place_binary_order::{PlaceBinaryOrder, PlacedBinaryOrder};
 mod settle_rounds;
 
@@ -12,6 +18,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
+use oxb_infra_audit::AuditWriter;
 use oxb_infra_events::Publisher;
 use oxb_infra_queue::Queue;
 use oxb_kernel_core::{AppError, Clock};
@@ -325,6 +332,8 @@ pub struct UseCases {
     pub(crate) ledger: Arc<dyn BinaryLedger>,
     index: Arc<dyn IndexTicks>,
     settlement: Arc<dyn SettlementRepository>,
+    pub(crate) admin: Arc<dyn AdminRepository>,
+    pub(crate) audit: Arc<dyn AuditWriter>,
 }
 
 impl UseCases {
@@ -341,6 +350,8 @@ impl UseCases {
         ledger: Arc<dyn BinaryLedger>,
         index: Arc<dyn IndexTicks>,
         settlement: Arc<dyn SettlementRepository>,
+        admin: Arc<dyn AdminRepository>,
+        audit: Arc<dyn AuditWriter>,
     ) -> Self {
         Self {
             db,
@@ -353,6 +364,8 @@ impl UseCases {
             ledger,
             index,
             settlement,
+            admin,
+            audit,
         }
     }
 }
