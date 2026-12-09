@@ -28,7 +28,10 @@ use oxb_kernel_platform::{
 use crate::app::{
     Audit, CopyAccounts, LeadEligibility, MirrorEngine, MirrorVenue, StatsSource, UseCases,
 };
-use crate::domain::jobs::{COMPUTE_STATS, COMPUTE_STATS_CRON, COMPUTE_STATS_SCHEDULE};
+use crate::domain::jobs::{
+    COMPUTE_STATS, COMPUTE_STATS_CRON, COMPUTE_STATS_SCHEDULE, SETTLE_PROFIT_SHARES,
+    SETTLE_PROFIT_SHARES_CRON, SETTLE_PROFIT_SHARES_SCHEDULE,
+};
 
 /// The module name: the tag of its operations and its job lane.
 pub const NAME: &str = "copytrading";
@@ -99,6 +102,22 @@ impl Module for CopytradingModule {
                 COMPUTE_STATS_SCHEDULE,
                 COMPUTE_STATS_CRON,
                 COMPUTE_STATS,
+                &serde_json::json!({}),
+            )?;
+            let cases = self.cases.clone();
+            jobs.register_typed(
+                SETTLE_PROFIT_SHARES,
+                HandlerOptions::default(),
+                move |_payload: serde_json::Value, _job| {
+                    let cases = cases.clone();
+                    async move { cases.run_settle_profit_shares().await }
+                },
+            )?;
+            // CPY-31: daily at 00:00 UTC.
+            jobs.schedule(
+                SETTLE_PROFIT_SHARES_SCHEDULE,
+                SETTLE_PROFIT_SHARES_CRON,
+                SETTLE_PROFIT_SHARES,
                 &serde_json::json!({}),
             )?;
         }

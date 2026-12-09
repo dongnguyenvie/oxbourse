@@ -163,6 +163,12 @@ pub const REGISTRY: &[DataFate] = &[
             "Mirrored copies: the record behind each copied order and its errors (CPY-23), kept with the ledger (LED-4).",
         ),
     },
+    DataFate {
+        table: "copy_profit_shares",
+        fate: Fate::Keep(
+            "Profit-share settlements: the record behind each copy-share ledger entry (CPY-31), kept with the ledger (LED-4).",
+        ),
+    },
     // spot
     DataFate {
         table: "spot_orders",
