@@ -80,10 +80,10 @@ XAP-1, XAP-20; rules not yet specified are written into the spec in the same com
 ## Notes
 
 - Base: `origin/plan/oxb-8` + `origin/task/oxb-8-5` + `origin/plan/oxb-7` (coordinator's choice A:
-  the futures module follows the spot gateway). Merge fixes: the mark tick rule MKD-23 of OXB-8.2
-  collided with plan/oxb-7's MKD-23 (frame shapes) → renumbered MKD-25 (`market-data.md`,
-  `futures.md`, `crates/app/src/mark/mod.rs`); `FundingDecoder` moved to the ledger's new `EngineOp`
-  API. Migration timestamp `20261209180700` (after plan/oxb-7's `…170700`).
+  the futures module follows the spot gateway). Merge fixes: the mark tick rule of OXB-8.2 keeps
+  MKD-23, as plan/oxb-7 renumbered its frame-shape and anonymous-socket rules to MKD-25 / MKD-26;
+  MKD-25's `mark.<symbol>` shape now points at MKD-23 (the two disagreed); `FundingDecoder` moved to
+  the ledger's new `EngineOp` API. Migration timestamp `20261209180700` (after plan/oxb-7's).
 - Not in this ticket, left for a risk-service phase (the risk service loop is still the skeleton):
   `run_mark` and `run_funding` are not started; no `FundingPositions` over `futures_positions` (a
   funding payment must change `futures_positions.margin` with its ledger entry, else margins drift
