@@ -23,9 +23,9 @@ enum Shape {
 /// One realtime event type.
 #[derive(Clone)]
 pub struct Event {
-    /// The envelope `type`, e.g. `messageAdded`.
+    /// The envelope `type`, e.g. `balanceChanged`.
     pub kind: &'static str,
-    /// The OpenAPI component name of the envelope, e.g. `ChatMessageAddedEvent`.
+    /// The OpenAPI component name of the envelope, e.g. `BalanceChangedEvent`.
     pub name: &'static str,
     /// When the event is sent.
     pub summary: &'static str,

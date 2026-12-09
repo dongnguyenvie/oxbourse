@@ -28,7 +28,7 @@ pub struct AdminUserPath {
 pub struct AdminUserDetailBody {
     #[schema(format = Uuid)]
     id: String,
-    /// Account, member, photos, subscription, activity, reports, sanctions, ban list and sessions: one entry per providing module
+    /// Account, member and sessions: one entry per providing module
     #[schema(value_type = UserSections)]
     sections: BTreeMap<String, Value>,
 }

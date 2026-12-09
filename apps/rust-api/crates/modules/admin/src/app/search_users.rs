@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use oxb_kernel_core::enums::{MemberStatus, PermissionKey, SubscriptionTier};
+use oxb_kernel_core::enums::{MemberStatus, PermissionKey};
 use oxb_kernel_core::{AppError, Page, PageInput};
 use oxb_kernel_http::AdminPrincipal;
 use oxb_mod_admin_port::require_permissions;
@@ -20,9 +20,6 @@ use crate::domain::Caller;
 pub struct UserSearch {
     pub query: String,
     pub status: Option<MemberStatus>,
-    pub tier: Option<SubscriptionTier>,
-    pub flagged: Option<bool>,
-    pub has_open_report: Option<bool>,
     /// `user:read_private`: the email is shown whole and searchable.
     pub can_see_private: bool,
     pub page: PageInput,
@@ -38,8 +35,6 @@ pub struct UserListItem {
     pub status: MemberStatus,
     pub deleted: bool,
     pub created_at: DateTime<Utc>,
-    pub flagged: bool,
-    pub has_open_report: bool,
 }
 
 /// The member data the console searches, provided by the users module.
@@ -50,7 +45,7 @@ pub trait UserDirectory: Send + Sync {
     async fn exists(&self, user_id: &str) -> Result<bool, AppError>;
 }
 
-/// One block of a member's detail page (account, member, photos, reports,...), provided by the
+/// One block of a member's detail page (account, member, sessions), provided by the
 /// module that owns the data.
 #[async_trait]
 pub trait DetailSection: Send + Sync {

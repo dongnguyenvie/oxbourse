@@ -52,7 +52,7 @@ Fill *Sizing* before adding phases: the units of work (modules, screens, operati
 with a rough size each. **The phase count follows from that list**, not from a fixed number.
 
 - **One phase = one unit a worker finishes in one sitting**: one module, one screen group, one
-  vertical slice. Two modules in one phase (auth + users, chats + photos) is two
+  vertical slice. Two modules in one phase (auth + users, wallet + ledger) is two
   phases; splitting lets the smaller one drop to a cheaper model.
 - **Not smaller than that**: every phase pays a fixed cost (the worker reads the guide, the plan
   and the code around it; setup; a merge and the after-merge gates by the coordinator). A phase

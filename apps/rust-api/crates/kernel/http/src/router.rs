@@ -236,7 +236,7 @@ mod tests {
         // The contract routes serve the same document.
         let (status, _, body) = json_of(call(&app, get_req("/openapi.json")).await).await;
         assert_eq!(status, 200);
-        assert_eq!(body["info"]["title"], "API");
+        assert_eq!(body["info"]["title"], "Oxbourse API");
         assert_eq!(
             body["openapi"].as_str().map(|v| v.starts_with("3.1")),
             Some(true)

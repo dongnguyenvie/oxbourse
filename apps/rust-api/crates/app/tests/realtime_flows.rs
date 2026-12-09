@@ -309,7 +309,7 @@ async fn realtime_flows_on_two_instances() {
     let (mut w2, _) = open(ab, t2).await.expect("second instance connects");
     let (other, other_sessions) = member(&db, &jwt, 1).await;
     let (mut wo, _) = open(aa, &other_sessions[0].1).await.unwrap();
-    let frame = Envelope::new("messageAdded", &json!({ "conversationId": "c1", "n": 1 })).unwrap();
+    let frame = Envelope::new("balanceChanged", &json!({ "accountId": "c1", "n": 1 })).unwrap();
     publisher
         .deps
         .realtime
@@ -318,8 +318,8 @@ async fn realtime_flows_on_two_instances() {
         .unwrap();
     for ws in [&mut w1, &mut w2] {
         let got = next_text(ws).await;
-        assert_eq!(got["type"], "messageAdded");
-        assert_eq!(got["data"]["conversationId"], "c1");
+        assert_eq!(got["type"], "balanceChanged");
+        assert_eq!(got["data"]["accountId"], "c1");
     }
     assert!(silent(&mut wo, 400).await, "another member gets nothing");
 
@@ -328,7 +328,7 @@ async fn realtime_flows_on_two_instances() {
     assert_eq!(call(pa, "POST", "/v1/auth/sign-out", t1).await.status, 200);
     let (code, _) = closed_with(&mut w1).await;
     assert_eq!(code, SESSION_ENDED, "signed-out session closes with 4001");
-    let frame = Envelope::new("messageAdded", &json!({ "conversationId": "c1", "n": 2 })).unwrap();
+    let frame = Envelope::new("balanceChanged", &json!({ "accountId": "c1", "n": 2 })).unwrap();
     publisher
         .deps
         .realtime
@@ -357,7 +357,7 @@ async fn realtime_flows_on_two_instances() {
     assert_eq!(closed_with(&mut wv).await.0, SESSION_ENDED);
 
     // The unaffected member's socket is still open and live.
-    let frame = Envelope::new("messageAdded", &json!({ "n": 3 })).unwrap();
+    let frame = Envelope::new("balanceChanged", &json!({ "n": 3 })).unwrap();
     publisher
         .deps
         .realtime

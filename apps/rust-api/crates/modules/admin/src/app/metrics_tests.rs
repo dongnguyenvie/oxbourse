@@ -167,7 +167,7 @@ async fn compute_day_rules() {
     };
     clean(&db, 1931).await;
     let ok = FakeSource::new(&[AdminMetric::SignUps, AdminMetric::Dau], false);
-    let bad = FakeSource::new(&[AdminMetric::Messages], true);
+    let bad = FakeSource::new(&[AdminMetric::Bans], true);
     let m = metrics(
         db.clone(),
         Arc::new(PgDailyMetrics),
@@ -181,7 +181,7 @@ async fn compute_day_rules() {
     assert!(err.to_string().contains("source down"), "{err}");
     let rows = stored(
         &db,
-        &["SIGN_UPS", "DAU", "MESSAGES"],
+        &["SIGN_UPS", "DAU", "BANS"],
         "1931-03-09",
         "1931-03-09",
     )
