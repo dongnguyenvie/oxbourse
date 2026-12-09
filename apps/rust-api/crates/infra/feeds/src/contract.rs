@@ -21,38 +21,51 @@ pub enum After {
     Close,
     /// Drops the TCP connection without a close frame.
     Drop,
-    /// Stays silent and open (a heartbeat timeout in the client).
+    /// Stays silent and open (a heartbeat timeout in the client), reading what the client sends.
     Hold,
 }
 
 /// A local WebSocket server: for each connection it reads the client's first text message (the
 /// subscription, sent to `subscriptions`), plays `messages` and does `after`. It accepts as many
-/// connections as come, each played the same.
+/// connections as come, each played the same. With [`After::Hold`] it keeps reading, and every
+/// later text message of the client (a pong, a ping, a second subscribe) goes to `received`.
 pub struct Server {
     pub addr: SocketAddr,
     /// The first text message of each connection.
     pub subscriptions: mpsc::UnboundedReceiver<String>,
+    /// The later text messages of each connection held open ([`After::Hold`]).
+    pub received: mpsc::UnboundedReceiver<String>,
 }
 
 impl Server {
     pub async fn start(messages: Vec<String>, after: After) -> Self {
+        Self::start_frames(messages.into_iter().map(Message::text).collect(), after).await
+    }
+
+    /// A server that plays `frames` as given (binary frames, for a driver whose source sends
+    /// compressed frames).
+    pub async fn start_frames(frames: Vec<Message>, after: After) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         let (sub_tx, subscriptions) = mpsc::unbounded_channel();
+        let (rx_tx, received) = mpsc::unbounded_channel();
         tokio::spawn(async move {
             loop {
                 let Ok((stream, _)) = listener.accept().await else {
                     return;
                 };
-                let messages = messages.clone();
+                let frames = frames.clone();
                 let sub_tx = sub_tx.clone();
+                let rx_tx = rx_tx.clone();
                 tokio::spawn(async move {
-                    let mut ws = accept_async(stream).await.unwrap();
+                    let Ok(mut ws) = accept_async(stream).await else {
+                        return;
+                    };
                     if let Some(Ok(Message::Text(t))) = ws.next().await {
                         let _ = sub_tx.send(t.to_string());
                     }
-                    for m in messages {
-                        if ws.send(Message::text(m)).await.is_err() {
+                    for m in frames {
+                        if ws.send(m).await.is_err() {
                             return;
                         }
                     }
@@ -61,9 +74,13 @@ impl Server {
                             let _ = ws.close(None).await;
                         }
                         After::Drop => drop(ws),
+                        // No timer here, so a test on paused time only advances the client's.
                         After::Hold => {
-                            let _hold = ws;
-                            tokio::time::sleep(Duration::from_secs(30)).await;
+                            while let Some(Ok(m)) = ws.next().await {
+                                if let Message::Text(t) = m {
+                                    let _ = rx_tx.send(t.to_string());
+                                }
+                            }
                         }
                     }
                 });
@@ -72,6 +89,7 @@ impl Server {
         Self {
             addr,
             subscriptions,
+            received,
         }
     }
 
@@ -147,4 +165,97 @@ pub async fn run_reconnects<F: PriceFeed>(feed: &mut F, per_connection: usize) {
     };
     // Same script twice: the second connection repeats the first one's ticks.
     assert_eq!(got[..per_connection], got[per_connection..]);
+}
+
+/// The next text message the client sent on a held connection that `keep` accepts, within 5 s
+/// (keepalives and later subscribes are mixed).
+pub async fn received_matching(server: &mut Server, keep: impl Fn(&str) -> bool) -> String {
+    loop {
+        let m = tokio::time::timeout(Duration::from_secs(5), server.received.recv())
+            .await
+            .expect("a client message within 5 s")
+            .expect("server running");
+        if keep(&m) {
+            return m;
+        }
+    }
+}
+
+/// MKD-1: a server that accepts and then says nothing is cut by the heartbeat of [`crate::run`]
+/// and connected again (a second subscription arrives), with no tick and no end of the run.
+pub async fn silent_server_reconnects<F: PriceFeed>(
+    feed: &mut F,
+    subscriptions: &mut mpsc::UnboundedReceiver<String>,
+) {
+    let (tx, mut rx) = mpsc::channel(8);
+    let mut backoff =
+        Backoff::new(Duration::from_millis(5), Duration::from_millis(20)).with_seed(5);
+    let task = async {
+        let _ = crate::run(feed, &tx, Duration::from_millis(300), &mut backoff).await;
+    };
+    let watch = async {
+        for _ in 0..2 {
+            tokio::time::timeout(Duration::from_secs(5), subscriptions.recv())
+                .await
+                .expect("a (re)subscription within 5 s")
+                .expect("server running");
+        }
+    };
+    tokio::select! {
+        () = task => panic!("run ended on a silent server"),
+        () = watch => {}
+    }
+    assert!(rx.try_recv().is_err(), "a silent server yields no tick");
+}
+
+/// A frame that does not decode is a [`FeedError::Protocol`] after the ticks before it (never a
+/// panic or a skipped error), and [`crate::run`] reconnects on it.
+pub async fn malformed_frame_is_a_protocol_error<F: PriceFeed>(feed: &mut F, before: &[Tick]) {
+    feed.connect().await.unwrap();
+    let (got, end) = drain(feed, before.len() + 1).await;
+    assert_eq!(got, before);
+    assert!(matches!(end, Some(FeedError::Protocol(_))), "{end:?}");
+}
+
+/// What the drivers log while a [`Logs`] guard is held (this thread only: a `tokio::test` runs on
+/// one thread).
+#[cfg(test)]
+pub struct Logs {
+    buf: std::sync::Arc<std::sync::Mutex<Vec<u8>>>,
+    _guard: tracing::subscriber::DefaultGuard,
+}
+
+#[cfg(test)]
+impl Logs {
+    pub fn capture() -> Self {
+        let buf = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let sink = buf.clone();
+        let subscriber = tracing_subscriber::fmt()
+            .with_ansi(false)
+            .with_writer(move || LogWriter(sink.clone()))
+            .finish();
+        Self {
+            buf,
+            _guard: tracing::subscriber::set_default(subscriber),
+        }
+    }
+
+    /// The text logged so far.
+    pub fn text(&self) -> String {
+        String::from_utf8_lossy(&self.buf.lock().unwrap()).into_owned()
+    }
+}
+
+#[cfg(test)]
+struct LogWriter(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
+
+#[cfg(test)]
+impl std::io::Write for LogWriter {
+    fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(b);
+        Ok(b.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
 }

@@ -298,7 +298,7 @@ impl PriceFeed for KucoinFeed {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
-    use crate::contract;
+    use crate::contract::{self, After};
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::TcpListener;
     use tokio::sync::mpsc;
@@ -353,27 +353,57 @@ mod tests {
     /// A REST stub that answers every request with a token pointing at `ws_port`, and a WebSocket
     /// server that sends the fixture's welcome, reads the subscribe, then plays the rest.
     async fn start(drop_after: bool) -> (String, mpsc::UnboundedReceiver<String>) {
+        let after = if drop_after {
+            After::Drop
+        } else {
+            After::Close
+        };
+        let s = start_with(contract::lines(FIXTURE)[1..].to_vec(), after, 18_000).await;
+        (s.rest, s.subs)
+    }
+
+    struct Stub {
+        rest: String,
+        subs: mpsc::UnboundedReceiver<String>,
+        /// Later text messages of a held connection.
+        received: mpsc::UnboundedReceiver<String>,
+    }
+
+    /// [`start`] with its own script after the welcome, end of script and ping interval.
+    async fn start_with(script: Vec<String>, after: After, ping_ms: u64) -> Stub {
         let ws = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let ws_port = ws.local_addr().unwrap().port();
         let (sub_tx, subs) = mpsc::unbounded_channel();
+        let (rx_tx, received) = mpsc::unbounded_channel();
         tokio::spawn(async move {
-            let lines = contract::lines(FIXTURE);
+            let welcome = contract::lines(FIXTURE)[0].clone();
             loop {
                 let (stream, _) = ws.accept().await.unwrap();
-                let (lines, sub_tx) = (lines.clone(), sub_tx.clone());
+                let (script, sub_tx, rx_tx) = (script.clone(), sub_tx.clone(), rx_tx.clone());
+                let welcome = welcome.clone();
                 tokio::spawn(async move {
                     let mut s = tokio_tungstenite::accept_async(stream).await.unwrap();
-                    s.send(Message::text(lines[0].clone())).await.unwrap();
+                    s.send(Message::text(welcome)).await.unwrap();
                     if let Some(Ok(Message::Text(t))) = s.next().await {
                         let _ = sub_tx.send(t.to_string());
                     }
-                    for l in &lines[1..] {
-                        s.send(Message::text(l.clone())).await.unwrap();
+                    for l in script {
+                        if s.send(Message::text(l)).await.is_err() {
+                            return;
+                        }
                     }
-                    if drop_after {
-                        drop(s);
-                    } else {
-                        let _ = s.close(None).await;
+                    match after {
+                        After::Drop => drop(s),
+                        After::Close => {
+                            let _ = s.close(None).await;
+                        }
+                        After::Hold => {
+                            while let Some(Ok(m)) = s.next().await {
+                                if let Message::Text(t) = m {
+                                    let _ = rx_tx.send(t.to_string());
+                                }
+                            }
+                        }
                     }
                 });
             }
@@ -391,7 +421,7 @@ mod tests {
                             .starts_with("POST /api/v1/bullet-public")
                     );
                     let body = format!(
-                        r#"{{"code":"200000","data":{{"token":"tok","instanceServers":[{{"endpoint":"ws://127.0.0.1:{ws_port}/endpoint","pingInterval":18000,"pingTimeout":10000}}]}}}}"#
+                        r#"{{"code":"200000","data":{{"token":"tok","instanceServers":[{{"endpoint":"ws://127.0.0.1:{ws_port}/endpoint","pingInterval":{ping_ms},"pingTimeout":10000}}]}}}}"#
                     );
                     let resp = format!(
                         "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
@@ -401,7 +431,11 @@ mod tests {
                 });
             }
         });
-        (rest_url, subs)
+        Stub {
+            rest: rest_url,
+            subs,
+            received,
+        }
     }
 
     #[tokio::test]
@@ -437,5 +471,113 @@ mod tests {
         ));
         let mut bad = KucoinFeed::new(&["XYZ"]);
         assert!(matches!(bad.connect().await, Err(FeedError::Input(_))));
+    }
+
+    // OXB-12.7: the rest of the shared contract (MKD-1, MKD-7).
+
+    const REFUSED: &str = r#"{"id":"1","type":"error","code":404,"data":"topic /market/match:XYZ-USDT is not found"}"#;
+
+    #[test]
+    fn welcome_ack_pong_and_notice_yield_nothing() {
+        let lines = contract::lines(FIXTURE);
+        for i in [0, 1, 3, 5] {
+            assert!(decode(&lines[i]).unwrap().is_empty(), "{}", lines[i]);
+        }
+        assert!(decode(REFUSED).unwrap().is_empty());
+    }
+
+    /// MKD-7: a refused topic is logged and the connection stays up (no reconnect).
+    #[tokio::test]
+    async fn refused_pair_is_logged_without_reconnect() {
+        let logs = contract::Logs::capture();
+        let mut script = vec![REFUSED.to_owned()];
+        script.extend(contract::lines(FIXTURE)[1..].iter().cloned());
+        let mut stub = start_with(script, After::Close, 18_000).await;
+        let mut feed = KucoinFeed::with_url(&stub.rest, &["BTCUSDT", "ETHUSDT"]);
+        contract::yields_ticks_in_order(&mut feed, &expected(), true).await;
+        stub.subs.recv().await.unwrap();
+        assert!(stub.subs.try_recv().is_err(), "one connection");
+        // Logged with its code; the refused topic (in `data`) is not in the line yet (OXB-12.8).
+        assert!(logs.text().contains("error=404"), "{}", logs.text());
+    }
+
+    /// MKD-7: a symbol the source cannot quote is skipped with a warning; the others still
+    /// stream on the same feed.
+    #[tokio::test]
+    #[ignore = "OXB-12.8: an unsupported symbol stops the whole feed (FeedError::Input)"]
+    async fn unquotable_symbol_is_skipped_not_fatal() {
+        let (rest, mut subs) = start(false).await;
+        let mut feed = KucoinFeed::with_url(&rest, &["BTCUSDT", "BTCEUR", "ETHUSDT"]);
+        contract::yields_ticks_in_order(&mut feed, &expected(), true).await;
+        let sub: serde_json::Value = serde_json::from_str(&subs.recv().await.unwrap()).unwrap();
+        assert_eq!(sub["topic"], "/market/match:BTC-USDT,ETH-USDT");
+    }
+
+    /// A connection whose first frame is not `welcome` is a connection error.
+    #[tokio::test]
+    async fn missing_welcome_is_a_connection_error() {
+        // A server that sends a trade before any welcome.
+        let script = contract::lines(FIXTURE)[2..3].to_vec();
+        let ws = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = ws.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            let (stream, _) = ws.accept().await.unwrap();
+            let mut s = tokio_tungstenite::accept_async(stream).await.unwrap();
+            s.send(Message::text(script[0].clone())).await.unwrap();
+            let _ = s.next().await;
+        });
+        let rest = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let rest_url = format!("http://{}", rest.local_addr().unwrap());
+        tokio::spawn(async move {
+            let (mut s, _) = rest.accept().await.unwrap();
+            let mut buf = [0u8; 2048];
+            let _ = s.read(&mut buf).await.unwrap();
+            let body = format!(
+                r#"{{"code":"200000","data":{{"token":"t","instanceServers":[{{"endpoint":"ws://127.0.0.1:{port}/e","pingInterval":18000}}]}}}}"#
+            );
+            let resp = format!(
+                "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            s.write_all(resp.as_bytes()).await.unwrap();
+        });
+        let mut feed = KucoinFeed::with_url(&rest_url, &["BTCUSDT"]);
+        let err = feed.connect().await.unwrap_err();
+        assert!(matches!(err, FeedError::Connection(_)), "{err}");
+    }
+
+    #[tokio::test]
+    async fn malformed_frame_is_a_protocol_error_and_reconnects() {
+        let lines = contract::lines(FIXTURE);
+        let script = vec![lines[2].clone(), "{\"type\":".to_owned()];
+        let stub = start_with(script.clone(), After::Hold, 18_000).await;
+        let mut feed = KucoinFeed::with_url(&stub.rest, &["BTCUSDT"]);
+        contract::malformed_frame_is_a_protocol_error(&mut feed, &expected()[..1]).await;
+        let stub = start_with(script, After::Hold, 18_000).await;
+        let mut feed = KucoinFeed::with_url(&stub.rest, &["BTCUSDT"]);
+        contract::run_reconnects(&mut feed, 1).await;
+    }
+
+    /// The ping goes out at the `pingInterval` of the token answer.
+    #[tokio::test]
+    async fn ping_at_the_token_interval() {
+        let mut stub = start_with(Vec::new(), After::Hold, 50).await;
+        let mut feed = KucoinFeed::with_url(&stub.rest, &["BTCUSDT"]);
+        feed.connect().await.unwrap();
+        stub.subs.recv().await.unwrap();
+        let ping = tokio::select! {
+            r = feed.next_tick() => panic!("no tick expected: {r:?}"),
+            m = stub.received.recv() => m.unwrap(),
+        };
+        let v: serde_json::Value = serde_json::from_str(&ping).unwrap();
+        assert_eq!(v["type"], "ping");
+        assert!(v["id"].is_string());
+    }
+
+    #[tokio::test]
+    async fn silent_server_is_reconnected() {
+        let mut stub = start_with(Vec::new(), After::Hold, 18_000).await;
+        let mut feed = KucoinFeed::with_url(&stub.rest, &["BTCUSDT"]);
+        contract::silent_server_reconnects(&mut feed, &mut stub.subs).await;
     }
 }

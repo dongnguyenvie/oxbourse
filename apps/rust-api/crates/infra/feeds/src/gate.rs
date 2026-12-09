@@ -268,4 +268,83 @@ mod tests {
         let err = feed.connect().await.unwrap_err();
         assert!(matches!(err, FeedError::Connection(_)), "{err}");
     }
+
+    // OXB-12.7: the rest of the shared contract (MKD-1, MKD-7).
+
+    const REFUSED: &str = r#"{"time":1700000000,"time_ms":1700000000100,"channel":"spot.trades","event":"subscribe","error":{"code":2,"message":"unknown currency pair: XYZ_USDT"},"result":null}"#;
+
+    #[test]
+    fn ack_pong_and_other_channels_yield_nothing() {
+        let lines = contract::lines(FIXTURE);
+        for i in [0, 2, 4] {
+            assert!(decode(&lines[i]).unwrap().is_empty(), "{}", lines[i]);
+        }
+        assert!(decode(REFUSED).unwrap().is_empty());
+    }
+
+    /// MKD-7: a pair the source refuses is logged and the connection stays up (no reconnect).
+    #[tokio::test]
+    async fn refused_pair_is_logged_without_reconnect() {
+        let logs = contract::Logs::capture();
+        let mut lines = vec![REFUSED.to_owned()];
+        lines.extend(contract::lines(FIXTURE));
+        let mut server = Server::start(lines, After::Close).await;
+        let mut feed = GateFeed::with_url(&server.url(), &["BTCUSDT", "ETHUSDT"]);
+        contract::yields_ticks_in_order(&mut feed, &expected(), true).await;
+        server.subscriptions.recv().await.unwrap();
+        assert!(server.subscriptions.try_recv().is_err(), "one connection");
+        assert!(
+            logs.text().contains("unknown currency pair"),
+            "{}",
+            logs.text()
+        );
+    }
+
+    /// MKD-7: a symbol the source cannot quote is skipped with a warning; the others still
+    /// stream on the same feed.
+    #[tokio::test]
+    #[ignore = "OXB-12.8: an unsupported symbol stops the whole feed (FeedError::Input)"]
+    async fn unquotable_symbol_is_skipped_not_fatal() {
+        let mut server = Server::start(contract::lines(FIXTURE), After::Close).await;
+        let mut feed = GateFeed::with_url(&server.url(), &["BTCUSDT", "BTCEUR", "ETHUSDT"]);
+        contract::yields_ticks_in_order(&mut feed, &expected(), true).await;
+        let sub: serde_json::Value =
+            serde_json::from_str(&server.subscriptions.recv().await.unwrap()).unwrap();
+        assert_eq!(sub["payload"], serde_json::json!(["BTC_USDT", "ETH_USDT"]));
+    }
+
+    #[tokio::test]
+    async fn malformed_frame_is_a_protocol_error_and_reconnects() {
+        let lines = contract::lines(FIXTURE);
+        let script = vec![lines[1].clone(), "{\"channel\":".to_owned()];
+        let server = Server::start(script.clone(), After::Hold).await;
+        let mut feed = GateFeed::with_url(&server.url(), &["BTCUSDT"]);
+        contract::malformed_frame_is_a_protocol_error(&mut feed, &expected()[..1]).await;
+        let server = Server::start(script, After::Hold).await;
+        let mut feed = GateFeed::with_url(&server.url(), &["BTCUSDT"]);
+        contract::run_reconnects(&mut feed, 1).await;
+    }
+
+    /// `spot.ping` goes out after `PING_EVERY` of silence.
+    #[tokio::test]
+    async fn silence_sends_the_app_ping() {
+        let mut server = Server::start(Vec::new(), After::Hold).await;
+        let mut feed = GateFeed::with_url(&server.url(), &["BTCUSDT"]);
+        feed.connect().await.unwrap();
+        server.subscriptions.recv().await.unwrap();
+        tokio::time::pause();
+        let ping = tokio::select! {
+            r = feed.next_tick() => panic!("no tick expected: {r:?}"),
+            m = server.received.recv() => m.unwrap(),
+        };
+        let v: serde_json::Value = serde_json::from_str(&ping).unwrap();
+        assert_eq!(v["channel"], "spot.ping");
+    }
+
+    #[tokio::test]
+    async fn silent_server_is_reconnected() {
+        let mut server = Server::start(Vec::new(), After::Hold).await;
+        let mut feed = GateFeed::with_url(&server.url(), &["BTCUSDT"]);
+        contract::silent_server_reconnects(&mut feed, &mut server.subscriptions).await;
+    }
 }
