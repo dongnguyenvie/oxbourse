@@ -1,30 +1,23 @@
 ---
 title: Notifications
-description: Push notifications — push tokens per device, deep links, per-type settings and the quiet rules — plus opt-in marketing email with one-click unsubscribe.
+description: Push tokens per device, plus opt-in marketing email with one-click unsubscribe. No push is sent yet.
 order: 21
 prefixes: [NTF, MKT]
-covers: '`NTF`: push tokens, deep links, per-type settings, quiet rules. `MKT`: marketing email (consent, campaigns, unsubscribe)'
+covers: '`NTF`: push tokens. `MKT`: marketing email (consent, campaigns, unsubscribe)'
 ---
 
 # Notifications
 
-Phase: 🟢 MVP; [Marketing email](#marketing-email) is post-MVP. In-app, the badge counts
-and the chat list are the source of truth; push is a nudge. A new type is a row in
-[Types](#types) with its own toggle (NTF-13).
-
-## Types
-
-| Type key | Trigger | Recipient | Title / body (EN) | Deep link |
-|---|---|---|---|---|
-
-Texts exist in EN and VI, chosen by the receiver's app language
-([App settings](/specs/oxbourse/app-settings)).
+Phase: 🟢 MVP; [Marketing email](#marketing-email) is post-MVP. No push is sent yet: the
+chat pushes went with the demo module, and the exchange pushes (order fills, liquidation
+warnings, deposits) come as their own feature with their own types, preferences and delivery
+rules. The app already registers device tokens, so that feature has somewhere to send.
 
 ## Delivery rules
 
 | Rule | Value |
 |---|---|
-| NTF-1 | Delivered through the Expo push service; one queue job per notification, retried up to 3 times with backoff. |
+| NTF-1 | (withdrawn) |
 | NTF-2 | (withdrawn) |
 | NTF-3 | (withdrawn) |
 | NTF-4 | (withdrawn) |
@@ -38,35 +31,21 @@ Texts exist in EN and VI, chosen by the receiver's app language
 | NTF-7 | The app registers an Expo push token with `registerPushToken(input: { token, deviceId, platform })` after sign-in and after the OS permission is granted. |
 | NTF-8 | One row per (member, deviceId). Re-registering updates the token and `lastSeenAt`. |
 | NTF-9 | Sign-out on a device deletes that device's token; "sign out everywhere" deletes all. Deleting the account deletes all tokens. |
-| NTF-10 | When Expo reports `DeviceNotRegistered` for a token, the token is deleted. Tokens not seen for 90 days are purged. |
+| NTF-10 | Tokens not seen for 90 days are purged. |
 | NTF-11 | The OS permission prompt is asked after onboarding finishes (not at launch), with a pre-prompt explaining why. If denied, Settings shows a link to the OS settings. |
 | NTF-12 | Web has no push in the MVP; the web app relies on live realtime events only. |
 
-## Settings
+## Withdrawn
+
+The per-type toggles, the quiet rules and the deep links went with the chat push.
 
 | Rule | Value |
 |---|---|
-| NTF-13 | Per-type toggles, one per type of [Types](#types): `newMessage`, default **on**. A new type adds its own toggle, default on. Stored server-side per member, so they apply to every device. |
-| NTF-14 | The server checks the toggle at send time; a type switched off sends nothing. In-app badges and lists are unaffected. |
-
-## Quiet rules
-
-No push is sent when any of these is true (checked at send time, not enqueue time):
-
-1. The recipient is suspended, banned or deleted.
-2. The recipient switched that type off (NTF-14).
-5. The recipient has no token.
-
-A skipped push is not an error and is not retried. Nobody learns that a push was
-suppressed (principle 3).
-
-## Deep links
-
-| Rule | Value |
-|---|---|
-| NTF-16 | Tapping a push opens the target from a cold start, background or foreground. If the target is no longer valid (conversation closed, blocked), the app opens the chat list and shows nothing about why (P3.1). |
-| NTF-17 | A link requires a signed-in session; otherwise the app signs in first and then continues to the target. |
-| NTF-18 | Web uses the same targets as paths: `/app/chats/{id}`. |
+| NTF-13 | (withdrawn) |
+| NTF-14 | (withdrawn) |
+| NTF-16 | (withdrawn) |
+| NTF-17 | (withdrawn) |
+| NTF-18 | (withdrawn) |
 | NTF-27 | (withdrawn) |
 
 ## API
@@ -77,12 +56,10 @@ Member operations (`MemberAuth`). Code: `apps/rust-api/crates/modules/notificati
 |---|---|
 | `registerPushToken(input: { token, deviceId, platform })` → `{ ok }` | Upsert on (member, deviceId). The token must be an Expo push token (`INVALID_PUSH_TOKEN` otherwise). A token already held by another member or device is moved to this one. Stores the member's language for the row and clears `disabledAt`. |
 | `unregisterPushToken(input: { token })` → `{ ok }` | Deletes the member's row for that token. |
-| `notificationPreferences` / `updateNotificationPreferences(input)` → `{ preferences }` | Reads / changes the NTF-13 toggles (`newMessage`); a member with no row has all on. |
 
 Implementation choices (not spelled out above):
 
-- Sign-out, revoking one session, sign-out everywhere, account deletion and purge delete tokens (auth emits `auth.signedOut` / `auth.signedOutEverywhere`). `DeviceNotRegistered` (ticket or receipt, receipts read 15 minutes after sending) sets `disabledAt`, which stops sends until the app registers again; a daily job deletes rows not seen for 90 days.
-- Failed sends are retried by the queue (3 attempts, exponential backoff).
+- Sign-out, revoking one session, sign-out everywhere, account deletion and purge delete tokens (auth emits `auth.signedOut` / `auth.signedOutEverywhere`); a daily job deletes rows not seen for 90 days.
 
 ## Mobile app
 
@@ -162,8 +139,7 @@ Code: `apps/rust-api/crates/modules/notifications` (`src/app/`: `create_campaign
 
 ## Acceptance
 
-5. After sign-out on device X, no push reaches X; device Y still receives.
-6. An Expo `DeviceNotRegistered` receipt deletes the token.
-7. Marketing: a member who never opted in receives no campaign; after opting in they receive one, and a second campaign within 7 days skips them.
-8. A one-click `POST` to the List-Unsubscribe URL, or confirming the web page, opts the member out without sign-in; a tampered token changes nothing.
-9. A bounce or complaint event for an address stops all further marketing to it.
+5. After sign-out on device X, X's token is deleted; device Y's stays.
+6. Marketing: a member who never opted in receives no campaign; after opting in they receive one, and a second campaign within 7 days skips them.
+7. A one-click `POST` to the List-Unsubscribe URL, or confirming the web page, opts the member out without sign-in; a tampered token changes nothing.
+8. A bounce or complaint event for an address stops all further marketing to it.

@@ -79,7 +79,7 @@ pub use futures_risk_book::{FuturesAudit, FuturesBook};
 pub use futures_signer::FuturesSigner;
 pub use ledger_admin::LedgerAdmin;
 pub use ledger_assets::LedgerAssets;
-pub use noop::{NoBlocks, NoChats, NoSanctions, NoTrades};
+pub use noop::{NoSanctions, NoTrades};
 pub use notifications_admin::NotificationsAdmin;
 pub use notifications_users::NotificationsUsers;
 pub use paper_ledger::PaperLedgerAdapter;
