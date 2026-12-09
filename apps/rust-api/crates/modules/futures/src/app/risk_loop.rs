@@ -54,7 +54,12 @@ pub(crate) fn remaining_lots(market: &Market, order: &OrderRow) -> Result<u64, A
 }
 
 /// One posting pair: `amount` (> 0) from `from` to `to`.
-fn pair(postings: &mut Vec<FundsPosting>, from: FundsAccount, to: FundsAccount, amount: i128) {
+pub(super) fn pair(
+    postings: &mut Vec<FundsPosting>,
+    from: FundsAccount,
+    to: FundsAccount,
+    amount: i128,
+) {
     if amount > 0 {
         postings.push(FundsPosting {
             account: from,
@@ -134,8 +139,7 @@ impl UseCases {
     /// Applies the payments of a stored funding event once (RSK-34): in one transaction, each
     /// payment moves its position's margin (or a closed receiver's `available`) with its `funding`
     /// entry against `insurance:<ASSET>`, and the event is recorded as applied; a payment the fund
-    /// does not hold turns the market reduce-only and alerts staff (RSK-22). Returns false when it
-    /// was applied before.
+    /// does not hold alerts staff (RSK-22). Returns false when it was applied before.
     ///
     /// # Errors
     /// `UNKNOWN_SYMBOL`, a database or ledger error; nothing is applied then.
@@ -239,7 +243,7 @@ impl UseCases {
                     .await?;
             }
         }
-        insurance_shortfall(&mut tx, &market.symbol, shortfall, now).await?;
+        insurance_shortfall(&market.symbol, shortfall);
         tx.commit().await?;
         outbox.send(&self.realtime).await;
         Ok(true)

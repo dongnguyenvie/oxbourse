@@ -5,6 +5,7 @@
 //! [`projector`], the private streams (XAP-20, XAP-21, FUT-17) in [`streams`].
 
 mod adjust_futures_margin;
+mod adl;
 mod admin_futures_funding_rates;
 mod admin_futures_insurance_flows;
 mod admin_futures_insurance_fund;
@@ -297,6 +298,19 @@ pub trait Risk: Send + Sync {
         position: &PositionState,
         fill: &LiquidationFill,
     ) -> Result<LiquidationSettled, AppError>;
+
+    /// The ADL queue quintile (RSK-52) of each of `positions` at `mark`, in their order: among
+    /// the positions of the same direction in `positions`, by `PnL` % × effective leverage, 5 for
+    /// the first fifth of the queue down to 1; 0 for a position not in profit or flat.
+    ///
+    /// # Errors
+    /// An internal error on a broken position or overflow.
+    fn adl_quintiles(
+        &self,
+        spec: &RiskSpec,
+        positions: &[PositionState],
+        mark: u64,
+    ) -> Result<Vec<u8>, AppError>;
 
     /// The ids of the member's resting reduce-only `orders` (oldest first) that `position` leaves
     /// too large and that are cancelled (FUT-10).

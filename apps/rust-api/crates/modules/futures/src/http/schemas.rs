@@ -504,6 +504,10 @@ pub struct FuturesPositionBody {
     /// The member's margin type on the market (RSK-51); a cross position has no liquidation price
     /// of its own
     margin_type: MarginTypeBody,
+    /// The position's ADL queue quintile at the mark (RSK-52): 5 is the first fifth of the queue
+    /// of its direction, 1 the last; 0 outside the queue (not in profit, flat or no mark)
+    #[schema(minimum = 0, maximum = 5)]
+    adl_quintile: u8,
 }
 
 // A member's margin type on a perp market (RSK-51).
@@ -552,6 +556,7 @@ impl From<FuturesPosition> for FuturesPositionBody {
                 MarginTypeBody::Isolated
             },
             position_side: p.position_side.into(),
+            adl_quintile: p.adl_quintile,
         }
     }
 }

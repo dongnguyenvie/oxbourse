@@ -44,7 +44,7 @@ impl HedgeLiquidators {
     }
 
     /// Evaluates the hedge positions at a mark tick (RSK-20, RSK-24), the long side first; a
-    /// cross side follows its account's verdict (RSK-51).
+    /// cross side follows its account's verdict (RSK-51). Each liquidation with its side.
     ///
     /// # Errors
     /// As [`Liquidator::on_mark`].
@@ -55,8 +55,8 @@ impl HedgeLiquidators {
         units: ContractUnits,
         positions: &HedgePositions,
         cross: &CrossVerdicts,
-    ) -> Result<Vec<Liquidation>, AppError> {
-        let mut out = self
+    ) -> Result<Vec<(PositionSide, Liquidation)>, AppError> {
+        let long = self
             .long
             .on_mark_with(
                 tick,
@@ -67,19 +67,31 @@ impl HedgeLiquidators {
                 &mut TriggerBook::new(),
             )
             .map_err(AppError::internal)?;
-        out.extend(
-            self.short
-                .on_mark_with(
-                    tick,
-                    tiers,
-                    units,
-                    &positions.short,
-                    &cross.short,
-                    &mut TriggerBook::new(),
-                )
-                .map_err(AppError::internal)?,
-        );
-        Ok(out)
+        let short = self
+            .short
+            .on_mark_with(
+                tick,
+                tiers,
+                units,
+                &positions.short,
+                &cross.short,
+                &mut TriggerBook::new(),
+            )
+            .map_err(AppError::internal)?;
+        Ok(long
+            .into_iter()
+            .map(|l| (PositionSide::Long, l))
+            .chain(short.into_iter().map(|l| (PositionSide::Short, l)))
+            .collect())
+    }
+
+    /// A liquidation order of `side` ended or was never sent (RSK-24, RSK-52).
+    pub(super) fn end(&mut self, side: PositionSide, id: OrderId) {
+        match side {
+            PositionSide::Long => self.long.on_order_ended(id),
+            PositionSide::Short => self.short.on_order_ended(id),
+            PositionSide::Both => false,
+        };
     }
 
     /// A liquidation order ended (RSK-24); false when neither side holds it.

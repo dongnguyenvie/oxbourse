@@ -43,7 +43,9 @@
 //!   largest ratio first, closed in stages (partial, full at the bankruptcy price, then market)
 //!   by IOC orders on the matching command stream; [`settle_liquidation_fill`] posts balanced
 //!   flows between the position margin, the counterparties, fees and the insurance fund, and
-//!   reports a fund shortfall (RSK-22; ADL is v2, RSK-52).
+//!   reports a fund shortfall (RSK-22).
+//! - ADL (RSK-52, [`needs_adl`]): a market close the fund cannot cover is replaced by reducing
+//!   the opposite positions in profit, ranked by [`adl_ranking`], at the bankruptcy price.
 //! - Cross margin ([`CrossAccount`], RSK-51): a member's cross positions share the wallet's free
 //!   collateral and one account ratio; [`Liquidator::on_mark_with`] closes the worst leg of a
 //!   liquidatable account first, and [`settle_cross_liquidation_fill`] lets the wallet pay before
@@ -56,6 +58,7 @@
 #![deny(clippy::float_arithmetic)]
 #![deny(missing_docs)]
 
+mod adl;
 mod book;
 mod cross;
 mod funding;
@@ -65,6 +68,10 @@ mod mark;
 mod orders;
 mod position;
 
+pub use adl::{
+    ADL_LEVERAGE_SCALE, ADL_PNL_SCALE, ADL_QUINTILES, adl_deficit, adl_plan, adl_quintile,
+    adl_ranking, adl_score, needs_adl,
+};
 pub use book::{PositionBook, PositionChange};
 pub use cross::{CrossAccount, CrossLeg, CrossVerdict, settle_cross_liquidation_fill};
 pub use funding::{
