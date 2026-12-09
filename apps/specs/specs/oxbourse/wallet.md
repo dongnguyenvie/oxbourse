@@ -26,6 +26,7 @@ Crates `crates/modules/wallet`, `crates/infra/chain` (EVM RPC client), `crates/i
 | WAL-4 | Staff add an asset or a network, and enable / disable deposits, withdrawals or the asset, from the admin console (XAD-12) without a code change or redeploy; services read the registry through a cache invalidated by an `assets.changed` event. A disabled network stops its watcher and refuses new withdrawals; pending ones finish. |
 | WAL-5 | Markets reference assets: spot symbols have base and quote assets, binary and perp symbols a settle asset (perps settle in USDT, FUT-1). A market cannot be enabled while one of its assets is disabled. |
 | WAL-6 | Seed (dev and demo): asset `ETH` (scale 18, native on Sepolia), `USDT` and `USDC` (scale 6, each a test ERC-20 on Sepolia whose address is config), `BTC` (scale 8, no network: trading-only in paper mode and for the index). |
+| WAL-7 | **Registry reads**: `listAssets` (`GET /v1/assets`) returns the enabled assets with their networks and `getAsset` (`GET /v1/assets/{code}`) one of them; a disabled or unknown code is `NOT_FOUND`. Other modules read the registry, disabled assets included, through `assets_port` (`AssetsReader`). The module caches the whole registry (5 minutes) and drops it on `assets.changed` (WAL-4; payload `{ id }`, idempotent listener, at-least-once delivery). The seed migration adds the four assets of WAL-6 and the native ETH network on Sepolia; the USDT and USDC networks need the config contract address and are added by staff (WAL-4) or the dev seed. |
 
 ## Deposits
 
