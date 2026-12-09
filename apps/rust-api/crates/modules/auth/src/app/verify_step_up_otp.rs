@@ -22,7 +22,13 @@ impl UseCases {
         if subject != email {
             return Err(otp_expired());
         }
-        step_up::mark(self.cache.as_ref(), self.clock.as_ref(), user_id, session_id).await
+        step_up::mark(
+            self.cache.as_ref(),
+            self.clock.as_ref(),
+            user_id,
+            session_id,
+        )
+        .await
     }
 }
 

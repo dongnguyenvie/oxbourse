@@ -1,7 +1,7 @@
 //! `oxb_mod_spot` and `oxb_mod_futures` read the public depth of their books (MKD-12, MKD-13,
 //! FUT-20) from the market-data feed of `oxb_app::marketdata` (ENG-581, ENG-583): one feed per
 //! shard of an engine (`spot`, `perp`) builds the views from the event records, and a snapshot is
-//! read from them. The spot feed also folds the fills into the spot market candles (MKD-29),
+//! read from them. The spot feed also folds the fills into the spot market candles (MKD-30),
 //! reading the units of a market from the spot module's market table.
 
 use std::collections::BTreeMap;
@@ -16,8 +16,8 @@ use oxb_infra_realtime::StreamSender;
 use oxb_kernel_core::AppError;
 use oxb_kernel_db::Db;
 use oxb_kernel_platform::{BackgroundTask, Deps};
-use oxb_mod_marketdata::MarketdataModule;
 use oxb_mod_futures::app::{Depth as FuturesDepthPort, GetFuturesDepth};
+use oxb_mod_marketdata::MarketdataModule;
 use oxb_mod_spot::app::{Depth, GetSpotDepth};
 use rust_decimal::Decimal;
 
@@ -34,7 +34,7 @@ struct BookFeeds {
     engine: &'static str,
     log: Arc<dyn EventLog>,
     hub: Arc<dyn StreamSender>,
-    /// The spot candles (MKD-29); none for the perp feeds.
+    /// The spot candles (MKD-30); none for the perp feeds.
     candles: Option<Arc<CandleFold>>,
     /// The board of each shard; a restarted feed rebuilds its board and swaps it in.
     boards: Arc<Mutex<BTreeMap<u32, MarketBoard>>>,

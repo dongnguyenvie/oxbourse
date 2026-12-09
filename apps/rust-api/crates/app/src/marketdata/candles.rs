@@ -1,4 +1,4 @@
-//! Spot market candles from trades (MKD-29): each fill an engine record carries is converted from
+//! Spot market candles from trades (MKD-30): each fill an engine record carries is converted from
 //! ticks and lots to a price and a quantity with the market's `tick_size` and `step_size` (the
 //! same units the engine spec is made from, SPT-10), stamped with the time of the event log
 //! record that holds it, and folded into the `market` candles of the symbol (MKD-11). A replay

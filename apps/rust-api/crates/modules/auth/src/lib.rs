@@ -132,11 +132,10 @@ impl AuthModule {
         let cases = build_cases(deps, consumers);
         deps.guards
             .bind_member(Arc::new(MemberTokenValidator::new(cases.clone())))?;
-        deps.guards
-            .bind_step_up(Arc::new(StepUpGate::new(
-                deps.cache.clone(),
-                deps.clock.clone(),
-            )))?;
+        deps.guards.bind_step_up(Arc::new(StepUpGate::new(
+            deps.cache.clone(),
+            deps.clock.clone(),
+        )))?;
         deps.guards
             .bind_consent(Arc::new(ConsentGate::new(cases.clone())))?;
         Ok(Self { cases })
