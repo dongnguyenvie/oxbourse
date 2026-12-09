@@ -64,7 +64,23 @@ impl SpotMarketBody {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ListSpotMarketsOutputBody {
     #[schema(nullable = true)]
-    data: Vec<SpotMarketBody>,
+    markets: Vec<SpotMarketBody>,
+}
+
+// A single market answer (ENG-60): `{ market }`.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[schema(as = SpotMarketOutput)]
+pub struct SpotMarketOutputBody {
+    market: SpotMarketBody,
+}
+
+impl SpotMarketOutputBody {
+    pub(super) fn of(m: Market, served: bool) -> Self {
+        Self {
+            market: SpotMarketBody::of(m, served),
+        }
+    }
 }
 
 #[utoipa::path(
@@ -80,7 +96,7 @@ pub(super) async fn list_spot_markets(
 ) -> HttpResult<Json<ListSpotMarketsOutputBody>> {
     let markets = cases.list_spot_markets().await?;
     Ok(Json(ListSpotMarketsOutputBody {
-        data: markets
+        markets: markets
             .into_iter()
             .map(|(m, served)| SpotMarketBody::of(m, served))
             .collect(),

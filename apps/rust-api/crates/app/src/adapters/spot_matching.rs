@@ -22,7 +22,7 @@ use oxb_mod_spot::domain::{
 };
 use uuid::Uuid;
 
-use crate::matching::SPOT_ENGINE;
+use crate::matching::{SPOT_ENGINE, engine_busy};
 
 /// The event log as the spot module's [`Matching`].
 pub struct SpotMatching {
@@ -220,10 +220,10 @@ impl Answers for SpotAnswers {
 
 #[async_trait]
 impl Matching for SpotMatching {
-    async fn backlog(&self, shard: u32) -> Result<u64, AppError> {
-        let commands = self.log.last_seq(&cmd(shard)?).await.map_err(down)?;
-        let events = self.log.last_seq(&evt(shard)?).await.map_err(down)?;
-        Ok(commands.saturating_sub(events))
+    async fn busy(&self, shard: u32, max_inflight: usize) -> Result<bool, AppError> {
+        engine_busy(self.log.as_ref(), SPOT_ENGINE, shard, max_inflight)
+            .await
+            .map_err(down)
     }
 
     async fn head(&self, shard: u32) -> Result<u64, AppError> {
