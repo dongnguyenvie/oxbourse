@@ -266,7 +266,7 @@ fn ok(r: &Resp) -> &Value {
     &r.body
 }
 
-const MEMBER_OPS: [(&str, &str); 21] = [
+const MEMBER_OPS: [(&str, &str); 19] = [
     ("POST", "/v1/auth/consent"),
     ("GET", "/v1/auth/sessions"),
     ("DELETE", "/v1/auth/sessions/x"),
@@ -285,8 +285,6 @@ const MEMBER_OPS: [(&str, &str); 21] = [
     ("DELETE", "/v1/me/identities/x"),
     ("PUT", "/v1/me/locale"),
     ("POST", "/v1/me/onboarding/complete"),
-    ("GET", "/v1/members"),
-    ("GET", "/v1/members/x"),
     ("POST", "/v1/me/deletion"),
 ];
 
@@ -693,31 +691,18 @@ async fn a_banned_members_api_key_is_invalid() {
 }
 
 #[tokio::test]
-async fn members_directory_and_profile() {
+async fn the_withdrawn_member_directory_is_gone() {
+    // ACC-190..195 are withdrawn: no member lists or reads other members.
     let Some(app) = app().await else { return };
     let m = app.sign_in("members").await;
     let t = Some(m.access.as_str());
-    app.call("PATCH", "/v1/me", t, Some(json!({"firstName": "Mai"})))
-        .await;
-    app.call("POST", "/v1/me/onboarding/complete", t, None)
-        .await;
-    let r = app.call("GET", "/v1/members?first=2", t, None).await;
-    let page = ok(&r);
-    assert!(page["data"].as_array().unwrap().len() <= 2);
-    assert!(page["pageInfo"].is_object(), "{page}");
-    let r = app
-        .call("GET", &format!("/v1/members/{}", m.id), t, None)
-        .await;
-    assert_eq!(ok(&r)["member"]["name"], "Mai");
-    let r = app
-        .call(
-            "GET",
-            &format!("/v1/members/{}", oxb_kernel_core::ids::new_string()),
-            t,
-            None,
-        )
-        .await;
-    refused(&r, 404, "NOT_FOUND");
+    for path in [
+        "/v1/members?first=2".to_owned(),
+        format!("/v1/members/{}", m.id),
+    ] {
+        let r = app.call("GET", &path, t, None).await;
+        assert_eq!(r.status, 404, "{path}: {:?}", r.body);
+    }
 }
 
 #[tokio::test]
