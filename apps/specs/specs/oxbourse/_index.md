@@ -8,7 +8,7 @@ order: 10
 
 ## Product
 
-Oxbourse is an open-source (Apache-2.0), self-hostable crypto exchange in Rust + TypeScript:
+Oxbourse is an open-source (MIT), self-hostable crypto exchange in Rust + TypeScript:
 binary options (Up/Down rounds, MVP), a spot order book and USDT-M perpetual futures on one
 double-entry ledger, with on-chain deposits and withdrawals on EVM Sepolia only, paper trading and
 a market-maker bot. Behaviour and API shapes follow mainstream exchange conventions. It is for

@@ -223,7 +223,7 @@ of `CLAUDE.md` and `SUMMARY.md` changes in 3.3, on `master`, before any agent wo
 Fresh history (default):
 
 ```sh
-git clone --depth 1 https://github.com/dongnguyenvie/go-ts-boilerplate.git acme-platform
+git clone --depth 1 https://github.com/<owner>/<boilerplate>.git acme-platform
 cd acme-platform && git rev-parse --short HEAD     # note the source commit
 rm -rf .git && git init -b master && git add -A && git commit -m "chore: start from go-ts-boilerplate <sha>"
 gh repo create <owner>/acme-platform --private --source . --remote origin --push

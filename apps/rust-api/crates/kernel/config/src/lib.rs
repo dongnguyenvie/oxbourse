@@ -12,7 +12,7 @@ mod vars;
 pub use error::{ConfigError, ConfigErrors};
 pub use groups::{
     App, Auth, Db, DeployMode, Driver, Drivers, Http, Limits, Mail, Observability, Push, Realtime,
-    Redis, Sms, SmsProvider, Storage, Stores,
+    Redis, Sms, SmsProvider, Storage,
 };
 pub use secret::Secret;
 pub use vars::{Reader, Vars};
@@ -33,7 +33,6 @@ pub struct Config {
     pub observability: Observability,
     pub realtime: Realtime,
     pub limits: Limits,
-    pub stores: Stores,
 }
 
 impl Config {
@@ -60,7 +59,6 @@ impl Config {
             observability: Observability::read(&mut r),
             realtime: Realtime::read(&mut r),
             limits: Limits::read(&mut r),
-            stores: Stores::read(&mut r),
         };
         let mut errors = r.into_errors();
         if errors.is_empty() {
