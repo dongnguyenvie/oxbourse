@@ -50,7 +50,7 @@ pub struct CandlesOutputBody {
 #[utoipa::path(
     get,
     path = "/candles",
-    operation_id = "candles",
+    operation_id = "listCandles",
     tag = "marketdata",
     summary = "UTC-aligned candles of a symbol, market or index",
     params(CandlesQuery),

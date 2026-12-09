@@ -7,7 +7,7 @@ use oxb_kernel_http::{HttpResult, Json, MemberAuth, Path};
 use serde::Deserialize;
 use utoipa::IntoParams;
 
-use super::schemas::{SpotOrderBody, member_id, order_id};
+use super::schemas::{SpotOrderOutputBody, member_id, order_id};
 use crate::app::UseCases;
 
 // The path of `getSpotOrder`.
@@ -27,13 +27,13 @@ pub struct GetSpotOrderPath {
     summary = "One of the member's spot orders, as projected from the engine events",
     security(("memberBearer" = [])),
     params(GetSpotOrderPath),
-    responses((status = 200, description = "OK", body = SpotOrderBody))
+    responses((status = 200, description = "OK", body = SpotOrderOutputBody))
 )]
 pub(super) async fn get_spot_order(
     State(cases): State<Arc<UseCases>>,
     auth: MemberAuth,
     Path(path): Path<GetSpotOrderPath>,
-) -> HttpResult<Json<SpotOrderBody>> {
+) -> HttpResult<Json<SpotOrderOutputBody>> {
     let id = order_id("path.orderId", &path.order_id)?;
     let out = cases.get_spot_order(member_id(&auth)?, id).await?;
     Ok(Json(out.into()))
