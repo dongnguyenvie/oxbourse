@@ -133,4 +133,17 @@ pub const REGISTRY: &[DataFate] = &[
             "Financial records: the four-eyes record of an adjustment entry is kept with the ledger (LED-4, XAD-31).",
         ),
     },
+    // spot
+    DataFate {
+        table: "spot_orders",
+        fate: Fate::Keep(
+            "Trading records: the order behind each ledger trade entry, kept with the ledger (LED-4).",
+        ),
+    },
+    DataFate {
+        table: "spot_trades",
+        fate: Fate::Keep(
+            "Trading records: the fills behind the ledger trade entries, kept with the ledger (LED-4).",
+        ),
+    },
 ];
