@@ -107,7 +107,7 @@ at 50,000 at 10× (entry value 50,000, isolated margin 5,000).
 
 | ID | Rule |
 |---|---|
-| RSK-40 | Table tests for PnL, margin, liquidation price and funding against hand-computed cases; property tests that Σ realized PnL + fees + funding + insurance flows = 0 per symbol; a crash-replay test of the risk engine (EXC-22). |
+| RSK-40 | Table tests for PnL, margin, liquidation price and funding against hand-computed cases; property tests that Σ realized PnL + fees + funding + insurance flows = 0 per symbol; a crash-replay test of the risk engine (EXC-22). v2 adds tables for the risk-limit tiers (RSK-50), the cross account, its verdicts and its liquidation settlement (RSK-51) and the ADL deficit, score, queue, quintile and plan (RSK-52); a test that a recorded decision replays from its mark set whatever the newest marks the service holds (RSK-54); and flows on Postgres of ADL (one-way, hedge side, cross, a queue shorter than the size), cross losses paid from `available`, hedge mode, the tier table and the compat answers of XAP-36. |
 
 ## v2
 
