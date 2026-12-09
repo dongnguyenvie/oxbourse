@@ -7,6 +7,7 @@
 mod adjust_futures_margin;
 mod cancel_all_futures_orders;
 mod cancel_futures_order;
+pub mod data;
 mod gateway;
 mod get_futures_order;
 mod list_futures_funding_rates;
@@ -45,6 +46,7 @@ use async_trait::async_trait;
 use oxb_infra_realtime::Sender;
 use oxb_kernel_core::{AppError, Clock};
 use oxb_kernel_db::{Db, Tx};
+pub use oxb_mod_apikeys_port::{ApiPrincipal, SignedRequest};
 pub use oxb_mod_ledger_port::{EntryKind, NewHold, Side as LedgerSide};
 use uuid::Uuid;
 
@@ -295,6 +297,14 @@ pub trait Feeds: Send + Sync {
     async fn funding(&self, symbol: &str, first: usize) -> Result<Vec<FundingRateRow>, AppError>;
 }
 
+/// The check of a signed compat request (XAP-7, XAP-30): `oxb_app` implements it over the apikeys
+/// module's `SignedRequests` (ENG-583).
+#[async_trait]
+pub trait Signer: Send + Sync {
+    /// Verifies `req` and counts it against the rate limits; the principal it acts for.
+    async fn verify(&self, req: &SignedRequest) -> Result<ApiPrincipal, AppError>;
+}
+
 /// The engine side of the gateway: the shards and their layout (EXC-23, EXC-28).
 pub struct Engine {
     /// The perp matching shards.
@@ -365,6 +375,13 @@ impl UseCases {
                 )
             })
             .collect()
+    }
+}
+
+impl UseCases {
+    /// The clock the compat API stamps its answers with.
+    pub fn clock(&self) -> &Arc<dyn Clock> {
+        &self.clock
     }
 }
 
