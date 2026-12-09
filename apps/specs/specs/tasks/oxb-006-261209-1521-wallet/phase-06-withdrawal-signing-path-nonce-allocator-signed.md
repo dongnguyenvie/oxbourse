@@ -3,7 +3,7 @@ title: "OXB-6.6 Withdrawal signing path: nonce allocator, signed tx stored befor
 id: OXB-6.6
 kind: phase
 plan: OXB-6
-status: in-progress
+status: done
 area: rust
 model: opus
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 6
 started: "2026-12-09"
-started_at: "2026-12-09T11:26:35.133Z"
+finished: "2026-12-09"
+minutes: 38
 ---
 
 # OXB-6.6 Withdrawal signing path: nonce allocator, signed tx stored before broadcast, confirm
@@ -84,3 +85,4 @@ WAL-22, WAL-25, WAL-32; rules not yet specified are written into the spec in the
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 38m: wallet.withdrawal-send every 15s: sign approved withdrawals under the wallet_nonces FOR UPDATE allocator, store raw/hash/nonce before broadcast, rebroadcast same bytes, confirm with hold capture (hot_wallet + fees) or fail on revert (hold released); Deps::signer (mock/remote by SIGNER); one Address in oxb_infra_chain re-exported by the signer; chain client receipts/nonces/fees/estimate/raw send; audit wallet.withdrawal.sign; txHash on withdrawals; WAL-22/25/32 written
