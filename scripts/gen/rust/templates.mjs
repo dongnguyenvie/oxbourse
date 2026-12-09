@@ -227,7 +227,7 @@ mod tests {
     const args = [
       '    State(cases): State<Arc<UseCases>>,',
       ...(hasPath ? [`    Path(path): Path<${P}Path>,`] : []),
-      ...(body ? [`    Json(body): Json<${P}InputBody>,`] : []),
+      ...(body ? [`    Json(body): Json<${P}Request>,`] : []),
     ];
     const callArgs = [
       ...params.map((p) => `&path.${pathSnake(p)}`),
@@ -261,7 +261,7 @@ ${fields}
 // The body of \`${op}\`.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct ${P}InputBody {
+pub struct ${P}Request {
     name: String,
 }
 `
@@ -270,7 +270,7 @@ pub struct ${P}InputBody {
 // The response of \`${op}\`.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct ${P}OutputBody {
+pub struct ${P}Response {
     id: String,
 }
 
@@ -280,13 +280,13 @@ pub struct ${P}OutputBody {
     operation_id = "${op}",
     tag = "${tag}",
     summary = "${sentence(op)} (TODO: one line for the contract)",
-${paramsAttr}${body ? `    request_body = ${P}InputBody,\n` : ''}    responses((status = 200, description = "OK", body = ${P}OutputBody))
+${paramsAttr}${body ? `    request_body = ${P}Request,\n` : ''}    responses((status = 200, description = "OK", body = ${P}Response))
 )]
 pub(super) async fn ${s}(
 ${args.join('\n')}
-) -> HttpResult<Json<${P}OutputBody>> {
+) -> HttpResult<Json<${P}Response>> {
     let out = cases.${s}(${callArgs.join(', ')}).await?;
-    Ok(Json(${P}OutputBody { id: out.id }))
+    Ok(Json(${P}Response { id: out.id }))
 }
 
 #[cfg(test)]
