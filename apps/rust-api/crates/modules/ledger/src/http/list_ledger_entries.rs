@@ -112,7 +112,7 @@ impl PageLedgerHistoryItemBody {
     summary = "The member's ledger history, newest first",
     security(("memberBearer" = [])),
     params(ListLedgerEntriesQuery),
-    responses((status = 200, description = "OK", body = PageLedgerHistoryItemBody))
+    responses((status = 200, description = "OK", body = PageLedgerHistoryItemBody), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn list_ledger_entries(
     State(cases): State<Arc<UseCases>>,

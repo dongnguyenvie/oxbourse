@@ -57,7 +57,7 @@ pub struct CreateTransferResponse {
     security(("memberBearer" = [])),
     params(("Idempotency-Key" = String, Header, description = "1 to 128 printable ASCII characters; a repeat returns the first result (XAP-2)")),
     request_body = CreateTransferRequest,
-    responses((status = 200, description = "OK", body = CreateTransferResponse))
+    responses((status = 200, description = "OK", body = CreateTransferResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn create_transfer(
     State(cases): State<Arc<UseCases>>,

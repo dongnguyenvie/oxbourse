@@ -44,7 +44,7 @@ pub struct MyWithdrawalsResponse {
     summary = "My withdrawals, newest first",
     security(("memberBearer" = [])),
     params(MyWithdrawalsQuery),
-    responses((status = 200, description = "OK", body = MyWithdrawalsResponse))
+    responses((status = 200, description = "OK", body = MyWithdrawalsResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn my_withdrawals(
     State(cases): State<Arc<UseCases>>,

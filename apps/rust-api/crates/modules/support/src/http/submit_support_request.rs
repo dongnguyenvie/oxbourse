@@ -56,7 +56,7 @@ pub struct SubmitSupportRequestResponse {
     tag = "support",
     summary = "Send a support or feedback request (signed in or anonymous)",
     request_body = SubmitSupportRequestRequest,
-    responses((status = 201, description = "Created", body = SubmitSupportRequestResponse))
+    responses((status = 201, description = "Created", body = SubmitSupportRequestResponse), oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn submit_support_request(
     State(cases): State<Arc<UseCases>>,

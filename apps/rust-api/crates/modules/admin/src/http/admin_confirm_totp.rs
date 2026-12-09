@@ -40,7 +40,7 @@ impl AdminTotpCodeRequest {
     summary = "First sign-in: confirms the authenticator",
     description = "Returns the session and the recovery codes (shown once).",
     request_body = AdminTotpCodeRequest,
-    responses((status = 200, description = "OK", body = SessionBody))
+    responses((status = 200, description = "OK", body = SessionBody), oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn admin_confirm_totp(
     State(cases): State<Arc<UseCases>>,

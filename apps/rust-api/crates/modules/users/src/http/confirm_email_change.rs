@@ -25,7 +25,7 @@ pub struct ConfirmEmailChangeResponse {
     summary = "Confirm the new email",
     security(("memberBearer" = [])),
     request_body = ConfirmCodeRequest,
-    responses((status = 200, description = "OK", body = ConfirmEmailChangeResponse))
+    responses((status = 200, description = "OK", body = ConfirmEmailChangeResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn confirm_email_change(
     State(cases): State<Arc<UseCases>>,

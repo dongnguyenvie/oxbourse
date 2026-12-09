@@ -30,7 +30,7 @@ pub struct AdminRejectLedgerAdjustmentPath {
     security(("adminBearer" = [])),
     params(AdminRejectLedgerAdjustmentPath),
     request_body = LedgerAdjustmentDecisionRequest,
-    responses((status = 200, description = "OK", body = AdjustmentResponse))
+    responses((status = 200, description = "OK", body = AdjustmentResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
 )]
 pub(super) async fn admin_reject_ledger_adjustment(
     State(cases): State<Arc<UseCases>>,

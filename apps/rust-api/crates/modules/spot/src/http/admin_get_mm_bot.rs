@@ -81,7 +81,7 @@ impl From<AdminMmBot> for MmBotBody {
     tag = "admin-spot",
     summary = "The market-maker bot: status and inventory",
     security(("adminBearer" = [])),
-    responses((status = 200, description = "OK", body = MmBotResponse))
+    responses((status = 200, description = "OK", body = MmBotResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired)
 )]
 pub(super) async fn admin_get_mm_bot(
     State(cases): State<Arc<UseCases>>,

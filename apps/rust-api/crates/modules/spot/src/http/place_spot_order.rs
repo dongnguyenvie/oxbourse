@@ -62,7 +62,11 @@ pub struct PlaceSpotOrderRequest {
     request_body = PlaceSpotOrderRequest,
     responses(
         (status = 200, description = "The engine answered: the order as it stands (status rejected for an engine reject)", body = SpotOrderResponse),
-        (status = 202, description = "Durable on the log, not answered yet: poll getSpotOrder (XAP-5)", body = SpotOrderResponse)
+        (status = 202, description = "Durable on the log, not answered yet: poll getSpotOrder (XAP-5)", body = SpotOrderResponse),
+        (status = 409, description = "Refused by the market or the account: MARKET_HALTED, INSUFFICIENT_FUNDS, IDEMPOTENCY_CONFLICT (a repeated Idempotency-Key with another body), UNKNOWN_SYMBOL", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        (status = 503, description = "The engine queue is full: ENGINE_BUSY, ENGINE_UNAVAILABLE", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::Unauthorized,
+        oxb_kernel_http::openapi::ValidationFailed
     )
 )]
 pub(super) async fn place_spot_order(

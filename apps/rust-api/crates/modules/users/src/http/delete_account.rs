@@ -55,7 +55,7 @@ impl From<AccountDeletion> for DeleteAccountResponse {
     summary = "Delete my account",
     security(("memberBearer" = [])),
     request_body = DeleteAccountRequest,
-    responses((status = 200, description = "OK", body = DeleteAccountResponse))
+    responses((status = 200, description = "OK", body = DeleteAccountResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn delete_account(
     State(cases): State<Arc<UseCases>>,

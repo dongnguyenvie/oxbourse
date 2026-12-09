@@ -27,7 +27,7 @@ pub struct AccountsResponse {
     tag = "admin-accounts",
     summary = "Staff accounts",
     security(("adminBearer" = [])),
-    responses((status = 200, description = "OK", body = AccountsResponse))
+    responses((status = 200, description = "OK", body = AccountsResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired)
 )]
 pub(super) async fn admin_accounts(
     State(cases): State<Arc<UseCases>>,

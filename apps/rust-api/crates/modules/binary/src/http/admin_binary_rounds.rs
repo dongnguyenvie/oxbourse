@@ -49,7 +49,7 @@ pub struct AdminBinaryRoundsResponse {
     summary = "Rounds newest first with prices, totals and settlement status",
     security(("adminBearer" = [])),
     params(AdminBinaryRoundsQuery),
-    responses((status = 200, description = "OK", body = AdminBinaryRoundsResponse))
+    responses((status = 200, description = "OK", body = AdminBinaryRoundsResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn admin_binary_rounds(
     State(cases): State<Arc<UseCases>>,

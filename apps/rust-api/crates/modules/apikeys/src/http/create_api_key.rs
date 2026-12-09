@@ -45,7 +45,7 @@ pub struct CreateApiKeyResponse {
     description = "Needs an email OTP step-up within the last 5 minutes (SEC-9): 403 `STEP_UP_REQUIRED` otherwise.",
     security(("memberBearer" = [])),
     request_body = CreateApiKeyRequest,
-    responses((status = 201, description = "Created", body = CreateApiKeyResponse))
+    responses((status = 201, description = "Created", body = CreateApiKeyResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn create_api_key(
     State(cases): State<Arc<UseCases>>,

@@ -33,7 +33,7 @@ pub struct AdminFuturesFundingRatesQuery {
     summary = "The funding history of a perp market for the risk pages, newest first",
     security(("adminBearer" = [])),
     params(AdminFuturesFundingRatesQuery),
-    responses((status = 200, description = "OK", body = ListFuturesFundingRatesResponse))
+    responses((status = 200, description = "OK", body = ListFuturesFundingRatesResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn admin_futures_funding_rates(
     State(cases): State<Arc<UseCases>>,

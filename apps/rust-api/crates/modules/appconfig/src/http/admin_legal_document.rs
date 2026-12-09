@@ -37,7 +37,7 @@ pub struct AdminLegalDocumentQuery {
     summary = "Current legal document in a locale, as the console edits it (falls back to English)",
     security(("adminBearer" = [])),
     params(AdminLegalDocumentPath, AdminLegalDocumentQuery),
-    responses((status = 200, description = "OK", body = LegalDocumentResponse))
+    responses((status = 200, description = "OK", body = LegalDocumentResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
 )]
 pub(super) async fn admin_legal_document(
     State(cases): State<Arc<UseCases>>,

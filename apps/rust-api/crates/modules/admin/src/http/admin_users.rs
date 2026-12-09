@@ -130,7 +130,7 @@ fn status_choice(s: MemberStatus) -> MemberStatusChoice {
     summary = "Search members (user:read); the email is masked without user:read_private",
     security(("adminBearer" = [])),
     params(AdminUsersQuery),
-    responses((status = 200, description = "OK", body = PageUserListItem))
+    responses((status = 200, description = "OK", body = PageUserListItem), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn admin_users(
     State(cases): State<Arc<UseCases>>,

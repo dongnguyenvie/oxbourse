@@ -44,7 +44,7 @@ fn levels(l: &[(u64, u128)]) -> Vec<[String; 2]> {
     tag = "futures",
     summary = "Top 20 levels per side of a perp book with its lastUpdateId",
     params(GetFuturesDepthQuery),
-    responses((status = 200, description = "OK", body = GetFuturesDepthResponse))
+    responses((status = 200, description = "OK", body = GetFuturesDepthResponse), oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn get_futures_depth(
     State(cases): State<Arc<UseCases>>,

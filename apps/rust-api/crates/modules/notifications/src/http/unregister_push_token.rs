@@ -27,7 +27,7 @@ pub struct UnregisterPushTokenQuery {
     summary = "Remove a push token",
     params(UnregisterPushTokenQuery),
     security(("memberBearer" = [])),
-    responses((status = 200, description = "OK", body = OkAckResponse))
+    responses((status = 200, description = "OK", body = OkAckResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn unregister_push_token(
     State(cases): State<Arc<UseCases>>,

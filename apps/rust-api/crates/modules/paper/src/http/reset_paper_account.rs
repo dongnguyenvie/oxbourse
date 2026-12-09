@@ -15,7 +15,7 @@ use crate::app::UseCases;
     tag = "paper",
     summary = "Reset the paper book to the faucet amount",
     security(("memberBearer" = [])),
-    responses((status = 200, description = "OK", body = PaperAccountResponse))
+    responses((status = 200, description = "OK", body = PaperAccountResponse), oxb_kernel_http::openapi::Unauthorized)
 )]
 pub(super) async fn reset_paper_account(
     State(cases): State<Arc<UseCases>>,

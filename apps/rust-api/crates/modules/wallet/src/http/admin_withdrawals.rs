@@ -49,7 +49,7 @@ pub struct AdminWithdrawalsResponse {
     summary = "Withdrawals queue, oldest first",
     security(("adminBearer" = [])),
     params(AdminWithdrawalsQuery),
-    responses((status = 200, description = "OK", body = AdminWithdrawalsResponse))
+    responses((status = 200, description = "OK", body = AdminWithdrawalsResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn admin_withdrawals(
     State(cases): State<Arc<UseCases>>,

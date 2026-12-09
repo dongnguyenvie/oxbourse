@@ -32,7 +32,7 @@ pub struct CreateFaucetTopupRequest {
     security(("memberBearer" = [])),
     params(("Idempotency-Key" = String, Header, description = "1 to 128 printable ASCII characters; a repeat returns the first grant (XAP-2)")),
     request_body = CreateFaucetTopupRequest,
-    responses((status = 201, description = "Created", body = FaucetGrantOutput))
+    responses((status = 201, description = "Created", body = FaucetGrantOutput), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn create_faucet_topup(
     State(cases): State<Arc<UseCases>>,

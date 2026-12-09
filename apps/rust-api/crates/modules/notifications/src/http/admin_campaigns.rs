@@ -44,7 +44,7 @@ pub struct PageCampaign {
     summary = "Campaigns, newest first",
     security(("adminBearer" = [])),
     params(AdminCampaignsQuery),
-    responses((status = 200, description = "OK", body = PageCampaign))
+    responses((status = 200, description = "OK", body = PageCampaign), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn admin_campaigns(
     State(cases): State<Arc<UseCases>>,

@@ -61,7 +61,7 @@ pub struct AdminUpdateBinarySymbolResponse {
     security(("adminBearer" = [])),
     params(AdminUpdateBinarySymbolPath),
     request_body = AdminUpdateBinarySymbolRequest,
-    responses((status = 200, description = "OK", body = AdminUpdateBinarySymbolResponse))
+    responses((status = 200, description = "OK", body = AdminUpdateBinarySymbolResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
 )]
 pub(super) async fn admin_update_binary_symbol(
     State(cases): State<Arc<UseCases>>,

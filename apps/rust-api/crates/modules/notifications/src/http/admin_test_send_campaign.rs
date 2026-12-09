@@ -35,7 +35,7 @@ pub struct AdminTestSendCampaignRequest {
     security(("adminBearer" = [])),
     params(AdminTestSendCampaignPath),
     request_body = AdminTestSendCampaignRequest,
-    responses((status = 200, description = "OK", body = OkAckResponse))
+    responses((status = 200, description = "OK", body = OkAckResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
 )]
 pub(super) async fn admin_test_send_campaign(
     State(cases): State<Arc<UseCases>>,

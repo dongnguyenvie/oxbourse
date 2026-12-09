@@ -33,7 +33,7 @@ pub struct AdminFuturesLiquidationsQuery {
     summary = "The liquidation entries of the ledger with their effect on the fund, newest first",
     security(("adminBearer" = [])),
     params(AdminFuturesLiquidationsQuery),
-    responses((status = 200, description = "OK", body = PageAdminFuturesFundFlowBody))
+    responses((status = 200, description = "OK", body = PageAdminFuturesFundFlowBody), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn admin_futures_liquidations(
     State(cases): State<Arc<UseCases>>,

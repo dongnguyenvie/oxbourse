@@ -25,7 +25,7 @@ pub struct MyIdentitiesResponse {
     tag = "users",
     summary = "My sign-in methods",
     security(("memberBearer" = [])),
-    responses((status = 200, description = "OK", body = MyIdentitiesResponse))
+    responses((status = 200, description = "OK", body = MyIdentitiesResponse), oxb_kernel_http::openapi::Unauthorized)
 )]
 pub(super) async fn my_identities(
     State(cases): State<Arc<UseCases>>,

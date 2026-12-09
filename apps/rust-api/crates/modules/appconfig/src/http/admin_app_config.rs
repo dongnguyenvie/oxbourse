@@ -16,7 +16,7 @@ use crate::app::UseCases;
     tag = "admin-appconfig",
     summary = "App settings",
     security(("adminBearer" = [])),
-    responses((status = 200, description = "OK", body = AdminAppConfigResponse))
+    responses((status = 200, description = "OK", body = AdminAppConfigResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired)
 )]
 pub(super) async fn admin_app_config(
     State(cases): State<Arc<UseCases>>,

@@ -27,7 +27,7 @@ pub struct RequestStepUpOtpRequest {
     summary = "Email a step-up code to the signed-in member (money-moving actions, SEC-9)",
     security(("memberBearer" = [])),
     request_body = RequestStepUpOtpRequest,
-    responses((status = 200, description = "OK", body = RequestOtpResponse))
+    responses((status = 200, description = "OK", body = RequestOtpResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn request_step_up_otp(
     State(cases): State<Arc<UseCases>>,

@@ -26,7 +26,7 @@ pub struct UpdateNotificationPreferencesRequest {
     summary = "Change push toggles",
     request_body = UpdateNotificationPreferencesRequest,
     security(("memberBearer" = [])),
-    responses((status = 200, description = "OK", body = NotificationPreferencesResponse))
+    responses((status = 200, description = "OK", body = NotificationPreferencesResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn update_notification_preferences(
     State(cases): State<Arc<UseCases>>,

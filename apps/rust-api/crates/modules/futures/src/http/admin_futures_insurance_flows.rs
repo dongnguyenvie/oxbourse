@@ -33,7 +33,7 @@ pub struct AdminFuturesInsuranceFlowsQuery {
     summary = "The ledger entries that moved the insurance fund, newest first",
     security(("adminBearer" = [])),
     params(AdminFuturesInsuranceFlowsQuery),
-    responses((status = 200, description = "OK", body = PageAdminFuturesFundFlowBody))
+    responses((status = 200, description = "OK", body = PageAdminFuturesFundFlowBody), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn admin_futures_insurance_flows(
     State(cases): State<Arc<UseCases>>,

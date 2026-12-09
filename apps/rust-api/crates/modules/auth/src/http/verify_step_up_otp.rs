@@ -38,7 +38,7 @@ pub struct VerifyStepUpOtpResponse {
     summary = "Verify a step-up code: money-moving actions are allowed for 5 minutes (SEC-9)",
     security(("memberBearer" = [])),
     request_body = VerifyStepUpOtpRequest,
-    responses((status = 200, description = "OK", body = VerifyStepUpOtpResponse))
+    responses((status = 200, description = "OK", body = VerifyStepUpOtpResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn verify_step_up_otp(
     State(cases): State<Arc<UseCases>>,

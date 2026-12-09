@@ -57,7 +57,7 @@ pub struct AdminCreateAssetNetworkRequest {
     security(("adminBearer" = [])),
     params(AdminCreateAssetNetworkPath),
     request_body = AdminCreateAssetNetworkRequest,
-    responses((status = 201, description = "Created", body = AdminAssetResponse))
+    responses((status = 201, description = "Created", body = AdminAssetResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
 )]
 pub(super) async fn admin_create_asset_network(
     State(cases): State<Arc<UseCases>>,

@@ -33,7 +33,7 @@ pub struct AdminCreateAssetRequest {
     summary = "Add an asset",
     security(("adminBearer" = [])),
     request_body = AdminCreateAssetRequest,
-    responses((status = 201, description = "Created", body = AdminAssetResponse))
+    responses((status = 201, description = "Created", body = AdminAssetResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn admin_create_asset(
     State(cases): State<Arc<UseCases>>,

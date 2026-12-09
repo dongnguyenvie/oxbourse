@@ -55,7 +55,7 @@ pub struct AdminSupportRequestsResponse {
     summary = "Support inbox: SAFETY first, then oldest first",
     security(("adminBearer" = [])),
     params(AdminSupportRequestsQuery),
-    responses((status = 200, description = "OK", body = AdminSupportRequestsResponse))
+    responses((status = 200, description = "OK", body = AdminSupportRequestsResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn admin_support_requests(
     State(cases): State<Arc<UseCases>>,

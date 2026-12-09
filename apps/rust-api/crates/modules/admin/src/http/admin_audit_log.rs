@@ -126,7 +126,7 @@ fn instant(location: &str, v: Option<String>) -> Result<Option<DateTime<Utc>>, A
     summary = "Audit log, newest first",
     security(("adminBearer" = [])),
     params(AdminAuditLogQuery),
-    responses((status = 200, description = "OK", body = PageAuditEntryBody))
+    responses((status = 200, description = "OK", body = PageAuditEntryBody), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn admin_audit_log(
     State(cases): State<Arc<UseCases>>,

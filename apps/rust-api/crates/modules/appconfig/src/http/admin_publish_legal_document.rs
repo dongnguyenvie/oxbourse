@@ -60,7 +60,7 @@ pub struct AdminPublishLegalDocumentResponse {
     summary = "Publish a legal document version",
     security(("adminBearer" = [])),
     request_body = AdminPublishLegalDocumentRequest,
-    responses((status = 201, description = "Created", body = AdminPublishLegalDocumentResponse))
+    responses((status = 201, description = "Created", body = AdminPublishLegalDocumentResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn admin_publish_legal_document(
     State(cases): State<Arc<UseCases>>,
