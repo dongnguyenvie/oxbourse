@@ -49,7 +49,7 @@ Area specs: [Ledger](/specs/oxbourse/ledger), [Wallet](/specs/oxbourse/wallet),
 |---|---|
 | EXC-10 | Amounts are integers in an asset's minor units (`i128` in Rust, `numeric(39,0)` in Postgres, decimal strings in JSON). Prices and rates are `rust_decimal::Decimal` with a fixed per-symbol tick. `f32` / `f64` never hold money, price, size or rate; `clippy::float_arithmetic` is denied in engine, ledger and risk crates. |
 | EXC-11 | Rounding is explicit and always against the member: fees and losses round up, payouts and credits round down, in the asset's minor unit. The remainder goes to the fee account so the ledger balances (LED-3). |
-| EXC-12 | JSON carries amounts, prices and sizes as strings; clients parse them with a decimal library, never `Number` (`packages/core` money helpers). |
+| EXC-12 | JSON carries amounts, prices and sizes as strings: an amount as an integer string of minor units, a price or size as a decimal string. Clients parse them with the `packages/core` money helpers (`bigint` minor units, `parseMinor` / `toDisplay` / `fromDisplay` with an explicit `Rounding`, `isOnTick`), never `Number`. |
 
 ## Architecture for scale
 
