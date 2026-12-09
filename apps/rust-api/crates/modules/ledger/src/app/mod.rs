@@ -15,7 +15,7 @@ pub use create_transfer::{CreateTransfer, CreateTransferInput};
 pub use ledger::Ledger;
 pub use list_balances::{ListBalances, ListBalancesFilter};
 pub use list_ledger_entries::{ListLedgerEntries, ListLedgerEntriesFilter};
-pub use writer::{EngineEntry, EnginePosting, EventDecoder, LedgerWriter};
+pub use writer::{EngineAccount, EngineEntry, EngineOp, EnginePosting, EventDecoder, LedgerWriter};
 
 use std::sync::Arc;
 

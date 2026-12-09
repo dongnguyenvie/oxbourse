@@ -254,7 +254,7 @@ pub(crate) async fn step(
     }
 }
 
-fn lazy_db(cfg: &Config) -> Result<Db, AppRunError> {
+pub(crate) fn lazy_db(cfg: &Config) -> Result<Db, AppRunError> {
     let mut o = DbOptions::new(cfg.db.url.expose().as_str());
     o.max_connections = cfg.db.max_open_conns.max(1);
     // A lazy pool keeps no idle connection at boot: the process starts with Postgres down and

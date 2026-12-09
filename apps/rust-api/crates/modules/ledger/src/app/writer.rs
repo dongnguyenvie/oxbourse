@@ -2,14 +2,19 @@
 //! `evt.<engine>.<shard>` from the event log (EXC-21) after its stored cursor, turns each event into
 //! ledger entries through the engine's [`EventDecoder`], and posts up to [`BATCH_MAX`] events per
 //! transaction with the cursor moved in that same transaction (LED-21, LED-22). Each entry's key is
-//! `<engine>:<shard>:<seq>` (LED-20), so a replay after a crash posts nothing twice.
+//! `<engine>:<shard>:<seq>` (LED-20), so a replay after a crash posts nothing twice. An entry may
+//! take parts of open holds found by their reference, and an event may release what a hold has
+//! left when its order leaves the engine (LED-13).
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use oxb_infra_eventlog::{EventLog, Record, Subject};
 use oxb_kernel_core::{AppError, Clock};
 use oxb_kernel_db::{Db, Tx};
-use oxb_mod_ledger_port::{AccountKey, Amount, EntryKind, NewEntry, NewPosting, Side};
+use oxb_mod_ledger_port::{
+    AccountKey, Amount, EntryKind, HoldCapture, NewEntry, NewPosting, Owner, Side, SubBalance,
+};
 use tokio::sync::mpsc;
 
 use crate::app::Ledger;
@@ -18,10 +23,27 @@ use crate::infra;
 /// Most events applied in one transaction (LED-21).
 pub const BATCH_MAX: usize = 500;
 
-/// One posting an engine event asks for: the account by its key, opened on first use.
+/// The account of an engine posting (LED-13, LED-22).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EngineAccount {
+    /// The account of this key, opened on first use.
+    Key(AccountKey),
+    /// The `locked` account of the open hold with this reference; the posting is a debit and its
+    /// amount is captured from the hold (LED-13).
+    Hold(String),
+    /// The account of `owner` and `sub_balance` in the asset, book and wallet of the open hold
+    /// with reference `hold`.
+    BesideHold {
+        hold: String,
+        owner: Owner,
+        sub_balance: SubBalance,
+    },
+}
+
+/// One posting an engine event asks for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EnginePosting {
-    pub account: AccountKey,
+    pub account: EngineAccount,
     pub side: Side,
     pub amount: Amount,
 }
@@ -34,14 +56,23 @@ pub struct EngineEntry {
     pub postings: Vec<EnginePosting>,
 }
 
-/// Turns one engine event into its ledger entries (none for an event that moves no money). Each
-/// engine supplies its own; it is pure, so a replay decodes the same entries.
+/// What an engine event asks of the ledger; each takes the next key of the event (LED-22).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EngineOp {
+    /// Post this entry.
+    Post(EngineEntry),
+    /// Release what the open hold with this reference has left (LED-11, LED-13); none open → no-op.
+    Release(String),
+}
+
+/// Turns one engine event into what it asks of the ledger (nothing for an event that moves no
+/// money). Each engine supplies its own; it is pure, so a replay decodes the same operations.
 pub trait EventDecoder: Send + Sync {
-    /// The entries of the event `payload`.
+    /// The operations of the event `payload`, in order.
     ///
     /// # Errors
     /// An event that cannot be decoded: the writer stops (LED-22).
-    fn entries(&self, payload: &[u8]) -> Result<Vec<EngineEntry>, AppError>;
+    fn ops(&self, payload: &[u8]) -> Result<Vec<EngineOp>, AppError>;
 }
 
 /// The idempotency key of the `index`-th entry of event `seq` (LED-20): `<engine>:<shard>:<seq>`,
@@ -144,21 +175,17 @@ impl LedgerWriter {
             return Ok(());
         };
         let mut tx = self.db.begin().await?;
-        let mut entries = 0usize;
+        let mut applied = 0usize;
         for record in batch {
-            for (index, e) in self
-                .decoder
-                .entries(&record.payload)?
-                .into_iter()
-                .enumerate()
-            {
-                let entry = self
-                    .resolve(&mut tx, e, entry_key(&self.subject, record.seq, index))
-                    .await?;
-                self.ledger.post(&mut tx, &entry).await.inspect_err(|err| {
+            let ops = self.decoder.ops(&record.payload).inspect_err(|err| {
+                tracing::error!(subject = name, seq = record.seq, error = %err, "ledger-writer could not decode an engine event");
+            })?;
+            for (index, op) in ops.into_iter().enumerate() {
+                let key = entry_key(&self.subject, record.seq, index);
+                self.apply_op(&mut tx, op, key).await.inspect_err(|err| {
                     tracing::error!(subject = name, seq = record.seq, error = %err, "ledger-writer refused an engine event");
                 })?;
-                entries += 1;
+                applied += 1;
             }
         }
         infra::set_writer_cursor(&mut tx, name, last, self.clock.now()).await?;
@@ -167,32 +194,100 @@ impl LedgerWriter {
             subject = name,
             last_seq = last,
             events = batch.len(),
-            entries,
+            ops = applied,
             "ledger-writer batch"
         );
         Ok(())
     }
 
+    async fn apply_op(&self, tx: &mut Tx<'_>, op: EngineOp, key: String) -> Result<(), AppError> {
+        match op {
+            EngineOp::Post(e) => {
+                let (entry, captures) = self.resolve(tx, e, key).await?;
+                self.ledger.post_capturing(tx, &entry, &captures).await?;
+            }
+            EngineOp::Release(reference) => {
+                if let Some(open) = infra::lock_open_hold_by_reference(tx, &reference).await? {
+                    self.ledger.release_hold(tx, open.hold.id, &key).await?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// The entry with its accounts found, and the hold parts its `Hold` postings take.
     async fn resolve(
         &self,
         tx: &mut Tx<'_>,
         e: EngineEntry,
         idempotency_key: String,
-    ) -> Result<NewEntry, AppError> {
+    ) -> Result<(NewEntry, Vec<HoldCapture>), AppError> {
+        let mut holds: HashMap<String, infra::OpenHold> = HashMap::new();
         let mut postings = Vec::with_capacity(e.postings.len());
+        let mut captures = Vec::new();
         for p in e.postings {
+            let account_id = match p.account {
+                EngineAccount::Key(key) => self.ledger.account(tx, &key).await?,
+                EngineAccount::Hold(reference) => {
+                    if p.side != Side::Debit {
+                        return Err(AppError::internal("a hold posting is a debit"));
+                    }
+                    let open = open_hold(tx, &mut holds, reference).await?;
+                    captures.push(HoldCapture {
+                        hold_id: open.hold.id,
+                        amount: p.amount,
+                    });
+                    open.hold.locked_account_id
+                }
+                EngineAccount::BesideHold {
+                    hold,
+                    owner,
+                    sub_balance,
+                } => {
+                    let open = open_hold(tx, &mut holds, hold).await?;
+                    let key = AccountKey {
+                        owner,
+                        asset_id: open.asset_id,
+                        book: open.book,
+                        wallet_type: open.wallet_type,
+                        sub_balance,
+                    };
+                    self.ledger.account(tx, &key).await?
+                }
+            };
             postings.push(NewPosting {
-                account_id: self.ledger.account(tx, &p.account).await?,
+                account_id,
                 side: p.side,
                 amount: p.amount,
             });
         }
-        Ok(NewEntry {
-            idempotency_key,
-            kind: e.kind,
-            reference: e.reference,
-            reverses_entry_id: None,
-            postings,
-        })
+        Ok((
+            NewEntry {
+                idempotency_key,
+                kind: e.kind,
+                reference: e.reference,
+                reverses_entry_id: None,
+                postings,
+            },
+            captures,
+        ))
     }
+}
+
+/// The open hold of `reference`, locked once per entry; none open is refused (the event names a
+/// hold its order must have, LED-22).
+async fn open_hold<'h>(
+    tx: &mut Tx<'_>,
+    holds: &'h mut HashMap<String, infra::OpenHold>,
+    reference: String,
+) -> Result<&'h infra::OpenHold, AppError> {
+    if !holds.contains_key(&reference) {
+        let open = infra::lock_open_hold_by_reference(tx, &reference)
+            .await?
+            .ok_or_else(|| AppError::internal(format!("no open hold {reference}")))?;
+        holds.insert(reference.clone(), open);
+    }
+    holds
+        .get(&reference)
+        .ok_or_else(|| AppError::internal("hold cache"))
 }
