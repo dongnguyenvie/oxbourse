@@ -150,7 +150,7 @@ impl VerifySns {
         let key = match self.public_key(&e.signing_cert_url).await {
             Ok(k) => k,
             Err(err) => {
-                tracing::warn!(err = %err, "sns verify failed");
+                tracing::warn!(error = %err, "sns verify failed");
                 return false;
             }
         };

@@ -188,7 +188,7 @@ impl Outbox {
     pub async fn send(self, realtime: &Arc<dyn Sender>) {
         for (member, envelope) in self.messages {
             if let Err(e) = realtime.send_to_user(&member.to_string(), &envelope).await {
-                tracing::warn!(%member, kind = %envelope.kind, err = %e, "futures stream: send failed");
+                tracing::warn!(member_id = %member, kind = %envelope.kind, error = %e, "futures stream: send failed");
             }
         }
     }

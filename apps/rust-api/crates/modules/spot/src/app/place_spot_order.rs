@@ -123,7 +123,7 @@ impl UseCases {
                 // SPT-14: the outcome of a failed append is unknown (a lost ack may follow a stored
                 // command), so the hold stays and the order stays `pending`: the projector ends it
                 // if the command is on the log, the sweep of stale pending orders if it is not.
-                tracing::warn!(order = id, err = %e, "spot: place append outcome unknown");
+                tracing::warn!(order = id, error = %e, "spot: place append outcome unknown");
                 return Ok(pending(self.stored(input.member_id, id).await?));
             }
         };
@@ -136,7 +136,7 @@ impl UseCases {
         )
         .await
         {
-            tracing::warn!(order = id, err = %e, "spot: command sequence not stored");
+            tracing::warn!(order = id, error = %e, "spot: command sequence not stored");
         }
 
         let stored = self.stored(input.member_id, id).await?;
@@ -149,7 +149,7 @@ impl UseCases {
             Ok(Some(batch)) => batch,
             Ok(None) => return Ok(pending(stored)),
             Err(e) => {
-                tracing::warn!(order = id, err = %e, "spot: answer not read");
+                tracing::warn!(order = id, error = %e, "spot: answer not read");
                 return Ok(pending(stored));
             }
         };
