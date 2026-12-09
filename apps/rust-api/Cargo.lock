@@ -3082,6 +3082,7 @@ dependencies = [
  "jsonwebtoken",
  "oxb_infra_audit",
  "oxb_infra_cache",
+ "oxb_infra_chain",
  "oxb_infra_events",
  "oxb_infra_mailer",
  "oxb_infra_observability",

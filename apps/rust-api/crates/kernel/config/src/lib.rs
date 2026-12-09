@@ -180,8 +180,19 @@ mod tests {
 
     #[test]
     fn defaults_match_env_example() {
-        let from_example = Config::from_vars(&example_vars()).expect("the example boots");
+        let mut from_example = Config::from_vars(&example_vars()).expect("the example boots");
         let from_empty = cfg(&[]).expect("an empty environment boots on defaults");
+        // The one value the example sets on purpose: the dev xpub of the mock signer's deposit
+        // keys (WAL-10); unset, deposit addresses are off.
+        assert!(
+            from_example
+                .signer
+                .deposit_xpub
+                .as_deref()
+                .is_some_and(|x| x.starts_with("xpub")),
+        );
+        assert_eq!(from_empty.signer.deposit_xpub, None);
+        from_example.signer.deposit_xpub = None;
         assert_eq!(format!("{from_example:?}"), format!("{from_empty:?}"));
         assert_eq!(from_empty.http.port, 7001);
         assert_eq!(from_empty.db.statement_timeout.as_millis(), 10_000);

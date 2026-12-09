@@ -66,3 +66,5 @@ tokio-tungstenite = "=0.29.0"
 futures-util.workspace = true
 jsonwebtoken.workspace = true
 base64.workspace = true
+# The anvil end-to-end suite reads the chain through the wallet's JSON-RPC transport (OXB-6.11).
+oxb_infra_chain = { path = "../infra/chain" }

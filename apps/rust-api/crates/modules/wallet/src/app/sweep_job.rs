@@ -32,10 +32,9 @@ use uuid::Uuid;
 use super::UseCases;
 use super::withdrawal_send_job::SendOutcome;
 use crate::domain::{
-    ERROR_MAX, GasAsset, HotLimit, NATIVE_TRANSFER_GAS, NetworkKind, SWEEP_BATCH, Sweep,
-    SweepCandidate, SweepKind, SweepStatus, TxCall, address_bytes, fee_caps, gas_limit, gas_paid,
-    is_final, ledger_amount, native_sweep_value, next_nonce, over_hot_limit, rebroadcast_due,
-    token_gas, withdrawal_call,
+    ERROR_MAX, GasAsset, HotLimit, NetworkKind, SWEEP_BATCH, Sweep, SweepCandidate, SweepKind,
+    SweepStatus, TxCall, address_bytes, fee_caps, gas_limit, gas_paid, is_final, ledger_amount,
+    native_sweep_value, next_nonce, over_hot_limit, rebroadcast_due, token_gas, withdrawal_call,
 };
 
 /// Open sweep-path transactions one pass follows at most.
@@ -378,7 +377,18 @@ impl UseCases {
         let (tip, max_fee) = fee_caps(base_fee, suggested_tip);
         let plan = match &c.kind {
             NetworkKind::Native => {
-                let Some(value) = native_sweep_value(balance, max_fee) else {
+                // The estimate is of a small value: the balance less the gas is not known before it.
+                let Some(estimate) = self
+                    .writer
+                    .estimate_gas(&c.deposit_address, &Address(hot).to_hex(), 1, &[])
+                    .await?
+                else {
+                    return Ok(Signed::Skipped);
+                };
+                let gas = gas_limit(estimate).ok_or_else(|| {
+                    AppError::internal("gas estimate of the sweep beyond the cap")
+                })?;
+                let Some(value) = native_sweep_value(balance, gas, max_fee) else {
                     return Ok(Signed::Skipped);
                 };
                 Plan {
@@ -394,7 +404,7 @@ impl UseCases {
                         data: Vec::new(),
                     },
                     value,
-                    gas: NATIVE_TRANSFER_GAS,
+                    gas,
                     tip,
                     max_fee,
                     head,
@@ -414,11 +424,17 @@ impl UseCases {
                     .ok_or_else(|| AppError::internal("bad token contract"))?;
                 let call = withdrawal_call(&c.kind, hot, Some(contract_bytes), balance)
                     .ok_or_else(|| AppError::internal("token network without a contract"))?;
-                let gas = gas_limit(
-                    self.writer
-                        .estimate_gas(&c.deposit_address, contract, 0, &call.data)
-                        .await?,
-                );
+                let Some(estimate) = self
+                    .writer
+                    .estimate_gas(&c.deposit_address, contract, 0, &call.data)
+                    .await?
+                else {
+                    tracing::warn!(chain_id, network_id = %c.network_id, "wallet_sweep_reverts: the token sweep reverts on estimate");
+                    return Ok(Signed::Skipped);
+                };
+                let gas = gas_limit(estimate).ok_or_else(|| {
+                    AppError::internal("gas estimate of the sweep beyond the cap")
+                })?;
                 let coin_held = self.writer.native_balance(&c.deposit_address).await?;
                 match token_gas(coin_held, gas, base_fee, tip, max_fee) {
                     Ok(cap) => Plan {
@@ -439,6 +455,16 @@ impl UseCases {
                     Err(top_up) => {
                         let deposit = address_bytes(&c.deposit_address)
                             .ok_or_else(|| AppError::internal("bad deposit address"))?;
+                        let Some(estimate) = self
+                            .writer
+                            .estimate_gas(&Address(hot).to_hex(), &c.deposit_address, top_up, &[])
+                            .await?
+                        else {
+                            return Ok(Signed::Skipped);
+                        };
+                        let top_up_gas = gas_limit(estimate).ok_or_else(|| {
+                            AppError::internal("gas estimate of the top-up beyond the cap")
+                        })?;
                         Plan {
                             kind: SweepKind::GasTopUp,
                             candidate: c,
@@ -452,7 +478,7 @@ impl UseCases {
                                 data: Vec::new(),
                             },
                             value: top_up,
-                            gas: NATIVE_TRANSFER_GAS,
+                            gas: top_up_gas,
                             tip,
                             max_fee,
                             head,
