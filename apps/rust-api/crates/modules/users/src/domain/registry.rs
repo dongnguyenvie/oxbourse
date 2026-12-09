@@ -196,4 +196,11 @@ pub const REGISTRY: &[DataFate] = &[
             "Financial records: the ledger is append-only and kept for reconciliation (LED-4).",
         ),
     },
+    // binary
+    DataFate {
+        table: "binary_orders",
+        fate: Fate::Keep(
+            "Financial records: stakes and payouts match ledger entries and the pool, kept for reconciliation (BIN-13, LED-4).",
+        ),
+    },
 ];
