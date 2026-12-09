@@ -4,8 +4,8 @@ use std::collections::HashMap;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use rb_kernel_db::{Conn, DbError, first, uuids};
-use rb_mod_safety_port::{
+use oxb_kernel_db::{Conn, DbError, first, uuids};
+use oxb_mod_safety_port::{
     ModerationCounts, ModerationFlag, ModerationReport, ModerationSnapshot, ModerationTargetStat,
 };
 use serde_json::Value;

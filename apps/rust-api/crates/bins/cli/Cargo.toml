@@ -1,5 +1,5 @@
 [package]
-name = "rb_bin_cli"
+name = "oxb_bin_cli"
 version = "0.0.0"
 edition = "2024"
 publish = false
@@ -8,12 +8,12 @@ publish = false
 workspace = true
 
 [dependencies]
-rb_app = { path = "../../app" }
-rb_kernel_config = { path = "../../kernel/config" }
-rb_kernel_http = { path = "../../kernel/http" }
-rb_kernel_core = { path = "../../kernel/core" }
-rb_kernel_db = { path = "../../kernel/db" }
-rb_infra_security = { path = "../../infra/security" }
+oxb_app = { path = "../../app" }
+oxb_kernel_config = { path = "../../kernel/config" }
+oxb_kernel_http = { path = "../../kernel/http" }
+oxb_kernel_core = { path = "../../kernel/core" }
+oxb_kernel_db = { path = "../../kernel/db" }
+oxb_infra_security = { path = "../../infra/security" }
 anyhow.workspace = true
 chrono.workspace = true
 sqlx.workspace = true

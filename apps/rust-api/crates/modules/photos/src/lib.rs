@@ -1,4 +1,4 @@
-//! `rb_mod_photos`: the member photo gallery: uploads through the files module, order, delete and
+//! `oxb_mod_photos`: the member photo gallery: uploads through the files module, order, delete and
 //! the first-photo reads other modules consume (PHO-1..12, ENG-342).
 //!
 //! Layout every module follows (RB-1 Design):
@@ -8,7 +8,7 @@
 //! - [`http`]: one file per operation (handler, query / path / body DTOs), plus the router.
 //!
 //! `PhotosModule::new` only wires structs: no query, no dial (the offline build of
-//! `rb_bin_cli openapi` calls it).
+//! `oxb_bin_cli openapi` calls it).
 
 pub mod app;
 pub mod domain;
@@ -19,14 +19,14 @@ pub use app::{Blocks, Consumers, Files, Members, PhotosProvider};
 
 use std::sync::Arc;
 
-use rb_kernel_platform::{Deps, Module, ModuleRouter};
+use oxb_kernel_platform::{Deps, Module, ModuleRouter};
 
 use crate::app::{Components, UseCases};
 
 /// The module name: the tag of its operations and its job lane.
 pub const NAME: &str = "photos";
 
-/// The photos module, built once at boot by `rb_app::modules::photos`.
+/// The photos module, built once at boot by `oxb_app::modules::photos`.
 pub struct PhotosModule {
     cases: Arc<UseCases>,
 }
@@ -69,7 +69,7 @@ mod tests {
     #[tokio::test]
     async fn router_operations() {
         let h = crate::app::testing::Harness::new();
-        let (_, doc) = rb_kernel_http::OpenApiRouter::new()
+        let (_, doc) = oxb_kernel_http::OpenApiRouter::new()
             .nest("/v1", crate::http::router(h.cases.clone()))
             .split_for_parts();
         let v = serde_json::to_value(&doc).unwrap();

@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use chrono::{DateTime, Utc};
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::FileFeatureType;
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::FileFeatureType;
 
 use super::{UploadRequest, UseCases};
 use crate::domain::errors::{photo_invalid, photos_max};

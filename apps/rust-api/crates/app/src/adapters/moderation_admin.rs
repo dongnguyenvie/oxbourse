@@ -1,14 +1,14 @@
-//! `rb_mod_moderation` consumes the staff accounts of the admin module (ENG-583): moderators carry
+//! `oxb_mod_moderation` consumes the staff accounts of the admin module (ENG-583): moderators carry
 //! no name, the console shows their email.
 
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
 use async_trait::async_trait;
-use rb_kernel_core::AppError;
-use rb_kernel_platform::Deps;
-use rb_mod_admin::app::ModerationReadsProvider;
-use rb_mod_moderation::Staff;
+use oxb_kernel_core::AppError;
+use oxb_kernel_platform::Deps;
+use oxb_mod_admin::app::ModerationReadsProvider;
+use oxb_mod_moderation::Staff;
 
 use super::admin_users_consumers;
 
@@ -29,7 +29,7 @@ impl ModerationAdmin {
 
     fn reads(&self) -> &Arc<ModerationReadsProvider> {
         self.reads.get_or_init(|| {
-            rb_mod_admin::moderation_reads(&self.deps, admin_users_consumers(&self.deps))
+            oxb_mod_admin::moderation_reads(&self.deps, admin_users_consumers(&self.deps))
         })
     }
 }

@@ -1,11 +1,11 @@
 //! The traits the use cases need: the repository (implemented by `infra::PgStore`) and the
-//! providers of other modules (implemented in `rb_app::adapters`, ENG-583).
+//! providers of other modules (implemented in `oxb_app::adapters`, ENG-583).
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use rb_kernel_core::AppError;
-use rb_kernel_db::{Conn, DbError};
-use rb_mod_subscriptions_port::SubscriptionsExport;
+use oxb_kernel_core::AppError;
+use oxb_kernel_db::{Conn, DbError};
+use oxb_mod_subscriptions_port::SubscriptionsExport;
 
 use crate::domain::{Entitlement, StoreNotification, StoreTransaction};
 

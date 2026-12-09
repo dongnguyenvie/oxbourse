@@ -149,7 +149,7 @@ impl JobRegistry {
         Ok(self)
     }
 
-    /// Merges the registrations of `other` (one registry per module, merged by `rb_app`).
+    /// Merges the registrations of `other` (one registry per module, merged by `oxb_app`).
     pub fn merge(&mut self, other: JobRegistry) -> Result<&mut Self, QueueError> {
         for (name, reg) in other.handlers {
             if self.handlers.contains_key(&name) {

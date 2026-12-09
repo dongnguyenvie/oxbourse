@@ -1,16 +1,16 @@
-//! `rb_mod_users` consumes the member search filters and list marks of subscriptions and moderation
+//! `oxb_mod_users` consumes the member search filters and list marks of subscriptions and moderation
 //! (ENG-583, ADM-8, ADM-9).
 
 use std::collections::HashSet;
 
 use async_trait::async_trait;
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::SubscriptionTier;
-use rb_kernel_db::Db;
-use rb_kernel_platform::Deps;
-use rb_mod_safety::SafetyProvider;
-use rb_mod_subscriptions::SubscriptionsProvider;
-use rb_mod_users::AdminIndex;
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::SubscriptionTier;
+use oxb_kernel_db::Db;
+use oxb_kernel_platform::Deps;
+use oxb_mod_safety::SafetyProvider;
+use oxb_mod_subscriptions::SubscriptionsProvider;
+use oxb_mod_users::AdminIndex;
 
 /// Paid entitlements from subscriptions; flags and reports from the safety module's moderation reads.
 pub struct UsersAdminIndex {
@@ -22,8 +22,8 @@ pub struct UsersAdminIndex {
 impl UsersAdminIndex {
     pub fn new(deps: &Deps) -> Self {
         Self {
-            subscriptions: rb_mod_subscriptions::provider(deps),
-            safety: rb_mod_safety::provider(deps),
+            subscriptions: oxb_mod_subscriptions::provider(deps),
+            safety: oxb_mod_safety::provider(deps),
             db: deps.db.clone(),
         }
     }

@@ -213,7 +213,7 @@ next to the total, which has an empty dimension key):
 | Rule | Value |
 |---|---|
 | ADM-47 | `/admin/metrics` has a date range (presets Last 7 / 30 / 90 days ending yesterday, default 30, or custom from / to), a platform filter (All, iOS, Android, Web), a KPI tile per metric (period value, change vs previous period, green up / red down, red up for reports and bans) and a line chart per metric over the range, one line per dimension where it has them (sign-ups by platform, subscriptions by store, revenue by store and currency). A day with no aggregate yet reads 0; the page notes that the latest day appears after 00:30. |
-| ADM-48 | Export CSV downloads what is on screen: one row per day and metric dimension (`date,metric,dimension,value`), file name `go-ts-boilerplate-metrics-<from>-<to>.csv`. Revenue rows are only there with `revenue:read`. |
+| ADM-48 | Export CSV downloads what is on screen: one row per day and metric dimension (`date,metric,dimension,value`), file name `oxbourse-metrics-<from>-<to>.csv`. Revenue rows are only there with `revenue:read`. |
 
 ## Acceptance
 

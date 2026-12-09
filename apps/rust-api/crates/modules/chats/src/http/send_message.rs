@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use axum::extract::State;
-use rb_kernel_http::{HttpResult, Json, MemberAuth, Path};
+use oxb_kernel_http::{HttpResult, Json, MemberAuth, Path};
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 
@@ -90,7 +90,7 @@ pub(super) async fn send_message(
 mod tests {
     use crate::app::testing::Harness;
     use crate::http::testcall::on;
-    use rb_kernel_core::ids;
+    use oxb_kernel_core::ids;
     use serde_json::json;
 
     #[tokio::test]

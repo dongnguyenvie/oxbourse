@@ -1,4 +1,4 @@
-use rb_kernel_core::enums::Locale;
+use oxb_kernel_core::enums::Locale;
 
 use super::UseCases;
 
@@ -30,7 +30,7 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     use crate::app::testing::Harness;
-    use rb_kernel_core::enums::Locale;
+    use oxb_kernel_core::enums::Locale;
     use std::sync::atomic::Ordering;
 
     #[tokio::test]

@@ -59,7 +59,6 @@ export const GROUPS = [
       '(?i:go-ts-boilerplate)',
       '(?i:rust-ts-boilerplate)',
       'com\\.example\\.boilerplate',
-      'specs/oxbourse',
       '(?<![A-Za-z0-9])BP-[0-9]+',
     ],
   },

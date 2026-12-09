@@ -1,12 +1,12 @@
-//! The HTTP layer: the one operation `realtime`, a WebSocket upgrade. `router` lists it; `rb_app`
+//! The HTTP layer: the one operation `realtime`, a WebSocket upgrade. `router` lists it; `oxb_app`
 //! nests the result under `/v1`.
 
 mod realtime;
 
 use std::sync::Arc;
 
-use rb_kernel_http::{ModuleRouter, OpenApiRouter, routes};
-use rb_mod_realtime_port::Event;
+use oxb_kernel_http::{ModuleRouter, OpenApiRouter, routes};
+use oxb_mod_realtime_port::Event;
 
 use crate::app::UseCases;
 

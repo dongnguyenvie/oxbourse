@@ -1,10 +1,10 @@
-//! The provider other modules consume: `rb_app` adapts it to the trait a consumer declares
-//! (ENG-583). It answers in the DTOs of `rb_mod_appconfig_port`.
+//! The provider other modules consume: `oxb_app` adapts it to the trait a consumer declares
+//! (ENG-583). It answers in the DTOs of `oxb_mod_appconfig_port`.
 
 use std::sync::Arc;
 
-use rb_kernel_core::AppError;
-use rb_mod_appconfig_port::ConsentVersions;
+use oxb_kernel_core::AppError;
+use oxb_mod_appconfig_port::ConsentVersions;
 
 use super::UseCases;
 

@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use axum::extract::State;
-use rb_kernel_http::{HttpResult, Json, Path, Query};
+use oxb_kernel_http::{HttpResult, Json, Path, Query};
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 
@@ -59,7 +59,7 @@ pub(super) async fn legal_document(
 
 #[cfg(test)]
 mod tests {
-    use rb_kernel_core::enums::{LegalDocumentType::*, Locale};
+    use oxb_kernel_core::enums::{LegalDocumentType::*, Locale};
     use serde_json::json;
 
     use crate::testutil::*;

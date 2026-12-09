@@ -8,24 +8,24 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use chrono::{DateTime, TimeZone, Utc};
-use rb_infra_cache::Cache;
-use rb_infra_cache::memory::MemoryCache;
-use rb_infra_mailer::{Renderer, TemplatedMailer};
-use rb_infra_observability::NoopAnalytics;
-use rb_infra_queue::{BoxFuture, EnqueueOptions, Queue, QueueError};
-use rb_infra_ratelimit::FixedWindow;
-use rb_infra_security::JwtProvider;
-use rb_infra_sms::{Sender, SmsError};
-use rb_kernel_core::{AppError, Clock};
-use rb_kernel_db::{Conn, Db, DbError, DbOptions};
-use rb_kernel_http::Guards;
-use rb_kernel_testkit::CaptureMailer;
-use rb_mod_auth_port::{AppealOffer, BanListQuery, VerifiedIdentity};
-use rb_mod_users_port::{AuthMember, CreateAuthMemberError};
+use oxb_infra_cache::Cache;
+use oxb_infra_cache::memory::MemoryCache;
+use oxb_infra_mailer::{Renderer, TemplatedMailer};
+use oxb_infra_observability::NoopAnalytics;
+use oxb_infra_queue::{BoxFuture, EnqueueOptions, Queue, QueueError};
+use oxb_infra_ratelimit::FixedWindow;
+use oxb_infra_security::JwtProvider;
+use oxb_infra_sms::{Sender, SmsError};
+use oxb_kernel_core::{AppError, Clock};
+use oxb_kernel_db::{Conn, Db, DbError, DbOptions};
+use oxb_kernel_http::Guards;
+use oxb_kernel_testkit::CaptureMailer;
+use oxb_mod_auth_port::{AppealOffer, BanListQuery, VerifiedIdentity};
+use oxb_mod_users_port::{AuthMember, CreateAuthMemberError};
 
 use super::*;
 use crate::domain::{Consent, Identity, Session};
-use rb_mod_auth_port::{ClientMeta, DeviceInput};
+use oxb_mod_auth_port::{ClientMeta, DeviceInput};
 
 /// A clock that only moves when the test says so.
 pub struct FixedClock(pub Mutex<DateTime<Utc>>);
@@ -377,13 +377,13 @@ impl FakeEvents {
     }
 }
 
-impl rb_infra_events::Publisher for FakeEvents {
+impl oxb_infra_events::Publisher for FakeEvents {
     fn publish<'a, 'c>(
         &'a self,
-        tx: &'a mut rb_kernel_db::Tx<'c>,
+        tx: &'a mut oxb_kernel_db::Tx<'c>,
         topic: &'a str,
         payload: serde_json::Value,
-    ) -> rb_infra_queue::BoxFuture<'a, Result<(), rb_infra_events::EventsError>> {
+    ) -> oxb_infra_queue::BoxFuture<'a, Result<(), oxb_infra_events::EventsError>> {
         let sink = self.0.clone();
         let topic = topic.to_owned();
         tx.after_commit(async move { sink.lock().unwrap().push((topic, payload)) });
@@ -450,7 +450,7 @@ fn keys() -> &'static (String, String) {
     static KEYS: std::sync::OnceLock<(String, String)> = std::sync::OnceLock::new();
     KEYS.get_or_init(|| {
         use base64::Engine;
-        let dir = std::env::temp_dir().join(format!("rb-auth-keys-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("oxb-auth-keys-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let key = dir.join("k.pem");
         let run = |args: &[&str]| {
@@ -491,7 +491,7 @@ impl Sender for CaptureSms {
         &'a self,
         to: &'a str,
         body: &'a str,
-    ) -> rb_infra_sms::BoxFuture<'a, Result<(), SmsError>> {
+    ) -> oxb_infra_sms::BoxFuture<'a, Result<(), SmsError>> {
         let failed = self.fail.load(std::sync::atomic::Ordering::SeqCst);
         if !failed {
             self.sent.lock().unwrap().push((to.into(), body.into()));
@@ -511,7 +511,7 @@ fn template_dir() -> std::path::PathBuf {
 }
 
 fn write_templates() -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("rb-auth-templates-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("oxb-auth-templates-{}", std::process::id()));
     let _ = std::fs::create_dir_all(dir.join("otp"));
     std::fs::write(
         dir.join("manifest.json"),
@@ -719,7 +719,7 @@ impl Queue for OtpQueue {
             } else {
                 self.jobs.lock().unwrap().push((name.to_owned(), payload));
             }
-            Ok(rb_kernel_core::ids::new_string())
+            Ok(oxb_kernel_core::ids::new_string())
         })
     }
 
@@ -834,7 +834,7 @@ impl Harness {
                 if templates {
                     Renderer::new(template_dir())
                 } else {
-                    Renderer::new(std::env::temp_dir().join("rb-auth-no-templates"))
+                    Renderer::new(std::env::temp_dir().join("oxb-auth-no-templates"))
                 },
                 mail.clone(),
             )),

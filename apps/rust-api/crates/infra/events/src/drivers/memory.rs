@@ -8,8 +8,8 @@ use std::sync::{Arc, Mutex};
 use chrono::{DateTime, Utc};
 use tokio::sync::Notify;
 
-use rb_infra_queue::{BoxFuture, Queue};
-use rb_kernel_db::Tx;
+use oxb_infra_queue::{BoxFuture, Queue};
+use oxb_kernel_db::Tx;
 
 use crate::{BATCH_SIZE, Event, EventsError, Outbox, Publisher, Router, Routes, check_topic};
 
@@ -51,7 +51,7 @@ impl MemoryOutbox {
     pub fn record(&self, topic: &str, payload: serde_json::Value) -> Result<(), EventsError> {
         check_topic(topic)?;
         let event = Event {
-            id: rb_kernel_core::ids::new_string(),
+            id: oxb_kernel_core::ids::new_string(),
             topic: topic.to_owned(),
             payload,
             created_at: Utc::now(),

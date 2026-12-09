@@ -1,15 +1,15 @@
-//! `rb_mod_users` consumes the files each module adds to the data export (ACC-141, ENG-583): one
+//! `oxb_mod_users` consumes the files each module adds to the data export (ACC-141, ENG-583): one
 //! slot per module, empty until the module is ported.
 
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use rb_kernel_core::AppError;
-use rb_kernel_platform::Deps;
-use rb_mod_chats::ChatsProvider;
-use rb_mod_safety::SafetyProvider;
-use rb_mod_subscriptions::SubscriptionsProvider;
-use rb_mod_users::{ExportRecord, Exports, PhotosExport, SafetyExport};
+use oxb_kernel_core::AppError;
+use oxb_kernel_platform::Deps;
+use oxb_mod_chats::ChatsProvider;
+use oxb_mod_safety::SafetyProvider;
+use oxb_mod_subscriptions::SubscriptionsProvider;
+use oxb_mod_users::{ExportRecord, Exports, PhotosExport, SafetyExport};
 use serde_json::{Value, json};
 
 use super::UsersPhotos;
@@ -26,9 +26,9 @@ impl UsersExports {
     pub fn new(deps: &Deps) -> Self {
         Self {
             photos: UsersPhotos::new(deps),
-            chats: rb_mod_chats::provider(deps),
-            safety: rb_mod_safety::provider(deps),
-            subscriptions: rb_mod_subscriptions::provider(deps),
+            chats: oxb_mod_chats::provider(deps),
+            safety: oxb_mod_safety::provider(deps),
+            subscriptions: oxb_mod_subscriptions::provider(deps),
         }
     }
 }

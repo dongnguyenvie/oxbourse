@@ -5,13 +5,13 @@
 use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
-use rb_infra_cache::Cache;
-use rb_infra_events::{Publisher, PublisherExt};
-use rb_infra_observability::Analytics;
-use rb_kernel_core::enums::{Entitlement, SubscriptionTier};
-use rb_kernel_core::{AppError, Clock};
-use rb_kernel_db::{Conn, Tx};
-use rb_mod_subscriptions_port::{ENDED, STARTED, SubscriptionEvent};
+use oxb_infra_cache::Cache;
+use oxb_infra_events::{Publisher, PublisherExt};
+use oxb_infra_observability::Analytics;
+use oxb_kernel_core::enums::{Entitlement, SubscriptionTier};
+use oxb_kernel_core::{AppError, Clock};
+use oxb_kernel_db::{Conn, Tx};
+use oxb_mod_subscriptions_port::{ENDED, STARTED, SubscriptionEvent};
 use serde::{Deserialize, Serialize};
 
 use super::Repository;
@@ -204,9 +204,9 @@ fn or_unknown(s: Option<&str>) -> &str {
 mod tests {
     use std::time::Duration;
 
-    use rb_infra_cache::Cache;
-    use rb_kernel_core::enums::SubscriptionTier;
-    use rb_mod_subscriptions_port::{ENDED, STARTED, SubscriptionEvent};
+    use oxb_infra_cache::Cache;
+    use oxb_kernel_core::enums::SubscriptionTier;
+    use oxb_mod_subscriptions_port::{ENDED, STARTED, SubscriptionEvent};
 
     use super::key;
     use crate::app::testing::*;
@@ -263,7 +263,11 @@ mod tests {
         h.ent.invalidate(&u).await;
         assert!(
             h.ent
-                .has(h.db.conn(), &u, rb_kernel_core::enums::Entitlement::Premium)
+                .has(
+                    h.db.conn(),
+                    &u,
+                    oxb_kernel_core::enums::Entitlement::Premium
+                )
                 .await
                 .unwrap()
         );

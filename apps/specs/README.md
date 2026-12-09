@@ -61,7 +61,7 @@ in `order` (`src/core/corpus.ts`). A new spec file brings its own row, so no sha
 table is edited. `pnpm lint:spec` reads the rule prefixes from the same field
 (engineering.md ENG-92, ENG-541).
 
-`specs/oxbourse/_index.md` describes the `go-ts-boilerplate` folder in the tree
+`specs/oxbourse/_index.md` describes the `oxbourse` folder in the tree
 rather than adding a child node to it.
 
 ## Doc / Memory

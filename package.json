@@ -1,10 +1,10 @@
 {
-  "name": "rust-ts-boilerplate",
+  "name": "oxbourse",
   "version": "0.0.0",
   "private": true,
-  "description": "Rust + TypeScript boilerplate (API, web, spec); the API is being ported from Go to Rust",
+  "description": "Oxbourse: open-source self-hostable crypto exchange (Rust API, Nuxt web, spec hub)",
   "author": "dongnguyenvie",
-  "license": "UNLICENSED",
+  "license": "Apache-2.0",
   "scripts": {
     "dev": "turbo run dev",
     "build": "turbo run build",

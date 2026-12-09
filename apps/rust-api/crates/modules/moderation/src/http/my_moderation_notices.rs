@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use axum::extract::State;
 use chrono::{DateTime, Utc};
-use rb_kernel_http::{HttpResult, Json, MemberAuth};
+use oxb_kernel_http::{HttpResult, Json, MemberAuth};
 use serde::Serialize;
 use utoipa::ToSchema;
 
@@ -68,7 +68,7 @@ mod tests {
 
     use crate::app::testing::Harness;
     use crate::http::testcall::on;
-    use rb_kernel_core::enums::ModerationActionType as T;
+    use oxb_kernel_core::enums::ModerationActionType as T;
 
     #[tokio::test]
     async fn my_moderation_notices_http() {

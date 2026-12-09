@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use rb_kernel_core::AppError;
+use oxb_kernel_core::AppError;
 
 use super::{PhotoView, UseCases, photo_lock};
 use crate::domain::errors::invalid_order;
@@ -35,7 +35,7 @@ impl UseCases {
 
     async fn reorder_in(
         &self,
-        tx: &mut rb_kernel_db::Tx<'_>,
+        tx: &mut oxb_kernel_db::Tx<'_>,
         user_id: &str,
         ids: &[String],
     ) -> Result<Vec<crate::domain::Photo>, AppError> {

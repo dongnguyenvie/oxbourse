@@ -1,7 +1,7 @@
-use rb_infra_events::PublisherExt;
-use rb_kernel_core::AppError;
-use rb_kernel_db::Tx;
-use rb_mod_safety_port::{REPORTED, Reported};
+use oxb_infra_events::PublisherExt;
+use oxb_kernel_core::AppError;
+use oxb_kernel_db::Tx;
+use oxb_mod_safety_port::{REPORTED, Reported};
 
 use super::UseCases;
 
@@ -22,7 +22,7 @@ impl UseCases {
 
 #[cfg(test)]
 mod tests {
-    use rb_mod_safety_port::{REPORTED, Reported};
+    use oxb_mod_safety_port::{REPORTED, Reported};
 
     use crate::app::testing::Harness;
 
@@ -38,7 +38,7 @@ mod tests {
             priority: "NORMAL".into(),
         };
         // rolled back with the transaction: no row
-        let id = rb_kernel_core::ids::new_string();
+        let id = oxb_kernel_core::ids::new_string();
         let mut tx = h.db.begin().await.unwrap();
         h.cases
             .publish_reported(&mut tx, &event(&id))
@@ -47,7 +47,7 @@ mod tests {
         drop(tx);
         assert_eq!(h.outbox_rows(REPORTED, "reportId", &id).await, 0);
         // committed with it: exactly one row
-        let id = rb_kernel_core::ids::new_string();
+        let id = oxb_kernel_core::ids::new_string();
         let mut tx = h.db.begin().await.unwrap();
         h.cases
             .publish_reported(&mut tx, &event(&id))

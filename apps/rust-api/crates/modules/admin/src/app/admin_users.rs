@@ -1,6 +1,6 @@
-use rb_kernel_core::enums::PermissionKey;
-use rb_kernel_core::{AppError, Page};
-use rb_kernel_http::AdminPrincipal;
+use oxb_kernel_core::enums::PermissionKey;
+use oxb_kernel_core::{AppError, Page};
+use oxb_kernel_http::AdminPrincipal;
 
 use super::UseCases;
 use super::search_users::{UserListItem, UserSearch};

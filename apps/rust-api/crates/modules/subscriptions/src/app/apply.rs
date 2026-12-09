@@ -1,11 +1,11 @@
 //! Applies what a store reports to the member's transaction and entitlement (SUB-7, SUB-8, SUB-11).
 
-use rb_infra_storeverify::Subscription;
-use rb_kernel_core::enums::{
+use oxb_infra_storeverify::Subscription;
+use oxb_kernel_core::enums::{
     EntitlementSource, StoreTransactionStatus, SubscriptionStore, SubscriptionTier,
 };
-use rb_kernel_core::{AppError, ids};
-use rb_kernel_db::{ConstraintKind, DbError, Tx};
+use oxb_kernel_core::{AppError, ids};
+use oxb_kernel_db::{ConstraintKind, DbError, Tx};
 
 use super::UseCases;
 use crate::domain::{Entitlement, StoreTransaction, catalog, entitlement_of, errors};
@@ -202,8 +202,8 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     use chrono::Duration;
-    use rb_kernel_core::codes;
-    use rb_kernel_core::enums::{StoreTransactionStatus as S, SubscriptionStore as St};
+    use oxb_kernel_core::codes;
+    use oxb_kernel_core::enums::{StoreTransactionStatus as S, SubscriptionStore as St};
 
     use crate::app::testing::*;
 

@@ -1,4 +1,4 @@
-use rb_kernel_core::AppError;
+use oxb_kernel_core::AppError;
 
 use super::{UseCases, photo_lock};
 use crate::domain::errors::not_found;
@@ -34,12 +34,12 @@ impl UseCases {
 
     async fn delete_in(
         &self,
-        tx: &mut rb_kernel_db::Tx<'_>,
+        tx: &mut oxb_kernel_db::Tx<'_>,
         user_id: &str,
         photo_id: &str,
     ) -> Result<String, AppError> {
         self.repo.lock(tx.conn(), &photo_lock(user_id)).await?;
-        let photo = if rb_kernel_core::ids::valid(photo_id) {
+        let photo = if oxb_kernel_core::ids::valid(photo_id) {
             self.repo.live_photo(tx.conn(), user_id, photo_id).await?
         } else {
             None
@@ -57,7 +57,7 @@ impl UseCases {
 
 #[cfg(test)]
 mod tests {
-    use rb_kernel_core::enums::FileFeatureType;
+    use oxb_kernel_core::enums::FileFeatureType;
 
     use crate::app::ConfirmPhotoUploadInput;
     use crate::app::testing::{Harness, new_id};

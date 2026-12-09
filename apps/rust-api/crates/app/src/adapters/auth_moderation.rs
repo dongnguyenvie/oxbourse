@@ -1,14 +1,14 @@
-//! `rb_mod_auth` consumes the ban list and the appeal offers of the moderation module (ENG-583).
+//! `oxb_mod_auth` consumes the ban list and the appeal offers of the moderation module (ENG-583).
 //! The ban list and the appeal offers (a single-use token per sanction) come from moderation.
 
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use rb_kernel_core::AppError;
-use rb_kernel_platform::Deps;
-use rb_mod_auth::port::{AppealOffer, BanListQuery};
-use rb_mod_auth::{BanListChecker, SanctionAppeals};
-use rb_mod_moderation::{AppealOffers, BanQuery, ModerationProvider};
+use oxb_kernel_core::AppError;
+use oxb_kernel_platform::Deps;
+use oxb_mod_auth::port::{AppealOffer, BanListQuery};
+use oxb_mod_auth::{BanListChecker, SanctionAppeals};
+use oxb_mod_moderation::{AppealOffers, BanQuery, ModerationProvider};
 
 use super::ModerationUsers;
 
@@ -21,8 +21,8 @@ pub struct AuthModeration {
 impl AuthModeration {
     pub fn new(deps: &Deps) -> Self {
         Self {
-            moderation: rb_mod_moderation::provider(deps),
-            offers: rb_mod_moderation::appeal_offers(deps, Arc::new(ModerationUsers::new(deps))),
+            moderation: oxb_mod_moderation::provider(deps),
+            offers: oxb_mod_moderation::appeal_offers(deps, Arc::new(ModerationUsers::new(deps))),
         }
     }
 }
@@ -59,7 +59,7 @@ impl SanctionAppeals for AuthModeration {
     }
 }
 
-fn offer(o: rb_mod_moderation::AppealOffer) -> AppealOffer {
+fn offer(o: oxb_mod_moderation::AppealOffer) -> AppealOffer {
     AppealOffer {
         appeal_status: o.status,
         reason_category: o.reason_category,

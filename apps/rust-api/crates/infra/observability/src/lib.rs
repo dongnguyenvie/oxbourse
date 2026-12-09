@@ -1,4 +1,4 @@
-//! `rb_infra_observability`: logs, error tracking and product analytics (RB-1
+//! `oxb_infra_observability`: logs, error tracking and product analytics (RB-1
 //! Design, *Libraries*).
 //!
 //! - [`logging`]: `tracing-subscriber`, JSON in production and pretty elsewhere, level from

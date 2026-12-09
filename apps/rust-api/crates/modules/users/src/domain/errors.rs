@@ -1,9 +1,9 @@
 //! Refusals of the users module over the shared codes.
 
-use rb_kernel_core::{AppError, codes};
+use oxb_kernel_core::{AppError, codes};
 
 use super::user::step_name;
-use rb_kernel_core::enums::OnboardingStep;
+use oxb_kernel_core::enums::OnboardingStep;
 
 /// 400 `INVALID_FIRST_NAME`.
 pub fn invalid_first_name() -> AppError {

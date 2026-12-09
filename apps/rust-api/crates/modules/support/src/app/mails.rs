@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use rb_infra_queue::{EnqueueOptions, QueueExt};
+use oxb_infra_queue::{EnqueueOptions, QueueExt};
 use serde_json::{Value, json};
 
 use super::UseCases;

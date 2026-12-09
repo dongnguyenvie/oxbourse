@@ -1,6 +1,6 @@
 //! HTTP tests of the demo modules of RB-7 (safety, photos, chats, moderation, admin-moderation,
 //! subscriptions): the auth / RBAC matrix of all operations and the success shapes and problem codes
-//! of the member flows, on the real modules over a Postgres migrated by `rb_bin_cli migrate`
+//! of the member flows, on the real modules over a Postgres migrated by `oxb_bin_cli migrate`
 //! (`TEST_DATABASE_URL`, skipped when unset), driven in process through tower `oneshot` (RB-7.9).
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -9,8 +9,8 @@ mod admin_common;
 
 use admin_common::*;
 use chrono::{Duration, Utc};
-use rb_infra_security::{AUDIENCE_MEMBER, Claims};
-use rb_kernel_testkit::{email, seed_session, seed_user};
+use oxb_infra_security::{AUDIENCE_MEMBER, Claims};
+use oxb_kernel_testkit::{email, seed_session, seed_user};
 use serde_json::{Value, json};
 
 macro_rules! app {
@@ -18,7 +18,7 @@ macro_rules! app {
         match app_s3().await {
             Some(a) => a,
             None => {
-                eprintln!("skipped: set TEST_DATABASE_URL (after `rb_bin_cli migrate`)");
+                eprintln!("skipped: set TEST_DATABASE_URL (after `oxb_bin_cli migrate`)");
                 return;
             }
         }
@@ -52,8 +52,8 @@ async fn member(a: &App) -> (String, String) {
     let sid = seed_session(
         db,
         &id,
-        &rb_kernel_core::ids::new_string(),
-        &rb_kernel_core::ids::new_string(),
+        &oxb_kernel_core::ids::new_string(),
+        &oxb_kernel_core::ids::new_string(),
         Utc::now(),
     )
     .await;

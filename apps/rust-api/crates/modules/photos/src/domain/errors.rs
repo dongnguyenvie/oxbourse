@@ -1,6 +1,6 @@
 //! Refusals of the photos module over the shared codes.
 
-use rb_kernel_core::{AppError, codes};
+use oxb_kernel_core::{AppError, codes};
 
 /// 400 `PHOTOS_MAX`.
 pub fn photos_max() -> AppError {

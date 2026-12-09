@@ -2,7 +2,7 @@
 //! ENG-582).
 
 use chrono::{DateTime, Utc};
-use rb_kernel_db::Db;
+use oxb_kernel_db::Db;
 
 pub async fn close_now(db: &Db, id: &str) {
     sqlx::query("UPDATE conversations SET closed_at = now() WHERE id = $1::uuid")

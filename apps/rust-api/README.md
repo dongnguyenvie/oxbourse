@@ -4,8 +4,8 @@ Rust API of the boilerplate: a Cargo workspace (it replaced the earlier Go API, 
 time. Layout, libraries, dependency rules (ENG-580..599) and how to add a module:
 [`docs/rust-api-architecture.md`](../../docs/rust-api-architecture.md); agent rules: `CLAUDE.md`.
 
-Crate names are `rb_<group>_<name>`: `rb_bin_*` (bins), `rb_kernel_*`, `rb_infra_*`, `rb_mod_*`,
-`rb_app`. Dependencies are pinned once, exact, in `Cargo.toml` `[workspace.dependencies]`.
+Crate names are `oxb_<group>_<name>`: `oxb_bin_*` (bins), `oxb_kernel_*`, `oxb_infra_*`, `oxb_mod_*`,
+`oxb_app`. Dependencies are pinned once, exact, in `Cargo.toml` `[workspace.dependencies]`.
 
 Commands (from the repo root): `pnpm check:rust` (fmt, clippy, check), `pnpm gates:rust`.
 Checks: `pnpm check:rust-contract`, `pnpm --filter rust-api check:enums`,

@@ -1,8 +1,8 @@
 //! `adminAppealQueue` (MOD-84): the appeals of a status, pending oldest first. The cursor is a row
 //! offset (MOD-13).
 
-use rb_kernel_core::paging::{self, PageInfo, PageInput};
-use rb_kernel_core::{AppError, Page};
+use oxb_kernel_core::paging::{self, PageInfo, PageInput};
+use oxb_kernel_core::{AppError, Page};
 use serde::{Deserialize, Serialize};
 
 use super::UseCases;
@@ -54,8 +54,8 @@ impl UseCases {
 
 #[cfg(test)]
 mod tests {
-    use rb_kernel_core::PageInput;
-    use rb_kernel_core::enums::ModerationActionType as T;
+    use oxb_kernel_core::PageInput;
+    use oxb_kernel_core::enums::ModerationActionType as T;
 
     use crate::app::Meta;
     use crate::app::appeal_items::AppealItem;

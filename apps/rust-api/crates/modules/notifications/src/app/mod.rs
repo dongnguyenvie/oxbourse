@@ -41,15 +41,15 @@ pub(crate) mod testing;
 
 use std::sync::Arc;
 
-use rb_infra_audit::AuditWriter;
-use rb_infra_cache::Cache;
-use rb_infra_mailer::{Mailer, TemplatedMailer};
-use rb_infra_push::Sender;
-use rb_infra_queue::{JobError, Queue};
-use rb_infra_ratelimit::Limiter;
-use rb_kernel_core::{AppError, Clock};
-use rb_kernel_db::Db;
-use rb_kernel_http::{GuardState, Guards};
+use oxb_infra_audit::AuditWriter;
+use oxb_infra_cache::Cache;
+use oxb_infra_mailer::{Mailer, TemplatedMailer};
+use oxb_infra_push::Sender;
+use oxb_infra_queue::{JobError, Queue};
+use oxb_infra_ratelimit::Limiter;
+use oxb_kernel_core::{AppError, Clock};
+use oxb_kernel_db::Db;
+use oxb_kernel_http::{GuardState, Guards};
 
 pub use campaign::{AdminMeta, CampaignRepository, DeliveryRepository, Transition};
 pub use get_consent::{Consent, ConsentEvent, ConsentRepository, ConsentState, Suppression};

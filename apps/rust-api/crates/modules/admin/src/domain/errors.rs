@@ -1,10 +1,10 @@
 //! The errors of the admin module (packages/core `AdminErrorCode`).
 //!
-//! The admin codes are not in `rb_kernel_core::codes` yet; they are declared here with their exact
+//! The admin codes are not in `oxb_kernel_core::codes` yet; they are declared here with their exact
 //! strings (RB-4.1 Notes) and move there when the kernel lists them.
 
 use chrono::{DateTime, SecondsFormat, Utc};
-use rb_kernel_core::{AppError, FieldError, codes};
+use oxb_kernel_core::{AppError, FieldError, codes};
 
 pub const INVALID_CREDENTIALS: &str = "INVALID_CREDENTIALS";
 pub const INVALID_TOTP: &str = "INVALID_TOTP";

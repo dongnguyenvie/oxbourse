@@ -10,13 +10,13 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use chrono::{DateTime, TimeZone, Utc};
-use rb_infra_cache::memory::MemoryCache;
-use rb_infra_events::{EventsError, PostgresOutbox, Publisher};
-use rb_infra_queue::{BoxFuture, QueueService};
-use rb_infra_ratelimit::FixedWindow;
-use rb_kernel_core::{AppError, Clock, ids};
-use rb_kernel_db::{Conn, Db, DbError, DbOptions, Tx};
-use rb_kernel_http::{Guards, MemberPrincipal, MemberValidator};
+use oxb_infra_cache::memory::MemoryCache;
+use oxb_infra_events::{EventsError, PostgresOutbox, Publisher};
+use oxb_infra_queue::{BoxFuture, QueueService};
+use oxb_infra_ratelimit::FixedWindow;
+use oxb_kernel_core::{AppError, Clock, ids};
+use oxb_kernel_db::{Conn, Db, DbError, DbOptions, Tx};
+use oxb_kernel_http::{Guards, MemberPrincipal, MemberValidator};
 
 use super::*;
 use crate::domain::{Block, Report, ReportSnapshot, UserFlag};
@@ -432,7 +432,7 @@ impl MemberValidator for TokenIsUser {
     fn validate_member_token<'a>(
         &'a self,
         token: &'a str,
-    ) -> rb_kernel_http::ValidateFuture<'a, MemberPrincipal> {
+    ) -> oxb_kernel_http::ValidateFuture<'a, MemberPrincipal> {
         Box::pin(std::future::ready(Ok(MemberPrincipal {
             user_id: token.to_owned(),
             session_id: "s".into(),
@@ -502,7 +502,7 @@ impl Harness {
         } else {
             (repo.clone(), events.clone())
         };
-        let cache: Arc<dyn rb_infra_cache::Cache> = Arc::new(MemoryCache::new(1000));
+        let cache: Arc<dyn oxb_infra_cache::Cache> = Arc::new(MemoryCache::new(1000));
         let core = SafetyProvider::new(
             repo_dyn,
             Arc::new(PgStore),

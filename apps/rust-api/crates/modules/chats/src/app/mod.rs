@@ -45,14 +45,14 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use rb_infra_cache::Cache;
-use rb_infra_events::Publisher;
-use rb_infra_observability::Analytics;
-use rb_infra_ratelimit::Limiter;
-use rb_kernel_core::enums::FileFeatureType;
-use rb_kernel_core::{AppError, Clock};
-use rb_kernel_db::{Conn, Db, DbError};
-use rb_kernel_http::{GuardState, Guards};
+use oxb_infra_cache::Cache;
+use oxb_infra_events::Publisher;
+use oxb_infra_observability::Analytics;
+use oxb_infra_ratelimit::Limiter;
+use oxb_kernel_core::enums::FileFeatureType;
+use oxb_kernel_core::{AppError, Clock};
+use oxb_kernel_db::{Conn, Db, DbError};
+use oxb_kernel_http::{GuardState, Guards};
 
 use crate::domain::{ConversationRow, Member, Message};
 
@@ -210,7 +210,7 @@ pub struct UploadedFile {
     pub feature_type: FileFeatureType,
 }
 
-/// The files module as chats consumes it; `rb_app` adapts it in `adapters/chats_files.rs`
+/// The files module as chats consumes it; `oxb_app` adapts it in `adapters/chats_files.rs`
 /// (ENG-583).
 #[async_trait]
 pub trait Files: Send + Sync {
@@ -268,7 +268,7 @@ pub trait Announcer: Send + Sync {
     async fn conversation_read(&self, user_id: &str, receipt: &ReadReceipt);
 }
 
-/// The providers chats consumes, bound at boot by `rb_app::modules::chats`.
+/// The providers chats consumes, bound at boot by `oxb_app::modules::chats`.
 #[derive(Clone)]
 pub struct Consumers {
     pub files: Arc<dyn Files>,

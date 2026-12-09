@@ -2,8 +2,8 @@
 //! delivery and one `marketing.send` job per eligible member, paced at `SENDS_PER_SECOND` across
 //! the whole dispatch.
 
-use rb_infra_queue::{EnqueueOptions, JobError, QueueExt};
-use rb_kernel_core::ids;
+use oxb_infra_queue::{EnqueueOptions, JobError, QueueExt};
+use oxb_kernel_core::ids;
 
 use super::UseCases;
 use super::retry;
@@ -109,7 +109,7 @@ impl UseCases {
 mod tests {
     use super::*;
     use crate::app::testing::Harness;
-    use rb_kernel_core::enums::CampaignStatus;
+    use oxb_kernel_core::enums::CampaignStatus;
 
     #[tokio::test]
     async fn dispatch_campaign_rules() {

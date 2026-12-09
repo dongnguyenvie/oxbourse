@@ -1,14 +1,14 @@
-//! `rb_mod_appconfig` records its staff actions through the admin module's audit provider
+//! `oxb_mod_appconfig` records its staff actions through the admin module's audit provider
 //! (ENG-583).
 
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use rb_kernel_core::AppError;
-use rb_kernel_db::Tx;
-use rb_kernel_platform::Deps;
-use rb_mod_admin::app::{AuditProvider, AuditRecorder};
-use rb_mod_appconfig::app::{Audit, StaffAction};
+use oxb_kernel_core::AppError;
+use oxb_kernel_db::Tx;
+use oxb_kernel_platform::Deps;
+use oxb_mod_admin::app::{AuditProvider, AuditRecorder};
+use oxb_mod_appconfig::app::{Audit, StaffAction};
 
 /// The admin `AuditProvider` as appconfig's [`Audit`].
 pub struct AppConfigAdmin {

@@ -1,6 +1,6 @@
 //! `unregisterPushToken`: drops one token of the member.
 
-use rb_kernel_core::AppError;
+use oxb_kernel_core::AppError;
 
 use super::UseCases;
 

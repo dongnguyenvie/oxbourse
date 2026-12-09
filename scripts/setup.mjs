@@ -58,8 +58,8 @@ run('pnpm generate');
 log('[+] Generated code in place\n');
 
 // ── Sync the database schema ────────────────────────────────────
-// rb_bin_cli reads apps/rust-api/.env itself (sqlx migrations embedded in the binary, ENG-400).
-log('[*] Applying migrations (rb_bin_cli migrate up) and seeding (rb_bin_cli seed)...');
+// oxb_bin_cli reads apps/rust-api/.env itself (sqlx migrations embedded in the binary, ENG-400).
+log('[*] Applying migrations (oxb_bin_cli migrate up) and seeding (oxb_bin_cli seed)...');
 run('pnpm --filter rust-api db:migrate');
 run('pnpm --filter rust-api seed');
 log('[+] Database schema in sync\n');

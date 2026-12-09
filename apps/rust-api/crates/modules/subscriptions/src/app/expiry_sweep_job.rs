@@ -1,9 +1,9 @@
 //! `subscriptions.expiry-sweep` (SUB-15): every 15 minutes the current entitlements past their end
 //! are refreshed from the store, or expired when the store cannot be asked.
 
-use rb_infra_queue::{JobError, JobResult};
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::SubscriptionStore;
+use oxb_infra_queue::{JobError, JobResult};
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::SubscriptionStore;
 
 use super::{UseCases, store_err};
 use crate::domain::constants::SWEEP_BATCH;

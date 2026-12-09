@@ -1,11 +1,11 @@
 //! The provider the safety module reads members through (SAF-1, SAF-13, SAF-49). It answers in the
-//! DTOs of `rb_mod_users_port`; RB-7.2 adapts it to the trait safety declares.
+//! DTOs of `oxb_mod_users_port`; RB-7.2 adapts it to the trait safety declares.
 
 use std::sync::Arc;
 
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::AuthProvider;
-use rb_mod_users_port::safety::{Account, SafetyIdentities};
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::AuthProvider;
+use oxb_mod_users_port::safety::{Account, SafetyIdentities};
 
 use super::UseCases;
 use crate::domain::User;
@@ -124,9 +124,9 @@ mod tests {
 
         let mail = format!(
             "Dotted.Name+tag{}@Gmail.com",
-            rb_kernel_core::ids::new_string()
+            oxb_kernel_core::ids::new_string()
         );
-        let id = rb_kernel_testkit::seed_user(&db, &mail).await;
+        let id = oxb_kernel_testkit::seed_user(&db, &mail).await;
         let ident = p.identities(&id).await.unwrap();
         assert_eq!(ident.emails.len(), 1);
         assert!(
@@ -138,6 +138,6 @@ mod tests {
                 || ident.emails[0].ends_with("gmail.com")
         );
         assert!(p.exists(&id).await.unwrap());
-        assert!(!p.exists(&rb_kernel_core::ids::new_string()).await.unwrap());
+        assert!(!p.exists(&oxb_kernel_core::ids::new_string()).await.unwrap());
     }
 }

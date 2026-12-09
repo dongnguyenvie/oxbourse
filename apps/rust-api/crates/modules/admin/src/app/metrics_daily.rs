@@ -1,6 +1,6 @@
 //! `admin.metrics-daily` (ADM-41).
 
-use rb_infra_queue::{JobError, JobResult};
+use oxb_infra_queue::{JobError, JobResult};
 
 use super::metrics::{DATE_LAYOUT, Metrics};
 

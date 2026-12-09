@@ -1,22 +1,22 @@
-//! `rb_mod_admin` consumes the counts of the modules that own the dashboard metrics (ENG-567,
+//! `oxb_mod_admin` consumes the counts of the modules that own the dashboard metrics (ENG-567,
 //! ENG-583): users, chats, moderation, safety and subscriptions. Photos are not a source.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::AdminMetric;
-use rb_kernel_platform::Deps;
-use rb_mod_admin::app::{MetricDay, MetricSource, MetricValue};
-use rb_mod_chats::ChatsProvider;
-use rb_mod_moderation::ModerationProvider;
-use rb_mod_subscriptions::SubscriptionsProvider;
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::AdminMetric;
+use oxb_kernel_platform::Deps;
+use oxb_mod_admin::app::{MetricDay, MetricSource, MetricValue};
+use oxb_mod_chats::ChatsProvider;
+use oxb_mod_moderation::ModerationProvider;
+use oxb_mod_subscriptions::SubscriptionsProvider;
 
 /// REPORTS: the reports filed in the day, one per report.
 struct ReportsSource {
-    safety: rb_mod_safety::SafetyProvider,
-    db: rb_kernel_db::Db,
+    safety: oxb_mod_safety::SafetyProvider,
+    db: oxb_kernel_db::Db,
 }
 
 #[async_trait]
@@ -100,8 +100,8 @@ impl MetricSource for ChatsSource {
 /// DAU / WAU / MAU (snapshots, DAU also per platform), sign-ups (also per first-session platform)
 /// and onboarding completions (ADM-40..42). The platform of a session is auth's.
 struct MembersSource {
-    members: Arc<rb_mod_users::MemberMetricsProvider>,
-    platforms: Arc<rb_mod_auth::PlatformReadsProvider>,
+    members: Arc<oxb_mod_users::MemberMetricsProvider>,
+    platforms: Arc<oxb_mod_auth::PlatformReadsProvider>,
 }
 
 #[async_trait]
@@ -198,15 +198,15 @@ impl MetricSource for SubscriptionsSource {
 pub fn metric_sources(deps: &Deps) -> Vec<Arc<dyn MetricSource>> {
     vec![
         Arc::new(MembersSource {
-            members: rb_mod_users::member_metrics(deps),
-            platforms: rb_mod_auth::platform_reads(deps),
+            members: oxb_mod_users::member_metrics(deps),
+            platforms: oxb_mod_auth::platform_reads(deps),
         }),
-        Arc::new(ChatsSource(rb_mod_chats::provider(deps))),
+        Arc::new(ChatsSource(oxb_mod_chats::provider(deps))),
         Arc::new(ReportsSource {
-            safety: rb_mod_safety::provider(deps),
+            safety: oxb_mod_safety::provider(deps),
             db: deps.db.clone(),
         }),
-        Arc::new(BansSource(rb_mod_moderation::provider(deps))),
-        Arc::new(SubscriptionsSource(rb_mod_subscriptions::provider(deps))),
+        Arc::new(BansSource(oxb_mod_moderation::provider(deps))),
+        Arc::new(SubscriptionsSource(oxb_mod_subscriptions::provider(deps))),
     ]
 }

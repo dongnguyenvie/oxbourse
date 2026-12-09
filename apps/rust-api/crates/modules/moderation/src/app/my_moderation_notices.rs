@@ -1,6 +1,6 @@
 //! `myModerationNotices` (MOD-20): the member's unacknowledged warnings.
 
-use rb_kernel_core::AppError;
+use oxb_kernel_core::AppError;
 
 use super::UseCases;
 use crate::domain::Action;
@@ -14,7 +14,7 @@ impl UseCases {
 
 #[cfg(test)]
 mod tests {
-    use rb_kernel_core::enums::ModerationActionType as T;
+    use oxb_kernel_core::enums::ModerationActionType as T;
 
     use crate::app::testing::Harness;
 

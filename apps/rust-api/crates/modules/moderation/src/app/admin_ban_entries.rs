@@ -3,8 +3,8 @@
 use std::collections::HashMap;
 
 use chrono::{DateTime, Utc};
-use rb_kernel_core::paging::{self, PageInput};
-use rb_kernel_core::{AppError, Page};
+use oxb_kernel_core::paging::{self, PageInput};
+use oxb_kernel_core::{AppError, Page};
 use serde::{Deserialize, Serialize};
 
 use super::UseCases;
@@ -85,7 +85,7 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     use chrono::Duration;
-    use rb_kernel_core::PageInput;
+    use oxb_kernel_core::PageInput;
 
     use crate::app::testing::{Harness, new_id};
     use crate::app::{AddBanEntryInput, Meta};

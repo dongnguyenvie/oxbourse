@@ -14,8 +14,8 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use chrono::DateTime;
 use jsonwebtoken::{Algorithm, EncodingKey, Header};
-use rb_kernel_core::enums::{StoreEnvironment, StoreOfferType, StoreTransactionStatus};
-use rb_kernel_core::{Clock, SystemClock};
+use oxb_kernel_core::enums::{StoreEnvironment, StoreOfferType, StoreTransactionStatus};
+use oxb_kernel_core::{Clock, SystemClock};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -35,7 +35,7 @@ const SANDBOX_HOST: &str = "https://api.storekit-sandbox.itunes.apple.com";
 const ENV_PRODUCTION: &str = "Production";
 const ENV_SANDBOX: &str = "Sandbox";
 
-/// The APP_STORE_* settings (read by `rb_kernel_config::Stores`).
+/// The APP_STORE_* settings (read by `oxb_kernel_config::Stores`).
 #[derive(Debug, Clone, Default)]
 pub struct Config {
     pub bundle_id: String,
@@ -521,7 +521,7 @@ mod tests {
     use axum::http::StatusCode;
     use axum::routing::get;
     use chrono::{Duration as Days, Utc};
-    use rb_kernel_core::FixedClock;
+    use oxb_kernel_core::FixedClock;
 
     const BUNDLE: &str = "com.test.app";
 

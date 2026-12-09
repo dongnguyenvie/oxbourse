@@ -3,8 +3,8 @@
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use rb_kernel_core::enums::DataExportStatus;
-use rb_kernel_db::{Conn, DbError, first};
+use oxb_kernel_core::enums::DataExportStatus;
+use oxb_kernel_db::{Conn, DbError, first};
 
 use crate::app::exports::{ExportConsent, ExportIdentity};
 use crate::app::{DataExport, DataExportRepository};
@@ -64,7 +64,7 @@ impl DataExportRepository for PgDataExports {
         conn: Conn<'_>,
         user_id: &str,
     ) -> Result<Option<DataExport>, DbError> {
-        if !rb_kernel_core::ids::valid(user_id) {
+        if !oxb_kernel_core::ids::valid(user_id) {
             return Ok(None);
         }
         let row: Option<ExportRow> = first(
@@ -84,7 +84,7 @@ impl DataExportRepository for PgDataExports {
         conn: Conn<'_>,
         user_id: &str,
     ) -> Result<Option<DataExport>, DbError> {
-        if !rb_kernel_core::ids::valid(user_id) {
+        if !oxb_kernel_core::ids::valid(user_id) {
             return Ok(None);
         }
         let row: Option<ExportRow> = first(
@@ -124,7 +124,7 @@ impl DataExportRepository for PgDataExports {
 
     async fn find_export(&self, conn: Conn<'_>, id: &str) -> Result<Option<DataExport>, DbError> {
         // A malformed id is no row: the uuid cast would fail the query instead.
-        if !rb_kernel_core::ids::valid(id) {
+        if !oxb_kernel_core::ids::valid(id) {
             return Ok(None);
         }
         let row: Option<ExportRow> = first(

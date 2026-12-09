@@ -1,9 +1,9 @@
-//! Registration of `rb_mod_users` (ENG-584).
+//! Registration of `oxb_mod_users` (ENG-584).
 
 use std::sync::Arc;
 
-use rb_kernel_platform::{Deps, Module};
-use rb_mod_users::{Consumers, UsersModule};
+use oxb_kernel_platform::{Deps, Module};
+use oxb_mod_users::{Consumers, UsersModule};
 
 use crate::adapters::{UsersAdminIndex, UsersAuth, UsersExports, UsersPhotos, UsersSafety};
 

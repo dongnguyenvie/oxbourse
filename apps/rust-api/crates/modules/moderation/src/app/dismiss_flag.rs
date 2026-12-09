@@ -1,7 +1,7 @@
 //! `adminDismissFlag` (MOD-39, SAF-22): closes one open flag; dismissing AUTO_HIDDEN also lifts the
 //! hide.
 
-use rb_kernel_core::{AppError, codes};
+use oxb_kernel_core::{AppError, codes};
 use serde_json::json;
 
 use super::audit::Entry;

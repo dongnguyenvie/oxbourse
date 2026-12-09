@@ -15,8 +15,8 @@ unwrap_used = "warn"
 expect_used = "warn"
 
 # Every library of the RB-1 plan, pinned once and exact (ENG-534). Crates take them with
-# `dep.workspace = true`. Crate naming: `rb_<folder group>_<name>` (bins `rb_bin_*`, kernel
-# `rb_kernel_*`, infra `rb_infra_*`, modules `rb_mod_*`, wiring `rb_app`).
+# `dep.workspace = true`. Crate naming: `oxb_<folder group>_<name>` (bins `oxb_bin_*`, kernel
+# `oxb_kernel_*`, infra `oxb_infra_*`, modules `oxb_mod_*`, wiring `oxb_app`).
 [workspace.dependencies]
 tokio = { version = "=1.54.1", features = ["macros", "rt-multi-thread", "signal", "sync", "time", "net"] }
 axum = { version = "=0.8.9", default-features = false, features = ["json", "query", "tokio", "http1", "http2", "matched-path", "original-uri"] }
@@ -58,14 +58,14 @@ webp = { version = "=0.3.1", default-features = false }
 libheif-rs = { version = "=3.0.0", default-features = false, features = ["v1_17"] }
 image = { version = "=0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
 jsonwebtoken = { version = "=11.1.0", default-features = false, features = ["aws_lc_rs", "use_pem"] }
-# Apple JWS x5c chain (rb_infra_storeverify appstore): parse and verify with aws-lc-rs, the provider
+# Apple JWS x5c chain (oxb_infra_storeverify appstore): parse and verify with aws-lc-rs, the provider
 # jsonwebtoken already uses.
 x509-parser = { version = "=0.18.1", default-features = false, features = ["verify-aws"] }
 opendal = { version = "=0.59.5", default-features = false, features = ["services-s3"] }
 argon2 = "=0.6.0"
 aes-gcm = "=0.11.1"
 rand = "=0.10.3"
-# SNS signature check of rb_mod_notifications (SHA-1 and SHA-256 PKCS#1 v1.5): already in the tree
+# SNS signature check of oxb_mod_notifications (SHA-1 and SHA-256 PKCS#1 v1.5): already in the tree
 # through jsonwebtoken, lettre and x509-parser.
 aws-lc-rs = "=1.19.0"
 rsa = { version = "=0.9.10", features = ["sha2"] }

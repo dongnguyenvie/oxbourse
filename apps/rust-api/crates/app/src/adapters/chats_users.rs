@@ -1,16 +1,16 @@
-//! `rb_mod_chats` consumes the member reads of the users module and the first photos of the photos
+//! `oxb_mod_chats` consumes the member reads of the users module and the first photos of the photos
 //! module (ENG-583).
 
 use std::collections::HashMap;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use rb_kernel_core::AppError;
-use rb_kernel_platform::Deps;
-use rb_mod_chats::{Card, Members, Photos};
-use rb_mod_photos::PhotosProvider;
-use rb_mod_users::UsersModule;
-use rb_mod_users::app::ChatsReadsProvider;
+use oxb_kernel_core::AppError;
+use oxb_kernel_platform::Deps;
+use oxb_mod_chats::{Card, Members, Photos};
+use oxb_mod_photos::PhotosProvider;
+use oxb_mod_users::UsersModule;
+use oxb_mod_users::app::ChatsReadsProvider;
 
 use super::UsersPhotos;
 

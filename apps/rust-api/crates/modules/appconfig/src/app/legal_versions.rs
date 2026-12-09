@@ -1,5 +1,5 @@
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::LegalDocumentType;
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::LegalDocumentType;
 
 use super::UseCases;
 use super::cache::{self, VERSIONS_KEY, VERSIONS_TTL};
@@ -34,7 +34,7 @@ impl UseCases {
 mod tests {
     use std::sync::atomic::Ordering;
 
-    use rb_kernel_core::enums::{LegalDocumentType, Locale};
+    use oxb_kernel_core::enums::{LegalDocumentType, Locale};
 
     use crate::testutil::*;
 

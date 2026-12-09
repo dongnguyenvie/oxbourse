@@ -1,6 +1,6 @@
-//! `rb_mod_auth_port`: what other modules may use of the auth module: event topics and payloads,
-//! and the DTOs of sign-in and sessions (ENG-583). A consumer never depends on `rb_mod_auth`; it
-//! declares the trait it needs in its own crate and `rb_app` adapts the provider of `rb_mod_auth`
+//! `oxb_mod_auth_port`: what other modules may use of the auth module: event topics and payloads,
+//! and the DTOs of sign-in and sessions (ENG-583). A consumer never depends on `oxb_mod_auth`; it
+//! declares the trait it needs in its own crate and `oxb_app` adapts the provider of `oxb_mod_auth`
 //! to it.
 
 use chrono::{DateTime, Utc};

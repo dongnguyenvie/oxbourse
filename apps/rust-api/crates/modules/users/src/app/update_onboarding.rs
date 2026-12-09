@@ -1,4 +1,4 @@
-use rb_kernel_core::AppError;
+use oxb_kernel_core::AppError;
 
 use super::{Me, UseCases};
 use crate::domain::clean_first_name;
@@ -48,7 +48,7 @@ mod tests {
                 .unwrap_err();
             assert_eq!(
                 e.code(),
-                rb_kernel_core::codes::INVALID_FIRST_NAME,
+                oxb_kernel_core::codes::INVALID_FIRST_NAME,
                 "{bad:?}"
             );
         }

@@ -1,7 +1,7 @@
-//! `rb_kernel_http`: the axum layer every module and binary shares (ENG-585, ENG-599, ENG-575,
+//! `oxb_kernel_http`: the axum layer every module and binary shares (ENG-585, ENG-599, ENG-575,
 //! RB-1 Design). Same headers, CORS, deadlines and problem body on every route.
 //!
-//! - [`error`]: [`HttpError`] (an [`AppError`](rb_kernel_core::AppError) as an
+//! - [`error`]: [`HttpError`] (an [`AppError`](oxb_kernel_core::AppError) as an
 //!   `application/problem+json` response).
 //! - [`extract`]: [`Json`], [`Query`], [`Path`] whose rejections are problems (422
 //!   `VALIDATION_FAILED` with `errors`, or the transport code of the status).

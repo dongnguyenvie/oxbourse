@@ -2,9 +2,9 @@
 //! localized payload and hands it to Expo; receipts are checked later (NTF-10). A skipped push is
 //! not an error; a transport failure is, so the queue retries.
 
-use rb_infra_push::{ERROR_DEVICE_NOT_REGISTERED, Message};
-use rb_infra_queue::{EnqueueOptions, JobResult, QueueExt};
-use rb_kernel_core::enums::NotificationType;
+use oxb_infra_push::{ERROR_DEVICE_NOT_REGISTERED, Message};
+use oxb_infra_queue::{EnqueueOptions, JobResult, QueueExt};
+use oxb_kernel_core::enums::NotificationType;
 use serde_json::{Map, Value};
 
 use super::{UseCases, retry};
@@ -90,7 +90,7 @@ impl UseCases {
             .push
             .send(&msgs)
             .await
-            .map_err(|e| rb_infra_queue::JobError::retry(e.to_string()))?;
+            .map_err(|e| oxb_infra_queue::JobError::retry(e.to_string()))?;
         let mut sent = Vec::new();
         let mut dead = Vec::new();
         for (msg, t) in msgs.iter().zip(tickets) {
@@ -143,7 +143,7 @@ mod tests {
     use crate::app::Repository;
     use crate::app::testing::{Harness, expo, tw};
     use crate::infra::PgStore;
-    use rb_kernel_core::ids;
+    use oxb_kernel_core::ids;
     use std::sync::atomic::Ordering;
 
     struct Rig {
