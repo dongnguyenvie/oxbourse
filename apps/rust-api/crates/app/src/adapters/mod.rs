@@ -21,7 +21,7 @@ pub use admin_users::consumers as admin_users_consumers;
 pub use appconfig_admin::AppConfigAdmin;
 pub use auth_appconfig::AuthAppConfig;
 pub use auth_users::AuthUsers;
-pub use noop::{NoAdminIndex, NoBlocks, NoChats, NoExports, NoPhotos, NoSanctions};
+pub use noop::{NoBlocks, NoChats, NoSanctions};
 pub use notifications_admin::NotificationsAdmin;
 pub use notifications_users::NotificationsUsers;
 pub use paper_ledger::PaperLedgerAdapter;

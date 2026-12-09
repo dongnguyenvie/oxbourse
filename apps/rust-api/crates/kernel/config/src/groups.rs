@@ -187,8 +187,6 @@ pub struct Storage {
     pub presign_ttl: Duration,
     /// Public url.
     pub public_url: Option<String>,
-    /// When set, photo URLs are `<PHOTO_CDN_URL>/<key>` instead of presigned.
-    pub photo_cdn_url: Option<String>,
 }
 
 /// Observability.
@@ -219,6 +217,10 @@ pub struct Observability {
 pub struct Realtime {
     /// Open sockets per member on one process; the next one closes with 4029 (ENG-37).
     pub max_sockets_per_member: u32,
+    /// Bound of a socket's send queue in frames (MKD-21).
+    pub client_queue: u32,
+    /// How long a send queue may stay full before the socket closes with 4008 (MKD-21).
+    pub slow_after: Duration,
 }
 
 /// Deadlines and shutdown budget (ENG-575).
@@ -404,7 +406,6 @@ impl Storage {
             key_prefix: r.plain("S3_KEY_PREFIX"),
             presign_ttl: r.seconds("S3_PRESIGN_TTL_S", 900),
             public_url: r.opt("S3_PUBLIC_URL"),
-            photo_cdn_url: r.opt("PHOTO_CDN_URL"),
         }
     }
 }
@@ -429,6 +430,8 @@ impl Realtime {
     pub(crate) fn read(r: &mut Reader) -> Self {
         Self {
             max_sockets_per_member: r.parse("REALTIME_MAX_SOCKETS_PER_MEMBER", "10"),
+            client_queue: r.parse("WS_CLIENT_QUEUE", "1024"),
+            slow_after: r.millis("WS_SLOW_MS", 5_000),
         }
     }
 }

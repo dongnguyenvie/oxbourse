@@ -1,5 +1,5 @@
 //! `oxb_mod_files_port`: what other modules may use of the files module: DTOs only (ENG-583). A
-//! consumer (support, chats, photos, users export) never depends on `oxb_mod_files`; it declares the
+//! consumer (support, users export) never depends on `oxb_mod_files`; it declares the
 //! trait it needs in its own crate, and `oxb_app` adapts `oxb_mod_files::FilesProvider` to it in
 //! `adapters/<consumer>_files.rs`.
 

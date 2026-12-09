@@ -245,12 +245,6 @@ async fn consents_and_devices() {
         !s.has_consent(db.conn(), &b, "TERMS", "v1").await.unwrap(),
         "per member"
     );
-    // The same device id across two members (SUB-35).
-    assert!(!s.shares_device(db.conn(), &a, &b).await.unwrap());
-    let dev = h();
-    seed_session(&db, &a, &dev, &h(), Utc::now()).await;
-    seed_session(&db, &b, &dev, &h(), Utc::now()).await;
-    assert!(s.shares_device(db.conn(), &a, &b).await.unwrap());
 }
 
 #[tokio::test]

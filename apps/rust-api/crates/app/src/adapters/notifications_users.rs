@@ -10,11 +10,10 @@ use oxb_kernel_platform::Deps;
 use oxb_mod_notifications::{
     Accounts, MailAudienceMember, MailAudienceQuery, MailMember, MailMembers, PushAccount,
 };
-use oxb_mod_users::{NotificationsReadsProvider, SafetyReadsProvider, UsersModule};
+use oxb_mod_users::{NotificationsReadsProvider, UsersModule};
 
 /// The users reads as the notifications module's [`Accounts`].
 pub struct NotificationsUsers {
-    accounts: Arc<SafetyReadsProvider>,
     mail: Arc<NotificationsReadsProvider>,
 }
 
@@ -23,7 +22,6 @@ impl NotificationsUsers {
     pub fn new(deps: &Deps) -> Self {
         let users = UsersModule::new(deps, crate::modules::users_consumers(deps));
         Self {
-            accounts: users.safety_reads(),
             mail: users.notifications_reads(),
         }
     }
@@ -32,8 +30,8 @@ impl NotificationsUsers {
 #[async_trait]
 impl Accounts for NotificationsUsers {
     async fn account(&self, id: &str) -> Result<Option<PushAccount>, AppError> {
-        let found = self.accounts.shown(&[id.to_owned()]).await?;
-        Ok(found.into_iter().find(|a| a.id == id).map(|a| PushAccount {
+        let found = self.mail.push_member(id).await?;
+        Ok(found.map(|a| PushAccount {
             status: a.status,
             first_name: a.first_name,
             locale: a.locale,
