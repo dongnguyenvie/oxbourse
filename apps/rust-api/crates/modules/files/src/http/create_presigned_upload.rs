@@ -7,7 +7,7 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use chrono::{DateTime, Utc};
 use oxb_kernel_core::{AppError, FieldError};
-use oxb_kernel_http::{HttpResult, Json, MemberAuth};
+use oxb_kernel_http::{AdminAuth, HttpResult, Json};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -71,19 +71,21 @@ fn folder_ok(s: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '/' | '_' | '-'))
 }
 
+// ENG-70: the generic upload accepts only an admin principal; members upload through their
+// feature's own operation, which fixes the feature type.
 #[utoipa::path(
     post,
     path = "/files/uploads",
     operation_id = "createPresignedUpload",
     tag = "files",
     summary = "Presign a direct upload",
-    security(("memberBearer" = [])),
+    security(("adminBearer" = [])),
     request_body = CreatePresignedUploadBody,
     responses((status = 201, description = "Created", body = CreatePresignedUploadOutputBody))
 )]
 pub(super) async fn create_presigned_upload(
     State(cases): State<Arc<UseCases>>,
-    MemberAuth(member): MemberAuth,
+    AdminAuth(admin): AdminAuth,
     Json(body): Json<CreatePresignedUploadBody>,
 ) -> HttpResult<(StatusCode, Json<CreatePresignedUploadOutputBody>)> {
     let n = body.filename.chars().count();
@@ -115,7 +117,7 @@ pub(super) async fn create_presigned_upload(
     }
     let p = cases
         .create_presigned_upload(
-            &member.user_id,
+            &admin.admin_id,
             PresignInput {
                 filename: body.filename,
                 folder: body.folder.unwrap_or_default(),
