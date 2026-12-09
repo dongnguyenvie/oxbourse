@@ -27,6 +27,7 @@ Service `marketdata` (`crates/modules/marketdata`, `crates/infra/feeds`). Ideas 
 | MKD-10 | From matching events the service builds public trades, an order-book depth view (top 20 levels and incremental diffs with sequence numbers) and candles (1m, 5m, 15m, 1h, 4h, 1d, UTC-aligned) per spot and perp symbol, stored in Postgres (candles partitioned by month). |
 | MKD-11 | `candles { symbol, interval, from, to }` (REST) serves history in the shape lightweight-charts reads; binary symbols serve index candles. |
 | MKD-12 | A depth snapshot carries `lastUpdateId`; a client applies diffs with `U ≤ lastUpdateId+1 ≤ u` and resyncs on a gap. |
+| MKD-13 | The spot feed (`oxb_app::marketdata`) reads `evt.spot.<shard>` from sequence 1 and keeps a view per symbol: depth levels (price in ticks → lots), the resting orders that tell a cancel its level, a per-symbol update id and trade id. A record that changes a level publishes one `depth.<symbol>` diff `{ U, u, b, a }` (`U = u` = the next update id; levels `[price, qty]` as decimal strings in ticks and lots, qty `0` removes the level, bids best first); each fill publishes `trades.<symbol>` `{ id, price, qty, takerSide }` with no member or order ids; the ticker `{ last, bid, ask }` goes out when it changed. `MarketBoard::depth_snapshot` serves the top 20 levels per side with `lastUpdateId` equal to the id of the last diff applied. |
 
 ## Fan-out
 
