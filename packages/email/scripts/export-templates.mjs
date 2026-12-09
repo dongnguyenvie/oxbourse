@@ -31,6 +31,7 @@ const TEMPLATES = {
   },
   'support-request-reply': { strings: ['note', 'originalMessage'], variants: { locale: LOCALES } },
   'admin-invite': { strings: ['role', 'temporaryPassword', 'signInUrl'], variants: { locale: LOCALES } },
+  'ledger-drift-alert': { strings: ['runId', 'adminUrl'], variants: { locale: LOCALES } },
   'data-export-ready': {
     strings: ['downloadUrl'],
     dates: {

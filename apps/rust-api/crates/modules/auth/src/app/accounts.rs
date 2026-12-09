@@ -8,7 +8,8 @@ use oxb_kernel_core::AppError;
 use oxb_kernel_core::enums::Locale;
 use oxb_kernel_db::{Conn, ConstraintKind};
 use oxb_mod_auth_port::{
-    AuthPayload, BanListQuery, ClientMeta, DeviceInput, OtpChallenge, UserIdentity, UserSession,
+    AuthPayload, BanListQuery, ClientMeta, DeviceInput, OtpChallenge, UserConsent, UserIdentity,
+    UserSession,
 };
 
 use super::UseCases;
@@ -153,6 +154,25 @@ impl AccountsProvider {
     ) -> Result<Vec<UserIdentity>, AppError> {
         let rows = self.cases.repo.list_identities(conn, user_id).await?;
         Ok(rows.into_iter().map(user_identity).collect())
+    }
+
+    /// The documents a member accepted, oldest first (the data export, ACC-140).
+    pub async fn consents(
+        &self,
+        conn: Conn<'_>,
+        user_id: &str,
+    ) -> Result<Vec<UserConsent>, AppError> {
+        let rows = self.cases.repo.list_consents(conn, user_id).await?;
+        Ok(rows
+            .into_iter()
+            .map(|c| UserConsent {
+                document: c.document,
+                version: c.version,
+                accepted_at: c.accepted_at,
+                platform: c.platform,
+                app_version: c.app_version,
+            })
+            .collect())
     }
 
     /// The ids of the members with an identity of this provider subject (admin search).

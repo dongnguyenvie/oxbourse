@@ -174,11 +174,14 @@ async fn refusals() {
 async fn api_boots_and_drains(logs: &Logs) {
     let from = logs.text().len();
     let port = free_port();
+    let metrics_port = free_port();
+    let metrics_port_s = metrics_port.to_string();
     let cfg = config(
         port,
         &[
             ("SHUTDOWN_DRAIN_MS", "1500"),
             ("SHUTDOWN_TIMEOUT_MS", "6000"),
+            ("METRICS_PORT", metrics_port_s.as_str()),
         ],
     );
     let has_db = std::env::var("TEST_DATABASE_URL").is_ok();
@@ -203,6 +206,11 @@ async fn api_boots_and_drains(logs: &Logs) {
         assert_eq!(get(port, "/v1/app/status").await.unwrap().0, 200);
     }
     assert_eq!(get(port, "/v1/nope").await.unwrap().0, 404);
+    // ENG-40: `/metrics` is on the internal listener only, never on the public port.
+    assert_eq!(get(port, "/metrics").await.unwrap().0, 404);
+    let (status, body) = get(metrics_port, "/metrics").await.unwrap();
+    assert_eq!(status, 200);
+    assert!(body.contains("oxb_ws_clients"), "{body}");
 
     // SIGTERM: readiness turns 503 and HTTP keeps serving for the drain.
     let signalled = Instant::now();

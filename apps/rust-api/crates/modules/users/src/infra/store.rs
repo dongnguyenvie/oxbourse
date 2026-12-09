@@ -7,7 +7,7 @@ use oxb_mod_users_port::AuthMember;
 use oxb_mod_users_port::notifications::{MailAudienceMember, MailAudienceQuery, MailMember};
 
 use super::notifications_reads;
-use crate::app::{AdminUserQuery, DirectoryQuery, Repository};
+use crate::app::{AdminUserQuery, Repository};
 use crate::domain::User;
 
 /// Postgres implementation of [`Repository`]. Stateless: the connection comes in as a [`Conn`].
@@ -271,46 +271,6 @@ impl Repository for PgStore {
         )
         .await?;
         Ok(n > 0)
-    }
-
-    async fn list_directory(
-        &self,
-        conn: Conn<'_>,
-        q: &DirectoryQuery,
-    ) -> Result<Vec<User>, DbError> {
-        let mut sql =
-            format!("SELECT {COLUMNS} FROM users WHERE status = 'ACTIVE' AND id <> $1::uuid");
-        let mut n = 1;
-        if !q.query.is_empty() {
-            n += 1;
-            sql.push_str(&format!(" AND first_name ILIKE ${n}"));
-        }
-        if q.after.is_some() {
-            sql.push_str(&format!(
-                " AND (users.created_at, users.id) < (${}::timestamptz, ${}::uuid)",
-                n + 1,
-                n + 2
-            ));
-            n += 2;
-        }
-        sql.push_str(&format!(
-            " ORDER BY users.created_at DESC, users.id DESC LIMIT ${}",
-            n + 1
-        ));
-        let mut query = sqlx::query_as::<_, UserRow>(&sql).bind(&q.viewer_id);
-        if !q.query.is_empty() {
-            query = query.bind(like_contains(&q.query));
-        }
-        if let Some((at, id)) = &q.after {
-            query = query.bind(*at).bind(id);
-        }
-        let mut guard = conn.acquire().await?;
-        let rows = query
-            .bind(q.limit)
-            .fetch_all(&mut *guard)
-            .await
-            .map_err(DbError::from_sqlx)?;
-        Ok(rows.into_iter().map(Into::into).collect())
     }
 
     async fn search_users(&self, conn: Conn<'_>, q: &AdminUserQuery) -> Result<Vec<User>, DbError> {

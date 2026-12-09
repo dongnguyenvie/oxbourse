@@ -20,6 +20,7 @@ mod enable_account;
 mod get_user_detail;
 mod initial_backfill;
 mod invite_mail;
+mod ledger_drift_alert;
 mod list_accounts;
 mod list_audit_log;
 mod metrics;

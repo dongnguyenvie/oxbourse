@@ -67,15 +67,15 @@ pub struct PublicTrade {
 }
 
 impl PublicTrade {
-    /// The `trades.<symbol>` frame data.
+    /// The `trades.<symbol>` frame data (MKD-13, MKD-25): `side` is the taker's, lower-case.
     #[must_use]
     pub fn to_json(&self) -> serde_json::Value {
         let side = match self.taker_side {
-            Side::Buy => "BUY",
-            Side::Sell => "SELL",
+            Side::Buy => "buy",
+            Side::Sell => "sell",
         };
         json!({ "id": self.id, "price": self.price.to_string(), "qty": self.size.to_string(),
-                "takerSide": side })
+                "side": side })
     }
 }
 
@@ -270,5 +270,26 @@ impl MarketView {
             update.ticker = Some(ticker);
         }
         update
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn trade_frame_carries_a_lower_case_side() {
+        // MKD-25: `side` is the taker's, `buy` | `sell`.
+        for (taker_side, want) in [(Side::Buy, "buy"), (Side::Sell, "sell")] {
+            let trade = PublicTrade {
+                id: 1,
+                price: 10,
+                size: 2,
+                taker_side,
+            };
+            let data = trade.to_json();
+            assert_eq!(data["side"], want);
+            assert!(data.get("takerSide").is_none());
+        }
     }
 }
