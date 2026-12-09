@@ -3,7 +3,7 @@ title: "OXB-7.5 Order gateway: validation filters, holds, native order operation
 id: OXB-7.5
 kind: phase
 plan: OXB-7
-status: in-progress
+status: done
 area: rust
 model: sonnet
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 5
 started: "2026-12-09"
-started_at: "2026-12-09T10:49:11.345Z"
+finished: "2026-12-09"
+minutes: 20
 ---
 
 # OXB-7.5 Order gateway: validation filters, holds, native order operations
@@ -99,3 +100,4 @@ SPT-3, SPT-8, XAP-2, XAP-5; rules not yet specified are written into the spec in
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 20m: oxb_mod_spot: native order operations (place/get/cancel/cancel-all/open/history/my-trades/markets), SPT-3 filters, worst-case ledger hold in the order tx, 1 s answer or 202 PENDING (XAP-5), Idempotency-Key repeats (XAP-2), per-shard projector via Module::background; Matching port + oxb_app SpotMatching adapter; config ENGINE_SHARDS/SNAPSHOT_EVERY/ENGINE_MAX_INFLIGHT/EVENTLOG_DRIVER/NATS_URL, Deps::eventlog, matching service runs run_shard per shard; SPT-8..14
