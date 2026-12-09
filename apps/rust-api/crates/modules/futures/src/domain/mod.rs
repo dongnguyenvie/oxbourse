@@ -57,8 +57,28 @@ pub fn hold_reference(order_id: u64) -> String {
 
 /// The system ledger account of the realized `PnL` of `symbol` (FUT-13): the counterparty of every
 /// member's realized profit and loss on the symbol.
+///
+/// The ledger bounds a system account suffix to 12 characters of `A-Z0-9` while a perp symbol may
+/// have 20 (FUT-11): a symbol of up to 12 characters is the suffix, a longer one is its first 4
+/// characters and 8 base-36 digits of the FNV-1a hash of the whole symbol (deterministic, so the
+/// same market always posts to the same account).
 pub fn pnl_account(symbol: &str) -> String {
-    format!("pnl:{symbol}")
+    const MAX: usize = 12;
+    if symbol.len() <= MAX {
+        return format!("pnl:{symbol}");
+    }
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in symbol.bytes() {
+        hash ^= u64::from(b);
+        hash = hash.wrapping_mul(0x0100_0000_01b3);
+    }
+    let mut digits = [b'0'; 8];
+    for d in digits.iter_mut().rev() {
+        *d = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"[usize::try_from(hash % 36).unwrap_or(0)];
+        hash /= 36;
+    }
+    let head: String = symbol.chars().take(MAX - digits.len()).collect();
+    format!("pnl:{head}{}", String::from_utf8_lossy(&digits))
 }
 
 /// The system ledger account of the exchange's fees (SPT-27).

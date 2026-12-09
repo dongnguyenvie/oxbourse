@@ -64,6 +64,11 @@ enum Step {
     Behind,
 }
 
+/// A client-class refusal (not a 5xx, not a version conflict) repeats on every retry.
+fn is_permanent(e: &AppError) -> bool {
+    !e.is_server_error() && e.code() != oxb_kernel_core::codes::RESOURCE_VERSION_CONFLICT
+}
+
 fn id_of(order: u64) -> Result<i64, AppError> {
     i64::try_from(order).map_err(AppError::internal)
 }
@@ -116,11 +121,42 @@ impl Projector {
         let from = u64::try_from(from).map_err(AppError::internal)? + 1;
         let mut answers = self.matching.answers(self.shard, from).await?;
         while let Some(answer) = answers.next().await {
-            match self.apply(shard, &answer?).await? {
-                Step::Applied | Step::Skipped => {}
-                Step::Behind => return Ok(()),
+            let answer = answer?;
+            match self.apply(shard, &answer).await {
+                Ok(Step::Applied | Step::Skipped) => {}
+                Ok(Step::Behind) => return Ok(()),
+                // a refusal that no retry changes would block the shard forever: park it
+                Err(e) if is_permanent(&e) => self.park(shard, &answer, &e).await?,
+                Err(e) => return Err(e),
             }
         }
+        Ok(())
+    }
+
+    /// Moves the cursor past a record that failed for good, keeps it in `futures_parked_answers`
+    /// and alerts staff by the error line (FUT-13); the transaction of the record was rolled back,
+    /// so nothing of it is applied.
+    async fn park(&self, shard: i32, answer: &Answer, err: &AppError) -> Result<(), AppError> {
+        let seq = i64::try_from(answer.seq).map_err(AppError::internal)?;
+        let mut tx = self.db.begin().await?;
+        if infra::lock_cursor(&mut tx, shard).await? != seq - 1 {
+            return Ok(());
+        }
+        let now = self.clock.now();
+        infra::park_answer(
+            &mut tx,
+            shard,
+            seq,
+            answer.symbol.as_deref(),
+            err.code(),
+            err.message(),
+            now,
+        )
+        .await?;
+        infra::set_cursor(&mut tx, shard, seq, now).await?;
+        tx.commit().await?;
+        tracing::error!(alert = "futures_projector_parked", shard, seq, symbol = ?answer.symbol,
+            code = err.code(), err = %err.message(), "futures projector: record parked");
         Ok(())
     }
 

@@ -161,7 +161,10 @@ impl MarkPricer {
     ) -> Self {
         Self {
             config,
-            ema: basis_ema,
+            ema: match basis_ema {
+                Some(0) => None,
+                other => other,
+            },
             last_ms,
         }
     }
@@ -220,7 +223,9 @@ impl MarkPricer {
                     .checked_sub(index_s)
                     .ok_or(MarkError::Overflow)?
                     .clamp(-cap, cap);
-                Some(match self.ema {
+                // an EMA of 0 is unseeded: a mark tick records 0 before the first sample, so a
+                // restart from it must behave as the straight run (RSK-8, RSK-23)
+                Some(match self.ema.filter(|e| *e != 0) {
                     None => sample,
                     Some(prev) => {
                         let weight = i128::from(self.config.samples()) + 1;
