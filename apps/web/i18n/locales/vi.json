@@ -58,7 +58,8 @@
       "trade": "Giao dịch",
       "home": "Trang chủ",
       "settings": "Cài đặt",
-      "wallet": "Ví"
+      "wallet": "Ví",
+      "binary": "Nhị phân"
     },
     "admin": {
       "label": "Quản trị",
@@ -77,7 +78,8 @@
       },
       "assets": "Tài sản và mạng",
       "ledger": "Sổ cái",
-      "markets": "Thị trường"
+      "markets": "Thị trường",
+      "binary": "Quyền chọn nhị phân"
     }
   },
   "auth": {
@@ -352,7 +354,8 @@
         "asset_create": "Đã thêm tài sản",
         "asset_update": "Đã cập nhật tài sản",
         "asset_network_create": "Đã thêm mạng",
-        "asset_network_update": "Đã cập nhật mạng"
+        "asset_network_update": "Đã cập nhật mạng",
+        "binary_symbol_update": "Đã sửa cặp nhị phân"
       },
       "title": "Nhật ký thao tác"
     },
@@ -576,7 +579,8 @@
       "body": "Khu quản trị Oxbourse bắt đầu từ đây."
     },
     "actions": {
-      "cancel": "Hủy"
+      "cancel": "Hủy",
+      "save": "Lưu"
     },
     "assets": {
       "title": "Tài sản và mạng",
@@ -808,6 +812,65 @@
       "resume": {
         "button": "Mở lại",
         "done": "Đã mở lại {symbol}."
+      }
+    },
+    "binary": {
+      "title": "Quyền chọn nhị phân",
+      "tabs": {
+        "symbols": "Cặp giao dịch",
+        "rounds": "Phiên",
+        "pool": "Lãi lỗ quỹ"
+      },
+      "editHint": "Thay đổi áp dụng cho các phiên mở sau; phiên đang chạy giữ tỷ lệ trả thưởng cũ. Số tiền tính bằng USDT.",
+      "saved": "Đã lưu {code}.",
+      "invalid": "Kiểm tra lại: tỷ lệ trả thưởng từ 0 đến 1 (tối đa 4 chữ số thập phân), số tiền tối đa 6 chữ số thập phân.",
+      "edit": "Sửa",
+      "enabled": "Đang bật",
+      "disabled": "Đã tắt",
+      "empty": "Chưa có dữ liệu.",
+      "allSymbols": "Mọi cặp",
+      "allStatuses": "Mọi trạng thái",
+      "fields": {
+        "code": "Cặp",
+        "index": "Chỉ số",
+        "length": "Phiên",
+        "payoutRate": "Tỷ lệ trả thưởng (vd. 0.85)",
+        "minStake": "Cược tối thiểu",
+        "maxStake": "Cược tối đa",
+        "maxExposure": "Mức rủi ro tối đa mỗi phiên",
+        "enabled": "Đang bật",
+        "actions": "Thao tác"
+      },
+      "seconds": "{count} giây",
+      "rounds": {
+        "opens": "Mở (UTC)",
+        "status": "Trạng thái",
+        "openPrice": "Giá mở",
+        "closePrice": "Giá đóng",
+        "up": "Cược Lên",
+        "down": "Cược Xuống",
+        "payout": "Trả thưởng"
+      },
+      "status": {
+        "scheduled": "Đã lên lịch",
+        "open": "Đang mở",
+        "locked": "Đã khóa",
+        "settling": "Đang thanh toán",
+        "settled": "Đã thanh toán",
+        "void": "Đã hủy"
+      },
+      "pool": {
+        "book": "Sổ",
+        "days": "{count} ngày qua",
+        "real": "Thật",
+        "paper": "Giả lập",
+        "orders": "Lệnh đã thanh toán",
+        "stake": "Tiền cược đã thanh toán",
+        "paidOut": "Đã trả",
+        "pnl": "Lãi lỗ quỹ",
+        "openStake": "Tiền cược đang mở",
+        "total": "Tổng",
+        "hint": "Lãi lỗ = tiền cược đã thanh toán − đã trả; dương nghĩa là quỹ có lãi. USDT."
       }
     }
   },
@@ -1080,6 +1143,11 @@
         "detail": {
           "title": "Spot trading (cần dịch)"
         }
+      },
+      "binary": {
+        "detail": {
+          "title": "Nhị phân {symbol}"
+        }
       }
     }
   },
@@ -1252,5 +1320,91 @@
       "ENGINE_UNAVAILABLE": "Không kết nối được thị trường. Hãy thử lại sau giây lát.",
       "IDEMPOTENCY_CONFLICT": "Khóa lệnh này đã dùng cho một lệnh khác. Hãy thử lại."
     }
+  },
+  "binary": {
+    "title": "Quyền chọn nhị phân {symbol}",
+    "unknown": {
+      "title": "Thị trường không tồn tại",
+      "description": "Không có thị trường nhị phân cho \"{symbol}\"."
+    },
+    "length": {
+      "label": "Độ dài vòng",
+      "minutes": "{n} phút"
+    },
+    "mode": {
+      "label": "Chế độ giao dịch",
+      "paper": "Giả lập",
+      "real": "Thật"
+    },
+    "balance": {
+      "binary": "Ví nhị phân",
+      "move": "Chuyển {amount} USDT sang ví nhị phân"
+    },
+    "paper": {
+      "claim": "Nhận tiền giả lập"
+    },
+    "side": {
+      "up": "Lên",
+      "down": "Xuống",
+      "UP": "Lên",
+      "DOWN": "Xuống"
+    },
+    "round": {
+      "open": "Đặt cược",
+      "live": "Vòng đang chạy",
+      "payout": "Trả thưởng {percent}%",
+      "locksIn": "đến khi đóng cược",
+      "settlesIn": "đến khi có kết quả",
+      "strike": "Giá mở",
+      "none": "Vòng tiếp theo sắp mở.",
+      "noneLive": "Chưa có vòng nào đang chạy.",
+      "status": {
+        "locked": "Đang chạy",
+        "settling": "Đang tất toán"
+      }
+    },
+    "form": {
+      "stake": "Tiền cược (USDT)",
+      "presets": "Mức cược nhanh",
+      "preview": "Thắng với {percent}%: bạn nhận {payout} USDT",
+      "previewEmpty": "Nhập tiền cược để xem tiền thưởng."
+    },
+    "orders": {
+      "title": "Lệnh của tôi",
+      "empty": "Chưa có lệnh nào.",
+      "time": "Giờ",
+      "symbol": "Thị trường",
+      "side": "Hướng",
+      "stake": "Tiền cược",
+      "prices": "Giá mở → đóng",
+      "status": "Kết quả",
+      "payout": "Đã trả",
+      "statuses": {
+        "open": "Đang mở",
+        "won": "Thắng",
+        "lost": "Thua",
+        "tie": "Hòa",
+        "void": "Hoàn tiền"
+      }
+    },
+    "history": {
+      "title": "Lịch sử vòng",
+      "empty": "Chưa có vòng nào kết thúc.",
+      "results": {
+        "up": "Lên",
+        "down": "Xuống",
+        "tie": "Hòa",
+        "void": "Hủy"
+      }
+    },
+    "errors": {
+      "ROUND_NOT_OPEN": "Vòng này đã đóng cược. Hãy chờ vòng tiếp theo.",
+      "STAKE_OUT_OF_LIMITS": "Tiền cược nằm ngoài giới hạn cho phép.",
+      "BINARY_EXPOSURE_LIMIT": "Vòng này đã đầy ở phía đó. Thử phía còn lại hoặc cược ít hơn.",
+      "INSUFFICIENT_FUNDS": "Ví nhị phân không đủ tiền.",
+      "INVALID_REQUEST": "Nhập tiền cược có tối đa 6 chữ số thập phân.",
+      "RATE_LIMITED": "Tiền giả lập chỉ nhận được một lần mỗi 24 giờ."
+    },
+    "asset": "USDT"
   }
 }

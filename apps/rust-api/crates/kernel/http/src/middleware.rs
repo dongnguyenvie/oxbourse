@@ -126,7 +126,7 @@ pub(crate) fn panic_response(panic: Box<dyn Any + Send + 'static>) -> Response {
 }
 
 /// The request headers a browser client may send.
-const ALLOWED_REQUEST_HEADERS: [&str; 8] = [
+const ALLOWED_REQUEST_HEADERS: [&str; 9] = [
     "authorization",
     "content-type",
     "accept",
@@ -135,6 +135,7 @@ const ALLOWED_REQUEST_HEADERS: [&str; 8] = [
     "x-device-id",
     "x-platform",
     "x-app-version",
+    "idempotency-key",
 ];
 
 /// CORS of `CORS_ALLOWED_ORIGINS`: exact origins (trailing `/` trimmed) with credentials,
