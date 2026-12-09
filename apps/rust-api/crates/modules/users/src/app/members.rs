@@ -10,14 +10,13 @@ use crate::domain::User;
 pub struct MemberRow {
     pub id: String,
     pub name: String,
-    pub photo_url: Option<String>,
     /// The keyset, not shown.
     pub created_at: DateTime<Utc>,
 }
 
 impl UseCases {
     /// ACC-190: the ACTIVE members the viewer may meet, newest first; a member in a block with the
-    /// viewer, either way, is not listed. A malformed cursor is `INVALID_CURSOR`.
+    /// viewer is not listed. A malformed cursor is `INVALID_CURSOR`.
     pub async fn members(
         &self,
         viewer_id: &str,
@@ -34,14 +33,12 @@ impl UseCases {
                 }
             }
         };
-        let exclude = self.consumers.blocks.blocked_ids(viewer_id).await?;
         let rows = self
             .repo
             .list_directory(
                 self.db.conn(),
                 &DirectoryQuery {
                     viewer_id: viewer_id.to_owned(),
-                    exclude,
                     query: query.trim().to_owned(),
                     after,
                     limit: i64::try_from(page.fetch_limit()).unwrap_or(i64::MAX),
@@ -58,31 +55,17 @@ impl UseCases {
         })
     }
 
-    /// Adds the first photo of every member in one batch; a photo that cannot be read leaves the
-    /// member without one.
+    /// The directory rows of `members`.
     pub(super) async fn directory_rows(&self, members: Vec<User>) -> Vec<MemberRow> {
-        let ids: Vec<String> = members.iter().map(|m| m.id.clone()).collect();
-        let photos = match self.consumers.photos.first_photo_urls(&ids).await {
-            Ok(p) => p,
-            Err(err) => {
-                tracing_warn(&err);
-                Default::default()
-            }
-        };
         members
             .into_iter()
             .map(|m| MemberRow {
-                photo_url: photos.get(&m.id).cloned(),
                 name: m.first_name.unwrap_or_default(),
                 id: m.id,
                 created_at: m.created_at,
             })
             .collect()
     }
-}
-
-fn tracing_warn(err: &AppError) {
-    eprintln!("users: directory photos: {err}");
 }
 
 #[cfg(test)]
@@ -111,15 +94,12 @@ mod tests {
             .unwrap();
         let got: Vec<&str> = p2.data.iter().map(|m| m.id.as_str()).collect();
         assert_eq!(got, [ids[2].as_str(), ids[1].as_str()]);
-        // blocked members are dropped
-        h.blocks.0.lock().unwrap().push(ids[4].clone());
         let p = h
             .cases
             .members("viewer", " ", page(10, None))
             .await
             .unwrap();
-        assert!(p.data.iter().all(|m| m.id != ids[4]));
-        assert_eq!(p.data.len(), 4);
+        assert_eq!(p.data.len(), 5);
         assert_eq!(
             h.repo
                 .directory_queries

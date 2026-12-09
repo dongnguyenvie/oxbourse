@@ -3,18 +3,21 @@ title: "OXB-4.2 Feed driver: first public exchange stream"
 id: OXB-4.2
 kind: phase
 plan: OXB-4
-status: todo
+status: done
 area: rust
 model: sonnet
 brainstorm: no
 priority: P0
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-4-2
 blocked_by: [OXB-4.1]
 specs: [MKD-1]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-09"
 order: 2
+started: "2026-12-09"
+finished: "2026-12-09"
+minutes: 0
 ---
 
 # OXB-4.2 Feed driver: first public exchange stream
@@ -34,22 +37,27 @@ MKD-1; rules not yet specified are written into the spec in the same commit (ENG
 <!-- Only these change. Shared wiring: per-owner files (one registration file per module) rather than
      one list two phases append to; a shared root file (package.json scripts, lockfile) names its owner. -->
 
-- Create:
-- Modify:
+- Create: `apps/rust-api/crates/infra/feeds/src/binance.rs`
+- Modify: `apps/rust-api/crates/infra/feeds/Cargo.toml` (feature `binance`), `src/lib.rs` (module)
 
 ## Steps
 
-1. <!-- generator commands first where one covers it, then hand edits -->
+1. `binance` feature with `BinanceFeed`: connects to the public endpoint, subscribes the `@trade` streams (no API key), answers pings, closes map to `FeedError::Connection` so `run` reconnects.
+2. `decode` is pure over a message text (recorded messages feed it in the contract suite).
 
 ## Acceptance
 
-- [ ] <!-- checkable result -->
+- [x] `BinanceFeed` implements `PriceFeed`; messages decode to `Tick { source: "binance", .. }` (MKD-1).
 
 ## Gates
 
-- [ ] <!-- fast checks only: `pnpm gates:rust`; no tests. Before done: merge the plan branch and run
-     them again. Work left: `pnpm task status <id> blocked`, never done. -->
+- [x] `pnpm gates:rust`
 
 ## Notes
 
+The contract suite stays an ignored stub until the test ticket (ENG-441). TLS roots: `rustls-tls-webpki-roots`. Windows: pnpm needed `--config.engine-strict=false` because its shim runs Node 24.14.
+
 ## Log
+
+- 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 0m: binance public trade driver (feature binance)

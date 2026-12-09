@@ -374,22 +374,6 @@ impl Repository for PgStore {
         Ok(())
     }
 
-    async fn shares_device(&self, conn: Conn<'_>, a: &str, b: &str) -> Result<bool, DbError> {
-        if !ids::valid(a) || !ids::valid(b) {
-            return Ok(false);
-        }
-        let mut guard = conn.acquire().await?;
-        sqlx::query_scalar(
-            "SELECT EXISTS (SELECT 1 FROM sessions x JOIN sessions y ON y.device_id = x.device_id \
-             WHERE x.user_id = $1::uuid AND y.user_id = $2::uuid)",
-        )
-        .bind(a)
-        .bind(b)
-        .fetch_one(&mut *guard)
-        .await
-        .map_err(DbError::from_sqlx)
-    }
-
     async fn user_ids_by_subject(
         &self,
         conn: Conn<'_>,

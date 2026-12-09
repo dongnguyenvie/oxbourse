@@ -7,13 +7,13 @@ import { ROUTES } from '~/core/navigation/routes';
 import { useAdminErrorMessage, useAdminFormat } from '~/features/admin';
 import AdminDataGrid from '~/features/admin/components/data-grid.vue';
 import { MEMBER_STATUS_BADGE, useAdminUsers, type AdminUserRow } from '~/features/admin-users';
-import { badgeCell, badgeListCell } from '~/features/admin/ag-grid';
+import { badgeCell } from '~/features/admin/ag-grid';
 import FiltersBar from './filters-bar.vue';
 import { computed, onMounted, watch } from 'vue';
 import { useHead, useI18n, useRouter } from '#imports';
 import SharedPaginationControls from '~/shared/components/pagination-controls.vue';
 
-/** Member search (ADM-8..10): id, email, first name, Google/Apple subject or report id; status, tier and flag filters. */
+/** Member search (ADM-8..10): id, email, first name or Google subject; status filter. */
 const { t } = useI18n();
 const router = useRouter();
 const errorMessage = useAdminErrorMessage();
@@ -28,7 +28,7 @@ watch(
   () => void searchSoon(),
 );
 watch(
-  () => [filters.status, filters.tier, filters.flagged, filters.hasOpenReport],
+  () => filters.status,
   () => void search(),
 );
 onMounted(search);
@@ -55,15 +55,6 @@ const columnDefs = computed<ColDef<AdminUserRow>[]>(() => [
     width: 130,
   },
   {
-    headerName: t('admin.users.columns.flags'),
-    cellRenderer: badgeListCell<AdminUserRow>((row) => [
-      ...(row.hasOpenReport ? [t('admin.users.openReport')] : []),
-      ...(row.flagged ? [t('admin.users.flagged')] : []),
-    ]),
-    flex: 1,
-    minWidth: 160,
-  },
-  {
     headerName: t('admin.users.columns.joined'),
     valueGetter: ({ data }) => formatDate(data?.createdAt),
     width: 140,
@@ -86,13 +77,7 @@ function open(event: RowClickedEvent<AdminUserRow>) {
   <section class="w-full space-y-4">
     <h1 class="text-2xl font-extrabold">{{ $t('admin.users.title') }}</h1>
 
-    <FiltersBar
-      v-model:query="filters.query"
-      v-model:status="filters.status"
-      v-model:tier="filters.tier"
-      v-model:has-open-report="filters.hasOpenReport"
-      v-model:flagged="filters.flagged"
-    />
+    <FiltersBar v-model:query="filters.query" v-model:status="filters.status" />
 
     <AdminDataGrid
       :loading="loading"
