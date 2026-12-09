@@ -163,14 +163,18 @@ impl PriceFeed for KrakenFeed {
     async fn connect(&mut self) -> Result<()> {
         self.pending.clear();
         self.socket = None;
-        let pairs: Vec<String> = self
-            .symbols
-            .iter()
-            .map(|s| {
-                to_pair(s)
-                    .ok_or_else(|| FeedError::Input(format!("kraken: unsupported symbol {s}")))
-            })
-            .collect::<Result<_>>()?;
+        let mut pairs: Vec<String> = Vec::new();
+        for s in &self.symbols {
+            match to_pair(s) {
+                Some(p) => pairs.push(p),
+                None => {
+                    tracing::warn!(source = SOURCE, symbol = %s, "no quote for symbol, not subscribed")
+                }
+            }
+        }
+        if pairs.is_empty() {
+            return Err(FeedError::Input("kraken: no supported symbol".into()));
+        }
         let (mut socket, _) = connect_async(self.url.as_str())
             .await
             .map_err(|e| FeedError::Connection(e.to_string()))?;
@@ -332,7 +336,6 @@ mod tests {
     /// MKD-7: a symbol the source cannot quote is skipped with a warning; the others still
     /// stream on the same feed.
     #[tokio::test]
-    #[ignore = "OXB-12.8: an unsupported symbol stops the whole feed (FeedError::Input)"]
     async fn unquotable_symbol_is_skipped_not_fatal() {
         let mut server = Server::start(contract::lines(FIXTURE), After::Close).await;
         let mut feed = KrakenFeed::with_url(&server.url(), &["BTCUSDT", "BTCEUR", "ETHUSDT"]);

@@ -132,13 +132,18 @@ impl PriceFeed for GateFeed {
         if self.symbols.is_empty() {
             return Err(FeedError::Input("gate: no symbols".into()));
         }
-        let payload = self
-            .symbols
-            .iter()
-            .map(|s| {
-                to_pair(s).ok_or_else(|| FeedError::Input(format!("gate: unsupported symbol {s}")))
-            })
-            .collect::<Result<Vec<String>>>()?;
+        let mut payload: Vec<String> = Vec::new();
+        for s in &self.symbols {
+            match to_pair(s) {
+                Some(p) => payload.push(p),
+                None => {
+                    tracing::warn!(source = SOURCE, symbol = %s, "no quote for symbol, not subscribed")
+                }
+            }
+        }
+        if payload.is_empty() {
+            return Err(FeedError::Input("gate: no supported symbol".into()));
+        }
         let (mut socket, _) = connect_async(self.url.as_str())
             .await
             .map_err(|e| FeedError::Connection(e.to_string()))?;
@@ -303,7 +308,6 @@ mod tests {
     /// MKD-7: a symbol the source cannot quote is skipped with a warning; the others still
     /// stream on the same feed.
     #[tokio::test]
-    #[ignore = "OXB-12.8: an unsupported symbol stops the whole feed (FeedError::Input)"]
     async fn unquotable_symbol_is_skipped_not_fatal() {
         let mut server = Server::start(contract::lines(FIXTURE), After::Close).await;
         let mut feed = GateFeed::with_url(&server.url(), &["BTCUSDT", "BTCEUR", "ETHUSDT"]);
