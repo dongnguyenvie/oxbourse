@@ -9,6 +9,8 @@ mod follow_lead_trader;
 mod get_my_lead_application;
 mod get_my_lead_portfolio;
 mod list_my_copy_wallets;
+mod profit_share;
+mod settle_profit_shares_job;
 mod unfollow_lead_trader;
 mod update_my_copy_wallet;
 mod update_my_lead_portfolio;
