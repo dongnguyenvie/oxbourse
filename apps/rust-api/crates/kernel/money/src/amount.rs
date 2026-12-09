@@ -233,6 +233,15 @@ pub fn from_display(text: &str, scale: Scale) -> Result<Amount, MoneyError> {
         return Err(MoneyError::TooPrecise);
     }
     let joined = format!("{int}{frac}{}", "0".repeat(decimals - frac.len()));
-    let magnitude: i128 = joined.parse().map_err(|_| MoneyError::Overflow)?;
-    Ok(Amount(if negative { -magnitude } else { magnitude }))
+    // The magnitude is parsed unsigned so `-170141183460469231731687303715884105728` (`i128::MIN`)
+    // round-trips.
+    let magnitude: u128 = joined.parse().map_err(|_| MoneyError::Overflow)?;
+    let minor = if negative {
+        0_i128
+            .checked_sub_unsigned(magnitude)
+            .ok_or(MoneyError::Overflow)?
+    } else {
+        i128::try_from(magnitude).map_err(|_| MoneyError::Overflow)?
+    };
+    Ok(Amount(minor))
 }
