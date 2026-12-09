@@ -62,6 +62,15 @@ impl Vars {
     pub fn is_set(&self, name: &str) -> bool {
         self.0.contains_key(name)
     }
+
+    /// Every variable whose name starts with `prefix`, name included.
+    pub fn with_prefix(&self, prefix: &str) -> BTreeMap<String, String> {
+        self.0
+            .iter()
+            .filter(|(k, _)| k.starts_with(prefix))
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect()
+    }
 }
 
 /// Parses variables into typed values, collecting every error instead of stopping at the first.
@@ -92,6 +101,11 @@ impl<'a> Reader<'a> {
     /// Whether the variable is set and non-empty.
     pub fn is_set(&self, name: &str) -> bool {
         self.vars.is_set(name)
+    }
+
+    /// Every variable whose name starts with `prefix` (see [`Vars::with_prefix`]).
+    pub fn with_prefix(&self, prefix: &str) -> std::collections::BTreeMap<String, String> {
+        self.vars.with_prefix(prefix)
     }
 
     /// The value, or `default` when unset or empty.
