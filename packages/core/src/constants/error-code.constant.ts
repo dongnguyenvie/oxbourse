@@ -99,6 +99,10 @@ export const ErrorCode = {
   LEDGER_UNBALANCED: 'LEDGER_UNBALANCED',
   INSUFFICIENT_FUNDS: 'INSUFFICIENT_FUNDS',
   IDEMPOTENCY_CONFLICT: 'IDEMPOTENCY_CONFLICT',
+  /** A ledger adjustment is approved by a staff member other than its requester (XAD-31). */
+  FOUR_EYES_REQUIRED: 'FOUR_EYES_REQUIRED',
+  /** The ledger adjustment was already approved or rejected (XAD-31). */
+  ADJUSTMENT_DECIDED: 'ADJUSTMENT_DECIDED',
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
@@ -209,3 +213,14 @@ export const SupportErrorCode = errorCodes(
   E.RATE_LIMITED,
 );
 export type SupportErrorCode = (typeof SupportErrorCode)[keyof typeof SupportErrorCode];
+
+/** The codes of the staff ledger operations (XAD-31). */
+export const AdminLedgerErrorCode = errorCodes(
+  E.NOT_FOUND,
+  E.INVALID_CURSOR,
+  E.PERMISSION_REQUIRED,
+  E.INSUFFICIENT_FUNDS,
+  E.FOUR_EYES_REQUIRED,
+  E.ADJUSTMENT_DECIDED,
+);
+export type AdminLedgerErrorCode = (typeof AdminLedgerErrorCode)[keyof typeof AdminLedgerErrorCode];

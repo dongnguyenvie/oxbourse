@@ -11,6 +11,7 @@ const ADMIN_TAGS = [
   'admin-appconfig',
   'admin-audit',
   'admin-auth',
+  'admin-ledger',
   'admin-metrics',
   'admin-support',
   'admin-users',
