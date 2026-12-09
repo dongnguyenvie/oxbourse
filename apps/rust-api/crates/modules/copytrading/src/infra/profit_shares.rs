@@ -125,3 +125,15 @@ pub async fn insert(conn: Conn<'_>, s: &NewProfitShare<'_>) -> Result<(), DbErro
     .map_err(DbError::from_sqlx)?;
     Ok(())
 }
+
+/// The profit shares a wallet paid to its lead, minor units (CPY-76).
+pub async fn paid_of_wallet(conn: Conn<'_>, wallet_id: Uuid) -> Result<i64, DbError> {
+    let mut guard = conn.acquire().await?;
+    sqlx::query_scalar(
+        "SELECT COALESCE(SUM(share), 0)::bigint FROM copy_profit_shares WHERE wallet_id = $1",
+    )
+    .bind(wallet_id)
+    .fetch_one(&mut *guard)
+    .await
+    .map_err(DbError::from_sqlx)
+}
