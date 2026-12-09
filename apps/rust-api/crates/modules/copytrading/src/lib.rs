@@ -19,9 +19,13 @@ pub mod infra;
 
 use std::sync::Arc;
 
-use oxb_kernel_platform::{Deps, Module, ModuleRouter};
+use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
 
 use crate::app::{CopyAccounts, LeadEligibility, UseCases};
+use crate::domain::jobs::{
+    SETTLE_PROFIT_SHARES, SETTLE_PROFIT_SHARES_CRON, SETTLE_PROFIT_SHARES_SCHEDULE,
+};
+use oxb_infra_queue::HandlerOptions;
 
 /// The module name: the tag of its operations and its job lane.
 pub const NAME: &str = "copytrading";
@@ -57,6 +61,29 @@ impl Module for CopytradingModule {
 
     fn router(&self) -> ModuleRouter {
         http::router(self.cases.clone())
+    }
+
+    fn jobs(&self, jobs: &mut JobRegistry, _outbox: &dyn EventRouter) -> Result<(), QueueError> {
+        {
+            let cases = self.cases.clone();
+            jobs.register_typed(
+                SETTLE_PROFIT_SHARES,
+                HandlerOptions::default(),
+                move |_payload: serde_json::Value, _job| {
+                    let cases = cases.clone();
+                    async move { cases.run_settle_profit_shares().await }
+                },
+            )?;
+            // CPY-31: daily at 00:00 UTC.
+            jobs.schedule(
+                SETTLE_PROFIT_SHARES_SCHEDULE,
+                SETTLE_PROFIT_SHARES_CRON,
+                SETTLE_PROFIT_SHARES,
+                &serde_json::json!({}),
+            )?;
+        }
+        // gen:jobs
+        Ok(())
     }
 }
 

@@ -1,6 +1,7 @@
 //! The sqlx repository (runtime queries, `FromRow`, no `query!` macros, ENG-582).
 
 pub mod copy_wallets;
+pub mod profit_shares;
 
 use chrono::{DateTime, Utc};
 use oxb_kernel_db::{Conn, DbError};
