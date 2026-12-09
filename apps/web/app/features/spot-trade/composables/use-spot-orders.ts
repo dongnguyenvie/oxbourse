@@ -25,7 +25,7 @@ const empty = <T>(): PagedList<T> => ({ rows: [], hasMore: false, cursor: null }
 
 /**
  * XUI-4: the member's open orders, order history and trades of one market (SPT-8), newest first
- * (first page, then "load more"), cancel of one order or all of them. Reloads on the private
+ * (first page, then `loadMore`; a refresh re-reads the pages already loaded, XUI-10), cancel of one order or all of them. Reloads on the private
  * `orders` / `trades` frames (XAP-20), after a reconnect and every few seconds, so a fill shows
  * without a reload.
  */
@@ -37,6 +37,19 @@ export function useSpotOrders(symbol: () => string) {
   const loaded = ref(false);
   const failure = ref<ApiFailure | null>(null);
   const cancelling = ref<string | null>(null);
+
+  /** Pages a refresh may re-read to cover what "load more" had loaded (XUI-10). */
+  const MAX_WINDOW_PAGES = 20;
+
+  /** Page one, then further pages until the rows cover `window` (the rows shown before), so the poll keeps "load more" pages. */
+  async function fetchWindow<T>(call: Parameters<typeof fetchPage<T>>[0], window: number) {
+    let out = await fetchPage(call);
+    for (let i = 1; i < MAX_WINDOW_PAGES && out.hasMore && out.cursor && out.rows.length < window; i++) {
+      const next = await fetchPage(call, out.cursor);
+      out = { rows: [...out.rows, ...next.rows], hasMore: next.hasMore, cursor: next.cursor };
+    }
+    return out;
+  }
 
   async function fetchPage<T>(
     call: (p: { first: number; after?: string; symbol: string }) => Promise<{
@@ -57,9 +70,9 @@ export function useSpotOrders(symbol: () => string) {
     if (session.status !== 'signedIn') return;
     try {
       const [o, h, t] = await Promise.all([
-        fetchPage(listSpotOpenOrders),
-        fetchPage(listSpotOrderHistory),
-        fetchPage(listSpotMyTrades),
+        fetchWindow(listSpotOpenOrders, open.value.rows.length),
+        fetchWindow(listSpotOrderHistory, history.value.rows.length),
+        fetchWindow(listSpotMyTrades, trades.value.rows.length),
       ]);
       open.value = o;
       history.value = h;
@@ -71,7 +84,7 @@ export function useSpotOrders(symbol: () => string) {
     }
   }
 
-  async function more(list: 'open' | 'history' | 'trades') {
+  async function loadMore(list: 'open' | 'history' | 'trades') {
     try {
       if (list === 'open') await append(open, listSpotOpenOrders);
       else if (list === 'history') await append(history, listSpotOrderHistory);
@@ -131,7 +144,7 @@ export function useSpotOrders(symbol: () => string) {
   );
   useRealtimeEvent('trades', () => void refresh());
 
-  return { open, history, trades, loaded, failure, cancelling, refresh, more, cancel, cancelAll };
+  return { open, history, trades, loaded, failure, cancelling, refresh, loadMore, cancel, cancelAll };
 }
 
 export type SpotOrdersState = ReturnType<typeof useSpotOrders>;

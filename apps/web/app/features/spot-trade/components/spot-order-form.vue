@@ -136,8 +136,8 @@ async function submit() {
         :class="
           side === s
             ? s === 'BUY'
-              ? 'bg-success text-white'
-              : 'bg-destructive text-white'
+              ? 'bg-success text-success-foreground'
+              : 'bg-destructive text-destructive-foreground'
             : 'text-muted-foreground'
         "
         @click="setSide(s)"
@@ -261,8 +261,12 @@ async function submit() {
       <Button
         v-if="signedIn"
         type="submit"
-        class="h-10 text-white"
-        :class="side === 'BUY' ? 'bg-success hover:bg-success/90' : 'bg-destructive hover:bg-destructive/90'"
+        class="h-10"
+        :class="
+          side === 'BUY'
+            ? 'bg-success text-success-foreground hover:bg-success/90'
+            : 'bg-destructive text-destructive-foreground hover:bg-destructive/90'
+        "
         :disabled="place.submitting.value || halted"
       >
         {{

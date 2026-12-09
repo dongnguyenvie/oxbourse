@@ -18,7 +18,13 @@ import type { TradeBalanceRow } from '../spot-trade-types';
  * and the spot balances of the market's two assets. Tables scroll sideways in their own wrapper
  * and hide secondary columns on phones. Colours never carry the side alone: it is also text.
  */
-const props = defineProps<{ orders: SpotOrdersState; balances: TradeBalanceRow[]; signedIn: boolean }>();
+const props = defineProps<{
+  orders: SpotOrdersState;
+  balances: TradeBalanceRow[];
+  /** Asset id to code, so a fee shows with its asset (SPT-8). */
+  assetCodes: Record<string, string>;
+  signedIn: boolean;
+}>();
 
 const { t } = useI18n();
 const fmt = useFormat();
@@ -116,6 +122,13 @@ async function cancelAll() {
                       variant="ghost"
                       size="sm"
                       :disabled="orders.cancelling.value !== null"
+                      :aria-label="
+                        $t('spotTrade.orders.cancelOrder', {
+                          side: $t(`spotTrade.form.side.${o.side}`),
+                          symbol: o.symbol,
+                          quantity: o.quantity ?? o.quoteQuantity ?? '',
+                        })
+                      "
                       @click="cancel(o.orderId)"
                     >
                       {{ $t('spotTrade.orders.cancel') }}
@@ -130,7 +143,7 @@ async function cancelAll() {
             type="button"
             variant="ghost"
             size="sm"
-            @click="orders.more('open')"
+            @click="orders.loadMore('open')"
           >
             {{ $t('spotTrade.orders.more') }}
           </Button>
@@ -178,7 +191,7 @@ async function cancelAll() {
             type="button"
             variant="ghost"
             size="sm"
-            @click="orders.more('history')"
+            @click="orders.loadMore('history')"
           >
             {{ $t('spotTrade.orders.more') }}
           </Button>
@@ -218,7 +231,7 @@ async function cancelAll() {
                     tr.quoteQuantity
                   }}</TableCell>
                   <TableCell class="max-[760px]:hidden text-right font-mono tabular-nums">{{
-                    tr.fee
+                    `${tr.fee} ${assetCodes[tr.feeAssetId] ?? ''}`.trim()
                   }}</TableCell>
                   <TableCell class="max-[760px]:hidden">
                     {{ tr.isMaker ? $t('spotTrade.orders.maker') : $t('spotTrade.orders.taker') }}
@@ -232,7 +245,7 @@ async function cancelAll() {
             type="button"
             variant="ghost"
             size="sm"
-            @click="orders.more('trades')"
+            @click="orders.loadMore('trades')"
           >
             {{ $t('spotTrade.orders.more') }}
           </Button>

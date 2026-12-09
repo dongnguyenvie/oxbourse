@@ -3,18 +3,21 @@ title: "OXB-14.11 Web spot trade: idempotency key, paging poll, generated types,
 id: OXB-14.11
 kind: phase
 plan: OXB-14
-status: todo
+status: done
 area: web
 model: sonnet
 brainstorm: no
 priority: P1
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-14-11
 blocked_by: []
 specs: [XAP-2, XUI-7, XUI-10, SPT-8, EXC-12, ENG-131]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-09"
 order: 11
+started: "2026-12-09"
+finished: "2026-12-09"
+minutes: 2
 ---
 
 # OXB-14.11 Web spot trade: idempotency key, paging poll, generated types, fee asset
@@ -71,3 +74,6 @@ New key whenever the draft changes or a conflict is shown; poll refreshes the lo
 ## Notes
 
 ## Log
+
+- 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 2m: fixed; no web test runner (ENG-441), regression tests belong to OXB-14.31

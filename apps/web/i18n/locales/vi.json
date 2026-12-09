@@ -1300,6 +1300,7 @@
       "available": "Khả dụng",
       "locked": "Đang trong lệnh",
       "cancel": "Hủy",
+      "cancelOrder": "Hủy lệnh {side} {quantity} {symbol}",
       "cancelAll": "Hủy tất cả",
       "cancelled": "Đã hủy lệnh.",
       "cancelledAll": "Đã hủy các lệnh.",
