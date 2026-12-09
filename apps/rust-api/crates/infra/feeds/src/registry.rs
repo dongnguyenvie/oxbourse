@@ -19,6 +19,8 @@ pub fn names() -> Vec<&'static str> {
         "kraken",
         #[cfg(feature = "gate")]
         "gate",
+        #[cfg(feature = "cryptocom")]
+        "cryptocom",
     ]
     .to_vec()
 }
@@ -58,6 +60,9 @@ pub fn spawn(
         #[cfg(feature = "gate")]
         "gate" => {
             tasks.spawn(drive(crate::gate::GateFeed::new(symbols), out));
+        #[cfg(feature = "cryptocom")]
+        "cryptocom" => {
+            tasks.spawn(drive(crate::cryptocom::CryptocomFeed::new(symbols), out));
         }
         _ => return false,
     }
