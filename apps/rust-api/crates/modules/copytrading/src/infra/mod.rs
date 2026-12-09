@@ -1,6 +1,7 @@
 //! The sqlx repository (runtime queries, `FromRow`, no `query!` macros, ENG-582).
 
 pub mod copy_wallets;
+pub mod lead_transfers;
 pub mod mirrors;
 
 use chrono::{DateTime, Utc};
@@ -123,11 +124,13 @@ pub struct PortfolioRow {
     pub hidden: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    /// The slippage cap of mirrored orders, bps; `None` takes the config's (CPY-74).
+    pub max_slippage_bps: Option<i32>,
 }
 
 pub(crate) const PORTFOLIO_COLUMNS: &str = "id, member_id, nickname, bio, avatar_file_id, visibility, \
      invite_code, max_copiers, staff_max_copiers, min_copy_amount, profit_share_bps, \
-     allowed_symbols, status, hidden, created_at, updated_at";
+     allowed_symbols, status, hidden, created_at, updated_at, max_slippage_bps";
 
 /// The member's lead portfolio.
 pub async fn portfolio_of(
@@ -171,6 +174,7 @@ pub struct PortfolioUpdate<'a> {
     pub min_copy_amount: i64,
     pub profit_share_bps: i32,
     pub allowed_symbols: &'a [String],
+    pub max_slippage_bps: Option<i32>,
     pub updated_at: DateTime<Utc>,
 }
 
@@ -184,7 +188,7 @@ pub async fn update_portfolio(
     sqlx::query_as(&format!(
         "UPDATE copy_lead_portfolios SET nickname = $2, bio = $3, avatar_file_id = $4, \
          visibility = $5, invite_code = $6, max_copiers = $7, min_copy_amount = $8, \
-         profit_share_bps = $9, allowed_symbols = $10, updated_at = $11 WHERE id = $1 \
+         profit_share_bps = $9, allowed_symbols = $10, updated_at = $11,          max_slippage_bps = $12 WHERE id = $1 \
          RETURNING {PORTFOLIO_COLUMNS}"
     ))
     .bind(id)
@@ -198,6 +202,7 @@ pub async fn update_portfolio(
     .bind(u.profit_share_bps)
     .bind(u.allowed_symbols)
     .bind(u.updated_at)
+    .bind(u.max_slippage_bps)
     .fetch_one(&mut *guard)
     .await
     .map_err(DbError::from_sqlx)

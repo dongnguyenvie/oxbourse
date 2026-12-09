@@ -245,3 +245,8 @@ pub const COPY_PORTFOLIO_FULL: &str = "COPY_PORTFOLIO_FULL";
 pub const COPY_AMOUNT_TOO_LOW: &str = "COPY_AMOUNT_TOO_LOW";
 /// `COPY_NOT_ACTIVE`: the copy wallet no longer copies, so its controls do not change.
 pub const COPY_NOT_ACTIVE: &str = "COPY_NOT_ACTIVE";
+
+// ---- Lead portfolio desk (CPY-70..CPY-75).
+/// `COPY_WITHDRAW_LIMIT`: the transfer out of a lead portfolio takes more than its free collateral
+/// less unrealized losses, or leaves less than the copiers' floor (CPY-71).
+pub const COPY_WITHDRAW_LIMIT: &str = "COPY_WITHDRAW_LIMIT";

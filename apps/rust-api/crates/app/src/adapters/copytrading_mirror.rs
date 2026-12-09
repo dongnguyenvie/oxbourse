@@ -59,9 +59,9 @@ fn futures_cases(deps: &Deps) -> Arc<FuturesCases> {
 /// account keyed by the wallet id (CPY-16). Shared by [`CopytradingMirror`] and
 /// [`super::CopytradingAccounts`].
 pub(crate) struct CopyBook {
-    db: Db,
+    pub(crate) db: Db,
     ledger: Ledger,
-    futures: Arc<FuturesCases>,
+    pub(crate) futures: Arc<FuturesCases>,
 }
 
 fn db_err(e: sqlx::Error) -> AppError {
@@ -270,6 +270,11 @@ impl CopytradingMirror {
         Self {
             book: CopyBook::new(deps),
         }
+    }
+
+    /// The copy wallets' book, shared with the lead's desk ([`super::CopytradingDesk`]).
+    pub(crate) fn book(&self) -> &CopyBook {
+        &self.book
     }
 
     async fn ledger_balance(

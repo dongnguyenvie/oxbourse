@@ -2,6 +2,7 @@
 //! the portfolio settings and their limits (CPY-3).
 
 pub mod copy_wallet;
+pub mod lead_desk;
 pub mod mirror;
 
 /// The member's account is at least this many days old to apply (CPY-1).

@@ -4,22 +4,56 @@
 //! `get_my_lead_portfolio` and `update_my_lead_portfolio` (CPY-1..3).
 
 mod apply_lead_trader;
+mod cancel_all_my_lead_portfolio_orders;
+mod cancel_my_lead_portfolio_order;
+mod close_my_lead_portfolio_position;
 mod copy_wallet;
 mod follow_lead_trader;
 mod get_my_lead_application;
 mod get_my_lead_portfolio;
+mod get_my_lead_portfolio_balance;
+mod lead_desk;
 mod list_my_copy_wallets;
+mod list_my_lead_portfolio_open_orders;
+mod list_my_lead_portfolio_order_history;
+mod list_my_lead_portfolio_positions;
+mod list_my_lead_portfolio_transfers;
 mod mirror;
+mod place_my_lead_portfolio_order;
+mod set_my_lead_portfolio_leverage;
+mod transfer_my_lead_portfolio_funds;
 mod unfollow_lead_trader;
 mod update_my_copy_wallet;
 mod update_my_lead_portfolio;
 
 pub use apply_lead_trader::{ApplyLeadTrader, ApplyLeadTraderInput};
+pub use cancel_all_my_lead_portfolio_orders::CancelAllMyLeadPortfolioOrders;
+pub use cancel_my_lead_portfolio_order::CancelMyLeadPortfolioOrder;
+pub use close_my_lead_portfolio_position::{
+    CloseMyLeadPortfolioPosition, CloseMyLeadPortfolioPositionInput,
+};
 pub use copy_wallet::{CopyAccounts, CopyWallet};
 pub use follow_lead_trader::{FollowLeadTrader, FollowLeadTraderInput};
 pub use get_my_lead_application::GetMyLeadApplication;
 pub use get_my_lead_portfolio::GetMyLeadPortfolio;
+pub use get_my_lead_portfolio_balance::GetMyLeadPortfolioBalance;
+pub use lead_desk::{
+    DeskBalance, DeskCanceled, DeskOrder, DeskOrderRequest, DeskPlaced, DeskPosition, LeadDesk,
+};
+pub use list_my_lead_portfolio_open_orders::ListMyLeadPortfolioOpenOrders;
+pub use list_my_lead_portfolio_order_history::ListMyLeadPortfolioOrderHistory;
+pub use list_my_lead_portfolio_positions::ListMyLeadPortfolioPositions;
+pub use list_my_lead_portfolio_transfers::ListMyLeadPortfolioTransfers;
 pub use mirror::{CopyOrder, CopyPlaced, MirrorEngine, MirrorVenue, VenueFill, VenueMarket};
+pub use place_my_lead_portfolio_order::{
+    PlaceMyLeadPortfolioOrder, PlaceMyLeadPortfolioOrderInput,
+};
+pub use set_my_lead_portfolio_leverage::{
+    SetMyLeadPortfolioLeverage, SetMyLeadPortfolioLeverageInput,
+};
+pub use transfer_my_lead_portfolio_funds::{
+    LeadTransfer, TransferMyLeadPortfolioFunds, TransferMyLeadPortfolioFundsInput,
+};
 pub use unfollow_lead_trader::{UnfollowLeadTrader, UnfollowLeadTraderInput};
 pub use update_my_copy_wallet::{UpdateMyCopyWallet, UpdateMyCopyWalletInput};
 pub use update_my_lead_portfolio::{UpdateMyLeadPortfolio, UpdateMyLeadPortfolioInput};
@@ -106,6 +140,8 @@ pub struct Portfolio {
     pub profit_share_bps: i32,
     /// Empty: every symbol.
     pub allowed_symbols: Vec<String>,
+    /// The slippage cap of mirrored orders, bps; `None` takes the config's (CPY-74).
+    pub max_slippage_bps: Option<i32>,
     /// `active` or `suspended`.
     pub status: String,
     pub created_at: DateTime<Utc>,
@@ -126,6 +162,7 @@ impl From<PortfolioRow> for Portfolio {
             min_copy_amount: r.min_copy_amount,
             profit_share_bps: r.profit_share_bps,
             allowed_symbols: r.allowed_symbols,
+            max_slippage_bps: r.max_slippage_bps,
             status: r.status,
             created_at: r.created_at,
             updated_at: r.updated_at,
@@ -139,6 +176,8 @@ pub struct UseCases {
     clock: Arc<dyn Clock>,
     eligibility: Arc<dyn LeadEligibility>,
     accounts: Arc<dyn CopyAccounts>,
+    /// The lead's desk on the portfolio's futures account (CPY-70..CPY-75).
+    desk: Arc<dyn LeadDesk>,
     guards: Arc<Guards>,
 }
 
@@ -149,6 +188,7 @@ impl UseCases {
         clock: Arc<dyn Clock>,
         eligibility: Arc<dyn LeadEligibility>,
         accounts: Arc<dyn CopyAccounts>,
+        desk: Arc<dyn LeadDesk>,
         guards: Arc<Guards>,
     ) -> Self {
         Self {
@@ -156,6 +196,7 @@ impl UseCases {
             clock,
             eligibility,
             accounts,
+            desk,
             guards,
         }
     }

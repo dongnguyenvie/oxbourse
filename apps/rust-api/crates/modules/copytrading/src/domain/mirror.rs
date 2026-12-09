@@ -7,9 +7,14 @@ use rust_decimal::prelude::ToPrimitive;
 
 use super::copy_wallet::CopyMode;
 
-/// `COPY_MAX_SLIPPAGE_BPS`: a mirrored order is an IOC limit this far from the lead's fill price,
-/// so it fills at market within the cap and the rest is cancelled (CPY-21).
+/// The default of `COPY_MAX_SLIPPAGE_BPS` (config): a mirrored order is an IOC limit this far from
+/// the lead's fill price, so it fills at market within the cap and the rest is cancelled (CPY-21).
+/// A portfolio may set its own (`maxSlippageBps`, CPY-74).
 pub const COPY_MAX_SLIPPAGE_BPS: u32 = 50;
+/// The least slippage cap a portfolio or the config sets, bps (CPY-74).
+pub const MIN_SLIPPAGE_BPS: u32 = 1;
+/// The largest slippage cap a portfolio or the config sets, bps: 10 % (CPY-74).
+pub const MAX_SLIPPAGE_BPS: u32 = 1_000;
 
 /// Basis points in one.
 const BPS: u32 = 10_000;
@@ -73,6 +78,8 @@ pub struct LeadFill {
     pub equity: i128,
     /// The lead's leverage on the symbol.
     pub leverage: u32,
+    /// The slippage cap of the portfolio at the fill, bps (CPY-21, CPY-74).
+    pub slippage_bps: u32,
 }
 
 /// The copy wallet at the time its copy is worked: its controls as they were at the fill's
@@ -244,12 +251,7 @@ fn reduce(
     }
     Some(Reduce {
         quantity,
-        limit_price: cap_price(
-            fill.side,
-            fill.price,
-            COPY_MAX_SLIPPAGE_BPS,
-            rules.tick_size,
-        )?,
+        limit_price: cap_price(fill.side, fill.price, fill.slippage_bps, rules.tick_size)?,
     })
 }
 
@@ -286,12 +288,8 @@ fn open(
     if quantity <= Decimal::ZERO || notional < rules.min_notional || notional.is_zero() {
         return Err(Skip::MinNotional);
     }
-    let Some(limit_price) = cap_price(
-        fill.side,
-        fill.price,
-        COPY_MAX_SLIPPAGE_BPS,
-        rules.tick_size,
-    ) else {
+    let Some(limit_price) = cap_price(fill.side, fill.price, fill.slippage_bps, rules.tick_size)
+    else {
         return Err(Skip::MinNotional);
     };
     let margin = quantity

@@ -12,16 +12,21 @@ pub struct MirroredPortfolio {
     pub id: Uuid,
     /// Empty: every symbol (CPY-7).
     pub allowed_symbols: Vec<String>,
+    /// The portfolio's slippage cap, bps; `None` takes the config's (CPY-74).
+    pub max_slippage_bps: Option<i32>,
 }
 
 /// The portfolios the engine fans out: every one, so its cursors and lead positions follow the
 /// stream even while nobody copies it (CPY-26); only active wallets get copies.
 pub async fn mirrored_portfolios(conn: Conn<'_>) -> Result<Vec<MirroredPortfolio>, DbError> {
     let mut guard = conn.acquire().await?;
-    sqlx::query_as("SELECT p.id, p.allowed_symbols FROM copy_lead_portfolios p ORDER BY p.id")
-        .fetch_all(&mut *guard)
-        .await
-        .map_err(DbError::from_sqlx)
+    sqlx::query_as(
+        "SELECT p.id, p.allowed_symbols, p.max_slippage_bps FROM copy_lead_portfolios p \
+         ORDER BY p.id",
+    )
+    .fetch_all(&mut *guard)
+    .await
+    .map_err(DbError::from_sqlx)
 }
 
 /// Takes the portfolio's fan-out lock for the transaction, or `false` when another process holds
@@ -135,6 +140,8 @@ pub struct FanOut<'a> {
     pub lead_position_before: &'a str,
     pub lead_equity: &'a str,
     pub lead_leverage: i32,
+    /// The slippage cap at the fill, bps (CPY-21, CPY-74).
+    pub slippage_bps: i32,
     /// `pending`, or `skipped_symbol` for a symbol the portfolio does not allow (CPY-7).
     pub status: &'a str,
     /// When the lead fill was made: a wallet created after it does not copy it.
@@ -152,7 +159,7 @@ pub async fn fan_out(conn: Conn<'_>, f: &FanOut<'_>) -> Result<Vec<Uuid>, DbErro
         "INSERT INTO copy_mirrors (wallet_id, copier_id, portfolio_id, lead_fill_key, symbol, \
          lead_side, lead_quantity, lead_price, lead_position_before, lead_equity, lead_leverage, \
          mode, fixed_margin, leverage, take_profit_bps, stop_loss_bps, status, created_at, \
-         updated_at) \
+         updated_at, slippage_bps) \
          SELECT w.id, w.copier_id, w.portfolio_id, $2, $3, $4, $5::numeric, $6::numeric, \
          $7::numeric, $8::numeric, $9, w.mode, w.fixed_margin, w.leverage, w.take_profit_bps, \
          w.stop_loss_bps, $10, $11, $11 FROM copy_wallets w \
@@ -172,6 +179,7 @@ pub async fn fan_out(conn: Conn<'_>, f: &FanOut<'_>) -> Result<Vec<Uuid>, DbErro
     .bind(f.status)
     .bind(f.now)
     .bind(f.filled_at)
+    .bind(f.slippage_bps)
     .fetch_all(&mut *guard)
     .await
     .map_err(DbError::from_sqlx)
@@ -274,6 +282,7 @@ pub struct MirrorRow {
     pub lead_position_before: String,
     pub lead_equity: String,
     pub lead_leverage: i32,
+    pub slippage_bps: i32,
     pub mode: String,
     pub fixed_margin: Option<i64>,
     pub leverage: i32,
@@ -293,8 +302,8 @@ pub struct MirrorRow {
 const MIRROR_COLUMNS: &str = "id, wallet_id, copier_id, portfolio_id, lead_fill_key, symbol, \
      lead_side, lead_quantity::text AS lead_quantity, lead_price::text AS lead_price, \
      lead_position_before::text AS lead_position_before, lead_equity::text AS lead_equity, \
-     lead_leverage, mode, fixed_margin, leverage, take_profit_bps, stop_loss_bps, status, \
-     reduce_quantity::text AS reduce_quantity, reduce_order_id, \
+     lead_leverage, slippage_bps, mode, fixed_margin, leverage, take_profit_bps, stop_loss_bps, \
+     status, reduce_quantity::text AS reduce_quantity, reduce_order_id, \
      open_quantity::text AS open_quantity, open_order_id, error, attempts, created_at, updated_at";
 
 /// The oldest pending copy of a wallet, locked: a wallet's copies are worked in fill order.

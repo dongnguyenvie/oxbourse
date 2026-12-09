@@ -202,6 +202,8 @@ pub struct MirrorEngine {
     clock: Arc<dyn Clock>,
     cases: Arc<UseCases>,
     venue: Arc<dyn MirrorVenue>,
+    /// `COPY_MAX_SLIPPAGE_BPS` of the config: the cap of a portfolio that sets none (CPY-74).
+    default_slippage_bps: u32,
     /// The wake queue of each copy wallet with a running task.
     queues: Mutex<HashMap<Uuid, mpsc::Sender<()>>>,
 }
@@ -213,12 +215,14 @@ impl MirrorEngine {
         clock: Arc<dyn Clock>,
         cases: Arc<UseCases>,
         venue: Arc<dyn MirrorVenue>,
+        default_slippage_bps: u32,
     ) -> Self {
         Self {
             db,
             clock,
             cases,
             venue,
+            default_slippage_bps,
             queues: Mutex::new(HashMap::new()),
         }
     }
@@ -263,7 +267,8 @@ impl MirrorEngine {
         for p in portfolios {
             let engine = Arc::clone(self);
             set.spawn(async move {
-                match engine.fan_out(p.id, &p.allowed_symbols).await {
+                let slippage = engine.slippage_of(p.max_slippage_bps);
+                match engine.fan_out(p.id, &p.allowed_symbols, slippage).await {
                     Ok(wallets) => wallets.into_iter().for_each(|w| engine.wake(w)),
                     Err(e) => {
                         tracing::warn!(portfolio = %p.id, err = %e, "copy mirroring: fan-out failed");
@@ -275,12 +280,21 @@ impl MirrorEngine {
         Ok(())
     }
 
-    /// Fans out the new fills of a portfolio (CPY-20, CPY-25, CPY-26); returns the wallets that
-    /// got a copy. Nothing when another process holds the portfolio.
+    /// The slippage cap of a portfolio: its own, else the config's (CPY-74).
+    fn slippage_of(&self, own: Option<i32>) -> u32 {
+        own.and_then(|b| u32::try_from(b).ok())
+            .unwrap_or(self.default_slippage_bps)
+            .clamp(mirror::MIN_SLIPPAGE_BPS, mirror::MAX_SLIPPAGE_BPS)
+    }
+
+    /// Fans out the new fills of a portfolio (CPY-20, CPY-25, CPY-26) with the portfolio's
+    /// slippage cap at this sequence (CPY-74); returns the wallets that got a copy. Nothing when
+    /// another process holds the portfolio.
     pub async fn fan_out(
         &self,
         portfolio: Uuid,
         allowed_symbols: &[String],
+        slippage_bps: u32,
     ) -> Result<Vec<Uuid>, AppError> {
         let now = self.clock.now();
         let mut tx = self.db.begin().await?;
@@ -324,6 +338,7 @@ impl MirrorEngine {
                         lead_position_before: &text(before),
                         lead_equity: &equity.to_string(),
                         lead_leverage: i32::try_from(leverage).unwrap_or(1),
+                        slippage_bps: i32::try_from(slippage_bps).unwrap_or(i32::MAX),
                         status: if allowed { "pending" } else { "skipped_symbol" },
                         filled_at: fill.at,
                         now,
@@ -486,6 +501,9 @@ impl MirrorEngine {
                 .parse::<i128>()
                 .map_err(AppError::internal)?,
             leverage: u32::try_from(row.lead_leverage).unwrap_or(1),
+            slippage_bps: u32::try_from(row.slippage_bps)
+                .unwrap_or(mirror::COPY_MAX_SLIPPAGE_BPS)
+                .clamp(mirror::MIN_SLIPPAGE_BPS, mirror::MAX_SLIPPAGE_BPS),
         };
         let funds = self.venue.funds(tx, state.id, state.asset_id).await?;
         let account = self.venue.balance(state.id, state.asset_id).await?;
