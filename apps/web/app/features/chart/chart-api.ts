@@ -1,4 +1,4 @@
-import { candles } from '~/core/api/__generated__/member/marketdata/marketdata';
+import { listCandles } from '~/core/api/__generated__/member/marketdata/marketdata';
 import { CANDLE_HISTORY_COUNT, CANDLE_INTERVAL_MS } from './chart-types';
 import type { CandleInterval, CandleKind, ChartCandle } from './chart-types';
 
@@ -10,7 +10,7 @@ export async function fetchCandleHistory(
 ): Promise<ChartCandle[]> {
   const step = CANDLE_INTERVAL_MS[interval];
   const to = (Math.floor(Date.now() / step) + 1) * step;
-  const out = await candles({ symbol, interval, kind, from: to - CANDLE_HISTORY_COUNT * step, to });
+  const out = await listCandles({ symbol, interval, kind, from: to - CANDLE_HISTORY_COUNT * step, to });
   return out.candles;
 }
 
