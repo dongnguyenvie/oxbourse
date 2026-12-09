@@ -1,0 +1,9 @@
+//! Job names of the copytrading module (`<module>.<job-kebab>`, ENG-102) and their payloads (ENG-483).
+
+/// `copytrading.settle-profit-shares` (CPY-31): scheduled daily at 00:00 UTC
+/// ([`SETTLE_PROFIT_SHARES_CRON`]), no payload; settles the UTC day that just ended.
+pub const SETTLE_PROFIT_SHARES: &str = "copytrading.settle-profit-shares";
+/// Schedule id of the daily run (a shipped id never changes, ENG-103).
+pub const SETTLE_PROFIT_SHARES_SCHEDULE: &str = "copytrading-settle-profit-shares-daily";
+/// The cron of the daily run, UTC.
+pub const SETTLE_PROFIT_SHARES_CRON: &str = "0 0 * * *";
