@@ -3,7 +3,7 @@ title: OXB-3.6 Reconciliation job and ledger metrics
 id: OXB-3.6
 kind: phase
 plan: OXB-3
-status: in-progress
+status: done
 area: rust
 model: opus
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 6
 started: "2026-12-09"
-started_at: "2026-12-09T09:31:21.818Z"
+finished: "2026-12-09"
+minutes: 6
 ---
 
 # OXB-3.6 Reconciliation job and ledger metrics
@@ -70,3 +71,4 @@ LED-50, WAL-27, OBS-3; rules not yet specified are written into the spec in the 
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 6m: ledger.reconcile hourly + staff request; checks book_net, balance_cache, locked_holds in one snapshot; runs/drifts tables; oxb_ledger_reconciliation_* metrics; ledger.reconciliationDrifted event; LED-53. Admin ops left (permission key)
