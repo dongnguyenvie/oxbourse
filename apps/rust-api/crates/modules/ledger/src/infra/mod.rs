@@ -379,6 +379,50 @@ pub async fn lock_open_hold_by_reference(
     }))
 }
 
+#[derive(sqlx::FromRow)]
+struct ReferencedHoldRow {
+    reference: String,
+    #[sqlx(flatten)]
+    open: OpenHoldRow,
+}
+
+/// Locks the open holds of `references` in hold-id order (LED-21: holds before balances, each in
+/// id order) and returns each with its reference. The caller maps references to holds; two open
+/// holds of one reference are left to [`lock_open_hold_by_reference`] to refuse.
+pub async fn lock_open_holds_by_references(
+    tx: &mut Tx<'_>,
+    references: &[String],
+) -> Result<Vec<(String, OpenHold)>, DbError> {
+    if references.is_empty() {
+        return Ok(Vec::new());
+    }
+    let rows: Vec<ReferencedHoldRow> = sqlx::query_as(
+        "SELECT h.reference, h.id, h.available_account_id, h.locked_account_id, \
+         h.amount::text AS amount, h.captured::text AS captured, h.status::text AS status, \
+         h.place_entry_id, h.close_entry_id, \
+         a.asset_id, a.book::text AS book, a.wallet_type::text AS wallet_type \
+         FROM ledger_holds h JOIN ledger_accounts a ON a.id = h.locked_account_id \
+         WHERE h.reference = ANY($1::text[]) AND h.status = 'open' ORDER BY h.id FOR UPDATE OF h",
+    )
+    .bind(references)
+    .fetch_all(tx.executor())
+    .await
+    .map_err(DbError::from_sqlx)?;
+    rows.into_iter()
+        .map(|r| {
+            Ok((
+                r.reference,
+                OpenHold {
+                    hold: Hold::try_from(r.open.hold)?,
+                    asset_id: r.open.asset_id,
+                    book: sql::parse_book(&r.open.book),
+                    wallet_type: sql::parse_wallet_type(&r.open.wallet_type),
+                },
+            ))
+        })
+        .collect()
+}
+
 /// Records a part captured from an open hold (LED-13): `captured` becomes `captured`; when
 /// `close_entry` is given the hold closes `captured` with that entry.
 pub async fn set_hold_captured(
