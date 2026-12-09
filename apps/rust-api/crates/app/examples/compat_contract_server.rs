@@ -22,7 +22,7 @@ use uuid::Uuid;
 
 /// (symbol, base, quote, tick, step, min notional): the development markets of the seed (XAD-21).
 const MARKETS: [(&str, &str, &str, &str, &str, &str); 2] = [
-    ("BTCUSDT", "BTC", "USDT", "0.01", "0.00001", "5"),
+    ("BTCUSDT", "BTC", "USDT", "0.01", "0.0001", "5"),
     ("ETHUSDT", "ETH", "USDT", "0.01", "0.0001", "5"),
 ];
 

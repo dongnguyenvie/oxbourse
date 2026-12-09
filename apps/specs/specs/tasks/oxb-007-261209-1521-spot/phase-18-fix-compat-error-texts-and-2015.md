@@ -3,19 +3,22 @@ title: "OXB-7.18 Fix: Compat error texts and -2015 status for ccxt clients"
 id: OXB-7.18
 kind: phase
 plan: OXB-7
-status: todo
+status: done
 area: rust
 model: sonnet
 brainstorm: no
 priority: P1
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-7-17
 blocked_by: []
 fixes: OXB-7.14
 specs: [SPT-1, SPT-4, EXC-22, XAP-30]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-09"
 order: 18
+started: "2026-12-09"
+finished: "2026-12-09"
+minutes: 5
 ---
 
 # OXB-7.18 Fix: Compat error texts and -2015 status for ccxt clients
@@ -46,3 +49,6 @@ Plan: [OXB-7](./plan) · found by [OXB-7.14](./phase-14-test-book-property-tests
 ## Notes
 
 ## Log
+
+- 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 5m: compat texts and -2015 as 401 (XAP-33). Notes for 7.14: contract cases at lines 384 and 413 match /"code":-2010/ and /"code":-2015/ in the error text, but ccxt throws these by exact message only, so they cannot hold with the XAP-33 texts; the later case (418) covers the classes.
