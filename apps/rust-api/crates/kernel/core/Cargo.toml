@@ -1,5 +1,5 @@
 [package]
-name = "rb_kernel_core"
+name = "oxb_kernel_core"
 version = "0.0.0"
 edition = "2024"
 publish = false

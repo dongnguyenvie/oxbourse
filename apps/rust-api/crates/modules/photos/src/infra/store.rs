@@ -2,7 +2,7 @@
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use rb_kernel_db::{Conn, DbError, first};
+use oxb_kernel_db::{Conn, DbError, first};
 
 use crate::app::Repository;
 use crate::domain::Photo;

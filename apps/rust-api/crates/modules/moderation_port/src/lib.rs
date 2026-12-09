@@ -1,5 +1,5 @@
-//! `rb_mod_moderation_port`: what other modules may use of the moderation module: event topics and payloads
-//! (ENG-583). A consumer never depends on `rb_mod_moderation`.
+//! `oxb_mod_moderation_port`: what other modules may use of the moderation module: event topics and payloads
+//! (ENG-583). A consumer never depends on `oxb_mod_moderation`.
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};

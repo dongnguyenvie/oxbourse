@@ -13,7 +13,7 @@ use aws_lc_rs::signature::{
 };
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use rb_kernel_core::AppError;
+use oxb_kernel_core::AppError;
 
 use super::UseCases;
 use super::sns_events::SnsEnvelope;

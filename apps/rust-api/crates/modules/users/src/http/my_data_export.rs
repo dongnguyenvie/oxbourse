@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use axum::extract::State;
-use rb_kernel_http::{HttpResult, Json};
+use oxb_kernel_http::{HttpResult, Json};
 
 use super::request_data_export::DataExportOutputBody;
 use super::schemas::ConsentedMember;

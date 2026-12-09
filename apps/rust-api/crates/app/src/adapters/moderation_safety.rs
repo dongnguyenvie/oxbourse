@@ -1,13 +1,13 @@
-//! `rb_mod_moderation` consumes the member flags of the safety module (ENG-583).
+//! `oxb_mod_moderation` consumes the member flags of the safety module (ENG-583).
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use rb_kernel_core::AppError;
-use rb_kernel_db::Conn;
-use rb_kernel_platform::Deps;
-use rb_mod_moderation::Flags;
-use rb_mod_moderation::domain::FlagRow;
-use rb_mod_safety::SafetyProvider;
+use oxb_kernel_core::AppError;
+use oxb_kernel_db::Conn;
+use oxb_kernel_platform::Deps;
+use oxb_mod_moderation::Flags;
+use oxb_mod_moderation::domain::FlagRow;
+use oxb_mod_safety::SafetyProvider;
 
 macro_rules! flag {
     ($f:expr) => {{
@@ -32,7 +32,7 @@ pub struct ModerationSafety {
 impl ModerationSafety {
     pub fn new(deps: &Deps) -> Self {
         Self {
-            safety: rb_mod_safety::provider(deps),
+            safety: oxb_mod_safety::provider(deps),
         }
     }
 }

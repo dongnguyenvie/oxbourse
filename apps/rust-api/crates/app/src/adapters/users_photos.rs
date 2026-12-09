@@ -1,15 +1,15 @@
-//! `rb_mod_users` consumes the photos module: the first photo of members and the data export
+//! `oxb_mod_users` consumes the photos module: the first photo of members and the data export
 //! (ENG-583).
 
 use std::collections::HashMap;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use rb_kernel_core::AppError;
-use rb_kernel_platform::Deps;
-use rb_mod_photos::app::{Blocks, Files, Members, UploadRequest, UploadSlot, UploadedFile};
-use rb_mod_photos::{Consumers, PhotosModule, PhotosProvider};
-use rb_mod_users::{ExportFile, Photos, PhotosExport};
+use oxb_kernel_core::AppError;
+use oxb_kernel_platform::Deps;
+use oxb_mod_photos::app::{Blocks, Files, Members, UploadRequest, UploadSlot, UploadedFile};
+use oxb_mod_photos::{Consumers, PhotosModule, PhotosProvider};
+use oxb_mod_users::{ExportFile, Photos, PhotosExport};
 
 /// The photos provider as the users module's [`Photos`].
 pub struct UsersPhotos {

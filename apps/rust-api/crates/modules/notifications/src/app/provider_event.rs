@@ -1,9 +1,9 @@
 //! Provider mail events (MKT-17, MKT-18): a bounce or complaint suppresses the address and opts its
 //! member out; an open marks the delivery.
 
-use rb_infra_security::sha256_hex;
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::MarketingConsentSource;
+use oxb_infra_security::sha256_hex;
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::MarketingConsentSource;
 use serde::Deserialize;
 
 use super::UseCases;
@@ -106,8 +106,8 @@ mod tests {
     use super::*;
     use crate::app::Marketing;
     use crate::app::testing::{Harness, member};
-    use rb_kernel_core::ids;
-    use rb_kernel_testkit::fetch_i64;
+    use oxb_kernel_core::ids;
+    use oxb_kernel_testkit::fetch_i64;
 
     async fn suppressions(h: &Harness, email: &str) -> i64 {
         fetch_i64(
@@ -211,7 +211,7 @@ mod tests {
 
     #[tokio::test]
     async fn provider_event_finds_the_address_through_the_delivery_and_marks_opens() {
-        use rb_kernel_core::enums::CampaignStatus;
+        use oxb_kernel_core::enums::CampaignStatus;
         let Some(h) = Harness::with_db() else { return };
         let addr = format!("via-{}@example.test", ids::new_string());
         let uid = opted_in(&h, &addr).await;

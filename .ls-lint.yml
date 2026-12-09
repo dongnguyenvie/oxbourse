@@ -4,19 +4,6 @@ ls:
     .dir: snakecase
     .rs: snakecase
 
-  apps/mobile/src:
-    .dir: kebab-case
-    .ts: kebab-case
-    .tsx: kebab-case
-    .css: kebab-case
-
-  apps/mobile/app:
-    # Expo Router syntax, not naming choices: route groups (tabs), dynamic
-    # segments [id] / [...slug], and the _layout / +not-found special files.
-    .dir: kebab-case | regex:^\(.*\)$ | regex:^\[.*\]$
-    .ts: kebab-case | regex:^_layout$ | regex:^\+[a-z-]+$ | regex:^\[.*\]$
-    .tsx: kebab-case | regex:^_layout$ | regex:^\+[a-z-]+$ | regex:^\[.*\]$
-
   apps/web/app:
     # [id] / [theme] are Nuxt dynamic segments (pages/ and the matching views/ folders).
     .dir: kebab-case | regex:^\[.*\]$
@@ -63,9 +50,7 @@ ignore:
   - .opencode
   - .git
   - .worktrees
-  - apps/mobile/.expo
   - apps/rust-api/target
-  - apps/mobile/src/core/api/__generated__
   - apps/web/app/core/api/__generated__
   # shadcn-vue CLI output (PascalCase .vue files, kept as generated, ENG-263)
   - apps/web/app/shared/ui

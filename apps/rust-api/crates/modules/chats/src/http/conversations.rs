@@ -3,8 +3,8 @@
 use std::sync::Arc;
 
 use axum::extract::State;
-use rb_kernel_core::PageInput;
-use rb_kernel_http::{HttpResult, Json, MemberAuth, PageInfoBody, Query};
+use oxb_kernel_core::PageInput;
+use oxb_kernel_http::{HttpResult, Json, MemberAuth, PageInfoBody, Query};
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 

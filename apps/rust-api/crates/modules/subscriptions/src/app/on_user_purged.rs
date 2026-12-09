@@ -1,13 +1,13 @@
 //! `users.purged` (ACC-61): the purge removes the member's entitlements and store transactions.
 
-use rb_infra_queue::{JobError, JobResult};
+use oxb_infra_queue::{JobError, JobResult};
 
 use super::UseCases;
 
 impl UseCases {
     /// The listener.
     pub async fn on_user_purged(&self, user_id: &str) -> JobResult {
-        let retry = |e: rb_kernel_db::DbError| JobError::Retry(e.to_string());
+        let retry = |e: oxb_kernel_db::DbError| JobError::Retry(e.to_string());
         let mut tx = self.db.begin().await.map_err(retry)?;
         if let Err(e) = self.repo.purge(tx.conn(), user_id).await {
             let _ = tx.rollback().await;
@@ -21,8 +21,8 @@ impl UseCases {
 
 #[cfg(test)]
 mod tests {
-    use rb_infra_cache::Cache;
-    use rb_kernel_core::enums::SubscriptionTier;
+    use oxb_infra_cache::Cache;
+    use oxb_kernel_core::enums::SubscriptionTier;
 
     use crate::app::testing::*;
 

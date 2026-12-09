@@ -1,8 +1,8 @@
 //! `mySubscription` (SUB-4, SUB-16): the plan, its status, renewal and the store's management link.
 
 use chrono::{DateTime, Utc};
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::{EntitlementSource, EntitlementStatus, SubscriptionTier};
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::{EntitlementSource, EntitlementStatus, SubscriptionTier};
 
 use super::UseCases;
 use crate::domain::constants::management_url;

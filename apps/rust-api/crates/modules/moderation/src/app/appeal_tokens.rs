@@ -4,9 +4,9 @@
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use chrono::{DateTime, Utc};
-use rb_infra_cache::Cache;
-use rb_infra_security::sha256_hex;
-use rb_kernel_core::AppError;
+use oxb_infra_cache::Cache;
+use oxb_infra_security::sha256_hex;
+use oxb_kernel_core::AppError;
 use serde::{Deserialize, Serialize};
 
 use super::MemberInfo;
@@ -82,8 +82,8 @@ pub(super) fn unappealable(a: &Action) -> bool {
 mod tests {
     use std::sync::Arc;
 
-    use rb_infra_cache::Cache;
-    use rb_infra_cache::memory::MemoryCache;
+    use oxb_infra_cache::Cache;
+    use oxb_infra_cache::memory::MemoryCache;
 
     use super::*;
 

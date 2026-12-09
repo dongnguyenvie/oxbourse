@@ -1,11 +1,11 @@
 use chrono::TimeDelta;
-use rb_infra_queue::{JobError, JobResult};
+use oxb_infra_queue::{JobError, JobResult};
 
 use super::UseCases;
 use crate::domain::{RETENTION_BATCH, RETENTION_DAYS, UNSENT_RETENTION_DAYS};
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use rb_kernel_db::{Conn, DbError};
+use oxb_kernel_db::{Conn, DbError};
 
 use crate::domain::Message;
 
@@ -124,7 +124,7 @@ mod tests {
     use crate::app::{Repository, RetentionStore};
     use crate::infra::PgChats;
     use chrono::Duration;
-    use rb_kernel_core::Clock;
+    use oxb_kernel_core::Clock;
 
     async fn eligible(h: &Harness) -> i64 {
         let cutoff = h.clock.now() - Duration::days(180);

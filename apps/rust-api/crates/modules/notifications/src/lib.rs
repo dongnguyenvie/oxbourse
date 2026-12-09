@@ -1,4 +1,4 @@
-//! `rb_mod_notifications`: device push tokens, the per-type push toggles, push delivery through
+//! `oxb_mod_notifications`: device push tokens, the per-type push toggles, push delivery through
 //! Expo with receipts, and the listeners that drop a member's tokens (notifications.md NTF-1..18).
 //! Core is RB-5.3; marketing comes with RB-5.4 / RB-5.5.
 //!
@@ -9,7 +9,7 @@
 //! - [`http`]: one file per operation (handler, query / path / body DTOs), plus the router.
 //!
 //! `NotificationsModule::new` only wires structs: no query, no dial (the offline build of
-//! `rb_bin_cli openapi` calls it).
+//! `oxb_bin_cli openapi` calls it).
 
 pub mod app;
 pub mod domain;
@@ -18,14 +18,14 @@ pub mod infra;
 
 use std::sync::Arc;
 
-use rb_infra_events::{Delivery, listen};
-use rb_infra_queue::HandlerOptions;
-use rb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
-use rb_mod_auth_port::{SIGNED_OUT, SIGNED_OUT_EVERYWHERE, SignedOut, SignedOutEverywhere};
-use rb_mod_chats_port::{MESSAGE_SENT, MessageSent};
-use rb_mod_users_port::{DELETED, Deleted, PURGED, Purged};
+use oxb_infra_events::{Delivery, listen};
+use oxb_infra_queue::HandlerOptions;
+use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
+use oxb_mod_auth_port::{SIGNED_OUT, SIGNED_OUT_EVERYWHERE, SignedOut, SignedOutEverywhere};
+use oxb_mod_chats_port::{MESSAGE_SENT, MessageSent};
+use oxb_mod_users_port::{DELETED, Deleted, PURGED, Purged};
 
-pub use rb_mod_users_port::notifications::{MailAudienceMember, MailAudienceQuery, MailMember};
+pub use oxb_mod_users_port::notifications::{MailAudienceMember, MailAudienceQuery, MailMember};
 
 pub use crate::app::{
     Accounts, Admins, Blocks, Chats, Consumers, MailMembers, Marketing, NotificationsProvider,
@@ -43,11 +43,11 @@ use crate::domain::jobs::{
 pub const NAME: &str = "notifications";
 
 /// The value of an optional secret, empty when unset.
-fn secret(s: &Option<rb_kernel_config::Secret<String>>) -> String {
+fn secret(s: &Option<oxb_kernel_config::Secret<String>>) -> String {
     s.as_ref().map(|s| s.expose().clone()).unwrap_or_default()
 }
 
-/// The notifications module, built once at boot by `rb_app::modules::notifications`.
+/// The notifications module, built once at boot by `oxb_app::modules::notifications`.
 pub struct NotificationsModule {
     cases: Arc<UseCases>,
 }
@@ -84,7 +84,7 @@ impl NotificationsModule {
         }
     }
 
-    /// The push request API other modules consume through `rb_mod_notifications_port`.
+    /// The push request API other modules consume through `oxb_mod_notifications_port`.
     pub fn provider(&self) -> Arc<NotificationsProvider> {
         Arc::new(NotificationsProvider::new(self.cases.clone()))
     }
@@ -228,7 +228,7 @@ impl Module for NotificationsModule {
 mod tests {
     use std::sync::Mutex;
 
-    use rb_kernel_platform::{EventRouter, JobRegistry, Module};
+    use oxb_kernel_platform::{EventRouter, JobRegistry, Module};
 
     use super::NotificationsModule;
     use crate::app::testing::Harness;
@@ -249,7 +249,7 @@ mod tests {
             cases: h.cases.clone(),
         };
         assert_eq!(module.name(), "notifications");
-        let (_, doc) = rb_kernel_http::OpenApiRouter::new()
+        let (_, doc) = oxb_kernel_http::OpenApiRouter::new()
             .nest("/v1", module.router())
             .split_for_parts();
         let v = serde_json::to_value(&doc).unwrap();

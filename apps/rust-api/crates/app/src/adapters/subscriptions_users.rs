@@ -1,13 +1,13 @@
-//! `rb_mod_subscriptions` consumes the accounts of the users module (ENG-583): a store notification
+//! `oxb_mod_subscriptions` consumes the accounts of the users module (ENG-583): a store notification
 //! is bound to the member its account token names when that account exists (SUB-9).
 
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use rb_kernel_core::AppError;
-use rb_kernel_platform::Deps;
-use rb_mod_subscriptions::app::Accounts;
-use rb_mod_users::{SubscriptionsReadsProvider, UsersModule};
+use oxb_kernel_core::AppError;
+use oxb_kernel_platform::Deps;
+use oxb_mod_subscriptions::app::Accounts;
+use oxb_mod_users::{SubscriptionsReadsProvider, UsersModule};
 
 /// The users `SubscriptionsReadsProvider` as the subscriptions module's [`Accounts`].
 pub struct SubscriptionsUsers {

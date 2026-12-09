@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use rb_kernel_core::AppError;
+use oxb_kernel_core::AppError;
 
 use super::{ChatsProvider, UnreadRow, UseCases};
 

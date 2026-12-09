@@ -1,8 +1,8 @@
 //! `restorePurchases` (SUB-10): Settings > Restore purchases; purchases that fail or belong to
 //! someone else are skipped.
 
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::SubscriptionStore;
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::SubscriptionStore;
 
 use super::app_store::restore_each;
 use super::{MySubscription, UseCases};
@@ -30,8 +30,8 @@ impl UseCases {
 
 #[cfg(test)]
 mod tests {
-    use rb_kernel_core::codes;
-    use rb_kernel_core::enums::SubscriptionStore as St;
+    use oxb_kernel_core::codes;
+    use oxb_kernel_core::enums::SubscriptionStore as St;
 
     use crate::app::testing::*;
 

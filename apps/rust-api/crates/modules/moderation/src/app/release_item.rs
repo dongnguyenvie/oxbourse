@@ -1,6 +1,6 @@
 //! `adminReleaseQueueItem` (MOD-12): lets go of the caller's own claim.
 
-use rb_kernel_core::AppError;
+use oxb_kernel_core::AppError;
 
 use super::UseCases;
 

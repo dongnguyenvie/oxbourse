@@ -11,12 +11,12 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use chrono::Utc;
-use rb_infra_mailer::{BoxFuture as MailFuture, MailError, Mailer, Message as MailMessage};
-use rb_infra_push::{
+use oxb_infra_mailer::{BoxFuture as MailFuture, MailError, Mailer, Message as MailMessage};
+use oxb_infra_push::{
     BoxFuture as PushFuture, ERROR_DEVICE_NOT_REGISTERED, Message as PushMessage, PushError,
     Receipt, Sender, Ticket,
 };
-use rb_infra_storage::{ObjectInfo, ObjectStore, PutRequest, StorageError, StorageResult};
+use oxb_infra_storage::{ObjectInfo, ObjectStore, PutRequest, StorageError, StorageResult};
 
 /// An object store in memory (the "fake S3"): `presign_put` hands out a `memory://` URL, a test
 /// stores the object with [`MemoryStore::upload`] and `head` reads it back.

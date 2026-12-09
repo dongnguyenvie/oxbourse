@@ -1,4 +1,4 @@
-use rb_kernel_core::{AppError, codes};
+use oxb_kernel_core::{AppError, codes};
 
 use super::UseCases;
 
@@ -30,7 +30,7 @@ mod tests {
         let e = h.cases.require_consent("u1").await.unwrap_err();
         assert_eq!(
             (e.status(), e.code()),
-            (403, rb_kernel_core::codes::CONSENT_REQUIRED)
+            (403, oxb_kernel_core::codes::CONSENT_REQUIRED)
         );
     }
 }

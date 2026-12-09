@@ -1,10 +1,10 @@
-//! `rb_bin_cli migrate`: the sqlx migrations embedded in `rb_kernel_db::MIGRATOR` (ENG-400).
+//! `oxb_bin_cli migrate`: the sqlx migrations embedded in `oxb_kernel_db::MIGRATOR` (ENG-400).
 
 use std::path::Path;
 
 use anyhow::{Context, bail};
-use rb_kernel_config::Config;
-use rb_kernel_db::{Db, DbOptions, MigrationState};
+use oxb_kernel_config::Config;
+use oxb_kernel_db::{Db, DbOptions, MigrationState};
 
 /// The folder `migrate new` writes to, relative to `apps/rust-api` (where pnpm runs the script).
 const DIR: &str = "migrations";
@@ -22,14 +22,14 @@ pub fn db(cfg: &Config) -> anyhow::Result<Db> {
 pub async fn up(cfg: &Config) -> anyhow::Result<()> {
     let db = db(cfg)?;
     let before = pending(&db).await?;
-    rb_kernel_db::migrate_up(&db).await.context("migrate up")?;
+    oxb_kernel_db::migrate_up(&db).await.context("migrate up")?;
     println!("migrate up: {before} migration(s) applied");
     db.close().await;
     Ok(())
 }
 
 async fn pending(db: &Db) -> anyhow::Result<usize> {
-    let rows = rb_kernel_db::status(db).await.context("migrate status")?;
+    let rows = oxb_kernel_db::status(db).await.context("migrate status")?;
     Ok(rows
         .iter()
         .filter(|r| r.state == MigrationState::Pending)
@@ -39,7 +39,7 @@ async fn pending(db: &Db) -> anyhow::Result<usize> {
 /// `migrate status`: one line per migration; exits 1 when one is changed, failed or unknown.
 pub async fn status(cfg: &Config) -> anyhow::Result<()> {
     let db = db(cfg)?;
-    let rows = rb_kernel_db::status(&db).await.context("migrate status")?;
+    let rows = oxb_kernel_db::status(&db).await.context("migrate status")?;
     db.close().await;
     let mut bad = 0;
     for r in &rows {

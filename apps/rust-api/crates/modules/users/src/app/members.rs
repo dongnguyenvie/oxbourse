@@ -1,6 +1,6 @@
 use chrono::{DateTime, Utc};
-use rb_kernel_core::paging::{self, Page, PageInput};
-use rb_kernel_core::{AppError, codes, ids};
+use oxb_kernel_core::paging::{self, Page, PageInput};
+use oxb_kernel_core::{AppError, codes, ids};
 
 use super::{DirectoryCursor, DirectoryQuery, UseCases};
 use crate::domain::User;
@@ -91,9 +91,9 @@ mod tests {
     #[tokio::test]
     async fn members_rules() {
         use chrono::TimeDelta;
-        use rb_kernel_core::paging::PageInput;
+        use oxb_kernel_core::paging::PageInput;
         let h = Harness::new();
-        let ids: Vec<String> = (0..5).map(|_| rb_kernel_core::ids::new_string()).collect();
+        let ids: Vec<String> = (0..5).map(|_| oxb_kernel_core::ids::new_string()).collect();
         for (i, id) in ids.iter().enumerate() {
             let mut u = user(id);
             u.created_at += TimeDelta::minutes(i64::try_from(i).unwrap());
@@ -137,7 +137,7 @@ mod tests {
                 .members("viewer", "", page(2, Some(bad.into())))
                 .await
                 .unwrap_err();
-            assert_eq!(e.code(), rb_kernel_core::codes::INVALID_CURSOR, "{bad}");
+            assert_eq!(e.code(), oxb_kernel_core::codes::INVALID_CURSOR, "{bad}");
         }
     }
 }

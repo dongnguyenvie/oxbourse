@@ -1,5 +1,5 @@
-use rb_kernel_core::AppError;
-use rb_kernel_core::validate::normalize_email;
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::validate::normalize_email;
 use serde_json::json;
 
 use super::UseCases;

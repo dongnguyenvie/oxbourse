@@ -2,8 +2,8 @@
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use rb_kernel_core::ids;
-use rb_kernel_db::{Conn, DbError, first};
+use oxb_kernel_core::ids;
+use oxb_kernel_db::{Conn, DbError, first};
 
 use crate::app::Repository;
 use crate::domain::{Consent, Identity, Session};
@@ -521,7 +521,7 @@ impl Repository for PgStore {
              email_verified, created_at, updated_at) VALUES \
              ($1::uuid, $2::uuid, 'EMAIL', $3, $3, true, $4, $4)",
         )
-        .bind(rb_kernel_core::ids::new_string())
+        .bind(oxb_kernel_core::ids::new_string())
         .bind(user_id)
         .bind(email)
         .bind(now)
@@ -566,7 +566,7 @@ impl Repository for PgStore {
              email_verified, created_at, updated_at) VALUES \
              ($1::uuid, $2::uuid, 'PHONE', $3, false, $4, $4)",
         )
-        .bind(rb_kernel_core::ids::new_string())
+        .bind(oxb_kernel_core::ids::new_string())
         .bind(user_id)
         .bind(phone)
         .bind(now)

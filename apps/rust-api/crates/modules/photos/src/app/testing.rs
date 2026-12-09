@@ -10,12 +10,12 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use chrono::{DateTime, TimeZone, Utc};
-use rb_infra_imageproc::{Image, ImageError, Info, Options, Processor};
-use rb_kernel_core::enums::FileFeatureType;
-use rb_kernel_core::{AppError, Clock, ids};
-use rb_kernel_db::{Conn, Db, DbError, DbOptions};
-use rb_kernel_http::{Guards, MemberPrincipal, MemberValidator};
-use rb_kernel_testkit::MemoryStore;
+use oxb_infra_imageproc::{Image, ImageError, Info, Options, Processor};
+use oxb_kernel_core::enums::FileFeatureType;
+use oxb_kernel_core::{AppError, Clock, ids};
+use oxb_kernel_db::{Conn, Db, DbError, DbOptions};
+use oxb_kernel_http::{Guards, MemberPrincipal, MemberValidator};
+use oxb_kernel_testkit::MemoryStore;
 
 use super::*;
 use crate::domain::Photo;
@@ -271,7 +271,7 @@ impl MemberValidator for TokenIsUser {
     fn validate_member_token<'a>(
         &'a self,
         token: &'a str,
-    ) -> rb_kernel_http::ValidateFuture<'a, MemberPrincipal> {
+    ) -> oxb_kernel_http::ValidateFuture<'a, MemberPrincipal> {
         Box::pin(std::future::ready(Ok(MemberPrincipal {
             user_id: token.to_owned(),
             session_id: "s".into(),

@@ -1,12 +1,12 @@
-//! `rb_mod_notifications` consumes the blocks of the safety module (ENG-583).
+//! `oxb_mod_notifications` consumes the blocks of the safety module (ENG-583).
 
 use std::collections::HashSet;
 
 use async_trait::async_trait;
-use rb_kernel_core::AppError;
-use rb_kernel_platform::Deps;
-use rb_mod_notifications::Blocks;
-use rb_mod_safety::SafetyProvider;
+use oxb_kernel_core::AppError;
+use oxb_kernel_platform::Deps;
+use oxb_mod_notifications::Blocks;
+use oxb_mod_safety::SafetyProvider;
 
 /// The block reads of the safety provider.
 pub struct NotificationsSafety {
@@ -16,7 +16,7 @@ pub struct NotificationsSafety {
 impl NotificationsSafety {
     pub fn new(deps: &Deps) -> Self {
         Self {
-            safety: rb_mod_safety::provider(deps),
+            safety: oxb_mod_safety::provider(deps),
         }
     }
 }

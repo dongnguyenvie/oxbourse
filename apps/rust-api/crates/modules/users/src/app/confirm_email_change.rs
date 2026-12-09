@@ -1,5 +1,5 @@
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::Locale;
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::Locale;
 use serde_json::json;
 use std::collections::BTreeMap;
 
@@ -47,7 +47,7 @@ impl UseCases {
 
     async fn change_email_in(
         &self,
-        tx: &mut rb_kernel_db::Tx<'_>,
+        tx: &mut oxb_kernel_db::Tx<'_>,
         user_id: &str,
         email: &str,
     ) -> Result<(String, String), AppError> {
@@ -86,7 +86,7 @@ mod tests {
     use super::super::contact_change::{PendingChange, email_change_key};
     use crate::app::Repository;
     use crate::app::testing::*;
-    use rb_kernel_core::codes;
+    use oxb_kernel_core::codes;
 
     async fn pend(h: &Harness, id: &str, email: &str) {
         h.cases
@@ -103,10 +103,10 @@ mod tests {
 
     #[tokio::test]
     async fn confirm_email_change_rules() {
-        use rb_infra_cache::Cache;
+        use oxb_infra_cache::Cache;
         let Some((h, db)) = Harness::pg() else { return };
-        let old = rb_kernel_testkit::email("old");
-        let id = rb_kernel_testkit::seed_user(&db, &old).await;
+        let old = oxb_kernel_testkit::email("old");
+        let id = oxb_kernel_testkit::seed_user(&db, &old).await;
 
         // No pending change: the code is no longer valid.
         let e = h
@@ -116,7 +116,7 @@ mod tests {
             .unwrap_err();
         assert_eq!(e.code(), codes::OTP_EXPIRED);
 
-        let new = rb_kernel_testkit::email("new");
+        let new = oxb_kernel_testkit::email("new");
         pend(&h, &id, &new).await;
         *h.accounts.otp_email.lock().unwrap() = Some(new.clone());
         *h.accounts.previous_email.lock().unwrap() = old.clone();
@@ -141,12 +141,12 @@ mod tests {
         assert!(h.mail.to(&new).is_empty());
 
         // A placeholder old address is never mailed.
-        let phone_only = rb_kernel_testkit::seed_user(
+        let phone_only = oxb_kernel_testkit::seed_user(
             &db,
-            &crate::domain::phone_user_email(&rb_kernel_core::ids::new_string()),
+            &crate::domain::phone_user_email(&oxb_kernel_core::ids::new_string()),
         )
         .await;
-        let n2 = rb_kernel_testkit::email("new2");
+        let n2 = oxb_kernel_testkit::email("new2");
         pend(&h, &phone_only, &n2).await;
         *h.accounts.otp_email.lock().unwrap() = Some(n2.clone());
         *h.accounts.previous_email.lock().unwrap() = String::new();
@@ -157,8 +157,8 @@ mod tests {
         assert_eq!(h.mail.sent().len(), 1);
 
         // The users row refuses an address another member holds: IDENTITY_IN_USE, row unchanged.
-        let other = rb_kernel_testkit::email("other");
-        rb_kernel_testkit::seed_user(&db, &other).await;
+        let other = oxb_kernel_testkit::email("other");
+        oxb_kernel_testkit::seed_user(&db, &other).await;
         pend(&h, &id, &other).await;
         *h.accounts.otp_email.lock().unwrap() = Some(other.clone());
         let e = h.cases.confirm_email_change(&id, "1").await.unwrap_err();

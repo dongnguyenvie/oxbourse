@@ -1,6 +1,6 @@
-//! `rb_mod_appconfig`: the reference module (RB-1.16): the public reads `appStatus`,
+//! `oxb_mod_appconfig`: the reference module (RB-1.16): the public reads `appStatus`,
 //! `legalDocumentVersions` and `legalDocument`, and the [`LegalProvider`] other modules consume
-//! through `rb_mod_appconfig_port`, with the staff operations (app settings, legal documents).
+//! through `oxb_mod_appconfig_port`, with the staff operations (app settings, legal documents).
 //!
 //! Layout every module follows (RB-1 Design):
 //! - [`domain`]: entities and rules, no IO.
@@ -10,7 +10,7 @@
 //! - [`http`]: one file per operation (handler, query / path / response DTOs), plus the router.
 //!
 //! `AppConfigModule::new` only wires structs: no query, no dial (the offline build of
-//! `rb_bin_cli openapi` calls it).
+//! `oxb_bin_cli openapi` calls it).
 
 pub mod app;
 pub mod domain;
@@ -19,7 +19,7 @@ pub mod infra;
 
 use std::sync::Arc;
 
-use rb_kernel_platform::{Deps, Module, ModuleRouter};
+use oxb_kernel_platform::{Deps, Module, ModuleRouter};
 
 pub use crate::app::LegalProvider;
 use crate::app::{Audit, UseCases};
@@ -46,7 +46,7 @@ pub fn legal_provider(deps: &Deps, audit: Arc<dyn Audit>) -> Arc<LegalProvider> 
     Arc::new(LegalProvider::new(build_cases(deps, audit)))
 }
 
-/// The appconfig module, built once at boot by `rb_app::modules::appconfig`.
+/// The appconfig module, built once at boot by `oxb_app::modules::appconfig`.
 pub struct AppConfigModule {
     cases: Arc<UseCases>,
 }
@@ -87,10 +87,10 @@ pub(crate) mod testutil {
 
     use async_trait::async_trait;
     use chrono::{DateTime, TimeZone, Utc};
-    use rb_infra_cache::memory::MemoryCache;
-    use rb_kernel_core::FixedClock;
-    use rb_kernel_core::enums::{LegalDocumentType, Locale};
-    use rb_kernel_db::{Conn, Db, DbError, DbOptions};
+    use oxb_infra_cache::memory::MemoryCache;
+    use oxb_kernel_core::FixedClock;
+    use oxb_kernel_core::enums::{LegalDocumentType, Locale};
+    use oxb_kernel_db::{Conn, Db, DbError, DbOptions};
 
     use crate::app::{Audit, Repository, UseCases};
     use crate::domain::{LegalDocument, Settings};
@@ -156,9 +156,9 @@ pub(crate) mod testutil {
     impl Audit for NoAudit {
         async fn record(
             &self,
-            _tx: &mut rb_kernel_db::Tx<'_>,
-            _action: rb_mod_admin_port::StaffAction,
-        ) -> Result<(), rb_kernel_core::AppError> {
+            _tx: &mut oxb_kernel_db::Tx<'_>,
+            _action: oxb_mod_admin_port::StaffAction,
+        ) -> Result<(), oxb_kernel_core::AppError> {
             Ok(())
         }
     }
@@ -227,7 +227,7 @@ pub(crate) mod testutil {
             Arc::new(MemoryCache::new(100)),
             clock,
             Arc::new(NoAudit),
-            Arc::new(rb_kernel_http::Guards::new()),
+            Arc::new(oxb_kernel_http::Guards::new()),
         ))
     }
 
@@ -243,14 +243,14 @@ pub(crate) mod testutil {
             .filter(|u| !u.is_empty())
     }
 
-    /// GETs `path` on the module router (under `/v1`, as `rb_app` nests it) and returns the status
+    /// GETs `path` on the module router (under `/v1`, as `oxb_app` nests it) and returns the status
     /// and the JSON body.
     pub(crate) async fn get_json(
         cases: Arc<UseCases>,
         path: &str,
     ) -> (axum::http::StatusCode, serde_json::Value) {
         use tower::ServiceExt;
-        let (router, _) = rb_kernel_http::OpenApiRouter::new()
+        let (router, _) = oxb_kernel_http::OpenApiRouter::new()
             .nest("/v1", crate::http::router(cases))
             .split_for_parts();
         let res = router
@@ -281,7 +281,7 @@ mod tests {
 
     #[tokio::test]
     async fn router_operations() {
-        let (_, doc) = rb_kernel_http::OpenApiRouter::new()
+        let (_, doc) = oxb_kernel_http::OpenApiRouter::new()
             .nest("/v1", crate::http::router(cases(Default::default())))
             .split_for_parts();
         let v: Value = serde_json::to_value(&doc).unwrap();
@@ -342,7 +342,7 @@ mod tests {
         expected.sort();
         assert_eq!(ops, expected);
         // The same routes answer.
-        let (router, _) = rb_kernel_http::OpenApiRouter::new()
+        let (router, _) = oxb_kernel_http::OpenApiRouter::new()
             .nest("/v1", crate::http::router(cases(Default::default())))
             .split_for_parts();
         let res = router

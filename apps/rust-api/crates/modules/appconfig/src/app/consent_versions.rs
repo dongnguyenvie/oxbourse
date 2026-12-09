@@ -1,5 +1,5 @@
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::LegalDocumentType;
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::LegalDocumentType;
 
 use super::UseCases;
 use crate::domain::{UNPUBLISHED_LEGAL_VERSION, Version};
@@ -31,7 +31,7 @@ impl UseCases {
 
 #[cfg(test)]
 mod tests {
-    use rb_kernel_core::enums::{LegalDocumentType, Locale};
+    use oxb_kernel_core::enums::{LegalDocumentType, Locale};
 
     use crate::testutil::*;
 

@@ -1,16 +1,16 @@
-//! `PgFiles` on a Postgres migrated by `rb_bin_cli migrate` (RB-5.6, ENG-593): `TEST_DATABASE_URL`;
+//! `PgFiles` on a Postgres migrated by `oxb_bin_cli migrate` (RB-5.6, ENG-593): `TEST_DATABASE_URL`;
 //! skipped when it is not set. Every status move is conditional.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use chrono::{Duration, Utc};
-use rb_kernel_core::enums::{FileFeatureType, FileStatus};
-use rb_kernel_core::ids;
-use rb_kernel_db::Db;
-use rb_kernel_testkit::{db, email, seed_user};
-use rb_mod_files::app::Repository;
-use rb_mod_files::domain::File;
-use rb_mod_files::infra::PgFiles;
+use oxb_kernel_core::enums::{FileFeatureType, FileStatus};
+use oxb_kernel_core::ids;
+use oxb_kernel_db::Db;
+use oxb_kernel_testkit::{db, email, seed_user};
+use oxb_mod_files::app::Repository;
+use oxb_mod_files::domain::File;
+use oxb_mod_files::infra::PgFiles;
 
 fn file(owner: &str, status: FileStatus, age: Duration) -> File {
     let at = Utc::now() - age;

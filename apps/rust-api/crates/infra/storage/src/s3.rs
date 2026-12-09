@@ -47,7 +47,7 @@ impl S3Store {
                 o.secret_access_key.clone().unwrap_or_default(),
                 None,
                 None,
-                "rb-static",
+                "oxb-static",
             ));
         }
         if let Some(e) = o.endpoint.as_deref().filter(|e| !e.is_empty()) {

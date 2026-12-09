@@ -1,6 +1,6 @@
 /**
  * Reads one operation of the API contract, `apps/rust-api/openapi.yaml` (`pnpm --filter rust-api openapi`),
- * for the client generators (`web:composable`, `mobile:hook` with `--operation`). The document is
+ * for the client generators (`web:composable` with `--operation`). The document is
  * huma's YAML (one key per line, two-space indents), so a line scan is enough: no YAML dependency.
  */
 import { GenError } from './names.mjs';

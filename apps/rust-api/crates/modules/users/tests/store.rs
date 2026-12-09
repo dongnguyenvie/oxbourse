@@ -1,4 +1,4 @@
-//! `PgStore` and `PgDataExports` on a Postgres migrated by `rb_bin_cli migrate` (RB-3.10, ENG-593):
+//! `PgStore` and `PgDataExports` on a Postgres migrated by `oxb_bin_cli migrate` (RB-3.10, ENG-593):
 //! `TEST_DATABASE_URL`; skipped when it is not set.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -6,14 +6,14 @@
 use std::time::Duration as Std;
 
 use chrono::{Duration, Utc};
-use rb_kernel_core::ids;
-use rb_kernel_db::{ConstraintKind, Db};
-use rb_kernel_testkit::{count_of, db, email, fetch_string, seed_user, seed_user_with};
-use rb_mod_users::app::{DataExportRepository, Repository};
-use rb_mod_users::domain::purged_email;
-use rb_mod_users::infra::{PgDataExports, PgStore};
-use rb_mod_users_port::AuthMember;
-use rb_mod_users_port::notifications::MailAudienceQuery;
+use oxb_kernel_core::ids;
+use oxb_kernel_db::{ConstraintKind, Db};
+use oxb_kernel_testkit::{count_of, db, email, fetch_string, seed_user, seed_user_with};
+use oxb_mod_users::app::{DataExportRepository, Repository};
+use oxb_mod_users::domain::purged_email;
+use oxb_mod_users::infra::{PgDataExports, PgStore};
+use oxb_mod_users_port::AuthMember;
+use oxb_mod_users_port::notifications::MailAudienceQuery;
 
 fn auth_member(mail: &str) -> AuthMember {
     AuthMember {
@@ -156,7 +156,7 @@ async fn list_directory() {
     s.set_first_name(db.conn(), &hidden, &format!("Zed{tag}x"), Utc::now())
         .await
         .unwrap();
-    let q = |viewer: &str, exclude: Vec<String>, after| rb_mod_users::app::ports::DirectoryQuery {
+    let q = |viewer: &str, exclude: Vec<String>, after| oxb_mod_users::app::ports::DirectoryQuery {
         viewer_id: viewer.to_owned(),
         exclude,
         query: format!("zed{tag}"),

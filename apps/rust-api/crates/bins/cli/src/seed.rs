@@ -1,14 +1,14 @@
-//! The reference data of `rb_bin_cli seed` placeholder legal
+//! The reference data of `oxb_bin_cli seed` placeholder legal
 //! documents (v1, EN and VI), the default app config row and the first admin (`ADMIN_EMAIL` /
 //! `ADMIN_PASSWORD`). Idempotent: nothing that exists is changed. Staff roles and permissions are
 //! code, not rows.
 
 use anyhow::{Context, bail};
-use rb_infra_security::{Argon2idHasher, Hasher, Params};
-use rb_kernel_config::Config;
-use rb_kernel_core::enums::{AdminStatus, LegalDocumentType, RoleName};
-use rb_kernel_core::{ids, validate};
-use rb_kernel_db::Db;
+use oxb_infra_security::{Argon2idHasher, Hasher, Params};
+use oxb_kernel_config::Config;
+use oxb_kernel_core::enums::{AdminStatus, LegalDocumentType, RoleName};
+use oxb_kernel_core::{ids, validate};
+use oxb_kernel_db::Db;
 
 const LEGAL_TITLES: [(LegalDocumentType, &str, &str); 3] = [
     (
@@ -94,10 +94,10 @@ async fn app_config(db: &Db) -> anyhow::Result<()> {
 /// password or an enrolled authenticator; TOTP is enrolled at the first sign-in.
 async fn admin(db: &Db, email: &str, password: &str) -> anyhow::Result<()> {
     let email = validate::normalize_email(email);
-    if password.chars().count() < rb_app::ADMIN_PASSWORD_MIN_LENGTH {
+    if password.chars().count() < oxb_app::ADMIN_PASSWORD_MIN_LENGTH {
         bail!(
             "ADMIN_PASSWORD needs at least {} characters",
-            rb_app::ADMIN_PASSWORD_MIN_LENGTH
+            oxb_app::ADMIN_PASSWORD_MIN_LENGTH
         );
     }
     if !validate::email(&email) || email.contains(' ') {

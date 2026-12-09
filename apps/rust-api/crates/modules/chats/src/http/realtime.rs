@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use rb_infra_realtime::{Envelope, Sender};
-use rb_mod_realtime_port::{Event, Source};
+use oxb_infra_realtime::{Envelope, Sender};
+use oxb_mod_realtime_port::{Event, Source};
 use serde::Serialize;
 use utoipa::ToSchema;
 
@@ -74,7 +74,7 @@ pub struct ChatReadData {
     receipt: ChatReadReceipt,
 }
 
-/// The realtime catalog entries of chats (`rb_mod_realtime::Providers`).
+/// The realtime catalog entries of chats (`oxb_mod_realtime::Providers`).
 pub struct ChatsRealtime;
 
 impl Source for ChatsRealtime {

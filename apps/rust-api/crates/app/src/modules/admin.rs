@@ -1,7 +1,7 @@
-//! Registration of `rb_mod_admin` (ENG-584).
+//! Registration of `oxb_mod_admin` (ENG-584).
 
-use rb_kernel_platform::{Deps, Module};
-use rb_mod_admin::AdminModule;
+use oxb_kernel_platform::{Deps, Module};
+use oxb_mod_admin::AdminModule;
 
 use crate::AppRunError;
 use crate::adapters::metric_sources;

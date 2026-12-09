@@ -1,13 +1,13 @@
-//! `rb_mod_notifications` consumes the conversations of the chats module (ENG-583).
+//! `oxb_mod_notifications` consumes the conversations of the chats module (ENG-583).
 
 use std::collections::HashSet;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use rb_kernel_core::AppError;
-use rb_kernel_platform::Deps;
-use rb_mod_chats::{Blocks, ChatsProvider, Members, unread_counts};
-use rb_mod_notifications::Chats;
+use oxb_kernel_core::AppError;
+use oxb_kernel_platform::Deps;
+use oxb_mod_chats::{Blocks, ChatsProvider, Members, unread_counts};
+use oxb_mod_notifications::Chats;
 
 use super::{ChatsSafety, ChatsUsers};
 
@@ -22,7 +22,7 @@ pub struct NotificationsChats {
 impl NotificationsChats {
     pub fn new(deps: &Deps) -> Self {
         Self {
-            chats: rb_mod_chats::provider(deps),
+            chats: oxb_mod_chats::provider(deps),
             members: ChatsUsers::new(deps),
             blocks: ChatsSafety::new(deps),
         }

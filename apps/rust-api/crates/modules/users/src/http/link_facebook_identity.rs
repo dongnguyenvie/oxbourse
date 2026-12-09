@@ -3,8 +3,8 @@
 use std::sync::Arc;
 
 use axum::extract::State;
-use rb_kernel_core::enums::FacebookTokenKind;
-use rb_kernel_http::{HttpResult, Json};
+use oxb_kernel_core::enums::FacebookTokenKind;
+use oxb_kernel_http::{HttpResult, Json};
 use serde::Deserialize;
 use utoipa::ToSchema;
 

@@ -1,7 +1,7 @@
 //! The per-type push toggles of a member (table `notification_preferences`, NTF-13).
 
 use chrono::{DateTime, Utc};
-use rb_kernel_core::enums::NotificationType;
+use oxb_kernel_core::enums::NotificationType;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Preferences {

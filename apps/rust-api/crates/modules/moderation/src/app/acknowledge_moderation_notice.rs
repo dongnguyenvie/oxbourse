@@ -1,7 +1,7 @@
 //! `acknowledgeModerationNotice` (MOD-20): idempotent; a notice that is not the caller's or not a
 //! warning changes nothing.
 
-use rb_kernel_core::{AppError, ids};
+use oxb_kernel_core::{AppError, ids};
 
 use super::UseCases;
 
@@ -24,7 +24,7 @@ impl UseCases {
 
 #[cfg(test)]
 mod tests {
-    use rb_kernel_core::enums::ModerationActionType as T;
+    use oxb_kernel_core::enums::ModerationActionType as T;
 
     use crate::app::testing::Harness;
 

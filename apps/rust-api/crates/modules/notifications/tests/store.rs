@@ -1,20 +1,20 @@
 //! `PgStore` (push tokens, preferences, consents, suppressions, campaigns, deliveries) on a
-//! Postgres migrated by `rb_bin_cli migrate` (RB-5.6, ENG-593): `TEST_DATABASE_URL`; skipped when
+//! Postgres migrated by `oxb_bin_cli migrate` (RB-5.6, ENG-593): `TEST_DATABASE_URL`; skipped when
 //! it is not set.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use chrono::{Duration, Utc};
-use rb_kernel_core::enums::{CampaignSegment, CampaignStatus};
-use rb_kernel_core::ids;
-use rb_kernel_db::Db;
-use rb_kernel_testkit::{count_of, db, email, seed_user};
-use rb_mod_notifications::app::{
+use oxb_kernel_core::enums::{CampaignSegment, CampaignStatus};
+use oxb_kernel_core::ids;
+use oxb_kernel_db::Db;
+use oxb_kernel_testkit::{count_of, db, email, seed_user};
+use oxb_mod_notifications::app::{
     CampaignRepository, Consent, ConsentEvent, ConsentRepository, DeliveryRepository, Repository,
     Suppression, TokenWrite, Transition,
 };
-use rb_mod_notifications::domain::campaign::{Campaign, CampaignContent, Delivery};
-use rb_mod_notifications::infra::PgStore;
+use oxb_mod_notifications::domain::campaign::{Campaign, CampaignContent, Delivery};
+use oxb_mod_notifications::infra::PgStore;
 
 async fn user(db: &Db) -> String {
     seed_user(db, &email("ntf")).await

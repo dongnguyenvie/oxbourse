@@ -1,4 +1,4 @@
-//! What other modules read of subscriptions (ENG-583), adapted in `rb_app::adapters`: the plan of a
+//! What other modules read of subscriptions (ENG-583), adapted in `oxb_app::adapters`: the plan of a
 //! member, paid members among ids, the data export (ACC-141), the admin member section and the
 //! dashboard metrics (ADM-40).
 
@@ -6,10 +6,10 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
-use rb_kernel_core::enums::{AdminMetric, Entitlement, SubscriptionTier};
-use rb_kernel_core::{AppError, Clock};
-use rb_kernel_db::Db;
-use rb_mod_subscriptions_port::{AdminSubscription, SubscriptionsExport};
+use oxb_kernel_core::enums::{AdminMetric, Entitlement, SubscriptionTier};
+use oxb_kernel_core::{AppError, Clock};
+use oxb_kernel_db::Db;
+use oxb_mod_subscriptions_port::{AdminSubscription, SubscriptionsExport};
 
 use super::{Entitlements, Repository};
 
@@ -21,7 +21,7 @@ pub struct MetricRow {
     pub value: f64,
 }
 
-/// The read side of the module, built by `rb_mod_subscriptions::provider`.
+/// The read side of the module, built by `oxb_mod_subscriptions::provider`.
 pub struct SubscriptionsProvider {
     db: Db,
     clock: Arc<dyn Clock>,
@@ -153,7 +153,7 @@ impl SubscriptionsProvider {
 #[cfg(test)]
 mod tests {
     use chrono::Duration;
-    use rb_kernel_core::enums::{AdminMetric, SubscriptionTier};
+    use oxb_kernel_core::enums::{AdminMetric, SubscriptionTier};
 
     use super::MetricRow;
     use crate::app::PlanCount;
@@ -303,7 +303,7 @@ mod tests {
         // Plan and feature reads.
         assert_eq!(p.plan_of(&u).await.unwrap(), SubscriptionTier::Premium);
         assert!(
-            !p.has(&h.user(), rb_kernel_core::enums::Entitlement::Premium)
+            !p.has(&h.user(), oxb_kernel_core::enums::Entitlement::Premium)
                 .await
                 .unwrap()
         );

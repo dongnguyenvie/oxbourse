@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 
 export function sandbox() {
-  const root = mkdtempSync(join(tmpdir(), 'rb-check-'));
+  const root = mkdtempSync(join(tmpdir(), 'oxb-check-'));
   const app = join(root, 'apps/rust-api');
   mkdirSync(app, { recursive: true });
   // The contract check imports `yaml` from apps/rust-api/node_modules.

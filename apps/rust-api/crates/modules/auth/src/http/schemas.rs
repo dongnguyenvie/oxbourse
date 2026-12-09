@@ -5,10 +5,10 @@ use std::sync::Arc;
 use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
 use chrono::{DateTime, Utc};
+use oxb_kernel_core::{AppError, FieldError};
+use oxb_kernel_http::{HttpError, MemberAuth, RequestContext};
+use oxb_mod_auth_port as port;
 pub use port::schemas::{AuthPayloadBody as AuthPayload, DeviceInputBody as DeviceInput};
-use rb_kernel_core::{AppError, FieldError};
-use rb_kernel_http::{HttpError, MemberAuth, RequestContext};
-use rb_mod_auth_port as port;
 use serde::Serialize;
 use utoipa::ToSchema;
 
@@ -57,7 +57,7 @@ pub fn invalid(location: &str, message: &str) -> AppError {
     AppError::validation([FieldError::new(location, message)])
 }
 
-pub use rb_kernel_http::OkOutputBody;
+pub use oxb_kernel_http::OkOutputBody;
 
 // The response of an operation that opens or refreshes a session.
 #[derive(Debug, Serialize, ToSchema)]
@@ -88,7 +88,7 @@ pub fn check_max(location: &str, value: &str, max: usize) -> Result<(), AppError
 
 /// A 422 when `value` is not a uuid (`format: uuid`).
 pub fn check_uuid(location: &str, value: &str) -> Result<(), AppError> {
-    if !rb_kernel_core::ids::valid(value) {
+    if !oxb_kernel_core::ids::valid(value) {
         return Err(invalid(location, "expected string to be RFC 4122 uuid"));
     }
     Ok(())
@@ -105,7 +105,7 @@ pub enum OtpLocale {
     Vi,
 }
 
-impl From<OtpLocale> for rb_kernel_core::enums::Locale {
+impl From<OtpLocale> for oxb_kernel_core::enums::Locale {
     fn from(l: OtpLocale) -> Self {
         match l {
             OtpLocale::En => Self::En,

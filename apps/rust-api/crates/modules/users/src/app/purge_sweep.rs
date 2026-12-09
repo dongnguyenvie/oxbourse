@@ -1,5 +1,5 @@
 use chrono::TimeDelta;
-use rb_infra_queue::JobResult;
+use oxb_infra_queue::JobResult;
 
 use super::UseCases;
 use super::purge_account::retry;
@@ -36,7 +36,7 @@ mod tests {
     #[tokio::test]
     async fn run_purge_sweep_requeues() {
         use chrono::TimeDelta;
-        use rb_kernel_core::Clock;
+        use oxb_kernel_core::Clock;
         let h = Harness::new();
         let now = h.clock.now();
         *h.repo.overdue.lock().unwrap() = vec![

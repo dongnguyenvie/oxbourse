@@ -1,10 +1,10 @@
 //! `adminDecideBanAppeal` (MOD-85..88): upholds or overturns an appeal. The caller has checked
 //! `report:resolve` (and `user:restore` for an overturn).
 
-use rb_infra_mailer::Data;
-use rb_kernel_core::enums::ModerationActionType;
-use rb_kernel_core::{AppError, codes};
-use rb_kernel_db::Tx;
+use oxb_infra_mailer::Data;
+use oxb_kernel_core::enums::ModerationActionType;
+use oxb_kernel_core::{AppError, codes};
+use oxb_kernel_db::Tx;
 use serde_json::json;
 
 use super::Meta;
@@ -31,7 +31,7 @@ impl UseCases {
         if !note_ok(note) {
             return Err(AppError::bad_request(codes::NOTE_REQUIRED, ""));
         }
-        if !rb_kernel_core::ids::valid(appeal_id) {
+        if !oxb_kernel_core::ids::valid(appeal_id) {
             return Err(AppError::not_found("appeal"));
         }
         let appeal = self
@@ -219,7 +219,7 @@ impl UseCases {
 
 #[cfg(test)]
 mod tests {
-    use rb_kernel_core::enums::ModerationActionType as T;
+    use oxb_kernel_core::enums::ModerationActionType as T;
 
     use crate::app::Meta;
     use crate::app::testing::{Harness, new_id};

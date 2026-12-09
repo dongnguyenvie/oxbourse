@@ -1,7 +1,7 @@
-//! Registration of `rb_mod_safety` (ENG-584).
+//! Registration of `oxb_mod_safety` (ENG-584).
 
-use rb_kernel_platform::{Deps, Module};
-use rb_mod_safety::SafetyModule;
+use oxb_kernel_platform::{Deps, Module};
+use oxb_mod_safety::SafetyModule;
 
 use crate::adapters::safety_consumers;
 

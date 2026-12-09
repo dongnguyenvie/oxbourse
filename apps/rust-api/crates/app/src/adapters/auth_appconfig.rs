@@ -1,12 +1,12 @@
-//! `rb_mod_auth` consumes the current legal versions of the appconfig module (ENG-583).
+//! `oxb_mod_auth` consumes the current legal versions of the appconfig module (ENG-583).
 
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use rb_kernel_core::AppError;
-use rb_kernel_platform::Deps;
-use rb_mod_appconfig::LegalProvider;
-use rb_mod_auth::{Legal, LegalVersions};
+use oxb_kernel_core::AppError;
+use oxb_kernel_platform::Deps;
+use oxb_mod_appconfig::LegalProvider;
+use oxb_mod_auth::{Legal, LegalVersions};
 
 /// The appconfig `LegalProvider` as the auth module's [`Legal`].
 pub struct AuthAppConfig {
@@ -14,11 +14,11 @@ pub struct AuthAppConfig {
 }
 
 impl AuthAppConfig {
-    /// The provider alone (`rb_mod_appconfig::legal_provider`): the appconfig module itself is
+    /// The provider alone (`oxb_mod_appconfig::legal_provider`): the appconfig module itself is
     /// built once, by `modules::appconfig`.
     pub fn new(deps: &Deps) -> Self {
         Self {
-            legal: rb_mod_appconfig::legal_provider(
+            legal: oxb_mod_appconfig::legal_provider(
                 deps,
                 Arc::new(super::AppConfigAdmin::new(deps)),
             ),

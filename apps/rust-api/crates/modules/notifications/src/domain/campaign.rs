@@ -1,7 +1,7 @@
 //! A marketing campaign, its deliveries and the rules around them (MKT-7..13).
 
 use chrono::{DateTime, Utc};
-use rb_kernel_core::enums::{CampaignSegment, CampaignStatus};
+use oxb_kernel_core::enums::{CampaignSegment, CampaignStatus};
 
 /// Audit vocabulary of the campaigns.
 pub const AUDIT_ENTITY_CAMPAIGN: &str = "Campaign";

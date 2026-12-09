@@ -13,7 +13,7 @@ use axum::Router;
 use axum::extract::State;
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
-use rb_kernel_core::{AppError, codes};
+use oxb_kernel_core::{AppError, codes};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -48,7 +48,7 @@ pub async fn healthz() -> Json<HealthzResponse> {
 /// What one ping returns: `Err` with the reason when the dependency does not answer.
 pub type CheckFuture<'a> = Pin<Box<dyn Future<Output = Result<(), String>> + Send + 'a>>;
 
-/// A dependency `/readyz` pings (the database, the cache); `rb_app` adapts each component to it.
+/// A dependency `/readyz` pings (the database, the cache); `oxb_app` adapts each component to it.
 pub trait ReadyCheck: Send + Sync {
     /// Name in the log line (`database`, `cache`).
     fn name(&self) -> &'static str;

@@ -3,7 +3,7 @@
 //! original.
 
 use chrono::{DateTime, Utc};
-use rb_kernel_core::{AppError, ids};
+use oxb_kernel_core::{AppError, ids};
 use serde_json::Value;
 
 use super::UseCases;
@@ -193,7 +193,7 @@ mod tests {
         assert_eq!(first.bucket, "bkt");
         let rest = first.key.strip_prefix("evidence/").unwrap();
         let (folder, tail) = rest.split_once('/').unwrap();
-        assert!(rb_kernel_core::ids::valid(folder));
+        assert!(oxb_kernel_core::ids::valid(folder));
         assert_eq!(tail, "profile/p1");
         // a failed copy keeps the original
         let second = &profile.photos[1].object;

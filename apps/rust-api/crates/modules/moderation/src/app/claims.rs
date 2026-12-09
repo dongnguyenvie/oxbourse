@@ -4,8 +4,8 @@
 use std::collections::HashMap;
 
 use chrono::{DateTime, Utc};
-use rb_kernel_core::{AppError, codes};
-use rb_kernel_db::Conn;
+use oxb_kernel_core::{AppError, codes};
+use oxb_kernel_db::Conn;
 
 use super::UseCases;
 

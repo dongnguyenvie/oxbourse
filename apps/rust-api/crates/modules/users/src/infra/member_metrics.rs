@@ -2,7 +2,7 @@
 //! `OnboardingCompletions`).
 
 use chrono::{DateTime, Duration, Utc};
-use rb_kernel_db::{Conn, DbError};
+use oxb_kernel_db::{Conn, DbError};
 
 /// DAU, WAU and MAU of the members last active up to the day starting at `start`.
 pub async fn active_counts(

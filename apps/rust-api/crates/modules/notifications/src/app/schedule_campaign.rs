@@ -1,9 +1,9 @@
 //! `adminScheduleCampaign` (MKT-11): queues the delayed dispatch of a DRAFT.
 
 use chrono::{DateTime, Duration, SecondsFormat, Utc};
-use rb_infra_queue::{EnqueueOptions, QueueExt};
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::CampaignStatus;
+use oxb_infra_queue::{EnqueueOptions, QueueExt};
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::CampaignStatus;
 use serde_json::json;
 
 use super::UseCases;
@@ -101,7 +101,7 @@ impl UseCases {
 mod tests {
     use super::*;
     use crate::app::testing::Harness;
-    use rb_kernel_core::{codes, ids};
+    use oxb_kernel_core::{codes, ids};
     use std::sync::atomic::Ordering;
 
     #[tokio::test]
