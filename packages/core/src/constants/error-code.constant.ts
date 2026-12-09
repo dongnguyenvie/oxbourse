@@ -133,6 +133,12 @@ export const ErrorCode = {
   SIGNATURE_INVALID: 'SIGNATURE_INVALID',
   SIGNATURE_REPLAY: 'SIGNATURE_REPLAY',
   SCOPE_REQUIRED: 'SCOPE_REQUIRED',
+
+  // Copy trading (CPY-1, CPY-3).
+  LEAD_NOT_ELIGIBLE: 'LEAD_NOT_ELIGIBLE',
+  LEAD_APPLICATION_PENDING: 'LEAD_APPLICATION_PENDING',
+  LEAD_ALREADY: 'LEAD_ALREADY',
+  LEAD_NICKNAME_TAKEN: 'LEAD_NICKNAME_TAKEN',
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
@@ -268,4 +274,14 @@ export const ApiKeyErrorCode = errorCodes(
   E.RATE_LIMITED,
   E.NOT_FOUND,
 );
+
+export const CopyTradingErrorCode = errorCodes(
+  E.LEAD_NOT_ELIGIBLE,
+  E.LEAD_APPLICATION_PENDING,
+  E.LEAD_ALREADY,
+  E.LEAD_NICKNAME_TAKEN,
+  E.VALIDATION_FAILED,
+  E.NOT_FOUND,
+);
+export type CopyTradingErrorCode = (typeof CopyTradingErrorCode)[keyof typeof CopyTradingErrorCode];
 export type ApiKeyErrorCode = (typeof ApiKeyErrorCode)[keyof typeof ApiKeyErrorCode];

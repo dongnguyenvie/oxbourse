@@ -19,6 +19,7 @@ mod apikeys;
 mod appconfig;
 mod assets;
 mod auth;
+mod copytrading;
 mod files;
 mod futures;
 mod ledger;
@@ -49,6 +50,7 @@ pub fn build(deps: &Deps) -> Result<Vec<Box<dyn Module>>, AppRunError> {
         spot::module(deps),
         apikeys::module(deps),
         futures::module(deps),
+        copytrading::module(deps),
     ])
 }
 

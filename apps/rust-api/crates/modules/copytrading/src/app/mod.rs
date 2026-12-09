@@ -1,0 +1,161 @@
+//! The use cases of the copytrading module, one per file. [`UseCases`] holds what they share and each use
+//! case is one method in its own file; the traits they need are declared here, so a use case never
+//! sees sqlx. The member operations of OXB-9.1 are `apply_lead_trader`, `get_my_lead_application`,
+//! `get_my_lead_portfolio` and `update_my_lead_portfolio` (CPY-1..3).
+
+mod apply_lead_trader;
+mod get_my_lead_application;
+mod get_my_lead_portfolio;
+mod update_my_lead_portfolio;
+
+pub use apply_lead_trader::{ApplyLeadTrader, ApplyLeadTraderInput};
+pub use get_my_lead_application::GetMyLeadApplication;
+pub use get_my_lead_portfolio::GetMyLeadPortfolio;
+pub use update_my_lead_portfolio::{UpdateMyLeadPortfolio, UpdateMyLeadPortfolioInput};
+
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use chrono::{DateTime, Utc};
+use oxb_kernel_core::{AppError, Clock};
+use oxb_kernel_db::Db;
+use oxb_kernel_http::Guards;
+use uuid::Uuid;
+
+use crate::domain::Visibility;
+use crate::infra::{ApplicationRow, PortfolioRow};
+
+/// What the requirements of CPY-1 are checked against, read from the other modules by an adapter
+/// in `oxb_app` (ENG-583).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LeadFacts {
+    /// When the member's account was created.
+    pub account_created_at: DateTime<Utc>,
+    /// Whole USDT in the member's futures wallet (available plus locked), rounded down.
+    pub futures_balance_units: i64,
+    /// Closed futures trades of the member (fills that realized profit or loss).
+    pub closed_trades: i64,
+}
+
+/// The facts of an applicant (CPY-1).
+#[async_trait]
+pub trait LeadEligibility: Send + Sync {
+    /// The facts of `member`.
+    ///
+    /// # Errors
+    /// A database error.
+    async fn facts(&self, member: Uuid) -> Result<LeadFacts, AppError>;
+}
+
+/// A lead application as the member sees it (CPY-1).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Application {
+    pub id: Uuid,
+    pub nickname: String,
+    pub bio: String,
+    pub avatar_file_id: Option<Uuid>,
+    /// `pending`, `approved` or `rejected`.
+    pub status: String,
+    /// The staff reason of a decision, shown to the member (CPY-50).
+    pub reason: Option<String>,
+    pub created_at: DateTime<Utc>,
+    pub decided_at: Option<DateTime<Utc>>,
+}
+
+impl From<ApplicationRow> for Application {
+    fn from(r: ApplicationRow) -> Self {
+        Self {
+            id: r.id,
+            nickname: r.nickname,
+            bio: r.bio,
+            avatar_file_id: r.avatar_file_id,
+            status: r.status,
+            reason: r.reason,
+            created_at: r.created_at,
+            decided_at: r.decided_at,
+        }
+    }
+}
+
+/// A lead portfolio with its profile and settings (CPY-2, CPY-3).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Portfolio {
+    pub id: Uuid,
+    pub nickname: String,
+    pub bio: String,
+    pub avatar_file_id: Option<Uuid>,
+    pub visibility: Visibility,
+    /// Present exactly when private.
+    pub invite_code: Option<String>,
+    pub max_copiers: i32,
+    /// The staff cap on `max_copiers`.
+    pub staff_max_copiers: i32,
+    /// Minor units of USDT.
+    pub min_copy_amount: i64,
+    pub profit_share_bps: i32,
+    /// Empty: every symbol.
+    pub allowed_symbols: Vec<String>,
+    /// `active` or `suspended`.
+    pub status: String,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+impl From<PortfolioRow> for Portfolio {
+    fn from(r: PortfolioRow) -> Self {
+        Self {
+            id: r.id,
+            nickname: r.nickname,
+            bio: r.bio,
+            avatar_file_id: r.avatar_file_id,
+            visibility: Visibility::parse(&r.visibility).unwrap_or(Visibility::Public),
+            invite_code: r.invite_code,
+            max_copiers: r.max_copiers,
+            staff_max_copiers: r.staff_max_copiers,
+            min_copy_amount: r.min_copy_amount,
+            profit_share_bps: r.profit_share_bps,
+            allowed_symbols: r.allowed_symbols,
+            status: r.status,
+            created_at: r.created_at,
+            updated_at: r.updated_at,
+        }
+    }
+}
+
+/// The use cases of the module on their shared components.
+pub struct UseCases {
+    db: Db,
+    clock: Arc<dyn Clock>,
+    eligibility: Arc<dyn LeadEligibility>,
+    guards: Arc<Guards>,
+}
+
+impl UseCases {
+    /// Binds the use cases to their components.
+    pub fn new(
+        db: Db,
+        clock: Arc<dyn Clock>,
+        eligibility: Arc<dyn LeadEligibility>,
+        guards: Arc<Guards>,
+    ) -> Self {
+        Self {
+            db,
+            clock,
+            eligibility,
+            guards,
+        }
+    }
+}
+
+impl oxb_kernel_http::GuardState for UseCases {
+    fn guards(&self) -> &Guards {
+        &self.guards
+    }
+}
+
+/// The member's rows are serialised on this lock while an application or an update is written.
+pub(crate) fn member_lock(member_id: Uuid) -> i64 {
+    const SALT: i64 = 0x0C07_7A4D_E15B_93A1;
+    let b = member_id.as_bytes();
+    i64::from_be_bytes([b[8], b[9], b[10], b[11], b[12], b[13], b[14], b[15]]) ^ SALT
+}

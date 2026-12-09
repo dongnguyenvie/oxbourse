@@ -138,6 +138,19 @@ pub const REGISTRY: &[DataFate] = &[
         table: "api_keys",
         fate: Fate::Purge("apikeys"),
     },
+    // copytrading: the application and the lead portfolio back copiers' money (CPY-30).
+    DataFate {
+        table: "copy_lead_applications",
+        fate: Fate::Keep(
+            "Lead trader applications: the decision record staff moderate on (CPY-50), kept with the audit log.",
+        ),
+    },
+    DataFate {
+        table: "copy_lead_portfolios",
+        fate: Fate::Keep(
+            "Lead portfolios: copiers' wallets and profit shares reference them (CPY-31), kept with the ledger (LED-4).",
+        ),
+    },
     // spot
     DataFate {
         table: "spot_orders",
