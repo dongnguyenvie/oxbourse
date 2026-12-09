@@ -3,16 +3,13 @@
 
 use chrono::{DateTime, Utc};
 use oxb_kernel_core::enums::{WithdrawalRiskFlag, WithdrawalStatus};
-use oxb_kernel_core::{AppError, FieldError};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 use crate::domain;
 
-/// 422 `VALIDATION_FAILED` on one field.
-pub fn invalid(location: &str, message: &str) -> AppError {
-    AppError::validation([FieldError::new(location, message)])
-}
+/// A 422 `VALIDATION_FAILED` on one field.
+pub use oxb_kernel_core::validate::invalid;
 
 // `WithdrawalStatus` on the wire (WAL-21).
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, ToSchema)]

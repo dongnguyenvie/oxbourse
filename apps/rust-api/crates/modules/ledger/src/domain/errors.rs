@@ -23,6 +23,15 @@ pub fn four_eyes_required() -> AppError {
     )
 }
 
+/// 409 `RESOURCE_VERSION_CONFLICT`: a key of a `post_many` batch was claimed by another
+/// transaction meanwhile (LED-20); the caller's retry replays it.
+pub fn batch_key_taken() -> AppError {
+    AppError::conflict(
+        codes::RESOURCE_VERSION_CONFLICT,
+        "a ledger key of the batch was used meanwhile",
+    )
+}
+
 /// 409 `RESOURCE_VERSION_CONFLICT`: a balance moved under its lock.
 pub fn balance_moved() -> AppError {
     AppError::conflict(

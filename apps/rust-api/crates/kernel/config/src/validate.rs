@@ -223,6 +223,13 @@ impl Config {
                 });
             }
         }
+        if !(1..=1_000).contains(&self.engine.copy_max_slippage_bps) {
+            errs.push(ConfigError::Invalid {
+                var: "COPY_MAX_SLIPPAGE_BPS",
+                value: self.engine.copy_max_slippage_bps.to_string(),
+                reason: "bps between 1 and 1000".to_owned(),
+            });
+        }
         if self.engine.eventlog_driver == crate::EventLogDriver::Jetstream
             && self.engine.nats_url.is_none()
         {

@@ -18,9 +18,21 @@
 //!   `trigger:<symbol>:<mark|last>:<seq>:<orderId>`, EXC-21); a fired order whose append was lost
 //!   is sent again on the next mark tick.
 //!
+//! - cross margin (RSK-51): a member's cross positions are weighed as one account on each mark
+//!   tick ([`cross`]); the account's worst position is liquidated first, until it is safe.
+//! - ADL (RSK-52, [`adl`]): a market-close stage whose deficit at mark the insurance fund does not
+//!   hold is replaced by reducing the opposite positions in profit at the bankruptcy price,
+//!   applied by the futures module ([`UseCases::apply_adl`]).
+//! - the decision log (RSK-54): each liquidation and ADL is appended to `evt.risk_<symbol>.0`
+//!   with the mark tick and the marks of the other symbols its cross verdicts used, before its
+//!   commands, so a replay decides from the recorded marks.
+//!
 //! The liquidator holds no snapshot in v1: a restart starts each symbol with no episode, its
 //! order ids from a sequence that starts at the start time in ms × 2¹⁶ (unique across restarts,
 //! below `LIQUIDATION_ORDER_BIT`), and reads the mark and event logs from their ends.
+
+mod adl;
+mod hedge;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -34,8 +46,8 @@ use oxb_engine_matching::{
 };
 use oxb_engine_risk::{
     Conditional, ContractUnits, Execution, FundingConfig, Isolated, Liquidation, LiquidationConfig,
-    Liquidator, MarginTiers, MarkConfig, OrderSize, PositionBook, PriceTick, ShortfallPolicy,
-    TriggerAction, TriggerBook, TriggerCancel, TriggerKind, WorkingType, is_liquidation_order,
+    LiquidationStage, Liquidator, MarginTiers, MarkConfig, OrderSize, PositionBook, PriceTick,
+    ShortfallPolicy, TriggerAction, TriggerCancel, TriggerKind, WorkingType, is_liquidation_order,
 };
 use oxb_infra_eventlog::{EventLog, Subject};
 use oxb_infra_index::IndexLog;
@@ -44,8 +56,8 @@ use oxb_kernel_config::Config;
 use oxb_kernel_core::AppError;
 use oxb_mod_futures::app::{Engine, RiskMarket, UseCases};
 use oxb_mod_futures::domain::{
-    FundingApplication, FundingPayment, OrderType, Side as FutSide, TimeInForce, TriggerDecision,
-    TriggerExpiry, TriggerOrder, TriggerTick, WorkingType as FutWorking,
+    FundingApplication, FundingPayment, OrderType, PositionSide, Side as FutSide, TimeInForce,
+    TriggerDecision, TriggerExpiry, TriggerOrder, TriggerTick, WorkingType as FutWorking,
 };
 use tokio::sync::{Mutex, watch};
 use uuid::Uuid;
@@ -67,6 +79,10 @@ const COMPONENT: &str = "risk";
 /// Wait before a stopped follower starts again, and between reads of the markets at start.
 const RETRY: Duration = Duration::from_secs(5);
 
+mod cross;
+#[cfg(test)]
+mod tests;
+
 /// The liquidation state of one symbol.
 struct LiqSymbol {
     shard: u32,
@@ -74,6 +90,11 @@ struct LiqSymbol {
     tiers: MarginTiers,
     units: ContractUnits,
     liquidator: Liquidator,
+    /// The newest mark tick the service has run and its sequence, for the cross accounts of the
+    /// other symbols (RSK-51, RSK-54).
+    last_mark: Option<cross::RecordedMark>,
+    /// The liquidators of the hedge positions (RSK-53).
+    hedge: hedge::HedgeLiquidators,
 }
 
 type LiqState = Arc<Mutex<BTreeMap<String, LiqSymbol>>>;
@@ -249,7 +270,7 @@ pub async fn run(
     let config = LiquidationConfig {
         fee_bps: cfg.engine.liq_fee_bps,
         partial_bps: cfg.engine.liq_partial_bps,
-        shortfall: ShortfallPolicy::PauseReduceOnly,
+        shortfall: ShortfallPolicy::Adl,
     };
     let first_seq = now_ms().checked_shl(16).unwrap_or(0) & !oxb_engine_risk::LIQUIDATION_ORDER_BIT;
     let mut state = BTreeMap::new();
@@ -323,6 +344,8 @@ fn liq_symbol(
         tiers: crate::adapters::futures_risk::tiers(&m.spec).map_err(component)?,
         units: crate::adapters::futures_risk::units(&m.spec).map_err(component)?,
         liquidator: Liquidator::restore(config, first_seq, []),
+        last_mark: None,
+        hedge: hedge::HedgeLiquidators::new(config, first_seq),
     })
 }
 
@@ -341,8 +364,21 @@ async fn follow_marks(
         let record = record.map_err(AppError::internal)?;
         let tick: MarkTick = serde_json::from_slice(&record.payload).map_err(AppError::internal)?;
         let positions = positions_of(cases, symbol).await?;
-        let mut triggers = trigger_book(&cases.trigger_orders(symbol).await?);
+        let holders = cases.cross_accounts(symbol).await?;
+        let hedged = hedge::hedge_positions(cases, symbol).await?;
+        let mut triggers = trigger_books(&cases.trigger_orders(symbol).await?);
         let mut state = state.lock().await;
+        let Some(s) = state.get_mut(symbol) else {
+            return Ok(());
+        };
+        s.last_mark = Some(cross::RecordedMark {
+            mark: tick.mark_price,
+            seq: record.seq,
+        });
+        // the cross accounts weighed as a whole (RSK-51), at the marks recorded with every
+        // decision of the tick (RSK-54)
+        let marks = cross::mark_set(&state);
+        let cross = cross::verdicts(&state, symbol, &holders, &marks)?;
         let Some(s) = state.get_mut(symbol) else {
             return Ok(());
         };
@@ -351,19 +387,94 @@ async fn follow_marks(
             price: Ticks(tick.mark_price),
             seq: record.seq,
         };
-        let liquidations = s
+        let mut liquidations: Vec<(PositionSide, Liquidation)> = s
             .liquidator
-            .on_mark(price_tick, &s.tiers, s.units, &positions, &mut triggers)
-            .map_err(AppError::internal)?;
-        for l in &liquidations {
+            .on_mark_with(
+                price_tick,
+                &s.tiers,
+                s.units,
+                &positions,
+                &cross.both,
+                &mut triggers.both,
+            )
+            .map_err(AppError::internal)?
+            .into_iter()
+            .map(|l| (PositionSide::Both, l))
+            .collect();
+        liquidations.extend(s.hedge.on_mark(
+            price_tick,
+            &s.tiers,
+            s.units,
+            &hedged,
+            &cross,
+            &mut triggers,
+        )?);
+        let decisions = adl::DecisionLog { log: log.as_ref() };
+        // the fund as the tick's market closes would draw on it (RSK-52), read once if needed
+        let mut fund: Option<i128> = None;
+        for (side, l) in &liquidations {
             if !l.cancelled_triggers.is_empty() {
                 cases
-                    .expire_member_triggers(symbol, Uuid::from_u128(l.member.0))
+                    .expire_member_triggers(symbol, Uuid::from_u128(l.member.0), *side)
                     .await?;
             }
+            let mut weighed = None;
+            if l.stage == LiquidationStage::FullMarket {
+                let held = match fund {
+                    Some(f) => f,
+                    None => cases.insurance_balance(symbol).await?,
+                };
+                let w = adl::decide(s, &marks, *side, l, &positions, &hedged, &cross, held)?;
+                // a market close draws its deficit from the fund; an ADL nothing
+                fund = Some(if w.adl.is_some() {
+                    held
+                } else {
+                    held - w.deficit
+                });
+                weighed = Some(w);
+            }
+            let is_cross = match side {
+                PositionSide::Both => cross.both.contains_key(&l.member),
+                PositionSide::Long => cross.long.contains_key(&l.member),
+                PositionSide::Short => cross.short.contains_key(&l.member),
+            };
+            if let Some((execution, record)) = weighed.and_then(|w| w.adl) {
+                decisions.append(&record).await?;
+                append_adl_cancel(log.as_ref(), s, l).await?;
+                // no order goes to the book: the episode goes on at the next tick
+                match side {
+                    PositionSide::Both => {
+                        s.liquidator.on_order_ended(l.order_id);
+                    }
+                    _ => s.hedge.end(*side, l.order_id),
+                }
+                match cases.apply_adl(&execution).await {
+                    Ok(applied) => {
+                        tracing::warn!(%symbol, member = l.member.0, side = side.as_str(),
+                        lots = applied.map_or(0, |a| a.lots), "risk: auto-deleveraged")
+                    }
+                    // decided again on the next tick from the positions as they are then
+                    Err(e) => tracing::error!(%symbol, id = %execution.id, err = %e,
+                        "risk: ADL not applied"),
+                }
+                continue;
+            }
+            decisions
+                .append(&adl::RiskDecision::liquidation(
+                    symbol, &marks, *side, l, is_cross,
+                ))
+                .await?;
             append_liquidation(log.as_ref(), s, l).await?;
         }
-        run_triggers(cases, symbol, s.units, &positions, triggers, price_tick).await?;
+        run_triggers(
+            cases,
+            symbol,
+            s.units,
+            (&positions, &hedged),
+            triggers,
+            price_tick,
+        )
+        .await?;
         if let Err(e) = cases.resend_triggered(symbol).await {
             tracing::warn!(%symbol, err = %e, "risk: fired orders not sent again");
         }
@@ -405,11 +516,12 @@ fn engine_tif(t: TimeInForce) -> EngineTif {
     }
 }
 
-/// The trigger book of the stored untriggered orders of a symbol (FUT-7); an order the book
-/// refuses (a second TP or SL of a group, FUT-8) is left out and logged.
-fn trigger_book(orders: &[TriggerOrder]) -> TriggerBook {
-    let mut book = TriggerBook::new();
+/// The trigger books of the stored untriggered orders of a symbol, one per position side (FUT-7,
+/// RSK-53); an order a book refuses (a second TP or SL of a group, FUT-8) is left out and logged.
+fn trigger_books(orders: &[TriggerOrder]) -> hedge::SideBooks {
+    let mut books = hedge::SideBooks::default();
     for o in orders {
+        let book = books.of(o.position_side);
         let trigger = match o.order_type {
             OrderType::TakeProfit => TriggerKind::TakeProfit,
             OrderType::StopLoss => TriggerKind::StopLoss,
@@ -443,7 +555,7 @@ fn trigger_book(orders: &[TriggerOrder]) -> TriggerBook {
             tracing::warn!(order = o.id, err = %e, "risk: conditional order left out of the trigger book");
         }
     }
-    book
+    books
 }
 
 /// The lots a fired order's command trades.
@@ -460,46 +572,40 @@ fn fired_lots(command: &Command) -> u64 {
     }
 }
 
-/// Evaluates `triggers` on `tick` against `positions` and has the futures module apply the
+/// Evaluates the trigger books on `tick`, each against the positions of its side (the one-way
+/// positions, the hedge long and short sides, RSK-53), and has the futures module apply the
 /// decisions (FUT-7, FUT-19).
 async fn run_triggers(
     cases: &UseCases,
     symbol: &str,
     units: ContractUnits,
-    positions: &BTreeMap<MemberId, Isolated>,
-    mut triggers: TriggerBook,
+    (positions, hedged): (&BTreeMap<MemberId, Isolated>, &hedge::HedgePositions),
+    triggers: hedge::SideBooks,
     tick: PriceTick,
 ) -> Result<(), AppError> {
-    if triggers.is_empty() {
+    let hedge::SideBooks { both, long, short } = triggers;
+    let mut decisions: Vec<TriggerDecision> = Vec::new();
+    for (mut book, held) in [
+        (both, positions),
+        (long, &hedged.long),
+        (short, &hedged.short),
+    ] {
+        if book.is_empty() {
+            continue;
+        }
+        let mut sides = PositionBook::new(units);
+        for (member, iso) in held {
+            sides.restore(*member, iso.position);
+        }
+        decisions.extend(
+            book.on_tick(tick, &sides)
+                .into_iter()
+                .filter_map(trigger_decision),
+        );
+    }
+    if decisions.is_empty() {
         return Ok(());
     }
-    let mut book = PositionBook::new(units);
-    for (member, iso) in positions {
-        book.restore(*member, iso.position);
-    }
-    let decisions: Vec<TriggerDecision> = triggers
-        .on_tick(tick, &book)
-        .into_iter()
-        .filter_map(|a| match a {
-            TriggerAction::Submit(t) => Some(TriggerDecision::Fire {
-                id: t.order.id.0,
-                lots: fired_lots(&t.command),
-            }),
-            TriggerAction::Cancelled { order, reason } => {
-                let reason = match reason {
-                    TriggerCancel::ReduceOnly => TriggerExpiry::ReduceOnly,
-                    TriggerCancel::Oco => TriggerExpiry::Oco,
-                    TriggerCancel::ParentCancelled => TriggerExpiry::ParentEnded,
-                    TriggerCancel::PositionClosed => TriggerExpiry::PositionClosed,
-                    TriggerCancel::User => return None,
-                };
-                Some(TriggerDecision::Expire {
-                    id: order.id.0,
-                    reason,
-                })
-            }
-        })
-        .collect();
     let tick = TriggerTick {
         working_type: match tick.source {
             WorkingType::Mark => FutWorking::Mark,
@@ -509,6 +615,48 @@ async fn run_triggers(
         seq: tick.seq,
     };
     cases.apply_triggers(symbol, tick, &decisions).await
+}
+
+/// What the futures module does with one action of a trigger book (FUT-7, FUT-8).
+fn trigger_decision(action: TriggerAction) -> Option<TriggerDecision> {
+    match action {
+        TriggerAction::Submit(t) => Some(TriggerDecision::Fire {
+            id: t.order.id.0,
+            lots: fired_lots(&t.command),
+        }),
+        TriggerAction::Cancelled { order, reason } => {
+            let reason = match reason {
+                TriggerCancel::ReduceOnly => TriggerExpiry::ReduceOnly,
+                TriggerCancel::Oco => TriggerExpiry::Oco,
+                TriggerCancel::ParentCancelled => TriggerExpiry::ParentEnded,
+                TriggerCancel::PositionClosed => TriggerExpiry::PositionClosed,
+                TriggerCancel::User => return None,
+            };
+            Some(TriggerDecision::Expire {
+                id: order.id.0,
+                reason,
+            })
+        }
+    }
+}
+
+/// Appends the `CancelAll` of a liquidation an ADL replaced (RSK-52), under the liquidation's
+/// cancel message id; its close is not sent.
+async fn append_adl_cancel(
+    log: &dyn EventLog,
+    s: &LiqSymbol,
+    l: &Liquidation,
+) -> Result<(), AppError> {
+    let subject = Subject::cmd(PERP_ENGINE, s.shard).map_err(AppError::internal)?;
+    let bytes = codec::encode_command(&ShardCommand::Book {
+        symbol: s.symbol.clone(),
+        command: l.cancel,
+    })
+    .map_err(AppError::internal)?;
+    log.append(&subject, &l.cancel_msg_id(s.symbol.as_str()), &bytes, None)
+        .await
+        .map_err(AppError::internal)?;
+    Ok(())
 }
 
 /// Appends a liquidation's `CancelAll` then its close to `cmd.perp.<shard>` (RSK-24).
@@ -563,13 +711,22 @@ async fn follow_ends(
             let units = state.lock().await.get(symbol.as_str()).map(|s| s.units);
             if let Some(units) = units {
                 let positions = positions_of(cases, symbol.as_str()).await?;
-                let triggers = trigger_book(&cases.trigger_orders(symbol.as_str()).await?);
+                let hedged = hedge::hedge_positions(cases, symbol.as_str()).await?;
+                let triggers = trigger_books(&cases.trigger_orders(symbol.as_str()).await?);
                 let tick = PriceTick {
                     source: WorkingType::Contract,
                     price,
                     seq: record.seq,
                 };
-                run_triggers(cases, symbol.as_str(), units, &positions, triggers, tick).await?;
+                run_triggers(
+                    cases,
+                    symbol.as_str(),
+                    units,
+                    (&positions, &hedged),
+                    triggers,
+                    tick,
+                )
+                .await?;
             }
         }
         let ended: Vec<OrderId> = events
@@ -591,7 +748,9 @@ async fn follow_ends(
         let mut state = state.lock().await;
         if let Some(s) = state.get_mut(symbol.as_str()) {
             for id in ended {
-                s.liquidator.on_order_ended(id);
+                if !s.liquidator.on_order_ended(id) {
+                    s.hedge.on_order_ended(id);
+                }
             }
         }
     }
@@ -613,7 +772,8 @@ impl FundingPositions for DeskPositions {
         &self,
         symbol: &Symbol,
     ) -> Result<Vec<(MemberId, Isolated)>, FundingFeedError> {
-        self.cases
+        let mut out = self
+            .cases
             .open_positions(symbol.as_str())
             .await
             .map_err(positions_error)?
@@ -624,7 +784,16 @@ impl FundingPositions for DeskPositions {
                     crate::adapters::futures_risk::isolated(p).map_err(positions_error)?,
                 ))
             })
-            .collect()
+            .collect::<Result<Vec<_>, FundingFeedError>>()?;
+        // hedge positions pay and receive on their own (RSK-31, RSK-53)
+        out.extend(
+            hedge::hedge_positions(&self.cases, symbol.as_str())
+                .await
+                .map_err(positions_error)?
+                .all(),
+        );
+        out.sort_by_key(|(member, _)| *member);
+        Ok(out)
     }
 
     async fn apply(&self, event: &FundingEvent) -> Result<(), FundingFeedError> {

@@ -36,6 +36,7 @@ const ADMIN_PERMS: PermissionKey[] = [
   PermissionKey.EXCHANGE_FAUCET_GRANT,
   PermissionKey.EXCHANGE_MARKETS_WRITE,
   PermissionKey.EXCHANGE_RISK_READ,
+  PermissionKey.EXCHANGE_COPY_WRITE,
   PermissionKey.EXCHANGE_BINARY_WRITE,
 ];
 

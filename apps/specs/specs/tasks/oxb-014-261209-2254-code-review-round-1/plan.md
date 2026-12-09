@@ -54,7 +54,7 @@ Wave 1 (no blockers): 14.1, 14.2, 14.4, 14.5, 14.7, 14.9, 14.10, 14.11, 14.12, 1
 | [OXB-14.12](./phase-12-web-spot-market-depth-resync-on) | Web spot market: depth resync on symbol switch, live last price, spread | web | sonnet | no | — |
 | [OXB-14.13](./phase-13-web-session-server-routes-call-the) | Web session server routes call the generated auth services | web | sonnet | no | — |
 | [OXB-14.14](./phase-14-spot-contract-wrapped-single-answers-markets) | Spot contract: wrapped single answers, markets list, unknown-symbol code, one busy check | rust | sonnet | no | OXB-14.1, OXB-14.6, OXB-14.8, OXB-14.11, OXB-14.12 |
-| [OXB-14.15](./phase-15-contract-names-foobarrequest-response-across-modules) | Contract names FooBarRequest/Response across modules, shared paging helpers, gate | rust | sonnet | no | OXB-14.2, OXB-14.5, OXB-14.6, OXB-14.10, OXB-14.14, OXB-14.22 |
+| [OXB-14.15](./phase-15-contract-names-foobarrequest-response-across-modules) | Contract names FooBarRequest/Response across modules, shared paging helpers, gate | rust | sonnet | no | OXB-14.2, OXB-14.5, OXB-14.6, OXB-14.10, OXB-14.14, OXB-14.22, OXB-14.44 |
 | [OXB-14.16](./phase-16-contract-per-operation-problem-responses-with) | Contract: per-operation problem responses with their codes | rust | sonnet | no | OXB-14.15 |
 | [OXB-14.17](./phase-17-spec-consistency-order-202-answer-admin) | Spec consistency: order 202 answer, admin ledger operations, tags, list names, layout | spec | sonnet | no | OXB-14.6, OXB-14.8 |
 | [OXB-14.18](./phase-18-ledger-migrations-drop-the-cross-module) | Ledger migrations: drop the cross-module FK; enum columns per ENG-104 | rust | sonnet | no | OXB-14.4 |
@@ -83,6 +83,7 @@ Wave 1 (no blockers): 14.1, 14.2, 14.4, 14.5, 14.7, 14.9, 14.10, 14.11, 14.12, 1
 | [OXB-14.41](./phase-41-marketdata-owns-feeds-views-and-index) | Market-data module owns its feeds, views, candles and index service | rust | sonnet | no | OXB-14.40, OXB-14.33 |
 | [OXB-14.42](./phase-42-paper-owns-the-market-maker-bot) | Paper module owns the market-maker bot | rust | sonnet | no | OXB-14.9, OXB-14.40 |
 | [OXB-14.43](./phase-43-futures-owns-the-risk-service) | Futures module owns the risk service: mark, funding and liquidation loops | rust | opus | no | OXB-14.40, OXB-14.41 |
+| [OXB-14.44](./phase-44-fix-admin-module-operations-carry-the) | Fix: admin module operations carry the admin tag | api | haiku | no | — |
 <!-- phases:end -->
 
 ## Success criteria
