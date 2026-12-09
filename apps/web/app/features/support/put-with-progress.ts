@@ -15,7 +15,7 @@ export function putWithProgress(
     const xhr = new XMLHttpRequest();
     xhr.open('PUT', url);
     xhr.setRequestHeader('Content-Type', contentType);
-    // Whatever else the presigned URL was signed with (`createPhotoUpload` headers).
+    // Whatever else the presigned URL was signed with (`createPresignedUpload` headers).
     for (const [name, value] of Object.entries(headers ?? {})) {
       if (name.toLowerCase() !== 'content-type') xhr.setRequestHeader(name, value);
     }

@@ -25,7 +25,6 @@ use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, 
 pub use crate::app::{
     AccountsProvider, BanListChecker, ConsentProvider, Consumers, Legal, LegalVersions,
     MemberTokenValidator, Members, PlatformReadsProvider, SanctionAppeals, StepUpProvider,
-    SubscriptionsReadsProvider,
 };
 use crate::app::{Components, Settings, UseCases};
 use crate::domain::jobs::{OTP_MAIL, OtpMailPayload};
@@ -138,11 +137,6 @@ impl AuthModule {
     /// The provider the users module consumes (RB-3.6 and RB-3.7 adapt it).
     pub fn accounts(&self) -> Arc<AccountsProvider> {
         Arc::new(AccountsProvider::new(self.cases.clone()))
-    }
-
-    /// The provider the subscriptions module consumes (RB-7.8 adapts it).
-    pub fn subscriptions_reads(&self) -> Arc<SubscriptionsReadsProvider> {
-        Arc::new(SubscriptionsReadsProvider::new(self.cases.clone()))
     }
 }
 

@@ -23,9 +23,6 @@ impl UserDirectory for AdminUsers {
             .search(AdminSearch {
                 query: q.query,
                 status: q.status,
-                tier: q.tier,
-                flagged: q.flagged,
-                has_open_report: q.has_open_report,
                 can_see_private: q.can_see_private,
                 page: q.page,
             })
@@ -42,8 +39,6 @@ impl UserDirectory for AdminUsers {
                         .unwrap_or(MemberStatus::Active),
                     deleted: r.deleted,
                     created_at: r.created_at,
-                    flagged: r.flagged,
-                    has_open_report: r.has_open_report,
                 })
                 .collect(),
             page_info: page.page_info,

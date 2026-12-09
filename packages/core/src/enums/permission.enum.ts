@@ -20,19 +20,13 @@ export enum PermissionKey {
   USER_BAN = 'user:ban',
   USER_RESTORE = 'user:restore',
 
-  // Moderation queues
-  REPORT_READ = 'report:read',
-  REPORT_RESOLVE = 'report:resolve',
-  FLAG_REVIEW = 'flag:review',
-  /** Chat snapshots attached to a report. */
-  EVIDENCE_READ = 'evidence:read',
+  // Ban list
   BAN_LIST_READ = 'ban_list:read',
   BAN_LIST_WRITE = 'ban_list:write',
 
-  // Support and billing
+  // Support
   SUPPORT_READ = 'support:read',
   SUPPORT_REPLY = 'support:reply',
-  SUBSCRIPTION_READ = 'subscription:read',
 
   // Metrics dashboard
   METRICS_READ = 'metrics:read',
@@ -47,4 +41,14 @@ export enum PermissionKey {
   ADMIN_WRITE = 'admin:write',
   /** Marketing email campaigns (notifications.md MKT-7..19). */
   CAMPAIGN_WRITE = 'campaign:write',
+
+  // Exchange (trading-admin.md XAD-1)
+  /** Assets and networks: add, edit limits and fees, enable / disable (XAD-12). */
+  EXCHANGE_ASSETS_WRITE = 'exchange:assets_write',
+  /** Approve or reject withdrawals above the threshold (XAD-30). */
+  EXCHANGE_WALLET_APPROVE = 'exchange:wallet_approve',
+  /** Member balances, ledger entries, reconciliation runs and adjustments (XAD-31). */
+  EXCHANGE_LEDGER_READ = 'exchange:ledger_read',
+  /** Run reconciliation; request, approve and reject four-eyes adjustments (XAD-31). */
+  EXCHANGE_LEDGER_ADJUST = 'exchange:ledger_adjust',
 }

@@ -372,12 +372,12 @@ async fn metrics_jobs_daily_backfill_and_initial_backfill() {
         .execute(a.pool())
         .await
         .unwrap();
-    let bad = Src::new(vec![AdminMetric::Messages], true);
+    let bad = Src::new(vec![AdminMetric::Bans], true);
     let good = Src::new(vec![AdminMetric::SignUps], false);
     let m2 = metrics(&a, vec![bad, good], q.clone());
     assert!(m2.run_metrics_daily().await.is_err());
     assert_eq!(rows(&a, "SIGN_UPS").await.len(), 1);
-    assert!(rows(&a, "MESSAGES").await.is_empty());
+    assert!(rows(&a, "BANS").await.is_empty());
 
     // a failing enqueue is logged, never fatal
     sqlx::query("DELETE FROM daily_metrics")

@@ -11,14 +11,9 @@ const MODERATOR_PERMS: PermissionKey[] = [
   PermissionKey.USER_READ,
   PermissionKey.USER_WARN,
   PermissionKey.USER_SUSPEND,
-  PermissionKey.REPORT_READ,
-  PermissionKey.REPORT_RESOLVE,
-  PermissionKey.FLAG_REVIEW,
-  PermissionKey.EVIDENCE_READ,
   PermissionKey.BAN_LIST_READ,
   PermissionKey.SUPPORT_READ,
   PermissionKey.SUPPORT_REPLY,
-  PermissionKey.SUBSCRIPTION_READ,
   PermissionKey.METRICS_READ,
 ];
 
@@ -34,6 +29,10 @@ const ADMIN_PERMS: PermissionKey[] = [
   PermissionKey.APP_CONFIG_WRITE,
   PermissionKey.ADMIN_WRITE,
   PermissionKey.CAMPAIGN_WRITE,
+  PermissionKey.EXCHANGE_ASSETS_WRITE,
+  PermissionKey.EXCHANGE_WALLET_APPROVE,
+  PermissionKey.EXCHANGE_LEDGER_READ,
+  PermissionKey.EXCHANGE_LEDGER_ADJUST,
 ];
 
 /** Role → the set of permissions it grants. */

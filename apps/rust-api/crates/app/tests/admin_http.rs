@@ -1274,7 +1274,7 @@ async fn member_search_and_detail() {
     let r = a
         .call(
             "GET",
-            "/v1/admin/users?status=ACTIVE&tier=FREE&flagged=true&hasOpenReport=false&first=3",
+            "/v1/admin/users?status=ACTIVE&first=3",
             Some(&admin.token),
             None,
         )
