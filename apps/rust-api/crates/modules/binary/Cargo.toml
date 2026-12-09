@@ -13,6 +13,8 @@ oxb_kernel_core = { path = "../../kernel/core" }
 oxb_kernel_db = { path = "../../kernel/db" }
 oxb_kernel_http = { path = "../../kernel/http" }
 oxb_kernel_platform = { path = "../../kernel/platform" }
+oxb_infra_audit = { path = "../../infra/audit" }
+oxb_mod_admin_port = { path = "../admin_port" }
 oxb_infra_events = { path = "../../infra/events", default-features = false }
 oxb_infra_queue = { path = "../../infra/queue", default-features = false }
 axum.workspace = true
