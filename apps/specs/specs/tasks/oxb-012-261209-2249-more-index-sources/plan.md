@@ -67,7 +67,8 @@ parallel; wave 2: OXB-12.7. The drivers share only one line each in `feeds/src/l
 | [OXB-12.4](./phase-04-feed-driver-crypto-com-public-trades) | Feed driver: Crypto.com public trades | rust | sonnet | no | — |
 | [OXB-12.5](./phase-05-feed-driver-htx-public-trades) | Feed driver: HTX public trades | rust | sonnet | no | — |
 | [OXB-12.6](./phase-06-index-quorum-weights-and-circuit-breaker) | Index quorum, weights and circuit breaker | rust | opus | no | — |
-| [OXB-12.7](./phase-07-test-feed-contract-suites-for-new) | Test: feed contract suites for new drivers, quorum and breaker | test | opus | no | OXB-12.1, OXB-12.2, OXB-12.3, OXB-12.4, OXB-12.5, OXB-12.6 |
+| [OXB-12.7](./phase-07-test-feed-contract-suites-for-new) | Test: feed contract suites for new drivers, quorum and breaker | test | opus | no | OXB-12.1, OXB-12.2, OXB-12.3, OXB-12.4, OXB-12.5, OXB-12.6, OXB-12.8 |
+| [OXB-12.8](./phase-08-fix-feeds-skip-an-unquotable-symbol) | Fix: Feeds skip an unquotable symbol instead of stopping (MKD-7) | rust | sonnet | no | — |
 <!-- phases:end -->
 
 ## Success criteria

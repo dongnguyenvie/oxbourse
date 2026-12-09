@@ -315,4 +315,81 @@ mod tests {
             Err(FeedError::Connection(_))
         ));
     }
+
+    // OXB-12.7: the rest of the shared contract (MKD-1, MKD-7).
+
+    const REFUSED: &str = r#"{"id":1,"method":"subscribe","code":10004,"message":"BAD_REQUEST"}"#;
+
+    #[test]
+    fn ack_heartbeat_and_other_channels_yield_nothing() {
+        let lines = contract::lines(FIXTURE);
+        for i in [0, 2, 4] {
+            assert!(decode(&lines[i]).unwrap().is_empty(), "{}", lines[i]);
+        }
+        assert!(decode(REFUSED).unwrap().is_empty());
+    }
+
+    /// MKD-7: a refused subscription is logged and the connection stays up (no reconnect).
+    #[tokio::test]
+    async fn refused_pair_is_logged_without_reconnect() {
+        let logs = contract::Logs::capture();
+        let mut lines = vec![REFUSED.to_owned()];
+        lines.extend(contract::lines(FIXTURE));
+        let mut server = Server::start(lines, After::Close).await;
+        let mut feed = CryptocomFeed::with_url(&server.url(), &["BTCUSDT", "ETHUSDT"]);
+        contract::yields_ticks_in_order(&mut feed, &expected(), true).await;
+        server.subscriptions.recv().await.unwrap();
+        assert!(server.subscriptions.try_recv().is_err(), "one connection");
+        assert!(logs.text().contains("request rejected"), "{}", logs.text());
+    }
+
+    /// MKD-7: a symbol the source cannot quote is skipped with a warning; the others still
+    /// stream on the same feed.
+    #[tokio::test]
+    async fn unquotable_symbol_is_skipped_not_fatal() {
+        let logs = contract::Logs::capture();
+        let mut server = Server::start(contract::lines(FIXTURE), After::Close).await;
+        let mut feed = CryptocomFeed::with_url(&server.url(), &["BTCUSDT", "BTCEUR", "ETHUSDT"]);
+        contract::yields_ticks_in_order(&mut feed, &expected(), true).await;
+        let sub: serde_json::Value =
+            serde_json::from_str(&server.subscriptions.recv().await.unwrap()).unwrap();
+        assert_eq!(
+            sub["params"]["channels"],
+            serde_json::json!(["trade.BTC_USDT", "trade.ETH_USDT"])
+        );
+        assert!(logs.text().contains("BTCEUR"), "{}", logs.text());
+    }
+
+    /// The server heartbeat is answered with `public/respond-heartbeat` and the same id.
+    #[tokio::test]
+    async fn heartbeat_is_answered() {
+        let mut server = Server::start(contract::lines(FIXTURE), After::Hold).await;
+        let mut feed = CryptocomFeed::with_url(&server.url(), &["BTCUSDT", "ETHUSDT"]);
+        feed.connect().await.unwrap();
+        let (got, _) = contract::drain(&mut feed, expected().len()).await;
+        assert_eq!(got, expected());
+        let reply = contract::received_matching(&mut server, |m| m.contains("heartbeat")).await;
+        let v: serde_json::Value = serde_json::from_str(&reply).unwrap();
+        assert_eq!(v["method"], "public/respond-heartbeat");
+        assert_eq!(v["id"], 42);
+    }
+
+    #[tokio::test]
+    async fn malformed_frame_is_a_protocol_error_and_reconnects() {
+        let lines = contract::lines(FIXTURE);
+        let script = vec![lines[1].clone(), "{\"id\":".to_owned()];
+        let server = Server::start(script.clone(), After::Hold).await;
+        let mut feed = CryptocomFeed::with_url(&server.url(), &["BTCUSDT"]);
+        contract::malformed_frame_is_a_protocol_error(&mut feed, &expected()[..1]).await;
+        let server = Server::start(script, After::Hold).await;
+        let mut feed = CryptocomFeed::with_url(&server.url(), &["BTCUSDT"]);
+        contract::run_reconnects(&mut feed, 1).await;
+    }
+
+    #[tokio::test]
+    async fn silent_server_is_reconnected() {
+        let mut server = Server::start(Vec::new(), After::Hold).await;
+        let mut feed = CryptocomFeed::with_url(&server.url(), &["BTCUSDT"]);
+        contract::silent_server_reconnects(&mut feed, &mut server.subscriptions).await;
+    }
 }

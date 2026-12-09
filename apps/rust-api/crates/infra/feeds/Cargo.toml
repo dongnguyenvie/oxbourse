@@ -24,6 +24,10 @@ htx = ["dep:tokio-tungstenite", "dep:futures-util", "dep:serde_json", "dep:flate
 # Every public trade feed of this crate; the registry ([`names`], [`spawn`]) lists what is compiled.
 kucoin = ["dep:tokio-tungstenite", "dep:futures-util", "dep:serde_json", "dep:reqwest"]
 # Every public trade feed of this crate; the registry ([`names`], [`spawn`]) lists what is compiled.
+gate = ["dep:tokio-tungstenite", "dep:futures-util", "dep:serde_json"]
+htx = ["dep:tokio-tungstenite", "dep:futures-util", "dep:serde_json", "dep:flate2"]
+kucoin = ["dep:tokio-tungstenite", "dep:futures-util", "dep:serde_json", "dep:reqwest"]
+# Every public trade feed of this crate; the registry ([`names`], [`spawn`]) lists what is compiled.
 
 [dependencies]
 async-trait.workspace = true
@@ -44,6 +48,8 @@ flate2 = { version = "=1.1.11", optional = true }
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }
 oxb_infra_feeds = { path = ".", features = ["replay", "all", "contract"] }
+# The contract tests read what a driver logs (MKD-7: a refused pair is logged).
+tracing-subscriber.workspace = true
 
 [lints]
 workspace = true
