@@ -3,7 +3,7 @@ title: "OXB-10.5 Web and compat API: margin mode, position mode, brackets, ADL r
 id: OXB-10.5
 kind: phase
 plan: OXB-10
-status: in-progress
+status: done
 area: web
 model: sonnet
 brainstorm: no
@@ -13,10 +13,11 @@ branch: task/oxb-10-5
 blocked_by: [OXB-10.2, OXB-10.3, OXB-10.4]
 specs: [XUI-5, XUI-22, XAP-30, XAP-36, RSK-51, RSK-52, RSK-53, FUT-14]
 created: 2026-12-09
-updated: "2026-12-09"
+updated: "2026-12-10"
 order: 5
 started: "2026-12-09"
-started_at: "2026-12-09T16:46:56.017Z"
+finished: "2026-12-10"
+minutes: 62
 ---
 
 # OXB-10.5 Web and compat API: margin mode, position mode, brackets, ADL rank
@@ -85,3 +86,4 @@ XUI-5, XAP-30; rules not yet specified are written into the spec in the same com
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 1h 2m: Web: margin type / position mode controls (getFuturesMarginType new), hedge open/close with positionSide, risk tiers panel, positions margin type, hedge side, ADL quintile bars, cross account ratio (XUI-22). Compat: marginType CROSSED, positionRisk marginType/adlQuantile, userTrades real positionSide, stream mt/ps. Hedge conditional orders and attached TP/SL (per-side trigger books). ADL reductions write futures_trades rows (migration futures_trade_sides).
