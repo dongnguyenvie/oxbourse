@@ -4,7 +4,8 @@
 //! it connects, forwards ticks to a bounded channel, and reconnects after a failure or a silent
 //! connection (heartbeat) with exponential backoff and jitter capped at 30 s ([`Backoff`]). The
 //! `replay` driver plays recorded ticks from a file for tests and the offline demo; exchange
-//! drivers live in their own features and are the only place a source is named.
+//! drivers live in their own features and are the only place a source is named; the app starts
+//! them by name through [`names`] and [`spawn`].
 #![deny(missing_docs)]
 
 use std::time::Duration;
@@ -22,8 +23,11 @@ pub mod bybit;
 pub mod contract;
 #[cfg(feature = "okx")]
 pub mod okx;
+mod registry;
 #[cfg(feature = "replay")]
 pub mod replay;
+
+pub use registry::{is_known, names, spawn};
 
 /// Longest wait between two connection attempts (MKD-1).
 pub const BACKOFF_MAX: Duration = Duration::from_secs(30);
