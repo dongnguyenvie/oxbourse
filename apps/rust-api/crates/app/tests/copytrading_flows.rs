@@ -805,7 +805,6 @@ async fn compute_stats_is_idempotent_with_the_copy_book() {
 /// CPY-4, CPY-8, CPY-73: the public stats come from the lead portfolio's own futures account (its
 /// fills and its equity), never the lead's personal account.
 #[tokio::test]
-#[ignore = "OXB-9.18, OXB-9.19: the stats job fails on NaiveDate::MIN and reads the lead's personal account, not the portfolio's (CPY-73)"]
 async fn stats_come_from_the_portfolio_account() {
     let h = harness!();
     let lead = h.lead(1_000).await;
