@@ -56,7 +56,8 @@
     "app": {
       "label": "Ứng dụng",
       "home": "Trang chủ",
-      "settings": "Cài đặt"
+      "settings": "Cài đặt",
+      "wallet": "Ví"
     },
     "admin": {
       "label": "Quản trị",
@@ -825,6 +826,38 @@
     "home": {
       "title": "Trang chủ",
       "welcome": "Chào mừng đến với Oxbourse. Tiếp tục từ nơi bạn đã dừng."
+    },
+    "wallet": {
+      "title": "Ví"
+    }
+  },
+  "wallet": {
+    "asset": "Tài sản",
+    "available": "Khả dụng",
+    "locked": "Đang khóa",
+    "noBalances": "Ví này chưa có số dư.",
+    "types": {
+      "funding": "Ví nguồn tiền",
+      "spot": "Giao ngay",
+      "futures": "Hợp đồng tương lai",
+      "binary": "Quyền chọn nhị phân"
+    },
+    "transfer": {
+      "open": "Chuyển tiền",
+      "title": "Chuyển giữa các ví",
+      "description": "Chuyển số dư khả dụng giữa các ví của bạn. Có hiệu lực ngay.",
+      "from": "Từ",
+      "to": "Đến",
+      "amount": "Số lượng",
+      "available": "Khả dụng: {amount} {code}",
+      "submit": "Chuyển",
+      "cancel": "Hủy",
+      "done": "Đã chuyển xong."
+    },
+    "errors": {
+      "INSUFFICIENT_FUNDS": "Số dư khả dụng không đủ cho số lượng này.",
+      "INVALID_REQUEST": "Nhập số lượng lớn hơn 0, đúng số chữ số thập phân của tài sản.",
+      "IDEMPOTENCY_CONFLICT": "Khóa này đã dùng cho một giao dịch chuyển khác. Hãy đóng hộp thoại và thử lại."
     }
   }
 }
