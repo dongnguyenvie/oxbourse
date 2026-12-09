@@ -20,7 +20,7 @@ fn now_ms() -> i64 {
 
 /// Loads the replay file of `market` and starts its task on `tasks`, sending into `out`. An
 /// unset or unreadable file is an error (the service refuses to start, like an unknown feed).
-pub(crate) fn spawn_replay(
+pub(super) fn spawn_replay(
     market: &Market,
     out: mpsc::Sender<Tick>,
     tasks: &mut JoinSet<()>,
@@ -73,7 +73,7 @@ async fn play(mut feed: impl PriceFeed, repeat: bool, out: mpsc::Sender<Tick>) {
 mod tests {
     use super::*;
 
-    const FIXTURE: &str = include_str!("../../../infra/feeds/fixtures/btcusdt.jsonl");
+    const FIXTURE: &str = include_str!("../../../../infra/feeds/fixtures/btcusdt.jsonl");
 
     #[tokio::test]
     async fn replay_stamps_ticks_now_and_loops() {
