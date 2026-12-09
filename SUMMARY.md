@@ -1,132 +1,58 @@
-# Boilerplate
+# Oxbourse
 
-A Rust + TypeScript boilerplate (API, web, admin, mobile) with auth, realtime, files, notifications, admin console and demo modules (chats, photos, safety, moderation, store subscriptions).
+An open-source (Apache-2.0), self-hostable crypto exchange in Rust + TypeScript: binary options
+(MVP), spot and USDT-M perpetual futures on one double-entry ledger, with copy trading, paper
+trading and a market-maker bot. Being stripped to the foundation by plan OXB-1, then built plan by
+plan (OXB-2..10).
 
-This file says **what the boilerplate gives a new project** and **how we work**. Detailed business
-logic lives in the spec (see [Spec](#spec)); tasks live in the repo (`apps/specs/specs/tasks/`,
-`pnpm task`). It sits at the root of the monorepo; paths below are relative to it.
+This file says **what Oxbourse is** and **how we work**. Rules live in the spec
+(`apps/specs/specs/oxbourse/`, start at `exchange.md`); tasks live in `apps/specs/specs/tasks/`
+(`pnpm task`).
 
 | | |
 |---|---|
-| Spec | `apps/specs/specs/boilerplate/` (browse with `pnpm --filter @repo/specs dev` → http://127.0.0.1:3002) |
-| API | `apps/rust-api/` — Rust REST (axum + utoipa, OpenAPI 3.1) + sqlx + Postgres |
-| Web | `apps/web/` — Nuxt + shadcn-vue + Tailwind: the web app (home, members, chat, photos, profile), public legal pages, admin console |
-| Mobile | `apps/mobile/` — Expo + Expo Router + NativeWind + React Native Reusables |
-| References | `mockups/boilerplate-redesign.html` (visual reference only, not a spec) |
+| Spec | `apps/specs/specs/oxbourse/` (browse with `pnpm --filter @repo/specs dev` → http://127.0.0.1:3002) |
+| API and services | `apps/rust-api/` — Rust (axum + utoipa + sqlx), engines and services as binaries (EXC-20) |
+| Web | `apps/web/` — Nuxt: trading screens, wallet, public pages, admin console |
 
 ## Product
 
 ### In one sentence
 
-A starting point for a member-based app: sign up, sign in, keep a profile and a photo gallery,
-message other members, block and report them, and run the whole thing from an admin console.
+A self-hosted exchange for learning and running a crypto venue: trade binary Up/Down rounds, spot
+and perpetual futures with real (Sepolia testnet) or paper funds, and run it from an admin console.
 
 ### Core loop
 
 ```
-Sign up → Onboarding (name) → Home → Members → Open chat → Message
-      → (Block / Report when needed) → Admin console reviews reports and appeals
+Sign in (email OTP / Google) → Paper funds or Sepolia deposit → Transfer to a wallet
+      → Trade (binary, spot, futures, copy) → Realtime results → Withdraw
 ```
 
-The loop is a **demo**: each step exists so a fork can see a module working end to end, then keep,
-change or delete it.
+### Releases (EXC-1)
 
-## Features
+| # | Release | Plan |
+|---|---|---|
+| 0 | Strip and rename; tooling, no-secrets, scale foundations | OXB-1, OXB-2 |
+| 1 | Ledger and asset registry; market data and index | OXB-3, OXB-4 |
+| 2 | **Binary options MVP** (paper funds) | OXB-5 |
+| 3 | On-chain wallet on Sepolia | OXB-6 |
+| 4 | Spot CLOB, trading API, market-maker bot | OXB-7 |
+| 5 | USDT-M perps v1 (one-way, isolated) | OXB-8 |
+| 6 | Copy trading on futures | OXB-9 |
+| 7 | Perps v2 (tiers, cross, hedge, ADL) | OXB-10 |
 
-- 🟢 **Foundation** — in every fork; the project builds on it.
-- 🧪 **Demo module** — a working sample of a kept module; a fork keeps, adapts or removes it.
+### Not in scope
 
-### 1. Sign-in & sign-up (foundation)
-
-| Feature | Kind |
-|---|---|
-| Sign in with email + OTP | 🟢 Foundation |
-| Sign in with phone number + OTP (Twilio, stub or email sandbox) | 🟢 Foundation ([accounts › Phone sign-in](apps/specs/specs/boilerplate/accounts.md#phone-sign-in)) |
-| Sign in with Google, Apple and Facebook | 🟢 Foundation |
-| Accept Terms of Service and Privacy Policy at sign-up (consent recorded) | 🟢 Foundation |
-| Onboarding: name, then the account is active | 🟢 Foundation |
-| Sessions on several devices, sign out, sign out everywhere | 🟢 Foundation |
-| Change email / recover account via a linked Google or Apple identity | 🟢 Foundation |
-| Delete account in-app (required by the App Store) | 🟢 Foundation |
-| Download my personal data | 🟢 Foundation ([accounts › Data export](apps/specs/specs/boilerplate/accounts.md#data-export)) |
-
-### 2. Members, files and photos
-
-| Feature | Kind |
-|---|---|
-| Member directory: active members except me and the ones I blocked | 🧪 Demo (entry point of chat, block and report) |
-| Private and public file uploads through the files module | 🟢 Foundation |
-| Photo gallery: upload (HEIC → JPEG, metadata stripped), list, delete, reorder, see another member's gallery | 🧪 Demo (photos) |
-
-### 3. Chat
-
-| Feature | Kind |
-|---|---|
-| Open or return the 1-1 conversation with a member (a `ConversationGate` decides who may; default: not blocked either way) | 🧪 Demo (chats) |
-| Realtime text and photo messages, unsend | 🧪 Demo (chats) |
-| Read receipts, typing indicator, unread counts | 🧪 Demo (chats) |
-| Conversation list sorted by latest message | 🧪 Demo (chats) |
-
-### 4. Safety & moderation
-
-| Feature | Kind |
-|---|---|
-| Block a member | 🧪 Demo (safety) |
-| Report a member with a reason, from a profile or a chat, with the messages attached as evidence | 🧪 Demo (safety) |
-| Warn, suspend, ban and restore; ban list; appeals | 🧪 Demo (moderation) |
-| Rate limits on sends and sign-in attempts | 🟢 Foundation |
-
-### 5. Notifications
-
-| Feature | Kind |
-|---|---|
-| Push (Expo) and email for events a module raises; tapping a push opens the screen (deep link) | 🟢 Foundation |
-| Turn each notification type on or off | 🟢 Foundation |
-
-### 6. Store subscriptions
-
-| Feature | Kind |
-|---|---|
-| App Store / Google Play receipt verification and store notifications | 🧪 Demo (subscriptions) |
-| Entitlements, with one generic `PREMIUM` entitlement; mobile paywall screen | 🧪 Demo (subscriptions) |
-
-### 7. App & settings
-
-| Feature | Kind |
-|---|---|
-| English and Vietnamese UI, default English (i18n built in from the start) | 🟢 Foundation |
-| Terms of Service, Privacy Policy and Community Guidelines pages in the app | 🟢 Foundation |
-| Contact support / send feedback | 🟢 Foundation |
-| Force update and maintenance mode (block outdated app versions) | 🟢 Foundation |
-
-### 8. Admin & operations
-
-| Feature | Kind |
-|---|---|
-| Admin console: members, roles and permissions, audit log of every staff action | 🟢 Foundation |
-| Moderation queue: reports, appeals, ban list | 🧪 Demo (moderation) |
-| App configuration, legal documents, support inbox, job queues | 🟢 Foundation |
-| Metrics dashboard | 🟢 Foundation |
-
-### 9. Engineering (not user-facing)
-
-| Feature | Kind |
-|---|---|
-| Error tracking for app and API (Sentry) | 🟢 Foundation |
-| Product analytics events behind one interface | 🟢 Foundation |
-| Cache, pub/sub, queue (memory or Redis), events outbox, realtime hub | 🟢 Foundation |
-| Generators (`pnpm gen`) for modules, operations, jobs, events, pages, screens | 🟢 Foundation |
+Custody as a service, fiat, mainnet by default, mobile app, store payments, margin (borrow)
+trading, options other than binary rounds.
 
 ### Decisions
 
-1. **Demo modules stay** (chats, photos, safety, moderation, store subscriptions) as working
-   samples; the foundation does not depend on them.
-2. **All sign-in methods stay**: email OTP, phone OTP, Google, Apple, Facebook.
-3. **Admin console** lives in `apps/web` next to the web app and the legal pages.
-4. **Market**: English and Vietnamese from day one, English by default.
-5. **Auth0 is dropped.** The API verifies Google / Apple id tokens itself and issues
-   its own JWT sessions; admins use email + password + TOTP.
-6. **One monorepo** for API, web, mobile and spec.
+Recorded as rules EXC-90..100 in `exchange.md`, each with an ADR in `docs/adr/` (OXB-2.5):
+NATS JetStream event log; i128 minor units and decimal prices, never floats; engines as separate
+processes sharded by symbol, event-sourced, deterministic; Postgres double-entry ledger; Sepolia
+only with an external signer; mainstream exchange conventions for behaviour and a compat API.
 
 ## Business-logic principles
 
@@ -155,7 +81,7 @@ queue, pub/sub, realtime hub, mail, push, uploads, tracing) and one
 crate per domain module (`crates/modules/<name>`). It serves REST under `/v1` with an OpenAPI 3.1
 contract and one WebSocket for realtime events; both clients generate their service layer from the
 contract. The spec lists every module and what it owns
-([Spec index](apps/specs/specs/boilerplate/_index.md)); the code map is
+([Spec index](apps/specs/specs/oxbourse/_index.md)); the code map is
 [`docs/rust-api-architecture.md`](docs/rust-api-architecture.md).
 
 ### Web — Nuxt + shadcn-vue
@@ -173,7 +99,7 @@ contract. The spec lists every module and what it owns
 
 ## How we work
 
-1. **Spec first.** A feature has a spec in `apps/specs/specs/boilerplate/` before
+1. **Spec first.** A feature has a spec in `apps/specs/specs/oxbourse/` before
    it is built. If the spec is wrong, fix the spec, then the code.
 2. **Tasks in the repo.** A plan folder under `apps/specs/specs/tasks/` with a phase file per
    ticket; `pnpm task` drives them (`docs/workflow.md`).
@@ -183,4 +109,4 @@ contract. The spec lists every module and what it owns
 
 ## Spec
 
-Lives in `apps/specs/specs/boilerplate/`, starting from `_index.md`.
+Lives in `apps/specs/specs/oxbourse/`, starting from `_index.md`.

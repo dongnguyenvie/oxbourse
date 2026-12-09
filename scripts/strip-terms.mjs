@@ -45,8 +45,8 @@ export const ALLOW = [
   },
   // Withdrawn sections keep their heading and a one-line note (ENG-562): the anchors stay valid.
   ...[
-    ['apps/specs/specs/boilerplate/subscriptions.md', '^## Promo codes|^## Consumable packs'],
-    ['apps/specs/specs/boilerplate/web.md', '^## Matches, likes you'],
+    ['apps/specs/specs/oxbourse/subscriptions.md', '^## Promo codes|^## Consumable packs'],
+    ['apps/specs/specs/oxbourse/web.md', '^## Matches, likes you'],
   ].map(([path, line]) => ({ path, line, why: 'withdrawn section kept as a stub (ENG-562)' })),
   {
     path: 'apps/mobile/src/features/subscriptions/purchase-sync.tsx',
@@ -64,7 +64,7 @@ export const GROUPS = [
       '(?i:go-ts-boilerplate)',
       '(?i:rust-ts-boilerplate)',
       'com\\.example\\.boilerplate',
-      'specs/boilerplate',
+      'specs/oxbourse',
       '(?<![A-Za-z0-9])BP-[0-9]+',
     ],
   },

@@ -1,7 +1,7 @@
 # Web architecture
 
 How `apps/web` (Nuxt 4.6, Vue 3.5, Vite 8, Tailwind 4, shadcn-vue, Pinia, Vue Query, Orval) is laid out and
-what may import what. The rules with IDs live in `apps/specs/specs/boilerplate/engineering.md`
+what may import what. The rules with IDs live in `apps/specs/specs/oxbourse/engineering.md`
 *Web structure* (ENG-380..386, ENG-410..412, ENG-458..463), *Web data access* (ENG-131, ENG-431..433),
 *Web errors* (ENG-300..307), *Web i18n* (ENG-84..88), *Web app shell* (ENG-260..263) and *Web
 design tokens* (ENG-140..142); this page is the map and the reasons.
@@ -189,7 +189,7 @@ and prints follow-ups under `next:` (ENG-510..515).
 
 ### Add a page
 
-1. Spec rule first (`apps/specs/specs/boilerplate/<area>.md`).
+1. Spec rule first (`apps/specs/specs/oxbourse/<area>.md`).
 2. `pnpm gen:page app/settings/badges --layout app --feature settings --title "Badges"` writes
    `pages/app/settings/badges.vue`, `views/app/settings/badges/view.vue`, the title key in both
    locales, `ROUTES` and `i18n.pages`.

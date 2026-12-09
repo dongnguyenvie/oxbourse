@@ -1,0 +1,45 @@
+---
+title: Market data
+description: External exchange WebSocket feeds, index price, candles, trades and book streams, WebSocket fan-out with backpressure.
+order: 33
+prefixes: [MKD]
+covers: 'External exchange feeds, index price (median, staleness), candles, internal trades and depth, public market-data streams, fan-out and backpressure'
+---
+
+# Market data
+
+Service `marketdata` (`crates/modules/marketdata`, `crates/infra/feeds`). Ideas from barter-rs
+(MIT) and ccxt (MIT) for exchange message formats.
+
+## External feeds and index
+
+| ID | Rule |
+|---|---|
+| MKD-1 | Feed drivers for three major exchanges' public WebSocket trade/ticker streams (source names appear only in the feed adapter code), one trait `PriceFeed` with reconnect (exponential backoff, jitter, max 30 s) and heartbeat; no API keys (public streams only). A `replay` driver plays recorded ticks from a file for tests and offline demo. |
+| MKD-2 | The **index price** of a symbol = median of the latest price of each source not older than `INDEX_STALE_MS` (default 3000); published every 250 ms and on change. With 1 fresh source the index is published flagged `degraded`; with 0 it is not published and dependent products pause (BIN-14, RSK-30). |
+| MKD-3 | A source more than `INDEX_OUTLIER_BPS` (default 100 bps) from the median of the others is excluded from that tick and counted in a metric. |
+| MKD-4 | Index ticks are events on the log (`evt.index.<symbol>`) with source prices, so binary settlement and mark price are auditable and replayable (EXC-22). |
+
+## Internal market data
+
+| ID | Rule |
+|---|---|
+| MKD-10 | From matching events the service builds public trades, an order-book depth view (top 20 levels and incremental diffs with sequence numbers) and candles (1m, 5m, 15m, 1h, 4h, 1d, UTC-aligned) per spot and perp symbol, stored in Postgres (candles partitioned by month). |
+| MKD-11 | `candles { symbol, interval, from, to }` (REST) serves history in the shape lightweight-charts reads; binary symbols serve index candles. |
+| MKD-12 | A depth snapshot carries `lastUpdateId`; a client applies diffs with `U ≤ lastUpdateId+1 ≤ u` and resyncs on a gap. |
+
+## Fan-out
+
+| ID | Rule |
+|---|---|
+| MKD-20 | Public streams (`trades.<symbol>`, `depth.<symbol>`, `ticker.<symbol>`, `candles.<symbol>.<interval>`, `index.<symbol>`, `mark.<symbol>`) go out on the realtime WebSocket (XAP-20); each `api` replica subscribes once per symbol to the internal bus and fans out to its clients. |
+| MKD-21 | Backpressure: each client has a bounded send queue (`WS_CLIENT_QUEUE`, default 1024 messages). Depth and ticker are **conflated** (only the newest pending one per stream is kept); trades are dropped oldest-first with a `gap` notice; a client whose queue stays full for `WS_SLOW_MS` (5 s) is disconnected with close code 4008. |
+| MKD-22 | One replica sustains ≥ 20 k connected clients and ≥ 200 k messages/s outbound on reference hardware (load test in the market-data plan). |
+
+## Parity notes
+
+Matches: stream names and payload fields in the compat surface (`<symbol>@trade`, `@depth`,
+`@depth20`, `@kline_<interval>`, `@markPrice`, `@ticker`), diff-depth sync method (MKD-12),
+kline intervals, index from several exchanges (a median here, MKD-2). Changes: the
+index sources are other exchanges' public feeds. Out of scope: aggTrades, rolling-window tickers
+beyond 24 h, historical trades export.

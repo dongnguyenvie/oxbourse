@@ -1,12 +1,21 @@
-# Rust Boilerplate
+# Oxbourse
 
-A Rust + TypeScript boilerplate: REST API, web app, admin console, mobile app and a spec hub.
-It ships the foundation (auth, users, admin, files, appconfig, support, realtime,
-notifications, cache / pub/sub / queue / outbox) and five demo modules a fork can keep or
-remove: chats, photos, safety, moderation and store subscriptions. The API is Rust (`apps/rust-api`).
+Oxbourse is an open-source, self-hostable crypto exchange in Rust + TypeScript: **binary options**
+(Up/Down rounds, the MVP), a **spot** order book and **USDT-M perpetual futures**, with copy
+trading, paper trading and a market-maker bot, all on one double-entry ledger. On-chain deposits
+and withdrawals run on the **EVM Sepolia testnet** only.
 
-- Product scope, MVP vs later, and business-logic principles: [`SUMMARY.md`](SUMMARY.md)
-- Business spec: [`apps/specs/specs/boilerplate/_index.md`](apps/specs/specs/boilerplate/_index.md)
+> **Disclaimer.** Oxbourse is for education and self-hosting. It is not a custodial service, not
+> financial advice, and ships for testnets only. Binary options are restricted or illegal in many
+> jurisdictions; whoever runs an instance is responsible for licensing and compliance where it
+> runs. The software is provided "as is", without warranty (Apache-2.0, sections 7 and 8).
+
+Status: specification and plans; the repo is being stripped from its foundation boilerplate
+(plan OXB-1). Licence: [Apache-2.0](LICENSE). Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).
+Security reports: [SECURITY.md](SECURITY.md).
+
+- Product scope and releases: [`SUMMARY.md`](SUMMARY.md)
+- Exchange spec: [`apps/specs/specs/oxbourse/exchange.md`](apps/specs/specs/oxbourse/exchange.md)
 - Conventions (agent entry point): [`CLAUDE.md`](CLAUDE.md); other agents: [`AGENTS.md`](AGENTS.md)
 - How to work (setup, spec first, generators, gates, commits): [`docs/workflow.md`](docs/workflow.md)
 - Where to find what: [`docs/codebase-summary.md`](docs/codebase-summary.md)

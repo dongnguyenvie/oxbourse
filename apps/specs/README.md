@@ -36,7 +36,7 @@ them; nothing else here needs one.
 ## Adding a spec
 
 Create `specs/my-feature.md`. Subfolders work:
-`specs/boilerplate/accounts.md` → `/specs/boilerplate/accounts`.
+`specs/oxbourse/accounts.md` → `/specs/oxbourse/accounts`.
 
 ```yaml
 ---
@@ -61,7 +61,7 @@ in `order` (`src/core/corpus.ts`). A new spec file brings its own row, so no sha
 table is edited. `pnpm lint:spec` reads the rule prefixes from the same field
 (engineering.md ENG-92, ENG-541).
 
-`specs/boilerplate/_index.md` describes the `go-ts-boilerplate` folder in the tree
+`specs/oxbourse/_index.md` describes the `go-ts-boilerplate` folder in the tree
 rather than adding a child node to it.
 
 ## Doc / Memory
@@ -99,11 +99,11 @@ server, so the deployed board is read-only.
 
 `dist/` is static, but this is a client-routed SPA: whatever serves it must fall
 back to `index.html` for unknown paths, or a deep link like
-`/specs/boilerplate/photos` will 404 on refresh. `vite preview` already
+`/specs/oxbourse/photos` will 404 on refresh. `vite preview` already
 does this.
 
 ## Where the specs come from
 
-The Boilerplate spec under `specs/boilerplate/` expands the product scope and the
+The Boilerplate spec under `specs/oxbourse/` expands the product scope and the
 business-logic principles in `SUMMARY.md` (repo root) into numbered, testable
 rules. Change the spec first, then the code.
