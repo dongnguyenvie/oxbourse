@@ -1300,6 +1300,7 @@
       "available": "Available",
       "locked": "In orders",
       "cancel": "Cancel",
+      "cancelOrder": "Cancel {side} order {quantity} {symbol}",
       "cancelAll": "Cancel all",
       "cancelled": "Order cancelled.",
       "cancelledAll": "Orders cancelled.",

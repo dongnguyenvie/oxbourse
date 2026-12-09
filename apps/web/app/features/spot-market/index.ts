@@ -4,4 +4,5 @@
  */
 export { default as OrderBookPanel } from './components/order-book-panel.vue';
 export { default as RecentTradesPanel } from './components/recent-trades-panel.vue';
+export { useTicker } from './composables/use-ticker';
 export type { DepthSnapshot, MarketScale } from './spot-market-types';

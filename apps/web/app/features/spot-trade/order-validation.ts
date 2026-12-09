@@ -1,3 +1,4 @@
+import { isOnTick } from '@repo/core';
 import {
   compareDecimal,
   decimalsOf,
@@ -25,8 +26,8 @@ export function draftIssue(
   if (isLimit) {
     const price = parseScaled(draft.price, decimalsOf(market.tickSize));
     if (draft.price.trim() === '') return 'PRICE_REQUIRED';
-    const tick = parseScaled(market.tickSize, decimalsOf(market.tickSize))!;
-    if (price === null || price <= 0n || price % tick !== 0n) return 'TICK_OFF';
+    // EXC-12: the tick check is core's `isOnTick`.
+    if (price === null || !isOnTick(draft.price.trim(), market.tickSize)) return 'TICK_OFF';
   }
   if (buyByQuote) {
     if (draft.quoteQuantity.trim() === '') return 'QUOTE_REQUIRED';
