@@ -265,6 +265,38 @@ pub struct Market {
     pub index_stale_ms: i64,
     /// INDEX_OUTLIER_BPS: outlier distance from the median of the others, in bps (MKD-3).
     pub index_outlier_bps: u32,
+    /// MARKET_FEED: `live` (the public exchange feeds of `INDEX_FEEDS`) or `replay` (the recorded
+    /// ticks of `MARKET_REPLAY_FILE`, the offline demo, MKD-1, OSS-10).
+    pub feed: MarketFeed,
+    /// MARKET_REPLAY_FILE: the JSON-lines tick file of the `replay` feed.
+    pub replay_file: String,
+    /// MARKET_REPLAY_SPEED: the replay's pace, 1 = the recorded gaps, 10 = ten times faster, 0 =
+    /// every tick at once.
+    pub replay_speed: u32,
+    /// MARKET_REPLAY_LOOP: play the file again when it ends (the demo keeps a live index).
+    pub replay_loop: bool,
+}
+
+/// Where the index ticks come from (MARKET_FEED).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum MarketFeed {
+    /// The public exchange feeds.
+    #[default]
+    Live,
+    /// A recorded tick file.
+    Replay,
+}
+
+impl std::str::FromStr for MarketFeed {
+    type Err = ();
+
+    fn from_str(s: &str) -> Result<Self, ()> {
+        match s {
+            "live" => Ok(Self::Live),
+            "replay" => Ok(Self::Replay),
+            _ => Err(()),
+        }
+    }
 }
 
 /// Deadlines and shutdown budget (ENG-575).
@@ -544,6 +576,10 @@ impl Market {
             index_symbols: r.list("INDEX_SYMBOLS", "BTCUSDT,ETHUSDT"),
             index_stale_ms: r.parse("INDEX_STALE_MS", "3000"),
             index_outlier_bps: r.parse("INDEX_OUTLIER_BPS", "100"),
+            feed: r.parse("MARKET_FEED", "live"),
+            replay_file: r.string("MARKET_REPLAY_FILE", ""),
+            replay_speed: r.parse("MARKET_REPLAY_SPEED", "1"),
+            replay_loop: r.bool("MARKET_REPLAY_LOOP", true),
         }
     }
 }
