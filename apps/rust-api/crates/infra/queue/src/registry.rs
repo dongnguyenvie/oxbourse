@@ -207,7 +207,6 @@ fn parse_cron(id: &str, spec: &str) -> Result<Schedule, QueueError> {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used, clippy::expect_used)]
     use super::*;
     use crate::job::JobError;
 

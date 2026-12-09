@@ -2,7 +2,7 @@
 //! of the files and users providers, a recording queue, the memory audit writer and a limiter that
 //! counts. Only the close audit opens a transaction, so that test needs `TEST_DATABASE_URL`
 //! ([`Harness::with_db`]); the others run on an unreachable pool.
-#![allow(dead_code, clippy::unwrap_used, clippy::expect_used)]
+#![allow(dead_code)]
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -14,27 +14,17 @@ use chrono::{DateTime, TimeZone, Utc};
 use oxb_infra_audit::MemoryAuditWriter;
 use oxb_infra_cache::CacheError;
 use oxb_infra_mailer::{Renderer, TemplatedMailer};
-use oxb_infra_queue::{BoxFuture, EnqueueOptions, Queue, QueueError};
 use oxb_infra_ratelimit::{Limiter, Outcome, Rule};
 use oxb_kernel_core::enums::{FileFeatureType, FileStatus, PermissionKey, SupportCategory};
-use oxb_kernel_core::{AppError, Clock, ids};
+use oxb_kernel_core::{AppError, ids};
 use oxb_kernel_db::{Conn, Db, DbError, DbOptions};
 use oxb_kernel_http::Guards;
-use oxb_kernel_testkit::CaptureMailer;
+use oxb_kernel_testkit::{CaptureMailer, FixedClock, RecordingQueue};
 use oxb_mod_files_port::{FileRef, PresignRequest, UploadRef};
 use oxb_mod_users_port::support::SupportMember;
 
 use super::*;
 use crate::domain::{GROUP_SAFETY, ListFilter, Request};
-
-/// A clock that only moves when the test says so.
-pub struct FixedClock(pub Mutex<DateTime<Utc>>);
-
-impl Clock for FixedClock {
-    fn now(&self) -> DateTime<Utc> {
-        *self.0.lock().unwrap()
-    }
-}
 
 /// `support_requests` in memory: ids are time-ordered, so id order is age order.
 #[derive(Default)]
@@ -234,25 +224,6 @@ impl Staff for FakeStaff {
     }
 }
 
-/// The jobs enqueued, `(name, payload)`.
-#[derive(Default)]
-pub struct RecQueue(pub Mutex<Vec<(String, serde_json::Value)>>);
-
-impl Queue for RecQueue {
-    fn enqueue<'a>(
-        &'a self,
-        name: &'a str,
-        payload: serde_json::Value,
-        _: EnqueueOptions,
-    ) -> BoxFuture<'a, Result<String, QueueError>> {
-        self.0.lock().unwrap().push((name.to_owned(), payload));
-        Box::pin(std::future::ready(Ok("job".to_owned())))
-    }
-    fn cancel<'a>(&'a self, _: &'a str) -> BoxFuture<'a, Result<(), QueueError>> {
-        Box::pin(std::future::ready(Ok(())))
-    }
-}
-
 /// Counts hits per key and refuses past the rule.
 #[derive(Default)]
 pub struct CountLimiter(pub Mutex<HashMap<String, u32>>);
@@ -281,7 +252,7 @@ pub struct Harness {
     pub repo: Arc<MemRepo>,
     pub files: Arc<FakeFiles>,
     pub members: Arc<FakeMembers>,
-    pub queue: Arc<RecQueue>,
+    pub queue: Arc<RecordingQueue>,
     pub audit: Arc<MemoryAuditWriter>,
     pub mailer: Arc<CaptureMailer>,
     pub limiter: Arc<CountLimiter>,
@@ -300,14 +271,14 @@ impl Harness {
     }
 
     fn build(db: Db) -> Self {
-        let clock = Arc::new(FixedClock(Mutex::new(
+        let clock = Arc::new(FixedClock::new(
             Utc.with_ymd_and_hms(2026, 11, 8, 12, 0, 0).unwrap(),
-        )));
+        ));
         let repo = Arc::new(MemRepo::default());
         let files = Arc::new(FakeFiles::default());
         files.attach_ok.store(true, Ordering::SeqCst);
         let members = Arc::new(FakeMembers::default());
-        let queue = Arc::new(RecQueue::default());
+        let queue = Arc::new(RecordingQueue::default());
         let audit = Arc::new(MemoryAuditWriter::new());
         let mailer = Arc::new(CaptureMailer::new());
         let limiter = Arc::new(CountLimiter::default());
@@ -341,14 +312,8 @@ impl Harness {
 
     /// Jobs of one name enqueued so far.
     pub fn jobs(&self, name: &str) -> Vec<serde_json::Value> {
-        self.queue
-            .0
-            .lock()
-            .unwrap()
-            .iter()
-            .filter(|(n, _)| n == name)
-            .map(|(_, p)| p.clone())
-            .collect()
+        let jobs = self.queue.named(name);
+        jobs.into_iter().map(|j| j.payload).collect()
     }
 
     /// A stored open request; returns it.

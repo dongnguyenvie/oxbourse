@@ -71,7 +71,6 @@ pub fn ensure_allowed(driver: &'static str, production: bool) -> Result<(), Mail
 }
 
 #[cfg(test)]
-#[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     use std::sync::{Arc, Mutex};
 

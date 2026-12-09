@@ -105,11 +105,11 @@ mod tests {
             let jobs = h.queue.jobs.lock().unwrap();
             let purge = jobs.iter().find(|j| j.name == PURGE_ACCOUNT).unwrap();
             assert_eq!(
-                purge.dedupe_id.as_deref(),
+                purge.opts.dedupe_id.as_deref(),
                 Some(purge_job_id(&id, out.purge_at).as_str())
             );
             assert_eq!(
-                purge.delay,
+                purge.opts.delay,
                 Some(std::time::Duration::from_secs(30 * 24 * 3600))
             );
         }

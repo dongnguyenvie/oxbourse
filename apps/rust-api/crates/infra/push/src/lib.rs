@@ -49,8 +49,8 @@ pub trait Sender: Send + Sync {
     }
 }
 
-#[cfg(all(test, feature = "expo"))]
-#[allow(clippy::unwrap_used, clippy::expect_used)]
+#[cfg(test)]
+#[cfg(feature = "expo")]
 mod tests {
     use std::sync::{Arc, Mutex};
 

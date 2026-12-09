@@ -216,7 +216,6 @@ pub(crate) async fn run_schedule(
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used, clippy::expect_used)]
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicUsize, Ordering};
 

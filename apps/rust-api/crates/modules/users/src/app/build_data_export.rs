@@ -314,7 +314,7 @@ mod tests {
         let jobs = h.queue.jobs.lock().unwrap();
         assert_eq!(jobs[0].name, "users.build-data-export");
         assert_eq!(
-            jobs[0].dedupe_id.as_deref(),
+            jobs[0].opts.dedupe_id.as_deref(),
             Some("users.build-data-export:e1")
         );
         assert_eq!(jobs[0].payload, serde_json::json!({"exportId": "e1"}));
