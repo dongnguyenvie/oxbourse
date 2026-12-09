@@ -34,6 +34,8 @@ serde_json.workspace = true
 utoipa.workspace = true
 oxb_kernel_money = { path = "../../kernel/money" }
 oxb_mod_ledger_port = { path = "../ledger_port" }
+oxb_mod_admin_port = { path = "../admin_port" }
+async-trait.workspace = true
 chrono.workspace = true
 sqlx.workspace = true
 uuid.workspace = true
