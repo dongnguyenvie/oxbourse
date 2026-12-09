@@ -217,6 +217,20 @@ pub async fn lock_wallet(conn: Conn<'_>, id: Uuid) -> Result<Option<WalletState>
     .map_err(DbError::from_sqlx)
 }
 
+/// The wallets of `ids` this transaction locks, by id; a wallet another worker holds (or one
+/// gone) is left out. One statement for a batch of copiers (CPY-24).
+pub async fn lock_wallets(conn: Conn<'_>, ids: &[Uuid]) -> Result<Vec<WalletState>, DbError> {
+    let mut guard = conn.acquire().await?;
+    sqlx::query_as(&format!(
+        "SELECT {STATE_COLUMNS} FROM copy_wallets WHERE id = ANY($1) ORDER BY id \
+         FOR UPDATE SKIP LOCKED"
+    ))
+    .bind(ids)
+    .fetch_all(&mut *guard)
+    .await
+    .map_err(DbError::from_sqlx)
+}
+
 /// Wallets in `status`, oldest first, at most `limit`; with `max_loss` only the ones with a max
 /// loss stop set.
 pub async fn wallets_in(
@@ -310,6 +324,24 @@ pub async fn next_pending(conn: Conn<'_>, wallet_id: Uuid) -> Result<Option<Mirr
     .map_err(DbError::from_sqlx)
 }
 
+/// The oldest pending copy of each wallet of `wallets`, locked, by wallet: one statement for a
+/// batch of copiers (CPY-24); each wallet's copies are still worked in fill order.
+pub async fn next_pending_many(
+    conn: Conn<'_>,
+    wallets: &[Uuid],
+) -> Result<Vec<MirrorRow>, DbError> {
+    let mut guard = conn.acquire().await?;
+    sqlx::query_as(&format!(
+        "SELECT {MIRROR_COLUMNS} FROM copy_mirrors WHERE id IN (SELECT DISTINCT ON (wallet_id) id \
+         FROM copy_mirrors WHERE wallet_id = ANY($1) AND status = 'pending' \
+         ORDER BY wallet_id, id) ORDER BY wallet_id FOR UPDATE"
+    ))
+    .bind(wallets)
+    .fetch_all(&mut *guard)
+    .await
+    .map_err(DbError::from_sqlx)
+}
+
 /// The outcome of a copy.
 #[derive(Debug, Clone)]
 pub struct Outcome<'a> {
@@ -348,22 +380,80 @@ pub async fn finish(
     Ok(())
 }
 
-/// Counts a failed try of a copy that stays pending, with its error.
-pub async fn retry(
+/// What one try of a copy leaves on its row.
+#[derive(Debug, Clone)]
+pub enum Settle {
+    /// The copy is done with this outcome ([`finish`]).
+    Finish(Outcome<'static>),
+    /// The copy stays pending, its try counted with this error.
+    Retry(String),
+}
+
+/// Records the tries of a batch of copies in one statement (CPY-24): a finished copy as
+/// [`finish`] writes it, a retried one stays pending with its try and error counted.
+pub async fn settle_many(
     conn: Conn<'_>,
-    id: i64,
-    error: &str,
+    rows: &[(i64, Settle)],
     now: DateTime<Utc>,
-) -> Result<i32, DbError> {
+) -> Result<(), DbError> {
+    if rows.is_empty() {
+        return Ok(());
+    }
+    let mut ids = Vec::with_capacity(rows.len());
+    let mut statuses: Vec<Option<&str>> = Vec::with_capacity(rows.len());
+    let mut reduce_quantities: Vec<Option<&str>> = Vec::with_capacity(rows.len());
+    let mut reduce_orders: Vec<Option<i64>> = Vec::with_capacity(rows.len());
+    let mut open_quantities: Vec<Option<&str>> = Vec::with_capacity(rows.len());
+    let mut open_orders: Vec<Option<i64>> = Vec::with_capacity(rows.len());
+    let mut errors: Vec<Option<&str>> = Vec::with_capacity(rows.len());
+    for (id, settle) in rows {
+        ids.push(*id);
+        match settle {
+            Settle::Finish(o) => {
+                statuses.push(Some(o.status));
+                reduce_quantities.push(o.reduce_quantity.as_deref());
+                reduce_orders.push(o.reduce_order_id);
+                open_quantities.push(o.open_quantity.as_deref());
+                open_orders.push(o.open_order_id);
+                errors.push(o.error.as_deref());
+            }
+            Settle::Retry(error) => {
+                statuses.push(None);
+                reduce_quantities.push(None);
+                reduce_orders.push(None);
+                open_quantities.push(None);
+                open_orders.push(None);
+                errors.push(Some(error.as_str()));
+            }
+        }
+    }
     let mut guard = conn.acquire().await?;
-    sqlx::query_scalar(
-        "UPDATE copy_mirrors SET attempts = attempts + 1, error = $2, updated_at = $3 \
-         WHERE id = $1 RETURNING attempts",
+    // a NULL status is a retry: the row stays pending and keeps its order columns
+    sqlx::query(
+        "UPDATE copy_mirrors m SET status = COALESCE(u.status, m.status), \
+         reduce_quantity = CASE WHEN u.status IS NULL THEN m.reduce_quantity \
+         ELSE u.reduce_quantity::numeric END, \
+         reduce_order_id = CASE WHEN u.status IS NULL THEN m.reduce_order_id \
+         ELSE u.reduce_order_id END, \
+         open_quantity = CASE WHEN u.status IS NULL THEN m.open_quantity \
+         ELSE u.open_quantity::numeric END, \
+         open_order_id = CASE WHEN u.status IS NULL THEN m.open_order_id \
+         ELSE u.open_order_id END, \
+         error = u.error, attempts = m.attempts + 1, updated_at = $8 \
+         FROM UNNEST($1::bigint[], $2::text[], $3::text[], $4::bigint[], $5::text[], \
+         $6::bigint[], $7::text[]) AS u(id, status, reduce_quantity, reduce_order_id, \
+         open_quantity, open_order_id, error) WHERE m.id = u.id",
     )
-    .bind(id)
-    .bind(error)
+    .bind(&ids)
+    .bind(&statuses)
+    .bind(&reduce_quantities)
+    .bind(&reduce_orders)
+    .bind(&open_quantities)
+    .bind(&open_orders)
+    .bind(&errors)
     .bind(now)
-    .fetch_one(&mut *guard)
+    .execute(&mut *guard)
     .await
-    .map_err(DbError::from_sqlx)
+    .map_err(DbError::from_sqlx)?;
+    Ok(())
 }

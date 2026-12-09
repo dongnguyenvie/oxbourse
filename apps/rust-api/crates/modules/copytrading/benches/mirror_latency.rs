@@ -1,14 +1,19 @@
 //! CPY-24 benchmark: the latency from a lead fill to every copier order placed, for 1 000
 //! copiers of one portfolio, on a real Postgres (`BENCH_DATABASE_URL`, migrated here).
 //!
-//! What is real: the fan-out transaction, the `copy_mirrors` queue, each copier's own task and
-//! transaction, the pool. What is simulated ([`BenchVenue`]): the futures side. `fund` runs one
+//! What is real: the fan-out transaction, the `copy_mirrors` queue, the copier batches as the
+//! engine's dispatcher runs them (batches of `BATCH` wallets, at most half the pool or
+//! `MAX_BATCHES` at once, each one prepare transaction, the orders at once, one record statement),
+//! the pool. What is simulated ([`BenchVenue`]): the futures side. `fund` runs one
 //! ledger-like insert on the copier's transaction (so the transaction holds a connection as the
 //! real margin transfer does); `place` waits `BENCH_PLACE_MS` (default 1 ms) for the futures
 //! engine round trip; the other reads are answered from memory.
 //!
 //! Knobs: `BENCH_COPIERS` (1000), `BENCH_FILLS` (20, after 2 warm-up fills), `BENCH_PLACE_MS`
-//! (1), `BENCH_POOL` (20, `DbOptions` default). Exits non-zero when the p99 exceeds 200 ms.
+//! (1), `BENCH_POOL` (20, `DbOptions` default), `BENCH_FAILING` (0: copiers whose margin
+//! transfer fails with a database error that aborts the transaction, to measure the cost of the
+//! batch splitting down to them; their copies must end `failed` after the retries, every other
+//! copy `placed`). Exits non-zero when the p99 exceeds 200 ms.
 
 #![allow(
     missing_docs,
@@ -29,8 +34,8 @@ use oxb_kernel_core::{AppError, SystemClock, ids};
 use oxb_kernel_db::{Db, DbOptions, Tx};
 use oxb_kernel_http::Guards;
 use oxb_mod_copytrading::app::{
-    CopyAccounts, CopyOrder, CopyPlaced, LeadEligibility, LeadFacts, MirrorEngine, MirrorVenue,
-    UseCases, VenueFill, VenueMarket,
+    BATCH, CopyAccounts, CopyOrder, CopyPlaced, LeadEligibility, LeadFacts, MAX_BATCHES,
+    MirrorEngine, MirrorVenue, UseCases, VenueFill, VenueMarket,
 };
 use oxb_mod_copytrading::domain::mirror::{MarketRules, Side};
 use oxb_mod_copytrading::infra::mirrors::CursorRow;
@@ -51,6 +56,8 @@ fn env<T: std::str::FromStr>(name: &str, default: T) -> T {
 struct BenchVenue {
     asset: Uuid,
     place_delay: Duration,
+    /// Wallets whose `fund` fails and aborts the transaction (CPY-23 isolation).
+    failing: std::collections::HashSet<Uuid>,
     /// The last seq of the lead stream the bench published.
     head: AtomicI64,
 }
@@ -126,6 +133,14 @@ impl MirrorVenue for BenchVenue {
         amount: i128,
         key: &str,
     ) -> Result<(), AppError> {
+        if self.failing.contains(&wallet) {
+            // a database error aborts the transaction, as a broken ledger account would
+            let e = sqlx::query("SELECT 1 / 0")
+                .execute(tx.executor())
+                .await
+                .expect_err("division by zero");
+            return Err(AppError::internal(e));
+        }
         // one ledger-like write on the copier's transaction
         sqlx::query(
             "INSERT INTO bench_ledger (wallet_id, key, amount) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
@@ -264,6 +279,7 @@ async fn main() {
     let fills: usize = env("BENCH_FILLS", 20);
     let warmup = 2usize;
     let place_ms: u64 = env("BENCH_PLACE_MS", 1);
+    let failing: usize = env("BENCH_FAILING", 0);
     let mut opts = DbOptions::new(url);
     opts.max_connections = env("BENCH_POOL", opts.max_connections);
     opts.min_connections = opts.max_connections;
@@ -277,6 +293,7 @@ async fn main() {
     let venue = Arc::new(BenchVenue {
         asset,
         place_delay: Duration::from_millis(place_ms),
+        failing: wallets.iter().take(failing).copied().collect(),
         head: AtomicI64::new(0),
     });
     let clock = Arc::new(SystemClock);
@@ -289,6 +306,9 @@ async fn main() {
     ));
     let engine = Arc::new(MirrorEngine::new(db.clone(), clock, cases, venue.clone()));
 
+    let permits = Arc::new(tokio::sync::Semaphore::new(
+        (pool_size as usize / 2).clamp(1, MAX_BATCHES),
+    ));
     let mut fan_times = Vec::new();
     let mut all = Vec::new(); // per copier order: lead fill visible -> its copy worked
     let mut totals = Vec::new(); // per fill: lead fill visible -> all copiers done
@@ -298,19 +318,29 @@ async fn main() {
         let woken = engine.fan_out(portfolio, &[]).await.expect("fan_out");
         let fan = t0.elapsed();
         assert_eq!(woken.len(), copiers, "every wallet got a copy");
-        // what `wake` does: one task per wallet, each working its pending copies
+        // what the dispatcher does: batches of `BATCH` wallets, a bounded number at once; a
+        // copier's order is accepted when its outcome is recorded
+        let done = Arc::new(std::sync::Mutex::new(Vec::with_capacity(copiers)));
         let mut set = tokio::task::JoinSet::new();
-        for w in woken {
+        for chunk in woken.chunks(BATCH) {
             let engine = Arc::clone(&engine);
+            let permits = Arc::clone(&permits);
+            let done = Arc::clone(&done);
+            let chunk = chunk.to_vec();
             set.spawn(async move {
-                while engine.work(w).await.expect("work") {}
-                t0.elapsed()
+                let _permit = permits.acquire_owned().await.expect("permit");
+                let record = move |ids: &[Uuid]| {
+                    let at = t0.elapsed();
+                    done.lock().expect("done").extend(ids.iter().map(|_| at));
+                };
+                engine.work_chunk(&chunk, &record).await;
             });
         }
-        let mut done = Vec::with_capacity(copiers);
         while let Some(d) = set.join_next().await {
-            done.push(d.expect("task"));
+            d.expect("task");
         }
+        let done = std::mem::take(&mut *done.lock().expect("done"));
+        assert!(done.len() >= copiers, "every copier worked");
         let total = t0.elapsed();
         if round >= warmup {
             fan_times.push(fan);
@@ -318,15 +348,22 @@ async fn main() {
             all.extend(done);
         }
     }
-    let pending: i64 = sqlx::query_scalar(
-        "SELECT count(*) FROM copy_mirrors WHERE portfolio_id = $1 AND status <> 'placed'",
+    let failing_ids: Vec<Uuid> = wallets.iter().take(failing).copied().collect();
+    let (wrong_ok, wrong_failing): (i64, i64) = sqlx::query_as(
+        "SELECT count(*) FILTER (WHERE NOT wallet_id = ANY($2) AND status <> 'placed'), \
+         count(*) FILTER (WHERE wallet_id = ANY($2) AND status <> 'failed') \
+         FROM copy_mirrors WHERE portfolio_id = $1",
     )
     .bind(portfolio)
+    .bind(&failing_ids)
     .fetch_one(db.pool())
     .await
     .expect("count");
-    assert_eq!(pending, 0, "every copy ended `placed`");
-    let _ = wallets;
+    assert_eq!(wrong_ok, 0, "every copy of a working copier ended `placed`");
+    assert_eq!(
+        wrong_failing, 0,
+        "every copy of a failing copier ended `failed`"
+    );
 
     all.sort();
     totals.sort();
@@ -334,7 +371,7 @@ async fn main() {
     let p50 = percentile(&all, 0.50);
     let p99 = percentile(&all, 0.99);
     println!(
-        "CPY-24 mirroring latency: {copiers} copiers, {fills} fills, pool {pool_size}, place {place_ms} ms"
+        "CPY-24 mirroring latency: {copiers} copiers ({failing} failing), {fills} fills, pool {pool_size}, place {place_ms} ms"
     );
     println!(
         "  fan-out commit        p50 {:7.1} ms  p99 {:7.1} ms",
