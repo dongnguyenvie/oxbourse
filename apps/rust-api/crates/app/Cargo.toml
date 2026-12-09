@@ -10,6 +10,7 @@ workspace = true
 
 # The wiring turns on every driver feature: the env picks one at boot (ENG-587).
 [dependencies]
+rustls = { workspace = true }
 oxb_kernel_config = { path = "../kernel/config" }
 oxb_kernel_core = { path = "../kernel/core" }
 oxb_kernel_db = { path = "../kernel/db" }
