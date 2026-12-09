@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 use admin_common::*;
 use binary_common::*;
-use chrono::{DateTime, Duration, Utc};
+use chrono::{DateTime, Duration, SubsecRound, Utc};
 use oxb_app::adapters::LedgerAdmin;
 use oxb_mod_binary::ledger_port::{Amount, Book, EntryKind, NewHold, Uuid, WalletType};
 use oxb_mod_ledger::LedgerModule;
@@ -96,7 +96,9 @@ async fn claim_paper_funds_http() {
             .unwrap()
             .parse::<DateTime<Utc>>()
             .unwrap(),
-        next
+        // Postgres keeps microseconds; the claim answer may carry the clock's finer digits
+        // (100 ns on Windows)
+        next.trunc_subsecs(6)
     );
 
     // two claims at once credit once
