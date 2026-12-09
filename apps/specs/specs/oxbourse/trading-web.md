@@ -21,6 +21,7 @@ Nuxt app `apps/web` (foundation `WEB`/`WSH` rules apply: shadcn-vue, Orval servi
 | XUI-7 | All numbers render from decimal strings (EXC-12) with per-symbol precision; colours for up/down are tokens, and the app supports light and dark. |
 | XUI-8 | Realtime state is applied per XAP-21 and MKD-12; on reconnect the screens resync without a page reload. |
 | XUI-9 | Every text key exists in EN and VI (ENG-84..88). |
+| XUI-10 | Wallet deposit and withdraw (XUI-6): `Deposit` shows `depositAddress` (WAL-10) as text, copy button and QR, with the Sepolia-only warning and each network's confirmations. `Withdraw` takes asset, chain (the asset's `withdraw_enabled` networks), destination address and an amount typed as a decimal, parsed to integer minor units at the asset scale without floats (EXC-12); a bad address, an amount above zero's scale or above the available funding balance is refused before the request. Sending needs a fresh email step-up (SEC-9, WAL-20): the form emails a code (`requestStepUpOtp`), the member types the 6 digits (`verifyStepUpOtp`), and `createWithdrawal` goes out with one idempotency key per form (WAL-25); a `STEP_UP_REQUIRED` answer asks for a new code. The history lists `myWithdrawals` with status (WAL-21), a staff-review note while `requested` with `reviewRequired`, and the tx hash once signed; four-eyes approval is a staff action (XAD-30) and never shown as a member control. |
 
 ## Parity notes
 
