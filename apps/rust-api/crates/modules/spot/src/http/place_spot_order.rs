@@ -4,13 +4,14 @@ use std::sync::Arc;
 
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
-use oxb_kernel_http::{HttpResult, Json, MemberAuth};
+use oxb_kernel_http::{HttpResult, Json};
 use serde::Deserialize;
 use utoipa::ToSchema;
 
+use super::native::OrderJson;
 use super::schemas::{
     SideChoice, SpotOrderBody, TifChoice, TypeChoice, answered_status, idempotency_key, invalid,
-    member_id, positive, symbol,
+    positive, symbol,
 };
 use crate::app::{PlaceSpotOrderInput, UseCases};
 use crate::domain::{OrderRequest, OrderType};
@@ -56,6 +57,7 @@ pub struct PlaceSpotOrderInputBody {
     tag = "spot",
     summary = "Place a spot order; 202 when the engine has not answered within 1 s",
     security(("memberBearer" = [])),
+    // a native signed request (XAP-7) carries `X-OXB-APIKEY` + `X-OXB-TIMESTAMP` + `X-OXB-SIGNATURE`; the order class of XAP-4 applies to both
     params(("Idempotency-Key" = String, Header, description = "1 to 128 printable ASCII characters; a repeat returns the order of the first request (XAP-2)")),
     request_body = PlaceSpotOrderInputBody,
     responses(
@@ -65,9 +67,8 @@ pub struct PlaceSpotOrderInputBody {
 )]
 pub(super) async fn place_spot_order(
     State(cases): State<Arc<UseCases>>,
-    auth: MemberAuth,
     headers: HeaderMap,
-    Json(body): Json<PlaceSpotOrderInputBody>,
+    OrderJson(member, body): OrderJson<PlaceSpotOrderInputBody>,
 ) -> HttpResult<(StatusCode, Json<SpotOrderBody>)> {
     let key = idempotency_key(&headers)?;
     let symbol = symbol("body.symbol", Some(body.symbol))?
@@ -99,7 +100,7 @@ pub(super) async fn place_spot_order(
     };
     let out = cases
         .place_spot_order(PlaceSpotOrderInput {
-            member_id: member_id(&auth)?,
+            member_id: member,
             symbol,
             request,
             client_order_id: body.client_order_id,
