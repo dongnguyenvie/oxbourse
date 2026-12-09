@@ -22,7 +22,6 @@ use oxb_infra_events::{Delivery, listen};
 use oxb_infra_queue::HandlerOptions;
 use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
 use oxb_mod_auth_port::{SIGNED_OUT, SIGNED_OUT_EVERYWHERE, SignedOut, SignedOutEverywhere};
-use oxb_mod_chats_port::{MESSAGE_SENT, MessageSent};
 use oxb_mod_users_port::{DELETED, Deleted, PURGED, Purged};
 
 pub use oxb_mod_users_port::notifications::{MailAudienceMember, MailAudienceQuery, MailMember};
@@ -164,19 +163,6 @@ impl Module for NotificationsModule {
                 move |payload: SendPayload, job| {
                     let cases = cases.clone();
                     async move { cases.run_send_campaign(payload, &job).await }
-                },
-            )?;
-        }
-        {
-            let cases = self.cases.clone();
-            listen(
-                jobs,
-                outbox,
-                LANE,
-                MESSAGE_SENT,
-                move |event: MessageSent, _delivery| {
-                    let cases = cases.clone();
-                    async move { cases.on_message_sent(event).await }
                 },
             )?;
         }
@@ -360,7 +346,6 @@ mod tests {
                 "marketing.send",
                 "notifications.on-auth-signed-out",
                 "notifications.on-auth-signed-out-everywhere",
-                "notifications.on-chats-message-sent",
                 "notifications.on-users-deleted",
                 "notifications.on-users-purged",
                 "notifications.purge-stale-tokens",
@@ -381,7 +366,6 @@ mod tests {
             [
                 "notifications/auth.signedOut",
                 "notifications/auth.signedOutEverywhere",
-                "notifications/chats.messageSent",
                 "notifications/users.deleted",
                 "notifications/users.purged",
             ]

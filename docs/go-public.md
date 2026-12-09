@@ -18,8 +18,8 @@ GitHub workflows stay `workflow_dispatch` only (SEC-7).
 - [ ] **No internal hostnames.** Search the tree and the history for internal host names, private
       domains and LAN addresses, and remove them. Replace them with placeholders in `.env.example`
       and the compose files (SEC-1).
-- [ ] **Licence and notice.** `LICENSE` is Apache-2.0, `NOTICE` names the copyright holder, and
-      every crate and package declares `license = "Apache-2.0"` (OSS-1).
+- [ ] **Licence and notice.** `LICENSE` is MIT, `NOTICE` names the copyright holder, and
+      every crate and package declares `license = "MIT"` (OSS-1).
 - [ ] **README disclaimer.** The README states the education, self-hosting, testnet-only,
       jurisdiction and no-warranty points of OSS-2.
 - [ ] **Changelog.** `CHANGELOG.md` has an entry for every user-visible change since the last
