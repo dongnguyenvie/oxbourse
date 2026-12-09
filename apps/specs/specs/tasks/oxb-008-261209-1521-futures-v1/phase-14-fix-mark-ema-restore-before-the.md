@@ -3,19 +3,22 @@ title: "OXB-8.14 Fix: Mark EMA restore before the first basis sample"
 id: OXB-8.14
 kind: phase
 plan: OXB-8
-status: todo
+status: done
 area: rust
 model: sonnet
 brainstorm: no
 priority: P1
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-8-14
 blocked_by: []
 fixes: OXB-8.12
 specs: [FUT-1, RSK-1, RSK-20, RSK-30]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-09"
 order: 14
+started: "2026-12-09"
+finished: "2026-12-09"
+minutes: 5
 ---
 
 # OXB-8.14 Fix: Mark EMA restore before the first basis sample
@@ -46,3 +49,6 @@ Plan: [OXB-8](./plan) · found by [OXB-8.12](./phase-12-test-pnl-margin-liquidat
 ## Notes
 
 ## Log
+
+- 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 5m: MarkPricer treats an EMA of 0 as unseeded (restore and step), RSK-8; replay test passes
