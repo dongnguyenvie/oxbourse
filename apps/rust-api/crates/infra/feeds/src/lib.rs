@@ -21,16 +21,16 @@ pub mod binance;
 pub mod bybit;
 #[cfg(feature = "contract")]
 pub mod contract;
-#[cfg(feature = "kraken")]
-pub mod kraken;
-#[cfg(feature = "gate")]
-pub mod gate;
-#[cfg(feature = "kucoin")]
-pub mod kucoin;
 #[cfg(feature = "cryptocom")]
 pub mod cryptocom;
+#[cfg(feature = "gate")]
+pub mod gate;
 #[cfg(feature = "htx")]
 pub mod htx;
+#[cfg(feature = "kraken")]
+pub mod kraken;
+#[cfg(feature = "kucoin")]
+pub mod kucoin;
 #[cfg(feature = "okx")]
 pub mod okx;
 mod registry;

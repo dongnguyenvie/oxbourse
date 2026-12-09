@@ -343,4 +343,97 @@ mod tests {
             Err(FeedError::Connection(_))
         ));
     }
+
+    // OXB-12.7: the rest of the shared contract (MKD-1, MKD-7).
+
+    const REFUSED: &str = r#"{"status":"error","ts":1700000000000,"id":"xyzusdt","err-code":"bad-request","err-msg":"invalid symbol xyzusdt"}"#;
+
+    fn gzip(text: &str) -> Vec<u8> {
+        let mut gz = GzEncoder::new(Vec::new(), Compression::default());
+        gz.write_all(text.as_bytes()).unwrap();
+        gz.finish().unwrap()
+    }
+
+    #[test]
+    fn ack_ping_and_rep_yield_nothing() {
+        let lines = contract::lines(FIXTURE);
+        for i in [0, 1, 4] {
+            assert!(decode(&lines[i]).unwrap().is_empty(), "{}", lines[i]);
+        }
+        assert!(decode(REFUSED).unwrap().is_empty());
+    }
+
+    /// The source sends every frame gzip-compressed: the recording played as binary frames
+    /// gives the same ticks, the ping inside is answered with the same value, and each pair has
+    /// its own subscribe.
+    #[tokio::test]
+    async fn gzip_frames_ticks_pong_and_one_subscribe_per_pair() {
+        let frames = contract::lines(FIXTURE)
+            .iter()
+            .map(|l| Message::binary(gzip(l)))
+            .collect();
+        let mut server = Server::start_frames(frames, After::Hold).await;
+        let mut feed = HtxFeed::with_url(&server.url(), &["BTCUSDT", "ETHUSDT"]);
+        feed.connect().await.unwrap();
+        let (got, _) = contract::drain(&mut feed, expected().len()).await;
+        assert_eq!(got, expected());
+        let first: serde_json::Value =
+            serde_json::from_str(&server.subscriptions.recv().await.unwrap()).unwrap();
+        assert_eq!(first["sub"], "market.btcusdt.trade.detail");
+        let second = contract::received_matching(&mut server, |m| m.contains("\"sub\"")).await;
+        let second: serde_json::Value = serde_json::from_str(&second).unwrap();
+        assert_eq!(second["sub"], "market.ethusdt.trade.detail");
+        assert_eq!(second["id"], "ethusdt");
+        let pong = contract::received_matching(&mut server, |m| m.contains("pong")).await;
+        assert_eq!(pong, r#"{"pong":1700000005000}"#);
+    }
+
+    /// MKD-7: a refused topic is logged and the connection stays up (no reconnect).
+    #[tokio::test]
+    async fn refused_pair_is_logged_without_reconnect() {
+        let logs = contract::Logs::capture();
+        let mut lines = vec![REFUSED.to_owned()];
+        lines.extend(contract::lines(FIXTURE));
+        let mut server = Server::start(lines, After::Close).await;
+        let mut feed = HtxFeed::with_url(&server.url(), &["BTCUSDT", "ETHUSDT"]);
+        contract::yields_ticks_in_order(&mut feed, &expected(), true).await;
+        server.subscriptions.recv().await.unwrap();
+        assert!(server.subscriptions.try_recv().is_err(), "one connection");
+        assert!(logs.text().contains("invalid symbol"), "{}", logs.text());
+    }
+
+    /// MKD-7: a symbol the source cannot quote is skipped with a warning; the others still
+    /// stream on the same feed.
+    #[tokio::test]
+    #[ignore = "OXB-12.8: an unsupported symbol stops the whole feed (FeedError::Input)"]
+    async fn unquotable_symbol_is_skipped_not_fatal() {
+        let mut server = Server::start(contract::lines(FIXTURE), After::Close).await;
+        let mut feed = HtxFeed::with_url(&server.url(), &["BTCUSDT", "BTCUSDC", "ETHUSDT"]);
+        contract::yields_ticks_in_order(&mut feed, &expected(), true).await;
+        let sub: serde_json::Value =
+            serde_json::from_str(&server.subscriptions.recv().await.unwrap()).unwrap();
+        assert_eq!(sub["sub"], "market.btcusdt.trade.detail");
+    }
+
+    #[tokio::test]
+    async fn malformed_frame_is_a_protocol_error_and_reconnects() {
+        let lines = contract::lines(FIXTURE);
+        let script = vec![
+            Message::binary(gzip(&lines[2])),
+            Message::binary(b"\x1f\x8b not really gzip".to_vec()),
+        ];
+        let server = Server::start_frames(script.clone(), After::Hold).await;
+        let mut feed = HtxFeed::with_url(&server.url(), &["BTCUSDT"]);
+        contract::malformed_frame_is_a_protocol_error(&mut feed, &expected()[..1]).await;
+        let server = Server::start_frames(script, After::Hold).await;
+        let mut feed = HtxFeed::with_url(&server.url(), &["BTCUSDT"]);
+        contract::run_reconnects(&mut feed, 1).await;
+    }
+
+    #[tokio::test]
+    async fn silent_server_is_reconnected() {
+        let mut server = Server::start(Vec::new(), After::Hold).await;
+        let mut feed = HtxFeed::with_url(&server.url(), &["BTCUSDT"]);
+        contract::silent_server_reconnects(&mut feed, &mut server.subscriptions).await;
+    }
 }
