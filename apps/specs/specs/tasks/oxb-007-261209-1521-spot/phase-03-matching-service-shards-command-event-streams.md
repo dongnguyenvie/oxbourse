@@ -3,7 +3,7 @@ title: "OXB-7.3 Matching service: shards, command/event streams, snapshot and re
 id: OXB-7.3
 kind: phase
 plan: OXB-7
-status: in-progress
+status: done
 area: rust
 model: opus
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 3
 started: "2026-12-09"
-started_at: "2026-12-09T10:40:49.658Z"
+finished: "2026-12-09"
+minutes: 6
 ---
 
 # OXB-7.3 Matching service: shards, command/event streams, snapshot and replay, backpressure
@@ -64,3 +65,4 @@ EXC-23, EXC-24, EXC-28, SPT-20; rules not yet specified are written into the spe
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 6m: oxb_engine_matching shard/codec (ShardCommand, EventBatch, Snapshot, Shard reference, deterministic bytes); oxb_app::matching run_shard (one thread per book, one event record per command with expectLast, in-band snapshots every SNAPSHOT_EVERY and at stop, restart from snapshot + replay with byte comparison, ENGINE_MAX_INFLIGHT backpressure, engine_busy), ShardMap, Object/Memory snapshot stores; SPT-23..26
