@@ -16,9 +16,14 @@ pub mod infra;
 
 use std::sync::Arc;
 
-use oxb_kernel_platform::{Deps, Module, ModuleRouter};
+use oxb_infra_queue::HandlerOptions;
+use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
 
+pub use crate::app::IndexTicks;
 use crate::app::UseCases;
+use crate::domain::jobs::{ADVANCE_ROUNDS, ADVANCE_ROUNDS_CRON, ADVANCE_ROUNDS_SCHEDULE};
+pub use crate::domain::rounds::IndexTick;
+use crate::infra::PgRoundRepository;
 
 /// The module name: the tag of its operations and its job lane.
 pub const NAME: &str = "binary";
@@ -29,14 +34,17 @@ pub struct BinaryModule {
 }
 
 impl BinaryModule {
-    /// Wires the use cases on the shared components.
-    pub fn new(deps: &Deps) -> Self {
+    /// Wires the use cases on the shared components and `index`, the index ticks of market data
+    /// (an adapter of `oxb_app`, ENG-583).
+    pub fn new(deps: &Deps, index: Arc<dyn IndexTicks>) -> Self {
         Self {
             cases: Arc::new(UseCases::new(
                 deps.db.clone(),
                 deps.clock.clone(),
                 deps.jobs.clone(),
                 deps.events.clone(),
+                Arc::new(PgRoundRepository),
+                index,
             )),
         }
     }
@@ -49,6 +57,28 @@ impl Module for BinaryModule {
 
     fn router(&self) -> ModuleRouter {
         http::router(self.cases.clone())
+    }
+
+    fn jobs(&self, jobs: &mut JobRegistry, _outbox: &dyn EventRouter) -> Result<(), QueueError> {
+        {
+            let cases = self.cases.clone();
+            jobs.register_typed(
+                ADVANCE_ROUNDS,
+                HandlerOptions::default(),
+                move |_payload: serde_json::Value, _job| {
+                    let cases = cases.clone();
+                    async move { cases.run_advance_rounds().await }
+                },
+            )?;
+            jobs.schedule(
+                ADVANCE_ROUNDS_SCHEDULE,
+                ADVANCE_ROUNDS_CRON,
+                ADVANCE_ROUNDS,
+                &serde_json::json!({}),
+            )?;
+        }
+        // gen:jobs
+        Ok(())
     }
 }
 
