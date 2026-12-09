@@ -10,6 +10,8 @@ use oxb_mod_auth::port::{AppealOffer, BanListQuery};
 use oxb_mod_auth::{BanListChecker, SanctionAppeals};
 
 /// No ban list and no sanctions: nobody is banned, and a refusal has no appeal to offer.
+// TODO(OXB-14.26): the moderation module that held the ban list (ACC-70, ACC-71) was removed; no
+// ticket ports it yet, so this stays until one does.
 pub struct NoSanctions;
 
 #[async_trait]
@@ -38,6 +40,7 @@ impl SanctionAppeals for NoSanctions {
 }
 
 /// No blocks between members.
+// TODO(OXB-14.26): the safety module that holds blocks was removed; no ticket ports it yet.
 pub struct NoBlocks;
 
 #[async_trait]
@@ -48,6 +51,8 @@ impl oxb_mod_notifications::Blocks for NoBlocks {
 }
 
 /// No conversations: no chat push is ever queued, and the badge is zero.
+// TODO(OXB-14.26): the chat module was removed (chat.md); no ticket ports it yet, and the chat push
+// path goes with it.
 pub struct NoChats;
 
 #[async_trait]
@@ -66,6 +71,8 @@ impl oxb_mod_notifications::Chats for NoChats {
 /// No trading engine yet: nothing is traded, so a credited deposit stays untraded and its asset's
 /// withdrawals are flagged `UNTRADED_DEPOSIT` for staff review (WAL-26). The trading engines
 /// replace it.
+// TODO(OXB-14.26): no trade provider is wired to the wallet yet; the spot module that replaces it
+// has no ticket for this port.
 pub struct NoTrades;
 
 #[async_trait]
