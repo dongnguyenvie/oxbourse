@@ -30,6 +30,16 @@ pub enum DeployMode {
     Cluster,
 }
 
+/// SIGNER (WAL-30): the transaction signer of the wallet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SignerDriver {
+    /// Public Anvil test keys; refused in production (WAL-31).
+    #[default]
+    Mock,
+    /// An external signer or KMS over HTTP.
+    Remote,
+}
+
 /// App.
 #[derive(Debug, Clone)]
 pub struct App {
@@ -159,6 +169,46 @@ pub struct Mail {
     pub ses_sns_topic_arns: Vec<String>,
 }
 
+/// The wallet signer (WAL-30, WAL-31, SEC-5). No variable holds a key or mnemonic.
+#[derive(Debug, Clone)]
+pub struct Signer {
+    /// `SIGNER`: mock or remote.
+    pub driver: SignerDriver,
+    /// `SIGNER_REMOTE_URL`: base URL of the external signer.
+    pub remote_url: Option<String>,
+    /// `SIGNER_REMOTE_SECRET`: HMAC key of the request signature (a request credential).
+    pub remote_secret: Sec,
+    /// `SIGNER_REMOTE_TIMEOUT_MS`: per-request timeout.
+    pub remote_timeout: Duration,
+    /// `WALLET_DEPOSIT_XPUB`: the extended public key of the deposit chain node `m/44'/60'/1'/0`
+    /// (WAL-10); public, it derives addresses and cannot sign. Unset: no deposit addresses.
+    pub deposit_xpub: Option<String>,
+}
+
+/// The chain the wallet watches (WAL-1, WAL-11, WAL-12). Unset `CHAIN_RPC_URL`: no watcher.
+#[derive(Debug, Clone)]
+pub struct Chain {
+    /// `CHAIN_RPC_URL`: the EVM JSON-RPC endpoint the chain watcher polls.
+    pub rpc_url: Option<String>,
+    /// `CHAIN_ID`: the chain id the node must report; Sepolia (11155111) unless mainnet is allowed
+    /// (WAL-1).
+    pub chain_id: u64,
+    /// `WALLET_ALLOW_MAINNET`: lets another chain id through, with the `mainnet` build feature
+    /// (WAL-1).
+    pub allow_mainnet: bool,
+    /// `CHAIN_WATCH_BATCH_BLOCKS`: blocks one watcher tick scans at most.
+    pub watch_batch_blocks: u64,
+    /// `CHAIN_WATCH_START_BLOCK`: the first block of a chain the watcher never scanned; unset
+    /// starts at the head.
+    pub watch_start_block: Option<u64>,
+    /// `CHAIN_COLD_ADDRESS`: the cold storage address, an address only, never a key (WAL-23);
+    /// the chain reconciliation counts its balance (WAL-35). Unset: no cold balance.
+    pub cold_address: Option<String>,
+    /// `RECON_TOLERANCE`: the drift between the ledger and the chain, in minor units of the asset,
+    /// above which staff are alerted (WAL-27, WAL-35).
+    pub recon_tolerance: u64,
+}
+
 /// Push.
 #[derive(Debug, Clone)]
 pub struct Push {
@@ -257,6 +307,37 @@ pub struct Realtime {
     pub anon_max_per_ip: u32,
     /// Anonymous public-stream sockets in all on one process (XAP-20).
     pub anon_max_total: u32,
+}
+
+/// The default of `FAUCET_LIMITS` (FCT-3): 10 000 / 50 000 USDT (scale 6), 1 / 5 ETH (scale 18).
+pub const FAUCET_LIMITS_DEFAULT: &str =
+    "USDT=10000000000/50000000000,ETH=1000000000000000000/5000000000000000000";
+
+/// The caps of one asset of `FAUCET_LIMITS`, in ledger minor units of the asset (FCT-3).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FaucetLimit {
+    /// The asset code, e.g. `USDT`.
+    pub asset: String,
+    /// The cap of one top-up.
+    pub per_request: u128,
+    /// The cap of a member's top-ups of the asset per UTC day.
+    pub per_day: u128,
+}
+
+/// The demo faucet (FCT-1..3): off by default, refused in production.
+#[derive(Debug, Clone)]
+pub struct Faucet {
+    /// `DEMO_FAUCET_ENABLED`: the faucet is on for the whole deploy.
+    pub enabled: bool,
+    /// `FAUCET_LIMITS`: the assets that can be topped up and their caps.
+    pub limits: Vec<FaucetLimit>,
+}
+
+impl Faucet {
+    /// The caps of `asset` (a code), when it is listed.
+    pub fn limit(&self, asset: &str) -> Option<&FaucetLimit> {
+        self.limits.iter().find(|l| l.asset == asset)
+    }
 }
 
 /// The index of the `marketdata` service (MKD-1..5); its event log is the engines' (`Engine`).
@@ -434,6 +515,102 @@ impl Mail {
             ses_sns_topic_arns: r.list("SES_SNS_TOPIC_ARNS", ""),
         }
     }
+}
+
+impl Signer {
+    pub(crate) fn read(r: &mut Reader) -> Self {
+        let driver = match r.string("SIGNER", "mock").as_str() {
+            "mock" => SignerDriver::Mock,
+            "remote" => SignerDriver::Remote,
+            other => {
+                r.push(crate::ConfigError::Invalid {
+                    var: "SIGNER",
+                    value: other.to_string(),
+                    reason: "is not one of mock, remote".into(),
+                });
+                SignerDriver::Mock
+            }
+        };
+        Self {
+            driver,
+            remote_url: r.opt("SIGNER_REMOTE_URL"),
+            remote_secret: r.secret("SIGNER_REMOTE_SECRET"),
+            remote_timeout: r.millis("SIGNER_REMOTE_TIMEOUT_MS", 10_000),
+            deposit_xpub: r.opt("WALLET_DEPOSIT_XPUB"),
+        }
+    }
+}
+
+impl Chain {
+    pub(crate) fn read(r: &mut Reader) -> Self {
+        Self {
+            rpc_url: r.opt("CHAIN_RPC_URL"),
+            chain_id: r.parse("CHAIN_ID", "11155111"),
+            allow_mainnet: r.bool("WALLET_ALLOW_MAINNET", false),
+            watch_batch_blocks: r.parse("CHAIN_WATCH_BATCH_BLOCKS", "100"),
+            watch_start_block: r.parse_opt("CHAIN_WATCH_START_BLOCK"),
+            cold_address: r.opt("CHAIN_COLD_ADDRESS"),
+            recon_tolerance: r.parse("RECON_TOLERANCE", "0"),
+        }
+    }
+}
+
+impl Faucet {
+    pub(crate) fn read(r: &mut Reader) -> Self {
+        let enabled = r.bool("DEMO_FAUCET_ENABLED", false);
+        let raw = r.string("FAUCET_LIMITS", FAUCET_LIMITS_DEFAULT);
+        let limits = match parse_faucet_limits(&raw) {
+            Ok(l) => l,
+            Err(reason) => {
+                r.push(crate::ConfigError::Invalid {
+                    var: "FAUCET_LIMITS",
+                    value: raw,
+                    reason,
+                });
+                Vec::new()
+            }
+        };
+        Self { enabled, limits }
+    }
+}
+
+/// `CODE=perRequest/perDay` items separated by commas, each cap a positive integer and
+/// `perRequest <= perDay`, each code once (FCT-3).
+pub(crate) fn parse_faucet_limits(raw: &str) -> Result<Vec<FaucetLimit>, String> {
+    let mut out: Vec<FaucetLimit> = Vec::new();
+    for item in raw.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+        let bad = || format!("{item:?} is not CODE=perRequest/perDay");
+        let (code, caps) = item.split_once('=').ok_or_else(bad)?;
+        let (req, day) = caps.split_once('/').ok_or_else(bad)?;
+        let code = code.trim();
+        let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+        if code.is_empty()
+            || code.len() > 12
+            || !code
+                .bytes()
+                .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
+            || !digits(req.trim())
+            || !digits(day.trim())
+        {
+            return Err(bad());
+        }
+        let per_request: u128 = req.trim().parse().map_err(|_| bad())?;
+        let per_day: u128 = day.trim().parse().map_err(|_| bad())?;
+        if per_request == 0 || per_request > per_day {
+            return Err(format!(
+                "{item:?}: caps must be > 0 and perRequest <= perDay"
+            ));
+        }
+        if out.iter().any(|l| l.asset == code) {
+            return Err(format!("{code} is listed twice"));
+        }
+        out.push(FaucetLimit {
+            asset: code.to_owned(),
+            per_request,
+            per_day,
+        });
+    }
+    Ok(out)
 }
 
 impl Push {

@@ -46,6 +46,17 @@ impl Ledger {
         Ok(infra::balances(conn, accounts).await?)
     }
 
+    /// What the exchange owes in an asset on the real book (WAL-27): Σ the cached balances of its
+    /// credit-normal accounts (members' available and locked, system liabilities), minor units.
+    ///
+    /// # Errors
+    /// A database error.
+    pub async fn liabilities(&self, conn: Conn<'_>, asset_id: Uuid) -> Result<Amount, AppError> {
+        let sum = infra::real_liabilities(conn, asset_id).await?;
+        sum.parse::<Amount>()
+            .map_err(|_| AppError::internal("liabilities out of range"))
+    }
+
     /// Posts one entry: checks conservation (LED-3), locks the balance rows in account-id order
     /// (LED-21), refuses a member account going negative (LED-6), writes the entry and its
     /// postings and updates each cached balance with its version (LED-5).

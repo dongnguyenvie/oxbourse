@@ -80,6 +80,8 @@
       "ledger": "Sổ cái",
       "markets": "Thị trường",
       "binary": "Quyền chọn nhị phân",
+      "withdrawals": "Rút tiền",
+      "faucet": "Vòi thử demo",
       "futuresRisk": "Rủi ro hợp đồng tương lai"
     }
   },
@@ -205,7 +207,14 @@
       "ADJUSTMENT_DECIDED": "Điều chỉnh này đã được quyết định. Tải lại để xem kết quả.",
       "INSUFFICIENT_FUNDS": "Số dư khả dụng của thành viên không đủ cho khoản trừ này.",
       "MARKET_EXISTS": "Đã có thị trường với mã này.",
-      "UNKNOWN_SYMBOL": "Thị trường này không còn tồn tại. Hãy tải lại danh sách."
+      "UNKNOWN_SYMBOL": "Thị trường này không còn tồn tại. Hãy tải lại danh sách.",
+      "WITHDRAWAL_NOT_PENDING": "Lệnh rút này đã được xử lý. Tải lại để xem kết quả.",
+      "SECOND_APPROVER_REQUIRED": "Cần một nhân viên khác duyệt lần thứ hai.",
+      "FAUCET_DISABLED": "Vòi thử đang tắt trên bản triển khai này.",
+      "FAUCET_PAUSED": "Vòi thử đang tạm dừng.",
+      "FAUCET_ASSET_UNAVAILABLE": "Tài sản này không dùng được cho vòi thử.",
+      "FAUCET_LIMIT_EXCEEDED": "Vượt mức tối đa mỗi lần nạp ({limit}, đơn vị nhỏ nhất).",
+      "IDEMPOTENCY_CONFLICT": "Khóa này đã được dùng cho một lần cấp khác. Hãy đổi một trường rồi thử lại."
     },
     "roles": {
       "admin": "Quản trị viên",
@@ -762,7 +771,8 @@
           "funding": "Funding",
           "liquidation": "Thanh lý",
           "insurance": "Bảo hiểm",
-          "adjustment": "Điều chỉnh"
+          "adjustment": "Điều chỉnh",
+          "faucet": "Vòi thử"
         }
       }
     },
@@ -872,6 +882,74 @@
         "openStake": "Tiền cược đang mở",
         "total": "Tổng",
         "hint": "Lãi lỗ = tiền cược đã thanh toán − đã trả; dương nghĩa là quỹ có lãi. USDT."
+      }
+    },
+    "withdrawals": {
+      "title": "Rút tiền",
+      "hint": "Yêu cầu từ ngưỡng xét duyệt trở lên chờ ở đây. Trên ngưỡng kép cần nhân viên thứ hai duyệt.",
+      "allStatuses": "Mọi trạng thái",
+      "empty": "Không có lệnh rút nào ở trạng thái này.",
+      "awaitingSecond": "Chờ người duyệt thứ hai",
+      "approve": "Duyệt",
+      "reject": "Từ chối",
+      "approveTitle": "Duyệt lệnh rút",
+      "rejectTitle": "Từ chối lệnh rút",
+      "reason": "Lý do (hiển thị cho thành viên)",
+      "dualHint": "vẫn cần người duyệt thứ hai",
+      "columns": {
+        "requested": "Yêu cầu lúc",
+        "member": "Thành viên",
+        "amount": "Số tiền",
+        "to": "Đến",
+        "risk": "Cờ rủi ro",
+        "approvals": "Lượt duyệt",
+        "status": "Trạng thái"
+      },
+      "enums": {
+        "status": {
+          "REQUESTED": "Chờ duyệt",
+          "APPROVED": "Đã duyệt",
+          "SIGNING": "Đang ký",
+          "BROADCAST": "Đã phát",
+          "CONFIRMED": "Đã xác nhận",
+          "REJECTED": "Đã từ chối",
+          "FAILED": "Thất bại"
+        },
+        "risk": {
+          "NEW_ACCOUNT": "Tài khoản mới",
+          "SECURITY_CHANGE": "Đổi bảo mật",
+          "UNTRADED_DEPOSIT": "Nạp chưa giao dịch"
+        }
+      }
+    },
+    "faucet": {
+      "title": "Vòi thử demo",
+      "description": "Nạp tiền thử từ tài khoản hệ thống faucet. Mọi lần cấp và tạm dừng đều được audit.",
+      "flag": "Cờ máy chủ DEMO_FAUCET_ENABLED",
+      "on": "Bật",
+      "off": "Tắt",
+      "pause": "Tạm dừng nạp thử của thành viên",
+      "pausedBy": "{by} tạm dừng lúc {at}",
+      "disabledNote": "Vòi thử đang tắt trên bản triển khai này (cờ chỉ đổi khi khởi động lại). Vẫn xem được số liệu; không cấp được.",
+      "empty": "Chưa có lần cấp nào.",
+      "loading": "Đang tải…",
+      "granted": "Đã cấp. Đã ghi audit faucet.grant.",
+      "columns": {
+        "asset": "Tài sản",
+        "issued": "Đã phát",
+        "member": "Thành viên nạp",
+        "staff": "Nhân viên cấp",
+        "grants": "Số lần",
+        "perRequest": "Tối đa mỗi lần nạp",
+        "daily": "Tối đa mỗi thành viên mỗi ngày"
+      },
+      "grant": {
+        "title": "Cấp tiền thử",
+        "member": "Mã thành viên",
+        "asset": "Tài sản",
+        "amount": "Số lượng",
+        "hint": "Mỗi lần cấp bị giới hạn bởi mức tối đa mỗi lần nạp, không tính hạn mức ngày.",
+        "submit": "Cấp"
       }
     },
     "futuresRisk": {
@@ -1267,7 +1345,64 @@
     "errors": {
       "INSUFFICIENT_FUNDS": "Số dư khả dụng không đủ cho số lượng này.",
       "INVALID_REQUEST": "Nhập số lượng lớn hơn 0, đúng số chữ số thập phân của tài sản.",
-      "IDEMPOTENCY_CONFLICT": "Khóa này đã dùng cho một giao dịch chuyển khác. Hãy đóng hộp thoại và thử lại."
+      "IDEMPOTENCY_CONFLICT": "Khóa này đã dùng cho một giao dịch chuyển khác. Hãy đóng hộp thoại và thử lại.",
+      "STEP_UP_REQUIRED": "Hãy xác nhận bằng mã email để tiếp tục.",
+      "OTP_INVALID": "Mã chưa đúng. Hãy thử lại.",
+      "OTP_EXPIRED": "Mã đã hết hạn. Quay lại và yêu cầu mã mới.",
+      "OTP_LOCKED": "Nhập sai quá nhiều lần. Quay lại và yêu cầu mã mới.",
+      "OTP_COOLDOWN": "Vui lòng chờ một chút trước khi xin mã khác.",
+      "INVALID_ADDRESS": "Nhập địa chỉ hợp lệ: 0x và 40 ký tự hex.",
+      "WITHDRAW_DISABLED": "Hiện đang tắt rút tài sản này.",
+      "AMOUNT_PRECISION": "Quá nhiều chữ số thập phân cho tài sản này.",
+      "AMOUNT_OUT_OF_RANGE": "Số tiền nằm ngoài giới hạn của mạng này.",
+      "WITHDRAW_LIMIT_EXCEEDED": "Vượt quá hạn mức rút trong ngày.",
+      "ADDRESS_NOT_WHITELISTED": "Địa chỉ không nằm trong danh sách trắng hoặc chưa dùng được (24 giờ sau khi thêm).",
+      "DEPOSIT_DISABLED": "Hiện đang tắt nạp tài sản này.",
+      "DEPOSIT_UNAVAILABLE": "Hiện chưa có địa chỉ nạp. Hãy thử lại sau.",
+      "WITHDRAWALS_DISABLED_DEMO": "Rút tiền bị tắt khi bật chế độ demo."
+    },
+    "deposit": {
+      "open": "Nạp",
+      "title": "Nạp tiền",
+      "description": "Gửi tiền đến địa chỉ nạp riêng của bạn. Tiền vào ví Funding sau khi đủ số xác nhận của mạng.",
+      "warning": "Chỉ dùng mạng thử nghiệm Sepolia. Chỉ gửi tài sản thử nghiệm trên Sepolia đến địa chỉ này; tiền gửi trên mạng hoặc chuỗi khác sẽ mất.",
+      "copy": "Sao chép địa chỉ",
+      "copied": "Đã sao chép địa chỉ.",
+      "qrAlt": "Mã QR địa chỉ nạp của bạn",
+      "network": "Chuỗi {chain}: ghi có sau {confirmations} xác nhận"
+    },
+    "withdraw": {
+      "open": "Rút",
+      "title": "Rút tiền",
+      "description": "Gửi tiền từ ví Funding đến một địa chỉ trên Sepolia. Phí mạng được giữ thêm ngoài số tiền rút.",
+      "codeSent": "Chúng tôi đã gửi mã 6 chữ số qua email để xác nhận lệnh rút này.",
+      "network": "Mạng",
+      "chain": "Chuỗi {chain}",
+      "address": "Địa chỉ nhận",
+      "feeNote": "Phí mạng được giữ thêm ngoài số tiền này. Lệnh rút lớn hoặc bị gắn cờ sẽ chờ nhân viên duyệt.",
+      "continue": "Tiếp tục",
+      "back": "Quay lại",
+      "submit": "Xác nhận rút",
+      "codeLabel": "Mã 6 chữ số",
+      "done": "Đã gửi yêu cầu rút."
+    },
+    "history": {
+      "title": "Lệnh rút",
+      "empty": "Chưa có lệnh rút nào.",
+      "time": "Thời gian",
+      "to": "Đến",
+      "status": "Trạng thái",
+      "inReview": "Chờ nhân viên duyệt",
+      "more": "Tải thêm",
+      "statuses": {
+        "REQUESTED": "Đã yêu cầu",
+        "APPROVED": "Đã duyệt",
+        "SIGNING": "Đang ký",
+        "BROADCAST": "Đã phát",
+        "CONFIRMED": "Hoàn tất",
+        "REJECTED": "Bị từ chối",
+        "FAILED": "Thất bại"
+      }
     }
   },
   "chart": {
@@ -1497,6 +1632,33 @@
     },
     "asset": "USDT"
   },
+  "faucet": {
+    "banner": "Chế độ demo: tiền thử. Số dư đến từ vòi thử, không có giá trị; tính năng rút đã tắt.",
+    "paused": "Nhân viên đã tạm dừng vòi thử. Tạm thời không nạp thử được.",
+    "withdrawOff": "Rút tiền bị tắt khi bật chế độ demo: tiền từ vòi thử không thể rời sàn.",
+    "topup": {
+      "open": "Nạp thử (demo)",
+      "title": "Nạp thử từ vòi thử demo",
+      "description": "Cộng tiền thử vào ví funding của bạn. Tiền này không có giá trị và không thể rút.",
+      "asset": "Tài sản",
+      "amount": "Số lượng",
+      "perRequest": "Tối đa mỗi lần nạp",
+      "daily": "Tối đa mỗi ngày",
+      "to": "Cộng vào",
+      "submit": "Nạp thử",
+      "cancel": "Hủy",
+      "done": "Đã cộng tiền thử vào ví funding của bạn."
+    },
+    "errors": {
+      "FAUCET_DISABLED": "Vòi thử demo không khả dụng trên bản triển khai này.",
+      "FAUCET_PAUSED": "Nhân viên đã tạm dừng vòi thử. Hãy thử lại sau.",
+      "FAUCET_ASSET_UNAVAILABLE": "Hiện chưa nạp thử được tài sản này.",
+      "FAUCET_LIMIT_EXCEEDED": "Vượt hạn mức. Hạn mức là {limit}, hôm nay còn {remaining} (đơn vị nhỏ nhất).",
+      "RATE_LIMITED": "Nạp quá nhiều lần. Hãy thử lại sau {seconds} giây.",
+      "IDEMPOTENCY_CONFLICT": "Yêu cầu này đã được dùng với số lượng khác. Hãy đóng hộp thoại và thử lại.",
+      "INVALID_REQUEST": "Nhập số lượng lớn hơn 0, trong số chữ số thập phân của tài sản."
+    }
+  },
   "futuresTrade": {
     "title": "Hợp đồng tương lai vĩnh cửu {symbol}",
     "market": "Thị trường",
@@ -1629,7 +1791,7 @@
       },
       "issues": {
         "AMOUNT_REQUIRED": "Nhập số tiền.",
-        "INVALID_AMOUNT": "Nhập số lớn hơn 0, tối đa {scale} chữ số thập phân.",
+        "AMOUNT_INVALID": "Nhập số lớn hơn 0, tối đa {scale} chữ số thập phân.",
         "NOT_ENOUGH": "Số dư khả dụng không đủ."
       }
     },
