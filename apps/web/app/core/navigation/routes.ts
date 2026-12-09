@@ -60,6 +60,7 @@ export const ROUTES = {
     /** Prefix of every spot screen: the nav item stays active on any symbol. */
     tradeSpot: '/app/trade/spot',
     tradeSpotDetail: pageWith('/app/trade/spot/:symbol()'),
+    tradeFuturesDetail: pageWith('/app/trade/futures/:symbol()'),
   },
   /** Admin console — needs a session with an admin role. */
   admin: {
@@ -87,6 +88,7 @@ export const ROUTES = {
     withdrawals: page('/admin/withdrawals'),
     faucet: page('/admin/faucet'),
     markets: page('/admin/markets'),
+    futuresRisk: page('/admin/futures-risk'),
   },
 } as const;
 
@@ -209,5 +211,11 @@ export const ADMIN_NAV = [
     to: ROUTES.admin.markets,
     icon: 'CandlestickChart',
     permission: PermissionKey.EXCHANGE_MARKETS_WRITE,
+  },
+  {
+    labelKey: 'nav.admin.futuresRisk',
+    to: ROUTES.admin.futuresRisk,
+    icon: 'ShieldAlert',
+    permission: PermissionKey.EXCHANGE_RISK_READ,
   },
 ] as const;
