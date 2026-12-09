@@ -1,7 +1,8 @@
 //! `oxb_mod_copytrading`: lead trader applications, lead portfolios with their profile and
 //! settings (copy-trading.md CPY-1, CPY-2, CPY-3): the operations under tag `copytrading`. The
 //! applicant requirements are read through the [`app::LeadEligibility`] trait the module declares
-//! (ENG-583).
+//! (ENG-583). The stats job (CPY-8) recomputes the public stats every 5 minutes from
+//! [`app::StatsSource`], and `listLeaderboard` / `getLeadTrader` serve them (CPY-42, CPY-43).
 //!
 //! Layout every module follows (RB-1 Design):
 //! - [`domain`]: entities and rules, no IO.
@@ -19,9 +20,11 @@ pub mod infra;
 
 use std::sync::Arc;
 
-use oxb_kernel_platform::{Deps, Module, ModuleRouter};
+use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
 
-use crate::app::{LeadEligibility, UseCases};
+use crate::app::{LeadEligibility, StatsSource, UseCases};
+use crate::domain::jobs::{COMPUTE_STATS, COMPUTE_STATS_CRON, COMPUTE_STATS_SCHEDULE};
+use oxb_infra_queue::HandlerOptions;
 
 /// The module name: the tag of its operations and its job lane.
 pub const NAME: &str = "copytrading";
@@ -33,12 +36,17 @@ pub struct CopytradingModule {
 
 impl CopytradingModule {
     /// Wires the use cases on the shared components.
-    pub fn new(deps: &Deps, eligibility: Arc<dyn LeadEligibility>) -> Self {
+    pub fn new(
+        deps: &Deps,
+        eligibility: Arc<dyn LeadEligibility>,
+        stats: Arc<dyn StatsSource>,
+    ) -> Self {
         Self {
             cases: Arc::new(UseCases::new(
                 deps.db.clone(),
                 deps.clock.clone(),
                 eligibility,
+                stats,
                 deps.guards.clone(),
             )),
         }
@@ -52,6 +60,28 @@ impl Module for CopytradingModule {
 
     fn router(&self) -> ModuleRouter {
         http::router(self.cases.clone())
+    }
+
+    fn jobs(&self, jobs: &mut JobRegistry, _outbox: &dyn EventRouter) -> Result<(), QueueError> {
+        {
+            let cases = self.cases.clone();
+            jobs.register_typed(
+                COMPUTE_STATS,
+                HandlerOptions::default(),
+                move |_payload: serde_json::Value, _job| {
+                    let cases = cases.clone();
+                    async move { cases.run_compute_stats().await }
+                },
+            )?;
+            jobs.schedule(
+                COMPUTE_STATS_SCHEDULE,
+                COMPUTE_STATS_CRON,
+                COMPUTE_STATS,
+                &serde_json::json!({}),
+            )?;
+        }
+        // gen:jobs
+        Ok(())
     }
 }
 

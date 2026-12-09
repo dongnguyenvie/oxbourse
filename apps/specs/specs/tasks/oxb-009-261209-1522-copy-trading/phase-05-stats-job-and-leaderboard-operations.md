@@ -3,18 +3,20 @@ title: OXB-9.5 Stats job and leaderboard operations
 id: OXB-9.5
 kind: phase
 plan: OXB-9
-status: todo
+status: in-progress
 area: rust
 model: sonnet
 brainstorm: no
 priority: P2
-owner:
-branch:
+owner: Dong Nguyen
+branch: oxb-9-5
 blocked_by: [OXB-9.1]
 specs: [CPY-4, CPY-40]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-09"
 order: 5
+started: "2026-12-09"
+started_at: "2026-12-09T15:08:11.659Z"
 ---
 
 # OXB-9.5 Stats job and leaderboard operations
@@ -53,3 +55,5 @@ CPY-4, CPY-40; rules not yet specified are written into the spec in the same com
 ## Notes
 
 ## Log
+
+- 2026-12-09 todo → in-progress (Dong Nguyen)
