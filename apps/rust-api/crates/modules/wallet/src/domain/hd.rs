@@ -1,0 +1,142 @@
+//! HD deposit addresses (WAL-10): the extended public key of the deposit chain node
+//! `m/44'/60'/1'/0` (BIP-32, BIP-44 coin 60) and the EVM address of its child `<index>`. Only the
+//! public half: nothing here can sign (SEC-5).
+
+use std::fmt;
+
+use aws_lc_rs::{digest, hmac};
+use k256::elliptic_curve::PrimeField;
+use k256::elliptic_curve::sec1::ToEncodedPoint;
+use k256::{FieldBytes, ProjectivePoint, PublicKey, Scalar};
+use sha3::{Digest, Keccak256};
+
+use super::checksum_address;
+
+/// The first hardened index (BIP-32): an xpub derives only the indexes below it.
+pub const HARDENED: u32 = 0x8000_0000;
+
+/// The depth of the deposit chain node `m/44'/60'/1'/0` (WAL-10).
+pub const DEPOSIT_NODE_DEPTH: u8 = 4;
+
+/// Version bytes of a mainnet (`xpub`) and a testnet (`tpub`) extended public key.
+const VERSIONS: [[u8; 4]; 2] = [[0x04, 0x88, 0xb2, 0x1e], [0x04, 0x35, 0x87, 0xcf]];
+
+const BASE58: &[u8; 58] = b"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+
+/// Why an extended public key or a derivation was refused.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HdError(pub &'static str);
+
+impl fmt::Display for HdError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.0)
+    }
+}
+
+impl std::error::Error for HdError {}
+
+/// The deposit chain node's public key and chain code, parsed from `WALLET_DEPOSIT_XPUB`.
+#[derive(Clone, PartialEq, Eq)]
+pub struct DepositKeys {
+    key: PublicKey,
+    chain_code: [u8; 32],
+}
+
+impl fmt::Debug for DepositKeys {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("DepositKeys")
+    }
+}
+
+impl DepositKeys {
+    /// Parses a Base58Check `xpub` / `tpub` (78 bytes + 4 checksum bytes) of depth
+    /// [`DEPOSIT_NODE_DEPTH`]; a private key (`xprv`), a bad checksum, another depth or a point
+    /// off the curve is refused.
+    pub fn parse(xpub: &str) -> Result<Self, HdError> {
+        let raw = base58_decode(xpub.trim()).ok_or(HdError("not base58"))?;
+        if raw.len() != 82 {
+            return Err(HdError("not 82 bytes"));
+        }
+        let (body, check) = raw.split_at(78);
+        let sum = double_sha256(body);
+        if sum.get(..4) != Some(check) {
+            return Err(HdError("bad checksum"));
+        }
+        if !VERSIONS.iter().any(|v| body.get(..4) == Some(v.as_slice())) {
+            return Err(HdError("not an xpub or tpub"));
+        }
+        if body.get(4) != Some(&DEPOSIT_NODE_DEPTH) {
+            return Err(HdError("not the key of m/44'/60'/1'/0 (depth 4)"));
+        }
+        let mut chain_code = [0u8; 32];
+        chain_code.copy_from_slice(body.get(13..45).ok_or(HdError("short"))?);
+        let key = PublicKey::from_sec1_bytes(body.get(45..78).ok_or(HdError("short"))?)
+            .map_err(|_| HdError("public key not on the curve"))?;
+        Ok(Self { key, chain_code })
+    }
+
+    /// The EIP-55 address of child `index` (BIP-32 CKDpub, non-hardened): the last 20 bytes of
+    /// `keccak256` of the uncompressed child key without its `0x04` prefix.
+    pub fn address(&self, index: u32) -> Result<String, HdError> {
+        if index >= HARDENED {
+            return Err(HdError("index is not below 2^31"));
+        }
+        let mut data = Vec::with_capacity(37);
+        data.extend_from_slice(self.key.to_encoded_point(true).as_bytes());
+        data.extend_from_slice(&index.to_be_bytes());
+        let k = hmac::Key::new(hmac::HMAC_SHA512, &self.chain_code);
+        let tag = hmac::sign(&k, &data);
+        let mut il = [0u8; 32];
+        il.copy_from_slice(tag.as_ref().get(..32).ok_or(HdError("short hmac"))?);
+        let il: Option<Scalar> = Scalar::from_repr(FieldBytes::from(il)).into();
+        // BIP-32: IL ≥ n or a child at infinity makes the index invalid; the allocator moves on.
+        let il = il.ok_or(HdError("IL out of range"))?;
+        let child = ProjectivePoint::GENERATOR * il + self.key.to_projective();
+        let child = PublicKey::from_affine(k256::AffinePoint::from(child))
+            .map_err(|_| HdError("child at infinity"))?;
+        let point = child.to_encoded_point(false);
+        let hash = Keccak256::digest(point.as_bytes().get(1..).ok_or(HdError("short point"))?);
+        let mut addr = [0u8; 20];
+        addr.copy_from_slice(hash.get(12..).ok_or(HdError("short hash"))?);
+        Ok(checksum_address(&addr))
+    }
+}
+
+fn double_sha256(data: &[u8]) -> Vec<u8> {
+    let once = digest::digest(&digest::SHA256, data);
+    digest::digest(&digest::SHA256, once.as_ref())
+        .as_ref()
+        .to_vec()
+}
+
+/// Base58 (Bitcoin alphabet) to bytes; a leading `1` is a leading zero byte.
+fn base58_decode(s: &str) -> Option<Vec<u8>> {
+    let mut out: Vec<u8> = Vec::with_capacity(s.len());
+    for c in s.bytes() {
+        let mut carry = u32::try_from(BASE58.iter().position(|&a| a == c)?).ok()?;
+        for b in out.iter_mut().rev() {
+            carry += u32::from(*b) * 58;
+            *b = (carry & 0xff) as u8;
+            carry >>= 8;
+        }
+        while carry > 0 {
+            out.insert(0, (carry & 0xff) as u8);
+            carry >>= 8;
+        }
+    }
+    let zeros = s.bytes().take_while(|&c| c == b'1').count();
+    let mut full = vec![0u8; zeros];
+    full.extend(out);
+    Some(full)
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    #[ignore = "test ticket OXB-6.11: the dev xpub of .env.example derives the mock signer's deposit addresses (KeyRef::Deposit(i))"]
+    fn xpub_matches_mock_signer() {}
+
+    #[test]
+    #[ignore = "test ticket: unit: xprv, bad checksum, another depth and a hardened index are refused"]
+    fn xpub_refusals() {}
+}

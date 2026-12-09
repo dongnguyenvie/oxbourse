@@ -6,6 +6,11 @@ use crate::{Config, ConfigError, DeployMode, Driver, SignerDriver};
 /// public, so production refuses it.
 const SAMPLE_JWT_PUBLIC_KEY: &str = "LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUlJQklqQU5CZ2txaGtpRzl3MEJBUUVGQUFPQ0FROEFNSUlCQ2dLQ0FRRUF0VjNyNEhVT3VwQ0RxRHVKUkFpRgo4TVRsWkVmbnJFQlZSYXZ4SEdncmRkYk4wOWthMnBCQmtreFd3ZG0wTE1CK1VRK0hISDdXZzFQL1FsVS9jQTRzCmo1WjdENlZKRllUWkFyYS9ULzhnQ2x4Vzg4dUdER25PWEVULzFodkpLbUhPVTdibnlLeDc5VlZwalQzdTFRRkYKQmdyeWdTbWZXUWROeXp0L0tEd1BBQmRUaSt5Y0ZDSGRSaGNHVENST2VOcEtzN3BaNHNFNXFmb2pEODcyeHRENAo4ampvZnQrTDN3NDFnVTlHMWFHNFFmZ0d1cnkwOFJOQUo1ZkpQcDVTYWhmU2EydU53dG42SytycEs3MThocVVMCmVoYUtGZTl4ZW5OaU1RRytCMXBjbDRKWHZkZmNWZSswaXMvOEs0ZlFpM0d3a0FOT213OHNrMFcvNllPMGdFM1UKVFFJREFRQUIKLS0tLS1FTkQgUFVCTElDIEtFWS0tLS0tCg==";
 
+/// The deposit xpub of the public Anvil test mnemonic at `m/44'/60'/1'/0`, the dev value of
+/// `.env.example` that matches the mock signer (WAL-10, WAL-30); anyone holds its private keys, so
+/// production refuses it.
+const TEST_DEPOSIT_XPUB: &str = "xpub6EFHUEbYV13535ChA9yg5xZTWowwFCmFoWnhLbwkd91xHoirGu89GTZwBSUBnBpFeY5EV2cgof8yuyDnkeGALcD8DgGYJSiQfkxKpunWTX1";
+
 impl Config {
     pub(crate) fn validate(&self) -> Vec<ConfigError> {
         let mut errs = Vec::new();
@@ -45,6 +50,12 @@ impl Config {
                     var: "SIGNER",
                     reason: "mock signs with public test keys; production needs remote (WAL-31)"
                         .into(),
+                });
+            }
+            if self.signer.deposit_xpub.as_deref() == Some(TEST_DEPOSIT_XPUB) {
+                errs.push(ConfigError::Refused {
+                    var: "WALLET_DEPOSIT_XPUB",
+                    reason: "is the xpub of the public Anvil test mnemonic (WAL-10, WAL-31)".into(),
                 });
             }
             if self.mail.smtp_host.is_empty() {

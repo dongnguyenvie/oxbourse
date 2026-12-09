@@ -149,6 +149,10 @@ export const ErrorCode = {
   SECOND_APPROVER_REQUIRED: 'SECOND_APPROVER_REQUIRED',
   ADDRESS_EXISTS: 'ADDRESS_EXISTS',
   WHITELIST_FULL: 'WHITELIST_FULL',
+
+  // Wallet deposits (WAL-10).
+  DEPOSIT_DISABLED: 'DEPOSIT_DISABLED',
+  DEPOSIT_UNAVAILABLE: 'DEPOSIT_UNAVAILABLE',
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];

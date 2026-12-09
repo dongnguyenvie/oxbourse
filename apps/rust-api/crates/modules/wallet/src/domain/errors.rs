@@ -102,3 +102,18 @@ pub fn whitelist_full() -> AppError {
 pub fn reason_required() -> AppError {
     AppError::bad_request(codes::REASON_REQUIRED, "a reason is required")
 }
+
+/// 422 `DEPOSIT_DISABLED`: the asset is disabled or none of its networks takes deposits (WAL-4).
+pub fn deposit_disabled() -> AppError {
+    AppError::new(422, codes::DEPOSIT_DISABLED, "deposits are disabled")
+}
+
+/// 503 `DEPOSIT_UNAVAILABLE`: no valid `WALLET_DEPOSIT_XPUB` is configured, or a stored address
+/// no longer matches it (WAL-10).
+pub fn deposit_unavailable() -> AppError {
+    AppError::new(
+        503,
+        codes::DEPOSIT_UNAVAILABLE,
+        "deposit addresses are unavailable",
+    )
+}
