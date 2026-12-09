@@ -118,6 +118,7 @@ impl App {
     /// A member with a live session and its access token.
     async fn member(&self) -> (String, String) {
         let id = seed_user(&self.rt.deps.db, &email("http")).await;
+        oxb_kernel_testkit::seed_consent(&self.rt.deps.db, &id).await;
         let sid = seed_session(
             &self.rt.deps.db,
             &id,
