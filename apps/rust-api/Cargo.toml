@@ -54,12 +54,9 @@ governor = "=0.10.4"
 lettre = { version = "=0.11.23", default-features = false, features = ["smtp-transport", "tokio1", "tokio1-rustls", "aws-lc-rs", "rustls-platform-verifier", "builder", "hostname"] }
 reqwest = { version = "=0.13.5", default-features = false, features = ["json", "form", "rustls"] }
 aws-sdk-s3 = { version = "=1.157.0", default-features = false, features = ["rustls", "rt-tokio", "behavior-version-latest"] }
-webp = { version = "=0.3.1", default-features = false }
-libheif-rs = { version = "=3.0.0", default-features = false, features = ["v1_17"] }
-image = { version = "=0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
 jsonwebtoken = { version = "=11.1.0", default-features = false, features = ["aws_lc_rs", "use_pem"] }
-# Apple JWS x5c chain (oxb_infra_storeverify appstore): parse and verify with aws-lc-rs, the provider
-# jsonwebtoken already uses.
+# X.509 parsing with aws-lc-rs, the provider jsonwebtoken already uses (SNS signing certificates of
+# oxb_mod_notifications).
 x509-parser = { version = "=0.18.1", default-features = false, features = ["verify-aws"] }
 opendal = { version = "=0.59.5", default-features = false, features = ["services-s3"] }
 argon2 = "=0.6.0"

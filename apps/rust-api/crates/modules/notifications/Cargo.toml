@@ -40,7 +40,6 @@ sqlx.workspace = true
 tracing.workspace = true
 uuid.workspace = true
 utoipa.workspace = true
-oxb_mod_chats_port = { path = "../chats_port" }
 
 [dev-dependencies]
 oxb_kernel_testkit = { path = "../../kernel/testkit" }
