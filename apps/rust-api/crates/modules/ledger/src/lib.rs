@@ -26,6 +26,8 @@ use crate::domain::jobs::{
     RECONCILE_CRON, RECONCILE_SCHEDULE, ReconcilePayload,
 };
 use oxb_infra_queue::HandlerOptions;
+/// The port's types, for the engine decoders `oxb_app` wires (LED-22).
+pub use oxb_mod_ledger_port as port;
 
 /// The module name: the tag of its operations and its job lane.
 pub const NAME: &str = "ledger";
