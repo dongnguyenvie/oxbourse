@@ -36,7 +36,7 @@ Security reports: [SECURITY.md](SECURITY.md).
 .
 ├── apps
 │   ├── rust-api     # Rust REST API (port 7001)
-│   ├── web          # Nuxt: home, members, chat, photos, profile, legal pages, /admin (port 3001)
+│   ├── web          # Nuxt: member app, legal pages, /admin (port 3001)
 │   └── specs        # Spec hub, markdown-only (port 3002)
 ├── packages
 │   ├── core                 # @repo/core: enums and constants shared by api and web

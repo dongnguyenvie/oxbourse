@@ -24,7 +24,7 @@ export interface ClientSession {
  * server/api/session/sign-in.post.ts; `restore` takes the `restoreToken` from an
  * `ACCOUNT_PENDING_DELETION` sign-in.
  */
-export const SIGN_IN_METHODS = ['emailOtp', 'phoneOtp', 'google', 'apple', 'facebook', 'restore'] as const;
+export const SIGN_IN_METHODS = ['emailOtp', 'google', 'restore'] as const;
 
 export type SignInMethod = (typeof SIGN_IN_METHODS)[number];
 

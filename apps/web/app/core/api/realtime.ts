@@ -1,10 +1,4 @@
 import { getCurrentInstance, onScopeDispose } from 'vue';
-import type {
-  ChatConversationReadEvent,
-  ChatMessageAddedEvent,
-  ChatMessageUnsentEvent,
-  ChatTypingChangedEvent,
-} from './__generated__/member/models';
 import { getAccessToken, refreshSession, signOut } from '~/core/session/session';
 
 /**
@@ -15,8 +9,8 @@ import { getAccessToken, refreshSession, signOut } from '~/core/session/session'
  * and update the query cache or their own state.
  */
 
-export type RealtimeEvent =
-  ChatConversationReadEvent | ChatMessageAddedEvent | ChatMessageUnsentEvent | ChatTypingChangedEvent;
+/** A frame of the stream; no event type is published yet, so `type` is any string. */
+export type RealtimeEvent = { type: string; data?: unknown };
 export type RealtimeEventType = RealtimeEvent['type'];
 export type RealtimeEventOf<T extends RealtimeEventType> = Extract<RealtimeEvent, { type: T }>;
 

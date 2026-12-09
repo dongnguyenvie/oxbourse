@@ -22,7 +22,6 @@ defineProps<{
 }>();
 const emit = defineEmits<{
   editEmail: [];
-  editPhone: [];
   signOut: [];
   signOutEverywhere: [];
   deleteAccount: [];
@@ -48,27 +47,9 @@ const emit = defineEmits<{
           </Button>
         </section>
 
-        <section class="flex items-center justify-between gap-3">
-          <div class="min-w-0">
-            <p class="text-sm font-medium">{{ $t('settings.phone.title') }}</p>
-            <p class="truncate text-sm text-muted-foreground">
-              {{ account.account.value.me.phone ?? '—' }}
-            </p>
-          </div>
-          <Button variant="outline" size="sm" class="rounded-full" @click="emit('editPhone')">
-            {{
-              account.account.value.me.phone ? $t('settings.phone.change') : $t('settings.methods.addPhone')
-            }}
-          </Button>
-        </section>
-
         <section class="flex flex-col gap-2">
           <h3 class="text-sm font-medium">{{ $t('settings.methods.title') }}</h3>
-          <SettingsSignInMethods
-            :state="account"
-            @add-email="emit('editEmail')"
-            @add-phone="emit('editPhone')"
-          />
+          <SettingsSignInMethods :state="account" @add-email="emit('editEmail')" />
         </section>
 
         <section class="flex flex-col gap-2">

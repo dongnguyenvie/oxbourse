@@ -30,18 +30,6 @@ pub enum DeployMode {
     Cluster,
 }
 
-/// SMS_PROVIDER.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum SmsProvider {
-    /// Stub.
-    #[default]
-    Stub,
-    /// Twilio.
-    Twilio,
-    /// Email.
-    Email,
-}
-
 /// App.
 #[derive(Debug, Clone)]
 pub struct App {
@@ -134,28 +122,8 @@ pub struct Auth {
     pub google_client_id_android: Option<String>,
     /// Google client id web.
     pub google_client_id_web: Option<String>,
-    /// Facebook app id.
-    pub facebook_app_id: Option<String>,
-    /// Facebook app secret.
-    pub facebook_app_secret: Sec,
-    /// Apple bundle id.
-    pub apple_bundle_id: Option<String>,
-    /// Apple services id.
-    pub apple_services_id: Option<String>,
-    /// Apple team id.
-    pub apple_team_id: Option<String>,
-    /// Apple key id.
-    pub apple_key_id: Option<String>,
-    /// Base64 of the .p8.
-    pub apple_private_key: Sec,
-    /// Test seam (RB-3.16): overrides of the identity providers' endpoints; unset in production.
+    /// Test seam (RB-3.16): override of the identity provider's endpoint; unset in production.
     pub idp_google_certs_url: Option<String>,
-    /// Idp apple base.
-    pub idp_apple_base: Option<String>,
-    /// Idp facebook base.
-    pub idp_facebook_base: Option<String>,
-    /// Idp graph base.
-    pub idp_graph_base: Option<String>,
     /// AES-256-GCM key, base64 of 32 bytes.
     pub encryption_key: Sec,
     /// HMAC key of the ban list (ACC-70).
@@ -189,25 +157,6 @@ pub struct Mail {
     pub email_webhook_secret: Sec,
     /// Ses sns topic arns.
     pub ses_sns_topic_arns: Vec<String>,
-}
-
-/// Sms.
-#[derive(Debug, Clone)]
-pub struct Sms {
-    /// Provider.
-    pub provider: SmsProvider,
-    /// Allowed countries.
-    pub allowed_countries: Vec<String>,
-    /// Email domain.
-    pub email_domain: String,
-    /// Twilio account sid.
-    pub twilio_account_sid: Option<String>,
-    /// Twilio auth token.
-    pub twilio_auth_token: Sec,
-    /// Twilio messaging service sid.
-    pub twilio_messaging_service_sid: Option<String>,
-    /// Twilio from.
-    pub twilio_from: Option<String>,
 }
 
 /// Push.
@@ -399,17 +348,7 @@ impl Auth {
             google_client_id_ios: r.opt("GOOGLE_CLIENT_ID_IOS"),
             google_client_id_android: r.opt("GOOGLE_CLIENT_ID_ANDROID"),
             google_client_id_web: r.opt("GOOGLE_CLIENT_ID_WEB"),
-            facebook_app_id: r.opt("FACEBOOK_APP_ID"),
-            facebook_app_secret: r.secret("FACEBOOK_APP_SECRET"),
-            apple_bundle_id: r.opt("APPLE_BUNDLE_ID"),
-            apple_services_id: r.opt("APPLE_SERVICES_ID"),
-            apple_team_id: r.opt("APPLE_TEAM_ID"),
-            apple_key_id: r.opt("APPLE_KEY_ID"),
-            apple_private_key: r.secret("APPLE_PRIVATE_KEY"),
             idp_google_certs_url: r.opt("IDP_GOOGLE_CERTS_URL"),
-            idp_apple_base: r.opt("IDP_APPLE_BASE_URL"),
-            idp_facebook_base: r.opt("IDP_FACEBOOK_BASE_URL"),
-            idp_graph_base: r.opt("IDP_GRAPH_BASE_URL"),
             encryption_key: r.secret("APP_ENCRYPTION_KEY"),
             ban_list_secret: r.secret("BAN_LIST_SECRET"),
             admin_email: r.opt("ADMIN_EMAIL"),
@@ -441,33 +380,6 @@ impl Mail {
             marketing_unsubscribe_secret: r.secret("MARKETING_UNSUBSCRIBE_SECRET"),
             email_webhook_secret: r.secret("EMAIL_WEBHOOK_SECRET"),
             ses_sns_topic_arns: r.list("SES_SNS_TOPIC_ARNS", ""),
-        }
-    }
-}
-
-impl Sms {
-    pub(crate) fn read(r: &mut Reader) -> Self {
-        let provider = match r.string("SMS_PROVIDER", "stub").as_str() {
-            "stub" => SmsProvider::Stub,
-            "twilio" => SmsProvider::Twilio,
-            "email" => SmsProvider::Email,
-            other => {
-                r.push(crate::ConfigError::Invalid {
-                    var: "SMS_PROVIDER",
-                    value: other.to_string(),
-                    reason: "is not one of stub, twilio, email".into(),
-                });
-                SmsProvider::Stub
-            }
-        };
-        Self {
-            provider,
-            allowed_countries: r.list("SMS_ALLOWED_COUNTRIES", "VN"),
-            email_domain: r.string("SMS_EMAIL_DOMAIN", "phone.test"),
-            twilio_account_sid: r.opt("TWILIO_ACCOUNT_SID"),
-            twilio_auth_token: r.secret("TWILIO_AUTH_TOKEN"),
-            twilio_messaging_service_sid: r.opt("TWILIO_MESSAGING_SERVICE_SID"),
-            twilio_from: r.opt("TWILIO_FROM"),
         }
     }
 }

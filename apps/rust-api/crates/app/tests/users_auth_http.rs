@@ -238,7 +238,7 @@ fn ok(r: &Resp) -> &Value {
     &r.body
 }
 
-const MEMBER_OPS: [(&str, &str); 25] = [
+const MEMBER_OPS: [(&str, &str); 21] = [
     ("POST", "/v1/auth/consent"),
     ("GET", "/v1/auth/sessions"),
     ("DELETE", "/v1/auth/sessions/x"),
@@ -253,14 +253,10 @@ const MEMBER_OPS: [(&str, &str); 25] = [
     ("POST", "/v1/me/email-change"),
     ("POST", "/v1/me/email-change/confirm"),
     ("GET", "/v1/me/identities"),
-    ("POST", "/v1/me/identities/apple"),
-    ("POST", "/v1/me/identities/facebook"),
     ("POST", "/v1/me/identities/google"),
     ("DELETE", "/v1/me/identities/x"),
     ("PUT", "/v1/me/locale"),
     ("POST", "/v1/me/onboarding/complete"),
-    ("POST", "/v1/me/phone-change"),
-    ("POST", "/v1/me/phone-change/confirm"),
     ("GET", "/v1/members"),
     ("GET", "/v1/members/x"),
     ("POST", "/v1/me/deletion"),
@@ -287,16 +283,6 @@ async fn member_operations_refuse_a_missing_or_bad_token() {
 #[tokio::test]
 async fn public_operations_answer_without_a_token() {
     let Some(app) = app().await else { return };
-    let r = app
-        .call("GET", "/v1/auth/phone-countries", None, None)
-        .await;
-    assert!(
-        ok(&r)["countries"]
-            .as_array()
-            .is_some_and(|c| !c.is_empty()),
-        "{:?}",
-        r.body
-    );
     let r = app
         .call(
             "POST",
@@ -672,14 +658,6 @@ async fn deleting_the_account_ends_its_sessions_and_blocks_sign_in() {
     );
 }
 
-fn phone_number() -> String {
-    // a Vietnamese mobile number, unique per call
-    format!(
-        "97{:07}",
-        oxb_kernel_core::ids::new().as_u128() % 10_000_000
-    )
-}
-
 #[tokio::test]
 async fn email_change_requests_a_code_and_confirms_it() {
     let Some(app) = app().await else { return };
@@ -764,109 +742,10 @@ async fn email_change_requests_a_code_and_confirms_it() {
 }
 
 #[tokio::test]
-async fn phone_sign_in_and_phone_change() {
-    let Some(app) = app().await else { return };
-    // phone sign-in as a new member
-    let number = phone_number();
-    let r = app
-        .call(
-            "POST",
-            "/v1/auth/phone-otp",
-            None,
-            Some(json!({"phone": number, "country": "VN"})),
-        )
-        .await;
-    let challenge = ok(&r)["challenge"]["challengeId"]
-        .as_str()
-        .unwrap()
-        .to_owned();
-    let e164 = r.body["phone"].as_str().unwrap_or_default().to_owned();
-    assert!(e164.starts_with("+84"), "{:?}", r.body);
-    let code = app.code_of(&challenge).await;
-    let dev = oxb_kernel_core::ids::new_string();
-    let r = app
-        .call("POST", "/v1/auth/phone-otp/verify", None, Some(json!({"challengeId": challenge, "code": code, "device": device(&dev), "consent": {"termsVersion": "1", "privacyVersion": "1"}})))
-        .await;
-    let s = ok(&r)["session"].clone();
-    assert_eq!(s["isNewUser"], true);
-    let t = s["accessToken"].as_str().unwrap().to_owned();
-    let me = ok(&app.call("GET", "/v1/me", Some(&t), None).await)["me"].clone();
-    assert_eq!(me["phone"], e164);
-    // a bad country is refused
-    let r = app
-        .call(
-            "POST",
-            "/v1/auth/phone-otp",
-            None,
-            Some(json!({"phone": "123", "country": "VN"})),
-        )
-        .await;
-    assert!(
-        is_problem(&r) && (400..500).contains(&r.status),
-        "{:?}",
-        r.body
-    );
-
-    // phone change
-    let next = phone_number();
-    let r = app
-        .call(
-            "POST",
-            "/v1/me/phone-change",
-            Some(&t),
-            Some(json!({"newPhone": next, "country": "VN"})),
-        )
-        .await;
-    assert!(
-        ok(&r)["request"]["resendAvailableAt"].is_string(),
-        "{:?}",
-        r.body
-    );
-    let wrong = app
-        .call(
-            "POST",
-            "/v1/me/phone-change/confirm",
-            Some(&t),
-            Some(json!({"code": "000000"})),
-        )
-        .await;
-    assert!(
-        is_problem(&wrong) && (400..500).contains(&wrong.status),
-        "{:?}",
-        wrong.body
-    );
-    let code = app.code_for(&format!("+84{next}")).await;
-    let r = app
-        .call(
-            "POST",
-            "/v1/me/phone-change/confirm",
-            Some(&t),
-            Some(json!({"code": code})),
-        )
-        .await;
-    assert!(
-        ok(&r)["phone"].as_str().unwrap().starts_with("+84"),
-        "{:?}",
-        r.body
-    );
-    assert_ne!(r.body["phone"], e164);
-}
-
-#[tokio::test]
-async fn social_sign_in_and_linking_refuse_a_bad_token() {
+async fn google_sign_in_and_linking_refuse_a_bad_token() {
     let Some(app) = app().await else { return };
     let dev = device(&oxb_kernel_core::ids::new_string());
-    for (path, mut body) in [
-        ("/v1/auth/google", json!({"idToken": "garbage"})),
-        (
-            "/v1/auth/apple",
-            json!({"identityToken": "garbage", "rawNonce": "n"}),
-        ),
-        (
-            "/v1/auth/facebook",
-            json!({"token": "garbage", "kind": "ACCESS_TOKEN"}),
-        ),
-    ] {
+    for (path, mut body) in [("/v1/auth/google", json!({"idToken": "garbage"}))] {
         body["device"] = dev.clone();
         let r = app.call("POST", path, None, Some(body)).await;
         assert!(
@@ -877,17 +756,7 @@ async fn social_sign_in_and_linking_refuse_a_bad_token() {
         println!("{path} -> {} {}", r.status, r.code());
     }
     let m = app.sign_in("link").await;
-    for (path, body) in [
-        ("/v1/me/identities/google", json!({"idToken": "garbage"})),
-        (
-            "/v1/me/identities/apple",
-            json!({"identityToken": "garbage", "rawNonce": "n"}),
-        ),
-        (
-            "/v1/me/identities/facebook",
-            json!({"token": "garbage", "kind": "ACCESS_TOKEN"}),
-        ),
-    ] {
+    for (path, body) in [("/v1/me/identities/google", json!({"idToken": "garbage"}))] {
         let r = app.call("POST", path, Some(&m.access), Some(body)).await;
         assert!(is_problem(&r) && r.status != 200, "{path} {:?}", r.body);
         println!("{path} -> {} {}", r.status, r.code());

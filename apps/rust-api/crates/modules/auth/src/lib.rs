@@ -1,7 +1,7 @@
 //! `oxb_mod_auth`: sessions (issue, refresh, list, revoke, sign out), consent to the legal
 //! documents, the member token validator every `MemberAuth` runs, and the auth events (RB-3.3,
-//! ACC-25..27, ACC-30.., ACC-90..96), email and phone OTP sign-in (RB-3.4, ACC-1..11, ACC-70..74,
-//! ACC-150..160); the provider sign-ins come with RB-3.5.
+//! ACC-25..27, ACC-30.., ACC-90..96), email OTP sign-in (RB-3.4, ACC-1..11, ACC-70..74) and Google
+//! sign-in (EXC-2).
 //!
 //! Layout every module follows (RB-1 Design):
 //! - [`domain`]: entities and rules, no IO.
@@ -54,21 +54,15 @@ pub fn consent_provider(deps: &Deps, legal: Arc<dyn Legal>) -> Arc<ConsentProvid
     ))
 }
 
-/// The identity providers from `config.auth`.
+/// The identity provider (Google) from `config.auth`.
 fn idp(deps: &Deps) -> app::Idp {
     use app::{IdpSettings, non_empty_ids};
-    use infra::idp::{AppleKey, AppleSignIn, IdpEndpoints, Verifier};
+    use infra::idp::{IdpEndpoints, Verifier};
     let a = &deps.config.auth;
-    let secret = |s: &Option<oxb_kernel_config::Secret<String>>| {
-        s.as_ref().map(|v| v.expose().clone()).unwrap_or_default()
-    };
     let d = IdpEndpoints::default();
     let pick = |o: &Option<String>, d: String| o.clone().filter(|s| !s.is_empty()).unwrap_or(d);
     let ends = IdpEndpoints {
         google_certs_url: pick(&a.idp_google_certs_url, d.google_certs_url),
-        apple_base: pick(&a.idp_apple_base, d.apple_base),
-        facebook_base: pick(&a.idp_facebook_base, d.facebook_base),
-        graph_base: pick(&a.idp_graph_base, d.graph_base),
     };
     app::Idp {
         settings: IdpSettings {
@@ -77,23 +71,8 @@ fn idp(deps: &Deps) -> app::Idp {
                 a.google_client_id_android.as_deref(),
                 a.google_client_id_web.as_deref(),
             ]),
-            apple_audiences: non_empty_ids([
-                a.apple_bundle_id.as_deref(),
-                a.apple_services_id.as_deref(),
-            ]),
-            facebook_app_id: a.facebook_app_id.clone().unwrap_or_default(),
-            facebook_secret: secret(&a.facebook_app_secret),
         },
         verifier: Arc::new(Verifier::with_endpoints(&ends)),
-        grants: Arc::new(AppleSignIn::with_base(
-            AppleKey {
-                team_id: a.apple_team_id.clone().unwrap_or_default(),
-                key_id: a.apple_key_id.clone().unwrap_or_default(),
-                private_key: secret(&a.apple_private_key),
-            },
-            deps.cipher.clone(),
-            ends.apple_base.clone(),
-        )),
     }
 }
 
@@ -111,7 +90,6 @@ fn build_cases(deps: &Deps, consumers: Consumers) -> Arc<UseCases> {
         guards: deps.guards.clone(),
         mail: deps.mail.clone(),
         jobs: deps.jobs.clone(),
-        sms: deps.sms.clone(),
         analytics: deps.analytics.clone(),
         settings: Settings {
             access_ttl: auth.access_ttl,
@@ -122,12 +100,10 @@ fn build_cases(deps: &Deps, consumers: Consumers) -> Arc<UseCases> {
                 .as_ref()
                 .map(|s| s.expose().clone())
                 .unwrap_or_default(),
-            allowed_countries: deps.config.sms.allowed_countries.clone(),
         },
         consents: consent_provider(deps, consumers.legal.clone()),
         consumers,
         idp: idp(deps),
-        grant_store: Arc::new(infra::PgStore),
     }))
 }
 
@@ -220,18 +196,13 @@ mod tests {
         let want = [
             "acceptConsent",
             "mySessions",
-            "phoneCountries",
             "refreshSession",
             "requestEmailOtp",
-            "requestPhoneOtp",
             "revokeSession",
-            "signInWithApple",
-            "signInWithFacebook",
             "signInWithGoogle",
             "signOut",
             "signOutEverywhere",
             "verifyEmailOtp",
-            "verifyPhoneOtp",
         ];
         assert_eq!(ops.len(), want.len(), "{ops:?}");
         for w in want {
