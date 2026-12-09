@@ -2,9 +2,8 @@ import { defineEventHandler, getQuery, readBody } from 'h3';
 import { WebErrorCode } from '~/core/api/api-errors';
 import { issueAdminSession } from '~/features/admin/session/server/admin-session-api';
 import type { AdminChallengeBody } from '~/features/admin/session/admin-session-types';
-import type { Session } from '~/core/api/__generated__/admin/models';
-import { callRest, routeError } from '~/core/session/server/session-api';
-import { useRuntimeConfig } from '#imports';
+import { callApi, routeError } from '~/core/session/server/session-api';
+import { adminConfirmTotp, adminVerifyTotp } from '~/core/api/__generated__/server/admin-auth/admin-auth';
 
 /**
  * POST /api/admin-session/verify?step=verify|confirm — the TOTP step (an enrolled admin
@@ -19,15 +18,11 @@ export default defineEventHandler(async (event) => {
   if (typeof body?.challengeId !== 'string' || typeof body.code !== 'string') {
     throw routeError(400, WebErrorCode.INVALID_REQUEST);
   }
-  const payload = await callRest<Session>(
-    event,
-    useRuntimeConfig(event),
-    'POST',
-    `/v1/admin/auth/totp/${step}`,
-    {
-      challengeId: body.challengeId,
-      code: body.code,
-    },
+  const payload = await callApi(event, (options) =>
+    (step === 'confirm' ? adminConfirmTotp : adminVerifyTotp)(
+      { challengeId: body.challengeId as string, code: body.code as string },
+      options,
+    ),
   );
   return issueAdminSession(event, payload);
 });
