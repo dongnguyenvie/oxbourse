@@ -3,18 +3,21 @@ title: "OXB-14.7 Market-data service: run feeds, index, candles and streams"
 id: OXB-14.7
 kind: phase
 plan: OXB-14
-status: todo
+status: done
 area: rust
 model: sonnet
 brainstorm: no
 priority: P1
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-14-7
 blocked_by: []
 specs: [MKD-2, MKD-4, MKD-10, MKD-11, MKD-20, OSS-10]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-09"
 order: 7
+started: "2026-12-09"
+finished: "2026-12-09"
+minutes: 0
 ---
 
 # OXB-14.7 Market-data service: run feeds, index, candles and streams
@@ -60,3 +63,6 @@ A `marketdata` runner in the service dispatch (and in the single binary) wired f
 ## Notes
 
 ## Log
+
+- 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 0m: Master already wires the marketdata service (index_service, feeds registry, index candles, index.* stream). Added what was left: MARKET_FEED=replay (MARKET_REPLAY_FILE/SPEED/LOOP, wall-clock stamped, looped), candles.<symbol>.<interval> frames from the fold (record_index_tick returns the candles), compose mounts the fixture. Spot trades are not folded into market candles: the engine event carries ticks/lots without a timestamp, and converting needs the spot market config; left for a follow-up.
