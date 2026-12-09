@@ -1,0 +1,68 @@
+---
+title: "OXB-12.7 Test: feed contract suites for new drivers, quorum and breaker"
+id: OXB-12.7
+kind: phase
+plan: OXB-12
+status: todo
+area: test
+model: opus
+brainstorm: no
+priority: P1
+owner:
+branch:
+blocked_by: [OXB-12.1, OXB-12.2, OXB-12.3, OXB-12.4, OXB-12.5, OXB-12.6]
+specs: [MKD-1, MKD-2, MKD-3, MKD-5, MKD-6, MKD-7, MKD-8, MKD-9]
+created: 2026-12-09
+updated: 2026-12-09
+order: 7
+---
+
+# OXB-12.7 Test: feed contract suites for new drivers, quorum and breaker
+
+Plan: [OXB-12](./plan)
+
+## Goal
+
+Each new driver passes the shared feed contract suite on its recorded messages, and the index's
+weighted median, quorum and breaker are covered by table tests and a replay test; every bug found
+becomes a fix phase.
+
+## Spec
+
+MKD-1, MKD-6 (driver contract and quote mapping), MKD-7..9 (weights, quorum, breaker), MKD-2,
+MKD-3, MKD-5 (unchanged with defaults).
+
+## Files owned
+
+- Modify: the `#[cfg(test)] mod tests` of `crates/infra/feeds/src/{kraken,gate,kucoin,cryptocom,htx}.rs`
+  (as in `okx.rs`: decode of the fixture equals the expected ticks, `Server` with `After::Close`
+  and `After::Drop`, `run_reconnects`), `crates/infra/feeds/src/contract.rs` if a driver needs a
+  pre-connect step (KuCoin token: a tiny REST stub next to `Server`; HTX: binary gzip frames).
+- Modify: tests in `crates/infra/index/src/aggregate.rs` and `crates/infra/index/tests/`
+  (replay with breaker), fixtures under `crates/infra/index/fixtures/` if needed.
+
+## Steps
+
+1. Per driver: decode test on its fixture, connect and subscribe message asserted on
+   `Server::subscriptions`, keepalive answered (Crypto.com `respond-heartbeat`, HTX `pong`),
+   unknown and ack frames yield no tick, a pair-not-listed ack logs and does not reconnect, a
+   silent server triggers a reconnect within the heartbeat timeout.
+2. Index tables: equal weights reproduce MKD-2/MKD-3 cases; weighted median with exact-half;
+   `watched` source (weight 0); quorum 2 and 3 → `degraded` boundaries; disagreement trip with
+   four sources split 2/2; jump trip; reset after `INDEX_BREAKER_RESET_MS`; no trip on mere
+   staleness.
+3. Replay: a recorded file with a breaker episode gives the same ticks and events twice (MKD-5).
+4. `cargo test --workspace`; each failure in implementation code: `pnpm task fix OXB-12.7 "..."`.
+
+## Acceptance
+
+- [ ] `cargo test -p oxb_infra_feeds --all-features` and `cargo test -p oxb_infra_index` green.
+- [ ] Every MKD-6..9 rule has at least one test citing it.
+
+## Gates
+
+- [ ] `pnpm gates:rust` and `cargo test --workspace`.
+
+## Notes
+
+## Log
