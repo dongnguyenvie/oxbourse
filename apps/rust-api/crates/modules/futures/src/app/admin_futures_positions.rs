@@ -66,7 +66,8 @@ impl UseCases {
                 Some(m) => Some(self.risk.figures(&risk_spec(market)?, &position, *m)?),
                 None => None,
             };
-            let view = FuturesPosition::of(market, &position, *mark, figures, row.updated_at);
+            let view = FuturesPosition::of(market, &position, *mark, figures, row.updated_at)
+                .on_side(super::hedge::order_side(&row.position_side)?);
             let ratio = view
                 .margin_ratio
                 .as_deref()
