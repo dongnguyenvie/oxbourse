@@ -159,8 +159,66 @@ pub struct Run {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
+    use super::*;
+
+    fn drift(check: Check, asset: Uuid, book: Book, expected: i128, actual: i128) -> Drift {
+        Drift {
+            check,
+            asset_id: asset,
+            book,
+            account_id: None,
+            expected,
+            actual,
+        }
+    }
+
     #[test]
-    #[ignore = "test ticket OXB-3.11: totals sums absolute drift per check, asset and book; RunStatus::of"]
-    fn totals_and_status() {}
+    fn totals_and_status() {
+        let (a, b) = (Uuid::now_v7(), Uuid::now_v7());
+        let drifts = vec![
+            drift(Check::BalanceCache, a, Book::Real, 10, 3),
+            drift(Check::BalanceCache, a, Book::Real, 0, 5),
+            drift(Check::BalanceCache, a, Book::Paper, 1, 2),
+            drift(Check::BookNet, b, Book::Real, 100, 90),
+            drift(Check::LockedHolds, a, Book::Real, i128::MIN, i128::MAX),
+        ];
+        assert_eq!(drifts[0].drift(), -7);
+        assert_eq!(drifts[1].drift(), 5);
+        assert_eq!(drifts[4].drift(), i128::MAX, "saturates");
+        let t = totals(&drifts);
+        assert!(
+            t.contains(&(Check::BalanceCache, a, Book::Real, 12)),
+            "|−7| + |5|"
+        );
+        assert!(t.contains(&(Check::BalanceCache, a, Book::Paper, 1)));
+        assert!(t.contains(&(Check::BookNet, b, Book::Real, 10)));
+        assert!(t.contains(&(Check::LockedHolds, a, Book::Real, i128::MAX.unsigned_abs())));
+        assert_eq!(t.len(), 4);
+        assert_eq!(totals(&[]), vec![]);
+
+        assert_eq!(RunStatus::of(&[]), RunStatus::Ok);
+        assert_eq!(RunStatus::of(&drifts), RunStatus::Drift);
+    }
+
+    #[test]
+    fn labels_round_trip() {
+        for c in Check::ALL {
+            assert_eq!(Check::parse(c.label()), Some(c));
+        }
+        assert_eq!(Check::parse("chain"), None);
+        for t in [Trigger::Schedule, Trigger::Staff] {
+            assert_eq!(Trigger::parse(t.label()), t);
+        }
+        for s in [
+            RunStatus::Queued,
+            RunStatus::Running,
+            RunStatus::Ok,
+            RunStatus::Drift,
+            RunStatus::Failed,
+        ] {
+            assert_eq!(RunStatus::parse(s.label()), s);
+        }
+    }
 }

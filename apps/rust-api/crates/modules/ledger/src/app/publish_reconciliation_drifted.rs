@@ -19,10 +19,3 @@ impl UseCases {
             .map_err(AppError::internal)
     }
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: integration: publish_reconciliation_drifted writes one outbox row that rolls back with the transaction"]
-    fn publish_reconciliation_drifted_outbox() {}
-}
