@@ -36,6 +36,14 @@ pub fn withdraw_disabled() -> AppError {
     AppError::new(422, codes::WITHDRAW_DISABLED, "withdrawals are disabled")
 }
 
+/// 403 `WITHDRAWALS_DISABLED_DEMO`: the demo faucet is on, so nothing leaves on chain (FCT-12).
+pub fn withdrawals_disabled_demo() -> AppError {
+    AppError::forbidden(
+        codes::WITHDRAWALS_DISABLED_DEMO,
+        "on-chain withdrawals are disabled on this demo deploy",
+    )
+}
+
 /// 422 `AMOUNT_OUT_OF_RANGE`: below the network's minimum or above its maximum (WAL-20).
 pub fn amount_out_of_range() -> AppError {
     AppError::new(

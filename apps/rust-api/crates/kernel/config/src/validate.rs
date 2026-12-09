@@ -61,6 +61,12 @@ impl Config {
                     reason: "is the xpub of the public Anvil test mnemonic (WAL-10, WAL-31)".into(),
                 });
             }
+            if self.faucet.enabled {
+                errs.push(ConfigError::Refused {
+                    var: "DEMO_FAUCET_ENABLED",
+                    reason: "issues demo money; production never runs the faucet (FCT-2)".into(),
+                });
+            }
             if self.mail.smtp_host.is_empty() {
                 errs.push(ConfigError::Required {
                     var: "SMTP_HOST",
