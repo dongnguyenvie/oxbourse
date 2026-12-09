@@ -109,6 +109,33 @@ pub async fn run_feed(
     }
 }
 
+/// Reads `evt.<engine>.<shard>` from sequence `from` into `board` without publishing, until
+/// `stop` resolves or the log fails: the risk service's view of the perp books, the reference of
+/// the mark (RSK-8).
+pub async fn follow_board(
+    log: Arc<dyn EventLog>,
+    board: MarketBoard,
+    engine: &str,
+    shard: u32,
+    from: u64,
+    stop: impl std::future::Future<Output = ()>,
+) -> Result<(), FeedError> {
+    let subject = Subject::evt(engine, shard)?;
+    let mut reader = log.read(&subject, from.max(1)).await?;
+    tokio::pin!(stop);
+    loop {
+        let record = tokio::select! {
+            () = &mut stop => return Ok(()),
+            r = reader.next() => r,
+        };
+        let record = record.ok_or(FeedError::Closed)??;
+        let batch = codec::decode_batch(&record.payload)?;
+        if let (Some(symbol), Outcome::Events(events)) = (batch.symbol, batch.outcome) {
+            board.apply(&symbol, &events);
+        }
+    }
+}
+
 async fn publish(
     hub: &dyn StreamSender,
     symbol: &Symbol,

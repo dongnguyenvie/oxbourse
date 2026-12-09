@@ -751,3 +751,101 @@ pub async fn set_cursor(
     .map(|_| ())
     .map_err(DbError::from_sqlx)
 }
+
+// ---- Risk service loop (RSK-22, RSK-28, RSK-34, FUT-10).
+
+/// Turns a `trading` market `reduce_only` (RSK-22); true when it changed.
+pub async fn pause_reduce_only(
+    tx: &mut Tx<'_>,
+    symbol: &str,
+    now: DateTime<Utc>,
+) -> Result<bool, DbError> {
+    sqlx::query(
+        "UPDATE futures_markets SET status = 'reduce_only', updated_at = $2 \
+         WHERE symbol = $1 AND status = 'trading'",
+    )
+    .bind(symbol)
+    .bind(now)
+    .execute(tx.executor())
+    .await
+    .map(|r| r.rows_affected() > 0)
+    .map_err(DbError::from_sqlx)
+}
+
+/// The open positions of `symbol`, by member id (RSK-23).
+pub async fn open_positions(conn: Conn<'_>, symbol: &str) -> Result<Vec<PositionRow>, DbError> {
+    let mut guard = conn.acquire().await?;
+    sqlx::query_as(&format!(
+        "SELECT {POSITION_COLUMNS} FROM futures_positions WHERE symbol = $1 AND size_lots <> 0 \
+         ORDER BY member_id"
+    ))
+    .bind(symbol)
+    .fetch_all(&mut *guard)
+    .await
+    .map_err(DbError::from_sqlx)
+}
+
+/// The member's open orders on `symbol`, oldest first, locked for the rest of the transaction.
+pub async fn open_orders_for_update(
+    tx: &mut Tx<'_>,
+    member: Uuid,
+    symbol: &str,
+) -> Result<Vec<OrderRow>, DbError> {
+    sqlx::query_as(&format!(
+        "SELECT {ORDER_COLUMNS} FROM futures_orders WHERE member_id = $1 AND symbol = $2 \
+         AND status IN {OPEN} ORDER BY id FOR UPDATE"
+    ))
+    .bind(member)
+    .bind(symbol)
+    .fetch_all(tx.executor())
+    .await
+    .map_err(DbError::from_sqlx)
+}
+
+/// Moves an open order onto a new hold at a new leverage (RSK-10): what it has taken stays, what
+/// it has left is `left` on hold `hold_id`.
+pub async fn rehold(
+    tx: &mut Tx<'_>,
+    id: i64,
+    hold_id: Option<Uuid>,
+    left: &str,
+    leverage: i32,
+    now: DateTime<Utc>,
+) -> Result<(), DbError> {
+    sqlx::query(
+        "UPDATE futures_orders SET hold_id = $2, hold_amount = hold_taken + $3::numeric, \
+         leverage = $4, updated_at = $5 WHERE id = $1",
+    )
+    .bind(id)
+    .bind(hold_id)
+    .bind(left)
+    .bind(leverage)
+    .bind(now)
+    .execute(tx.executor())
+    .await
+    .map(|_| ())
+    .map_err(DbError::from_sqlx)
+}
+
+/// Records funding event (`symbol`, `funding_time`) as applied; false when it was already
+/// (RSK-34).
+pub async fn mark_funding_applied(
+    tx: &mut Tx<'_>,
+    symbol: &str,
+    funding_time: i64,
+    payments: i32,
+    now: DateTime<Utc>,
+) -> Result<bool, DbError> {
+    sqlx::query(
+        "INSERT INTO futures_funding_applied (symbol, funding_time, payments, applied_at) \
+         VALUES ($1, $2, $3, $4) ON CONFLICT (symbol, funding_time) DO NOTHING",
+    )
+    .bind(symbol)
+    .bind(funding_time)
+    .bind(payments)
+    .bind(now)
+    .execute(tx.executor())
+    .await
+    .map(|r| r.rows_affected() > 0)
+    .map_err(DbError::from_sqlx)
+}

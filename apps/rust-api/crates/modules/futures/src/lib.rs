@@ -58,6 +58,7 @@ impl FuturesModule {
                     matching: providers.matching,
                     shards: deps.config.engine.shards.clone(),
                     max_inflight: deps.config.engine.max_inflight,
+                    liq_fee_bps: deps.config.engine.liq_fee_bps,
                 },
                 providers.risk,
                 providers.feeds,

@@ -11,7 +11,7 @@ mod auth_users;
 mod futures_feeds;
 mod futures_ledger;
 mod futures_matching;
-mod futures_risk;
+pub(crate) mod futures_risk;
 mod ledger_admin;
 mod noop;
 mod notifications_admin;

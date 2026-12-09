@@ -17,6 +17,7 @@ mod list_futures_order_history;
 mod list_futures_positions;
 mod place_futures_order;
 pub mod projector;
+mod risk_loop;
 mod set_futures_leverage;
 pub mod streams;
 mod view;
@@ -33,6 +34,7 @@ pub use list_futures_order_history::ListFuturesOrderHistory;
 pub use list_futures_positions::ListFuturesPositions;
 pub use place_futures_order::{PlaceFuturesOrder, PlaceFuturesOrderInput};
 pub use projector::Projector;
+pub use risk_loop::RiskMarket;
 pub use set_futures_leverage::{SetFuturesLeverage, SetFuturesLeverageInput};
 pub use view::{FuturesMarket, FuturesOrder, FuturesPosition, FuturesTrade};
 
@@ -47,8 +49,8 @@ pub use oxb_mod_ledger_port::{EntryKind, NewHold, Side as LedgerSide};
 use uuid::Uuid;
 
 use crate::domain::{
-    Admission, Answer, EngineOrder, Figures, FillEffect, MarginOrder, MarketSpec, PositionState,
-    RiskSpec, Side,
+    Admission, Answer, EngineOrder, Figures, FillEffect, LiquidationFill, LiquidationSettled,
+    MarginOrder, MarketSpec, PositionState, RestingReduceOnly, RiskSpec, Side,
 };
 
 /// An account of a futures ledger posting, in the futures wallet of the settle asset (FUT-13).
@@ -111,6 +113,15 @@ pub trait Funds: Send + Sync {
     /// Posts `entry`, taking the parts of the holds its `Hold` postings name (LED-13). A key used
     /// before posts nothing (LED-20).
     async fn post(&self, tx: &mut Tx<'_>, entry: &FundsEntry) -> Result<(), AppError>;
+
+    /// The balance of the system account `name` (`insurance:<ASSET>`) in the futures wallet of
+    /// `asset_id`; it may be below zero (LED-6, RSK-26).
+    async fn system_balance(
+        &self,
+        tx: &mut Tx<'_>,
+        name: &str,
+        asset_id: Uuid,
+    ) -> Result<i128, AppError>;
 }
 
 /// The perp matching shards (FUT-6, SPT-23, SPT-26): commands appended to `cmd.perp.<shard>` and
@@ -224,6 +235,41 @@ pub trait Risk: Send + Sync {
         position: &PositionState,
         mark: u64,
     ) -> Result<Figures, AppError>;
+
+    /// The margin an open order holds at `leverage` (RSK-7, RSK-10): the initial margin of its
+    /// opening lots against `position` plus the taker fee, at the order's margin price.
+    ///
+    /// # Errors
+    /// An internal error on overflow or a broken position.
+    fn order_margin(
+        &self,
+        spec: &RiskSpec,
+        position: &PositionState,
+        order: &MarginOrder,
+        leverage: u32,
+    ) -> Result<i128, AppError>;
+
+    /// Settles one fill of a liquidation order of `position` (RSK-21, RSK-22, RSK-25).
+    ///
+    /// # Errors
+    /// An internal error for a fill larger than the position, a flat position or overflow.
+    fn settle_liquidation(
+        &self,
+        spec: &RiskSpec,
+        position: &PositionState,
+        fill: &LiquidationFill,
+    ) -> Result<LiquidationSettled, AppError>;
+
+    /// The ids of the member's resting reduce-only `orders` (oldest first) that `position` leaves
+    /// too large and that are cancelled (FUT-10).
+    ///
+    /// # Errors
+    /// An internal error on a broken position.
+    fn reduce_only_excess(
+        &self,
+        position: &PositionState,
+        orders: &[RestingReduceOnly],
+    ) -> Result<Vec<u64>, AppError>;
 }
 
 /// One funding time of a symbol (RSK-32).
@@ -257,6 +303,8 @@ pub struct Engine {
     pub shards: BTreeMap<String, u32>,
     /// `ENGINE_MAX_INFLIGHT`.
     pub max_inflight: usize,
+    /// `LIQ_FEE_BPS`: the liquidation fee of a fill that closes a liquidated position (RSK-27).
+    pub liq_fee_bps: u32,
 }
 
 /// The use cases of the module on their shared components.
@@ -313,6 +361,7 @@ impl UseCases {
                     self.risk.clone(),
                     self.realtime.clone(),
                     shard,
+                    self.engine.liq_fee_bps,
                 )
             })
             .collect()

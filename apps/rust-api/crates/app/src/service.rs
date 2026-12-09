@@ -65,8 +65,9 @@ impl Service {
     }
 }
 
-/// The work of `service` until `stop` resolves. `matching` runs its spot shards and
-/// `ledger-writer` their writers; the others are still the skeleton: they only wait.
+/// The work of `service` until `stop` resolves. `matching` runs its spot and perp shards,
+/// `ledger-writer` the spot writers, `risk` the mark, funding and liquidation loop (RSK-28); the
+/// others are still the skeleton: they only wait.
 pub(crate) async fn engine(
     service: Service,
     cfg: Config,
@@ -78,6 +79,7 @@ pub(crate) async fn engine(
         Service::Matching => matching(&cfg, stop).await?,
         Service::LedgerWriter => ledger_writer(&cfg, stop).await?,
         Service::MmBot => crate::mm_bot::run(&cfg, stop).await?,
+        Service::Risk => crate::risk::run(&cfg, stop).await?,
         _ => stop.await,
     }
     tracing::info!(service = service.name(), "stopped");

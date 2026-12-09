@@ -10,7 +10,9 @@
 //! - [`FundingLog`]: the funding events on `evt.funding_<symbol>.0`, id
 //!   `funding.<SYMBOL>.<fundingTime>` (EXC-26), so a funding time is recorded once; the history and
 //!   the restore point of the feed (RSK-32).
-//! - [`FundingDecoder`]: the ledger entries of a funding event, one per position (RSK-31).
+//! - [`FundingDecoder`]: the ledger entries of a funding event, one per position, as the event
+//!   records them (RSK-31); the risk service posts the payments through [`FundingPositions`]
+//!   instead, with the margin change in one transaction (RSK-34), so no ledger-writer runs it.
 //! - [`run_funding`]: the live driver on the mark log tail, over the risk service's positions
 //!   ([`FundingPositions`]).
 
@@ -507,8 +509,10 @@ pub trait FundingPositions: Send + Sync {
         symbol: &Symbol,
     ) -> Result<Vec<(MemberId, Isolated)>, FundingFeedError>;
 
-    /// Adds each payment's amount to its position's margin (`Isolated::apply_funding`). Called
-    /// once, after the event is first appended.
+    /// Applies the event's payments to the positions with their ledger entries, once per (symbol,
+    /// funding time) (RSK-34): called after each append of the event, a duplicate included, and
+    /// for the newest stored event at start, so a crash between the append and the payments
+    /// loses nothing.
     async fn apply(&self, event: &FundingEvent) -> Result<(), FundingFeedError>;
 }
 
@@ -534,6 +538,7 @@ pub async fn run_funding(
         let sym = sym.clone();
         let from = match funding.latest(sym.symbol.as_str()).await? {
             Some(last) => {
+                positions.apply(&last).await?;
                 feed.resume(i, &last)?;
                 last.mark_seq
             }
@@ -576,9 +581,8 @@ async fn follow(
         for due in feed.on_mark(0, &tick, record.seq)? {
             let held = positions.positions(&sym.symbol).await?;
             let event = settle(&sym, &due, held)?;
-            if let Appended::New(_) = funding.append(&event).await? {
-                positions.apply(&event).await?;
-            }
+            funding.append(&event).await?;
+            positions.apply(&event).await?;
             tracing::info!(symbol = %sym.symbol, funding_time = event.funding_time,
                 rate = ?event.rate, skipped = ?event.skipped, payments = event.payments.len(), "funding");
         }
