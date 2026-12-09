@@ -319,7 +319,7 @@ impl H {
         let v: Option<String> = sqlx::query_scalar(
             "SELECT b.balance::text FROM ledger_balances b \
              JOIN ledger_accounts a ON a.id = b.account_id \
-             WHERE a.owner_user_id = $1 AND a.asset_id = $2 AND a.book = $3::ledger_book \
+             WHERE a.owner_user_id = $1 AND a.asset_id = $2 AND a.book = $3::text \
              AND a.wallet_type = 'binary' AND a.sub_balance = 'available'",
         )
         .bind(member)
@@ -338,7 +338,7 @@ impl H {
         let v: Option<String> = sqlx::query_scalar(
             "SELECT SUM(b.balance)::text FROM ledger_balances b \
              JOIN ledger_accounts a ON a.id = b.account_id \
-             WHERE a.asset_id = $1 AND a.book = $2::ledger_book AND a.wallet_type = 'binary' \
+             WHERE a.asset_id = $1 AND a.book = $2::text AND a.wallet_type = 'binary' \
              AND (a.owner_user_id IS NOT NULL OR a.system_name = 'binary_pool')",
         )
         .bind(self.usdt)
@@ -353,7 +353,7 @@ impl H {
         let v: Option<String> = sqlx::query_scalar(
             "SELECT b.balance::text FROM ledger_balances b \
              JOIN ledger_accounts a ON a.id = b.account_id \
-             WHERE a.system_name = 'binary_pool' AND a.asset_id = $1 AND a.book = $2::ledger_book \
+             WHERE a.system_name = 'binary_pool' AND a.asset_id = $1 AND a.book = $2::text \
              AND a.wallet_type = 'binary' AND a.sub_balance = 'available'",
         )
         .bind(self.usdt)

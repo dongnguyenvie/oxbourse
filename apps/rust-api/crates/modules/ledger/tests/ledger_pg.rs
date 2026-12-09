@@ -662,7 +662,7 @@ async fn the_deferred_trigger_refuses_what_bypasses_the_ledger() {
         for (acct, ast, side, amount) in postings {
             sqlx::query(
                 "INSERT INTO ledger_postings (id, entry_id, account_id, asset_id, side, amount, created_at) \
-                 VALUES ($1, $2, $3, $4, $5::ledger_side, $6, now())",
+                 VALUES ($1, $2, $3, $4, $5::text, $6, now())",
             )
             .bind(Uuid::now_v7())
             .bind(id)
