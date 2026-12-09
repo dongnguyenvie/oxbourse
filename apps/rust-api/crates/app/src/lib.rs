@@ -12,10 +12,6 @@
 //!   the steps of ENG-575.
 //! - [`service`]: the engine services of EXC-20 and [`run_service`], one per binary; `marketdata`
 //!   runs the feeds, the index, the index candles and the public `index.<symbol>` stream.
-//! - [`funding`]: perp funding from the recorded marks: premium samples, 8 h rate, payments as
-//!   ledger entries once per (symbol, funding time) (RSK-30..33).
-//! - [`risk`]: the risk service loop: mark, funding and liquidation of the perp markets
-//!   (RSK-28).
 //! - [`single`]: [`run_single`], every service as a task of one process (`DEPLOY_MODE=single`).
 //! - [`metrics`]: [`MetricsSet`], the `GET /metrics` of one or several services (OBS-3).
 //! - [`document`]: the contract, built offline.
@@ -25,13 +21,10 @@ pub mod adapters;
 pub mod deploy;
 pub mod drivers;
 mod error;
-pub mod funding;
-pub mod mark;
 pub mod metrics;
 pub mod modules;
 mod observe;
 mod ready;
-pub mod risk;
 mod run;
 pub mod service;
 pub mod single;
