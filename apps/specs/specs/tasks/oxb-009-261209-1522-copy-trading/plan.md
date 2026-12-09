@@ -66,6 +66,7 @@ Spec: `apps/specs/specs/oxbourse/` — CPY-1, CPY-20, CPY-30 and the rules each 
 | [OXB-9.20](./phase-20-fix-mirroring-p99-on-the-real) | Fix: Mirroring p99 on the real ledger adapter misses CPY-24; bench seed broken | rust | opus | no | — |
 | [OXB-9.21](./phase-21-fix-unbounded-fan-out-pass-exhausts) | Fix: Unbounded fan-out pass exhausts the pool with many portfolios | rust | sonnet | no | — |
 | [OXB-9.22](./phase-22-fix-copy-mirroring-batches-are-cancelled) | Fix: copy mirroring batches are cancelled with their dispatcher | rust | haiku | no | — |
+| [OXB-9.23](./phase-23-fix-a-mirror-batch-cancelled-after) | Fix: a mirror batch cancelled after its order is accepted replays with another plan and hits IDEMPOTENCY_CONFLICT | rust | opus | no | — |
 <!-- phases:end -->
 
 ## Success criteria
