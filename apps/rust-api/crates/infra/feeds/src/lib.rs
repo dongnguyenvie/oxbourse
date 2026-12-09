@@ -23,6 +23,8 @@ pub mod bybit;
 pub mod contract;
 #[cfg(feature = "kraken")]
 pub mod kraken;
+#[cfg(feature = "gate")]
+pub mod gate;
 #[cfg(feature = "okx")]
 pub mod okx;
 mod registry;
