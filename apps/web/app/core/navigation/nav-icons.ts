@@ -1,6 +1,7 @@
 import {
   ArrowUpFromLine,
   Coins,
+  Droplets,
   BookOpenCheck,
   FileText,
   Wallet,
@@ -36,4 +37,5 @@ export const ADMIN_NAV_ICONS: Record<(typeof ADMIN_NAV)[number]['icon'], Compone
   Coins,
   BookOpenCheck,
   ArrowUpFromLine,
+  Droplets,
 };
