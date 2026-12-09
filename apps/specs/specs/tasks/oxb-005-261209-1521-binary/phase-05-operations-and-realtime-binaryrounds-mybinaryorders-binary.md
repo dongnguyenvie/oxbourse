@@ -3,18 +3,20 @@ title: "OXB-5.5 Operations and realtime: binaryRounds, myBinaryOrders, binary.ro
 id: OXB-5.5
 kind: phase
 plan: OXB-5
-status: todo
+status: in-progress
 area: rust
 model: sonnet
 brainstorm: no
 priority: P0
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-5-5
 blocked_by: [OXB-5.4]
 specs: [BIN-16, XAP-20, XAP-21]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-09"
 order: 5
+started: "2026-12-09"
+started_at: "2026-12-09T11:38:04.144Z"
 ---
 
 # OXB-5.5 Operations and realtime: binaryRounds, myBinaryOrders, binary.round, binary.order
@@ -53,3 +55,5 @@ BIN-16, XAP-20, XAP-21; rules not yet specified are written into the spec in the
 ## Notes
 
 ## Log
+
+- 2026-12-09 todo → in-progress (Dong Nguyen)
