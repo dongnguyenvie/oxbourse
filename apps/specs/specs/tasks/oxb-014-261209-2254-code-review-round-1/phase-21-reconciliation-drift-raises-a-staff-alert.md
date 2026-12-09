@@ -3,18 +3,21 @@ title: OXB-14.21 Reconciliation drift raises a staff alert
 id: OXB-14.21
 kind: phase
 plan: OXB-14
-status: todo
+status: done
 area: rust
 model: sonnet
 brainstorm: no
 priority: P2
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-14-21
 blocked_by: []
 specs: [LED-50, LED-53]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-10"
 order: 21
+started: "2026-12-09"
+finished: "2026-12-10"
+minutes: 4
 ---
 
 # OXB-14.21 Reconciliation drift raises a staff alert
@@ -60,3 +63,6 @@ A listener in `admin` (or `notifications`) that alerts staff with `exchange:ledg
 ## Notes
 
 ## Log
+
+- 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 4m: admin listens to ledger.reconciliationDrifted and mails ledger-drift-alert to active staff with exchange:ledger_read; LED-53 updated

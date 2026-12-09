@@ -15,10 +15,12 @@ oxb_kernel_http = { path = "../../kernel/http" }
 oxb_kernel_platform = { path = "../../kernel/platform" }
 oxb_infra_audit = { path = "../../infra/audit" }
 oxb_infra_queue = { path = "../../infra/queue", default-features = false }
+oxb_infra_events = { path = "../../infra/events", default-features = false }
 oxb_infra_mailer = { path = "../../infra/mailer", default-features = false }
 oxb_infra_ratelimit = { path = "../../infra/ratelimit", default-features = false }
 oxb_infra_security = { path = "../../infra/security" }
 oxb_mod_admin_port = { path = "../admin_port" }
+oxb_mod_ledger_port = { path = "../ledger_port" }
 async-trait.workspace = true
 axum.workspace = true
 base64.workspace = true
