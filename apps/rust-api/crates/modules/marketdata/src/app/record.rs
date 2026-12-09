@@ -2,7 +2,7 @@ use oxb_kernel_core::{AppError, FieldError};
 
 use super::UseCases;
 use super::ports::{Point, TradeRow};
-use crate::domain::{Kind, is_decimal, is_symbol};
+use crate::domain::{Candle, Interval, Kind, is_decimal, is_symbol};
 
 /// An index tick to fold into the index candles of its symbol (MKD-4, MKD-10).
 #[derive(Debug, Clone)]
@@ -33,7 +33,11 @@ fn invalid(location: &str, message: &str) -> AppError {
 impl UseCases {
     /// Folds an index tick into the 1m … 1d index candles of its symbol. Idempotent: the same tick
     /// again leaves every candle as it was (open / high / low / close unchanged, volume 0).
-    pub async fn record_index_tick(&self, tick: &IndexSample<'_>) -> Result<(), AppError> {
+    /// Returns the candle of each interval as it is now, for the `candles.*` frames (MKD-25).
+    pub async fn record_index_tick(
+        &self,
+        tick: &IndexSample<'_>,
+    ) -> Result<Vec<(Interval, Candle)>, AppError> {
         if !is_symbol(tick.symbol) || !is_decimal(tick.price) || tick.at_ms <= 0 {
             return Err(invalid("tick", "not an index tick"));
         }

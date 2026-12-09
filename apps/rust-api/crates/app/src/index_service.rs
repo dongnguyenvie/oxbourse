@@ -4,7 +4,7 @@
 //! index of `INDEX_SYMBOLS` on the 250 ms grid and appends each tick to the index log on the
 //! process's event log ([`Deps::eventlog`], read back by binary rounds, BIN-20), records the index
 //! metrics, and fans each tick out to the candle writer of `oxb_mod_marketdata` (MKD-10) and the
-//! public stream `index.<symbol>` (MKD-25).
+//! public streams `index.<symbol>` and `candles.<symbol>.<interval>` (MKD-25).
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -14,6 +14,7 @@ use oxb_infra_index::eventlog::EventLogIndex;
 use oxb_infra_index::service::{Outputs, run as run_index};
 use oxb_infra_index::{INDEX_TICK_MS, IndexConfig, IndexLog, IndexMetrics, IndexTick};
 use oxb_infra_realtime::StreamSender;
+use oxb_kernel_config::MarketFeed;
 use oxb_kernel_platform::Deps;
 use oxb_mod_marketdata::{IndexSample, MarketdataModule, UseCases as CandleWriter};
 use tokio::sync::{broadcast, mpsc};
@@ -47,25 +48,35 @@ pub(crate) async fn run(
     let (tick_tx, tick_rx) = mpsc::channel::<Tick>(FEED_BUFFER);
     let symbols: Vec<&str> = market.index_symbols.iter().map(String::as_str).collect();
     let mut feeds = JoinSet::new();
-    let feed_names: Vec<String> = if market.index_feeds.is_empty() {
-        oxb_infra_feeds::names()
-            .into_iter()
-            .map(str::to_owned)
-            .collect()
-    } else {
-        market.index_feeds.clone()
-    };
-    for name in &feed_names {
-        if !oxb_infra_feeds::spawn(name, &symbols, tick_tx.clone(), &mut feeds) {
-            return Err(AppRunError::component(
-                "marketdata",
-                format!(
-                    "INDEX_FEEDS: {name} is not one of {}",
-                    oxb_infra_feeds::names().join(", ")
-                ),
-            ));
+    let feed_names: Vec<String> = match market.feed {
+        MarketFeed::Replay => {
+            crate::marketdata::spawn_replay(&market, tick_tx.clone(), &mut feeds)
+                .map_err(|e| AppRunError::component("marketdata", e))?;
+            vec!["replay".to_owned()]
         }
-    }
+        MarketFeed::Live => {
+            let names: Vec<String> = if market.index_feeds.is_empty() {
+                oxb_infra_feeds::names()
+                    .into_iter()
+                    .map(str::to_owned)
+                    .collect()
+            } else {
+                market.index_feeds.clone()
+            };
+            for name in &names {
+                if !oxb_infra_feeds::spawn(name, &symbols, tick_tx.clone(), &mut feeds) {
+                    return Err(AppRunError::component(
+                        "marketdata",
+                        format!(
+                            "INDEX_FEEDS: {name} is not one of {}",
+                            oxb_infra_feeds::names().join(", ")
+                        ),
+                    ));
+                }
+            }
+            names
+        }
+    };
     // The index sees its input end once every feed task ends.
     drop(tick_tx);
     tracing::info!(
@@ -116,7 +127,7 @@ async fn fan_out(
             Err(broadcast::error::RecvError::Closed) => return,
         };
         let price = tick.price.to_string();
-        if let Err(e) = writer
+        match writer
             .record_index_tick(&IndexSample {
                 symbol: &tick.symbol,
                 at_ms: tick.at_ms,
@@ -124,7 +135,22 @@ async fn fan_out(
             })
             .await
         {
-            tracing::warn!(symbol = %tick.symbol, error = %e, "marketdata: index candle not folded");
+            Ok(candles) => {
+                // MKD-25: the candle being built, as an item of the REST `candles` answer.
+                for (interval, c) in candles {
+                    let frame = serde_json::json!({
+                        "time": c.time, "open": c.open, "high": c.high,
+                        "low": c.low, "close": c.close, "volume": c.volume,
+                    });
+                    let stream = format!("candles.{}.{}", tick.symbol, interval.as_str());
+                    if let Err(e) = streams.send_to_stream(&stream, &frame).await {
+                        tracing::debug!(%stream, error = %e, "marketdata: candle frame not sent");
+                    }
+                }
+            }
+            Err(e) => {
+                tracing::warn!(symbol = %tick.symbol, error = %e, "marketdata: index candle not folded");
+            }
         }
         let data = serde_json::json!({
             "symbol": tick.symbol,
