@@ -37,6 +37,7 @@ fn percentile(sorted: &[Duration], p: f64) -> Duration {
 }
 
 #[tokio::test]
+#[ignore = "CPY-24 latency: run with --ignored --release on an idle machine"]
 async fn p99_fill_to_order_for_1000_copiers() {
     let h = harness!();
     let lead = h.lead(100_000).await;
