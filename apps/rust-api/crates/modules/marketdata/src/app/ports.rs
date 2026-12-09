@@ -47,8 +47,12 @@ pub trait Repository: Send + Sync {
     async fn insert_trade(&self, conn: Conn<'_>, trade: &TradeRow<'_>) -> Result<bool, DbError>;
 
     /// Folds `point` into its candle of every interval (open and close by time, high / low,
-    /// volume and trade count added).
-    async fn fold_point(&self, conn: Conn<'_>, point: &Point<'_>) -> Result<(), DbError>;
+    /// volume and trade count added); returns the candle of each interval as it is now (MKD-25).
+    async fn fold_point(
+        &self,
+        conn: Conn<'_>,
+        point: &Point<'_>,
+    ) -> Result<Vec<(Interval, Candle)>, DbError>;
 
     /// The candles of a series, oldest first.
     async fn candles(

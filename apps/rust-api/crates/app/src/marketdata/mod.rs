@@ -9,7 +9,10 @@
 //! Prices are ticks and sizes lots, as integers in decimal strings (EXC-10): a client scales them
 //! with the market config.
 
+mod service;
 mod view;
+
+pub(crate) use service::spawn_replay;
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};

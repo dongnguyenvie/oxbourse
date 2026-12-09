@@ -13,7 +13,7 @@ mod vars;
 pub use error::{ConfigError, ConfigErrors};
 pub use groups::{
     App, Auth, Db, DeployMode, Driver, Drivers, Engine, EventLogDriver, Http, Limits, Mail, Market,
-    Observability, Push, Realtime, Redis, Storage,
+    MarketFeed, Observability, Push, Realtime, Redis, Storage,
 };
 pub use secret::Secret;
 pub use vars::{Reader, Vars};
