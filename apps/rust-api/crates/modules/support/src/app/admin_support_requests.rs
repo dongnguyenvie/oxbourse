@@ -1,3 +1,4 @@
+use crate::domain::errors;
 use oxb_kernel_core::{AppError, PageInfo, PageInput, paging};
 use serde::{Deserialize, Serialize};
 
@@ -38,10 +39,7 @@ impl UseCases {
             Some(c) => {
                 let c: Cursor = paging::decode(c)?;
                 if c.g != GROUP_SAFETY && c.g != GROUP_REST {
-                    return Err(AppError::bad_request(
-                        oxb_kernel_core::codes::INVALID_CURSOR,
-                        "",
-                    ));
+                    return Err(errors::invalid_cursor());
                 }
                 Some(c)
             }

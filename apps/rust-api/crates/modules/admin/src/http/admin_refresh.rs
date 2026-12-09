@@ -23,7 +23,7 @@ pub struct AdminRefreshRequest {
     post,
     path = "/admin/auth/refresh",
     operation_id = "adminRefresh",
-    tag = "admin-auth",
+    tag = "admin",
     summary = "Rotate the refresh token (the session end does not move)",
     request_body = AdminRefreshRequest,
     responses((status = 200, description = "OK", body = SessionBody), oxb_kernel_http::openapi::ValidationFailed)

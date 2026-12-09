@@ -50,21 +50,19 @@ impl UseCases {
             )
             .await
         {
-            let _ = tx.rollback().await;
             return Err(e.into());
         }
         tx.commit().await?;
-        let _ = self
-            .record_audit(
-                caller,
-                Audit {
-                    action: ACTION_PASSWORD_CHANGE,
-                    actor_id: Some(admin.id.clone()),
-                    entity_id: Some(admin.id.clone()),
-                    after_state: None,
-                },
-            )
-            .await;
+        self.record_audit(
+            caller,
+            Audit {
+                action: ACTION_PASSWORD_CHANGE,
+                actor_id: Some(admin.id.clone()),
+                entity_id: Some(admin.id.clone()),
+                after_state: None,
+            },
+        )
+        .await;
         Ok(())
     }
 }

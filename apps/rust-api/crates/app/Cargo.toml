@@ -41,6 +41,7 @@ oxb_mod_files = { path = "../modules/files" }
 oxb_mod_support = { path = "../modules/support" }
 oxb_mod_notifications = { path = "../modules/notifications" }
 oxb_mod_assets = { path = "../modules/assets" }
+oxb_mod_assets_port = { path = "../modules/assets_port" }
 oxb_mod_ledger = { path = "../modules/ledger" }
 oxb_mod_ledger_port = { path = "../modules/ledger_port" }
 oxb_mod_wallet = { path = "../modules/wallet" }
@@ -49,6 +50,7 @@ oxb_mod_spot = { path = "../modules/spot" }
 oxb_mod_apikeys = { path = "../modules/apikeys" }
 oxb_mod_marketdata = { path = "../modules/marketdata" }
 oxb_mod_futures = { path = "../modules/futures" }
+oxb_mod_copytrading = { path = "../modules/copytrading" }
 oxb_engine_matching = { path = "../engines/matching" }
 oxb_engine_risk = { path = "../engines/risk" }
 oxb_mod_paper = { path = "../modules/paper" }
@@ -85,3 +87,9 @@ jsonwebtoken.workspace = true
 base64.workspace = true
 # The anvil end-to-end suite reads the chain through the wallet's JSON-RPC transport (OXB-6.11).
 oxb_infra_chain = { path = "../infra/chain" }
+
+# CPY-24 / EXC-27: `BENCH_DATABASE_URL=postgres://… cargo bench -p oxb_app --bench mirror_latency`;
+# a custom main, on the real ledger adapter.
+[[bench]]
+name = "mirror_latency"
+harness = false

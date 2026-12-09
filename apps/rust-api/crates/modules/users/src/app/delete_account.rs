@@ -29,13 +29,8 @@ impl UseCases {
         // `in_tx` cannot borrow `self` in its closure, so the transaction is driven here: commit
         // on success, roll back on any error.
         let mut tx = self.db.begin().await?;
-        if let Err(err) = self
-            .delete_in(&mut tx, user_id, now, purge_after, why)
-            .await
-        {
-            let _ = tx.rollback().await;
-            return Err(err);
-        }
+        self.delete_in(&mut tx, user_id, now, purge_after, why)
+            .await?;
         tx.commit().await?;
         self.consumers.accounts.revoke_all_sessions(user_id).await?;
         self.after_deletion(user_id, purge_after).await;

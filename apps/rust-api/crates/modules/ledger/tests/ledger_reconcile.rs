@@ -1,9 +1,10 @@
 //! Reconciliation (LED-50, LED-53) and the partition job (LED-40) through the module's use cases
 //! on Postgres, with the Postgres outbox and the memory queue.
 //!
-//! The checks read the whole ledger, so this binary holds one test: no other test of the process
-//! corrupts a balance while it runs. A corrupted cached balance is put back before any assertion.
-//! `TEST_DATABASE_URL` (a migrated Postgres); skipped when it is not set.
+//! The checks read the whole ledger, so the test runs on a database of its own
+//! (`oxb_kernel_testkit::isolated_db`, created next to `TEST_DATABASE_URL`'s and dropped at the
+//! end): no other suite's rows or corrupted balances reach it, whatever order the suites run in.
+//! `TEST_DATABASE_URL` (a Postgres the user may create databases on); skipped when it is not set.
 
 #![allow(
     clippy::unwrap_used,
@@ -109,7 +110,7 @@ async fn outbox_events(db: &Db, run: Uuid) -> i64 {
 
 #[tokio::test]
 async fn reconciliation_records_ok_and_drift_and_never_corrects() {
-    let Some(db) = oxb_kernel_testkit::migrated_db().await else {
+    let Some(db) = oxb_kernel_testkit::isolated_db().await else {
         return;
     };
     let ledger = Arc::new(Ledger::new(Arc::new(SystemClock)));
@@ -185,7 +186,7 @@ async fn reconciliation_records_ok_and_drift_and_never_corrects() {
     assert_eq!(
         (st.as_str(), n),
         ("ok", 0),
-        "the shared test ledger must balance"
+        "a ledger of its own with one deposit and one hold balances"
     );
     assert!(finished.is_some());
     assert_eq!(outbox_events(&db, ok_run).await, 0);
@@ -333,4 +334,5 @@ async fn reconciliation_records_ok_and_drift_and_never_corrects() {
     .await
     .unwrap();
     assert_eq!(unguarded, 0);
+    db.drop_database().await;
 }

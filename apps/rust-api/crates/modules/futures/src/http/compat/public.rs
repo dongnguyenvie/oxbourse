@@ -33,7 +33,7 @@ fn symbol_param(p: &Params) -> Result<String, Fail> {
 
 fn symbol_entry(m: &Market) -> Value {
     let band = Decimal::from(m.price_band_bps) / Decimal::from(10_000);
-    let mmr = Decimal::from(m.mmr_bps) / Decimal::from(100);
+    let mmr = Decimal::from(m.mmr_bps()) / Decimal::from(100);
     json!({
         "symbol": m.symbol,
         "pair": format!("{}{}", m.base_code, m.settle_code),
@@ -42,7 +42,7 @@ fn symbol_entry(m: &Market) -> Value {
         "onboardDate": 0,
         "status": if m.status == MarketStatus::Trading { "TRADING" } else { "BREAK" },
         "maintMarginPercent": mmr.normalize().to_string(),
-        "requiredMarginPercent": (Decimal::from(100) / Decimal::from(m.max_leverage.max(1))).round_dp(4).normalize().to_string(),
+        "requiredMarginPercent": (Decimal::from(100) / Decimal::from(m.max_leverage().max(1))).round_dp(4).normalize().to_string(),
         "baseAsset": m.base_code,
         "quoteAsset": m.settle_code,
         "marginAsset": m.settle_code,

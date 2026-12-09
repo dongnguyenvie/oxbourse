@@ -27,11 +27,7 @@ impl UseCases {
         let member = member_uuid(user_id)?;
         let address = parse_address(input.address.trim()).ok_or_else(invalid_address)?;
         let label: String = input.label.trim().chars().take(LABEL_MAX).collect();
-        if !self
-            .repo
-            .chain_known(self.db.conn(), input.chain_id)
-            .await?
-        {
+        if !self.registry().await?.chain_known(input.chain_id) {
             return Err(asset_not_found());
         }
         self.require_step_up(user_id, session_id).await?;

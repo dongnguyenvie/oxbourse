@@ -1,6 +1,6 @@
 //! The chain watcher's tables (WAL-11, WAL-12, WAL-13) on [`PgStore`]: `wallet_deposits`,
-//! `wallet_chain_cursors`, `wallet_chain_blocks`, and the registry networks and deposit addresses
-//! it reads. Block numbers are `bigint` (heights stay far below 2^63).
+//! `wallet_chain_cursors`, `wallet_chain_blocks`, and the deposit addresses it reads (the
+//! registry networks come from `AssetRegistry`). Block numbers are `bigint` (heights stay far below 2^63).
 
 use std::collections::HashMap;
 
@@ -9,12 +9,9 @@ use chrono::{DateTime, Utc};
 use oxb_kernel_db::{Conn, DbError};
 use uuid::Uuid;
 
-use super::{PgStore, amount, decode, small};
+use super::{PgStore, amount, decode};
 use crate::app::ChainWatchStore;
-use crate::domain::{
-    ChainBlock, DEFAULT_CONFIRMATIONS, Deposit, WatchNetwork, deposit_status_label,
-    parse_deposit_status,
-};
+use crate::domain::{ChainBlock, Deposit, deposit_status_label, parse_deposit_status};
 
 fn height(n: u64) -> Result<i64, DbError> {
     i64::try_from(n).map_err(|_| decode("block number out of range"))
@@ -29,18 +26,6 @@ struct BlockRow {
     number: i64,
     hash: String,
     parent_hash: String,
-}
-
-#[derive(sqlx::FromRow)]
-struct NetworkRow {
-    asset_id: Uuid,
-    code: String,
-    scale: i16,
-    decimals: i16,
-    token: Option<String>,
-    min_deposit: String,
-    confirmations: i32,
-    watched: bool,
 }
 
 #[derive(sqlx::FromRow)]
@@ -224,37 +209,6 @@ impl ChainWatchStore for PgStore {
             .await
             .map_err(DbError::from_sqlx)?;
         Ok(())
-    }
-
-    async fn networks(&self, conn: Conn<'_>, chain_id: i64) -> Result<Vec<WatchNetwork>, DbError> {
-        let mut c = conn.acquire().await?;
-        let rows: Vec<NetworkRow> = sqlx::query_as(
-            "SELECT a.id AS asset_id, a.code, a.scale, n.decimals, \
-             lower(n.contract_address) AS token, n.min_deposit::text AS min_deposit, \
-             n.confirmations, (a.enabled AND n.deposit_enabled) AS watched \
-             FROM asset_networks n JOIN assets a ON a.id = n.asset_id WHERE n.chain_id = $1",
-        )
-        .bind(chain_id)
-        .fetch_all(&mut *c)
-        .await
-        .map_err(DbError::from_sqlx)?;
-        rows.into_iter()
-            .map(|r| {
-                Ok(WatchNetwork {
-                    asset_id: r.asset_id,
-                    asset_code: r.code,
-                    scale: small(r.scale)?,
-                    decimals: small(r.decimals)?,
-                    token: r.token,
-                    min_deposit: amount(&r.min_deposit)?,
-                    confirmations: u64::try_from(r.confirmations)
-                        .ok()
-                        .filter(|c| *c > 0)
-                        .unwrap_or(DEFAULT_CONFIRMATIONS),
-                    watched: r.watched,
-                })
-            })
-            .collect()
     }
 
     async fn owners(

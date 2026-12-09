@@ -337,15 +337,9 @@ for (const [name, c] of crates) {
 // ---- Rule: table ownership (ENG-567, ENG-581, ENG-129) ---------------------------------------
 
 // Known breaches, each one a follow-up that removes its line (the check fails on any other).
-// ledger reads the asset registry directly in `asset_by_code` (WAL-2); it should declare an
-// `AssetLookup` trait in its app/ and have oxb_app adapt the assets module (ENG-583). wallet and
-// faucet (from master's wallet plan) read the asset registry the same way (OXB-14.37).
-const TABLE_EXCEPTIONS = new Set([
-  'oxb_mod_ledger:assets',
-  'oxb_mod_wallet:assets',
-  'oxb_mod_wallet:asset_networks',
-  'oxb_mod_faucet:assets',
-]);
+// None stands: ledger, wallet and faucet read the asset registry through the assets reader
+// (OXB-14.20, OXB-14.37).
+const TABLE_EXCEPTIONS = new Set([]);
 const CREATE_TABLE = /CREATE TABLE (?:IF NOT EXISTS )?(?:"?public"?\.)?"?(\w+)"?\s*\(/gi;
 const PARTITION_OF = /CREATE TABLE (?:IF NOT EXISTS )?(?:"?public"?\.)?"?\w+"?\s+PARTITION OF/i;
 const TABLE_USE =

@@ -51,28 +51,25 @@ impl UseCases {
         {
             Ok(Some(a)) => a,
             Ok(None) => {
-                let _ = tx.rollback().await;
                 return Err(AppError::internal(
                     "admin: account vanished while enrolling",
                 ));
             }
             Err(e) => {
-                let _ = tx.rollback().await;
                 return Err(e.into());
             }
         };
         tx.commit().await?;
-        let _ = self
-            .record_audit(
-                caller,
-                Audit {
-                    action: ACTION_TOTP_ENROLLED,
-                    actor_id: Some(admin.id.clone()),
-                    entity_id: Some(admin.id.clone()),
-                    after_state: None,
-                },
-            )
-            .await;
+        self.record_audit(
+            caller,
+            Audit {
+                action: ACTION_TOTP_ENROLLED,
+                actor_id: Some(admin.id.clone()),
+                entity_id: Some(admin.id.clone()),
+                after_state: None,
+            },
+        )
+        .await;
         self.start_session(caller, &updated, codes).await
     }
 }

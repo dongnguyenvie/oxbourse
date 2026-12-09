@@ -1,5 +1,6 @@
 //! `adminRejectLedgerAdjustment` (XAD-31): a second staff member closes a request unposted.
 
+use crate::domain::errors;
 use oxb_kernel_core::AppError;
 use oxb_mod_ledger_port::Uuid;
 
@@ -27,7 +28,7 @@ impl UseCases {
         let result = async {
             let before = store::lock(&mut tx, id)
                 .await?
-                .ok_or_else(|| AppError::not_found(""))?;
+                .ok_or_else(errors::adjustment_not_found)?;
             before.decidable_by(staff_id)?;
             let after = Adjustment {
                 status: AdjustmentStatus::Rejected,
@@ -56,10 +57,7 @@ impl UseCases {
                 tx.commit().await?;
                 Ok(a)
             }
-            Err(e) => {
-                let _ = tx.rollback().await;
-                Err(e)
-            }
+            Err(e) => Err(e),
         }
     }
 }

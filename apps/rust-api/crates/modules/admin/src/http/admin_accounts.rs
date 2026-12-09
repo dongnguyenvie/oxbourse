@@ -24,7 +24,7 @@ pub struct AccountsResponse {
     get,
     path = "/admin/accounts",
     operation_id = "adminAccounts",
-    tag = "admin-accounts",
+    tag = "admin",
     summary = "Staff accounts",
     security(("adminBearer" = [])),
     responses((status = 200, description = "OK", body = AccountsResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired)

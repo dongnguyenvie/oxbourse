@@ -3,7 +3,9 @@ use oxb_kernel_core::enums::WithdrawalStatus;
 
 use super::UseCases;
 use super::admin_approve_withdrawal::{AUDIT_REJECT, Meta, audit_event, withdrawal_id};
-use crate::domain::{REASON_MAX, Withdrawal, reason_required, withdrawal_not_pending};
+use crate::domain::{
+    REASON_MAX, Withdrawal, reason_required, withdrawal_not_found, withdrawal_not_pending,
+};
 
 impl UseCases {
     /// Rejects a `requested` withdrawal (WAL-21, XAD-30): its hold is released (WAL-26, LED-11),
@@ -25,7 +27,7 @@ impl UseCases {
             .repo
             .lock_withdrawal(tx.conn(), id)
             .await?
-            .ok_or_else(|| AppError::not_found("withdrawal not found"))?;
+            .ok_or_else(withdrawal_not_found)?;
         if before.status != WithdrawalStatus::Requested {
             return Err(withdrawal_not_pending());
         }

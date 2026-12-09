@@ -60,7 +60,7 @@ pub(super) async fn admin_reconciliation_run(
     let (run, drifts) = cases
         .reconciliation_run(id)
         .await?
-        .ok_or_else(|| AppError::not_found(""))?;
+        .ok_or_else(|| AppError::not_found("no such reconciliation run"))?;
     Ok(Json(AdminReconciliationRunResponse {
         run: run.into(),
         drifts: drifts.into_iter().map(Into::into).collect(),

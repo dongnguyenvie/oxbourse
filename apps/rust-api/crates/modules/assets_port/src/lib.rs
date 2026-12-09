@@ -31,6 +31,15 @@ pub struct AssetInfo {
     pub scale: i16,
     /// Whether the asset is enabled.
     pub enabled: bool,
+    /// Member withdrawals of the asset per rolling 24 h, minor units, if limited (WAL-28).
+    #[serde(default)]
+    pub withdraw_daily_limit: Option<String>,
+    /// From this amount a withdrawal waits for staff review (WAL-28).
+    #[serde(default)]
+    pub withdraw_review_threshold: Option<String>,
+    /// From this amount a withdrawal needs two approvers (WAL-28).
+    #[serde(default)]
+    pub withdraw_dual_threshold: Option<String>,
     /// Deployments on chains.
     pub networks: Vec<NetworkInfo>,
 }
@@ -63,4 +72,10 @@ pub struct NetworkInfo {
     pub deposit_enabled: bool,
     /// Withdrawals on.
     pub withdraw_enabled: bool,
+    /// Unswept deposits of an address from which they are swept, chain units (WAL-33).
+    #[serde(default)]
+    pub sweep_min: Option<String>,
+    /// Hot wallet balance above which staff are alerted, chain units (WAL-34).
+    #[serde(default)]
+    pub hot_wallet_max: Option<String>,
 }

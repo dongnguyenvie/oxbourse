@@ -122,7 +122,7 @@ fn instant(location: &str, v: Option<String>) -> Result<Option<DateTime<Utc>>, A
     get,
     path = "/admin/audit-log",
     operation_id = "adminAuditLog",
-    tag = "admin-audit",
+    tag = "admin",
     summary = "Audit log, newest first",
     security(("adminBearer" = [])),
     params(AdminAuditLogQuery),

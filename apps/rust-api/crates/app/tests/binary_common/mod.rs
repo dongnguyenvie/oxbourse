@@ -44,8 +44,8 @@ pub async fn member(a: &App) -> (String, String) {
 pub async fn fund(a: &App, member: &str, book: Book, amount: i128) {
     let deps = &a.rt.deps;
     let ledger = LedgerModule::new(deps, Arc::new(LedgerAdmin::new(deps))).ledger();
-    let usdt = ledger
-        .asset_by_code(deps.db.conn(), "USDT")
+    let usdt = oxb_app::adapters::LedgerAssets::new(deps)
+        .enabled("USDT")
         .await
         .unwrap()
         .unwrap()

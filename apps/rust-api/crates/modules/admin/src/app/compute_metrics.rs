@@ -66,7 +66,6 @@ impl Metrics {
             .replace_day(&mut tx, date, names, rows, self.clock.now())
             .await
         {
-            let _ = tx.rollback().await;
             return Err(e.into());
         }
         tx.commit().await?;

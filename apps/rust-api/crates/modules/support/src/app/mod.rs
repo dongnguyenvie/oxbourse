@@ -31,7 +31,7 @@ use oxb_infra_mailer::TemplatedMailer;
 use oxb_infra_queue::Queue;
 use oxb_infra_ratelimit::{Limiter, Rule};
 use oxb_kernel_core::enums::PermissionKey;
-use oxb_kernel_core::{AppError, Clock, codes};
+use oxb_kernel_core::{AppError, Clock};
 use oxb_kernel_db::{Conn, Db, DbError};
 use oxb_kernel_http::{AdminPrincipal, GuardState, Guards};
 use oxb_mod_files_port::{FileRef, PresignRequest, UploadRef};
@@ -189,7 +189,7 @@ impl UseCases {
         if self.staff.grants(&admin.role, permission) {
             Ok(())
         } else {
-            Err(AppError::forbidden(codes::PERMISSION_REQUIRED, ""))
+            Err(crate::domain::errors::permission_required())
         }
     }
 }

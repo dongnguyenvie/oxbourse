@@ -31,7 +31,6 @@ impl UseCases {
         let done = match self.complete_in(&mut tx, user_id, now).await {
             Ok(done) => done,
             Err(err) => {
-                let _ = tx.rollback().await;
                 return Err(err);
             }
         };

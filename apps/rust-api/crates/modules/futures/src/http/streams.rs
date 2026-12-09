@@ -91,6 +91,8 @@ pub struct PositionUpdate {
     pub leverage: u32,
     pub realized_pnl: String,
     pub updated_at: DateTime<Utc>,
+    /// `both` (one-way), `long` or `short` (hedge mode, RSK-53)
+    pub position_side: String,
 }
 
 /// The realtime events of the module, for the catalog of `GET /v1/realtime`.

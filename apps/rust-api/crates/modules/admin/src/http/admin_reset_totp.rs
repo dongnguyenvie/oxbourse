@@ -24,7 +24,7 @@ pub struct AdminResetTotpPath {
     post,
     path = "/admin/accounts/{id}/reset-totp",
     operation_id = "adminResetTotp",
-    tag = "admin-accounts",
+    tag = "admin",
     summary = "Clear the authenticator of an account (lost device)",
     security(("adminBearer" = [])),
     params(AdminResetTotpPath),
