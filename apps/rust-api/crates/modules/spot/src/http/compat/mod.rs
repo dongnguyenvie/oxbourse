@@ -8,6 +8,8 @@
 //! - `public`: ping, time, exchangeInfo, depth, trades, klines, ticker/24hr.
 //! - `trade`: signed order, openOrders, allOrders, myTrades and account.
 //! - `stream`: the listen key and the WebSocket.
+//!
+//! Contract: `packages/compat-contract` runs a ccxt client against it (XAP-32).
 
 pub mod error;
 pub mod params;
@@ -157,11 +159,4 @@ pub fn router(compat: Arc<Compat>) -> Router {
         .route("/api/v3/userDataStream", any(stream::user_data_stream))
         .route("/ws/{listen_key}", get(stream::socket))
         .with_state(compat)
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: compat contract with a ccxt client (XAP-30, XAP-31)"]
-    fn compat_contract() {}
 }
