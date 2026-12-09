@@ -240,7 +240,7 @@ fn parse_query(raw: Option<&str>) -> Result<MetricsQuery, AppError> {
     get,
     path = "/admin/metrics",
     operation_id = "adminMetrics",
-    tag = "admin-metrics",
+    tag = "admin",
     summary = "Metrics dashboard (metrics:read; revenue also needs revenue:read)",
     description = "Reads the nightly daily_metrics rows for the range and the equally long range before it.",
     security(("adminBearer" = [])),
