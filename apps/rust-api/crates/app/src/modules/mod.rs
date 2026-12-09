@@ -23,6 +23,7 @@ mod notifications;
 mod realtime;
 mod support;
 mod users;
+mod wallet;
 
 pub(crate) use users::consumers as users_consumers;
 
@@ -39,6 +40,7 @@ pub fn build(deps: &Deps) -> Result<Vec<Box<dyn Module>>, AppRunError> {
         support::module(deps),
         notifications::module(deps),
         ledger::module(deps),
+        wallet::module(deps),
     ])
 }
 

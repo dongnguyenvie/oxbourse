@@ -1,0 +1,279 @@
+//! The use cases of the wallet module, one per file. [`UseCases`] holds what they share and each use
+//! case is one method in its own file; the traits they need are declared here, so a use case never
+//! sees sqlx. Other modules are reached through the traits below, adapted in `oxb_app` (ENG-583).
+
+mod add_withdraw_address;
+mod admin_approve_withdrawal;
+mod admin_reject_withdrawal;
+mod admin_withdrawals;
+mod create_withdrawal;
+mod fail_withdrawal;
+mod my_withdrawals;
+mod remove_withdraw_address;
+mod set_withdraw_whitelist;
+mod withdraw_addresses;
+
+pub use add_withdraw_address::AddWithdrawAddressInput;
+pub use admin_approve_withdrawal::Meta;
+pub use admin_withdrawals::AdminWithdrawalsInput;
+pub use create_withdrawal::CreateWithdrawalInput;
+
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use chrono::{DateTime, Utc};
+use oxb_infra_audit::AuditWriter;
+use oxb_infra_events::Publisher;
+use oxb_infra_queue::Queue;
+use oxb_kernel_core::enums::{PermissionKey, WithdrawalStatus};
+use oxb_kernel_core::{AppError, Clock, codes};
+use oxb_kernel_db::{Conn, Db, DbError, Tx};
+use oxb_kernel_http::{AdminPrincipal, GuardState, Guards};
+use oxb_kernel_money::Amount;
+use oxb_mod_ledger_port::NewHold;
+use uuid::Uuid;
+
+use crate::domain::{AssetNetwork, WhitelistAddress, WithdrawSettings, Withdrawal};
+
+/// The tables of the module (`wallet_*`) and the asset registry it reads (WAL-2). `conn` is the
+/// pool or the open transaction.
+#[async_trait]
+pub trait Repository: Send + Sync {
+    /// The asset by code and its network on `chain_id`, with the asset's limits (WAL-28).
+    async fn asset_network(
+        &self,
+        conn: Conn<'_>,
+        asset_code: &str,
+        chain_id: i64,
+    ) -> Result<Option<AssetNetwork>, DbError>;
+    /// The member's settings, the default when there is no row.
+    async fn settings(&self, conn: Conn<'_>, user_id: Uuid) -> Result<WithdrawSettings, DbError>;
+    /// Creates the member's settings row when missing and locks it `FOR UPDATE`: a member's
+    /// requests and whitelist changes run one at a time (the daily limit sum, WAL-28).
+    async fn lock_settings(
+        &self,
+        conn: Conn<'_>,
+        user_id: Uuid,
+        now: DateTime<Utc>,
+    ) -> Result<WithdrawSettings, DbError>;
+    /// Writes the whitelist flag and its change time.
+    async fn set_whitelist(
+        &self,
+        conn: Conn<'_>,
+        user_id: Uuid,
+        enabled: bool,
+        now: DateTime<Utc>,
+    ) -> Result<(), DbError>;
+    /// Sets the whitelist change time (an address added or removed).
+    async fn touch_whitelist(
+        &self,
+        conn: Conn<'_>,
+        user_id: Uuid,
+        now: DateTime<Utc>,
+    ) -> Result<(), DbError>;
+    /// The member's whitelisted addresses, newest first.
+    async fn whitelist(
+        &self,
+        conn: Conn<'_>,
+        user_id: Uuid,
+    ) -> Result<Vec<WhitelistAddress>, DbError>;
+    /// Whether `address` is on the member's whitelist of `chain_id` and usable at `now`.
+    async fn whitelisted(
+        &self,
+        conn: Conn<'_>,
+        user_id: Uuid,
+        chain_id: i64,
+        address: &str,
+        now: DateTime<Utc>,
+    ) -> Result<bool, DbError>;
+    /// Whether a network of the registry runs on `chain_id` (WAL-2).
+    async fn chain_known(&self, conn: Conn<'_>, chain_id: i64) -> Result<bool, DbError>;
+    /// How many addresses the member has.
+    async fn whitelist_count(&self, conn: Conn<'_>, user_id: Uuid) -> Result<i64, DbError>;
+    /// Adds an address; `false` when the member already has it on that chain.
+    async fn add_address(&self, conn: Conn<'_>, row: &WhitelistAddress) -> Result<bool, DbError>;
+    /// Removes one of the member's addresses; whether it existed.
+    async fn remove_address(
+        &self,
+        conn: Conn<'_>,
+        user_id: Uuid,
+        id: Uuid,
+    ) -> Result<bool, DbError>;
+    /// The member's withdrawal with this idempotency key (WAL-25).
+    async fn find_by_key(
+        &self,
+        conn: Conn<'_>,
+        user_id: Uuid,
+        key: &str,
+    ) -> Result<Option<Withdrawal>, DbError>;
+    /// Σ amount of the member's withdrawals of the asset created since `since`, not rejected or
+    /// failed (WAL-28).
+    async fn used_since(
+        &self,
+        conn: Conn<'_>,
+        user_id: Uuid,
+        asset_id: Uuid,
+        since: DateTime<Utc>,
+    ) -> Result<Amount, DbError>;
+    /// Stores a new withdrawal.
+    async fn insert_withdrawal(&self, conn: Conn<'_>, w: &Withdrawal) -> Result<(), DbError>;
+    /// A withdrawal locked `FOR UPDATE`.
+    async fn lock_withdrawal(
+        &self,
+        conn: Conn<'_>,
+        id: Uuid,
+    ) -> Result<Option<Withdrawal>, DbError>;
+    /// Writes the state and approval fields of a withdrawal.
+    async fn update_withdrawal(&self, conn: Conn<'_>, w: &Withdrawal) -> Result<(), DbError>;
+    /// Up to `limit` of the member's withdrawals with id below `before`, newest first.
+    async fn member_withdrawals(
+        &self,
+        conn: Conn<'_>,
+        user_id: Uuid,
+        before: Option<Uuid>,
+        limit: i64,
+    ) -> Result<Vec<Withdrawal>, DbError>;
+    /// Up to `limit` withdrawals (of `status` when given) with id above `after`, oldest first.
+    async fn withdrawals(
+        &self,
+        conn: Conn<'_>,
+        status: Option<WithdrawalStatus>,
+        after: Option<Uuid>,
+        limit: i64,
+    ) -> Result<Vec<Withdrawal>, DbError>;
+}
+
+/// What the module asks of the ledger (LED-10, LED-11): holds on the caller's transaction.
+#[async_trait]
+pub trait Funds: Send + Sync {
+    /// Places a hold; returns its id. `INSUFFICIENT_FUNDS` when available is short.
+    async fn place_hold(&self, tx: &mut Tx<'_>, hold: &NewHold) -> Result<Uuid, AppError>;
+    /// Releases a hold back to available; a closed hold is left as it is (LED-11).
+    async fn release_hold(
+        &self,
+        tx: &mut Tx<'_>,
+        hold_id: Uuid,
+        idempotency_key: &str,
+    ) -> Result<(), AppError>;
+}
+
+/// What the module asks of the auth module: the step-up mark of SEC-9.
+#[async_trait]
+pub trait StepUp: Send + Sync {
+    /// Whether the member verified a step-up code within the last 5 minutes.
+    async fn is_fresh(&self, user_id: &str) -> Result<bool, AppError>;
+}
+
+/// What the module asks of the users module: the account age risk flag (WAL-26).
+#[async_trait]
+pub trait Members: Send + Sync {
+    /// When the member's account was created; `None` for an unknown member.
+    async fn created_at(&self, user_id: &str) -> Result<Option<DateTime<Utc>>, AppError>;
+}
+
+/// The `UNTRADED_DEPOSIT` risk flag (WAL-26): a credited deposit of the asset the member has not
+/// traded since. Deposits come with OXB-6.4 and trades with the trading engines.
+#[async_trait]
+pub trait DepositRisk: Send + Sync {
+    async fn untraded_deposit(&self, user_id: Uuid, asset_id: Uuid) -> Result<bool, AppError>;
+}
+
+/// What the staff operations ask of the admin side: whether a role grants a permission.
+pub trait Staff: Send + Sync {
+    fn grants(&self, role: &str, permission: PermissionKey) -> bool;
+}
+
+/// The adapters of the other modules, built by `oxb_app` (ENG-583).
+pub struct Providers {
+    pub funds: Arc<dyn Funds>,
+    pub step_up: Arc<dyn StepUp>,
+    pub members: Arc<dyn Members>,
+    pub deposit_risk: Arc<dyn DepositRisk>,
+    pub staff: Arc<dyn Staff>,
+}
+
+/// What [`UseCases::new`] binds the use cases to.
+pub struct Components {
+    pub repo: Arc<dyn Repository>,
+    pub db: Db,
+    pub clock: Arc<dyn Clock>,
+    pub jobs: Arc<dyn Queue>,
+    pub events: Arc<dyn Publisher>,
+    pub audit: Arc<dyn AuditWriter>,
+    pub guards: Arc<Guards>,
+    pub providers: Providers,
+}
+
+/// The use cases of the module on their shared components.
+pub struct UseCases {
+    repo: Arc<dyn Repository>,
+    db: Db,
+    clock: Arc<dyn Clock>,
+    // The signing path (OXB-6.6) and the chain watcher (OXB-6.4) enqueue and publish through these.
+    #[allow(dead_code)]
+    jobs: Arc<dyn Queue>,
+    #[allow(dead_code)]
+    events: Arc<dyn Publisher>,
+    audit: Arc<dyn AuditWriter>,
+    guards: Arc<Guards>,
+    funds: Arc<dyn Funds>,
+    step_up: Arc<dyn StepUp>,
+    members: Arc<dyn Members>,
+    deposit_risk: Arc<dyn DepositRisk>,
+    staff: Arc<dyn Staff>,
+}
+
+impl UseCases {
+    /// Binds the use cases to their components.
+    pub fn new(c: Components) -> Self {
+        Self {
+            repo: c.repo,
+            db: c.db,
+            clock: c.clock,
+            jobs: c.jobs,
+            events: c.events,
+            audit: c.audit,
+            guards: c.guards,
+            funds: c.providers.funds,
+            step_up: c.providers.step_up,
+            members: c.providers.members,
+            deposit_risk: c.providers.deposit_risk,
+            staff: c.providers.staff,
+        }
+    }
+
+    /// Refuses with 403 `PERMISSION_REQUIRED` unless the staff role grants `permission`.
+    pub fn require(
+        &self,
+        admin: &AdminPrincipal,
+        permission: PermissionKey,
+    ) -> Result<(), AppError> {
+        if self.staff.grants(&admin.role, permission) {
+            Ok(())
+        } else {
+            Err(AppError::forbidden(codes::PERMISSION_REQUIRED, ""))
+        }
+    }
+
+    /// Refuses with 403 `STEP_UP_REQUIRED` unless the member stepped up in the last 5 minutes
+    /// (SEC-9).
+    pub(crate) async fn require_step_up(&self, user_id: &str) -> Result<(), AppError> {
+        if self.step_up.is_fresh(user_id).await? {
+            Ok(())
+        } else {
+            Err(crate::domain::step_up_required())
+        }
+    }
+}
+
+/// A member id of a principal as a uuid; a principal that does not parse is not a member.
+pub(crate) fn member_uuid(user_id: &str) -> Result<Uuid, AppError> {
+    Uuid::parse_str(user_id).map_err(|_| AppError::unauthenticated("invalid member id"))
+}
+
+/// Gives the `AdminAuth` and `MemberAuth` extractors the guards of `Deps`.
+impl GuardState for UseCases {
+    fn guards(&self) -> &Guards {
+        &self.guards
+    }
+}

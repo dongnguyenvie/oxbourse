@@ -196,4 +196,21 @@ pub const REGISTRY: &[DataFate] = &[
             "Financial records: the ledger is append-only and kept for reconciliation (LED-4).",
         ),
     },
+    // wallet
+    DataFate {
+        table: "wallet_withdrawals",
+        fate: Fate::Keep(
+            "Financial records: each withdrawal holds and moves ledger funds and is kept with the ledger (LED-4, WAL-27).",
+        ),
+    },
+    DataFate {
+        table: "wallet_withdraw_addresses",
+        fate: Fate::Keep(
+            "The destinations the member authorised, kept with the withdrawal records they cover (WAL-29).",
+        ),
+    },
+    DataFate {
+        table: "wallet_withdraw_settings",
+        fate: Fate::Keep("The whitelist setting behind the member's withdrawal records (WAL-29)."),
+    },
 ];
