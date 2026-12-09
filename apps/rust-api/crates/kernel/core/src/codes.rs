@@ -217,3 +217,13 @@ pub const SIGNATURE_INVALID: &str = "SIGNATURE_INVALID";
 pub const SIGNATURE_REPLAY: &str = "SIGNATURE_REPLAY";
 /// `SCOPE_REQUIRED`: the key lacks the scope of the operation.
 pub const SCOPE_REQUIRED: &str = "SCOPE_REQUIRED";
+
+// ---- Copy trading (CPY-1, CPY-3).
+/// `LEAD_NOT_ELIGIBLE`: the member does not meet the lead trader requirements (CPY-1).
+pub const LEAD_NOT_ELIGIBLE: &str = "LEAD_NOT_ELIGIBLE";
+/// `LEAD_APPLICATION_PENDING`: the member already has an application waiting for staff.
+pub const LEAD_APPLICATION_PENDING: &str = "LEAD_APPLICATION_PENDING";
+/// `LEAD_ALREADY`: the member already is a lead trader.
+pub const LEAD_ALREADY: &str = "LEAD_ALREADY";
+/// `LEAD_NICKNAME_TAKEN`: another lead trader or applicant uses this nickname.
+pub const LEAD_NICKNAME_TAKEN: &str = "LEAD_NICKNAME_TAKEN";
