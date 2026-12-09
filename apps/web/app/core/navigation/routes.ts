@@ -61,6 +61,10 @@ export const ROUTES = {
     tradeFuturesDetail: pageWith('/app/trade/futures/:symbol()'),
     /** Copy trading home: the leaderboard (XUI-18). */
     copy: page('/app/copy'),
+    /** My copies: the member's copy wallets (XUI-20). */
+    copyMine: page('/app/copy/me'),
+    /** Lead dashboard (XUI-21). */
+    copyLead: page('/app/copy/lead'),
     copyLeadTraderDetail: pageWith('/app/copy/:portfolioId()'),
   },
   /** Admin console — needs a session with an admin role. */

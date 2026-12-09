@@ -2,9 +2,9 @@
 //! the portfolio settings and their limits (CPY-3).
 
 pub mod copy_wallet;
+pub mod jobs;
 pub mod lead_desk;
 pub mod mirror;
-pub mod jobs;
 pub mod profit_share;
 pub mod stats;
 

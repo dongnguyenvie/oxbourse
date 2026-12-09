@@ -17,18 +17,20 @@ mod cancel_my_lead_portfolio_order;
 mod close_my_lead_portfolio_position;
 mod copy_wallet_schemas;
 mod follow_lead_trader;
+mod get_lead_trader;
 mod get_my_lead_application;
 mod get_my_lead_portfolio;
 mod get_my_lead_portfolio_balance;
 mod lead_desk_schemas;
+mod list_leaderboard;
+mod list_my_copy_mirrors;
+mod list_my_copy_profit_shares;
 mod list_my_copy_wallets;
 mod list_my_lead_portfolio_open_orders;
 mod list_my_lead_portfolio_order_history;
 mod list_my_lead_portfolio_positions;
 mod list_my_lead_portfolio_transfers;
 mod place_my_lead_portfolio_order;
-mod get_lead_trader;
-mod list_leaderboard;
 mod schemas;
 mod set_my_lead_portfolio_leverage;
 mod transfer_my_lead_portfolio_funds;
@@ -107,6 +109,10 @@ pub fn router(cases: Arc<UseCases>) -> ModuleRouter {
         ))
         .routes(routes!(
             admin_set_lead_portfolio_caps::admin_set_lead_portfolio_caps
+        ))
+        .routes(routes!(list_my_copy_mirrors::list_my_copy_mirrors))
+        .routes(routes!(
+            list_my_copy_profit_shares::list_my_copy_profit_shares
         ))
         // gen:operations
         .with_state(cases)
