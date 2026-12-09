@@ -1,4 +1,4 @@
-//! The mark price of a perp symbol: index + EMA of the basis, capped (RSK-1, RSK-6).
+//! The mark price of a perp symbol: index + EMA of the basis, capped (RSK-1, RSK-8).
 //!
 //! Pure and integer: the risk service feeds one [`MarkInput`] per 250 ms grid step to a
 //! [`MarkPricer`] and publishes the [`MarkPrice`] it returns. The basis EMA is held in fixed point
@@ -181,7 +181,7 @@ impl MarkPricer {
         self.last_ms
     }
 
-    /// Applies the grid step `at_ms` and returns its mark (RSK-1, RSK-6):
+    /// Applies the grid step `at_ms` and returns its mark (RSK-1, RSK-8):
     ///
     /// 1. sample: the reference is the mid of a two-sided, uncrossed book, else the last trade,
     ///    else none; the basis sample is reference − index, clamped to ± the cap;
