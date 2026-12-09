@@ -19,7 +19,7 @@ Phase: 🟢 MVP.
 | APP-3 | The choice is stored on the device immediately and, once signed in, on the member profile (`locale`), so push text and emails follow it across devices. The server's value wins when the member signs in on a new device. |
 | APP-4 | Switching language applies at once without restart. Dates, relative times and numbers use the locale. |
 | APP-5 | **No UI text is hard-coded.** Every user-visible string is a translation key present in both `en` and `vi`; a missing `vi` key falls back to `en`. API errors return a stable `code`; the clients map it to text. |
-| APP-6 | Server-originated texts (push, email OTP subject/body, report reasons, moderation notices) exist in both languages. |
+| APP-6 | Server-originated texts (push, email OTP subject/body) exist in both languages. |
 | APP-7 | The web app uses the same keys, `/` is English, `/vi/...` is Vietnamese for public pages. |
 | APP-7a | Mobile Settings → Language switches i18next at once, stores the choice on the device and calls `updateLocale` (best effort: offline, the device choice still applies). Settings also has the "Help improve the app" switch, which calls `setAnalyticsConsent` (ENG-11), and shows the app version and build at the bottom. |
 
@@ -44,10 +44,10 @@ Phase: 🟢 MVP.
 | APP-9 | The app renders the same content as the web page (WebView or markdown); there is a single source of truth in the API. |
 | APP-10 | Acceptance of Terms and Privacy at sign-up is recorded as defined in Accounts (ACC-25, ACC-26): the client sends the current `tosVersion` and `privacyVersion` from `appConfig`. |
 | APP-11 | Publishing a new Terms or Privacy version makes every member accept it again: until they do, the API returns `CONSENT_REQUIRED` (ACC-27) and the app shows a blocking "We updated our terms" screen with Accept (`acceptConsent`) or Sign out. |
-| APP-12 | Community Guidelines are not accepted separately; they are linked from the Terms, from the report flow, and from photo-rejection and warning notices (PRO-26). |
+| APP-12 | Community Guidelines are not accepted separately; they are linked from the Terms and the footer. |
 | APP-13 | Legal pages are public (no sign-in), indexable, and show their version and date. |
 | APP-14 | The sign-up screen shows the checkbox "I agree to the Terms and Privacy Policy" with links, before a code is requested or the Google/Apple sheet opens (ACC-25). |
-| APP-14a | Mobile renders legal pages in-app at `/legal/<slug>` (`terms`, `privacy`, `community-guidelines`), outside the auth guards so they open signed in or out, from Welcome, the sign-up and re-consent checkboxes, the paywall and Settings → Legal. The body is Markdown rendered by a small built-in renderer (headings, paragraphs, nested lists, quotes, rules, bold, italic, code, links; a link to one of our legal pages stays in the app). Each page shows its version and date. The safety center links here once it exists on mobile. |
+| APP-14a | (withdrawn) |
 | APP-14b | Mobile re-consent (APP-11) also starts when any request answers `CONSENT_REQUIRED` for a signed-in member, not only from the sign-in / refresh payload. The "We updated our terms" screen lists Terms and Privacy with their current version and date as "what changed", each opening the document, above the two checkboxes. |
 
 ## Support
@@ -80,10 +80,8 @@ Phase: 🟢 MVP.
 
 ## Other settings kept in the Settings screen
 
-Notification toggles ([Notifications](/specs/oxbourse/notifications)), reporting a past conversation partner
-([Safety](/specs/oxbourse/safety#report)), sessions and sign-out
-(Accounts), delete account (Accounts), subscription status
-([Subscriptions](/specs/oxbourse/subscriptions)), app version.
+Notification toggles ([Notifications](/specs/oxbourse/notifications)), sessions and sign-out
+(Accounts), delete account (Accounts), app version.
 
 ## Acceptance
 

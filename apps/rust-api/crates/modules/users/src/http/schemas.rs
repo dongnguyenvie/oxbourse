@@ -144,9 +144,6 @@ pub struct MemberIdentity {
     provider: String,
     #[schema(required = true)]
     email: Option<String>,
-    /// E.164, PHONE identity only
-    #[schema(required = true)]
-    phone: Option<String>,
     created_at: DateTime<Utc>,
 }
 
@@ -156,7 +153,6 @@ impl From<IdentityRow> for MemberIdentity {
             id: i.id,
             provider: i.provider,
             email: i.email,
-            phone: i.phone,
             created_at: i.created_at,
         }
     }

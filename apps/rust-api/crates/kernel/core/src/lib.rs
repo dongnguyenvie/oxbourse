@@ -9,6 +9,7 @@
 //! - [`validate`]: input checks a schema cannot express.
 //! - [`enums`]: the enums mirrored from `packages/core`.
 
+#![deny(missing_docs)]
 pub mod clock;
 pub mod codes;
 pub mod enums;

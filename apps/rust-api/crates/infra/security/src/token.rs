@@ -45,11 +45,15 @@ pub enum TokenError {
 pub struct Claims {
     /// User id or admin id.
     pub subject: String,
+    /// Session id.
     pub session_id: String,
+    /// Audience.
     pub audience: String,
     /// Token id (`jti`); `issue` fills a UUID v7 when empty.
     pub id: String,
+    /// Issued at.
     pub issued_at: Option<DateTime<Utc>>,
+    /// Expires at.
     pub expires_at: Option<DateTime<Utc>>,
 }
 
@@ -70,7 +74,9 @@ impl Claims {
 /// A signed token and its expiry.
 #[derive(Debug, Clone)]
 pub struct Token {
+    /// Value.
     pub value: String,
+    /// Expires at.
     pub expires_at: DateTime<Utc>,
 }
 

@@ -56,7 +56,7 @@ WAL-2, WAL-3, WAL-4, WAL-6; rules not yet specified are written into the spec in
 ## Notes
 
 - The ticket body was an empty template; scope taken from the title and WAL-2..6.
-- Rust: the default `stable` here (1.100) breaks `apalis-redis`; gates ran with `RUSTUP_TOOLCHAIN=1.95.0`.
+- Rust: gates ran on 1.99.1 (the plan's rust-version); `cargo-deny` had to be installed on this machine. `crates/app` registration files merged with OXB-3.3's ledger lines.
 - Seed migration has ETH + native Sepolia network and the four assets; USDT/USDC networks need the config contract address and are left to staff (OXB-3.9) or a dev seed. Admin writes will call `publish_changed`.
 
 ## Log

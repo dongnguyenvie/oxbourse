@@ -2,6 +2,7 @@
 name = "oxb_app"
 version = "0.0.0"
 edition = "2024"
+rust-version.workspace = true
 publish = false
 
 [lints]
@@ -25,7 +26,6 @@ oxb_infra_queue = { path = "../infra/queue", features = ["postgres", "redis"] }
 oxb_infra_ratelimit = { path = "../infra/ratelimit", default-features = false }
 oxb_infra_realtime = { path = "../infra/realtime" }
 oxb_infra_security = { path = "../infra/security" }
-oxb_infra_sms = { path = "../infra/sms", features = ["stub", "email-sandbox", "twilio"] }
 oxb_infra_storage = { path = "../infra/storage", features = ["s3"] }
 oxb_mod_appconfig = { path = "../modules/appconfig" }
 oxb_mod_users = { path = "../modules/users" }
@@ -36,6 +36,7 @@ oxb_mod_files = { path = "../modules/files" }
 oxb_mod_support = { path = "../modules/support" }
 oxb_mod_notifications = { path = "../modules/notifications" }
 oxb_mod_assets = { path = "../modules/assets" }
+oxb_mod_ledger = { path = "../modules/ledger" }
 async-trait.workspace = true
 serde_json.workspace = true
 chrono.workspace = true

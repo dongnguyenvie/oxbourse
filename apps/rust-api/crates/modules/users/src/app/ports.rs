@@ -113,23 +113,13 @@ pub trait Repository: Send + Sync {
         now: DateTime<Utc>,
     ) -> Result<(), DbError>;
 
-    /// Sets `phone` and `updated_at`; a unique violation is a `DbError` of kind `Unique`.
-    async fn set_phone(
-        &self,
-        conn: Conn<'_>,
-        id: &str,
-        phone: &str,
-        now: DateTime<Utc>,
-    ) -> Result<(), DbError>;
-
-    /// Unlink keeps the row in line with the identities (ACC-23, ACC-152): sets `email` when
-    /// given, clears `phone` when asked, and stamps `updated_at`.
+    /// Unlink keeps the row in line with the identities (ACC-23): sets `email` when given and
+    /// stamps `updated_at`.
     async fn set_contact_after_unlink(
         &self,
         conn: Conn<'_>,
         id: &str,
         email: Option<&str>,
-        clear_phone: bool,
         now: DateTime<Utc>,
     ) -> Result<(), DbError>;
 

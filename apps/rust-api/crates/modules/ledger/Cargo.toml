@@ -1,0 +1,44 @@
+[package]
+name = "oxb_mod_ledger"
+version = "0.0.0"
+edition = "2024"
+rust-version.workspace = true
+publish = false
+
+# Strict profile (OSS-7): copied from `oxb_kernel_money`; `check:lint-profile` enforces it.
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+float_arithmetic = "deny"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+# Pedantic lints that fight the ledger API (listed allows, OSS-7).
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+missing_errors_doc = "allow"
+
+[dependencies]
+oxb_kernel_core = { path = "../../kernel/core" }
+oxb_kernel_db = { path = "../../kernel/db" }
+oxb_kernel_http = { path = "../../kernel/http" }
+oxb_kernel_platform = { path = "../../kernel/platform" }
+oxb_infra_events = { path = "../../infra/events", default-features = false }
+oxb_infra_queue = { path = "../../infra/queue", default-features = false }
+axum.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+utoipa.workspace = true
+oxb_kernel_money = { path = "../../kernel/money" }
+oxb_mod_ledger_port = { path = "../ledger_port" }
+chrono.workspace = true
+sqlx.workspace = true
+uuid.workspace = true
+prometheus.workspace = true
+oxb_infra_eventlog = { path = "../../infra/eventlog", default-features = false }
+sha2.workspace = true
+tokio.workspace = true
+tracing.workspace = true

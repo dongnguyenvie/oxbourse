@@ -94,7 +94,7 @@ export async function getAccessToken(): Promise<string | null> {
 }
 
 /**
- * Sign in with a verified OTP or a Google / Apple id token. `input` is the API
+ * Sign in with a verified OTP or a Google id token. `input` is the API
  * mutation input without `device`, which is added here. Throws the `$fetch`
  * error; read it with `fetchFailure` (ENG-304).
  */
