@@ -126,7 +126,7 @@ impl Config {
         errs
     }
 
-    /// EXC-21, MKD-1..3: a cluster shares its event log on JetStream (an in-process log would
+    /// EXC-21, MKD-1..3, MKD-9, MKD-14: a cluster shares its event log on JetStream (an in-process log would
     /// split the index between processes; the URL check is the engine's) and the index settings
     /// are positive.
     fn validate_market(&self, errs: &mut Vec<ConfigError>) {
@@ -150,6 +150,20 @@ impl Config {
                 var: "INDEX_OUTLIER_BPS",
                 reason: "must be positive".into(),
             });
+        }
+        // MKD-9, MKD-14; the quorum against the feeds started and the weights against their
+        // names are the marketdata engine's checks.
+        for (var, ok) in [
+            ("INDEX_QUORUM", m.index_quorum > 0),
+            ("INDEX_MAX_JUMP_BPS", m.index_max_jump_bps > 0),
+            ("INDEX_BREAKER_RESET_MS", m.index_breaker_reset_ms > 0),
+        ] {
+            if !ok {
+                errs.push(ConfigError::Refused {
+                    var,
+                    reason: "must be positive".into(),
+                });
+            }
         }
     }
 
