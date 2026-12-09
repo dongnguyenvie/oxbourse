@@ -13,7 +13,7 @@ mod vars;
 pub use error::{ConfigError, ConfigErrors};
 pub use groups::{
     App, Auth, Chain, Db, DeployMode, Driver, Drivers, Engine, EventLogDriver, Http, Limits, Mail,
-    Observability, Push, Realtime, Redis, Signer, SignerDriver, Storage,
+    Market, Observability, Push, Realtime, Redis, Signer, SignerDriver, Storage,
 };
 pub use secret::Secret;
 pub use vars::{Reader, Vars};
@@ -51,13 +51,33 @@ pub struct Config {
     pub realtime: Realtime,
     /// Limits.
     pub limits: Limits,
+    /// The event log and the index (EXC-21, MKD-1..5).
+    pub market: Market,
 }
 
 impl Config {
     /// Reads `.env` (if present) under the process environment and checks what must hold at boot.
     pub fn load() -> Result<Self, ConfigErrors> {
         let vars = Vars::from_process().map_err(|e| ConfigErrors(vec![e]))?;
-        Self::from_vars(&vars)
+        let mut cfg = Self::from_vars(&vars)?;
+        cfg.dev_otp_secret();
+        Ok(cfg)
+    }
+
+    /// Outside production an unset `AUTH_OTP_SECRET` gets a random per-process value, so email
+    /// OTP works in a fresh checkout; hashes do not survive a restart (ENG-604). Production
+    /// refuses a missing secret in [`Config::validate`] (ENG-576).
+    fn dev_otp_secret(&mut self) {
+        if self.is_production() || self.auth.otp_secret.is_some() {
+            return;
+        }
+        let mut b = [0u8; 32];
+        rand::fill(&mut b[..]);
+        let hex: String = b.iter().map(|x| format!("{x:02x}")).collect();
+        self.auth.otp_secret = Some(Secret::new(hex));
+        eprintln!(
+            "WARN AUTH_OTP_SECRET is unset: using a random per-process dev value (OTPs do not survive a restart); set one with `openssl rand -hex 32`"
+        );
     }
 
     /// Builds the config from given variables (tests, tools).
@@ -79,6 +99,7 @@ impl Config {
             observability: Observability::read(&mut r),
             realtime: Realtime::read(&mut r),
             limits: Limits::read(&mut r),
+            market: Market::read(&mut r),
         };
         let mut errors = r.into_errors();
         if errors.is_empty() {
@@ -131,7 +152,8 @@ mod tests {
 
     const EXAMPLE: &str = include_str!("../../../../.env.example");
 
-    const NO_DEFAULT: [&str; 9] = [
+    const NO_DEFAULT: [&str; 10] = [
+        "NATS_URL",
         "SUPPORT_INBOX_EMAIL",
         "REDIS_URL",
         "S3_BUCKET",
@@ -216,6 +238,8 @@ mod tests {
         }
         let err = cfg(&[
             ("DEPLOY_MODE", "cluster"),
+            ("EVENTLOG_DRIVER", "jetstream"),
+            ("NATS_URL", "nats://localhost:4222"),
             ("CACHE_DRIVER", "redis"),
             ("PUBSUB_DRIVER", "redis"),
             ("QUEUE_DRIVER", "redis"),
@@ -224,6 +248,8 @@ mod tests {
         assert_eq!(vars_of(&err), ["REDIS_URL"]);
         let ok = cfg(&[
             ("DEPLOY_MODE", "cluster"),
+            ("EVENTLOG_DRIVER", "jetstream"),
+            ("NATS_URL", "nats://localhost:4222"),
             ("CACHE_DRIVER", "redis"),
             ("PUBSUB_DRIVER", "redis"),
             ("QUEUE_DRIVER", "redis"),
@@ -234,6 +260,8 @@ mod tests {
         // a postgres queue is not redis, so a cluster refuses it too
         let err = cfg(&[
             ("DEPLOY_MODE", "cluster"),
+            ("EVENTLOG_DRIVER", "jetstream"),
+            ("NATS_URL", "nats://localhost:4222"),
             ("CACHE_DRIVER", "redis"),
             ("PUBSUB_DRIVER", "redis"),
             ("QUEUE_DRIVER", "postgres"),

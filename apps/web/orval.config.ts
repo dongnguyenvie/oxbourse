@@ -17,6 +17,8 @@ const MEMBER_TAGS = [
   'wallet',
   'marketdata',
   'spot',
+  'binary',
+  'paper',
 ];
 const ADMIN_TAGS = [
   'admin-accounts',
@@ -25,6 +27,7 @@ const ADMIN_TAGS = [
   'admin-audit',
   'admin-auth',
   'admin-ledger',
+  'admin-binary',
   'admin-metrics',
   'admin-spot',
   'admin-support',

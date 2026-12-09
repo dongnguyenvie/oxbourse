@@ -159,6 +159,14 @@ pub const LEDGER_UNBALANCED: &str = "LEDGER_UNBALANCED";
 pub const INSUFFICIENT_FUNDS: &str = "INSUFFICIENT_FUNDS";
 /// `IDEMPOTENCY_CONFLICT` (LED-20).
 pub const IDEMPOTENCY_CONFLICT: &str = "IDEMPOTENCY_CONFLICT";
+
+// ---- Binary options (BIN-10, BIN-15).
+/// `ROUND_NOT_OPEN`.
+pub const ROUND_NOT_OPEN: &str = "ROUND_NOT_OPEN";
+/// `STAKE_OUT_OF_LIMITS`.
+pub const STAKE_OUT_OF_LIMITS: &str = "STAKE_OUT_OF_LIMITS";
+/// `BINARY_EXPOSURE_LIMIT`.
+pub const BINARY_EXPOSURE_LIMIT: &str = "BINARY_EXPOSURE_LIMIT";
 /// `FOUR_EYES_REQUIRED` (XAD-31): the requester of an adjustment cannot approve it.
 pub const FOUR_EYES_REQUIRED: &str = "FOUR_EYES_REQUIRED";
 /// `ADJUSTMENT_DECIDED` (XAD-31): the adjustment is no longer pending.
