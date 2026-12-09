@@ -117,3 +117,51 @@ pub fn is_symbol(s: &str) -> bool {
 
 /// The most candles one `candles` call returns.
 pub const MAX_CANDLES: i64 = 1500;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn intervals_parse_and_round_trip() {
+        for i in Interval::ALL {
+            assert_eq!(Interval::parse(i.as_str()), Some(i));
+        }
+        for bad in ["", "2m", "1M", "1w", "60s", " 1m"] {
+            assert_eq!(Interval::parse(bad), None, "{bad:?}");
+        }
+        assert_eq!(Kind::parse("index"), Some(Kind::Index));
+        assert_eq!(Kind::parse("market"), Some(Kind::Market));
+        assert_eq!(Kind::parse("Index"), None);
+    }
+
+    #[test]
+    fn buckets_are_utc_aligned() {
+        // 2026-12-09 15:21:42.123 UTC.
+        let ts = 1_796_829_702_123_i64;
+        for i in Interval::ALL {
+            let b = i.bucket(ts);
+            assert_eq!(b % i.millis(), 0, "{}", i.as_str());
+            assert!(b <= ts && ts < b + i.millis(), "{}", i.as_str());
+        }
+        assert_eq!(Interval::M1.bucket(60_000), 60_000);
+        assert_eq!(Interval::M1.bucket(119_999), 60_000);
+        assert_eq!(Interval::D1.bucket(86_399_999), 0);
+        assert_eq!(Interval::H4.bucket(14_400_000 * 3 + 5), 14_400_000 * 3);
+        // Floor also before the epoch.
+        assert_eq!(Interval::M1.bucket(-1), -60_000);
+    }
+
+    #[test]
+    fn symbols_and_decimals() {
+        assert!(is_symbol("BTCUSDT") && is_symbol("A") && is_symbol(&"A".repeat(32)));
+        assert!(!is_symbol("") && !is_symbol(&"A".repeat(33)));
+        assert!(!is_symbol("btcusdt") && !is_symbol("BTC-USDT") && !is_symbol("BTC USDT"));
+        for ok in ["1", "0", "64000.10", "0.00000001"] {
+            assert!(is_decimal(ok), "{ok}");
+        }
+        for bad in ["", ".5", "5.", "-1", "1e5", "1,5", "1.2.3", "abc", " 1"] {
+            assert!(!is_decimal(bad), "{bad:?}");
+        }
+    }
+}

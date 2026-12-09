@@ -1,0 +1,5 @@
+{"result":null,"id":1}
+{"e":"trade","E":1000,"s":"BTCUSDT","t":1,"p":"64000.10","q":"0.001","T":1000,"m":true,"M":true}
+{"e":"aggTrade","E":1005,"s":"BTCUSDT","a":9,"p":"1.00","q":"1","T":1005,"m":false}
+{"e":"trade","E":1020,"s":"ETHUSDT","t":2,"p":"3200.55","q":"0.5","T":1020,"m":false,"M":true}
+{"e":"trade","E":1021,"s":"ETHUSDT","t":3,"p":"3200.60","q":"0.1","T":1021,"m":true,"M":true}

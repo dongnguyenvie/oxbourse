@@ -10,7 +10,7 @@ publish = false
 [features]
 default = ["replay"]
 replay = ["dep:serde_json"]
-contract = []
+contract = ["dep:tokio-tungstenite", "dep:futures-util", "dep:serde_json"]
 binance = ["dep:tokio-tungstenite", "dep:futures-util", "dep:serde_json"]
 bybit = ["dep:tokio-tungstenite", "dep:futures-util", "dep:serde_json"]
 okx = ["dep:tokio-tungstenite", "dep:futures-util", "dep:serde_json"]
@@ -26,6 +26,10 @@ serde_json = { workspace = true, optional = true }
 futures-util = { workspace = true, optional = true, features = ["sink"] }
 # Public streams only, no API key (MKD-1). Exact pin (ENG-534); version already in the lockfile.
 tokio-tungstenite = { version = "=0.29.0", optional = true, default-features = false, features = ["connect", "rustls-tls-webpki-roots"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+oxb_infra_feeds = { path = ".", features = ["replay", "binance", "bybit", "okx", "contract"] }
 
 [lints]
 workspace = true
