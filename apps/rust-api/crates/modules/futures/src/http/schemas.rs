@@ -13,8 +13,10 @@ use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use crate::app::{FuturesMarket, FuturesOrder, FuturesPosition, FuturesTrade};
-use crate::domain::{MarketStatus, OrderStatus, OrderType, Side, TimeInForce, WorkingType};
+use crate::app::{FuturesBracket, FuturesMarket, FuturesOrder, FuturesPosition, FuturesTrade};
+use crate::domain::{
+    MarginType, MarketStatus, OrderStatus, OrderType, PositionSide, Side, TimeInForce, WorkingType,
+};
 
 /// The `Idempotency-Key` header name (XAP-2).
 pub const IDEMPOTENCY_KEY: &str = "Idempotency-Key";
@@ -221,6 +223,37 @@ impl From<MarketStatus> for MarketStatusBody {
     }
 }
 
+// `FuturesPositionSide` on the wire (RSK-53): `BOTH` in one-way mode, `LONG` or `SHORT` in
+// hedge mode.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+#[schema(as = FuturesPositionSide)]
+pub enum PositionSideChoice {
+    Both,
+    Long,
+    Short,
+}
+
+impl From<PositionSideChoice> for PositionSide {
+    fn from(s: PositionSideChoice) -> Self {
+        match s {
+            PositionSideChoice::Both => PositionSide::Both,
+            PositionSideChoice::Long => PositionSide::Long,
+            PositionSideChoice::Short => PositionSide::Short,
+        }
+    }
+}
+
+impl From<PositionSide> for PositionSideChoice {
+    fn from(s: PositionSide) -> Self {
+        match s {
+            PositionSide::Both => Self::Both,
+            PositionSide::Long => Self::Long,
+            PositionSide::Short => Self::Short,
+        }
+    }
+}
+
 // `FuturesPositionDirection` on the wire.
 #[derive(Debug, Clone, Copy, Serialize, ToSchema)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
@@ -246,9 +279,12 @@ pub struct FuturesMarketBody {
     min_notional: String,
     maker_fee_bps: u32,
     taker_fee_bps: u32,
+    /// Max leverage of the first bracket (RSK-6)
     max_leverage: u32,
-    /// Maintenance margin rate, bps (RSK-3)
+    /// Maintenance margin rate of the first bracket, bps (RSK-3)
     mmr_bps: u32,
+    /// The risk-limit tiers, ascending by notional (RSK-50)
+    brackets: Vec<FuturesBracketBody>,
     #[schema(inline)]
     status: MarketStatusBody,
     #[schema(required = true)]
@@ -270,9 +306,43 @@ impl From<FuturesMarket> for FuturesMarketBody {
             taker_fee_bps: m.taker_fee_bps,
             max_leverage: m.max_leverage,
             mmr_bps: m.mmr_bps,
+            brackets: m.brackets.into_iter().map(Into::into).collect(),
             status: m.status.into(),
             last_price: m.last_price,
             mark_price: m.mark_price,
+        }
+    }
+}
+
+// One risk-limit tier of a perp market (RSK-6, RSK-50). Amounts are settle-asset decimal strings.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[schema(as = FuturesBracket)]
+pub struct FuturesBracketBody {
+    /// 1 for the lowest notional
+    bracket: u32,
+    /// The cap of the bracket below (exclusive); 0 for the first
+    notional_floor: String,
+    /// Highest notional of the bracket (inclusive); null for the last, unbounded one
+    #[schema(required = true)]
+    notional_cap: Option<String>,
+    /// Highest leverage of a position whose notional at mark falls in the bracket
+    max_leverage: u32,
+    /// Maintenance margin rate, bps
+    mmr_bps: u32,
+    /// Deducted from notional × MMR so the maintenance margin is continuous at the floor
+    maintenance_amount: String,
+}
+
+impl From<FuturesBracket> for FuturesBracketBody {
+    fn from(b: FuturesBracket) -> Self {
+        Self {
+            bracket: b.bracket,
+            notional_floor: b.notional_floor,
+            notional_cap: b.notional_cap,
+            max_leverage: b.max_leverage,
+            mmr_bps: b.mmr_bps,
+            maintenance_amount: b.maintenance_amount,
         }
     }
 }
@@ -323,6 +393,9 @@ pub struct FuturesOrderBody {
     parent_order_id: Option<String>,
     created_at: DateTime<Utc>,
     updated_at: DateTime<Utc>,
+    /// The position the order trades (RSK-53)
+    #[schema(inline)]
+    position_side: PositionSideChoice,
 }
 
 impl From<FuturesOrder> for FuturesOrderBody {
@@ -348,6 +421,7 @@ impl From<FuturesOrder> for FuturesOrderBody {
             parent_order_id: o.parent_order_id.map(|id| id.to_string()),
             created_at: o.created_at,
             updated_at: o.updated_at,
+            position_side: o.position_side.into(),
         }
     }
 }
@@ -360,7 +434,7 @@ pub struct FuturesTradeBody {
     /// The trade id, as digits
     id: String,
     symbol: String,
-    /// The member's order, as digits
+    /// The member's order, as digits (`0` for an ADL reduction, RSK-52)
     order_id: String,
     #[schema(inline)]
     side: SideChoice,
@@ -373,6 +447,9 @@ pub struct FuturesTradeBody {
     /// The realized PnL of the fill, settle asset
     realized_pnl: String,
     created_at: DateTime<Utc>,
+    /// The position the fill settled on (RSK-53)
+    #[schema(inline)]
+    position_side: PositionSideChoice,
 }
 
 impl From<FuturesTrade> for FuturesTradeBody {
@@ -389,6 +466,7 @@ impl From<FuturesTrade> for FuturesTradeBody {
             fee: t.fee,
             realized_pnl: t.realized_pnl,
             created_at: t.created_at,
+            position_side: t.position_side.into(),
         }
     }
 }
@@ -424,6 +502,35 @@ pub struct FuturesPositionBody {
     liquidation_price: Option<String>,
     realized_pnl: String,
     updated_at: DateTime<Utc>,
+    /// `BOTH` in one-way mode, `LONG` or `SHORT` in hedge mode (RSK-53)
+    #[schema(inline)]
+    position_side: PositionSideChoice,
+    /// The member's margin type on the market (RSK-51); a cross position has no liquidation price
+    /// of its own
+    margin_type: MarginTypeBody,
+    /// The position's ADL queue quintile at the mark (RSK-52): 5 is the first fifth of the queue
+    /// of its direction, 1 the last; 0 outside the queue (not in profit, flat or no mark)
+    #[schema(minimum = 0, maximum = 5)]
+    adl_quintile: u8,
+}
+
+// A member's margin type on a perp market (RSK-51).
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, ToSchema, PartialEq, Eq)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+#[schema(as = FuturesMarginType)]
+pub enum MarginTypeBody {
+    Isolated,
+    Cross,
+}
+
+impl MarginTypeBody {
+    /// The domain type.
+    pub fn domain(self) -> MarginType {
+        match self {
+            Self::Isolated => MarginType::Isolated,
+            Self::Cross => MarginType::Cross,
+        }
+    }
 }
 
 impl From<FuturesPosition> for FuturesPositionBody {
@@ -447,6 +554,13 @@ impl From<FuturesPosition> for FuturesPositionBody {
             liquidation_price: p.liquidation_price,
             realized_pnl: p.realized_pnl,
             updated_at: p.updated_at,
+            margin_type: if p.margin_type == MarginType::Cross.as_api() {
+                MarginTypeBody::Cross
+            } else {
+                MarginTypeBody::Isolated
+            },
+            position_side: p.position_side.into(),
+            adl_quintile: p.adl_quintile,
         }
     }
 }

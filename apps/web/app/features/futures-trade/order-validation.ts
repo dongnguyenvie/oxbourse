@@ -1,5 +1,20 @@
 import { decimalsOf, floorToStep, notionalOf, parseScaled, pow10 } from '~/features/spot-trade';
-import type { PerpDraft, PerpIssue, PerpMarket, SettleFunds } from './futures-trade-types';
+import type { PerpDraft, PerpIssue, PerpMarket, PerpPositionSide, SettleFunds } from './futures-trade-types';
+
+/**
+ * The `positionSide` an order carries (RSK-53): `BOTH` in one-way mode; in hedge mode a buy opens
+ * the long side and closes the short one, a sell the other way.
+ */
+export function positionSideOf(draft: Pick<PerpDraft, 'side' | 'intent'>, hedge: boolean): PerpPositionSide {
+  if (!hedge) return 'BOTH';
+  const long = draft.side === 'BUY' ? draft.intent === 'OPEN' : draft.intent === 'CLOSE';
+  return long ? 'LONG' : 'SHORT';
+}
+
+/** Whether the order only reduces a position: reduce-only in one-way mode, a close in hedge mode (FUT-4, RSK-53). */
+export function reducesOnly(draft: Pick<PerpDraft, 'reduceOnly' | 'intent'>, hedge: boolean): boolean {
+  return hedge ? draft.intent === 'CLOSE' : draft.reduceOnly;
+}
 
 /** Whether the order carries its own limit price (`LIMIT`, `STOP_LIMIT`). */
 export function hasLimitPrice(draft: Pick<PerpDraft, 'kind'>): boolean {
@@ -64,6 +79,7 @@ export function draftIssue(
   draft: PerpDraft,
   market: PerpMarket,
   funds: SettleFunds | null,
+  hedge = false,
 ): PerpIssue | null {
   if (!Number.isInteger(draft.leverage) || draft.leverage < 1 || draft.leverage > market.maxLeverage) {
     return 'LEVERAGE_OFF';
@@ -98,8 +114,8 @@ export function draftIssue(
     const scale = Math.max(decimalsOf(notional), decimalsOf(market.minNotional));
     if (parseScaled(notional, scale)! < parseScaled(market.minNotional, scale)!) return 'BELOW_MINIMUM';
   }
-  // A reduce-only order never takes new margin (FUT-4).
-  if (!draft.reduceOnly) {
+  // A reduce-only order (a close in hedge mode) never takes new margin (FUT-4, RSK-53).
+  if (!reducesOnly(draft, hedge)) {
     const need = marginNeeded(draft, market, funds);
     if (need !== null && funds && need > funds.availableMinor) return 'NOT_ENOUGH';
   }

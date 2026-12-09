@@ -78,7 +78,7 @@ pub async fn candles(
              MIN(price)::text AS low, (array_agg(price ORDER BY id DESC))[1]::text AS close, \
              SUM(quantity)::text AS volume, SUM(quote_quantity)::text AS quote_volume, \
              COUNT(*) AS trades \
-           FROM futures_trades WHERE symbol = $1 \
+           FROM futures_trades WHERE symbol = $1 AND adl_key IS NULL \
              AND ($3::timestamptz IS NULL OR created_at >= $3) \
              AND ($4::timestamptz IS NULL OR created_at <= $4) \
            GROUP BY 1 ORDER BY 1 DESC LIMIT $5) c ORDER BY open_at",
