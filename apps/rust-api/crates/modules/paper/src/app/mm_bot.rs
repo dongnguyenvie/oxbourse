@@ -9,26 +9,17 @@
 //! (MKD-2). The ladder never crosses itself: bids round down, asks round up, every order is
 //! post-only, and the old ladder is cancelled before a new one is placed (SPT-5).
 
-mod config;
-mod quote;
-
 use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use oxb_infra_index::{IndexLog, IndexTick, eventlog::EventLogIndex};
-use oxb_kernel_core::paging::PageInput;
-use oxb_mod_spot::app::{CancelAllSpotOrdersInput, Engine, PlaceSpotOrderInput, UseCases};
-use oxb_mod_spot::domain::{Market, OrderRequest, OrderType, Side, TimeInForce};
+use oxb_kernel_core::AppError;
 use rust_decimal::Decimal;
 
-use crate::adapters::{SpotAssets, SpotAudit, SpotDepth, SpotLedger, SpotMatching, SpotNotify};
-use crate::{AppRunError, Runtime};
+pub use super::mm_bot_config::{ConfigError, DEFAULT_KILL_FILE, MmConfig};
+pub use super::mm_bot_ports::{MmFill, MmFillPage, MmIndex, MmMarket, MmOrder, MmOrders, MmTick};
+pub use super::mm_bot_quote::{Filters, Params, Quote, QuoteSide, ladder, moved};
 
-pub use config::{ConfigError, DEFAULT_KILL_FILE, MmConfig};
-pub use quote::{Filters, Params, Quote, QuoteSide, ladder, moved};
-
-const COMPONENT: &str = "mm-bot";
 /// How often the net position is re-read from the member's fills.
 const INVENTORY_EVERY: Duration = Duration::from_secs(10);
 
@@ -75,46 +66,22 @@ impl RateLimit {
     }
 }
 
-/// The bot until `stop` resolves. Disabled: it only waits, like the other skeleton services.
+/// The bot until `stop` resolves: quotes through `orders` on the ticks of `index`. The caller has
+/// checked that `mm.enabled`.
 pub async fn run(
-    cfg: &oxb_kernel_config::Config,
+    mm: MmConfig,
+    orders: Arc<dyn MmOrders>,
+    index: Arc<dyn MmIndex>,
     stop: impl std::future::Future<Output = ()>,
-) -> Result<(), AppRunError> {
-    let mm = MmConfig::from_config(cfg).map_err(|e| AppRunError::component(COMPONENT, e))?;
-    if !mm.enabled {
-        tracing::info!("mm-bot disabled (MM_ENABLED is not true)");
-        stop.await;
-        return Ok(());
-    }
-    let rt = Runtime::build(cfg.clone()).await?;
-    let deps = &rt.deps;
-    let cases = UseCases::new(
-        deps.db.clone(),
-        deps.clock.clone(),
-        deps.jobs.clone(),
-        deps.events.clone(),
-        Arc::new(SpotLedger::new(deps)),
-        Arc::new(SpotNotify::new(deps)),
-        Engine {
-            matching: Arc::new(SpotMatching::new(deps)),
-            shards: cfg.engine.shards.clone(),
-            max_inflight: cfg.engine.max_inflight,
-            place_ttl: cfg.engine.spot_place_ttl,
-            depth: Arc::new(SpotDepth::new(deps)),
-        },
-        deps.guards.clone(),
-        Arc::new(SpotAssets::new(deps)),
-        Arc::new(SpotAudit::new(deps)),
-    );
-    let index = EventLogIndex::new(deps.eventlog.clone());
+) {
+    let rate = RateLimit::new(mm.max_orders_per_sec);
     let mut bot = Bot {
         mm,
-        cases,
+        orders,
         index,
         books: Default::default(),
-        rate: RateLimit::new(0),
+        rate,
     };
-    bot.rate = RateLimit::new(bot.mm.max_orders_per_sec);
     tracing::info!(symbols = ?bot.mm.symbols, levels = bot.mm.params.levels, "mm-bot running");
     tokio::pin!(stop);
     let mut tick = tokio::time::interval(bot.mm.refresh);
@@ -125,13 +92,12 @@ pub async fn run(
         }
     }
     bot.withdraw_all().await;
-    Ok(())
 }
 
 struct Bot {
     mm: MmConfig,
-    cases: UseCases,
-    index: EventLogIndex,
+    orders: Arc<dyn MmOrders>,
+    index: Arc<dyn MmIndex>,
     books: std::collections::BTreeMap<String, Book>,
     rate: RateLimit,
 }
@@ -143,7 +109,7 @@ impl Bot {
 
     async fn cycle(&mut self) {
         let killed = self.killed();
-        let markets = match self.cases.list_spot_markets().await {
+        let markets = match self.orders.served_markets().await {
             Ok(m) => m,
             Err(e) => {
                 tracing::warn!(error = %e, "mm-bot: markets");
@@ -151,10 +117,7 @@ impl Bot {
             }
         };
         for symbol in self.mm.symbols.clone() {
-            let market = markets
-                .iter()
-                .find(|(m, served)| m.symbol == symbol && *served)
-                .map(|(m, _)| m.clone());
+            let market = markets.iter().find(|m| m.symbol == symbol).cloned();
             let Some(market) = market else {
                 tracing::debug!(%symbol, "mm-bot: no served market");
                 continue;
@@ -167,16 +130,12 @@ impl Bot {
 
     /// The fresh, non-degraded index price of `symbol` (MKD-2, PAP-11).
     async fn index_price(&self, symbol: &str) -> Option<Decimal> {
-        let tick: IndexTick = self.index.latest(symbol).await.ok().flatten()?;
+        let tick = self.index.latest(symbol).await.ok().flatten()?;
         let age = chrono::Utc::now().timestamp_millis() - tick.at_ms;
         (!tick.degraded && age <= self.mm.index_stale_ms).then_some(tick.price)
     }
 
-    async fn quote(
-        &mut self,
-        market: &Market,
-        killed: bool,
-    ) -> Result<(), oxb_kernel_core::AppError> {
+    async fn quote(&mut self, market: &MmMarket, killed: bool) -> Result<(), AppError> {
         let symbol = market.symbol.clone();
         let price = if killed {
             None
@@ -206,21 +165,11 @@ impl Bot {
             return Ok(());
         }
         let inventory = self.inventory(&symbol).await?;
-        let filters = Filters {
-            tick_size: market.tick_size,
-            step_size: market.step_size,
-            min_notional: market.min_notional,
-        };
-        let quotes = ladder(index, inventory, &self.mm.params, &filters);
+        let quotes = ladder(index, inventory, &self.mm.params, &market.filters);
         if !self.rate.take() {
             return Ok(());
         }
-        self.cases
-            .cancel_all_spot_orders(CancelAllSpotOrdersInput {
-                member_id: self.mm.member_id,
-                symbol: Some(symbol.clone()),
-            })
-            .await?;
+        self.orders.cancel_all(self.mm.member_id, &symbol).await?;
         let book = self.books.entry(symbol.clone()).or_default();
         book.round += 1;
         let round = book.round;
@@ -230,25 +179,19 @@ impl Bot {
                 tracing::warn!(%symbol, "mm-bot: order rate limit reached, ladder cut short");
                 break;
             }
-            let side = match q.side {
-                QuoteSide::Buy => Side::Buy,
-                QuoteSide::Sell => Side::Sell,
+            let side_name = match q.side {
+                QuoteSide::Buy => "buy",
+                QuoteSide::Sell => "sell",
             };
             let res = self
-                .cases
-                .place_spot_order(PlaceSpotOrderInput {
+                .orders
+                .place_post_only(MmOrder {
                     member_id: self.mm.member_id,
                     symbol: symbol.clone(),
-                    request: OrderRequest {
-                        side,
-                        order_type: OrderType::Limit,
-                        time_in_force: Some(TimeInForce::PostOnly),
-                        price: Some(q.price),
-                        quantity: Some(q.quantity),
-                        quote_quantity: None,
-                    },
-                    client_order_id: None,
-                    idempotency_key: format!("mm:{symbol}:{round}:{}:{}", side.as_str(), q.level),
+                    side: q.side,
+                    price: q.price,
+                    quantity: q.quantity,
+                    idempotency_key: format!("mm:{symbol}:{round}:{side_name}:{}", q.level),
                 })
                 .await;
             match res {
@@ -264,46 +207,33 @@ impl Bot {
 
     /// The net base position of the member on `symbol`: bought minus sold, from its fills,
     /// refreshed every [`INVENTORY_EVERY`].
-    async fn inventory(&mut self, symbol: &str) -> Result<Decimal, oxb_kernel_core::AppError> {
+    async fn inventory(&mut self, symbol: &str) -> Result<Decimal, AppError> {
         if let Some((v, at)) = self.books.get(symbol).and_then(|b| b.inventory)
             && at.elapsed() < INVENTORY_EVERY
         {
             return Ok(v);
         }
         let mut net = Decimal::ZERO;
-        let mut input = PageInput {
-            first: 100,
-            after: None,
-        };
+        let mut after = None;
         loop {
-            let page = self
-                .cases
-                .list_spot_my_trades(self.mm.member_id, Some(symbol), &input)
-                .await?;
-            for t in &page.data {
-                let q: Decimal = t.quantity.parse().unwrap_or_default();
-                if t.side == Side::Buy.as_str() {
-                    net += q;
-                } else {
-                    net -= q;
+            let page = self.orders.fills(self.mm.member_id, symbol, after).await?;
+            for f in &page.fills {
+                match f.side {
+                    QuoteSide::Buy => net += f.quantity,
+                    QuoteSide::Sell => net -= f.quantity,
                 }
             }
-            if !page.page_info.has_next_page {
-                break;
+            match page.next {
+                Some(next) => after = Some(next),
+                None => break,
             }
-            input.after = page.page_info.end_cursor;
         }
         self.books.entry(symbol.to_owned()).or_default().inventory = Some((net, Instant::now()));
         Ok(net)
     }
 
-    async fn withdraw(&mut self, symbol: &str) -> Result<(), oxb_kernel_core::AppError> {
-        self.cases
-            .cancel_all_spot_orders(CancelAllSpotOrdersInput {
-                member_id: self.mm.member_id,
-                symbol: Some(symbol.to_owned()),
-            })
-            .await?;
+    async fn withdraw(&mut self, symbol: &str) -> Result<(), AppError> {
+        self.orders.cancel_all(self.mm.member_id, symbol).await?;
         if let Some(b) = self.books.get_mut(symbol) {
             b.quoted_at = None;
         }

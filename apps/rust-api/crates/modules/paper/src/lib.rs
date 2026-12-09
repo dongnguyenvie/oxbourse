@@ -18,6 +18,7 @@ pub mod infra;
 /// The ledger DTOs of the `PaperLedger` trait, for the adapter that implements it.
 pub use oxb_mod_ledger_port as ledger_port;
 
+pub use crate::app::mm_bot::{self, MmConfig, MmIndex, MmOrders};
 pub use crate::app::{PaperEntry, PaperLedger, PaperStakes};
 pub use crate::domain::{ASSET_CODE, FAUCET_ACCOUNT, Move};
 
