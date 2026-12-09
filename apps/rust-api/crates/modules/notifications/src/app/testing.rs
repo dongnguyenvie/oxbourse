@@ -1,25 +1,24 @@
 //! The `UseCases` harness of the unit tests (RB-5.12): the real `PgStore` on `TEST_DATABASE_URL`
 //! (the repositories are SQL, so an in-memory copy would test the copy), fakes of the consumer
-//! traits, a recording queue that keeps the enqueue options, the memory audit writer, a fake push
-//! sender and a capturing mailer. Every test works on its own rows (random ids) and never reads
+//! traits, a recording queue that keeps the enqueue options, the memory audit writer and a
+//! capturing mailer. Every test works on its own rows (random ids) and never reads
 //! global state. Without the variable, [`Harness::with_db`] is `None` and the test returns.
 #![allow(dead_code, clippy::unwrap_used, clippy::expect_used)]
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use chrono::{DateTime, TimeZone, Utc};
 use oxb_infra_audit::MemoryAuditWriter;
 use oxb_infra_cache::CacheError;
-use oxb_infra_cache::memory::MemoryCache;
 use oxb_infra_mailer::{Renderer, TemplatedMailer};
 use oxb_infra_queue::{BoxFuture, EnqueueOptions, Queue, QueueError};
 use oxb_infra_ratelimit::{Limiter, Outcome, Rule};
 use oxb_kernel_core::{AppError, Clock};
 use oxb_kernel_db::Db;
 use oxb_kernel_http::Guards;
-use oxb_kernel_testkit::{CaptureMailer, FakePush};
+use oxb_kernel_testkit::CaptureMailer;
 use oxb_mod_users_port::notifications::{MailAudienceMember, MailAudienceQuery, MailMember};
 
 use super::*;
@@ -107,17 +106,14 @@ impl Limiter for OpenLimiter {
     }
 }
 
-/// What the other modules answer, one switchboard for the five consumer traits.
+/// What the other modules answer, one switchboard for the consumer traits.
 #[derive(Default)]
 pub struct World {
-    pub accounts: Mutex<HashMap<String, PushAccount>>,
+    /// The locale of each member the module knows.
+    pub accounts: Mutex<HashMap<String, String>>,
     pub members: Mutex<HashMap<String, MailMember>>,
     pub audience: Mutex<Vec<MailAudienceMember>>,
     pub queries: Mutex<Vec<MailAudienceQuery>>,
-    pub blocked: Mutex<HashSet<String>>,
-    pub open: Mutex<Option<bool>>,
-    pub viewing: Mutex<bool>,
-    pub unread: Mutex<i64>,
     pub admins: Mutex<HashMap<String, String>>,
 }
 
@@ -125,38 +121,8 @@ pub struct Fake(pub Arc<World>);
 
 #[async_trait]
 impl Accounts for Fake {
-    async fn account(&self, id: &str) -> Result<Option<PushAccount>, AppError> {
-        Ok(self.0.accounts.lock().unwrap().get(id).cloned())
-    }
     async fn locale(&self, id: &str) -> Result<Option<String>, AppError> {
-        Ok(self
-            .0
-            .accounts
-            .lock()
-            .unwrap()
-            .get(id)
-            .map(|a| a.locale.clone()))
-    }
-}
-
-#[async_trait]
-impl Blocks for Fake {
-    async fn blocked_among(&self, _: &str, ids: &[String]) -> Result<HashSet<String>, AppError> {
-        let b = self.0.blocked.lock().unwrap();
-        Ok(ids.iter().filter(|i| b.contains(*i)).cloned().collect())
-    }
-}
-
-#[async_trait]
-impl Chats for Fake {
-    async fn conversation_open(&self, _: &str) -> Result<Option<bool>, AppError> {
-        Ok(*self.0.open.lock().unwrap())
-    }
-    async fn is_viewing(&self, _: &str, _: &str) -> bool {
-        *self.0.viewing.lock().unwrap()
-    }
-    async fn unread_messages(&self, _: &str) -> Result<i64, AppError> {
-        Ok(*self.0.unread.lock().unwrap())
+        Ok(self.0.accounts.lock().unwrap().get(id).cloned())
     }
 }
 
@@ -233,15 +199,6 @@ pub fn member(id: &str, email: &str, locale: &str) -> MailMember {
     }
 }
 
-pub fn account(locale: &str) -> PushAccount {
-    PushAccount {
-        status: "ACTIVE".into(),
-        first_name: Some("Ann".into()),
-        locale: locale.to_owned(),
-        purged: false,
-    }
-}
-
 /// The use cases and the fakes a test reads back.
 pub struct Harness {
     pub cases: Arc<UseCases>,
@@ -250,7 +207,6 @@ pub struct Harness {
     pub world: Arc<World>,
     pub queue: Arc<RecQueue>,
     pub audit: Arc<MemoryAuditWriter>,
-    pub push: Arc<FakePush>,
     pub mailer: Arc<CaptureMailer>,
 }
 
@@ -278,10 +234,8 @@ impl Harness {
             Utc.with_ymd_and_hms(2026, 11, 8, 12, 0, 0).unwrap(),
         )));
         let world = Arc::new(World::default());
-        *world.open.lock().unwrap() = Some(true);
         let queue = Arc::new(RecQueue::default());
         let audit = Arc::new(MemoryAuditWriter::new());
-        let push = Arc::new(FakePush::new());
         let mailer = Arc::new(CaptureMailer::new());
         let fake = || Fake(world.clone());
         let cases = Arc::new(UseCases::new(Components {
@@ -297,14 +251,10 @@ impl Harness {
             db: db.clone(),
             clock: clock.clone(),
             jobs: queue.clone(),
-            cache: Arc::new(MemoryCache::new(1000)),
-            push: push.clone(),
             guards: Arc::new(Guards::new()),
             consumers: Consumers {
                 members: Arc::new(fake()),
                 accounts: Arc::new(fake()),
-                blocks: Arc::new(fake()),
-                chats: Arc::new(fake()),
                 admins: Arc::new(fake()),
             },
         }));
@@ -315,7 +265,6 @@ impl Harness {
             world,
             queue,
             audit,
-            push,
             mailer,
         }
     }
@@ -331,7 +280,7 @@ impl Harness {
             .accounts
             .lock()
             .unwrap()
-            .insert(id.clone(), account(locale));
+            .insert(id.clone(), locale.to_owned());
         id
     }
 

@@ -18,13 +18,11 @@ oxb_infra_audit = { path = "../../infra/audit" }
 oxb_infra_cache = { path = "../../infra/cache", default-features = false }
 oxb_infra_events = { path = "../../infra/events", default-features = false }
 oxb_infra_mailer = { path = "../../infra/mailer", default-features = false }
-oxb_infra_push = { path = "../../infra/push", default-features = false }
 oxb_infra_queue = { path = "../../infra/queue", default-features = false }
 oxb_infra_ratelimit = { path = "../../infra/ratelimit", default-features = false }
 oxb_infra_security = { path = "../../infra/security" }
 oxb_mod_admin_port = { path = "../admin_port" }
 oxb_mod_auth_port = { path = "../auth_port" }
-oxb_mod_notifications_port = { path = "../notifications_port" }
 oxb_mod_users_port = { path = "../users_port" }
 async-trait.workspace = true
 aws-lc-rs.workspace = true

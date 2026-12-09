@@ -53,7 +53,7 @@ impl UseCases {
 mod tests {
     use super::*;
     use crate::app::Repository;
-    use crate::app::testing::{Harness, account, expo};
+    use crate::app::testing::{Harness, expo};
     use crate::infra::PgStore;
     use chrono::Duration;
 
@@ -88,7 +88,7 @@ mod tests {
             .accounts
             .lock()
             .unwrap()
-            .insert(u1.clone(), account("vi"));
+            .insert(u1.clone(), "vi".to_owned());
         let t1 = expo();
         h.cases
             .register_push_token(&u1, input(&t1, "d1"))
@@ -109,7 +109,7 @@ mod tests {
             .accounts
             .lock()
             .unwrap()
-            .insert(fr.clone(), account("fr"));
+            .insert(fr.clone(), "fr".to_owned());
         h.cases
             .register_push_token(&fr, input(&expo(), "d"))
             .await
@@ -149,16 +149,6 @@ mod tests {
         let got = tokens(u2.clone()).await;
         assert_eq!((got.len(), got[0].device_id.as_str()), (1, "d10"));
 
-        // a disabled token is enabled again by registering it
-        PgStore
-            .disable_tokens(h.db.conn(), std::slice::from_ref(&t2), h.now())
-            .await
-            .unwrap();
-        assert!(tokens(u2.clone()).await.is_empty());
-        h.cases
-            .register_push_token(&u2, input(&t2, "d10"))
-            .await
-            .unwrap();
         assert_eq!(tokens(u2).await.len(), 1);
     }
 }

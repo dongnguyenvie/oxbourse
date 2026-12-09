@@ -1351,16 +1351,6 @@
       "expired": "The last download has expired. You can request a new one.",
       "failed": "We could not prepare your file. Please try again."
     },
-    "notifications": {
-      "title": "Notifications",
-      "hint": "Push notifications on your phones. These choices apply on all your devices.",
-      "types": {
-        "newMessage": {
-          "title": "Messages",
-          "body": "When a member sends you a message."
-        }
-      }
-    },
     "marketingEmail": {
       "title": "Email",
       "label": "Tips, news and offers by email",

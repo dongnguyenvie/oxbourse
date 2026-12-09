@@ -144,7 +144,7 @@ Code: `apps/web/app/pages/app/settings/**`, `apps/web/app/features/settings`. Sa
 | WEB-43 | (withdrawn) |
 | WEB-43a | (withdrawn) |
 | WEB-44 | `/app/settings` holds links (safety center, data export) and the notifications card on the left, and Language and Account on the right (one column on phones). |
-| WEB-44a | Settings has a Notifications card with the push toggle of NTF-13 (messages). The web sends no push itself; the toggle is per member, so it sets what the phones get. Saved at once with `updateNotificationPreferences`, rolled back with an alert on error. |
+| WEB-44a | (withdrawn) |
 | WEB-45 | (withdrawn) |
 | WEB-46 | Language EN / VI switches the i18n locale (and the cookie) immediately, then saves it with `updateLocale`; a failed save keeps the local choice and says so. |
 | WEB-46a | Privacy: the "Help improve the app" switch calls `setAnalyticsConsent` (ENG-11); the choice is stored in this browser and is off until turned on. |

@@ -6,34 +6,11 @@ use oxb_kernel_core::enums::{CampaignSegment, CampaignStatus};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use crate::domain::Preferences;
 use crate::domain::campaign::{
     CampaignContentRequest as Content, CampaignStats as Stats, CampaignView,
 };
 
 pub use oxb_kernel_http::OkAckResponse;
-
-/// Push toggles per notification type (NTF-13).
-#[derive(Debug, Serialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct NotificationPreferences {
-    new_message: bool,
-}
-
-#[derive(Debug, Serialize, ToSchema)]
-pub struct NotificationPreferencesResponse {
-    preferences: NotificationPreferences,
-}
-
-impl From<Preferences> for NotificationPreferencesResponse {
-    fn from(p: Preferences) -> Self {
-        Self {
-            preferences: NotificationPreferences {
-                new_message: p.new_message,
-            },
-        }
-    }
-}
 
 use oxb_kernel_core::validate::invalid;
 

@@ -154,7 +154,7 @@ baseline once, while it has no deployed database (§3.7).
 | Tables | Decision |
 |---|---|
 | `admin_*`, `app_configs`, `legal_documents`, `identities`, `sessions`, `consents`, `files`, `support_requests`, `daily_metrics`, `data_exports`, `users` | Keep |
-| `push_tokens`, `notification_preferences`, `marketing_*`, `email_suppressions`, `campaigns`, `campaign_deliveries` | Keep |
+| `push_tokens`, `marketing_*`, `email_suppressions`, `campaigns`, `campaign_deliveries` | Keep |
 | `photos`, `blocks`, `reports`, `moderation_*`, `ban_*`, `store_*`, `entitlements`, `conversations`, `conversation_members`, `messages` | With their module |
 | `crates/modules/users/src/domain/registry.rs` | Drop the rows of removed tables (`check:user-data` fails on a listed table that does not exist) |
 | `crates/bins/cli/src/seed.rs` | Keep (legal v1, app config, first admin only, ENG-403; there are no sample members) |

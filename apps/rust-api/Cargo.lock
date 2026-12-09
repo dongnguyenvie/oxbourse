@@ -4185,7 +4185,6 @@ dependencies = [
  "oxb_infra_cache",
  "oxb_infra_events",
  "oxb_infra_mailer",
- "oxb_infra_push",
  "oxb_infra_queue",
  "oxb_infra_ratelimit",
  "oxb_infra_security",
@@ -4197,7 +4196,6 @@ dependencies = [
  "oxb_kernel_testkit",
  "oxb_mod_admin_port",
  "oxb_mod_auth_port",
- "oxb_mod_notifications_port",
  "oxb_mod_users_port",
  "reqwest",
  "serde",
@@ -4209,13 +4207,6 @@ dependencies = [
  "utoipa",
  "uuid",
  "x509-parser",
-]
-
-[[package]]
-name = "oxb_mod_notifications_port"
-version = "0.0.0"
-dependencies = [
- "oxb_kernel_core",
 ]
 
 [[package]]
