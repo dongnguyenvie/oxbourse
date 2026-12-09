@@ -256,6 +256,8 @@ pub struct Engine {
     pub shards: BTreeMap<String, u32>,
     /// `ENGINE_MAX_INFLIGHT`.
     pub max_inflight: usize,
+    /// `SPOT_PLACE_TTL_S`: a place command's deadline is the order's creation plus this (SPT-14).
+    pub place_ttl: std::time::Duration,
 }
 
 /// The use cases of the module on their shared components.

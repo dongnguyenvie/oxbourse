@@ -62,6 +62,16 @@ pub fn encode_command(c: &ShardCommand) -> Result<Vec<u8>, CodecError> {
             w.symbol(symbol)?;
             w.command(command);
         }
+        ShardCommand::PlaceUntil {
+            symbol,
+            order,
+            deadline_ms,
+        } => {
+            w.u8(2);
+            w.symbol(symbol)?;
+            w.order(order);
+            w.u64(*deadline_ms);
+        }
     }
     Ok(w.0)
 }
@@ -77,6 +87,11 @@ pub fn decode_command(bytes: &[u8], seq: u64) -> Result<ShardCommand, CodecError
         1 => ShardCommand::Book {
             symbol: r.symbol()?,
             command: r.command(Seq(seq))?,
+        },
+        2 => ShardCommand::PlaceUntil {
+            symbol: r.symbol()?,
+            order: r.order(Seq(seq))?,
+            deadline_ms: r.u64()?,
         },
         tag => {
             return Err(CodecError::Tag {
@@ -357,6 +372,7 @@ impl W {
                     RejectReason::PostOnlyWouldTake => 3,
                     RejectReason::FokUnfillable => 4,
                     RejectReason::NoLiquidity => 5,
+                    RejectReason::DeadlinePassed => 6,
                 });
             }
             Event::Trade(t) => {
@@ -584,6 +600,7 @@ impl<'a> R<'a> {
                     3 => RejectReason::PostOnlyWouldTake,
                     4 => RejectReason::FokUnfillable,
                     5 => RejectReason::NoLiquidity,
+                    6 => RejectReason::DeadlinePassed,
                     tag => {
                         return Err(CodecError::Tag {
                             what: "reject",

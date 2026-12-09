@@ -3,7 +3,7 @@ title: "OXB-14.32 Spot: a late-delivered place command must never rest after the
 id: OXB-14.32
 kind: phase
 plan: OXB-14
-status: in-progress
+status: done
 area: rust
 model: opus
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 32
 started: "2026-12-09"
-started_at: "2026-12-09T16:22:39.973Z"
+finished: "2026-12-09"
+minutes: 15
 ---
 
 # OXB-14.32 Spot: a late-delivered place command must never rest after the sweep released its hold
@@ -66,14 +67,14 @@ record log time); `SPOT_PLACE_TTL_S` in the engine wiring of SPT-14.
 
 ## Acceptance
 
-- [ ] A place command stored after its deadline is rejected by the engine (`expired`), on the
+- [x] A place command stored after its deadline is rejected by the engine (`expired`), on the
       live service and on replay alike.
-- [ ] The sweep never releases an order before its deadline plus the skew margin.
-- [ ] The late-delivery flow test passes; it fails without the deadline.
+- [x] The sweep never releases an order before its deadline plus the skew margin.
+- [x] The late-delivery flow test passes; it fails without the deadline.
 
 ## Gates
 
-- [ ] `pnpm gates:rust`, `pnpm lint:spec`, `cargo test` of the touched crates (Postgres test with
+- [x] `pnpm gates:rust`, `pnpm lint:spec`, `cargo test` of the touched crates (Postgres test with
       `TEST_DATABASE_URL`).
 
 ## Notes
@@ -81,3 +82,4 @@ record log time); `SPOT_PLACE_TTL_S` in the engine wiring of SPT-14.
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 15m: PlaceUntil carries created_at + SPOT_PLACE_TTL_S; the engine rejects (deadline_passed) a record stored after it, on log time only; the sweep waits for deadline + 5 s skew; spot_flows late-delivery test fails before (Accepted, Rested), passes after

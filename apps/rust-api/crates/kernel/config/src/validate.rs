@@ -138,6 +138,11 @@ impl Config {
         );
         positive(errs, "SNAPSHOT_EVERY", self.engine.snapshot_every > 0);
         positive(errs, "ENGINE_MAX_INFLIGHT", self.engine.max_inflight > 0);
+        positive(
+            errs,
+            "SPOT_PLACE_TTL_S",
+            !self.engine.spot_place_ttl.is_zero(),
+        );
         if self.engine.eventlog_driver == crate::EventLogDriver::Jetstream
             && self.engine.nats_url.is_none()
         {

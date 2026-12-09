@@ -285,7 +285,7 @@ impl Router<'_> {
                 });
             }
             self.next += 1;
-            if let Err(e) = self.route(record.seq, &record.payload).await {
+            if let Err(e) = self.route(record.seq, record.at_ms, &record.payload).await {
                 break Err(e);
             }
             if record.seq % self.settings.snapshot_every.max(1) == 0 {
@@ -303,7 +303,9 @@ impl Router<'_> {
         result.map(|()| threads)
     }
 
-    async fn route(&mut self, seq: u64, payload: &[u8]) -> Result<(), MatchingError> {
+    /// Routes the record of `seq` the log stored at `at_ms` (a `PlaceUntil` past its deadline is
+    /// answered here, never sent to its book: SPT-14).
+    async fn route(&mut self, seq: u64, at_ms: u64, payload: &[u8]) -> Result<(), MatchingError> {
         let Ok(command) = codec::decode_command(payload, seq) else {
             self.push(Pending::Ready(EventBatch {
                 seq,
@@ -331,29 +333,38 @@ impl Router<'_> {
                     outcome,
                 })
             }
-            ShardCommand::Book { symbol, command } => match self.books.get(&symbol) {
-                None => Pending::Ready(EventBatch {
-                    seq,
-                    symbol: Some(symbol),
-                    outcome: Outcome::UnknownSymbol,
-                }),
-                Some(book) => {
-                    let (reply, events) = oneshot::channel();
-                    book.tx
-                        .send(Job::Execute {
+            ShardCommand::Book { .. } | ShardCommand::PlaceUntil { .. } => {
+                let symbol = command.symbol().clone();
+                match (self.books.get(&symbol), command.book_command(at_ms)) {
+                    (Some(book), Some(Ok(command))) => {
+                        let (reply, events) = oneshot::channel();
+                        book.tx
+                            .send(Job::Execute {
+                                seq,
+                                command,
+                                reply,
+                            })
+                            .await
+                            .map_err(|_| MatchingError::Book(symbol.to_string()))?;
+                        Pending::Book {
                             seq,
-                            command,
-                            reply,
-                        })
-                        .await
-                        .map_err(|_| MatchingError::Book(symbol.to_string()))?;
-                    Pending::Book {
-                        seq,
-                        symbol,
-                        events,
+                            symbol,
+                            events,
+                        }
                     }
+                    (Some(_), Some(Err(reject))) => Pending::Ready(EventBatch {
+                        seq,
+                        symbol: Some(symbol),
+                        outcome: Outcome::Events(vec![reject]),
+                    }),
+                    // `book_command` is `Some` for every book record
+                    (None, _) | (Some(_), None) => Pending::Ready(EventBatch {
+                        seq,
+                        symbol: Some(symbol),
+                        outcome: Outcome::UnknownSymbol,
+                    }),
                 }
-            },
+            }
         };
         self.push(pending).await;
         Ok(())

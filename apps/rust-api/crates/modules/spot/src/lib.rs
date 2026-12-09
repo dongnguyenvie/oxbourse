@@ -79,6 +79,7 @@ impl SpotModule {
                     depth: providers.depth,
                     shards: deps.config.engine.shards.clone(),
                     max_inflight: deps.config.engine.max_inflight,
+                    place_ttl: deps.config.engine.spot_place_ttl,
                 },
                 deps.guards.clone(),
                 providers.assets,

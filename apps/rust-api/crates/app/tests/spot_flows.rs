@@ -7,7 +7,11 @@
 //!   was never stored, the sweep rejects it (`engine_unavailable`) and releases the hold once it
 //!   is stale, exactly once;
 //! - when the command was stored (a lost ack), the engine books it and the order keeps its hold:
-//!   the sweep leaves it alone.
+//!   the sweep leaves it alone;
+//! - a place command delivered after the sweep released its order (past its deadline) is rejected
+//!   by the engine (`deadline_passed`) and never rests on the released hold.
+//!
+//! The memory event log stamps records with the test's clock, so a late delivery is a clock step.
 //!
 //! Needs `TEST_DATABASE_URL` (a Postgres migrated by `oxb_bin_cli migrate up`); skipped when unset.
 //! Every test uses its own market, member and shard number.
@@ -26,8 +30,9 @@ use oxb_app::adapters::{
     LedgerAdmin, SpotAssets, SpotAudit, SpotDepth, SpotLedger, SpotMatching, SpotNotify,
 };
 use oxb_app::matching::{MemorySnapshotStore, ShardSettings, run_shard};
+use oxb_infra_eventlog::memory::MemoryEventLog;
 use oxb_kernel_config::{Config, Vars};
-use oxb_kernel_core::{AppError, FixedClock};
+use oxb_kernel_core::{AppError, Clock, FixedClock};
 use oxb_kernel_platform::Deps;
 use oxb_mod_ledger::port::{
     AccountKey, Amount, Book, EntryKind, NewEntry, NewPosting, Owner, Side as LedgerSide,
@@ -36,13 +41,16 @@ use oxb_mod_ledger::port::{
 use oxb_mod_ledger::{Ledger, LedgerModule};
 use oxb_mod_spot::app::{Answers, Engine, Matching, PlaceSpotOrderInput, UseCases};
 use oxb_mod_spot::domain::{
-    Answer, EngineOrder, MarketSpec, OrderRequest, OrderStatus, OrderType, PENDING_STALE, Side,
-    TimeInForce,
+    Answer, EngineEvent, EngineOrder, MarketSpec, OrderRequest, OrderStatus, OrderType, Outcome,
+    PLACE_CLOCK_SKEW, Side, TimeInForce,
 };
 use oxb_mod_spot::infra::{self as spot_infra, NewMarketRow};
 use rust_decimal::Decimal;
 use tokio::sync::oneshot;
 use uuid::Uuid;
+
+/// `SPOT_PLACE_TTL_S` of the harness.
+const TTL: Duration = Duration::from_secs(30);
 
 /// What a member is funded with, in USDT minor units.
 const FUNDS: i128 = 1_000_000_000_000;
@@ -54,12 +62,24 @@ enum Mode {
     FailUnsent,
     /// Stores the command, then fails (the ack is lost).
     LoseAck,
+    /// Fails now and keeps the command, for [`Faulty::deliver`] to store later (a late delivery).
+    Late,
 }
 
 /// The real matching on the event log, its place append failing as [`Mode`] says.
 struct Faulty {
     inner: SpotMatching,
     mode: Mutex<Mode>,
+    /// The place command [`Mode::Late`] held back.
+    held: Mutex<Option<(u32, String, EngineOrder)>>,
+}
+
+impl Faulty {
+    /// Stores the held place command now; its sequence.
+    async fn deliver(&self) -> u64 {
+        let (shard, symbol, order) = self.held.lock().unwrap().take().expect("a held command");
+        self.inner.place(shard, &symbol, &order).await.unwrap()
+    }
 }
 
 #[async_trait]
@@ -75,8 +95,14 @@ impl Matching for Faulty {
     }
     async fn place(&self, shard: u32, symbol: &str, order: &EngineOrder) -> Result<u64, AppError> {
         let mode = *self.mode.lock().unwrap();
-        if mode == Mode::LoseAck {
-            self.inner.place(shard, symbol, order).await?;
+        match mode {
+            Mode::FailUnsent => {}
+            Mode::LoseAck => {
+                self.inner.place(shard, symbol, order).await?;
+            }
+            Mode::Late => {
+                *self.held.lock().unwrap() = Some((shard, symbol.to_owned(), *order));
+            }
         }
         Err(AppError::new(
             503,
@@ -113,6 +139,7 @@ struct H {
     deps: Deps,
     clock: Arc<FixedClock>,
     ledger: Arc<Ledger>,
+    matching: Arc<Faulty>,
     usdt: Uuid,
     cases: Arc<UseCases>,
     symbol: String,
@@ -153,6 +180,11 @@ async fn harness(mode: Mode) -> Option<H> {
     let clock = Arc::new(FixedClock::new(Utc::now()));
     let mut deps = rt.deps.clone();
     deps.clock = clock.clone();
+    // the log stores records at the test's time
+    let stamp = clock.clone();
+    deps.eventlog = Arc::new(MemoryEventLog::with_stamp(Arc::new(move || {
+        u64::try_from(stamp.now().timestamp_millis()).unwrap()
+    })));
     let ledger = LedgerModule::new(&deps, Arc::new(LedgerAdmin::new(&deps))).ledger();
     let usdt = ledger
         .asset_by_code(deps.db.conn(), "USDT")
@@ -190,6 +222,7 @@ async fn harness(mode: Mode) -> Option<H> {
     let matching = Arc::new(Faulty {
         inner: SpotMatching::new(&deps),
         mode: Mutex::new(mode),
+        held: Mutex::new(None),
     });
     let cases = Arc::new(UseCases::new(
         deps.db.clone(),
@@ -199,10 +232,11 @@ async fn harness(mode: Mode) -> Option<H> {
         Arc::new(SpotLedger::new(&deps)),
         Arc::new(SpotNotify::new(&deps)),
         Engine {
-            matching,
+            matching: matching.clone(),
             depth: Arc::new(SpotDepth::new(&deps)),
             shards: BTreeMap::from([(symbol.clone(), shard)]),
             max_inflight: 1_000,
+            place_ttl: TTL,
         },
         deps.guards.clone(),
         Arc::new(SpotAssets::new(&deps)),
@@ -229,6 +263,7 @@ async fn harness(mode: Mode) -> Option<H> {
         deps,
         clock,
         ledger,
+        matching,
         usdt,
         cases,
         symbol,
@@ -381,7 +416,7 @@ async fn an_unsent_place_keeps_its_hold_until_the_sweep_releases_it_once() {
     assert_eq!(placed.order.status, OrderStatus::Pending);
     assert_eq!(h.balances(m).await, (FUNDS - HOLD, HOLD), "the hold stays");
 
-    // not stale yet: nothing moves
+    // the deadline has not passed: nothing moves
     h.settled().await;
     let swept = h
         .cases
@@ -391,7 +426,8 @@ async fn an_unsent_place_keeps_its_hold_until_the_sweep_releases_it_once() {
     assert_eq!(swept.released, 0);
     assert_eq!(h.status(m, placed.order.id).await.0, OrderStatus::Pending);
 
-    h.clock.advance(PENDING_STALE + Duration::from_secs(1));
+    h.clock
+        .advance(TTL + PLACE_CLOCK_SKEW + Duration::from_secs(1));
     let swept = h
         .cases
         .sweep_pending_orders(Duration::from_secs(5))
@@ -427,7 +463,8 @@ async fn a_lost_ack_books_the_order_with_its_hold_and_the_sweep_leaves_it() {
     h.settled().await;
     assert_eq!(h.status(m, placed.order.id).await.0, OrderStatus::New);
 
-    h.clock.advance(PENDING_STALE + Duration::from_secs(1));
+    h.clock
+        .advance(TTL + PLACE_CLOCK_SKEW + Duration::from_secs(1));
     let swept = h
         .cases
         .sweep_pending_orders(Duration::from_secs(5))
@@ -440,4 +477,58 @@ async fn a_lost_ack_books_the_order_with_its_hold_and_the_sweep_leaves_it() {
         (FUNDS - HOLD, HOLD),
         "a resting order keeps its hold"
     );
+}
+
+#[tokio::test]
+async fn a_place_delivered_after_the_sweep_released_it_is_rejected_never_rested() {
+    let h = harness!(Mode::Late);
+    let m = h.member().await;
+
+    let placed = h.buy(m).await;
+    assert!(!placed.answered);
+    assert_eq!(h.balances(m).await, (FUNDS - HOLD, HOLD));
+
+    // past the deadline the sweep finds no stored command: it rejects and releases
+    h.settled().await;
+    h.clock
+        .advance(TTL + PLACE_CLOCK_SKEW + Duration::from_secs(1));
+    let swept = h
+        .cases
+        .sweep_pending_orders(Duration::from_secs(5))
+        .await
+        .unwrap();
+    assert_eq!(swept.released, 1);
+    assert_eq!(h.balances(m).await, (FUNDS, 0), "the hold is released");
+
+    // the held command reaches the log now, after its deadline
+    let seq = h.matching.deliver().await;
+    let answer = h
+        .matching
+        .answer(h.shard, seq, Duration::from_secs(5))
+        .await
+        .unwrap()
+        .expect("the engine answers the late command");
+    let id = u64::try_from(placed.order.id).unwrap();
+    assert_eq!(
+        answer.outcome,
+        Outcome::Events(vec![EngineEvent::Rejected {
+            order: id,
+            reason: "deadline_passed",
+        }]),
+        "a command stored after its deadline never reaches the book"
+    );
+
+    // the projector's reject of the released order changes nothing
+    h.settled().await;
+    assert_eq!(
+        h.status(m, placed.order.id).await,
+        (OrderStatus::Rejected, Some("engine_unavailable".into()))
+    );
+    assert_eq!(h.balances(m).await, (FUNDS, 0));
+    let swept = h
+        .cases
+        .sweep_pending_orders(Duration::from_secs(5))
+        .await
+        .unwrap();
+    assert_eq!(swept.released, 0);
 }

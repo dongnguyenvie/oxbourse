@@ -1,15 +1,18 @@
-//! `spot.sweep-pending-orders` (SPT-14): every minute, resolves the `pending` orders older than
-//! [`PENDING_STALE`] against the command log, so a crash after the order commit or an append whose
-//! outcome is unknown never locks funds for good.
+//! `spot.sweep-pending-orders` (SPT-14): every minute, resolves the `pending` orders whose place
+//! deadline plus [`PLACE_CLOCK_SKEW`] has passed against the command log, so a crash after the
+//! order commit or an append whose outcome is unknown never locks funds for good.
 //!
-//! Per shard: the head `H` of `cmd.spot.<shard>` is read after every stale order's append attempt
-//! ended (it is older than [`PENDING_STALE`]), so each of their place commands that was stored is
-//! at or below `H`. Once the projector's cursor reaches `H`, every stored place command has been
-//! projected, and a place command that reached a book left `pending` (`OrderAccepted` or a
-//! reject). A stale order still `pending` then reached no book: never stored (`engine_unavailable`)
-//! or answered `UnknownSymbol` / `Malformed` before its `command_seq` was stored (that reason).
-//! The sweep rejects it and releases its hold under the shard's cursor lock, so it never races the
-//! projector. Replay-safe: every write is guarded on `pending`, the release key is the order's one
+//! Per shard: the head `H` of `cmd.spot.<shard>` is read after every such order's deadline plus
+//! the skew margin. A place command the log stores after that read has a log time past its
+//! deadline, so the engine answers it `OrderRejected { DeadlinePassed }` and it never reaches the
+//! book; the projector's reject of an order this sweep already rejected changes nothing and the
+//! ledger-writer finds its hold closed. Each of their place commands stored before is at or below
+//! `H`: once the projector's cursor reaches `H` it has been projected, and a place command that
+//! reached a book left `pending` (`OrderAccepted` or a reject). An order still `pending` then
+//! reached no book: never stored (`engine_unavailable`) or answered `UnknownSymbol` / `Malformed`
+//! before its `command_seq` was stored (that reason). The sweep rejects it and releases its hold
+//! under the shard's cursor lock, so it never races the projector. Replay-safe: every write is
+//! guarded on `pending`, the release key is the order's one
 //! [`release_key`](crate::domain::release_key); a run can repeat or overlap another (ENG-486).
 
 use std::time::Duration;
@@ -19,7 +22,7 @@ use oxb_kernel_core::AppError;
 
 use super::UseCases;
 use super::projector::reject_and_release;
-use crate::domain::{ENGINE_UNAVAILABLE, PENDING_STALE, bookless_reason};
+use crate::domain::{ENGINE_UNAVAILABLE, PLACE_CLOCK_SKEW, bookless_reason};
 use crate::infra;
 
 /// Orders one run resolves per shard; the rest wait for the next run.
@@ -38,7 +41,7 @@ const POLL: Duration = Duration::from_millis(200);
 /// What a sweep did.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Swept {
-    /// Stale `pending` orders rejected and released.
+    /// `pending` orders past their deadline rejected and released.
     pub released: usize,
     /// Shards left to the next run: their projector had not reached the head.
     pub deferred: usize,
@@ -86,8 +89,9 @@ impl UseCases {
     /// The released count of `shard`, or `None` when its projector did not reach the head.
     async fn sweep_shard(&self, shard: u32, catch_up: Duration) -> Result<Option<usize>, AppError> {
         let db_shard = i32::try_from(shard).map_err(AppError::internal)?;
-        let stale = chrono::Duration::from_std(PENDING_STALE).map_err(AppError::internal)?;
-        let before = self.clock.now() - stale;
+        let skew = chrono::Duration::from_std(PLACE_CLOCK_SKEW).map_err(AppError::internal)?;
+        // deadlines before this: no place command of those orders can reach a book any more
+        let before = self.clock.now() - skew;
         if infra::stale_pending(self.db.conn(), db_shard, before, BATCH)
             .await?
             .is_empty()

@@ -106,7 +106,7 @@ impl Feed {
             .unwrap()
         };
         let decoded = decode_command(&bytes, seq).ok();
-        let batch = self.reference.apply(seq, decoded.as_ref());
+        let batch = self.reference.apply(seq, 0, decoded.as_ref());
         if let (Some(sym), Outcome::Events(ev)) = (&batch.symbol, &batch.outcome) {
             let i = SYMBOLS.iter().position(|s| *s == sym.as_str()).unwrap();
             self.live[i].track(ev);

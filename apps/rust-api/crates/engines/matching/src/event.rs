@@ -20,6 +20,8 @@ pub enum RejectReason {
     FokUnfillable,
     /// A market order found no opposite order to price its slippage cap from.
     NoLiquidity,
+    /// A `PlaceUntil` record the log stored after its deadline (SPT-14): the book never saw it.
+    DeadlinePassed,
 }
 
 /// Why an order's remainder left the engine unfilled.
