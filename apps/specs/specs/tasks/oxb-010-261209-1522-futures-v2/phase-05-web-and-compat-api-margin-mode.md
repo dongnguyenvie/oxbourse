@@ -37,7 +37,7 @@ XUI-5, XAP-30; rules not yet specified are written into the spec in the same com
 <!-- Only these change. Shared wiring: per-owner files (one registration file per module) rather than
      one list two phases append to; a shared root file (package.json scripts, lockfile) names its owner. -->
 
-- Create: `apps/rust-api/migrations/20261210040401_futures_trade_sides.sql`,
+- Create: `apps/rust-api/migrations/20261210150000_futures_trade_sides.sql`,
   `apps/rust-api/crates/modules/futures/src/{app,http}/get_futures_margin_type.rs`,
   `apps/web/app/features/futures-trade/components/{futures-mode-controls,market-brackets}.vue`,
   `apps/web/app/features/futures-trade/composables/use-futures-modes.ts`,
