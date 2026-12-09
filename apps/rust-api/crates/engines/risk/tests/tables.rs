@@ -24,11 +24,12 @@ use oxb_engine_matching::{
     Command, MarketAmount, OrderId, OrderKind, RestingOrder, Seq, TimeInForce,
 };
 use oxb_engine_risk::{
-    Amount, Bracket, ContractUnits, Direction, Isolated, LIQUIDATION_ORDER_BIT, Leverage,
-    LiqAccount, LiqFlow, LiquidationConfig, LiquidationFill, LiquidationStage, Liquidator, Lots,
-    MarginTiers, MemberId, OrderRequest, Position, PositionBook, PriceTick, RiskError, Side, Ticks,
-    TriggerBook, WorkingType, check_order, fee_on, free_collateral, order_margin,
-    reduce_only_excess, settle_liquidation_fill,
+    Admission, Admitted, Amount, Bracket, Conditional, ContractUnits, Direction, Execution,
+    Isolated, LIQUIDATION_ORDER_BIT, Leverage, LiqAccount, LiqFlow, LiquidationConfig,
+    LiquidationFill, LiquidationStage, Liquidator, Lots, MarginTiers, MemberId, OrderRequest,
+    OrderSize, PerpOrder, PerpOrderKind, Position, PositionBook, PriceTick, RiskError, Side, Ticks,
+    TriggerAction, TriggerBook, TriggerCancel, TriggerKind, WorkingType, admit_order, check_order,
+    fee_on, free_collateral, order_margin, reduce_only_excess, settle_liquidation_fill,
 };
 
 /// One USDT in minor units.
@@ -1499,18 +1500,479 @@ mod mark {
 // Stop, stop-limit and TP/SL through the risk service: the trigger phase left by OXB-8.13
 // ---------------------------------------------------------------------------------------------
 
-#[test]
-#[ignore = "stop and TP/SL trigger phase (left by OXB-8.13, not yet created): STOP_MARKET / STOP_LIMIT fire on mark or last ticks through the risk service (FUT-3, FUT-6, FUT-7)"]
-fn stop_orders_fire_through_the_risk_service() {}
+/// A conditional order of `member` on `side` held by the book.
+fn cond(
+    id: u64,
+    member: u128,
+    side: Side,
+    trigger: TriggerKind,
+    stop: u64,
+    working_type: WorkingType,
+    size: OrderSize,
+) -> Conditional {
+    Conditional {
+        id: OrderId(id),
+        member: MemberId(member),
+        side,
+        trigger,
+        stop: px(stop),
+        working_type,
+        size,
+        reduce_only: trigger.is_tp_sl(),
+        execution: Execution::Market,
+        parent: None,
+        armed: true,
+    }
+}
+
+fn tick(source: WorkingType, price: u64, seq: u64) -> PriceTick {
+    PriceTick {
+        source,
+        price: px(price),
+        seq,
+    }
+}
+
+fn position_book(entries: &[(u128, Position)]) -> PositionBook {
+    let mut book = PositionBook::new(units());
+    for (m, p) in entries {
+        book.restore(MemberId(*m), *p);
+    }
+    book
+}
+
+fn submitted(actions: &[TriggerAction]) -> Vec<(u64, Command)> {
+    actions
+        .iter()
+        .filter_map(|a| match a {
+            TriggerAction::Submit(t) => Some((t.order.id.0, t.command)),
+            TriggerAction::Cancelled { .. } => None,
+        })
+        .collect()
+}
+
+fn market_buy_sell(side_lots: u64) -> OrderKind {
+    OrderKind::Market {
+        amount: MarketAmount::Base(Lots(side_lots)),
+    }
+}
+
+fn place_kind(command: &Command) -> OrderKind {
+    match command {
+        Command::Place(o) => o.kind,
+        other => panic!("not a place: {other:?}"),
+    }
+}
 
 #[test]
-#[ignore = "stop and TP/SL trigger phase (left by OXB-8.13, not yet created): TP/SL groups, one-cancels-other and closePosition through the risk service (FUT-8)"]
-fn tp_sl_groups_through_the_risk_service() {}
+fn stop_orders_fire_through_the_risk_service() {
+    // FUT-6, FUT-7: a buy stop fires at or above, a sell stop at or below, on its own working
+    // price only, in order id order; a STOP_LIMIT becomes a limit order.
+    let mut book = TriggerBook::new();
+    let none = position_book(&[]);
+    book.insert(cond(
+        3,
+        1,
+        Side::Buy,
+        TriggerKind::Stop,
+        510_000,
+        WorkingType::Mark,
+        OrderSize::Lots(Lots(2)),
+    ))
+    .unwrap();
+    book.insert(Conditional {
+        execution: Execution::Limit {
+            price: px(511_000),
+            tif: TimeInForce::Gtc,
+        },
+        ..cond(
+            1,
+            2,
+            Side::Buy,
+            TriggerKind::Stop,
+            505_000,
+            WorkingType::Mark,
+            OrderSize::Lots(Lots(1)),
+        )
+    })
+    .unwrap();
+    book.insert(cond(
+        2,
+        3,
+        Side::Sell,
+        TriggerKind::Stop,
+        490_000,
+        WorkingType::Contract,
+        OrderSize::Lots(Lots(4)),
+    ))
+    .unwrap();
+
+    // below every stop of its own kind, and a last tick does not move a mark stop
+    assert!(
+        book.on_tick(tick(WorkingType::Mark, 504_999, 1), &none)
+            .is_empty()
+    );
+    assert!(
+        book.on_tick(tick(WorkingType::Contract, 600_000, 2), &none)
+            .is_empty()
+    );
+    // exactly at the stop fires (≥), the other buy stop still waits
+    let a = book.on_tick(tick(WorkingType::Mark, 505_000, 3), &none);
+    let fired = submitted(&a);
+    assert_eq!(fired.len(), 1);
+    assert_eq!(fired[0].0, 1);
+    assert_eq!(
+        place_kind(&fired[0].1),
+        OrderKind::Limit {
+            price: px(511_000),
+            size: Lots(1),
+            tif: TimeInForce::Gtc
+        }
+    );
+    let TriggerAction::Submit(t) = &a[0] else {
+        panic!("submit expected")
+    };
+    assert_eq!(t.msg_id("BTCUSDTPERP"), "trigger:BTCUSDTPERP:mark:3:1");
+    // a sell stop on the last price fires at or below
+    let b = book.on_tick(tick(WorkingType::Contract, 490_000, 4), &none);
+    let fired = submitted(&b);
+    assert_eq!(fired.len(), 1);
+    assert_eq!(fired[0].0, 2);
+    assert_eq!(place_kind(&fired[0].1), market_buy_sell(4));
+    // the same price again adds nothing: the order is gone
+    assert!(
+        book.on_tick(tick(WorkingType::Contract, 489_000, 5), &none)
+            .is_empty()
+    );
+    assert_eq!(book.len(), 1);
+    // a mark gap through two stops fires both in id order
+    let mut two = TriggerBook::new();
+    for (id, stop) in [(9, 500_000), (8, 501_000)] {
+        two.insert(cond(
+            id,
+            1,
+            Side::Buy,
+            TriggerKind::Stop,
+            stop,
+            WorkingType::Mark,
+            OrderSize::Lots(Lots(1)),
+        ))
+        .unwrap();
+    }
+    let ids: Vec<u64> = submitted(&two.on_tick(tick(WorkingType::Mark, 600_000, 1), &none))
+        .into_iter()
+        .map(|(id, _)| id)
+        .collect();
+    assert_eq!(ids, vec![8, 9]);
+    // an order that is not armed does not fire
+    let mut idle = TriggerBook::new();
+    idle.insert(Conditional {
+        armed: false,
+        ..cond(
+            1,
+            1,
+            Side::Buy,
+            TriggerKind::Stop,
+            1,
+            WorkingType::Mark,
+            OrderSize::Lots(Lots(1)),
+        )
+    })
+    .unwrap();
+    assert!(
+        idle.on_tick(tick(WorkingType::Mark, 9, 1), &none)
+            .is_empty()
+    );
+}
 
 #[test]
-#[ignore = "stop and TP/SL trigger phase (left by OXB-8.13, not yet created): WOULD_IMMEDIATELY_TRIGGER at the gateway (FUT-9)"]
-fn conditional_order_would_trigger_immediately() {}
+fn tp_sl_groups_through_the_risk_service() {
+    // FUT-8: TP and SL of one position cancel each other, a closePosition order takes the whole
+    // position at trigger, and the group goes when the position goes flat.
+    let m: u128 = 1;
+    let long_pos = long(3, px(500_000));
+    let positions = position_book(&[(m, long_pos)]);
+
+    let mut book = TriggerBook::new();
+    book.insert(cond(
+        1,
+        m,
+        Side::Sell,
+        TriggerKind::TakeProfit,
+        520_000,
+        WorkingType::Mark,
+        OrderSize::ClosePosition,
+    ))
+    .unwrap();
+    book.insert(cond(
+        2,
+        m,
+        Side::Sell,
+        TriggerKind::StopLoss,
+        480_000,
+        WorkingType::Mark,
+        OrderSize::ClosePosition,
+    ))
+    .unwrap();
+    // a second take-profit in the group is refused
+    assert!(
+        book.insert(cond(
+            3,
+            m,
+            Side::Sell,
+            TriggerKind::TakeProfit,
+            530_000,
+            WorkingType::Mark,
+            OrderSize::ClosePosition,
+        ))
+        .is_err()
+    );
+    // the take-profit fires: the whole position, and the stop-loss is cancelled (OCO)
+    let out = book.on_tick(tick(WorkingType::Mark, 520_000, 1), &positions);
+    let fired = submitted(&out);
+    assert_eq!(fired.len(), 1);
+    assert_eq!(fired[0].0, 1);
+    assert_eq!(place_kind(&fired[0].1), market_buy_sell(3));
+    assert!(out.iter().any(|a| matches!(
+        a,
+        TriggerAction::Cancelled { order, reason: TriggerCancel::Oco } if order.id == OrderId(2)
+    )));
+    assert!(book.is_empty());
+
+    // attached to a parent: unarmed until the parent fills, gone if the parent ends unfilled
+    let child = |id: u64, trigger: TriggerKind, stop: u64| Conditional {
+        parent: Some(OrderId(10)),
+        armed: false,
+        ..cond(
+            id,
+            m,
+            Side::Sell,
+            trigger,
+            stop,
+            WorkingType::Mark,
+            OrderSize::Lots(Lots(3)),
+        )
+    };
+    let mut kids = TriggerBook::new();
+    kids.insert(child(11, TriggerKind::TakeProfit, 520_000))
+        .unwrap();
+    kids.insert(child(12, TriggerKind::StopLoss, 480_000))
+        .unwrap();
+    assert!(
+        kids.on_tick(tick(WorkingType::Mark, 520_000, 1), &positions)
+            .is_empty()
+    );
+    kids.on_parent_fill(OrderId(10));
+    let out = kids.on_tick(tick(WorkingType::Mark, 480_000, 2), &positions);
+    assert_eq!(submitted(&out).len(), 1);
+    assert_eq!(submitted(&out)[0].0, 12);
+    let mut gone = TriggerBook::new();
+    gone.insert(child(11, TriggerKind::TakeProfit, 520_000))
+        .unwrap();
+    let ended = gone.on_parent_ended(OrderId(10));
+    assert!(matches!(
+        ended[..],
+        [TriggerAction::Cancelled {
+            reason: TriggerCancel::ParentCancelled,
+            ..
+        }]
+    ));
+
+    // the position goes flat: armed TP/SL go, a plain stop stays
+    let mut flat = TriggerBook::new();
+    flat.insert(cond(
+        1,
+        m,
+        Side::Sell,
+        TriggerKind::StopLoss,
+        480_000,
+        WorkingType::Mark,
+        OrderSize::ClosePosition,
+    ))
+    .unwrap();
+    flat.insert(cond(
+        2,
+        m,
+        Side::Sell,
+        TriggerKind::Stop,
+        470_000,
+        WorkingType::Mark,
+        OrderSize::Lots(Lots(1)),
+    ))
+    .unwrap();
+    assert!(flat.on_position(MemberId(m), &long_pos).is_empty());
+    let out = flat.on_position(MemberId(m), &Position::FLAT);
+    assert!(matches!(
+        out[..],
+        [TriggerAction::Cancelled {
+            reason: TriggerCancel::PositionClosed,
+            ..
+        }]
+    ));
+    assert_eq!(flat.len(), 1);
+    // a close-position order on a flat position is cancelled, not submitted (FUT-4)
+    let mut stale = TriggerBook::new();
+    stale
+        .insert(cond(
+            1,
+            m,
+            Side::Sell,
+            TriggerKind::StopLoss,
+            480_000,
+            WorkingType::Mark,
+            OrderSize::ClosePosition,
+        ))
+        .unwrap();
+    let out = stale.on_tick(tick(WorkingType::Mark, 100, 1), &position_book(&[]));
+    assert!(matches!(
+        out[..],
+        [TriggerAction::Cancelled {
+            reason: TriggerCancel::ReduceOnly,
+            ..
+        }]
+    ));
+}
 
 #[test]
-#[ignore = "stop and TP/SL trigger phase (left by OXB-8.13, not yet created): reduce-only orders fired on one tick sized against each other (FUT-10 first sentence)"]
-fn reduce_only_fired_on_one_tick_are_sized_together() {}
+fn conditional_order_would_trigger_immediately() {
+    // FUT-9: a conditional order whose condition already holds on its working price is refused.
+    let tiers = tiers();
+    let position = long(2, px(500_000));
+    let ctx = |trigger_price: Option<Ticks>, position: Position| Admission {
+        tiers: &tiers,
+        units: units(),
+        position,
+        leverage: lev(10),
+        taker_fee_bps: 5,
+        free_collateral: usdt(1_000_000),
+        market_price: px(500_000),
+        trigger_price,
+    };
+    let order = |side: Side, trigger: TriggerKind, stop: u64| PerpOrder {
+        id: OrderId(1),
+        member: MemberId(1),
+        side,
+        size: OrderSize::Lots(Lots(1)),
+        reduce_only: false,
+        kind: PerpOrderKind::Conditional {
+            trigger,
+            stop: px(stop),
+            working_type: WorkingType::Mark,
+            execution: Execution::Market,
+        },
+        parent: None,
+    };
+    // buy stop at or below the price: would fire now
+    assert_eq!(
+        admit_order(
+            &order(Side::Buy, TriggerKind::Stop, 500_000),
+            &ctx(Some(px(500_000)), Position::FLAT)
+        ),
+        Err(RiskError::WouldTrigger)
+    );
+    // one tick above the price: held
+    assert!(matches!(
+        admit_order(
+            &order(Side::Buy, TriggerKind::Stop, 500_001),
+            &ctx(Some(px(500_000)), Position::FLAT)
+        ),
+        Ok(Admitted::Trigger { .. })
+    ));
+    // sell stop-loss of a long at or above the price: would fire now
+    assert_eq!(
+        admit_order(
+            &order(Side::Sell, TriggerKind::StopLoss, 500_001),
+            &ctx(Some(px(500_000)), position)
+        ),
+        Err(RiskError::WouldTrigger)
+    );
+    // take-profit of a long below the price: would fire now
+    assert_eq!(
+        admit_order(
+            &order(Side::Sell, TriggerKind::TakeProfit, 499_999),
+            &ctx(Some(px(500_000)), position)
+        ),
+        Err(RiskError::WouldTrigger)
+    );
+    // no price known: held
+    assert!(matches!(
+        admit_order(
+            &order(Side::Sell, TriggerKind::TakeProfit, 499_999),
+            &ctx(None, position)
+        ),
+        Ok(Admitted::Trigger { .. })
+    ));
+    // a TP/SL on a flat position is refused as reduce-only (FUT-4)
+    assert_eq!(
+        admit_order(
+            &order(Side::Sell, TriggerKind::TakeProfit, 600_000),
+            &ctx(Some(px(500_000)), Position::FLAT)
+        ),
+        Err(RiskError::ReduceOnlyRejected)
+    );
+}
+
+#[test]
+fn reduce_only_fired_on_one_tick_are_sized_together() {
+    // FUT-10: reduce-only orders fired on one tick are sized against each other in id order, so
+    // together they never exceed the position; the one left with nothing is cancelled.
+    let m: u128 = 1;
+    let positions = position_book(&[(m, long(5, px(500_000)))]);
+    let mut book = TriggerBook::new();
+    for (id, lots) in [(1_u64, 3_u64), (2, 4), (3, 2)] {
+        book.insert(Conditional {
+            reduce_only: true,
+            ..cond(
+                id,
+                m,
+                Side::Sell,
+                TriggerKind::Stop,
+                480_000,
+                WorkingType::Mark,
+                OrderSize::Lots(Lots(lots)),
+            )
+        })
+        .unwrap();
+    }
+    let out = book.on_tick(tick(WorkingType::Mark, 480_000, 1), &positions);
+    let sizes: Vec<(u64, OrderKind)> = out
+        .iter()
+        .filter_map(|a| match a {
+            TriggerAction::Submit(t) => Some((t.order.id.0, place_kind(&t.command))),
+            TriggerAction::Cancelled { .. } => None,
+        })
+        .collect();
+    // 5 lots held: order 1 takes 3, order 2 is cut to the 2 left, order 3 has nothing
+    assert_eq!(
+        sizes,
+        vec![(1, market_buy_sell(3)), (2, market_buy_sell(2))]
+    );
+    assert!(out.iter().any(|a| matches!(
+        a,
+        TriggerAction::Cancelled { order, reason: TriggerCancel::ReduceOnly } if order.id == OrderId(3)
+    )));
+    // a reduce-only order on the wrong side of the position closes nothing
+    let mut wrong = TriggerBook::new();
+    wrong
+        .insert(Conditional {
+            reduce_only: true,
+            ..cond(
+                1,
+                m,
+                Side::Buy,
+                TriggerKind::Stop,
+                1,
+                WorkingType::Mark,
+                OrderSize::Lots(Lots(1)),
+            )
+        })
+        .unwrap();
+    let out = wrong.on_tick(tick(WorkingType::Mark, 9, 1), &positions);
+    assert!(matches!(
+        out[..],
+        [TriggerAction::Cancelled {
+            reason: TriggerCancel::ReduceOnly,
+            ..
+        }]
+    ));
+}

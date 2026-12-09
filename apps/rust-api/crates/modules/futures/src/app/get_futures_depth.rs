@@ -27,10 +27,3 @@ impl UseCases {
             .unwrap_or_default())
     }
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: getFuturesDepth rules (FUT-20, MKD-12)"]
-    fn get_futures_depth_rules() {}
-}

@@ -544,10 +544,3 @@ impl From<AppError> for Insert {
 fn is_unique(e: &DbError) -> bool {
     e.constraint_kind() == Some(ConstraintKind::Unique)
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: placeFuturesOrder rules (FUT-9, FUT-11, FUT-12, XAP-2, XAP-5)"]
-    fn place_futures_order_rules() {}
-}
