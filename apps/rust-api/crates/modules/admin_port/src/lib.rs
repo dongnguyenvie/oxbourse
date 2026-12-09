@@ -155,7 +155,7 @@ mod tests {
         P::SupportReply,
         P::MetricsRead,
     ];
-    const CORE_ADMIN_EXTRA: [P; 11] = [
+    const CORE_ADMIN_EXTRA: [P; 13] = [
         P::UserReadPrivate,
         P::UserBan,
         P::UserRestore,
@@ -167,6 +167,8 @@ mod tests {
         P::CampaignWrite,
         P::ExchangeAssetsWrite,
         P::ExchangeWalletApprove,
+        P::ExchangeLedgerRead,
+        P::ExchangeLedgerAdjust,
     ];
 
     #[test]

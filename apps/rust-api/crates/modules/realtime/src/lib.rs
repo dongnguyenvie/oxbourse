@@ -222,7 +222,8 @@ mod tests {
         let op = &paths["/v1/realtime"]["get"];
         assert_eq!(op["operationId"], "realtime");
         assert_eq!(op["tags"], json!(["realtime"]));
-        assert_eq!(op["security"], json!([{ "memberBearer": [] }]));
+        // A bearer session, or no credentials at all: an anonymous public socket (MKD-26).
+        assert_eq!(op["security"], json!([{ "memberBearer": [] }, {}]));
         let responses = op["responses"].as_object().unwrap();
         assert!(responses.contains_key("101"), "101 documented");
         assert!(responses.contains_key("401"), "401 documented");
@@ -289,16 +290,19 @@ mod tests {
         );
         assert_eq!(token_from_protocols(&only), None);
 
-        // A bad or missing token is refused with 401 before any upgrade is attempted.
+        // A bad token is refused with 401 before any upgrade is attempted, never downgraded to an
+        // anonymous socket (MKD-26).
+        // No token at all reaches the anonymous path (XAP-20): without an upgrade request it
+        // answers 400, not 401.
         let (cases, _) = cases();
         let app = crate::http::router(cases, &[]);
         let (router, _) = oxb_kernel_http::OpenApiRouter::new()
             .nest("/v1", app)
             .split_for_parts();
-        for protocol in [
-            None,
-            Some("oxb.realtime.v1, bearer.bad"),
-            Some("oxb.realtime.v1"),
+        for (protocol, status) in [
+            (None, 400),
+            (Some("oxb.realtime.v1, bearer.bad"), 401),
+            (Some("oxb.realtime.v1"), 400),
         ] {
             let mut req = Request::builder().uri("/v1/realtime");
             if let Some(p) = protocol {
@@ -309,7 +313,7 @@ mod tests {
                 .oneshot(req.body(Body::empty()).unwrap())
                 .await
                 .unwrap();
-            assert_eq!(resp.status().as_u16(), 401, "{protocol:?}");
+            assert_eq!(resp.status().as_u16(), status, "{protocol:?}");
         }
         // The good token passes the guard: the request then fails as a non-upgrade (not 401).
         let resp = router
