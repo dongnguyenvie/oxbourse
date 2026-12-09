@@ -1,5 +1,5 @@
 //! The use cases of the auth module, one per file. [`UseCases`] holds what they share and each use
-//! case is one method in its own file; the traits they need are declared in [`ports`], so a use
+//! case is one method in its own file; the traits they need are declared in `ports`, so a use
 //! case never sees sqlx.
 
 mod accept_consent;

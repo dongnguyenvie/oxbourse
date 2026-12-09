@@ -7,12 +7,19 @@ use serde::{Deserialize, Serialize};
 /// token: the address, the name and locale, and the flags that make a member ineligible (MKT-9).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MailMember {
+    /// Id.
     pub id: String,
+    /// Email.
     pub email: String,
+    /// First name.
     pub first_name: Option<String>,
+    /// Locale.
     pub locale: String,
+    /// Status.
     pub status: String,
+    /// Deleted at.
     pub deleted_at: Option<DateTime<Utc>>,
+    /// Is active.
     pub is_active: bool,
 }
 
@@ -29,8 +36,11 @@ pub struct MailAudienceQuery {
 /// One member a campaign may reach.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MailAudienceMember {
+    /// Id.
     pub id: String,
+    /// Email.
     pub email: String,
+    /// Locale.
     pub locale: String,
 }
 
@@ -38,9 +48,14 @@ pub struct MailAudienceMember {
 /// returned.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PushMember {
+    /// Id.
     pub id: String,
+    /// Status.
     pub status: String,
+    /// First name.
     pub first_name: Option<String>,
+    /// Locale.
     pub locale: String,
+    /// True once the account is purged.
     pub purged: bool,
 }

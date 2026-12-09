@@ -1,0 +1,168 @@
+# Oxbourse demo (OSS-10): `docker compose up` starts the whole stack on a clean machine.
+# Postgres, Redis, NATS JetStream, MinIO, Mailpit, the exchange in one process (paper +
+# replay-feed mode, market-maker bot), Prometheus and Grafana with provisioned dashboards (OBS-4).
+# Every credential below is a throwaway demo value for localhost; never reuse it elsewhere (SEC-1).
+#
+#   docker compose up --build
+#
+# API http://localhost:7001 · Grafana http://localhost:3000 (anonymous viewer)
+# Prometheus http://localhost:9090 · Mailpit http://localhost:8025 · MinIO console http://localhost:9001
+
+name: oxbourse-demo
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: oxbourse
+    ports: ['5432:5432']
+    volumes: [postgres_data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U user -d oxbourse']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports: ['6379:6379']
+    volumes: [redis_data:/data]
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  nats:
+    image: nats:2.10-alpine
+    restart: unless-stopped
+    command: ['-js', '-sd', '/data', '-m', '8222']
+    ports: ['4222:4222', '8222:8222']
+    volumes: [nats_data:/data]
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://localhost:8222/healthz || exit 1']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  minio:
+    image: pgsty/minio:latest
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports: ['9000:9000', '9001:9001']
+    volumes: [minio_data:/data]
+    healthcheck:
+      test: ['CMD', 'mc', 'ready', 'local']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  minio-init:
+    image: pgsty/mc:latest
+    depends_on:
+      minio: { condition: service_healthy }
+    entrypoint: >
+      sh -c "mc alias set local http://minio:9000 minioadmin minioadmin &&
+             mc mb --ignore-existing local/oxbourse-files"
+    restart: 'no'
+
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports: ['1025:1025', '8025:8025']
+
+  migrate:
+    build: { context: ., dockerfile: deploy/Dockerfile.demo }
+    image: oxbourse-demo:local
+    entrypoint: ['/usr/local/bin/cli']
+    command: ['migrate']
+    environment: &app-env
+      DATABASE_URL: postgresql://user:password@postgres:5432/oxbourse?sslmode=disable
+      REDIS_URL: redis://redis:6379/0
+      NATS_URL: nats://nats:4222
+      DEPLOY_MODE: single
+      CACHE_DRIVER: redis
+      PUBSUB_DRIVER: redis
+      QUEUE_DRIVER: redis
+      PORT: '7001'
+      TRADING_MODE: paper
+      MARKET_FEED: replay
+      S3_BUCKET: oxbourse-files
+      S3_ENDPOINT: http://minio:9000
+      S3_ACCESS_KEY_ID: minioadmin
+      S3_SECRET_ACCESS_KEY: minioadmin
+      S3_REGION: us-east-1
+      S3_FORCE_PATH_STYLE: 'true'
+      SMTP_HOST: mailpit
+      SMTP_PORT: '1025'
+      LOG_FORMAT: json
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    restart: 'no'
+
+  seed:
+    image: oxbourse-demo:local
+    entrypoint: ['/usr/local/bin/cli']
+    command: ['seed']
+    environment: *app-env
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    restart: 'no'
+
+  exchange:
+    image: oxbourse-demo:local
+    command: ['--mm-bot']
+    environment: *app-env
+    ports: ['7001:7001']
+    depends_on:
+      seed: { condition: service_completed_successfully }
+      nats: { condition: service_healthy }
+      minio-init: { condition: service_completed_successfully }
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD-SHELL', 'curl -fs http://localhost:7001/healthz || exit 1']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    restart: unless-stopped
+    command: ['--config.file=/etc/prometheus/prometheus.yml', '--storage.tsdb.retention.time=2d']
+    ports: ['9090:9090']
+    volumes:
+      - ./deploy/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    depends_on: [exchange]
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    restart: unless-stopped
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: 'true'
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: 'false'
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    ports: ['3000:3000']
+    volumes:
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    depends_on: [prometheus]
+
+volumes:
+  postgres_data:
+  redis_data:
+  nats_data:
+  minio_data:
+  prometheus_data:
+  grafana_data:

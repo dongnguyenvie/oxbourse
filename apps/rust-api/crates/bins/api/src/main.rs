@@ -14,7 +14,7 @@ fn main() -> anyhow::Result<()> {
 
 async fn serve() -> anyhow::Result<()> {
     let cfg = oxb_kernel_config::Config::load().context("config")?;
-    let _guard = oxb_app::init_observability(&cfg)?;
+    let _guard = oxb_app::init_observability(&cfg, "api")?;
     let worker = oxb_app::worker_flag(std::env::args().skip(1), cfg.drivers.jobs_workers)?;
     oxb_app::run(cfg, oxb_app::Role::api(worker)).await?;
     Ok(())

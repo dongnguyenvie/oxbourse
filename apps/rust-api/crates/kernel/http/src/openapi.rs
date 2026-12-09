@@ -37,6 +37,7 @@ pub fn admin_security() -> Vec<SecurityRequirement> {
 
 // The schema of `oxb_kernel_core::FieldError` (kernel/core has no utoipa dependency); a plain
 // comment, so the component has no description.
+/// Field error schema.
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 #[schema(as = FieldError)]
@@ -50,6 +51,7 @@ pub struct FieldErrorSchema {
 }
 
 // The schema of `oxb_kernel_core::Problem`, field for field (no description).
+/// Problem schema.
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 #[schema(as = Problem)]
