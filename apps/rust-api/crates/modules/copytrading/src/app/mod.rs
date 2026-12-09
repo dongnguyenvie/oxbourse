@@ -23,6 +23,8 @@ mod list_leaderboard;
 mod list_my_copy_wallets;
 mod mirror;
 mod moderate_portfolio;
+mod profit_share;
+mod settle_profit_shares_job;
 mod unfollow_lead_trader;
 mod update_my_copy_wallet;
 mod update_my_lead_portfolio;

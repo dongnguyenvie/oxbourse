@@ -2,7 +2,9 @@
 //! the portfolio settings and their limits (CPY-3).
 
 pub mod copy_wallet;
+pub mod jobs;
 pub mod mirror;
+pub mod profit_share;
 pub mod stats;
 
 /// The member's account is at least this many days old to apply (CPY-1).
@@ -120,5 +122,3 @@ mod tests {
         assert_eq!(symbol("BTC-USDT"), None);
     }
 }
-
-pub mod jobs;
