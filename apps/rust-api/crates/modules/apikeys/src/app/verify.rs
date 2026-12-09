@@ -107,11 +107,19 @@ impl UseCases {
             .await
     }
 
-    /// The unrevoked key `api_key`, its allow-list checked against `client_ip`.
+    /// The unrevoked key `api_key` of a member in good standing, its allow-list checked against `client_ip`.
     async fn key_row(&self, api_key: &str, client_ip: &str) -> Result<KeyRow, AppError> {
         let row = infra::by_api_key(self.db.conn(), api_key.trim())
             .await?
             .ok_or_else(|| unauthenticated(codes::API_KEY_INVALID, "unknown or revoked API key"))?;
+        // ACC-72, XAP-7: a key of a banned, suspended or deleted member is as good as revoked.
+        let status = self.members.status(self.db.conn(), row.member_id).await?;
+        if status.is_none_or(|s| domain::member_refused(&s)) {
+            return Err(unauthenticated(
+                codes::API_KEY_INVALID,
+                "the key's member may not trade",
+            ));
+        }
         if !domain::ip_allowed(&row.ip_allowlist, client_ip) {
             return Err(AppError::forbidden(
                 codes::IP_NOT_ALLOWED,
