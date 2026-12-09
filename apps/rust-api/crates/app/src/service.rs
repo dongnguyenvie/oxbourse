@@ -65,8 +65,8 @@ impl Service {
     }
 }
 
-/// The work of `service` until `stop` resolves. `matching` runs its spot shards; the others are
-/// still the skeleton: they only wait.
+/// The work of `service` until `stop` resolves. `matching` runs its spot shards and
+/// `ledger-writer` their writers; the others are still the skeleton: they only wait.
 pub(crate) async fn engine(
     service: Service,
     cfg: Config,
@@ -76,6 +76,7 @@ pub(crate) async fn engine(
     tracing::info!(service = service.name(), "running");
     match service {
         Service::Matching => matching(&cfg, stop).await?,
+        Service::LedgerWriter => ledger_writer(&cfg, stop).await?,
         _ => stop.await,
     }
     tracing::info!(service = service.name(), "stopped");
@@ -139,6 +140,24 @@ async fn matching(
         }
     }
     failure.map_or(Ok(()), Err)
+}
+
+/// The ledger-writer service (EXC-20, LED-22, SPT-27): one writer per spot shard `ENGINE_SHARDS`
+/// names, on the event log of `EVENTLOG_DRIVER` and the database, until `stop`.
+async fn ledger_writer(
+    cfg: &Config,
+    stop: impl std::future::Future<Output = ()>,
+) -> Result<(), AppRunError> {
+    let shards = ShardMap::from_config(&cfg.engine.shards)
+        .map_err(|e| AppRunError::component("ledger-writer", e))?;
+    let log = crate::drivers::eventlog(cfg).await?;
+    let db = crate::drivers::lazy_db(cfg)?;
+    let clock: Arc<dyn oxb_kernel_core::Clock> = Arc::new(oxb_kernel_core::SystemClock);
+    let writers = crate::matching::ledger::run_spot_writers(db, clock, log, shards.shards());
+    tokio::select! {
+        () = stop => Ok(()),
+        done = writers => done.map_err(|e| AppRunError::component("ledger-writer", e)),
+    }
 }
 
 /// Runs `service` as its own process (`DEPLOY_MODE=cluster`): `GET /healthz` and `GET /metrics`
