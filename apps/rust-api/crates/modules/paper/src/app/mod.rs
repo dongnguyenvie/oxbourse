@@ -3,6 +3,10 @@
 //! sees sqlx or another module (ENG-583).
 
 mod claim_paper_funds;
+pub mod mm_bot;
+mod mm_bot_config;
+mod mm_bot_ports;
+mod mm_bot_quote;
 mod paper_account;
 mod reset_paper_account;
 
