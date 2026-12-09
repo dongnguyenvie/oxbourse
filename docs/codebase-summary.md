@@ -9,7 +9,7 @@ dev commands are in [`README.md`](../README.md).
 | Path | What | Read first |
 |---|---|---|
 | `apps/rust-api` | Rust REST API (OpenAPI 3.1), port 7001: Cargo workspace (axum + utoipa + sqlx) with kernel, infra components and one crate per module | [rust-api-architecture.md](rust-api-architecture.md), `apps/rust-api/CLAUDE.md`, `crates/modules/appconfig` |
-| `apps/web` | Nuxt 4 + shadcn-vue + Tailwind: web app (home, members, chat, photos, profile), public legal pages, admin console under `/admin`, port 3001 | [web-architecture.md](web-architecture.md), `app/features/settings`, `app/core/api` |
+| `apps/web` | Nuxt 4 + shadcn-vue + Tailwind: member web app (home, settings), public legal pages, admin console under `/admin`, port 3001 | [web-architecture.md](web-architecture.md), `app/features/settings`, `app/core/api` |
 | `apps/specs` | Spec hub (markdown served by Vite), port 3002 | `specs/oxbourse/_index.md` |
 | `packages/core` | Enums, constants and helpers shared by web and email (the Rust API mirrors the enums and error codes it uses) | `src/index.ts`, `README.md` |
 | `packages/email` | Transactional email templates (React Email); renders, never sends | `README.md` |
@@ -20,9 +20,8 @@ dev commands are in [`README.md`](../README.md).
 
 ## API modules
 
-`apps/rust-api/crates/modules/<name>` holds one domain module each: `admin`, `appconfig`, `auth`, `chats`,
-`files`, `moderation`, `notifications`, `photos`, `realtime`,
-`safety`, `subscriptions`, `support`, `users` (ENG-580). Infrastructure is not a module:
+`apps/rust-api/crates/modules/<name>` holds one domain module each: `admin`, `appconfig`, `auth`, `files`,
+`notifications`, `realtime`, `support`, `users` (ENG-580); the exchange modules are added by their plans. Infrastructure is not a module:
 `infra/<x>` (cache, queue and pubsub with memory and Redis drivers, the events outbox, realtime hub, mailer, push, uploads, ...) and `kernel/*` never import a module (ENG-581).
 `crates/app/src/modules/mod.rs` is the one list that builds the modules and wires the traits they
 consume (ENG-583, ENG-584); `DEPLOY_MODE` single or cluster picks one process or `bins/api --worker=false` beside `bins/worker` on Redis (ENG-584). Tables are in `apps/rust-api/migrations/` (sqlx SQL, ENG-400), the row types in each

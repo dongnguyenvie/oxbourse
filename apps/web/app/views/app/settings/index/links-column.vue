@@ -4,23 +4,11 @@ import { NuxtLink } from '#components';
 import { Button } from '~/shared/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/shared/ui/card';
 
-/** Settings, left column: links to the safety center and the data export. */
+/** Settings, left column: the data export link. */
 </script>
 
 <template>
   <div class="flex flex-col gap-6">
-    <Card>
-      <CardHeader>
-        <CardTitle>{{ $t('safety.center.title') }}</CardTitle>
-        <CardDescription>{{ $t('safety.center.settingsHint') }}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <Button variant="outline" class="rounded-full" as-child>
-          <NuxtLink :to="ROUTES.app.safety">{{ $t('safety.center.open') }}</NuxtLink>
-        </Button>
-      </CardContent>
-    </Card>
-
     <Card>
       <CardHeader>
         <CardTitle>{{ $t('settings.dataExport.title') }}</CardTitle>

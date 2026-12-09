@@ -59,26 +59,18 @@
     "app": {
       "label": "App",
       "home": "Home",
-      "members": "Members",
-      "chats": "Chat",
-      "gallery": "Gallery",
       "settings": "Settings"
     },
     "admin": {
       "label": "Admin",
       "dashboard": "Dashboard",
-      "reports": "Reports",
       "users": "Users",
       "audit": "Audit log",
-      "flags": "Flags",
-      "banList": "Ban list",
       "support": "Support",
       "settings": "App config",
       "admins": "Admins",
       "legal": "Legal documents",
       "metrics": "Metrics",
-      "appeals": "Appeals",
-      "campaigns": "Campaigns",
       "groups": {
         "queues": "Queues",
         "manage": "Manage",
@@ -286,22 +278,6 @@
         "RESTORE": "Restore"
       }
     },
-    "tier": {
-      "FREE": "Free",
-      "PLUS": "Plus",
-      "GOLD": "Gold",
-      "PLATINUM": "Platinum"
-    },
-    "reasons": {
-      "fake_profile": "Fake profile",
-      "harassment": "Harassment",
-      "inappropriate_messages": "Inappropriate messages",
-      "inappropriate_photos": "Inappropriate photos",
-      "offline_behavior": "Offline behaviour",
-      "spam_scam": "Spam or scam",
-      "underage": "Underage",
-      "other": "Other"
-    },
     "users": {
       "searchPlaceholder": "Search by id, email, name or report id",
       "allStatuses": "All statuses",
@@ -389,52 +365,6 @@
         "created": "Started"
       },
       "title": "User {id}"
-    },
-    "actions": {
-      "reason": "Reason",
-      "reasonPlaceholder": "Choose a reason",
-      "days": "Days",
-      "daysRange": "Between {min} and {max} days.",
-      "note": "Note",
-      "noteHint": "At least {min} characters. Only moderators see it; the member gets a generic message.",
-      "confirmTitle": "Please confirm",
-      "back": "Back",
-      "cancel": "Cancel",
-      "continue": "Continue",
-      "warn": {
-        "button": "Warn",
-        "title": "Warn this member",
-        "effect": "The member sees a warning with the Community Guidelines the next time they open the app.",
-        "confirm": "Send warning",
-        "done": "Warning recorded.",
-        "intro": "Record a warning for this member."
-      },
-      "suspend": {
-        "button": "Suspend",
-        "title": "Suspend this member",
-        "effect": "This ends their sessions and hides the profile for {days} days. Conversations stay and come back when it ends.",
-        "confirm": "Suspend",
-        "done": "Member suspended.",
-        "intro": "Suspend this member for a number of days."
-      },
-      "ban": {
-        "button": "Ban",
-        "title": "Ban this member",
-        "effect": "This ends their sessions, removes the profile, closes their conversations and adds their identities to the ban list. It is permanent.",
-        "confirm": "Ban permanently",
-        "done": "Member banned.",
-        "intro": "Ban this member permanently."
-      },
-      "restore": {
-        "button": "Restore",
-        "title": "Restore this member",
-        "effect": "This lifts the suspension, ban or auto-hide and removes the ban-list entries from that ban. Conversations closed by a ban stay closed.",
-        "confirm": "Restore",
-        "done": "Member restored.",
-        "intro": "Lift this member's suspension, ban or auto-hide."
-      },
-      "field": "Field to clear",
-      "fieldPlaceholder": "Choose a field"
     },
     "audit": {
       "columns": {
@@ -563,165 +493,6 @@
       "mismatch": "The passwords don't match.",
       "submit": "Change password",
       "changed": "Password changed."
-    },
-    "queues": {
-      "dashboard": {
-        "openReports": "Open reports",
-        "autoHidden": "Auto-hidden members",
-        "openFlags": "Open flags",
-        "myClaims": "Items I'm reviewing",
-        "oldest": "Oldest {age}",
-        "pendingAppeals": "Appeals to review",
-        "title": "Dashboard"
-      },
-      "appeal": {
-        "intro": "Members appealing a ban or suspension, oldest first. Answer within 3 days.",
-        "statusFilter": "Status",
-        "status": {
-          "PENDING": "Pending",
-          "UPHELD": "Upheld",
-          "OVERTURNED": "Overturned"
-        },
-        "type": {
-          "BAN": "Ban",
-          "SUSPEND": "Suspension",
-          "WARN": "Warning",
-          "RESTORE": "Restore"
-        },
-        "message": "Member's appeal",
-        "action": "Original action",
-        "until": "Until {date}",
-        "by": "By {name}",
-        "banEntries": "No ban-list entries | 1 ban-list entry | {count} ban-list entries",
-        "sourceReport": "Open the report behind this action",
-        "reports": "Reports against this member ({count})",
-        "evidence": "{count} evidence item | {count} evidence items",
-        "decisionNote": "Decision note",
-        "uphold": {
-          "button": "Uphold",
-          "title": "Uphold this decision",
-          "effect": "The sanction stays. The member gets an email saying the decision stands.",
-          "confirm": "Uphold",
-          "done": "Appeal upheld."
-        },
-        "overturn": {
-          "button": "Overturn",
-          "title": "Overturn this decision",
-          "effect": "This restores the member and removes the ban-list entries from that ban. The member gets an email saying they can sign in again.",
-          "confirm": "Overturn and restore",
-          "done": "Appeal overturned; member restored."
-        },
-        "title": "Appeals",
-        "emptyTitle": "No appeals to review",
-        "emptyBody": "Appeals from banned or suspended members will queue here."
-      },
-      "report": {
-        "columns": {
-          "target": "Reported member",
-          "signals": "Signals",
-          "reasons": "Reasons",
-          "openAgainst": "Open on member",
-          "status": "Status",
-          "age": "Filed",
-          "claim": "Reviewer"
-        },
-        "tabs": {
-          "open": "Open",
-          "ACTIONED": "Actioned",
-          "DISMISSED": "Dismissed"
-        },
-        "autoHidden": "Auto-hidden",
-        "urgent": "Urgent",
-        "lowTrust": "Low-trust reporter",
-        "allReasons": "All reasons",
-        "autoHiddenCount": "{count} member(s) auto-hidden",
-        "empty": "No reports here.",
-        "closesAll": "This also closes every open report against this member.",
-        "queueEmpty": "No more open reports in the queue.",
-        "back": "Report queue",
-        "heading": "Report on {name}",
-        "dismiss": "Dismiss",
-        "takeAction": "Take action",
-        "next": "Next",
-        "case": "Report",
-        "reported": "Reported member",
-        "reporter": "Reporter",
-        "context": "Filed from",
-        "filed": "Filed",
-        "resolved": "Resolved",
-        "details": "Details",
-        "openAgainst": "Other reports against {name} ({count} open)",
-        "title": "Reports",
-        "detailTitle": "Report {id}"
-      },
-      "reportStatus": {
-        "OPEN": "Open",
-        "IN_REVIEW": "In review",
-        "ACTIONED": "Actioned",
-        "DISMISSED": "Dismissed"
-      },
-      "reportContext": {
-        "CHAT": "Chat",
-        "PROFILE": "Member profile"
-      },
-      "claim": {
-        "heldBy": "Being reviewed by {name}",
-        "heldByUntil": "Being reviewed by {name} until {until}. You can read it but not decide it."
-      },
-      "evidence": {
-        "heading": "Evidence",
-        "none": "No evidence was captured for this report.",
-        "title": "Snapshot taken {date}",
-        "profile": "Profile at the time",
-        "fields": {
-          "firstName": "First name",
-          "jobTitle": "Job title",
-          "company": "Company",
-          "school": "School",
-          "bio": "Bio"
-        },
-        "noProfile": "No profile snapshot.",
-        "chat": "Chat transcript",
-        "noChat": "No chat transcript (none attached, or you lack evidence access).",
-        "purged": "The conversation was already purged when the report was filed.",
-        "unsent": "Unsent {date}",
-        "noMessages": "The conversation had no messages.",
-        "reporter": "Reporter",
-        "gifAlt": "GIF"
-      },
-      "dismiss": {
-        "title": "Dismiss report",
-        "intro": "Closes this report only. Other open reports against the member stay in the queue.",
-        "reason": "Outcome",
-        "reasons": {
-          "NO_ACTION": "No action needed",
-          "NOT_A_VIOLATION": "Not a violation"
-        },
-        "lowersTrust": "Not a violation lowers the weight of this reporter's future reports.",
-        "confirm": "Dismiss report",
-        "done": "Report dismissed."
-      },
-      "flagTypes": {
-        "RATE_LIMITED": "Rate limited",
-        "AUTO_HIDDEN": "Auto-hidden",
-        "OFFENSIVE_MESSAGES": "Offensive messages"
-      },
-      "flags": {
-        "all": "All",
-        "empty": "No open flags.",
-        "columns": {
-          "member": "Member",
-          "type": "Flag",
-          "details": "Details",
-          "age": "Raised"
-        },
-        "dismiss": "Dismiss",
-        "dismissTitle": "Dismiss flag",
-        "dismissIntro": "Closes this flag without a sanction. To sanction the member, open their page instead.",
-        "dismissAutoHidden": "Closes this flag and makes the member visible again. Their open reports stay in the report queue.",
-        "dismissed": "Flag dismissed.",
-        "title": "Flags"
-      }
     },
     "config": {
       "updatedAt": "Last changed {date}",
@@ -879,105 +650,12 @@
       "invalidRange": "Pick a range of 1 to 366 days that does not end after today.",
       "title": "Metrics"
     },
-    "campaigns": {
-      "new": "New campaign",
-      "empty": "No campaigns yet.",
-      "loadMore": "Load more",
-      "columns": {
-        "name": "Name",
-        "status": "Status",
-        "segment": "Audience",
-        "scheduledAt": "Send time"
-      },
-      "stats": {
-        "recipients": "Recipients",
-        "queued": "Queued",
-        "sent": "Sent",
-        "skipped": "Skipped",
-        "failed": "Failed",
-        "opened": "Opened"
-      },
-      "status": {
-        "DRAFT": "Draft",
-        "SCHEDULED": "Scheduled",
-        "SENDING": "Sending",
-        "SENT": "Sent",
-        "CANCELLED": "Cancelled"
-      },
-      "segments": {
-        "ALL_OPTED_IN": "Everyone opted in",
-        "INACTIVE_14_DAYS": "Inactive 14+ days",
-        "INACTIVE_30_DAYS": "Inactive 30+ days",
-        "NO_PHOTOS": "No photos yet"
-      },
-      "locales": {
-        "EN": "English",
-        "VI": "Vietnamese"
-      },
-      "fields": {
-        "name": "Internal name",
-        "segment": "Audience",
-        "subject": "Subject",
-        "preview": "Preview line (optional)",
-        "body": "Body",
-        "ctaLabel": "Button label (optional)",
-        "ctaUrl": "Button link (optional, shared by both languages)"
-      },
-      "bodyHint": "Plain text. A blank line starts a new paragraph; {'{firstName}'} is replaced with the member's first name.",
-      "audience": "Members who would get it now: {count}",
-      "save": "Save draft",
-      "saved": "Draft saved.",
-      "preview": "Preview",
-      "testSend": "Send me a test",
-      "testSent": "Test sent to your admin email address.",
-      "schedule": "Schedule",
-      "scheduleTitle": "Schedule this campaign",
-      "scheduleIntro": "It goes to members in \"{segment}\" who are opted in when it starts, about {count} right now. Members who got a marketing email in the last 7 days are skipped.",
-      "sendNow": "Send now",
-      "sendLater": "Send at (your local time)",
-      "scheduleHint": "Up to 30 days ahead. You can cancel until sending starts.",
-      "confirmSchedule": "Schedule",
-      "scheduled": "Campaign scheduled.",
-      "cancel": "Cancel sending",
-      "cancelTitle": "Cancel this campaign?",
-      "cancelIntro": "The campaign goes back to draft and nothing is sent. You can edit and schedule it again.",
-      "cancelled": "Campaign moved back to draft.",
-      "title": "Campaigns"
+    "dashboard": {
+      "title": "Dashboard",
+      "body": "The Oxbourse back office starts here."
     },
-    "banList": {
-      "title": "Ban list",
-      "emptyTitle": "No entries",
-      "emptyBody": "Banned emails and sign-in identities will be listed here.",
-      "add": "Add entry",
-      "addHint": "The value is hashed when you save it and is never stored or shown again. A value already on the list keeps its original entry.",
-      "addConfirm": "Add to ban list",
-      "added": "Added to the ban list.",
-      "value": "Value",
-      "valuePlaceholder": {
-        "EMAIL": "name{'@'}example.com",
-        "PHONE": "+84 912 345 678",
-        "PROVIDER_SUBJECT": "google:1234567890"
-      },
-      "noteHint": "At least {min} characters. Only staff see it.",
-      "remove": "Remove",
-      "removeTitle": "Remove this entry?",
-      "removeBody": "The {kind} with hash {hash}… can sign up again once removed.",
-      "removeConfirm": "Remove entry",
-      "removed": "Entry removed.",
-      "manual": "Added by hand",
-      "kinds": {
-        "EMAIL": "Email",
-        "PHONE": "Phone",
-        "PROVIDER_SUBJECT": "Sign-in identity"
-      },
-      "columns": {
-        "kind": "Type",
-        "hash": "Hash",
-        "reason": "Reason",
-        "member": "Member",
-        "createdBy": "Created by",
-        "createdAt": "Created"
-      }
+    "actions": {
+      "cancel": "Cancel"
     }
   },
   "legal": {
@@ -1084,43 +762,6 @@
     "genericBody": "We could not show this page. Please try again in a moment.",
     "home": "Back to home",
     "code": "Error {code}"
-  },
-  "photos": {
-    "gridLabel": "Your photos",
-    "photoLabel": "Photo {position}. Drag, or press Alt and an arrow key, to move it.",
-    "main": "Main",
-    "delete": "Delete photo",
-    "add": "Add a photo",
-    "hint": "Add up to 9 photos. Drop files here or click an empty slot. Drag to reorder; the first photo is shown first.",
-    "errors": {
-      "UPLOAD_FAILED": "Upload failed. Try again.",
-      "PHOTO_UNREADABLE": "We can't read this file. Use a JPEG, PNG or WebP photo.",
-      "PHOTO_TOO_SMALL": "This photo is too small (at least 320 px on its shortest side).",
-      "PHOTO_TOO_LARGE": "This photo is larger than 10 MB.",
-      "PHOTO_INVALID": "This photo can't be used. Try another one.",
-      "PHOTOS_MAX": "You can have up to 9 photos.",
-      "PHOTOS_MIN": "Keep at least 2 photos on your profile.",
-      "INVALID_ORDER": "Your photos changed. Reload and try again.",
-      "NOT_FOUND": "This photo no longer exists."
-    }
-  },
-  "gallery": {
-    "title": "Gallery",
-    "mine": {
-      "title": "My photos",
-      "body": "Upload, reorder and delete your photos."
-    },
-    "members": {
-      "title": "Members",
-      "body": "Open a member's gallery, or block or report them.",
-      "search": "Search by name",
-      "empty": "No members found.",
-      "more": "Load more"
-    },
-    "member": {
-      "title": "Member gallery",
-      "empty": "This member has no photos."
-    }
   },
   "onboarding": {
     "title": "Set up your profile",
@@ -1277,130 +918,6 @@
       "consent": "Get occasional emails from Boilerplate with tips, news and offers. At most one a week; unsubscribe at any time. Account and safety emails are always sent."
     }
   },
-  "chat": {
-    "someone": "Someone",
-    "photoMessage": "📷 Photo",
-    "unsentMessage": "Message unsent",
-    "youSaid": "You: {text}",
-    "unread": "{count} unread message | {count} unread messages",
-    "unreadBadge": "{count} unread",
-    "loadMore": "Show more",
-    "back": "Back to chats",
-    "empty": {
-      "title": "No conversations yet",
-      "body": "Send a message to a member and your conversation shows up here.",
-      "action": "Find members"
-    },
-    "pick": {
-      "title": "Your messages",
-      "body": "Pick a conversation to start chatting."
-    },
-    "emptyConversation": "Say hi to {name}!",
-    "typing": "{name} is typing",
-    "openPhoto": "Open photo",
-    "photo": "Photo",
-    "photoDescription": "A photo sent in this conversation.",
-    "dropPhoto": "Drop a photo to send it",
-    "unsend": {
-      "menu": "Message options",
-      "action": "Unsend",
-      "title": "Unsend this message?",
-      "body": "It will be removed for both of you.",
-      "cancel": "Cancel",
-      "confirm": "Unsend"
-    },
-    "retry": "Retry",
-    "discard": "Remove",
-    "status": {
-      "sending": "Sending…",
-      "sent": "Sent",
-      "seen": "Seen"
-    },
-    "composer": {
-      "placeholder": "Type a message",
-      "send": "Send",
-      "photo": "Send a photo",
-      "counter": "{count} / {max}",
-      "gif": "Send a GIF"
-    },
-    "errors": {
-      "MESSAGE_EMPTY": "Type a message first.",
-      "MESSAGE_TOO_LONG": "Messages can be up to 1000 characters.",
-      "RATE_LIMITED": "You're sending messages too fast. Wait a moment and try again.",
-      "PHOTO_UNSUPPORTED": "This photo can't be sent. Try a JPEG or PNG.",
-      "PHOTO_TOO_LARGE": "This photo is over 10 MB.",
-      "PHOTO_REJECTED": "This photo wasn't sent because it breaks our Community Guidelines.",
-      "NETWORK": "Not sent. Check your connection.",
-      "UNSEND_EXPIRED": "Messages can only be unsent within 15 minutes.",
-      "UNSEND_FAILED": "Couldn't unsend this message. Try again."
-    },
-    "title": "Chat",
-    "conversation": {
-      "title": "Conversation"
-    },
-    "newConversationPreview": "Say hi"
-  },
-  "safety": {
-    "someone": "this person",
-    "menu": "More options for {name}",
-    "cancel": "Cancel",
-    "block": {
-      "action": "Block {name}",
-      "title": "Block {name}?",
-      "body": "You won't see each other anywhere in Boilerplate again, and your conversation ends. {name} won't be told. This can't be undone.",
-      "confirm": "Block",
-      "done": "{name} is blocked."
-    },
-    "report": {
-      "action": "Report {name}",
-      "title": "Report {name}",
-      "reasonPrompt": "Why are you reporting this person? They won't know it was you.",
-      "next": "Next",
-      "back": "Back",
-      "alsoBlocks": "Reporting also blocks {name}: you won't see each other again and your conversation ends.",
-      "details": "Anything else we should know? (optional)",
-      "detailsRequired": "Tell us what happened",
-      "detailsPlaceholder": "Add details for our safety team",
-      "evidenceNote": "Recent messages from this conversation are attached for our safety team.",
-      "submit": "Report and block",
-      "doneTitle": "Thanks, we'll review this",
-      "doneBody": "{name} is blocked. Our team will look into your report.",
-      "close": "Done"
-    },
-    "reasons": {
-      "FAKE_PROFILE": "Fake profile / not a real person",
-      "INAPPROPRIATE_PHOTOS": "Inappropriate photos",
-      "INAPPROPRIATE_MESSAGES": "Inappropriate or offensive messages",
-      "HARASSMENT": "Harassment or threats",
-      "SPAM_SCAM": "Spam, scam or selling something",
-      "UNDERAGE": "Appears to be under 18",
-      "OFFLINE_BEHAVIOR": "Bad behaviour in person",
-      "OTHER": "Something else"
-    },
-    "errors": {
-      "DETAILS_REQUIRED": "Please describe what happened.",
-      "RATE_LIMITED": "You've sent a lot of reports today. Please try again tomorrow, or contact support.",
-      "NOT_FOUND": "This person is no longer on Boilerplate."
-    },
-    "center": {
-      "title": "Safety",
-      "settingsHint": "Block or report members, and read our Community Guidelines.",
-      "open": "Open safety center",
-      "helpTitle": "Staying safe",
-      "helpBody": "Read what's allowed on Boilerplate, or contact us if something is wrong.",
-      "guidelines": "Community Guidelines",
-      "support": "Contact support",
-      "membersTitle": "Block or report a member",
-      "membersBody": "Find a member in the gallery, then use the menu next to their name or on their gallery. Reporting also blocks them.",
-      "membersLink": "Open the members list"
-    },
-    "moderationNotice": {
-      "title": "A warning from our moderators",
-      "body": "On {date} our moderators found that something on your account went against our Community Guidelines. Please read them and keep Boilerplate kind and safe. Further breaks can lead to a suspension or a ban.",
-      "guidelines": "Read the Community Guidelines",
-      "acknowledge": "I understand"
-    }
-  },
   "marketing": {
     "tagline": "Members, chat, photos",
     "title": "A foundation worth building on",
@@ -1481,35 +998,7 @@
   "app": {
     "home": {
       "title": "Home",
-      "welcome": "Welcome to Boilerplate. Pick up where you left off.",
-      "links": {
-        "chats": {
-          "title": "Chats",
-          "body": "Your conversations and unread messages."
-        },
-        "safety": {
-          "title": "Safety",
-          "body": "Block and report members, read the guidelines."
-        },
-        "settings": {
-          "title": "Settings",
-          "body": "Language, notifications and your account."
-        },
-        "gallery": {
-          "title": "Gallery",
-          "body": "Your photos and other members' galleries."
-        }
-      }
-    },
-    "members": {
-      "title": "Members"
-    }
-  },
-  "members": {
-    "message": "Message",
-    "empty": {
-      "title": "No other members yet",
-      "body": "When someone else joins, they show up here."
+      "welcome": "Welcome to Boilerplate. Pick up where you left off."
     }
   }
 }

@@ -60,8 +60,6 @@ pub struct Deps {
     pub mailer: Arc<dyn oxb_infra_mailer::Mailer>,
     /// Renders a template of `packages/email` and sends it through [`Deps::mailer`].
     pub mail: Arc<oxb_infra_mailer::TemplatedMailer>,
-    /// Sms.
-    pub sms: Arc<dyn oxb_infra_sms::Sender>,
     /// Push.
     pub push: Arc<dyn oxb_infra_push::Sender>,
     /// Audit.
