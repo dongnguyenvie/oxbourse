@@ -123,6 +123,7 @@ export default defineNuxtConfig({
       'admin/ledger': false,
       'admin/withdrawals': false,
       'app/wallet': false,
+      'app/trade/binary/[symbol]': false,
       'admin/markets': false,
       'app/trade/spot/[symbol]': false,
     },

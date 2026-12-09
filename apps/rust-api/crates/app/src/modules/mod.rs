@@ -19,10 +19,12 @@ mod apikeys;
 mod appconfig;
 mod assets;
 mod auth;
+mod binary;
 mod files;
 mod ledger;
 mod marketdata;
 mod notifications;
+mod paper;
 mod realtime;
 mod spot;
 mod support;
@@ -46,6 +48,8 @@ pub fn build(deps: &Deps) -> Result<Vec<Box<dyn Module>>, AppRunError> {
         assets::module(deps),
         ledger::module(deps),
         wallet::module(deps),
+        paper::module(deps),
+        binary::module(deps),
         marketdata::module(deps),
         spot::module(deps),
         apikeys::module(deps),

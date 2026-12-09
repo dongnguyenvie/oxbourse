@@ -22,6 +22,7 @@ const GROUP_OF: Partial<Record<NavItem['to'], Group>> = {
   [ROUTES.admin.users]: 'manage',
   [ROUTES.admin.support]: 'manage',
   [ROUTES.admin.metrics]: 'manage',
+  [ROUTES.admin.binary]: 'manage',
   [ROUTES.admin.audit]: 'manage',
   [ROUTES.admin.settings]: 'setup',
   [ROUTES.admin.legal]: 'setup',
