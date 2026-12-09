@@ -1,4 +1,4 @@
-/** Store catalog and plan rank shared by api, web and mobile (subscriptions.md). */
+/** Store catalog and plan rank shared by api and web (subscriptions.md). */
 import { Entitlement, SubscriptionPeriod, SubscriptionTier } from '../enums/subscription.enum';
 
 /** SUB entitlements table: which tier grants what. One generic PREMIUM entitlement. */

@@ -3,7 +3,7 @@ packages:
   - 'packages/*'
 
 # One version of react / react-dom / their types for the whole workspace
-# (apps/mobile pins react for Expo SDK 58 / RN 0.88). Bump here, never per package.
+# (@repo/email renders with React). Bump here, never per package.
 overrides:
   react: 19.3.0
   react-dom: 19.3.0

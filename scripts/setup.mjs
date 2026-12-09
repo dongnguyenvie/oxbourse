@@ -27,7 +27,6 @@ if (wanted && !process.env.HF_SKIP_PM_CHECK) {
 const envFiles = [
   ['apps/rust-api/.env.example', 'apps/rust-api/.env'],
   ['apps/web/.env.example', 'apps/web/.env'],
-  ['apps/mobile/.env.example', 'apps/mobile/.env'],
 ];
 
 for (const [template, target] of envFiles) {
@@ -54,9 +53,7 @@ log('[+] Dependencies installed\n');
 
 // ── Generated code (ENG-545) ────────────────────────────────────
 // Needs the Rust toolchain for `pnpm --filter rust-api openapi`; no database.
-log(
-  '[*] Generating code (core + email dist, Rust mail templates, openapi.yaml, web + mobile Orval clients)...',
-);
+log('[*] Generating code (core + email dist, Rust mail templates, openapi.yaml, web Orval client)...');
 run('pnpm generate');
 log('[+] Generated code in place\n');
 
