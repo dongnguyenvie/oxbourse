@@ -89,36 +89,13 @@ Redis serves the Redis drivers: the cache, pub/sub and queue of the API run in m
 `apps/rust-api/.env` at the rest: `DATABASE_URL=postgresql://user:password@localhost:5432/oxbourse?sslmode=disable`.
 Every API variable is documented in [`apps/rust-api/.env.example`](apps/rust-api/.env.example).
 
-### Object storage (shared dev MinIO)
+### Object storage (local MinIO)
 
-Photos, chat media, report evidence and data exports go to the
-shared dev MinIO at `https://s3.nolandev.space`, bucket `oxbourse-files` (private:
-everything is read through signed URLs). In `apps/rust-api/.env`:
-
-```bash
-S3_BUCKET=oxbourse-files
-S3_ACCESS_KEY_ID=<ask the team lead>        # never commit, never paste in tickets or chat
-S3_SECRET_ACCESS_KEY=<ask the team lead>
-S3_REGION=us-east-1
-S3_ENDPOINT=https://s3.nolandev.space
-S3_FORCE_PATH_STYLE=true
-S3_PUBLIC_URL=https://s3.nolandev.space
-S3_KEY_PREFIX=dev/<your-name>/
-```
-
-`S3_KEY_PREFIX` is prepended to every object key by the API (presigned PUT and GET,
-copies, deletes) and by the demo seed, so each machine has its own folder in the shared
-bucket. The database keeps the unprefixed key, so a database and its objects belong to
-one prefix: keep the prefix fixed for a given local database. The server answers CORS for
-any origin, so presigned uploads work from the web app on `localhost:3001` and from the
-simulators without extra setup.
-
-Offline fallback: start the local MinIO with
-`docker compose -f docker-compose.dev.yml --profile local-s3 up -d` (S3 on `localhost:9000`,
-console `localhost:9001`, `minioadmin` / `minioadmin`; the `minio-init` job creates the
-bucket) and set `S3_ACCESS_KEY_ID=minioadmin`, `S3_SECRET_ACCESS_KEY=minioadmin`,
-`S3_ENDPOINT=http://localhost:9000`, `S3_PUBLIC_URL=` and `S3_KEY_PREFIX=`. A physical
-phone cannot reach `localhost:9000`, so use the shared MinIO when testing on a device.
+Files go to the local MinIO started by `docker-compose.dev.yml` (S3 API `http://localhost:9000`,
+console `http://localhost:9001`, `minioadmin` / `minioadmin`, dev only), bucket `oxbourse-files`
+(private: every read goes through a signed URL). `apps/rust-api/.env.example` already holds these
+values. Any S3-compatible store (AWS S3, Cloudflare R2, your own MinIO) works in production through
+the `S3_*` variables, whose values come from your secret store, never from the repo.
 
 ## Development
 
