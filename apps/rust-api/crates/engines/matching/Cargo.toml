@@ -25,3 +25,11 @@ missing_errors_doc = "allow"
 
 [dependencies]
 thiserror.workspace = true
+
+[dev-dependencies]
+criterion.workspace = true
+
+# EXC-27 / SPT-22: `cargo bench -p oxb_engine_matching`; a custom main runs the groups, then the 80 % gate.
+[[bench]]
+name = "matching"
+harness = false
