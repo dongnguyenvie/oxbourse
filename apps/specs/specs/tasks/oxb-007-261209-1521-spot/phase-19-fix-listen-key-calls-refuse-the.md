@@ -3,19 +3,21 @@ title: "OXB-7.19 Fix: Listen key calls refuse the ccxt client's unsigned form"
 id: OXB-7.19
 kind: phase
 plan: OXB-7
-status: todo
+status: in-progress
 area: rust
 model: opus
 brainstorm: no
 priority: P1
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-7-19
 blocked_by: []
 fixes: OXB-7.14
 specs: [SPT-1, SPT-4, EXC-22, XAP-30]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-09"
 order: 19
+started: "2026-12-09"
+started_at: "2026-12-09T13:21:23.715Z"
 ---
 
 # OXB-7.19 Fix: Listen key calls refuse the ccxt client's unsigned form
@@ -46,3 +48,5 @@ Plan: [OXB-7](./plan) · found by [OXB-7.14](./phase-14-test-book-property-tests
 ## Notes
 
 ## Log
+
+- 2026-12-09 todo → in-progress (Dong Nguyen)
