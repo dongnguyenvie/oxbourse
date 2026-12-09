@@ -3,7 +3,7 @@ title: "OXB-4.8 Web: chart component on lightweight-charts with realtime candles
 id: OXB-4.8
 kind: phase
 plan: OXB-4
-status: in-progress
+status: done
 area: web
 model: sonnet
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 8
 started: "2026-12-09"
-started_at: "2026-12-09T11:07:25.943Z"
+finished: "2026-12-09"
+minutes: 7
 ---
 
 # OXB-4.8 Web: chart component on lightweight-charts with realtime candles
@@ -62,3 +63,4 @@ XUI-2, XUI-8; rules not yet specified are written into the spec in the same comm
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 7m: CandleChart on lightweight-charts: candles history, live candles stream, EN/VI, theme colours
