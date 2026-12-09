@@ -1,6 +1,6 @@
 //! Boot refusals (ENG-74, ENG-75, ENG-488, ENG-575, ENG-576).
 
-use crate::{Config, ConfigError, DeployMode, Driver, SignerDriver};
+use crate::{Config, ConfigError, DeployMode, Driver, EventLogDriver, SignerDriver};
 
 /// The public half of the RS256 pair `.env.example` once shipped (ENG-576); its private half is
 /// public, so production refuses it.
@@ -89,6 +89,7 @@ impl Config {
                 }
             }
         }
+        self.validate_market(&mut errs);
         if self.chain.chain_id != SEPOLIA_CHAIN_ID && !self.chain.allow_mainnet {
             errs.push(ConfigError::Refused {
                 var: "CHAIN_ID",
@@ -123,6 +124,33 @@ impl Config {
             });
         }
         errs
+    }
+
+    /// EXC-21, MKD-1..3: a cluster shares its event log on JetStream (an in-process log would
+    /// split the index between processes; the URL check is the engine's) and the index settings
+    /// are positive.
+    fn validate_market(&self, errs: &mut Vec<ConfigError>) {
+        let m = &self.market;
+        if self.drivers.deploy_mode == DeployMode::Cluster
+            && self.engine.eventlog_driver != EventLogDriver::Jetstream
+        {
+            errs.push(ConfigError::Refused {
+                var: "EVENTLOG_DRIVER",
+                reason: "must be jetstream with DEPLOY_MODE=cluster".into(),
+            });
+        }
+        if m.index_stale_ms <= 0 {
+            errs.push(ConfigError::Refused {
+                var: "INDEX_STALE_MS",
+                reason: "must be positive".into(),
+            });
+        }
+        if m.index_outlier_bps == 0 {
+            errs.push(ConfigError::Refused {
+                var: "INDEX_OUTLIER_BPS",
+                reason: "must be positive".into(),
+            });
+        }
     }
 
     /// ENG-575: every limit positive, statement timeout below the request deadline, the drain

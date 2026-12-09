@@ -127,6 +127,26 @@ pub const REGISTRY: &[DataFate] = &[
             "Financial records: the ledger is append-only and kept for reconciliation (LED-4).",
         ),
     },
+    // paper
+    DataFate {
+        table: "paper_accounts",
+        fate: Fate::Keep(
+            "Faucet cooldown counters only, no personal data; the paper ledger rows stay with the ledger (LED-42).",
+        ),
+    },
+    // binary
+    DataFate {
+        table: "binary_orders",
+        fate: Fate::Keep(
+            "Financial records: stakes and payouts match ledger entries and the pool, kept for reconciliation (BIN-13, LED-4).",
+        ),
+    },
+    DataFate {
+        table: "binary_member_events",
+        fate: Fate::Keep(
+            "A message counter only, no personal data; kept with the binary orders it numbers (BIN-16, XAP-21).",
+        ),
+    },
     DataFate {
         table: "ledger_adjustments",
         fate: Fate::Keep(

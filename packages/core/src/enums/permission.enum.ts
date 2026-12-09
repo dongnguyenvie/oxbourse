@@ -53,6 +53,9 @@ export enum PermissionKey {
   EXCHANGE_LEDGER_ADJUST = 'exchange:ledger_adjust',
   /** Demo faucet: grant to a member, pause and resume, read the stats (FCT-20..23). */
   EXCHANGE_FAUCET_GRANT = 'exchange:faucet_grant',
+  // Exchange
+  /** Binary symbols: payout, limits, exposure, enable (XAD-20). */
+  EXCHANGE_BINARY_WRITE = 'exchange:binary_write',
   /** Create, halt and resume markets (XAD-21). */
   EXCHANGE_MARKETS_WRITE = 'exchange:markets_write',
 }
