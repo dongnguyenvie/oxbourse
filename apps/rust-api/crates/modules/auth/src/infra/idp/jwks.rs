@@ -148,6 +148,7 @@ impl Jwks {
 }
 
 /// The token's audiences: a string or an array of strings.
+#[cfg(test)]
 pub(super) fn audiences(claims: &Claims) -> Vec<String> {
     match claims.get("aud") {
         Some(Value::String(s)) => vec![s.clone()],

@@ -4,11 +4,8 @@
 
 mod complete_onboarding;
 mod confirm_email_change;
-mod confirm_phone_change;
 mod delete_account;
 mod download_data_export;
-mod link_apple_identity;
-mod link_facebook_identity;
 mod link_google_identity;
 mod me;
 mod member;
@@ -17,7 +14,6 @@ mod my_data_export;
 mod my_identities;
 mod request_data_export;
 mod request_email_change;
-mod request_phone_change;
 mod restore_account;
 mod schemas;
 mod unlink_identity;
@@ -45,14 +41,10 @@ pub fn router(cases: Arc<UseCases>) -> ModuleRouter {
         .routes(routes!(my_data_export::my_data_export))
         .routes(routes!(download_data_export::download_data_export))
         .routes(routes!(my_identities::my_identities))
-        .routes(routes!(link_apple_identity::link_apple_identity))
-        .routes(routes!(link_facebook_identity::link_facebook_identity))
         .routes(routes!(link_google_identity::link_google_identity))
         .routes(routes!(unlink_identity::unlink_identity))
         .routes(routes!(request_email_change::request_email_change))
         .routes(routes!(confirm_email_change::confirm_email_change))
-        .routes(routes!(request_phone_change::request_phone_change))
-        .routes(routes!(confirm_phone_change::confirm_phone_change))
         // gen:operations
         .with_state(cases)
 }

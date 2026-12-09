@@ -26,7 +26,6 @@ pub(crate) const PRODUCTION: &[(&str, &str)] = &[
     ("JWT_PRIVATE_KEY", "private"),
     ("JWT_PUBLIC_KEY", "public"),
     ("BAN_LIST_SECRET", "ban-secret-ban-secret-ban-secret"),
-    ("SMS_PROVIDER", "twilio"),
     ("SMTP_HOST", "smtp.example.com"),
 ];
 

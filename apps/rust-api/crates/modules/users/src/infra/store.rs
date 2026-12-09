@@ -215,42 +215,21 @@ impl Repository for PgStore {
         Ok(())
     }
 
-    async fn set_phone(
-        &self,
-        conn: Conn<'_>,
-        id: &str,
-        phone: &str,
-        now: DateTime<Utc>,
-    ) -> Result<(), DbError> {
-        exec(
-            conn,
-            sqlx::query("UPDATE users SET phone = $2, updated_at = $3 WHERE id = $1::uuid")
-                .bind(id)
-                .bind(phone)
-                .bind(now),
-        )
-        .await?;
-        Ok(())
-    }
-
     async fn set_contact_after_unlink(
         &self,
         conn: Conn<'_>,
         id: &str,
         email: Option<&str>,
-        clear_phone: bool,
         now: DateTime<Utc>,
     ) -> Result<(), DbError> {
         exec(
             conn,
             sqlx::query(
-                "UPDATE users SET email = COALESCE($2, email), \
-                 phone = CASE WHEN $3 THEN NULL ELSE phone END, updated_at = $4 \
+                "UPDATE users SET email = COALESCE($2, email), updated_at = $3 \
                  WHERE id = $1::uuid",
             )
             .bind(id)
             .bind(email)
-            .bind(clear_phone)
             .bind(now),
         )
         .await?;
