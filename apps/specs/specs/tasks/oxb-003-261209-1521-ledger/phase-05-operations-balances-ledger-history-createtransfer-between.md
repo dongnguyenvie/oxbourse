@@ -3,18 +3,21 @@ title: "OXB-3.5 Operations: balances, ledger history, createTransfer between own
 id: OXB-3.5
 kind: phase
 plan: OXB-3
-status: todo
+status: done
 area: rust
 model: sonnet
 brainstorm: no
 priority: P0
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-3-5
 blocked_by: [OXB-3.3, OXB-3.4]
 specs: [LED-30, XAP-1, XAP-2]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-09"
 order: 5
+started: "2026-12-09"
+finished: "2026-12-09"
+minutes: 11
 ---
 
 # OXB-3.5 Operations: balances, ledger history, createTransfer between own wallets
@@ -53,3 +56,6 @@ LED-30, XAP-1, XAP-2; rules not yet specified are written into the spec in the s
 ## Notes
 
 ## Log
+
+- 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 11m: listBalances, listLedgerEntries (keyset pages) and createTransfer (Idempotency-Key, one transfer entry) in module ledger, spec LED-32..34
