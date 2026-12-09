@@ -1,6 +1,8 @@
 //! The sqlx repository (runtime queries, `FromRow`, no `query!` macros, ENG-582). Decimals cross
 //! as text (`::text` out, `::numeric` in), so no decimal type reaches sqlx.
 
+pub mod compat;
+
 use chrono::{DateTime, Utc};
 use oxb_kernel_db::{Conn, DbError, Tx};
 use uuid::Uuid;
@@ -78,7 +80,7 @@ pub struct OrderRow {
     pub updated_at: DateTime<Utc>,
 }
 
-const ORDER_COLUMNS: &str = "id, member_id, symbol, side, type, time_in_force, \
+pub(crate) const ORDER_COLUMNS: &str = "id, member_id, symbol, side, type, time_in_force, \
      price::text AS price, quantity::text AS quantity, quote_quantity::text AS quote_quantity, \
      client_order_id, idempotency_key, status, reject_reason, \
      executed_quantity::text AS executed_quantity, \

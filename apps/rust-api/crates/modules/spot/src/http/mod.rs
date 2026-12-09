@@ -4,6 +4,7 @@
 
 mod cancel_all_spot_orders;
 mod cancel_spot_order;
+pub mod compat;
 mod get_spot_order;
 mod list_spot_markets;
 mod list_spot_my_trades;

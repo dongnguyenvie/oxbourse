@@ -5,7 +5,7 @@ use std::sync::Arc;
 use oxb_kernel_platform::{Deps, Module};
 use oxb_mod_spot::{Providers, SpotModule};
 
-use crate::adapters::{SpotLedger, SpotMatching};
+use crate::adapters::{SpotLedger, SpotMatching, SpotSigner, SpotWallet};
 
 pub(super) fn module(deps: &Deps) -> Box<dyn Module> {
     Box::new(SpotModule::new(
@@ -13,6 +13,8 @@ pub(super) fn module(deps: &Deps) -> Box<dyn Module> {
         Providers {
             funds: Arc::new(SpotLedger::new(deps)),
             matching: Arc::new(SpotMatching::new(deps)),
+            signer: Arc::new(SpotSigner::new(deps)),
+            wallet: Arc::new(SpotWallet::new(deps)),
         },
     ))
 }

@@ -5,6 +5,7 @@
 
 mod cancel_all_spot_orders;
 mod cancel_spot_order;
+pub mod data;
 mod gateway;
 mod get_spot_order;
 mod list_spot_markets;
@@ -17,6 +18,7 @@ mod view;
 
 pub use cancel_all_spot_orders::{CancelAllSpotOrders, CancelAllSpotOrdersInput};
 pub use cancel_spot_order::CancelSpotOrder;
+pub(crate) use gateway::market_of;
 pub use get_spot_order::GetSpotOrder;
 pub use list_spot_markets::ListSpotMarkets;
 pub use list_spot_my_trades::ListSpotMyTrades;
@@ -34,6 +36,7 @@ use oxb_infra_events::Publisher;
 use oxb_infra_queue::Queue;
 use oxb_kernel_core::{AppError, Clock};
 use oxb_kernel_db::{Db, Tx};
+pub use oxb_mod_apikeys_port::{ApiPrincipal, SignedRequest};
 pub use oxb_mod_ledger_port::NewHold;
 use uuid::Uuid;
 
@@ -53,6 +56,36 @@ pub trait Funds: Send + Sync {
         hold_id: Uuid,
         idempotency_key: &str,
     ) -> Result<(), AppError>;
+}
+
+/// The check of a signed compat request (XAP-7, XAP-30): `oxb_app` implements it over the
+/// apikeys module's `SignedRequests` (ENG-583).
+#[async_trait]
+pub trait Signer: Send + Sync {
+    /// Verifies `req` and counts it against the rate limits; the principal it acts for.
+    async fn verify(&self, req: &SignedRequest) -> Result<ApiPrincipal, AppError>;
+}
+
+/// One asset balance of a member, in whole units as decimal text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WalletBalance {
+    /// The asset code, such as `USDT`.
+    pub asset: String,
+    /// Available to trade.
+    pub free: String,
+    /// Locked in holds.
+    pub locked: String,
+}
+
+/// The member's balances and the asset codes (XAP-30 `account`, `exchangeInfo`): `oxb_app`
+/// implements it over the ledger and the assets registry (ENG-583).
+#[async_trait]
+pub trait Wallet: Send + Sync {
+    /// Asset id to code, for every asset of the registry.
+    async fn asset_codes(&self) -> Result<BTreeMap<Uuid, String>, AppError>;
+
+    /// The member's spot-wallet balances on the real book, zero ones left out.
+    async fn balances(&self, member: Uuid) -> Result<Vec<WalletBalance>, AppError>;
 }
 
 /// The spot matching shards (SPT-14, SPT-23, SPT-26): commands appended to `cmd.spot.<shard>`
@@ -127,6 +160,16 @@ pub struct UseCases {
 }
 
 impl UseCases {
+    /// The database, for the compat queries.
+    pub(crate) fn db(&self) -> &Db {
+        &self.db
+    }
+
+    /// The clock.
+    pub(crate) fn clock(&self) -> &Arc<dyn Clock> {
+        &self.clock
+    }
+
     /// Binds the use cases to their components.
     pub fn new(
         db: Db,
