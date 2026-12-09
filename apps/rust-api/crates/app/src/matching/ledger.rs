@@ -30,10 +30,11 @@ pub const FEES_ACCOUNT: &str = "fees";
 /// Wait before a stopped writer starts again from its cursor (SPT-27).
 pub const WRITER_RETRY: Duration = Duration::from_secs(5);
 
-/// The hold reference of a spot order (SPT-11).
+/// The hold reference of a spot order (SPT-11): the one definition of `oxb_mod_spot`, on the
+/// engine's order id.
 #[must_use]
 pub fn hold_reference(order: OrderId) -> String {
-    format!("spot:order:{}", order.0)
+    oxb_mod_spot::domain::hold_reference(order.0)
 }
 
 /// The spot engine's [`EventDecoder`].

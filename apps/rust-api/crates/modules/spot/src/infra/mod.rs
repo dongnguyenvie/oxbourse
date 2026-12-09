@@ -326,6 +326,27 @@ pub async fn pending_by_command(
     .map_err(DbError::from_sqlx)
 }
 
+/// The `pending` orders of `shard` created before `before`, oldest first, at most `limit`: id and
+/// the stored place command sequence (SPT-14, the sweep).
+pub async fn stale_pending(
+    conn: Conn<'_>,
+    shard: i32,
+    before: DateTime<Utc>,
+    limit: i64,
+) -> Result<Vec<(i64, Option<i64>)>, DbError> {
+    let mut guard = conn.acquire().await?;
+    sqlx::query_as(
+        "SELECT id, command_seq FROM spot_orders \
+         WHERE shard = $1 AND status = 'pending' AND created_at < $2 ORDER BY id LIMIT $3",
+    )
+    .bind(shard)
+    .bind(before)
+    .bind(limit)
+    .fetch_all(&mut *guard)
+    .await
+    .map_err(DbError::from_sqlx)
+}
+
 /// Which orders a page lists.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OrderScope {
