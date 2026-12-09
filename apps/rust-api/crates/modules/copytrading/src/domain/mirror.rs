@@ -344,7 +344,262 @@ pub fn max_loss_hit(invested: i64, equity: i128, max_loss_bps: u32) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    fn d(s: &str) -> Decimal {
+        s.parse().unwrap()
+    }
+
+    fn rules() -> MarketRules {
+        MarketRules {
+            tick_size: d("0.1"),
+            step_size: d("0.001"),
+            min_notional: d("5"),
+            max_leverage: 100,
+            taker_fee_bps: 5,
+            settle_scale: 6,
+        }
+    }
+
+    /// A lead buy of `qty` at 50 000 from flat, 10 000 USDT balance, leverage 10, cap 50 bps.
+    fn fill(side: Side, qty: &str, before: &str) -> LeadFill {
+        LeadFill {
+            side,
+            quantity: d(qty),
+            price: d("50000"),
+            position_before: d(before),
+            equity: 10_000_000_000,
+            leverage: 10,
+            slippage_bps: 50,
+        }
+    }
+
+    fn ratio(equity: i128, position: &str) -> Copier {
+        Copier {
+            mode: CopyMode::FixedRatio,
+            fixed_margin: None,
+            leverage: 0,
+            take_profit_bps: 0,
+            stop_loss_bps: 0,
+            position: d(position),
+            equity,
+        }
+    }
+
+    fn amount(margin: i64) -> Copier {
+        Copier {
+            mode: CopyMode::FixedAmount,
+            fixed_margin: Some(margin),
+            ..ratio(0, "0")
+        }
+    }
+
     #[test]
-    #[ignore = "test ticket OXB-9.11: sizing per mode, lot rounding, min notional, reductions"]
-    fn sizing() {}
+    fn fixed_amount_puts_the_margin_at_the_leverage() {
+        // 100 USDT × 10 at 50 000 = 0.02; the limit is 50 bps above, the margin and fee at it
+        let p = plan(&fill(Side::Buy, "1", "0"), &amount(100_000_000), &rules());
+        assert!(p.reduce.is_none());
+        let open = p.open.unwrap().unwrap();
+        assert_eq!(open.quantity, d("0.02"));
+        assert_eq!(open.leverage, 10);
+        assert_eq!(open.limit_price, d("50250"));
+        // 0.02 × 50 250 = 1 005: 100.5 margin + 0.5025 fee
+        assert_eq!(open.margin, 101_002_500);
+        assert_eq!((open.take_profit_price, open.stop_loss_price), (None, None));
+    }
+
+    #[test]
+    fn fixed_ratio_scales_by_the_balances() {
+        // a 1 000 USDT wallet copies a tenth of a 10 000 USDT lead
+        let p = plan(
+            &fill(Side::Buy, "1", "0"),
+            &ratio(1_000_000_000, "0"),
+            &rules(),
+        );
+        assert_eq!(p.open.unwrap().unwrap().quantity, d("0.1"));
+        // rounded down to the lot: 1.2345 × 1/10 = 0.12345 → 0.123
+        let p = plan(
+            &fill(Side::Buy, "1.2345", "0"),
+            &ratio(1_000_000_000, "0"),
+            &rules(),
+        );
+        assert_eq!(p.open.unwrap().unwrap().quantity, d("0.123"));
+    }
+
+    #[test]
+    fn below_the_lot_or_min_notional_is_skipped() {
+        // 1 USDT copies 0.0001 BTC: zero after the lot
+        let p = plan(&fill(Side::Buy, "1", "0"), &ratio(1_000_000, "0"), &rules());
+        assert_eq!(p.open, Err(Skip::MinNotional));
+        // 0.004 at 1 000 is 4 < 5
+        let mut f = fill(Side::Buy, "0.004", "0");
+        f.price = d("1000");
+        f.equity = 1_000_000_000;
+        let p = plan(&f, &ratio(1_000_000_000, "0"), &rules());
+        assert_eq!(p.open, Err(Skip::MinNotional));
+        // fixed amount too small for the lot
+        let p = plan(&fill(Side::Buy, "1", "0"), &amount(1_000), &rules());
+        assert_eq!(p.open, Err(Skip::MinNotional));
+    }
+
+    #[test]
+    fn no_lead_balance_skips_a_ratio_copy() {
+        let mut f = fill(Side::Buy, "1", "0");
+        f.equity = 0;
+        let p = plan(&f, &ratio(1_000_000_000, "0"), &rules());
+        assert_eq!(p.open, Err(Skip::NoLeadEquity));
+        // fixed amount does not need the lead's balance
+        let p = plan(&f, &amount(100_000_000), &rules());
+        assert!(p.open.unwrap().is_some());
+    }
+
+    #[test]
+    fn a_reduction_shrinks_in_the_lead_proportion() {
+        // the lead sells half its 2 BTC: the copy's 0.3 goes to 0.15, sold at a capped limit
+        let p = plan(
+            &fill(Side::Sell, "1", "2"),
+            &ratio(1_000_000_000, "0.3"),
+            &rules(),
+        );
+        let r = p.reduce.unwrap();
+        assert_eq!(r.quantity, d("0.15"));
+        assert_eq!(r.limit_price, d("49750"));
+        assert_eq!(p.open, Ok(None));
+        // the lead closes: the copy closes whole
+        let p = plan(
+            &fill(Side::Sell, "2", "2"),
+            &ratio(1_000_000_000, "0.3"),
+            &rules(),
+        );
+        assert_eq!(p.reduce.unwrap().quantity, d("0.3"));
+        // a third of 0.001 rounds to nothing
+        let p = plan(
+            &fill(Side::Sell, "1", "3"),
+            &ratio(1_000_000_000, "0.001"),
+            &rules(),
+        );
+        assert!(p.reduce.is_none());
+    }
+
+    #[test]
+    fn a_fill_across_zero_reduces_then_opens() {
+        let p = plan(
+            &fill(Side::Sell, "3", "2"),
+            &ratio(1_000_000_000, "0.3"),
+            &rules(),
+        );
+        assert_eq!(p.side, Side::Sell);
+        assert_eq!(p.reduce.unwrap().quantity, d("0.3"));
+        // the opening part is the 1 BTC past zero, a tenth of it
+        assert_eq!(p.open.unwrap().unwrap().quantity, d("0.1"));
+    }
+
+    #[test]
+    fn a_copy_on_the_other_side_is_not_reduced() {
+        let p = plan(
+            &fill(Side::Sell, "1", "2"),
+            &ratio(1_000_000_000, "-0.3"),
+            &rules(),
+        );
+        assert!(p.reduce.is_none());
+        let p = plan(
+            &fill(Side::Sell, "1", "2"),
+            &ratio(1_000_000_000, "0"),
+            &rules(),
+        );
+        assert!(p.reduce.is_none());
+    }
+
+    #[test]
+    fn split_reduce_and_open() {
+        assert_eq!(split(d("0"), Side::Buy, d("1")), (d("0"), d("1")));
+        assert_eq!(split(d("2"), Side::Buy, d("1")), (d("0"), d("1")));
+        assert_eq!(split(d("2"), Side::Sell, d("3")), (d("2"), d("1")));
+        assert_eq!(split(d("-1"), Side::Buy, d("0.5")), (d("0.5"), d("0")));
+    }
+
+    #[test]
+    fn leverage_follows_the_lead_within_the_tier() {
+        assert_eq!(leverage(0, 10, 100), 10);
+        assert_eq!(leverage(5, 10, 100), 5);
+        assert_eq!(leverage(150, 10, 100), 100);
+        assert_eq!(leverage(0, 0, 100), 1);
+        // the copier's override is used for the margin
+        let mut c = amount(100_000_000);
+        c.leverage = 20;
+        let open = plan(&fill(Side::Buy, "1", "0"), &c, &rules())
+            .open
+            .unwrap()
+            .unwrap();
+        assert_eq!((open.leverage, open.quantity), (20, d("0.04")));
+    }
+
+    #[test]
+    fn slippage_cap_rounds_against_the_copier_on_the_tick() {
+        assert_eq!(
+            cap_price(Side::Buy, d("100.05"), 50, d("0.1")),
+            Some(d("100.5"))
+        );
+        assert_eq!(
+            cap_price(Side::Sell, d("100.05"), 50, d("0.1")),
+            Some(d("99.6"))
+        );
+        assert_eq!(
+            cap_price(Side::Buy, d("50000"), 1_000, d("0.1")),
+            Some(d("55000"))
+        );
+    }
+
+    #[test]
+    fn take_profit_and_stop_loss_move_by_bps_over_leverage() {
+        // 10 % and 5 % of the margin at 10×: 1 % and 0.5 % of the price
+        let (tp, sl) = tp_sl(Side::Buy, d("50000"), 10, 1_000, 500, d("0.1"));
+        assert_eq!((tp, sl), (Some(d("50500")), Some(d("49750"))));
+        let (tp, sl) = tp_sl(Side::Sell, d("50000"), 10, 1_000, 500, d("0.1"));
+        assert_eq!((tp, sl), (Some(d("49500")), Some(d("50250"))));
+        // off, and a stop at or below zero is off
+        assert_eq!(
+            tp_sl(Side::Buy, d("50000"), 10, 0, 0, d("0.1")),
+            (None, None)
+        );
+        assert_eq!(
+            tp_sl(Side::Buy, d("50000"), 1, 0, 10_000, d("0.1")),
+            (None, None)
+        );
+        // attached to an opening copy
+        let mut c = amount(100_000_000);
+        c.take_profit_bps = 1_000;
+        c.stop_loss_bps = 500;
+        let open = plan(&fill(Side::Buy, "1", "0"), &c, &rules())
+            .open
+            .unwrap()
+            .unwrap();
+        assert_eq!(open.take_profit_price, Some(d("50500")));
+        assert_eq!(open.stop_loss_price, Some(d("49750")));
+    }
+
+    #[test]
+    fn the_same_inputs_give_the_same_plan() {
+        let f = fill(Side::Sell, "3", "2");
+        let c = ratio(1_234_567_891, "0.3");
+        assert_eq!(plan(&f, &c, &rules()), plan(&f, &c, &rules()));
+    }
+
+    #[test]
+    fn max_loss_stop() {
+        assert!(max_loss_hit(1_000, 800, 2_000));
+        assert!(!max_loss_hit(1_000, 801, 2_000));
+        assert!(max_loss_hit(1_000, -5, 2_000));
+        assert!(!max_loss_hit(1_000, 0, 0), "0 is off");
+        assert!(!max_loss_hit(0, -5, 2_000), "nothing invested");
+        assert!(max_loss_hit(1_000, 0, 10_000));
+    }
+
+    #[test]
+    fn minor_units() {
+        assert_eq!(minor_ceil(d("1.0000001"), 6), Some(1_000_001));
+        assert_eq!(settle_of(1_500_000, 6), Some(d("1.5")));
+        assert_eq!(floor_to(d("0.0129"), d("0.001")), Some(d("0.012")));
+        assert_eq!(ceil_to(d("0.0121"), d("0.001")), Some(d("0.013")));
+    }
 }

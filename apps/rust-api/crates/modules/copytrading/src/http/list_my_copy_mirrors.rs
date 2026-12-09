@@ -119,9 +119,4 @@ pub(super) async fn list_my_copy_mirrors(
     }))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: GET /v1/copy/follows/me/mirrors answers its contract and the problem codes"]
-    fn list_my_copy_mirrors_http() {}
-}
+// Tested over HTTP in `crates/app/tests/copytrading_flows.rs` (`mirrors_fixed_ratio_and_fixed_amount`, OXB-9.11).

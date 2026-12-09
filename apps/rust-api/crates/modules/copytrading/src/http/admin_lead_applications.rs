@@ -74,9 +74,4 @@ pub(super) async fn admin_lead_applications(
     }))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: GET /v1/admin/copytrading/lead-applications needs exchange:copy_write"]
-    fn admin_lead_applications_http() {}
-}
+// Tested over HTTP in `crates/app/tests/copytrading_http.rs` (`lead_applications_and_their_review`, OXB-9.11).

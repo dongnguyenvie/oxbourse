@@ -22,9 +22,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket OXB-9.11: unit: cancelAllMyLeadPortfolioOrders (CPY-72)"]
-    fn cancel_all_my_lead_portfolio_orders_rules() {}
-}
+// Tested on Postgres in `crates/app/tests/copytrading_http.rs` (`lead_desk_operations`, OXB-9.11).

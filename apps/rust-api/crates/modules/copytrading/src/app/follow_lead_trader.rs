@@ -152,9 +152,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: followLeadTrader rules (CPY-10)"]
-    fn follow_lead_trader_rules() {}
-}
+// Tested on Postgres in `crates/app/tests/copytrading_http.rs` (`copy_wallet_lifecycle` and `at_most_ten_follows`, OXB-9.11).

@@ -51,9 +51,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket OXB-9.11: unit: listMyCopyProfitShares rules (CPY-31, CPY-41)"]
-    fn list_my_copy_profit_shares_rules() {}
-}
+// Tested on Postgres in `crates/app/tests/copytrading_flows.rs` (`profit_share_with_a_high_water_mark`, OXB-9.11).

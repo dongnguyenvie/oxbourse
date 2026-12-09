@@ -26,9 +26,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: getMyLeadPortfolio rules (CPY-3)"]
-    fn get_my_lead_portfolio_rules() {}
-}
+// Tested on Postgres in `crates/app/tests/copytrading_http.rs` (`portfolio_settings`, OXB-9.11).

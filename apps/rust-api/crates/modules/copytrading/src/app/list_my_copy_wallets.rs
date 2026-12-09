@@ -54,9 +54,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: listMyCopyWallets rules (CPY-41)"]
-    fn list_my_copy_wallets_rules() {}
-}
+// Tested on Postgres in `crates/app/tests/copytrading_http.rs` (`copy_wallet_lifecycle`, OXB-9.11).

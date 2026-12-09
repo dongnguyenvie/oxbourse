@@ -71,9 +71,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: run_settle_profit_shares is idempotent"]
-    fn run_settle_profit_shares_idempotent() {}
-}
+// Tested on Postgres in `crates/app/tests/copytrading_flows.rs` (`profit_share_with_a_high_water_mark` and `detach_takes_the_last_share`, OXB-9.11).

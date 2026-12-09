@@ -64,9 +64,4 @@ pub(super) async fn cancel_all_my_lead_portfolio_orders(
     ))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: DELETE /v1/copy/lead-portfolio/me/orders answers its contract and the problem codes"]
-    fn cancel_all_my_lead_portfolio_orders_http() {}
-}
+// Tested over HTTP in `crates/app/tests/copytrading_http.rs` (`lead_desk_operations`, OXB-9.11).

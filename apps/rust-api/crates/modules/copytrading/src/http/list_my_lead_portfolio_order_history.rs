@@ -77,9 +77,4 @@ pub(super) async fn list_my_lead_portfolio_order_history(
     }))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: GET /v1/copy/lead-portfolio/me/orders answers its contract and the problem codes"]
-    fn list_my_lead_portfolio_order_history_http() {}
-}
+// Tested over HTTP in `crates/app/tests/copytrading_http.rs` (`lead_desk_operations`, OXB-9.11).

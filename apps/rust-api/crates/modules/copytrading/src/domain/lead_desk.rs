@@ -51,7 +51,34 @@ pub fn withdrawable(available: i128, locked: i128, unrealized: i128, kept: i128)
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[test]
-    #[ignore = "test ticket OXB-9.11: withdrawable keeps unrealized losses and the copiers' floor"]
-    fn withdrawable_rules() {}
+    fn withdrawable_keeps_unrealized_losses_and_the_copiers_floor() {
+        // no copiers: the free collateral less the unrealized loss
+        assert_eq!(withdrawable(1_000, 200, -300, 0), 700);
+        // a gain does not raise what may leave beyond `available`
+        assert_eq!(withdrawable(1_000, 200, 300, 0), 1_000);
+        // the copiers' floor keeps equity (900) at 500
+        assert_eq!(withdrawable(1_000, 200, -300, 500), 400);
+        assert_eq!(withdrawable(1_000, 200, 300, 500), 1_000);
+        // never below zero
+        assert_eq!(withdrawable(100, 0, -300, 0), 0);
+        assert_eq!(withdrawable(100, 0, 0, 500), 0);
+    }
+
+    #[test]
+    fn the_floor_applies_only_with_open_wallets() {
+        assert_eq!(kept_for_copiers(0, 6), 0);
+        assert_eq!(kept_for_copiers(1, 6), 100_000_000);
+        assert_eq!(kept_for_copiers(7, 2), 10_000);
+    }
+
+    #[test]
+    fn directions() {
+        for d in [Direction::In, Direction::Out] {
+            assert_eq!(Direction::parse(d.as_str()), Some(d));
+        }
+        assert_eq!(Direction::parse("up"), None);
+    }
 }

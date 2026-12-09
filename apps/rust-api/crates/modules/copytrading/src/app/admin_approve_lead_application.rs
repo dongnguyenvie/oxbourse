@@ -112,9 +112,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: adminApproveLeadApplication rules (CPY-50)"]
-    fn admin_approve_lead_application_rules() {}
-}
+// Tested on Postgres in `crates/app/tests/copytrading_http.rs` (`lead_applications_and_their_review`, OXB-9.11).

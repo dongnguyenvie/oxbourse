@@ -133,9 +133,5 @@ impl Module for CopytradingModule {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: router exposes the operations of the module under tag copytrading"]
-    fn router_operations() {}
-}
+// The router is exercised operation by operation through the real app in `crates/app/tests/copytrading_http.rs` and
+// `crates/app/tests/copytrading_flows.rs` (OXB-9.11); `pnpm --filter rust-api check:schema-names` checks the tags.

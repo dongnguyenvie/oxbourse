@@ -47,9 +47,4 @@ pub(super) async fn unfollow_lead_trader(
     Ok(Json(out.into()))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: POST /v1/copy/follows/{portfolioId}/unfollow answers its contract and the problem codes"]
-    fn unfollow_lead_trader_http() {}
-}
+// Tested over HTTP in `crates/app/tests/copytrading_http.rs` (`copy_wallet_lifecycle`, OXB-9.11).

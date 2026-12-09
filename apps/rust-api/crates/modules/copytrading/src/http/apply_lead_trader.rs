@@ -55,9 +55,4 @@ pub(super) async fn apply_lead_trader(
     Ok((StatusCode::CREATED, Json(out.into())))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: POST /v1/copy/lead-applications answers its contract and the problem codes"]
-    fn apply_lead_trader_http() {}
-}
+// Tested over HTTP in `crates/app/tests/copytrading_http.rs` (`lead_applications_and_their_review`, OXB-9.11).

@@ -69,9 +69,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: run_compute_stats is idempotent"]
-    fn run_compute_stats_idempotent() {}
-}
+// Tested on Postgres in `crates/app/tests/copytrading_flows.rs` (`compute_stats_is_idempotent_with_the_copy_book` and `stats_come_from_the_portfolio_account`, OXB-9.11).

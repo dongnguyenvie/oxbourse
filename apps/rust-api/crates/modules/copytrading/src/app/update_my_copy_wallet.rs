@@ -91,9 +91,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: updateMyCopyWallet rules (CPY-11..CPY-13)"]
-    fn update_my_copy_wallet_rules() {}
-}
+// Tested on Postgres in `crates/app/tests/copytrading_http.rs` (`copy_wallet_lifecycle`, OXB-9.11).

@@ -53,9 +53,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket OXB-9.11: unit: getMyLeadPortfolioBalance (CPY-71, CPY-73)"]
-    fn get_my_lead_portfolio_balance_rules() {}
-}
+// Tested on Postgres in `crates/app/tests/copytrading_http.rs` (`lead_desk_transfers_and_withdrawal_limit`, OXB-9.11).

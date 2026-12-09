@@ -62,9 +62,4 @@ pub(super) async fn admin_set_lead_portfolio_caps(
     Ok(Json(out.into()))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: PATCH /v1/admin/copytrading/lead-portfolios/{id}/caps needs exchange:copy_write"]
-    fn admin_set_lead_portfolio_caps_http() {}
-}
+// Tested over HTTP in `crates/app/tests/copytrading_http.rs` (`portfolio_moderation`, OXB-9.11).

@@ -43,9 +43,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket OXB-9.11: unit: listMyCopyMirrors rules (CPY-41)"]
-    fn list_my_copy_mirrors_rules() {}
-}
+// Tested on Postgres in `crates/app/tests/copytrading_flows.rs` (`mirrors_fixed_ratio_and_fixed_amount`, OXB-9.11).

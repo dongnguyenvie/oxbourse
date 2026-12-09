@@ -56,9 +56,4 @@ pub(super) async fn set_my_lead_portfolio_leverage(
     Ok(Json(out.into()))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: POST /v1/copy/lead-portfolio/me/leverage answers its contract and the problem codes"]
-    fn set_my_lead_portfolio_leverage_http() {}
-}
+// Tested over HTTP in `crates/app/tests/copytrading_http.rs` (`lead_desk_operations`, OXB-9.11).
