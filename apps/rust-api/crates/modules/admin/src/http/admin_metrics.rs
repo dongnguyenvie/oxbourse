@@ -26,16 +26,8 @@ pub enum MetricChoice {
     SignUps,
     #[serde(rename = "ONBOARDING_COMPLETIONS")]
     OnboardingCompletions,
-    #[serde(rename = "FIRST_MESSAGES")]
-    FirstMessages,
-    #[serde(rename = "MESSAGES")]
-    Messages,
-    #[serde(rename = "REPORTS")]
-    Reports,
     #[serde(rename = "BANS")]
     Bans,
-    #[serde(rename = "ACTIVE_SUBSCRIPTIONS")]
-    ActiveSubscriptions,
     #[serde(rename = "REVENUE")]
     Revenue,
 }

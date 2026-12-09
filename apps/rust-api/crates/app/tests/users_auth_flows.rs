@@ -729,14 +729,7 @@ async fn lifecycle_events_and_jobs(port: u16, db: &str, logs: &Logs, cfg: &Confi
         .unwrap();
     std::fs::remove_file(&path).ok();
     let names = String::from_utf8(listing.stdout).unwrap();
-    for f in [
-        "README.txt",
-        "account.json",
-        "consents.json",
-        "messages.json",
-        "blocks_reports_made.json",
-        "subscriptions.json",
-    ] {
+    for f in ["README.txt", "account.json", "consents.json"] {
         assert!(names.lines().any(|n| n == f), "{f} in {names}");
     }
     until("data-export-ready mail", || {

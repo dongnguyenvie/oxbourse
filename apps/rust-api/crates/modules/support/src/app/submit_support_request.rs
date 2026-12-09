@@ -226,7 +226,7 @@ mod tests {
             ..input("", ok)
         };
         let shot = h.files.add(FileFeatureType::SupportScreenshot);
-        let chat = h.files.add(FileFeatureType::ChatPhoto);
+        let wrong = h.files.add(FileFeatureType::ProfilePhoto);
 
         // a screenshot is for signed-in members only, of the right feature, unknown ids refused
         assert_eq!(
@@ -245,7 +245,7 @@ mod tests {
         );
         assert_eq!(
             code(
-                c.submit_support_request(Some(&uid), with(&chat))
+                c.submit_support_request(Some(&uid), with(&wrong))
                     .await
                     .unwrap_err()
             ),
