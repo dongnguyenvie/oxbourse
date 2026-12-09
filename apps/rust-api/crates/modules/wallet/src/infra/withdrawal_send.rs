@@ -94,7 +94,28 @@ impl ChainWriter for EvmChain {
             .map(|r| TxReceipt {
                 block_number: r.block_number,
                 success: r.success,
+                gas_used: r.gas_used,
+                effective_gas_price: r.effective_gas_price,
             }))
+    }
+
+    async fn native_balance(&self, address: &str) -> Result<u128, AppError> {
+        let address = Address::parse(address).map_err(chain_err)?;
+        self.client()
+            .await?
+            .native_balance(&address)
+            .await
+            .map_err(chain_err)
+    }
+
+    async fn token_balance(&self, contract: &str, holder: &str) -> Result<u128, AppError> {
+        let token = Address::parse(contract).map_err(chain_err)?;
+        let holder = Address::parse(holder).map_err(chain_err)?;
+        self.client()
+            .await?
+            .erc20_balance(&token, &holder)
+            .await
+            .map_err(chain_err)
     }
 }
 

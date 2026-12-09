@@ -1,5 +1,6 @@
-//! `oxb_mod_wallet` holds withdrawal funds, captures them when a withdrawal confirms and credits
-//! deposits through the ledger (LED-10, LED-11, WAL-11, WAL-21, ENG-583).
+//! `oxb_mod_wallet` holds withdrawal funds, captures them when a withdrawal confirms, credits
+//! deposits and posts the gas of sweeps through the ledger (LED-10, LED-11, WAL-11, WAL-21,
+//! WAL-33, ENG-583).
 
 use std::sync::Arc;
 
@@ -12,7 +13,7 @@ use oxb_mod_wallet::ledger_port::{
     AccountKey, Book, EntryKind, HoldStatus, NewEntry, NewHold, NewPosting, Owner, Side,
     SubBalance, Uuid, WalletType,
 };
-use oxb_mod_wallet::{DepositCredit, Funds, WithdrawalCapture};
+use oxb_mod_wallet::{DepositCredit, Funds, SweepGas, WithdrawalCapture};
 
 /// The ledger's [`Ledger`] as the wallet module's [`Funds`].
 pub struct WalletLedger {
@@ -158,5 +159,47 @@ impl Funds for WalletLedger {
                 .await?;
         }
         Ok(entry)
+    }
+
+    async fn post_sweep_gas(&self, tx: &mut Tx<'_>, gas: &SweepGas) -> Result<Uuid, AppError> {
+        let key = |owner: Owner| AccountKey {
+            owner,
+            asset_id: gas.asset_id,
+            book: Book::Real,
+            wallet_type: WalletType::Funding,
+            sub_balance: SubBalance::Available,
+        };
+        let fees = self
+            .ledger
+            .account(tx, &key(Owner::System("fees".to_owned())))
+            .await?;
+        let hot = self
+            .ledger
+            .account(
+                tx,
+                &key(Owner::System(format!("hot_wallet:{}", gas.asset_code))),
+            )
+            .await?;
+        // The coin burnt as gas left the addresses the exchange controls: the hot wallet
+        // (debit-normal) goes down, the expense comes out of `fees` (credit-normal).
+        let entry = NewEntry {
+            idempotency_key: format!("sweep:{}:gas", gas.sweep_id),
+            kind: EntryKind::Fee,
+            reference: Some(format!("sweep:{}", gas.sweep_id)),
+            reverses_entry_id: None,
+            postings: vec![
+                NewPosting {
+                    account_id: fees,
+                    side: Side::Debit,
+                    amount: gas.amount,
+                },
+                NewPosting {
+                    account_id: hot,
+                    side: Side::Credit,
+                    amount: gas.amount,
+                },
+            ],
+        };
+        Ok(self.ledger.post(tx, &entry).await?.id)
     }
 }

@@ -4,6 +4,7 @@
 mod chain_reader;
 mod chain_watch;
 mod deposits;
+mod sweeps;
 mod withdrawal_send;
 
 pub use chain_reader::EvmChain;

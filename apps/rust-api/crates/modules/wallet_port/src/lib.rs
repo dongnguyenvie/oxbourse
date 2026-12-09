@@ -20,3 +20,21 @@ pub struct DepositReorged {
     /// The member it was credited to.
     pub user_id: Uuid,
 }
+
+/// Topic `wallet.hotWalletOverLimit` (WAL-34): the hot wallet holds more of an asset on a network
+/// than its `hot_wallet_max`; staff move the excess to cold storage (WAL-23). Published once per
+/// excursion above the limit.
+pub const HOT_WALLET_OVER_LIMIT: &str = "wallet.hotWalletOverLimit";
+
+/// The payload of `wallet.hotWalletOverLimit`: ids, not entities (ENG-483). Delivery is at least
+/// once.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HotWalletOverLimit {
+    /// The asset network (`asset_networks.id`) whose hot wallet balance is above the limit.
+    pub network_id: Uuid,
+    /// Its ledger asset.
+    pub asset_id: Uuid,
+    /// The chain id of the network.
+    pub chain_id: i64,
+}

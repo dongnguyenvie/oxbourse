@@ -12,8 +12,10 @@ mod deposit_address;
 mod fail_withdrawal;
 mod my_withdrawals;
 mod publish_deposit_reorged;
+mod publish_hot_wallet_over_limit;
 mod remove_withdraw_address;
 mod set_withdraw_whitelist;
+mod sweep_job;
 mod withdraw_addresses;
 mod withdrawal_send_job;
 
@@ -23,6 +25,7 @@ pub use admin_withdrawals::AdminWithdrawalsInput;
 pub use chain_watch_job::{ChainReader, ChainWatchStore, DepositCredit};
 pub use create_withdrawal::CreateWithdrawalInput;
 pub use deposit_address::{DepositAddress, DepositRepository};
+pub use sweep_job::{SweepGas, SweepMark, SweepStore};
 pub use withdrawal_send_job::{ChainWriter, SendOutcome, SendStore, TxReceipt, WithdrawalCapture};
 
 use std::sync::Arc;
@@ -179,6 +182,10 @@ pub trait Funds: Send + Sync {
         tx: &mut Tx<'_>,
         capture: &WithdrawalCapture,
     ) -> Result<Uuid, AppError>;
+    /// Posts the gas a mined sweep-path transaction paid (WAL-33) in one `fee` entry from the
+    /// `fees` system account to `hot_wallet:<coin>` (the coin left the addresses the exchange
+    /// controls); returns the entry id. Idempotent on `sweep:<id>:gas` (LED-20).
+    async fn post_sweep_gas(&self, tx: &mut Tx<'_>, gas: &SweepGas) -> Result<Uuid, AppError>;
 }
 
 /// What the module asks of the auth module: the step-up mark of SEC-9.
@@ -247,6 +254,8 @@ pub struct Components {
     pub writer: Arc<dyn ChainWriter>,
     /// The signing path's tables (`wallet_nonces`, the signed transaction, WAL-25).
     pub send_store: Arc<dyn SendStore>,
+    /// The sweep path's tables (`wallet_sweeps`, the hot wallet alerts, WAL-33, WAL-34).
+    pub sweep_store: Arc<dyn SweepStore>,
     /// The transaction signer of `Deps` (WAL-30).
     pub signer: Arc<dyn Signer>,
     pub db: Db,
@@ -268,6 +277,7 @@ pub struct UseCases {
     watch: WatchSettings,
     writer: Arc<dyn ChainWriter>,
     send_store: Arc<dyn SendStore>,
+    sweep_store: Arc<dyn SweepStore>,
     signer: Arc<dyn Signer>,
     db: Db,
     clock: Arc<dyn Clock>,
@@ -296,6 +306,7 @@ impl UseCases {
             watch: c.watch,
             writer: c.writer,
             send_store: c.send_store,
+            sweep_store: c.sweep_store,
             signer: c.signer,
             db: c.db,
             clock: c.clock,
