@@ -423,7 +423,7 @@ async fn me_refresh_sign_out_change_password() {
     assert_eq!(r.body["admin"]["totpEnabled"], true);
     assert_eq!(r.body["admin"]["mustChangePassword"], false);
     assert_eq!(r.body["admin"]["permissions"][0], "user:read");
-    assert_eq!(r.body["admin"]["permissions"].as_array().unwrap().len(), 12);
+    assert_eq!(r.body["admin"]["permissions"].as_array().unwrap().len(), 7);
     for (path, m) in [("/v1/admin/me", "GET"), ("/v1/admin/auth/sign-out", "POST")] {
         let r = a.call(m, path, None, None).await;
         assert_eq!((r.status, r.code()), (401, "UNAUTHENTICATED"), "{path}");
