@@ -173,6 +173,8 @@ pub const PRICE_BAND: &str = "PRICE_BAND";
 pub const ORDER_NOT_OPEN: &str = "ORDER_NOT_OPEN";
 /// `MARKET_HALTED`: a new order on a halted market.
 pub const MARKET_HALTED: &str = "MARKET_HALTED";
+/// `MARKET_EXISTS`: a market with that symbol is already there (XAD-21).
+pub const MARKET_EXISTS: &str = "MARKET_EXISTS";
 /// `UNKNOWN_SYMBOL`: no such market.
 pub const UNKNOWN_SYMBOL: &str = "UNKNOWN_SYMBOL";
 /// `ENGINE_BUSY`: the shard lags ENGINE_MAX_INFLIGHT commands.

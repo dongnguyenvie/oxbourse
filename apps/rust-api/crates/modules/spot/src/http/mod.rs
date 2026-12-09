@@ -2,6 +2,9 @@
 //! its handler and its query / path / body DTOs. `router` lists them; `oxb_app` nests the result
 //! under `/v1`.
 
+mod admin_create_spot_market;
+mod admin_halt_spot_market;
+mod admin_resume_spot_market;
 mod cancel_all_spot_orders;
 mod cancel_spot_order;
 mod get_spot_order;
@@ -29,6 +32,9 @@ pub fn router(cases: Arc<UseCases>) -> ModuleRouter {
         .routes(routes!(list_spot_open_orders::list_spot_open_orders))
         .routes(routes!(list_spot_order_history::list_spot_order_history))
         .routes(routes!(list_spot_my_trades::list_spot_my_trades))
+        .routes(routes!(admin_create_spot_market::admin_create_spot_market))
+        .routes(routes!(admin_halt_spot_market::admin_halt_spot_market))
+        .routes(routes!(admin_resume_spot_market::admin_resume_spot_market))
         // gen:operations
         .with_state(cases)
 }

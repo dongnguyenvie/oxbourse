@@ -41,4 +41,8 @@ export enum PermissionKey {
   ADMIN_WRITE = 'admin:write',
   /** Marketing email campaigns (notifications.md MKT-7..19). */
   CAMPAIGN_WRITE = 'campaign:write',
+
+  // Exchange
+  /** Create, halt and resume markets (XAD-21). */
+  EXCHANGE_MARKETS_WRITE = 'exchange:markets_write',
 }

@@ -3,6 +3,9 @@
 //! sees sqlx. The gateway (SPT-3, SPT-11, XAP-5) is in `gateway`, the projection of the engine
 //! events (SPT-13) in [`projector`].
 
+mod admin_create_spot_market;
+mod admin_set_status;
+mod audit;
 mod cancel_all_spot_orders;
 mod cancel_spot_order;
 mod gateway;
@@ -29,11 +32,14 @@ pub use view::{SpotOrder, SpotTrade};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 
+pub use admin_create_spot_market::{AdminCreateSpotMarket, AdminCreateSpotMarketInput};
 use async_trait::async_trait;
+pub use audit::Meta;
 use oxb_infra_events::Publisher;
 use oxb_infra_queue::Queue;
 use oxb_kernel_core::{AppError, Clock};
 use oxb_kernel_db::{Db, Tx};
+pub use oxb_mod_admin_port::StaffAction;
 pub use oxb_mod_ledger_port::NewHold;
 use uuid::Uuid;
 
@@ -53,6 +59,31 @@ pub trait Funds: Send + Sync {
         hold_id: Uuid,
         idempotency_key: &str,
     ) -> Result<(), AppError>;
+}
+
+/// One asset of the registry as the markets need it (WAL-2, XAD-21).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AssetRef {
+    pub id: Uuid,
+    pub code: String,
+    /// Ledger decimals, fixed at creation (WAL-3).
+    pub scale: i16,
+    pub enabled: bool,
+}
+
+/// The asset registry (WAL-2..4): the assets a market is made of. `oxb_app` implements it over
+/// `oxb_mod_assets` (ENG-583).
+#[async_trait]
+pub trait Assets: Send + Sync {
+    /// The asset of `id`, enabled or not; `None` when there is none.
+    async fn asset(&self, id: Uuid) -> Result<Option<AssetRef>, AppError>;
+}
+
+/// The audit row of a staff action, written in the caller's transaction (ENG-583; `oxb_app`
+/// forwards to the admin `AuditProvider`).
+#[async_trait]
+pub trait Audit: Send + Sync {
+    async fn record(&self, tx: &mut Tx<'_>, action: StaffAction) -> Result<(), AppError>;
 }
 
 /// The spot matching shards (SPT-14, SPT-23, SPT-26): commands appended to `cmd.spot.<shard>`
@@ -122,12 +153,15 @@ pub struct UseCases {
     funds: Arc<dyn Funds>,
     engine: Engine,
     guards: Arc<oxb_kernel_http::Guards>,
+    assets: Arc<dyn Assets>,
+    audit: Arc<dyn Audit>,
     /// Symbols this process has sent `Open` for (SPT-14).
     opened: Mutex<BTreeSet<String>>,
 }
 
 impl UseCases {
     /// Binds the use cases to their components.
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         db: Db,
         clock: Arc<dyn Clock>,
@@ -136,6 +170,8 @@ impl UseCases {
         funds: Arc<dyn Funds>,
         engine: Engine,
         guards: Arc<oxb_kernel_http::Guards>,
+        assets: Arc<dyn Assets>,
+        audit: Arc<dyn Audit>,
     ) -> Self {
         Self {
             db,
@@ -145,6 +181,8 @@ impl UseCases {
             funds,
             engine,
             guards,
+            assets,
+            audit,
             opened: Mutex::new(BTreeSet::new()),
         }
     }

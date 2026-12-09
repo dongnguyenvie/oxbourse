@@ -72,7 +72,8 @@
         "queues": "Queues",
         "manage": "Manage",
         "setup": "Setup"
-      }
+      },
+      "markets": "Markets"
     }
   },
   "auth": {
@@ -192,7 +193,9 @@
       "ALREADY_CLOSED": "This request is already closed.",
       "INVALID_RANGE": "Choose a range of 1 to 366 days that does not end after today.",
       "CAMPAIGN_NOT_EDITABLE": "This campaign can no longer be changed. Reload to see its current state.",
-      "INVALID_SCHEDULE": "Choose a time from now up to 30 days ahead."
+      "INVALID_SCHEDULE": "Choose a time from now up to 30 days ahead.",
+      "MARKET_EXISTS": "A market with this symbol already exists.",
+      "UNKNOWN_SYMBOL": "This market no longer exists. Reload the list."
     },
     "roles": {
       "admin": "Admin",
@@ -563,6 +566,52 @@
     },
     "actions": {
       "cancel": "Cancel"
+    },
+    "markets": {
+      "title": "Markets",
+      "empty": "No spot markets yet.",
+      "notServed": "No engine shard",
+      "columns": {
+        "symbol": "Market",
+        "tickSize": "Tick",
+        "stepSize": "Step",
+        "minNotional": "Min notional",
+        "fees": "Maker / taker bps",
+        "lastPrice": "Last price",
+        "status": "Status",
+        "actions": "Actions"
+      },
+      "status": { "TRADING": "Trading", "HALTED": "Halted" },
+      "fields": {
+        "baseAsset": "Base asset",
+        "quoteAsset": "Quote asset",
+        "symbol": "Symbol",
+        "tickSize": "Tick size (quote per base)",
+        "stepSize": "Step size (base)",
+        "minNotional": "Min notional (quote)",
+        "makerFeeBps": "Maker fee (bps)",
+        "takerFeeBps": "Taker fee (bps)",
+        "priceBandBps": "Price band (bps)",
+        "marketMaxSlippageBps": "Max slippage (bps)"
+      },
+      "create": {
+        "button": "New market",
+        "title": "New spot market",
+        "body": "Pick the base and quote assets of the registry. Sizes must make whole minor units; the market starts trading.",
+        "submit": "Create market",
+        "done": "{symbol} created."
+      },
+      "halt": {
+        "button": "Halt",
+        "title": "Halt {symbol}?",
+        "body": "New orders are refused until you resume it. Members can still cancel; the book is kept as it is.",
+        "confirm": "Halt market",
+        "done": "{symbol} halted."
+      },
+      "resume": {
+        "button": "Resume",
+        "done": "{symbol} resumed."
+      }
     }
   },
   "legal": {

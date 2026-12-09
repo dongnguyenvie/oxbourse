@@ -72,6 +72,7 @@ export const ROUTES = {
     /** Legal document versions (ADM-31). */
     legal: page('/admin/legal'),
     admins: page('/admin/admins'),
+    markets: page('/admin/markets'),
   },
 } as const;
 
@@ -147,5 +148,11 @@ export const ADMIN_NAV = [
     to: ROUTES.admin.admins,
     icon: 'UserCog',
     permission: PermissionKey.ADMIN_WRITE,
+  },
+  {
+    labelKey: 'nav.admin.markets',
+    to: ROUTES.admin.markets,
+    icon: 'CandlestickChart',
+    permission: PermissionKey.EXCHANGE_MARKETS_WRITE,
   },
 ] as const;

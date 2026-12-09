@@ -1,5 +1,5 @@
 //! The reference data of `oxb_bin_cli seed` placeholder legal
-//! documents (v1, EN and VI), the default app config row and the first admin (`ADMIN_EMAIL` /
+//! documents (v1, EN and VI), the default app config row, the development spot markets and the first admin (`ADMIN_EMAIL` /
 //! `ADMIN_PASSWORD`). Idempotent: nothing that exists is changed. Staff roles and permissions are
 //! code, not rows.
 
@@ -38,6 +38,7 @@ pub async fn reference(cfg: &Config) -> anyhow::Result<()> {
     let db = crate::migrate::db(cfg)?;
     legal_documents(&db).await.context("legal documents")?;
     app_config(&db).await.context("app config")?;
+    spot_markets(&db).await.context("spot markets")?;
     match (
         cfg.auth.admin_email.as_deref().filter(|e| !e.is_empty()),
         cfg.auth
@@ -87,6 +88,33 @@ async fn app_config(db: &Db) -> anyhow::Result<()> {
     .execute(db.pool())
     .await?;
     tracing::info!("app config: default row present");
+    Ok(())
+}
+
+/// The development spot markets BTCUSDT and ETHUSDT (XAD-21), where absent; the asset scales are
+/// copied from the registry and an existing market is never changed.
+async fn spot_markets(db: &Db) -> anyhow::Result<()> {
+    // (symbol, base, quote, tick, step, min notional)
+    const MARKETS: [(&str, &str, &str, &str, &str, &str); 2] = [
+        ("BTCUSDT", "BTC", "USDT", "0.01", "0.00001", "5"),
+        ("ETHUSDT", "ETH", "USDT", "0.01", "0.0001", "5"),
+    ];
+    let mut created = 0;
+    for (symbol, base, quote, tick, step, notional) in MARKETS {
+        let res = sqlx::query(
+            "INSERT INTO spot_markets (symbol, base_asset_id, quote_asset_id, base_scale,              quote_scale, tick_size, step_size, min_notional)              SELECT $1, b.id, q.id, b.scale, q.scale, $4::numeric, $5::numeric, $6::numeric              FROM assets b, assets q WHERE b.code = $2 AND q.code = $3              ON CONFLICT (symbol) DO NOTHING",
+        )
+        .bind(symbol)
+        .bind(base)
+        .bind(quote)
+        .bind(tick)
+        .bind(step)
+        .bind(notional)
+        .execute(db.pool())
+        .await?;
+        created += res.rows_affected();
+    }
+    tracing::info!(created, "spot markets");
     Ok(())
 }
 
