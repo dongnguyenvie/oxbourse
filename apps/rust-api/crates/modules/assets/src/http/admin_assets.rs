@@ -37,10 +37,3 @@ pub(super) async fn admin_assets(
         assets: out.assets.into_iter().map(Into::into).collect(),
     }))
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: GET /v1/admin/assets answers its contract and the problem codes"]
-    fn admin_assets_http() {}
-}
