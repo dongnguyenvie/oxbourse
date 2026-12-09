@@ -3,7 +3,7 @@ title: OXB-6.3 HD deposit addresses from xpub
 id: OXB-6.3
 kind: phase
 plan: OXB-6
-status: in-progress
+status: done
 area: rust
 model: opus
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 3
 started: "2026-12-09"
-started_at: "2026-12-09T10:46:36.402Z"
+finished: "2026-12-09"
+minutes: 16
 ---
 
 # OXB-6.3 HD deposit addresses from xpub
@@ -91,3 +92,4 @@ WAL-10; rules not yet specified are written into the spec in the same commit (EN
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 16m: depositAddress (GET /v1/wallet/deposit-address): BIP-32 CKDpub from WALLET_DEPOSIT_XPUB (node m/44'/60'/1'/0, matches mock signer deposit/<i>), index allocated once per member from a sequence, wallet_deposit_addresses, DEPOSIT_DISABLED/DEPOSIT_UNAVAILABLE, WAL-10 spec
