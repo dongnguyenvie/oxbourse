@@ -37,7 +37,9 @@ use oxb_mod_futures::app::{Engine, RiskMarket, UseCases};
 use oxb_mod_futures::domain::{FundingApplication, FundingPayment};
 use tokio::sync::{Mutex, watch};
 
-use crate::adapters::{FuturesFeeds, FuturesLedger, FuturesMatching, FuturesRisk};
+use crate::adapters::{
+    FuturesAudit, FuturesBook, FuturesFeeds, FuturesLedger, FuturesMatching, FuturesRisk,
+};
 use crate::funding::{
     FundingEvent, FundingFeed, FundingFeedError, FundingPositions, FundingSymbol,
 };
@@ -91,6 +93,8 @@ fn use_cases(rt: &Runtime, cfg: &Config) -> UseCases {
         },
         Arc::new(FuturesRisk),
         Arc::new(FuturesFeeds::new(deps)),
+        Arc::new(FuturesAudit::new(deps)),
+        Arc::new(FuturesBook::new(deps)),
         deps.realtime.clone(),
         deps.guards.clone(),
     )
