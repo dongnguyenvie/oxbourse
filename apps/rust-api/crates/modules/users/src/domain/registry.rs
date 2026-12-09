@@ -189,4 +189,11 @@ pub const REGISTRY: &[DataFate] = &[
         table: "outbox_events",
         fate: Fate::None,
     },
+    // ledger
+    DataFate {
+        table: "ledger_accounts",
+        fate: Fate::Keep(
+            "Financial records: the ledger is append-only and kept for reconciliation (LED-4).",
+        ),
+    },
 ];
