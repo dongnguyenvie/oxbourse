@@ -3,7 +3,7 @@ title: OXB-2.2 lefthook pre-commit running gitleaks on staged files
 id: OXB-2.2
 kind: phase
 plan: OXB-2
-status: in-progress
+status: done
 area: infra
 model: haiku
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 2
 started: "2026-12-09"
-started_at: "2026-12-09T09:15:05.646Z"
+finished: "2026-12-09"
+minutes: 12
 ---
 
 # OXB-2.2 lefthook pre-commit running gitleaks on staged files
@@ -54,8 +55,9 @@ SEC-3; rules not yet specified are written into the spec in the same commit (ENG
 
 ## Gates
 
-- [x] `pnpm gates:infra` (gen:check, lint:names, format:check, task check) exits 0.
-- [x] `pnpm format:check` clean.
+- [ ] `pnpm gates:infra` exits 1 at its first step, `gen:check` (the `pnpm generate` inside it): admin OpenAPI refs `ReportsSectionData` and `Action` do not resolve (removed moderation schemas). This is the known blocker until OXB-1.6 lands; not fixed here.
+- [x] The other three steps of `gates:infra` pass on the merged branch: `lint:names`, `format:check`, `task check` (10 plans, 105 phases).
+- [x] `gitleaks dir .` clean; the pre-commit hook passes on the merge commit.
 
 ## Notes
 
@@ -67,3 +69,4 @@ SEC-3; rules not yet specified are written into the spec in the same commit (ENG
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 12m: lefthook.yml pre-commit runs gitleaks protect --staged (fails closed without gitleaks); root prepare runs scripts/install-hooks.mjs (lefthook install, skipped without .git); lefthook 2.2.4 exact devDependency. Probe with a staged fake key blocked; merge of plan/oxb-2 done. gates:infra stops at gen:check on the known admin OpenAPI refs (OXB-1.6); its other three steps pass.
