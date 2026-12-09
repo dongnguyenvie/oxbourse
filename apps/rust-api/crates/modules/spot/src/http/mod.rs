@@ -7,6 +7,7 @@ mod admin_halt_spot_market;
 mod admin_resume_spot_market;
 mod cancel_all_spot_orders;
 mod cancel_spot_order;
+pub mod compat;
 mod get_spot_depth;
 mod get_spot_order;
 mod list_spot_markets;

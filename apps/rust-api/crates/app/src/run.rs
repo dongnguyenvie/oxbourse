@@ -150,7 +150,8 @@ pub async fn run_until(
         ];
         let readiness = Readiness::new(checks);
         let routers = mods.iter().map(|m| m.router()).collect();
-        let (app, _doc) = oxb_kernel_http::build(&settings, routers, &readiness);
+        let extra = mods.iter().filter_map(|m| m.extra_router()).collect();
+        let (app, _doc) = oxb_kernel_http::build_with(&settings, routers, extra, &readiness);
         let app = app.merge(metrics.router());
         tracing::info!(port, "listening");
         // The hub closes alongside HTTP once the drain ends, within the same share.
