@@ -39,6 +39,7 @@ oxb_mod_assets = { path = "../modules/assets" }
 oxb_mod_ledger = { path = "../modules/ledger" }
 oxb_mod_paper = { path = "../modules/paper" }
 oxb_mod_binary = { path = "../modules/binary" }
+oxb_mod_marketdata = { path = "../modules/marketdata" }
 async-trait.workspace = true
 serde_json.workspace = true
 chrono.workspace = true

@@ -18,7 +18,7 @@ module, problem+json errors, pages on `first`/`after`.
 | XAP-3 | Members may create **API keys** (label, scopes `read`, `trade`, never `withdraw` in v1, optional IP allow-list); the secret is shown once and stored hashed. Requests sign `timestamp + method + path + body` with HMAC-SHA256; ±5 s clock window; replay of a signature → `SIGNATURE_REPLAY`. |
 | XAP-4 | Rate limits in Redis per member and per IP: orders 50/s burst 100, other calls 20/s; over limit → 429 with `Retry-After`. |
 | XAP-5 | Order endpoints answer after the engine accepts or rejects the command (≤ 1 s timeout → 202 `ORDER_PENDING` with the order id to poll); they never answer success before the command is durable on the log. |
-| XAP-20 | One WebSocket (`/v1/realtime`, foundation realtime module) carries public market streams (MKD-20) and private ones: `orders`, `trades`, `balances`, `positions`, `binary.order`, `transfers`, `deposits`, `withdrawals`. Private streams need the session or an API-key signed auth message. |
+| XAP-20 | One WebSocket (`/v1/realtime`, foundation realtime module) carries public market streams (MKD-20) and private ones: `orders`, `trades`, `balances`, `positions`, `binary.order`, `transfers`, `deposits`, `withdrawals`. Private streams need the session or an API-key signed auth message; a socket with no credentials is anonymous and reads public streams only, capped per IP (MKD-24). |
 | XAP-21 | Every private message carries a per-member monotonically increasing sequence; a client that sees a gap refetches over REST. |
 
 ## Compat API and parity notes

@@ -24,7 +24,7 @@ impl BinaryLedgerAdapter {
     /// Builds the ledger module only to reach its service: the constructor wires structs.
     pub fn new(deps: &Deps) -> Self {
         Self {
-            ledger: LedgerModule::new(deps).ledger(),
+            ledger: LedgerModule::new(deps, Arc::new(super::LedgerAdmin::new(deps))).ledger(),
         }
     }
 }

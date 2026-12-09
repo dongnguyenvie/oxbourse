@@ -167,3 +167,7 @@ pub const ROUND_NOT_OPEN: &str = "ROUND_NOT_OPEN";
 pub const STAKE_OUT_OF_LIMITS: &str = "STAKE_OUT_OF_LIMITS";
 /// `BINARY_EXPOSURE_LIMIT`.
 pub const BINARY_EXPOSURE_LIMIT: &str = "BINARY_EXPOSURE_LIMIT";
+/// `FOUR_EYES_REQUIRED` (XAD-31): the requester of an adjustment cannot approve it.
+pub const FOUR_EYES_REQUIRED: &str = "FOUR_EYES_REQUIRED";
+/// `ADJUSTMENT_DECIDED` (XAD-31): the adjustment is no longer pending.
+pub const ADJUSTMENT_DECIDED: &str = "ADJUSTMENT_DECIDED";

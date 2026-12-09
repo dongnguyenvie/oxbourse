@@ -14,12 +14,15 @@ const MEMBER_TAGS = [
   'appconfig',
   'assets',
   'ledger',
+  'marketdata',
 ];
 const ADMIN_TAGS = [
   'admin-accounts',
   'admin-appconfig',
+  'admin-assets',
   'admin-audit',
   'admin-auth',
+  'admin-ledger',
   'admin-metrics',
   'admin-support',
   'admin-users',

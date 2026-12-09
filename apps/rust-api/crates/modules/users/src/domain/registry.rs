@@ -141,4 +141,10 @@ pub const REGISTRY: &[DataFate] = &[
             "Financial records: stakes and payouts match ledger entries and the pool, kept for reconciliation (BIN-13, LED-4).",
         ),
     },
+    DataFate {
+        table: "ledger_adjustments",
+        fate: Fate::Keep(
+            "Financial records: the four-eyes record of an adjustment entry is kept with the ledger (LED-4, XAD-31).",
+        ),
+    },
 ];

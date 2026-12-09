@@ -1,6 +1,7 @@
 //! Entities and rules of the ledger module (no IO): conservation (LED-3), the balance arithmetic
 //! (LED-5), the no-negative rule of member accounts (LED-6) and the SQL names of the enums.
 
+pub mod adjustment;
 pub mod jobs;
 pub mod reconcile;
 
