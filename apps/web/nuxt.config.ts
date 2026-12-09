@@ -124,6 +124,7 @@ export default defineNuxtConfig({
       'admin/withdrawals': false,
       'app/wallet': false,
       'admin/faucet': false,
+      'app/trade/binary/[symbol]': false,
       'admin/markets': false,
       'app/trade/spot/[symbol]': false,
     },

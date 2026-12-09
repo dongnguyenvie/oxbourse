@@ -18,6 +18,8 @@ const MEMBER_TAGS = [
   'faucet',
   'marketdata',
   'spot',
+  'binary',
+  'paper',
 ];
 const ADMIN_TAGS = [
   'admin-accounts',
@@ -27,6 +29,7 @@ const ADMIN_TAGS = [
   'admin-auth',
   'admin-faucet',
   'admin-ledger',
+  'admin-binary',
   'admin-metrics',
   'admin-spot',
   'admin-support',

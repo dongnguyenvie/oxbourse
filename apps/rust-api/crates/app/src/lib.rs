@@ -10,7 +10,8 @@
 //! - [`deploy`]: the process role (`--worker`, `DEPLOY_MODE`) and the refusals of ENG-488.
 //! - [`run()`]: HTTP, the queue workers, the events relay and the schedules under one shutdown in
 //!   the steps of ENG-575.
-//! - [`service`]: the engine services of EXC-20 (skeletons) and [`run_service`], one per binary.
+//! - [`service`]: the engine services of EXC-20 and [`run_service`], one per binary; `marketdata`
+//!   runs the feeds, the index, the index candles and the public `index.<symbol>` stream.
 //! - [`matching`]: the spot matching service: shards over the event log, one thread per book,
 //!   snapshots and replay, backpressure (EXC-23, EXC-24, EXC-28).
 //! - [`marketdata`]: public depth, trades and ticker from the engine events (MKD-10, MKD-12).
@@ -24,6 +25,7 @@ pub mod adapters;
 pub mod deploy;
 pub mod drivers;
 mod error;
+mod index_service;
 pub mod marketdata;
 pub mod matching;
 pub mod metrics;
@@ -42,7 +44,7 @@ pub use drivers::Runtime;
 pub use error::AppRunError;
 pub use metrics::MetricsSet;
 pub use observe::{ObservabilityGuard, init_observability};
-pub use run::{BLOCKING_GRACE, block_on, run, run_until};
+pub use run::{BLOCKING_GRACE, block_on, install_tls_provider, run, run_until};
 pub use service::{Service, run_service};
 pub use single::run_single;
 

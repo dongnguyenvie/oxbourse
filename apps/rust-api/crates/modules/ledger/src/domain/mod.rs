@@ -255,6 +255,15 @@ pub mod sql {
     }
 
     #[must_use]
+    pub fn parse_sub_balance(s: &str) -> SubBalance {
+        if s == "locked" {
+            SubBalance::Locked
+        } else {
+            SubBalance::Available
+        }
+    }
+
+    #[must_use]
     pub fn sub_balance(s: SubBalance) -> &'static str {
         match s {
             SubBalance::Available => "available",
