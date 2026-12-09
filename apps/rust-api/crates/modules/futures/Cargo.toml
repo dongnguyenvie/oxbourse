@@ -16,6 +16,7 @@ oxb_kernel_platform = { path = "../../kernel/platform" }
 oxb_infra_events = { path = "../../infra/events", default-features = false }
 oxb_infra_queue = { path = "../../infra/queue", default-features = false }
 oxb_infra_realtime = { path = "../../infra/realtime" }
+oxb_mod_admin_port = { path = "../admin_port" }
 oxb_mod_apikeys_port = { path = "../apikeys_port" }
 oxb_mod_ledger_port = { path = "../ledger_port" }
 oxb_mod_realtime_port = { path = "../realtime_port" }

@@ -5,7 +5,10 @@ use std::sync::Arc;
 use oxb_kernel_platform::{Deps, Module};
 use oxb_mod_futures::{FuturesModule, Providers};
 
-use crate::adapters::{FuturesFeeds, FuturesLedger, FuturesMatching, FuturesRisk, FuturesSigner};
+use crate::adapters::{
+    FuturesAudit, FuturesBook, FuturesFeeds, FuturesLedger, FuturesMatching, FuturesRisk,
+    FuturesSigner,
+};
 
 pub(super) fn module(deps: &Deps) -> Box<dyn Module> {
     Box::new(FuturesModule::new(
@@ -15,6 +18,8 @@ pub(super) fn module(deps: &Deps) -> Box<dyn Module> {
             matching: Arc::new(FuturesMatching::new(deps)),
             risk: Arc::new(FuturesRisk),
             feeds: Arc::new(FuturesFeeds::new(deps)),
+            audit: Arc::new(FuturesAudit::new(deps)),
+            book: Arc::new(FuturesBook::new(deps)),
             signer: Arc::new(FuturesSigner::new(deps)),
         },
     ))
