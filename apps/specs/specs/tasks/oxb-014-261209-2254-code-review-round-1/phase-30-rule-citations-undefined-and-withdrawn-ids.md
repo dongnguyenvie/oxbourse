@@ -10,14 +10,15 @@ brainstorm: no
 priority: P2
 owner: Dong Nguyen
 branch: task/oxb-14-30
-blocked_by: [OXB-14.1, OXB-14.2, OXB-14.4, OXB-14.5, OXB-14.6, OXB-14.7, OXB-14.8, OXB-14.9, OXB-14.10, OXB-14.14, OXB-14.15, OXB-14.16, OXB-14.17, OXB-14.18, OXB-14.20, OXB-14.21, OXB-14.22, OXB-14.24, OXB-14.25, OXB-14.26, OXB-14.29, OXB-14.40, OXB-14.41, OXB-14.42, OXB-14.43]
+blocked_by: [OXB-14.1, OXB-14.2, OXB-14.4, OXB-14.5, OXB-14.6, OXB-14.7, OXB-14.8, OXB-14.9, OXB-14.10, OXB-14.14, OXB-14.15, OXB-14.16, OXB-14.17, OXB-14.18, OXB-14.20, OXB-14.21, OXB-14.22, OXB-14.24, OXB-14.25, OXB-14.26, OXB-14.29, OXB-14.40, OXB-14.41, OXB-14.42, OXB-14.43, OXB-14.49]
 specs: [ENG-536, ENG-531]
 created: 2026-12-09
 updated: "2026-12-10"
 order: 30
 started: "2026-12-10"
-finished: "2026-12-10"
 minutes: 20
+rerun: yes
+finished: "2026-12-10"
 ---
 
 # OXB-14.30 Rule citations: undefined and withdrawn ids
@@ -72,3 +73,5 @@ A script (kept as a check, e.g. in `pnpm lint:spec`) lists cited ids that are un
 
 - 2026-12-10 todo → in-progress (Dong Nguyen)
 - 2026-12-10 in-progress → done (Dong Nguyen) in 20m: lint:spec fails on undefined or withdrawn citations; all hits fixed except applied migrations
+- 2026-12-10 done → blocked (Dong Nguyen): waiting for OXB-14.49
+- 2026-12-10 blocked → done (Dong Nguyen): check:strip is clean after OXB-14.49
