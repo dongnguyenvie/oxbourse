@@ -3020,6 +3020,7 @@ dependencies = [
  "oxb_mod_support",
  "oxb_mod_users",
  "prometheus",
+ "rustls",
  "serde_json",
  "sqlx",
  "thiserror",
@@ -3378,6 +3379,7 @@ version = "0.0.0"
 dependencies = [
  "dotenvy",
  "figment",
+ "rand 0.10.3",
  "serde",
  "thiserror",
 ]
