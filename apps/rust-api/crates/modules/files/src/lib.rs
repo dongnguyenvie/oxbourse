@@ -53,7 +53,7 @@ impl FilesModule {
         }
     }
 
-    /// The provider support, chats, photos and the users export consume (RB-5.2, RB-7).
+    /// The provider support and the users export consume (RB-5.2).
     pub fn provider(&self) -> Arc<FilesProvider> {
         Arc::new(FilesProvider::new(self.cases.clone()))
     }

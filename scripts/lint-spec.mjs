@@ -157,7 +157,7 @@ for (const id of [...everWithdrawn].sort()) {
     reused.push(`${defs.get(id)[0]}  ${id} was withdrawn: give the new rule the next free number`);
 }
 
-// 2. Citations: expand ranges (CHA-30..32, CHA-30..CHA-32) to every ID in between.
+// 2. Citations: expand ranges (ACC-30..32, ACC-30..ACC-32) to every ID in between.
 // Range ends must exist; IDs inside a range only count as cited (gaps are not errors).
 function* citations(line) {
   for (const m of line.matchAll(CITE)) {
