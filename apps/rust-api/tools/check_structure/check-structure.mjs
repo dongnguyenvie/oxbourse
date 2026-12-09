@@ -37,7 +37,7 @@ const EDGE_RULES = [
   },
   {
     from: 'app',
-    to: ['module', 'port', 'kernel', 'infra', 'engine'],
+    to: ['module', 'port', 'other-port', 'kernel', 'infra', 'engine'],
     why: 'app wires modules, ports, infra, engines and kernel',
   },
   {
