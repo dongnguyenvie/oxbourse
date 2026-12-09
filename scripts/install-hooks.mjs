@@ -9,6 +9,13 @@ import { join } from 'node:path';
 
 if (!existsSync('.git')) process.exit(0);
 
+// lefthook's generated hook scripts are POSIX shell and its binary shim is not runnable on Windows
+// (native, not WSL): skip there instead of failing `pnpm install`.
+if (process.platform === 'win32') {
+  console.warn('install-hooks: skipped on win32; install the hooks from WSL or Git Bash');
+  process.exit(0);
+}
+
 const bin = join(process.cwd(), 'node_modules', '.bin', 'lefthook');
 if (!existsSync(bin)) {
   console.error('install-hooks: node_modules/.bin/lefthook is missing; run pnpm install');

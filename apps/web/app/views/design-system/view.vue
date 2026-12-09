@@ -2,7 +2,7 @@
 // Dev-only design-system preview: every semantic token, the type scale and all
 // ui components rendered in the four scope × mode combinations side by side.
 // Its sample copy is fixture data, not UI text, so it is not translated.
-import ComponentGallery from './component-gallery.vue';
+import ComponentShowcase from './component-showcase.vue';
 import SwatchGrid from './swatch-grid.vue';
 import TypeScale from './type-scale.vue';
 import { onMounted, onUnmounted } from 'vue';
@@ -56,7 +56,7 @@ onUnmounted(() => {
           <h2 class="text-lg font-bold">{{ panel.title }}</h2>
           <SwatchGrid />
           <TypeScale />
-          <ComponentGallery />
+          <ComponentShowcase />
         </section>
       </div>
     </div>
