@@ -63,7 +63,6 @@ pub struct Deps {
     pub realtime_closer: Arc<dyn oxb_infra_realtime::Closer>,
     /// The hub itself: only the realtime module (the `/v1/realtime` upgrade) uses it.
     pub hub: Arc<oxb_infra_realtime::Hub>,
-    pub images: Arc<dyn oxb_infra_imageproc::Processor>,
     /// The member and staff validators of the `MemberAuth` / `AdminAuth` extractors, bound late:
     /// auth binds the member one, admin the staff one.
     pub guards: Arc<oxb_kernel_http::Guards>,

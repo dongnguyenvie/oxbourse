@@ -3,7 +3,6 @@
 
 pub mod catalog;
 mod close_sessions;
-mod on_action_taken;
 mod session_check;
 
 use std::sync::Arc;

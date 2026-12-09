@@ -3,7 +3,7 @@ title: "OXB-2.8 Crate oxb_kernel_money: minor units, Decimal prices, rounding mo
 id: OXB-2.8
 kind: phase
 plan: OXB-2
-status: in-progress
+status: done
 area: core
 model: opus
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 8
 started: "2026-12-09"
-started_at: "2026-12-09T08:54:55.802Z"
+finished: "2026-12-09"
+minutes: 7
 ---
 
 # OXB-2.8 Crate oxb_kernel_money: minor units, Decimal prices, rounding modes, and the TS money helpers
@@ -62,3 +63,4 @@ EXC-10, EXC-11, EXC-12, LED-52; rules not yet specified are written into the spe
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 7m: oxb_kernel_money (Amount i128, Scale, Rounding, Price on tick, display round-trip, float_arithmetic denied) and @repo/core money.ts bigint helpers; spec EXC-12, LED-52
