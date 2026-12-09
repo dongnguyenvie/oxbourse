@@ -3,7 +3,7 @@ title: "OXB-8.2 Mark price: EMA basis, cap, publish"
 id: OXB-8.2
 kind: phase
 plan: OXB-8
-status: in-progress
+status: done
 area: rust
 model: opus
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 2
 started: "2026-12-09"
-started_at: "2026-12-09T11:32:21.164Z"
+finished: "2026-12-09"
+minutes: 9
 ---
 
 # OXB-8.2 Mark price: EMA basis, cap, publish
@@ -76,3 +77,4 @@ RSK-1, RSK-6, MKD-23; rules not yet specified are written into the spec in the s
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 9m: oxb_engine_risk MarkPricer (integer EMA basis 60 s, mid else last, cap 50 bps band, truncated toward index); oxb_app::mark MarkTick, MarkLog evt.mark_<symbol>.0 with EMA restore, MarkFeed::step, run_mark 250 ms driver publishing mark.<symbol>; spec RSK-6, MKD-23
