@@ -13,7 +13,7 @@ Nuxt app `apps/web` (foundation `WEB`/`WSH` rules apply: shadcn-vue, Orval servi
 | ID | Rule |
 |---|---|
 | XUI-1 | Navigation: Markets, Binary, Spot, Futures, Wallet, History, Settings; mode badge (PAP-3). |
-| XUI-2 | Charts use TradingView **lightweight-charts** (Apache-2.0, attribution notice kept as its licence requires) fed by `candles` + realtime candles; no other charting library. |
+| XUI-2 | Charts use TradingView **lightweight-charts** (Apache-2.0, attribution notice kept as its licence requires) fed by `candles` + realtime candles; no other charting library. The web chart (`features/chart`, `CandleChart`) loads the last 500 candles of the symbol, interval and kind, subscribes to `candles.<symbol>.<interval>` (MKD-20; a frame's `data` is one candle in the shape of `candles`: `{ time, open, high, low, close, volume }`) and updates the open candle in place; a change of symbol or interval moves the subscription, a reconnect refetches the history (XUI-8), and colours come from the theme tokens, repainted when the theme flips. |
 | XUI-3 | Binary screen: symbol and round length tabs, live index chart with the open price line, countdown to lock and settle, Up/Down buttons with stake presets, payout preview, my open stakes and results. |
 | XUI-4 | Spot screen: chart, order book (depth with grouping), recent trades, order form (limit/market, % of balance slider), open orders, order and trade history. |
 | XUI-5 | Futures screen: spot layout plus leverage and margin controls, mark/index/funding countdown, TP/SL on the form, positions table with liquidation price, add/remove margin, close at market. |

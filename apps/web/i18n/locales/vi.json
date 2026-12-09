@@ -1051,5 +1051,18 @@
       "INVALID_REQUEST": "Nhập số lượng lớn hơn 0, đúng số chữ số thập phân của tài sản.",
       "IDEMPOTENCY_CONFLICT": "Khóa này đã dùng cho một giao dịch chuyển khác. Hãy đóng hộp thoại và thử lại."
     }
+  },
+  "chart": {
+    "interval": "Khung thời gian",
+    "label": "Biểu đồ nến {symbol}",
+    "retry": "Thử lại",
+    "intervals": {
+      "1m": "1p",
+      "5m": "5p",
+      "15m": "15p",
+      "1h": "1g",
+      "4h": "4g",
+      "1d": "1N"
+    }
   }
 }
