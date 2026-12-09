@@ -47,6 +47,7 @@ Permissions are `resource:action`. An admin has exactly one role.
 | `app_config:write` (versions, maintenance, legal) | – | ✅ |
 | `admin:write` (manage admins and roles) | – | ✅ |
 | `campaign:write` (marketing email campaigns) | – | ✅ |
+| `exchange:binary_write` (binary symbols: payout, limits, exposure, enable; XAD-20) | – | ✅ |
 
 | Rule | Value |
 |---|---|

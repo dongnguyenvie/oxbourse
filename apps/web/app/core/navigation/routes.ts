@@ -67,6 +67,8 @@ export const ROUTES = {
     userDetail: pageWith('/admin/users/:id()'),
     audit: page('/admin/audit'),
     metrics: page('/admin/metrics'),
+    /** Binary symbols, rounds and pool P&L (XAD-20). */
+    binary: page('/admin/binary'),
     support: page('/admin/support'),
     /** Versions, store URLs, maintenance (ADM-30). */
     settings: page('/admin/settings'),
@@ -127,6 +129,12 @@ export const ADMIN_NAV = [
     labelKey: 'nav.admin.metrics',
     to: ROUTES.admin.metrics,
     icon: 'LineChart',
+    permission: PermissionKey.METRICS_READ,
+  },
+  {
+    labelKey: 'nav.admin.binary',
+    to: ROUTES.admin.binary,
+    icon: 'CandlestickChart',
     permission: PermissionKey.METRICS_READ,
   },
   {
