@@ -43,8 +43,8 @@ const EDGE_RULES = [
   },
   {
     from: 'module',
-    to: ['own-port', 'other-port', 'kernel', 'infra'],
-    why: "a module depends on kernel/*, infra/* and other modules' *_port, never on another module, app or bins",
+    to: ['own-port', 'other-port', 'kernel', 'infra', 'engine'],
+    why: "a module depends on kernel/*, infra/*, engines/* and other modules' *_port, never on another module, app or bins",
   },
   {
     from: 'port',
