@@ -3,7 +3,7 @@ title: OXB-3.7 Partition maintenance job
 id: OXB-3.7
 kind: phase
 plan: OXB-3
-status: todo
+status: blocked
 area: rust
 model: sonnet
 brainstorm: no
@@ -13,7 +13,7 @@ branch:
 blocked_by: [OXB-3.1]
 specs: [LED-40]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-09"
 order: 7
 ---
 
@@ -53,3 +53,5 @@ LED-40; rules not yet specified are written into the spec in the same commit (EN
 ## Notes
 
 ## Log
+
+- 2026-12-09 todo → blocked: Ticket is an unfilled stub (empty Files owned, Steps, Acceptance, Gates) and blocked_by OXB-3.1 has not landed on plan/oxb-3 (no ledger migrations/module). Needs the coordinator to fill the ticket and merge OXB-3.1.
