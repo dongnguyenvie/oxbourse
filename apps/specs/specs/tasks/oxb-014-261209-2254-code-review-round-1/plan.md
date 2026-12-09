@@ -76,6 +76,7 @@ Wave 1 (no blockers): 14.1, 14.2, 14.4, 14.5, 14.7, 14.9, 14.10, 14.11, 14.12, 1
 | [OXB-14.35](./phase-35-fix-seed-reads-mm-member-id) | Fix: seed reads MM_MEMBER_ID through the typed Config | rust | haiku | no | — |
 | [OXB-14.36](./phase-36-fix-index-grid-is-not-starved) | Fix: index grid is not starved by always-ready ticks | rust | haiku | no | — |
 | [OXB-14.37](./phase-37-wallet-faucet-asset-port) | wallet and faucet read the asset registry through a port | rust | sonnet | no | — |
+| [OXB-14.38](./phase-38-fix-run-shutdown-dead-db) | run test shutdown passes the budget on a dead database | rust | sonnet | no | — |
 <!-- phases:end -->
 
 ## Success criteria
