@@ -61,9 +61,4 @@ pub(super) async fn admin_set_lead_portfolio_hidden(
     Ok(Json(out.into()))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: POST /v1/admin/copytrading/lead-portfolios/{id}/hidden needs exchange:copy_write"]
-    fn admin_set_lead_portfolio_hidden_http() {}
-}
+// Tested over HTTP in `crates/app/tests/copytrading_http.rs` (`portfolio_moderation`, OXB-9.11).

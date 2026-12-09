@@ -103,9 +103,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: getLeadTrader rules (CPY-4)"]
-    fn get_lead_trader_rules() {}
-}
+// Tested on Postgres in `crates/app/tests/copytrading_http.rs` (`leaderboard_and_lead_trader_page`, OXB-9.11).

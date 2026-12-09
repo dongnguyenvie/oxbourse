@@ -67,9 +67,4 @@ pub(super) async fn close_my_lead_portfolio_position(
     Ok((answered_status(out.answered), Json(out.order.into())))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: POST /v1/copy/lead-portfolio/me/positions/{symbol}/close answers its contract and the problem codes"]
-    fn close_my_lead_portfolio_position_http() {}
-}
+// Tested over HTTP in `crates/app/tests/copytrading_http.rs` (`lead_desk_operations`, OXB-9.11).

@@ -121,9 +121,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: unfollowLeadTrader rules (CPY-14)"]
-    fn unfollow_lead_trader_rules() {}
-}
+// Tested on Postgres in `crates/app/tests/copytrading_http.rs` (`copy_wallet_lifecycle`; the profit share at close and detach in `crates/app/tests/copytrading_flows.rs`, OXB-9.11).

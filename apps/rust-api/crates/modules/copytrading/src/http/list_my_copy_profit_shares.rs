@@ -118,9 +118,4 @@ pub(super) async fn list_my_copy_profit_shares(
     }))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: GET /v1/copy/profit-shares/me answers its contract and the problem codes"]
-    fn list_my_copy_profit_shares_http() {}
-}
+// Tested over HTTP in `crates/app/tests/copytrading_flows.rs` (`profit_share_with_a_high_water_mark`, OXB-9.11).

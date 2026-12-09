@@ -59,9 +59,4 @@ pub(super) async fn admin_reject_lead_application(
     Ok(Json(out.into()))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: POST /v1/admin/copytrading/lead-applications/{id}/reject needs exchange:copy_write"]
-    fn admin_reject_lead_application_http() {}
-}
+// Tested over HTTP in `crates/app/tests/copytrading_http.rs` (`lead_applications_and_their_review`, OXB-9.11).

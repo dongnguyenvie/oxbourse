@@ -58,9 +58,4 @@ pub(super) async fn admin_restore_lead_portfolio(
     Ok(Json(out.into()))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: POST /v1/admin/copytrading/lead-portfolios/{id}/restore needs exchange:copy_write"]
-    fn admin_restore_lead_portfolio_http() {}
-}
+// Tested over HTTP in `crates/app/tests/copytrading_http.rs` (`portfolio_moderation`, OXB-9.11).

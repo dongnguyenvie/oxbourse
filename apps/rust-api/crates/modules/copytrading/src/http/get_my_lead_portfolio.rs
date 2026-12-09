@@ -25,9 +25,4 @@ pub(super) async fn get_my_lead_portfolio(
     Ok(Json(out.into()))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: GET /v1/copy/lead-portfolio/me answers its contract and the problem codes"]
-    fn get_my_lead_portfolio_http() {}
-}
+// Tested over HTTP in `crates/app/tests/copytrading_http.rs` (`portfolio_settings`, OXB-9.11).

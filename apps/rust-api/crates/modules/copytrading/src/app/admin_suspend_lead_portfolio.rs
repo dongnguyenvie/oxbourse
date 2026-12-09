@@ -41,9 +41,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: adminSuspendLeadPortfolio rules (CPY-50)"]
-    fn admin_suspend_lead_portfolio_rules() {}
-}
+// Tested on Postgres in `crates/app/tests/copytrading_http.rs` (`portfolio_moderation`, OXB-9.11).

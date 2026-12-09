@@ -61,9 +61,4 @@ pub(super) async fn get_my_lead_portfolio_balance(
     }))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: GET /v1/copy/lead-portfolio/me/balance answers its contract and the problem codes"]
-    fn get_my_lead_portfolio_balance_http() {}
-}
+// Tested over HTTP in `crates/app/tests/copytrading_http.rs` (`lead_desk_transfers_and_withdrawal_limit`, OXB-9.11).
