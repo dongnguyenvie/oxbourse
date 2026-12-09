@@ -57,7 +57,8 @@
       "label": "App",
       "home": "Home",
       "settings": "Settings",
-      "wallet": "Wallet"
+      "wallet": "Wallet",
+      "binary": "Binary"
     },
     "admin": {
       "label": "Admin",
@@ -1083,6 +1084,13 @@
     },
     "wallet": {
       "title": "Wallet"
+    },
+    "trade": {
+      "binary": {
+        "detail": {
+          "title": "Binary {symbol}"
+        }
+      }
     }
   },
   "wallet": {
@@ -1126,5 +1134,91 @@
       "4h": "4h",
       "1d": "1D"
     }
+  },
+  "binary": {
+    "title": "Binary {symbol}",
+    "unknown": {
+      "title": "Unknown market",
+      "description": "There is no binary market for \"{symbol}\"."
+    },
+    "length": {
+      "label": "Round length",
+      "minutes": "{n}m"
+    },
+    "mode": {
+      "label": "Trading mode",
+      "paper": "Paper",
+      "real": "Live"
+    },
+    "balance": {
+      "binary": "Binary wallet",
+      "move": "Move {amount} USDT to binary"
+    },
+    "paper": {
+      "claim": "Claim paper funds"
+    },
+    "side": {
+      "up": "Up",
+      "down": "Down",
+      "UP": "Up",
+      "DOWN": "Down"
+    },
+    "round": {
+      "open": "Place your stake",
+      "live": "Live round",
+      "payout": "Payout {percent}%",
+      "locksIn": "until betting closes",
+      "settlesIn": "until the result",
+      "strike": "Open price",
+      "none": "The next round opens shortly.",
+      "noneLive": "No round is live.",
+      "status": {
+        "locked": "Live",
+        "settling": "Settling"
+      }
+    },
+    "form": {
+      "stake": "Stake (USDT)",
+      "presets": "Stake presets",
+      "preview": "Win at {percent}%: you receive {payout} USDT",
+      "previewEmpty": "Enter a stake to see the payout."
+    },
+    "orders": {
+      "title": "My stakes",
+      "empty": "No stakes yet.",
+      "time": "Time",
+      "symbol": "Market",
+      "side": "Side",
+      "stake": "Stake",
+      "prices": "Open → close",
+      "status": "Result",
+      "payout": "Paid",
+      "statuses": {
+        "open": "Open",
+        "won": "Won",
+        "lost": "Lost",
+        "tie": "Tie",
+        "void": "Refunded"
+      }
+    },
+    "history": {
+      "title": "Round history",
+      "empty": "No finished rounds yet.",
+      "results": {
+        "up": "Up",
+        "down": "Down",
+        "tie": "Tie",
+        "void": "Void"
+      }
+    },
+    "errors": {
+      "ROUND_NOT_OPEN": "Betting on this round has closed. Wait for the next one.",
+      "STAKE_OUT_OF_LIMITS": "That stake is outside the allowed range.",
+      "BINARY_EXPOSURE_LIMIT": "This round is full on that side. Try the other side or a smaller stake.",
+      "INSUFFICIENT_FUNDS": "Not enough funds in the binary wallet.",
+      "INVALID_REQUEST": "Enter a stake with at most 6 decimals.",
+      "RATE_LIMITED": "Paper funds can be claimed once every 24 hours."
+    },
+    "asset": "USDT"
   }
 }

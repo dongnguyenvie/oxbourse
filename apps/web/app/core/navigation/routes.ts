@@ -55,6 +55,8 @@ export const ROUTES = {
     /** Download my data; the export-ready email links here (ACC-142). */
     settingsData: page('/app/settings/data'),
     wallet: page('/app/wallet'),
+    /** The binary options screen of one index symbol, e.g. `BTCUSDT` (XUI-3). */
+    tradeBinary: pageWith('/app/trade/binary/:symbol()'),
   },
   /** Admin console — needs a session with an admin role. */
   admin: {
@@ -107,6 +109,7 @@ export const PUBLIC_FOOTER_LINKS = [
  */
 export const APP_NAV = [
   { labelKey: 'nav.app.home', to: ROUTES.app.home, icon: 'House' },
+  { labelKey: 'nav.app.binary', to: ROUTES.app.tradeBinary('BTCUSDT'), icon: 'CandlestickChart' },
   { labelKey: 'nav.app.wallet', to: ROUTES.app.wallet, icon: 'Wallet' },
   { labelKey: 'nav.app.settings', to: ROUTES.app.settings, icon: 'Settings' },
 ] as const;

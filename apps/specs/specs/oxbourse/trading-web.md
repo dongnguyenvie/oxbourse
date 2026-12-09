@@ -21,6 +21,7 @@ Nuxt app `apps/web` (foundation `WEB`/`WSH` rules apply: shadcn-vue, Orval servi
 | XUI-7 | All numbers render from decimal strings (EXC-12) with per-symbol precision; colours for up/down are tokens, and the app supports light and dark. |
 | XUI-8 | Realtime state is applied per XAP-21 and MKD-12; on reconnect the screens resync without a page reload. |
 | XUI-9 | Every text key exists in EN and VI (ENG-84..88). |
+| XUI-13 | The binary screen is `/app/trade/binary/:symbol` with the index symbol (`BTCUSDT`); the length tab (1m, 5m) picks the binary symbol `BTC-USDT-1M` / `-5M` (BIN-1) and its `binary.round.<SYMBOL>` stream (BIN-25). It shows the round that takes bets (countdown to lock, payout %, stake totals), the live round (open price drawn as a line on the index chart, countdown to settle), the stake form, my orders (`binary.order`, a gap in `seq` refetches) and the finished rounds. The stake is typed as decimal text and parsed to minor units without floats (XUI-7), the payout preview is `stake + floor(stake × rate)` (BIN-22); orders go to the book of the active mode (PAP-3, PAP-7), `paper` until the member picks `live` (remembered in the browser, never switched by the app), and the paper faucet credits `funding`, so the screen offers the move to the `binary` wallet. Navigation: a Binary entry in the member app nav. |
 
 ## Parity notes
 
