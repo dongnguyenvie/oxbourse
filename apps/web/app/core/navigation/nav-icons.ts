@@ -3,6 +3,7 @@ import {
   Coins,
   Droplets,
   BookOpenCheck,
+  CandlestickChart,
   FileText,
   Wallet,
   LayoutDashboard,
@@ -22,6 +23,7 @@ export const APP_NAV_ICONS: Record<(typeof APP_NAV)[number]['icon'], Component> 
   House,
   Wallet,
   Settings,
+  CandlestickChart,
 };
 
 /** Resolves the icon names in ADMIN_NAV. */
@@ -38,4 +40,5 @@ export const ADMIN_NAV_ICONS: Record<(typeof ADMIN_NAV)[number]['icon'], Compone
   BookOpenCheck,
   ArrowUpFromLine,
   Droplets,
+  CandlestickChart,
 };

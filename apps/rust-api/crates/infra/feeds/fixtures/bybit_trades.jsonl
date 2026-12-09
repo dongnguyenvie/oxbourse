@@ -1,0 +1,4 @@
+{"success":true,"ret_msg":"subscribe","conn_id":"c1","op":"subscribe"}
+{"topic":"publicTrade.BTCUSDT","type":"snapshot","ts":1672304486868,"data":[{"T":1000,"s":"BTCUSDT","S":"Buy","v":"0.001","p":"64000.10","i":"1"}]}
+{"op":"pong","args":["1672304486868"],"conn_id":"c1"}
+{"topic":"publicTrade.ETHUSDT","type":"snapshot","ts":1672304486900,"data":[{"T":1020,"s":"ETHUSDT","S":"Sell","v":"0.5","p":"3200.55","i":"2"},{"T":1021,"s":"ETHUSDT","S":"Buy","v":"0.1","p":"3200.60","i":"3"}]}

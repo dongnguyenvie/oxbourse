@@ -1,7 +1,7 @@
 //! `oxb_mod_ledger_port`: what other modules may use of the ledger module (LED-1..11, ENG-583):
 //! the account key, the entry a module asks to post, and what posting returns. Money moves only
-//! through `oxb_mod_ledger::Ledger` (`post`, `place_hold`, `release_hold`, `capture_hold`), which a
-//! consumer reaches through the trait it declares in its own crate.
+//! through `oxb_mod_ledger::Ledger` (`post`, `post_capturing`, `place_hold`, `release_hold`,
+//! `capture_hold`), which a consumer reaches through the trait it declares in its own crate.
 
 #![deny(missing_docs)]
 
@@ -184,12 +184,25 @@ pub struct Hold {
     pub locked_account_id: Uuid,
     /// Minor units held.
     pub amount: Amount,
+    /// Minor units entries have taken from the hold so far (LED-13); `amount − captured` stays
+    /// locked while the hold is open.
+    pub captured: Amount,
     /// Open, released or captured.
     pub status: HoldStatus,
     /// The entry that placed the hold.
     pub place_entry_id: Uuid,
     /// The entry that closed the hold, if any.
     pub close_entry_id: Option<Uuid>,
+}
+
+/// A part of an open hold an entry takes (LED-13): the entry debits the hold's `locked` account
+/// by at least `amount`, and the hold keeps the rest.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HoldCapture {
+    /// The hold captured from.
+    pub hold_id: Uuid,
+    /// Minor units taken, > 0 and at most what the hold has left.
+    pub amount: Amount,
 }
 
 /// A balance read (LED-5): the cached value of one account and its version.

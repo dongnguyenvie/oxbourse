@@ -55,6 +55,9 @@ export const ROUTES = {
     /** Download my data; the export-ready email links here (ACC-142). */
     settingsData: page('/app/settings/data'),
     wallet: page('/app/wallet'),
+    /** Prefix of every spot screen: the nav item stays active on any symbol. */
+    tradeSpot: '/app/trade/spot',
+    tradeSpotDetail: pageWith('/app/trade/spot/:symbol()'),
   },
   /** Admin console — needs a session with an admin role. */
   admin: {
@@ -79,6 +82,7 @@ export const ROUTES = {
     /** Withdrawals queue with four-eyes (XAD-30). */
     withdrawals: page('/admin/withdrawals'),
     faucet: page('/admin/faucet'),
+    markets: page('/admin/markets'),
   },
 } as const;
 
@@ -101,6 +105,9 @@ export const PUBLIC_FOOTER_LINKS = [
   { labelKey: 'nav.public.support', to: ROUTES.public.support },
 ] as const;
 
+/** The market the nav link opens: the seeded spot market. */
+const DEFAULT_SPOT_SYMBOL = 'BTCUSDT';
+
 /**
  * The member app's tabs. Rendered as a
  * bottom tab bar on small screens and a left rail on desktop. `icon` is a
@@ -108,6 +115,12 @@ export const PUBLIC_FOOTER_LINKS = [
  */
 export const APP_NAV = [
   { labelKey: 'nav.app.home', to: ROUTES.app.home, icon: 'House' },
+  {
+    labelKey: 'nav.app.trade',
+    to: ROUTES.app.tradeSpotDetail(DEFAULT_SPOT_SYMBOL),
+    match: ROUTES.app.tradeSpot,
+    icon: 'CandlestickChart',
+  },
   { labelKey: 'nav.app.wallet', to: ROUTES.app.wallet, icon: 'Wallet' },
   { labelKey: 'nav.app.settings', to: ROUTES.app.settings, icon: 'Settings' },
 ] as const;
@@ -179,5 +192,11 @@ export const ADMIN_NAV = [
     to: ROUTES.admin.faucet,
     icon: 'Droplets',
     permission: PermissionKey.EXCHANGE_FAUCET_GRANT,
+  },
+  {
+    labelKey: 'nav.admin.markets',
+    to: ROUTES.admin.markets,
+    icon: 'CandlestickChart',
+    permission: PermissionKey.EXCHANGE_MARKETS_WRITE,
   },
 ] as const;

@@ -41,6 +41,7 @@ pub async fn run_single(cfg: Config, with_optional: bool) -> Result<(), AppRunEr
     });
 
     let mut tasks: JoinSet<(&'static str, Result<(), AppRunError>)> = JoinSet::new();
+    let engine_cfg = cfg.clone();
     tasks.spawn(
         run_until(
             cfg,
@@ -55,7 +56,7 @@ pub async fn run_single(cfg: Config, with_optional: bool) -> Result<(), AppRunEr
             .get(s.name())
             .cloned()
             .ok_or_else(|| AppRunError::component("metrics", "missing registry"))?;
-        tasks.spawn(engine(s, m, stopped(stop_rx.clone())).map_named(s.name()));
+        tasks.spawn(engine(s, engine_cfg.clone(), m, stopped(stop_rx.clone())).map_named(s.name()));
     }
     tracing::info!(services = names.len(), "single: all services started");
 

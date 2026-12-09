@@ -585,6 +585,8 @@ pub enum PermissionKey {
     ExchangeLedgerAdjust,
     #[serde(rename = "exchange:faucet_grant")]
     ExchangeFaucetGrant,
+    #[serde(rename = "exchange:markets_write")]
+    ExchangeMarketsWrite,
 }
 
 impl PermissionKey {
@@ -611,6 +613,7 @@ impl PermissionKey {
         PermissionKey::ExchangeLedgerRead,
         PermissionKey::ExchangeLedgerAdjust,
         PermissionKey::ExchangeFaucetGrant,
+        PermissionKey::ExchangeMarketsWrite,
     ];
 
     /// The persisted string.
@@ -637,6 +640,7 @@ impl PermissionKey {
             PermissionKey::ExchangeLedgerRead => "exchange:ledger_read",
             PermissionKey::ExchangeLedgerAdjust => "exchange:ledger_adjust",
             PermissionKey::ExchangeFaucetGrant => "exchange:faucet_grant",
+            PermissionKey::ExchangeMarketsWrite => "exchange:markets_write",
         }
     }
 }
@@ -727,6 +731,179 @@ impl SupportRequestStatus {
         match self {
             SupportRequestStatus::Open => "OPEN",
             SupportRequestStatus::Closed => "CLOSED",
+        }
+    }
+}
+
+/// `SpotOrderStatus` (`packages/core` `spot.enum.ts`).
+/// Spot order status (SPT-12)
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SpotOrderStatus {
+    #[serde(rename = "PENDING")]
+    Pending,
+    #[serde(rename = "NEW")]
+    New,
+    #[serde(rename = "PARTIALLY_FILLED")]
+    PartiallyFilled,
+    #[serde(rename = "FILLED")]
+    Filled,
+    #[serde(rename = "CANCELED")]
+    Canceled,
+    #[serde(rename = "EXPIRED")]
+    Expired,
+    #[serde(rename = "REJECTED")]
+    Rejected,
+}
+
+impl SpotOrderStatus {
+    /// Every value, in declaration order.
+    pub const ALL: &'static [SpotOrderStatus] = &[
+        SpotOrderStatus::Pending,
+        SpotOrderStatus::New,
+        SpotOrderStatus::PartiallyFilled,
+        SpotOrderStatus::Filled,
+        SpotOrderStatus::Canceled,
+        SpotOrderStatus::Expired,
+        SpotOrderStatus::Rejected,
+    ];
+
+    /// The persisted string.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            SpotOrderStatus::Pending => "PENDING",
+            SpotOrderStatus::New => "NEW",
+            SpotOrderStatus::PartiallyFilled => "PARTIALLY_FILLED",
+            SpotOrderStatus::Filled => "FILLED",
+            SpotOrderStatus::Canceled => "CANCELED",
+            SpotOrderStatus::Expired => "EXPIRED",
+            SpotOrderStatus::Rejected => "REJECTED",
+        }
+    }
+}
+
+/// `SpotOrderSide` (`packages/core` `spot.enum.ts`).
+/// Spot order side (SPT-2)
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SpotOrderSide {
+    #[serde(rename = "BUY")]
+    Buy,
+    #[serde(rename = "SELL")]
+    Sell,
+}
+
+impl SpotOrderSide {
+    /// Every value, in declaration order.
+    pub const ALL: &'static [SpotOrderSide] = &[SpotOrderSide::Buy, SpotOrderSide::Sell];
+
+    /// The persisted string.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            SpotOrderSide::Buy => "BUY",
+            SpotOrderSide::Sell => "SELL",
+        }
+    }
+}
+
+/// `SpotOrderType` (`packages/core` `spot.enum.ts`).
+/// Spot order type (SPT-2)
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SpotOrderType {
+    #[serde(rename = "LIMIT")]
+    Limit,
+    #[serde(rename = "MARKET")]
+    Market,
+}
+
+impl SpotOrderType {
+    /// Every value, in declaration order.
+    pub const ALL: &'static [SpotOrderType] = &[SpotOrderType::Limit, SpotOrderType::Market];
+
+    /// The persisted string.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            SpotOrderType::Limit => "LIMIT",
+            SpotOrderType::Market => "MARKET",
+        }
+    }
+}
+
+/// `SpotTimeInForce` (`packages/core` `spot.enum.ts`).
+/// Spot time in force of a limit order (SPT-2)
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SpotTimeInForce {
+    #[serde(rename = "GTC")]
+    Gtc,
+    #[serde(rename = "IOC")]
+    Ioc,
+    #[serde(rename = "FOK")]
+    Fok,
+    #[serde(rename = "POST_ONLY")]
+    PostOnly,
+}
+
+impl SpotTimeInForce {
+    /// Every value, in declaration order.
+    pub const ALL: &'static [SpotTimeInForce] = &[
+        SpotTimeInForce::Gtc,
+        SpotTimeInForce::Ioc,
+        SpotTimeInForce::Fok,
+        SpotTimeInForce::PostOnly,
+    ];
+
+    /// The persisted string.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            SpotTimeInForce::Gtc => "GTC",
+            SpotTimeInForce::Ioc => "IOC",
+            SpotTimeInForce::Fok => "FOK",
+            SpotTimeInForce::PostOnly => "POST_ONLY",
+        }
+    }
+}
+
+/// `SpotMarketStatus` (`packages/core` `spot.enum.ts`).
+/// Spot market status (SPT-9)
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SpotMarketStatus {
+    #[serde(rename = "TRADING")]
+    Trading,
+    #[serde(rename = "HALTED")]
+    Halted,
+}
+
+impl SpotMarketStatus {
+    /// Every value, in declaration order.
+    pub const ALL: &'static [SpotMarketStatus] =
+        &[SpotMarketStatus::Trading, SpotMarketStatus::Halted];
+
+    /// The persisted string.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            SpotMarketStatus::Trading => "TRADING",
+            SpotMarketStatus::Halted => "HALTED",
+        }
+    }
+}
+
+/// `ApiKeyScope` (`packages/core` `api-key.enum.ts`).
+/// API key scope (XAP-3); WITHDRAW is never granted in v1
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ApiKeyScope {
+    #[serde(rename = "READ")]
+    Read,
+    #[serde(rename = "TRADE")]
+    Trade,
+}
+
+impl ApiKeyScope {
+    /// Every value, in declaration order.
+    pub const ALL: &'static [ApiKeyScope] = &[ApiKeyScope::Read, ApiKeyScope::Trade];
+
+    /// The persisted string.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ApiKeyScope::Read => "READ",
+            ApiKeyScope::Trade => "TRADE",
         }
     }
 }

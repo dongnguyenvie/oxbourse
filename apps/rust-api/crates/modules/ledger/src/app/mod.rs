@@ -25,7 +25,7 @@ pub use ledger::Ledger;
 pub use list_balances::{ListBalances, ListBalancesFilter};
 pub use list_ledger_entries::{ListLedgerEntries, ListLedgerEntriesFilter};
 pub use oxb_mod_admin_port::StaffAction;
-pub use writer::{EngineEntry, EnginePosting, EventDecoder, LedgerWriter};
+pub use writer::{EngineAccount, EngineEntry, EngineOp, EnginePosting, EventDecoder, LedgerWriter};
 
 use std::sync::Arc;
 

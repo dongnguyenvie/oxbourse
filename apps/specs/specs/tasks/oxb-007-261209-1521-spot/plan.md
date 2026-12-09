@@ -57,7 +57,12 @@ Spec: `apps/specs/specs/oxbourse/` — SPT-1, SPT-4, EXC-22, XAP-30 and the rule
 | [OXB-7.11](./phase-11-admin-markets-halt-and-resume) | Admin: markets, halt and resume | web | sonnet | no | OXB-7.5 |
 | [OXB-7.12](./phase-12-market-maker-bot-service) | Market-maker bot service | rust | sonnet | no | OXB-7.8 |
 | [OXB-7.13](./phase-13-benchmarks-criterion-matching-targets) | Benchmarks: criterion matching targets | rust | sonnet | no | OXB-7.2 |
-| [OXB-7.14](./phase-14-test-book-property-tests-replay-determinism) | Test: book property tests, replay determinism, compat contract with a ccxt client | test | opus | no | OXB-7.1, OXB-7.2, OXB-7.3, OXB-7.4, OXB-7.5, OXB-7.6, OXB-7.7, OXB-7.8, OXB-7.9, OXB-7.10, OXB-7.11, OXB-7.12, OXB-7.13 |
+| [OXB-7.14](./phase-14-test-book-property-tests-replay-determinism) | Test: book property tests, replay determinism, compat contract with a ccxt client | test | opus | no | OXB-7.1, OXB-7.2, OXB-7.3, OXB-7.4, OXB-7.5, OXB-7.6, OXB-7.7, OXB-7.8, OXB-7.9, OXB-7.10, OXB-7.11, OXB-7.12, OXB-7.13, OXB-7.17, OXB-7.18, OXB-7.19 |
+| [OXB-7.15](./phase-15-admin-mm-kill-switch-xad-22) | Admin MM kill-switch (XAD-22) and dev seed funding the system:mm member | rust | sonnet | no | — |
+| [OXB-7.16](./phase-16-private-order-trade-balance-realtime-frames) | Private order/trade/balance realtime frames for spot tabs and nav link to the spot screen | web | sonnet | no | — |
+| [OXB-7.17](./phase-17-fix-seeded-btcusdt-sizes-make-no) | Fix: Seeded BTCUSDT sizes make no whole engine units | rust | sonnet | no | — |
+| [OXB-7.18](./phase-18-fix-compat-error-texts-and-2015) | Fix: Compat error texts and -2015 status for ccxt clients | rust | sonnet | no | — |
+| [OXB-7.19](./phase-19-fix-listen-key-calls-refuse-the) | Fix: Listen key calls refuse the ccxt client's unsigned form | rust | opus | no | — |
 <!-- phases:end -->
 
 ## Success criteria

@@ -16,6 +16,8 @@ const MEMBER_TAGS = [
   'ledger',
   'wallet',
   'faucet',
+  'marketdata',
+  'spot',
 ];
 const ADMIN_TAGS = [
   'admin-accounts',
@@ -26,6 +28,7 @@ const ADMIN_TAGS = [
   'admin-faucet',
   'admin-ledger',
   'admin-metrics',
+  'admin-spot',
   'admin-support',
   'admin-users',
   'admin-wallet',

@@ -53,4 +53,6 @@ export enum PermissionKey {
   EXCHANGE_LEDGER_ADJUST = 'exchange:ledger_adjust',
   /** Demo faucet: grant to a member, pause and resume, read the stats (FCT-20..23). */
   EXCHANGE_FAUCET_GRANT = 'exchange:faucet_grant',
+  /** Create, halt and resume markets (XAD-21). */
+  EXCHANGE_MARKETS_WRITE = 'exchange:markets_write',
 }
