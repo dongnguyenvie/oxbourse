@@ -1,20 +1,46 @@
-//! Logging and error reporting of a binary (ENG-599): `LOG_LEVEL`, JSON logs in production,
-//! Sentry when `SENTRY_DSN` is set.
+//! Logging, tracing and error reporting of a binary (ENG-599, OBS-1, OBS-2): `LOG_LEVEL`, JSON
+//! logs in production, OTLP traces when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, Sentry when
+//! `SENTRY_DSN` is set.
 
 use oxb_kernel_config::Config;
 
-/// Keeps Sentry flushing until the process ends; hold it in `main`.
-pub type ObservabilityGuard = oxb_infra_observability::SentryGuard;
+/// Keeps Sentry and the OTLP exporter flushing until the process ends; hold it in `main`.
+/// Dropping it flushes the pending spans.
+pub struct ObservabilityGuard {
+    otel: Option<oxb_infra_observability::OtelGuard>,
+    sentry: oxb_infra_observability::SentryGuard,
+}
 
-/// Installs the log subscriber and Sentry from `cfg`.
-pub fn init_observability(cfg: &Config) -> Result<ObservabilityGuard, crate::AppRunError> {
+impl std::fmt::Debug for ObservabilityGuard {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ObservabilityGuard")
+            .field("otel", &self.otel.is_some())
+            .field("sentry", &self.sentry.enabled())
+            .finish()
+    }
+}
+
+impl Drop for ObservabilityGuard {
+    fn drop(&mut self) {
+        if let Some(g) = self.otel.take() {
+            g.shutdown();
+        }
+    }
+}
+
+/// Installs the log subscriber (with the OTLP layer of `service`) and Sentry from `cfg`.
+/// `service` is the EXC-20 service name (`api`, `matching`, `single`, ...).
+pub fn init_observability(
+    cfg: &Config,
+    service: &str,
+) -> Result<ObservabilityGuard, crate::AppRunError> {
     let o = &cfg.observability;
-    oxb_infra_observability::init_logging(&oxb_infra_observability::LogOptions::for_env(
-        &o.log_level,
-        cfg.is_production(),
-    ))
+    let otel = oxb_infra_observability::init_telemetry(
+        &oxb_infra_observability::LogOptions::for_env(&o.log_level, cfg.is_production()),
+        &format!("oxb-{service}"),
+    )
     .map_err(|e| crate::AppRunError::component("logging", e))?;
-    oxb_infra_observability::init_sentry(&oxb_infra_observability::SentryOptions {
+    let sentry = oxb_infra_observability::init_sentry(&oxb_infra_observability::SentryOptions {
         dsn: o
             .sentry_dsn
             .as_ref()
@@ -25,5 +51,6 @@ pub fn init_observability(cfg: &Config) -> Result<ObservabilityGuard, crate::App
         traces_sample_rate: o.sentry_traces_sample_rate.map(|r| r as f32),
         production: cfg.is_production(),
     })
-    .map_err(|e| crate::AppRunError::component("sentry", e))
+    .map_err(|e| crate::AppRunError::component("sentry", e))?;
+    Ok(ObservabilityGuard { otel, sentry })
 }
