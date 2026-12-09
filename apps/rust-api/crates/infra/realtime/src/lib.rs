@@ -59,9 +59,11 @@ pub const DEFAULT_SLOW_AFTER: std::time::Duration = std::time::Duration::from_se
 
 /// The frame type of a trade gap notice: `{ stream, dropped }` (MKD-21).
 pub const GAP_EVENT: &str = "gap";
-/// Replies to a [`ClientRequest`]: `{ id?, streams }` / `{ id?, code, streams }`.
+/// The frame type of a subscribe reply to a [`ClientRequest`]: `{ id?, streams }`.
 pub const SUBSCRIBED_EVENT: &str = "subscribed";
+/// The frame type of an unsubscribe reply: `{ id?, streams }`.
 pub const UNSUBSCRIBED_EVENT: &str = "unsubscribed";
+/// The frame type of a refused stream: `{ id?, code, streams }`.
 pub const STREAM_ERROR_EVENT: &str = "streamError";
 
 /// `streamError` codes.
@@ -186,17 +188,22 @@ pub trait Closer: Send + Sync {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ClientRequest {
+    /// Subscribe or unsubscribe.
     pub op: ClientOp,
+    /// The stream names the operation applies to.
     pub streams: Vec<String>,
     /// Echoed in the reply.
     #[serde(default)]
     pub id: Option<u64>,
 }
 
+/// The operation of a [`ClientRequest`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ClientOp {
+    /// Join the streams.
     Subscribe,
+    /// Leave the streams.
     Unsubscribe,
 }
 
