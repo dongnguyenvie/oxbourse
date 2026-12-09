@@ -3,18 +3,21 @@ title: OXB-14.39 wallet and faucet errors from domain/errors.rs
 id: OXB-14.39
 kind: phase
 plan: OXB-14
-status: todo
+status: done
 area: rust
 model: haiku
 brainstorm: no
 priority: P3
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-14-39
 blocked_by: []
 specs: [ENG-80]
 created: 2026-12-10
-updated: 2026-12-10
+updated: "2026-12-10"
 order: 39
+started: "2026-12-10"
+finished: "2026-12-10"
+minutes: 4
 ---
 
 # OXB-14.39 wallet and faucet errors from domain/errors.rs
@@ -50,3 +53,6 @@ ENG-80 (OXB-14.25 pattern). Inline now: wallet `app/{fail_withdrawal,withdrawal_
 ## Notes
 
 ## Log
+
+- 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 4m: wallet and faucet inline AppError builds moved to domain/errors.rs; faucet errors moved out of domain/mod.rs; gates:rust, module tests, format:check, lint:spec pass
