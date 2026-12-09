@@ -37,35 +37,3 @@ impl UseCases {
         })
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use crate::app::testing::Harness;
-    use oxb_kernel_core::enums::CampaignStatus;
-    use oxb_kernel_core::{codes, ids};
-
-    #[tokio::test]
-    async fn preview_campaign_rules() {
-        let Some(h) = Harness::with_db() else { return };
-        let c = h.campaign(CampaignStatus::Draft).await;
-        let en = h.cases.admin_campaign_preview(&c.id, "en").await.unwrap();
-        let vi = h.cases.admin_campaign_preview(&c.id, "vi").await.unwrap();
-        // the subject is the localized one with {firstName} read as a stranger
-        assert_eq!(en.subject, "Hello there");
-        assert_eq!(vi.subject, "Chào bạn");
-        assert!(en.html.contains("Body en") && vi.html.contains("Body vi"));
-        // the unsubscribe link carries an inert test token, /vi-prefixed for vi
-        assert!(en.html.contains("https://app.test/unsubscribe?token="));
-        assert!(vi.html.contains("https://app.test/vi/unsubscribe?token="));
-        // nothing was sent
-        assert!(h.mailer.sent().is_empty());
-
-        // an unknown campaign is CAMPAIGN_NOT_FOUND
-        let e = h
-            .cases
-            .admin_campaign_preview(&ids::new_string(), "en")
-            .await
-            .unwrap_err();
-        assert_eq!(e.code(), codes::CAMPAIGN_NOT_FOUND);
-    }
-}

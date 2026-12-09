@@ -15,7 +15,8 @@ pub struct SupportReadsProvider {
 }
 
 impl SupportReadsProvider {
-    pub(crate) fn new(cases: Arc<UseCases>) -> Self {
+    /// The provider on the use cases.
+    pub fn new(cases: Arc<UseCases>) -> Self {
         Self { cases }
     }
 
@@ -42,38 +43,5 @@ impl SupportReadsProvider {
                 )
             })
             .collect())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use crate::app::testing::*;
-    #[tokio::test]
-    async fn support_members_repo() {
-        use super::SupportReadsProvider;
-        let Some((h, db)) = Harness::pg() else { return };
-        let p = SupportReadsProvider::new(h.cases.clone());
-        let named = seed_member(&db, "ACTIVE").await;
-        // `users.email` is NOT NULL: an account without an address stores the empty string.
-        oxb_kernel_testkit::exec(&db, "DELETE FROM users WHERE email = ''", &[]).await;
-        let bare = oxb_kernel_testkit::seed_user(&db, "").await;
-        let got = p
-            .members(&[
-                named.clone(),
-                bare.clone(),
-                oxb_kernel_core::ids::new_string(),
-            ])
-            .await;
-        oxb_kernel_testkit::exec(
-            &db,
-            "DELETE FROM users WHERE id = $1::uuid",
-            &[(&bare).into()],
-        )
-        .await;
-        let got = got.unwrap();
-        assert_eq!(got.len(), 2, "unknown ids are left out");
-        assert!(got[&named].email.is_some());
-        assert_eq!(got[&named].first_name.as_deref(), Some("Lan"));
-        assert_eq!(got[&bare].email, None);
     }
 }

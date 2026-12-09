@@ -12,6 +12,7 @@ mod mails;
 mod reader;
 mod submit_support_request;
 #[cfg(test)]
+#[path = "../../tests/harness/mod.rs"]
 pub(crate) mod testing;
 
 pub use admin_close_support_request::{AdminCloseSupportRequestInput, Meta};
