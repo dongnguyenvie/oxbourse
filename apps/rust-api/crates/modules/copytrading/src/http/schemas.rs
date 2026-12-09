@@ -128,6 +128,9 @@ pub struct PortfolioBody {
     #[schema(nullable = true)]
     max_slippage_bps: Option<i32>,
     status: PortfolioStatus,
+    /// The reason of the last staff moderation, null when never moderated
+    #[schema(nullable = true)]
+    moderation_reason: Option<String>,
     created_at: DateTime<Utc>,
     updated_at: DateTime<Utc>,
 }
@@ -171,6 +174,7 @@ impl From<Portfolio> for PortfolioBody {
             } else {
                 PortfolioStatus::Active
             },
+            moderation_reason: p.moderation_reason,
             created_at: p.created_at,
             updated_at: p.updated_at,
         }

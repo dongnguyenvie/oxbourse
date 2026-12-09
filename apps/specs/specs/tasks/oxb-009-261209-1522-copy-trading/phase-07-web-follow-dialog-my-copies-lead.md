@@ -3,7 +3,7 @@ title: "OXB-9.7 Web: follow dialog, my copies, lead dashboard"
 id: OXB-9.7
 kind: phase
 plan: OXB-9
-status: in-progress
+status: done
 area: web
 model: sonnet
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 7
 started: "2026-12-09"
-started_at: "2026-12-09T16:05:18.494Z"
+finished: "2026-12-09"
+minutes: 39
 ---
 
 # OXB-9.7 Web: follow dialog, my copies, lead dashboard
@@ -64,3 +65,4 @@ CPY-41; rules not yet specified are written into the spec in the same commit (EN
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 39m: Follow dialog, My copies (/app/copy/me), lead dashboard (/app/copy/lead), Follow button on lead page; listMyCopyMirrors and listMyCopyProfitShares added (CPY-44, CPY-45, XUI-19..21); EN and VI text

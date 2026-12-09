@@ -116,8 +116,8 @@ pub async fn insert_wallet(
     sqlx::query_as(&format!(
         "INSERT INTO copy_wallets (id, copier_id, portfolio_id, asset_id, mode, fixed_margin, \
          leverage, take_profit_bps, stop_loss_bps, max_loss_bps, invested, high_water_mark, \
-         created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11, \
-         $12, $12) RETURNING {WALLET_COLUMNS}"
+         created_at, updated_at, profit_share_bps) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, \
+         $11, $11, $12, $12, (SELECT profit_share_bps FROM copy_lead_portfolios WHERE id = $3)) RETURNING {WALLET_COLUMNS}"
     ))
     .bind(w.id)
     .bind(w.copier_id)

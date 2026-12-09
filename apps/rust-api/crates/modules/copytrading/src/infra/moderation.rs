@@ -123,6 +123,22 @@ pub async fn list_portfolios(
     .map_err(DbError::from_sqlx)
 }
 
+/// The last moderation reason of a member's portfolio.
+pub async fn moderation_reason_of(
+    conn: Conn<'_>,
+    member_id: Uuid,
+) -> Result<Option<String>, DbError> {
+    let mut guard = conn.acquire().await?;
+    let reason: Option<Option<String>> = sqlx::query_scalar(
+        "SELECT moderation_reason FROM copy_lead_portfolios WHERE member_id = $1",
+    )
+    .bind(member_id)
+    .fetch_optional(&mut *guard)
+    .await
+    .map_err(DbError::from_sqlx)?;
+    Ok(reason.flatten())
+}
+
 /// One portfolio, locked for a moderation change.
 pub async fn portfolio_by_id_for_update(
     conn: Conn<'_>,

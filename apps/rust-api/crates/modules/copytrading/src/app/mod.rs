@@ -205,6 +205,8 @@ pub struct Portfolio {
     pub max_slippage_bps: Option<i32>,
     /// `active` or `suspended`.
     pub status: String,
+    /// The reason of the last staff moderation (CPY-50); `None` when never moderated.
+    pub moderation_reason: Option<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -225,6 +227,7 @@ impl From<PortfolioRow> for Portfolio {
             allowed_symbols: r.allowed_symbols,
             max_slippage_bps: r.max_slippage_bps,
             status: r.status,
+            moderation_reason: None,
             created_at: r.created_at,
             updated_at: r.updated_at,
         }

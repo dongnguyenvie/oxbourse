@@ -20,7 +20,7 @@ pub struct SettleTarget {
 }
 
 const TARGET_SELECT: &str = "SELECT w.id AS wallet_id, w.copier_id, w.portfolio_id, w.asset_id, \
-     w.status, w.high_water_mark, p.member_id AS lead_id, p.profit_share_bps AS rate_bps \
+     w.status, w.high_water_mark, p.member_id AS lead_id, w.profit_share_bps AS rate_bps \
      FROM copy_wallets w JOIN copy_lead_portfolios p ON p.id = w.portfolio_id";
 
 /// The wallet of `wallet_id` with its portfolio, the wallet row locked for the settlement.

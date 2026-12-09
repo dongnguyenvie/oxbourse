@@ -51,10 +51,10 @@ impl CopytradingModule {
         deps: &Deps,
         eligibility: Arc<dyn LeadEligibility>,
         accounts: Arc<dyn CopyAccounts>,
-        venue: Arc<dyn MirrorVenue>,
-        desk: Arc<dyn LeadDesk>,
         stats: Arc<dyn StatsSource>,
         audit: Arc<dyn Audit>,
+        venue: Arc<dyn MirrorVenue>,
+        desk: Arc<dyn LeadDesk>,
     ) -> Self {
         let cases = Arc::new(UseCases::new(
             deps.db.clone(),
