@@ -3,18 +3,21 @@ title: "OXB-14.1 Spot placement: an unknown append keeps the hold; stale pending
 id: OXB-14.1
 kind: phase
 plan: OXB-14
-status: todo
+status: done
 area: rust
 model: opus
 brainstorm: no
 priority: P0
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-14-1
 blocked_by: []
 specs: [SPT-14, SPT-11, SPT-27, LED-10, LED-11, EXC-26]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-09"
 order: 1
+started: "2026-12-09"
+finished: "2026-12-09"
+minutes: 18
 ---
 
 # OXB-14.1 Spot placement: an unknown append keeps the hold; stale pending orders are swept
@@ -54,15 +57,18 @@ A failed append is "unknown": keep the hold and the `pending` row; the projector
 
 ## Acceptance
 
-- [ ] Finding 1 no longer holds (re-check its file:line).
-- [ ] Finding 2 no longer holds (re-check its file:line).
-- [ ] Finding 3 no longer holds (re-check its file:line).
-- [ ] Finding 4 no longer holds (re-check its file:line).
+- [x] Finding 1 no longer holds (re-check its file:line).
+- [x] Finding 2 no longer holds (re-check its file:line).
+- [x] Finding 3 no longer holds (re-check its file:line).
+- [x] Finding 4 no longer holds (re-check its file:line).
 
 ## Gates
 
-- [ ] `pnpm gates:rust`
-- [ ] `pnpm format:check`
+- [x] `pnpm gates:rust`
+- [x] `pnpm format:check`
 ## Notes
 
 ## Log
+
+- 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 18m: Unknown append keeps hold + pending (202); spot.sweep-pending-orders resolves stale pending orders under the projector cursor lock; one hold_reference/release_key; per-outcome reasons; SPT-14 updated; crates/app/tests/spot_flows.rs (fails before, passes after). Outside Files owned: Matching::head (app/mod.rs, adapters/spot_matching.rs), job registration (lib.rs, domain/jobs.rs). Residual: an append delivered >60 s late (client reconnect buffer) could still rest an order the sweep released.
