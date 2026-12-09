@@ -3,7 +3,7 @@ title: OXB-10.3 Hedge mode with positionSide
 id: OXB-10.3
 kind: phase
 plan: OXB-10
-status: in-progress
+status: done
 area: rust
 model: opus
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 3
 started: "2026-12-09"
-started_at: "2026-12-09T15:21:22.847Z"
+finished: "2026-12-09"
+minutes: 20
 ---
 
 # OXB-10.3 Hedge mode with positionSide
@@ -102,3 +103,4 @@ RSK-53; rules not yet specified are written into the spec in the same commit (EN
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 20m: hedge mode: futures_position_modes and position_side on positions and orders; get/setFuturesPositionMode; positionSide on orders, margin, positions and frames; hedge close reduce-only, race split; leverage on both sides; liquidator per hedge side; funding per side; compat positionSide/dual, positionRisk, ps; RSK-53 spec
