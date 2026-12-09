@@ -4228,9 +4228,13 @@ dependencies = [
  "oxb_kernel_http",
  "oxb_kernel_platform",
  "oxb_mod_ledger_port",
+ "rust_decimal",
  "serde",
  "serde_json",
  "sqlx",
+ "thiserror",
+ "tokio",
+ "tracing",
  "utoipa",
  "uuid",
 ]

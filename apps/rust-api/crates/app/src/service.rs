@@ -103,6 +103,25 @@ pub(crate) async fn engine(
     Ok(())
 }
 
+/// The market-maker bot of `oxb_mod_paper` (EXC-20, PAP-10, PAP-11) on spot's use cases and the
+/// index log. Disabled, it only waits, like the other skeleton services.
+async fn mm_bot(
+    cfg: &Config,
+    stop: impl std::future::Future<Output = ()>,
+) -> Result<(), AppRunError> {
+    let mm = crate::adapters::mm_config(cfg).map_err(|e| AppRunError::component("mm-bot", e))?;
+    if !mm.enabled {
+        tracing::info!("mm-bot disabled (MM_ENABLED is not true)");
+        stop.await;
+        return Ok(());
+    }
+    let rt = Runtime::build(cfg.clone()).await?;
+    let orders = Arc::new(crate::adapters::PaperSpotOrders::new(&rt.deps, cfg));
+    let index = Arc::new(crate::adapters::PaperIndex::new(&rt.deps));
+    oxb_mod_paper::mm_bot::run(mm, orders, index, stop).await;
+    Ok(())
+}
+
 async fn engine_on_config(
     service: Service,
     cfg: &Config,
@@ -111,7 +130,7 @@ async fn engine_on_config(
     match service {
         Service::Matching => matching(cfg, stop).await?,
         Service::LedgerWriter => ledger_writer(cfg, stop).await?,
-        Service::MmBot => crate::mm_bot::run(cfg, stop).await?,
+        Service::MmBot => mm_bot(cfg, stop).await?,
         Service::Risk => crate::risk::run(cfg, stop).await?,
         _ => stop.await,
     }
