@@ -55,6 +55,7 @@
     },
     "app": {
       "label": "App",
+      "trade": "Trade",
       "home": "Home",
       "settings": "Settings",
       "wallet": "Wallet"

@@ -126,6 +126,15 @@ pub trait Wallet: Send + Sync {
     async fn balances(&self, member: Uuid) -> Result<Vec<WalletBalance>, AppError>;
 }
 
+/// Private realtime frames to one member (XAP-20, SPT-29): `oxb_app` implements it over the
+/// realtime hub (ENG-583). A failed send is the caller's to log, never to fail on.
+#[async_trait]
+pub trait Notify: Send + Sync {
+    /// Sends `{ "type": kind, "data" }` to every socket of `member`.
+    async fn send(&self, member: Uuid, kind: &str, data: serde_json::Value)
+    -> Result<(), AppError>;
+}
+
 /// The spot matching shards (SPT-14, SPT-23, SPT-26): commands appended to `cmd.spot.<shard>`
 /// and the event records of `evt.spot.<shard>`, in the module's types. `oxb_app` implements it
 /// over the event log and `oxb_engine_matching` (ENG-581, ENG-583). Failures of the log are
@@ -205,6 +214,7 @@ pub struct UseCases {
     jobs: Arc<dyn Queue>,
     events: Arc<dyn Publisher>,
     funds: Arc<dyn Funds>,
+    notify: Arc<dyn Notify>,
     engine: Engine,
     guards: Arc<oxb_kernel_http::Guards>,
     assets: Arc<dyn Assets>,
@@ -232,6 +242,7 @@ impl UseCases {
         jobs: Arc<dyn Queue>,
         events: Arc<dyn Publisher>,
         funds: Arc<dyn Funds>,
+        notify: Arc<dyn Notify>,
         engine: Engine,
         guards: Arc<oxb_kernel_http::Guards>,
         assets: Arc<dyn Assets>,
@@ -243,6 +254,7 @@ impl UseCases {
             jobs,
             events,
             funds,
+            notify,
             engine,
             guards,
             assets,
@@ -270,6 +282,7 @@ impl UseCases {
                     self.clock.clone(),
                     self.engine.matching.clone(),
                     self.funds.clone(),
+                    self.notify.clone(),
                     shard,
                 )
             })

@@ -3,14 +3,16 @@
 //! that moves the cursor, under the cursor's row lock: any number of worker processes may run it,
 //! each record is applied once, in order.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::time::Duration;
 
 use oxb_kernel_core::{AppError, Clock};
 use oxb_kernel_db::{Db, Tx};
+use uuid::Uuid;
 
 use super::gateway::market_of;
-use super::{Funds, Matching};
+use super::{Funds, Matching, Notify};
 use crate::domain::{Answer, Asset, EngineEvent, Market, Outcome};
 use crate::infra::{self, NewTrade};
 
@@ -23,6 +25,7 @@ pub struct Projector {
     clock: Arc<dyn Clock>,
     matching: Arc<dyn Matching>,
     funds: Arc<dyn Funds>,
+    notify: Arc<dyn Notify>,
     shard: u32,
 }
 
@@ -46,6 +49,7 @@ impl Projector {
         clock: Arc<dyn Clock>,
         matching: Arc<dyn Matching>,
         funds: Arc<dyn Funds>,
+        notify: Arc<dyn Notify>,
         shard: u32,
     ) -> Self {
         Self {
@@ -53,6 +57,7 @@ impl Projector {
             clock,
             matching,
             funds,
+            notify,
             shard,
         }
     }
@@ -92,10 +97,46 @@ impl Projector {
         if last != seq - 1 {
             return Ok(Step::Behind);
         }
-        self.project(&mut tx, shard, seq, answer).await?;
+        let touched = self.project(&mut tx, shard, seq, answer).await?;
         infra::set_cursor(&mut tx, shard, seq, self.clock.now()).await?;
         tx.commit().await?;
+        self.announce(touched).await;
         Ok(Step::Applied)
+    }
+
+    /// Tells each member whose orders, trades or balances a committed record moved (SPT-29):
+    /// the frames carry no figures, the client reads the lists again. A failure is logged only.
+    async fn announce(&self, touched: Touched) {
+        if touched.is_empty() {
+            return;
+        }
+        let ids: Vec<i64> = touched.orders.iter().copied().collect();
+        let owners = match infra::order_owners(self.db.conn(), &ids).await {
+            Ok(rows) => rows,
+            Err(e) => {
+                tracing::warn!(err = %e, "spot projector: order owners");
+                return;
+            }
+        };
+        let mut frames: BTreeMap<Uuid, BTreeMap<&'static str, BTreeSet<String>>> = BTreeMap::new();
+        for (member, symbol) in owners {
+            let kinds = frames.entry(member).or_default();
+            kinds.entry("orders").or_default().insert(symbol.clone());
+            kinds.entry("balances").or_default().insert(symbol);
+        }
+        for (member, symbol) in touched.fills {
+            let kinds = frames.entry(member).or_default();
+            kinds.entry("trades").or_default().insert(symbol.clone());
+            kinds.entry("balances").or_default().insert(symbol);
+        }
+        for (member, kinds) in frames {
+            for (kind, symbols) in kinds {
+                let data = serde_json::json!({ "symbols": symbols });
+                if let Err(e) = self.notify.send(member, kind, data).await {
+                    tracing::warn!(err = %e, kind, "spot projector: realtime frame");
+                }
+            }
+        }
     }
 
     async fn project(
@@ -104,7 +145,8 @@ impl Projector {
         shard: i32,
         seq: i64,
         answer: &Answer,
-    ) -> Result<(), AppError> {
+    ) -> Result<Touched, AppError> {
+        let mut touched = Touched::default();
         let now = self.clock.now();
         let events = match &answer.outcome {
             Outcome::Events(events) => events,
@@ -118,12 +160,12 @@ impl Projector {
                         .release(tx, hold, &format!("spot:order:{id}:release"))
                         .await?;
                 }
-                return Ok(());
+                return Ok(touched);
             }
-            Outcome::Open => return Ok(()),
+            Outcome::Open => return Ok(touched),
         };
         let Some(symbol) = answer.symbol.as_deref() else {
-            return Ok(());
+            return Ok(touched);
         };
         let Some(row) = infra::market(tx.conn(), symbol).await? else {
             return Err(AppError::internal(format!(
@@ -144,12 +186,22 @@ impl Projector {
         for (index, event) in events.iter().enumerate() {
             match *event {
                 EngineEvent::Accepted { order } => {
+                    touched.orders.insert(id_of(order)?);
                     infra::accept(tx, id_of(order)?, shard, seq, now).await?;
                 }
                 EngineEvent::Rejected { order, reason } => {
+                    touched.orders.insert(id_of(order)?);
                     infra::close(tx, id_of(order)?, "rejected", Some(reason), now).await?;
                 }
                 EngineEvent::Fill(f) => {
+                    touched.orders.insert(id_of(f.maker_order)?);
+                    touched.orders.insert(id_of(f.taker_order)?);
+                    touched
+                        .fills
+                        .insert((f.maker_member, market.symbol.clone()));
+                    touched
+                        .fills
+                        .insert((f.taker_member, market.symbol.clone()));
                     let (maker_fee, maker_fee_asset_id) = fee(f.maker_fee);
                     let (taker_fee, taker_fee_asset_id) = fee(f.taker_fee);
                     infra::trade(
@@ -176,16 +228,34 @@ impl Projector {
                     )
                     .await?;
                 }
-                EngineEvent::Rested { order } => infra::rest(tx, id_of(order)?, now).await?,
+                EngineEvent::Rested { order } => {
+                    touched.orders.insert(id_of(order)?);
+                    infra::rest(tx, id_of(order)?, now).await?;
+                }
                 EngineEvent::Cancelled { order, status, .. } => {
+                    touched.orders.insert(id_of(order)?);
                     infra::close(tx, id_of(order)?, status.as_str(), None, now).await?;
                 }
                 EngineEvent::Done { order } => {
+                    touched.orders.insert(id_of(order)?);
                     infra::close(tx, id_of(order)?, "filled", None, now).await?;
                 }
                 EngineEvent::CancelRejected { .. } => {}
             }
         }
-        Ok(())
+        Ok(touched)
+    }
+}
+
+/// What one record moved: orders by id, and the members with a fill by symbol.
+#[derive(Default)]
+struct Touched {
+    orders: BTreeSet<i64>,
+    fills: BTreeSet<(Uuid, String)>,
+}
+
+impl Touched {
+    fn is_empty(&self) -> bool {
+        self.orders.is_empty() && self.fills.is_empty()
     }
 }
