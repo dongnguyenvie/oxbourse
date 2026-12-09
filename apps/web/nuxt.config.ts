@@ -127,6 +127,8 @@ export default defineNuxtConfig({
       'admin/futures-risk': false,
       'app/trade/futures/[symbol]': false,
       'admin/copy-trading': false,
+      'app/copy/index': false,
+      'app/copy/[portfolioId]': false,
     },
     langDir: 'locales',
     locales: [

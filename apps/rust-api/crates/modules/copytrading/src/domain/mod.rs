@@ -6,6 +6,7 @@ pub mod lead_desk;
 pub mod mirror;
 pub mod jobs;
 pub mod profit_share;
+pub mod stats;
 
 /// The member's account is at least this many days old to apply (CPY-1).
 pub const LEAD_MIN_ACCOUNT_AGE_DAYS: i64 = 30;

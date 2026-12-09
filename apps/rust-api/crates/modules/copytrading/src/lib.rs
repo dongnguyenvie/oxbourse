@@ -1,7 +1,8 @@
 //! `oxb_mod_copytrading`: lead trader applications, lead portfolios with their profile and
 //! settings (copy-trading.md CPY-1, CPY-2, CPY-3): the operations under tag `copytrading`. The
 //! applicant requirements are read through the [`app::LeadEligibility`] trait the module declares
-//! (ENG-583).
+//! (ENG-583). The stats job (CPY-8) recomputes the public stats every 5 minutes from
+//! [`app::StatsSource`], and `listLeaderboard` / `getLeadTrader` serve them (CPY-42, CPY-43).
 //!
 //! Layout every module follows (RB-1 Design):
 //! - [`domain`]: entities and rules, no IO.
@@ -24,9 +25,13 @@ use oxb_kernel_platform::{
     BackgroundTask, Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError,
 };
 
-use crate::app::{Audit, CopyAccounts, LeadDesk, LeadEligibility, MirrorEngine, MirrorVenue, UseCases};
+use crate::app::{
+    Audit, CopyAccounts, LeadDesk, LeadEligibility, MirrorEngine, MirrorVenue, StatsSource,
+    UseCases,
+};
 use crate::domain::jobs::{
-    SETTLE_PROFIT_SHARES, SETTLE_PROFIT_SHARES_CRON, SETTLE_PROFIT_SHARES_SCHEDULE,
+    COMPUTE_STATS, COMPUTE_STATS_CRON, COMPUTE_STATS_SCHEDULE, SETTLE_PROFIT_SHARES,
+    SETTLE_PROFIT_SHARES_CRON, SETTLE_PROFIT_SHARES_SCHEDULE,
 };
 
 /// The module name: the tag of its operations and its job lane.
@@ -41,12 +46,14 @@ pub struct CopytradingModule {
 
 impl CopytradingModule {
     /// Wires the use cases on the shared components.
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         deps: &Deps,
         eligibility: Arc<dyn LeadEligibility>,
         accounts: Arc<dyn CopyAccounts>,
         venue: Arc<dyn MirrorVenue>,
         desk: Arc<dyn LeadDesk>,
+        stats: Arc<dyn StatsSource>,
         audit: Arc<dyn Audit>,
     ) -> Self {
         let cases = Arc::new(UseCases::new(
@@ -55,6 +62,7 @@ impl CopytradingModule {
             eligibility,
             accounts,
             desk,
+            stats,
             deps.guards.clone(),
             audit,
         ));
@@ -100,6 +108,23 @@ impl Module for CopytradingModule {
                 SETTLE_PROFIT_SHARES_SCHEDULE,
                 SETTLE_PROFIT_SHARES_CRON,
                 SETTLE_PROFIT_SHARES,
+                &serde_json::json!({}),
+            )?;
+        }
+        {
+            let cases = self.cases.clone();
+            jobs.register_typed(
+                COMPUTE_STATS,
+                HandlerOptions::default(),
+                move |_payload: serde_json::Value, _job| {
+                    let cases = cases.clone();
+                    async move { cases.run_compute_stats().await }
+                },
+            )?;
+            jobs.schedule(
+                COMPUTE_STATS_SCHEDULE,
+                COMPUTE_STATS_CRON,
+                COMPUTE_STATS,
                 &serde_json::json!({}),
             )?;
         }

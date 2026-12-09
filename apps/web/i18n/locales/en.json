@@ -58,7 +58,8 @@
       "trade": "Trade",
       "home": "Home",
       "settings": "Settings",
-      "wallet": "Wallet"
+      "wallet": "Wallet",
+      "copy": "Copy trading"
     },
     "admin": {
       "label": "Admin",
@@ -1250,6 +1251,10 @@
           "title": "Futures trading"
         }
       }
+    },
+    "copy": {
+      "title": "Copy trading",
+      "subtitle": "Follow lead traders on USDT-M perps. Only portfolios with at least 7 trading days are listed."
     }
   },
   "wallet": {
@@ -1569,5 +1574,47 @@
       "ENGINE_UNAVAILABLE": "The market is not reachable. Try again in a moment.",
       "IDEMPOTENCY_CONFLICT": "This request key was already used for a different request. Try again."
     }
+  },
+  "copyLeaderboard": {
+    "title": "Leaderboard",
+    "empty": "No lead traders match yet.",
+    "loadMore": "Load more",
+    "back": "← Leaderboard",
+    "notFound": "This lead trader is not available.",
+    "periodLabel": "Period",
+    "sortLabel": "Sort by",
+    "period": {
+      "7d": "7d",
+      "30d": "30d",
+      "90d": "90d",
+      "all": "All"
+    },
+    "sort": {
+      "roi": "ROI",
+      "pnl": "PnL",
+      "mdd": "Max drawdown",
+      "winRate": "Win rate",
+      "aum": "AUM",
+      "copiers": "Copiers"
+    },
+    "roiPeriod": "{period} ROI",
+    "roi": "ROI",
+    "pnl": "PnL",
+    "mdd": "Max drawdown",
+    "winRate": "Win rate",
+    "aum": "AUM",
+    "copiers": "Copiers",
+    "tradingDays": "Trading days",
+    "profitShare": "Profit share",
+    "minCopy": "Min. copy amount (USDT)",
+    "computedAt": "Updated",
+    "notComputed": "Not computed yet",
+    "copiersCount": "{count} copiers | {count} copier | {count} copiers",
+    "share": "{percent}% share",
+    "leadSince": "Lead since {date}",
+    "statsTitle": "Performance",
+    "noStats": "No statistics yet.",
+    "equityTitle": "Equity, last 90 days",
+    "noEquity": "Not enough history for a chart yet."
   }
 }
