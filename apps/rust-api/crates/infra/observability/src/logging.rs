@@ -1,5 +1,6 @@
 //! Logs: `tracing-subscriber` to stdout (JSON handler at `LOG_LEVEL`).
 
+use crate::otel::{self, OtelGuard};
 use tracing_subscriber::EnvFilter;
 use tracing_subscriber::fmt;
 use tracing_subscriber::layer::SubscriberExt as _;
@@ -14,6 +15,21 @@ pub enum LogFormat {
     Pretty,
 }
 
+impl LogFormat {
+    /// Reads `LOG_FORMAT` (`json` or `pretty`, case-insensitive); `None` when unset or unknown.
+    pub fn from_env() -> Option<Self> {
+        match std::env::var("LOG_FORMAT")
+            .ok()?
+            .to_ascii_lowercase()
+            .as_str()
+        {
+            "json" => Some(Self::Json),
+            "pretty" => Some(Self::Pretty),
+            _ => None,
+        }
+    }
+}
+
 /// What `LOG_LEVEL` and the environment ask for.
 #[derive(Debug, Clone)]
 pub struct LogOptions {
@@ -23,11 +39,13 @@ pub struct LogOptions {
 }
 
 impl LogOptions {
-    /// JSON when `production`, pretty otherwise.
+    /// JSON when `production`, pretty otherwise; `LOG_FORMAT` (OBS-1) overrides both.
     pub fn for_env(level: &str, production: bool) -> Self {
         Self {
             level: level.to_owned(),
-            format: if production {
+            format: if let Some(f) = LogFormat::from_env() {
+                f
+            } else if production {
                 LogFormat::Json
             } else {
                 LogFormat::Pretty
@@ -48,9 +66,22 @@ fn level_directive(level: &str) -> &'static str {
 /// Installs the global subscriber. `RUST_LOG`, when set, replaces the level.
 /// Fails when a subscriber is already installed.
 pub fn init_logging(o: &LogOptions) -> Result<(), String> {
+    init_telemetry(o, "oxb").map(|_| ())
+}
+
+/// Like [`init_logging`], plus the OTLP trace layer when `OTEL_EXPORTER_OTLP_ENDPOINT` is set
+/// (OBS-2). Keep the returned guard and call [`OtelGuard::shutdown`] on exit.
+pub fn init_telemetry(o: &LogOptions, service: &str) -> Result<Option<OtelGuard>, String> {
     let filter = EnvFilter::try_from_default_env()
         .unwrap_or_else(|_| EnvFilter::new(level_directive(&o.level)));
-    let registry = tracing_subscriber::registry().with(filter);
+    let (guard, layer) = match otel::init_tracer(service)? {
+        Some((g, tracer)) => (
+            Some(g),
+            Some(tracing_opentelemetry::layer().with_tracer(tracer)),
+        ),
+        None => (None, None),
+    };
+    let registry = tracing_subscriber::registry().with(layer).with(filter);
     match o.format {
         LogFormat::Json => registry
             .with(
@@ -63,7 +94,21 @@ pub fn init_logging(o: &LogOptions) -> Result<(), String> {
             .try_init(),
         LogFormat::Pretty => registry.with(fmt::layer().pretty()).try_init(),
     }
-    .map_err(|e| e.to_string())
+    .map_err(|e| e.to_string())?;
+    Ok(guard)
+}
+
+/// The per-request / per-command span of OBS-1. `member_id`, `symbol` and `order_id` start empty;
+/// fill them with `span.record(..)`. Never put an email in a field.
+pub fn request_span(name: &'static str, request_id: &str) -> tracing::Span {
+    tracing::info_span!(
+        "request",
+        otel.name = name,
+        request_id = %request_id,
+        member_id = tracing::field::Empty,
+        symbol = tracing::field::Empty,
+        order_id = tracing::field::Empty,
+    )
 }
 
 #[cfg(test)]

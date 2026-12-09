@@ -72,6 +72,11 @@ hmac = "=0.13.0"
 sha1 = "=0.11.0"
 tracing = "=0.1.44"
 tracing-subscriber = { version = "=0.3.23", features = ["env-filter", "json"] }
+opentelemetry = "=0.33.1"
+opentelemetry_sdk = { version = "=0.33.1", features = ["rt-tokio"] }
+opentelemetry-otlp = { version = "=0.33.1", default-features = false, features = ["http-proto", "reqwest-blocking-client", "reqwest-rustls", "trace"] }
+tracing-opentelemetry = "=0.34.0"
+prometheus = { version = "=0.14.0", default-features = false }
 sentry = { version = "=0.49.5", default-features = false, features = ["backtrace", "contexts", "panic", "reqwest", "rustls"] }
 sentry-tower = { version = "=0.49.5", features = ["http"] }
 # Event log JetStream driver (oxb_infra_eventlog, EXC-21, EXC-90).

@@ -3,18 +3,20 @@ title: "OXB-2.7 Crate oxb_infra_observability: JSON tracing, OTLP export, Promet
 id: OXB-2.7
 kind: phase
 plan: OXB-2
-status: todo
+status: in-progress
 area: rust
 model: sonnet
 brainstorm: no
 priority: P0
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-2-7
 blocked_by: [OXB-1.1]
 specs: [OBS-1, OBS-2, OBS-3, OBS-5]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-09"
 order: 7
+started: "2026-12-09"
+started_at: "2026-12-09T09:04:17.001Z"
 ---
 
 # OXB-2.7 Crate oxb_infra_observability: JSON tracing, OTLP export, Prometheus /metrics
@@ -53,3 +55,5 @@ OBS-1, OBS-2, OBS-3, OBS-5; rules not yet specified are written into the spec in
 ## Notes
 
 ## Log
+
+- 2026-12-09 todo → in-progress (Dong Nguyen)
