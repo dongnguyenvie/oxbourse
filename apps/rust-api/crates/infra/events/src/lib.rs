@@ -92,6 +92,7 @@
 //! # }
 //! ```
 
+#![deny(missing_docs)]
 mod drivers;
 mod listen;
 mod relay;
@@ -122,17 +123,27 @@ pub use to_log::forward_to_log;
 /// Errors of the events component; converted into `AppError` at the `app` boundary (ENG-585).
 #[derive(Debug, thiserror::Error)]
 pub enum EventsError {
+    /// Empty topic.
     #[error("events: empty topic")]
     EmptyTopic,
+    /// Payload.
     #[error("events: {topic}: payload: {reason}")]
-    Payload { topic: String, reason: String },
+    Payload {
+        /// The topic.
+        topic: String,
+        /// Why the payload was refused.
+        reason: String,
+    },
+    /// No queue.
     #[error("events: no queue to relay into")]
     NoQueue,
     /// One or more listener jobs of an event could not be enqueued.
     #[error("events: enqueue: {0}")]
     Enqueue(String),
+    /// Queue.
     #[error("events: queue: {0}")]
     Queue(#[from] QueueError),
+    /// Db.
     #[error("events: {0}")]
     Db(#[from] DbError),
 }
@@ -153,7 +164,9 @@ pub struct Event {
     pub id: String,
     /// `<module>.<pastTenseCamel>` (ENG-91).
     pub topic: String,
+    /// Payload.
     pub payload: serde_json::Value,
+    /// Created at.
     pub created_at: DateTime<Utc>,
 }
 

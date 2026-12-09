@@ -3,6 +3,7 @@
 //! ENG-488, ENG-569, ENG-576). There is no global: `Config::load()` returns the value and the
 //! caller passes it down.
 
+#![deny(missing_docs)]
 mod error;
 mod groups;
 mod secret;
@@ -20,18 +21,31 @@ pub use vars::{Reader, Vars};
 /// Every variable of the process, grouped.
 #[derive(Debug, Clone)]
 pub struct Config {
+    /// App.
     pub app: App,
+    /// Http.
     pub http: Http,
+    /// Db.
     pub db: Db,
+    /// Redis.
     pub redis: Redis,
+    /// Drivers.
     pub drivers: Drivers,
+    /// Auth.
     pub auth: Auth,
+    /// Mail.
     pub mail: Mail,
+    /// Sms.
     pub sms: Sms,
+    /// Push.
     pub push: Push,
+    /// Storage.
     pub storage: Storage,
+    /// Observability.
     pub observability: Observability,
+    /// Realtime.
     pub realtime: Realtime,
+    /// Limits.
     pub limits: Limits,
 }
 

@@ -2,6 +2,7 @@
 //! the email-sandbox driver, each behind a cargo feature (RB-1 Design). Nothing is sent by building
 //! a request.
 
+#![deny(missing_docs)]
 #[cfg(feature = "email-sandbox")]
 mod email;
 #[cfg(feature = "stub")]
@@ -38,6 +39,7 @@ pub enum SmsError {
 
 /// Sends one SMS to an E.164 number.
 pub trait Sender: Send + Sync {
+    /// Sends the message to the number.
     fn send<'a>(&'a self, to: &'a str, body: &'a str) -> BoxFuture<'a, Result<(), SmsError>>;
 }
 
