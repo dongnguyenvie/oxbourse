@@ -1,0 +1,19 @@
+@@ -18,6 +19,9 @@
+ oxb_infra_audit = { path = "../infra/audit" }
+ oxb_infra_cache = { path = "../infra/cache", features = ["memory", "redis"] }
+ oxb_infra_events = { path = "../infra/events", features = ["postgres"] }
++oxb_infra_eventlog = { path = "../infra/eventlog", features = ["memory", "jetstream"] }
++oxb_infra_feeds = { path = "../infra/feeds", features = ["replay", "okx", "binance", "bybit"] }
++oxb_infra_index = { path = "../infra/index", features = ["eventlog"] }
+ oxb_infra_mailer = { path = "../infra/mailer", features = ["smtp"] }
+ oxb_infra_observability = { path = "../infra/observability" }
+ oxb_infra_pubsub = { path = "../infra/pubsub", features = ["memory", "redis"] }
+@@ -37,6 +41,8 @@
+ oxb_mod_notifications = { path = "../modules/notifications" }
+ oxb_mod_assets = { path = "../modules/assets" }
+ oxb_mod_ledger = { path = "../modules/ledger" }
++oxb_mod_paper = { path = "../modules/paper" }
++oxb_mod_binary = { path = "../modules/binary" }
+ oxb_mod_marketdata = { path = "../modules/marketdata" }
+ async-trait.workspace = true
+ serde_json.workspace = true

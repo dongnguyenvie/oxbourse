@@ -1,5 +1,5 @@
 //! The reference data of `oxb_bin_cli seed` placeholder legal
-//! documents (v1, EN and VI), the default app config row and the first admin (`ADMIN_EMAIL` /
+//! documents (v1, EN and VI), the default app config row, the development spot markets and the first admin (`ADMIN_EMAIL` /
 //! `ADMIN_PASSWORD`). Idempotent: nothing that exists is changed. Staff roles and permissions are
 //! code, not rows.
 
@@ -38,6 +38,8 @@ pub async fn reference(cfg: &Config) -> anyhow::Result<()> {
     let db = crate::migrate::db(cfg)?;
     legal_documents(&db).await.context("legal documents")?;
     app_config(&db).await.context("app config")?;
+    spot_markets(&db).await.context("spot markets")?;
+    mm_funds(&db).await.context("market-maker funds")?;
     match (
         cfg.auth.admin_email.as_deref().filter(|e| !e.is_empty()),
         cfg.auth
@@ -88,6 +90,155 @@ async fn app_config(db: &Db) -> anyhow::Result<()> {
     .await?;
     tracing::info!("app config: default row present");
     Ok(())
+}
+
+/// The development spot markets BTCUSDT and ETHUSDT (XAD-21), where absent; the asset scales are
+/// copied from the registry and an existing market is never changed.
+async fn spot_markets(db: &Db) -> anyhow::Result<()> {
+    // (symbol, base, quote, tick, step, min notional)
+    const MARKETS: [(&str, &str, &str, &str, &str, &str); 2] = [
+        ("BTCUSDT", "BTC", "USDT", "0.01", "0.0001", "5"),
+        ("ETHUSDT", "ETH", "USDT", "0.01", "0.0001", "5"),
+    ];
+    let mut created = 0;
+    for (symbol, base, quote, tick, step, notional) in MARKETS {
+        let res = sqlx::query(
+            "INSERT INTO spot_markets (symbol, base_asset_id, quote_asset_id, base_scale,              quote_scale, tick_size, step_size, min_notional)              SELECT $1, b.id, q.id, b.scale, q.scale, $4::numeric, $5::numeric, $6::numeric              FROM assets b, assets q WHERE b.code = $2 AND q.code = $3              ON CONFLICT (symbol) DO NOTHING",
+        )
+        .bind(symbol)
+        .bind(base)
+        .bind(quote)
+        .bind(tick)
+        .bind(step)
+        .bind(notional)
+        .execute(db.pool())
+        .await?;
+        created += res.rows_affected();
+    }
+    tracing::info!(created, "spot markets");
+    Ok(())
+}
+
+/// Whole units of each asset the market-maker member (`MM_MEMBER_ID`) is funded with (PAP-12).
+const MM_FUNDS: [(&str, i64); 3] = [("USDT", 1_000_000), ("BTC", 10), ("ETH", 100)];
+
+/// Funds the market-maker member of PAP-12 in the spot wallet of the real book: per asset, one
+/// balanced `transfer` entry that debits the system account `mm` and credits the member's
+/// `available` account (LED-2, LED-3), keyed `seed:mm-funds:<asset>` so a second run posts nothing.
+/// Skipped without a valid `MM_MEMBER_ID`; the id is the only setting it reads, no key or secret.
+async fn mm_funds(db: &Db) -> anyhow::Result<()> {
+    let Some(member) = std::env::var("MM_MEMBER_ID")
+        .ok()
+        .and_then(|v| v.trim().parse::<uuid::Uuid>().ok())
+        .filter(|m| !m.is_nil())
+    else {
+        tracing::info!("market-maker funds skipped: MM_MEMBER_ID not set");
+        return Ok(());
+    };
+    let mut posted = 0;
+    for (code, units) in MM_FUNDS {
+        let mut tx = db.pool().begin().await?;
+        let asset: Option<(uuid::Uuid, i16)> =
+            sqlx::query_as("SELECT id, scale FROM assets WHERE code = $1 AND enabled")
+                .bind(code)
+                .fetch_optional(&mut *tx)
+                .await?;
+        let Some((asset_id, scale)) = asset else {
+            tracing::warn!(
+                asset = code,
+                "market-maker funds: asset not in the registry"
+            );
+            continue;
+        };
+        let key = format!("seed:mm-funds:{code}");
+        let done: i64 =
+            sqlx::query_scalar("SELECT count(*) FROM ledger_entries WHERE idempotency_key = $1")
+                .bind(&key)
+                .fetch_one(&mut *tx)
+                .await?;
+        if done > 0 {
+            continue;
+        }
+        let amount = sqlx::query_scalar::<_, String>(
+            "SELECT ($1::numeric * power(10::numeric, $2::int))::text",
+        )
+        .bind(units.to_string())
+        .bind(i32::from(scale))
+        .fetch_one(&mut *tx)
+        .await?;
+        // the two accounts, opened with a zero balance row the first time
+        let system_account = open_account(&mut tx, None, asset_id).await?;
+        let member_account = open_account(&mut tx, Some(member), asset_id).await?;
+        let entry = ids::new();
+        let at: chrono::DateTime<chrono::Utc> = sqlx::query_scalar("SELECT now()")
+            .fetch_one(&mut *tx)
+            .await?;
+        sqlx::query("INSERT INTO ledger_entries (id, idempotency_key, kind, reference, created_at) VALUES ($1, $2, 'transfer', 'seed:mm-funds', $3)")
+            .bind(entry)
+            .bind(&key)
+            .bind(at)
+            .execute(&mut *tx)
+            .await?;
+        for (account, side) in [(system_account, "debit"), (member_account, "credit")] {
+            sqlx::query("INSERT INTO ledger_postings (id, entry_id, account_id, asset_id, side, amount, created_at) VALUES ($1, $2, $3, $4, $5::ledger_side, $6::numeric, $7)")
+                .bind(ids::new())
+                .bind(entry)
+                .bind(account)
+                .bind(asset_id)
+                .bind(side)
+                .bind(&amount)
+                .bind(at)
+                .execute(&mut *tx)
+                .await?;
+            // credit-normal accounts: a credit raises the balance, a debit lowers it (LED-5)
+            let op = if side == "credit" { "+" } else { "-" };
+            sqlx::query(&format!("UPDATE ledger_balances SET balance = balance {op} $1::numeric, version = version + 1, updated_at = $2 WHERE account_id = $3"))
+                .bind(&amount)
+                .bind(at)
+                .bind(account)
+                .execute(&mut *tx)
+                .await?;
+        }
+        tx.commit().await?;
+        posted += 1;
+    }
+    tracing::info!(posted, "market-maker funds");
+    Ok(())
+}
+
+/// The credit-normal `available` account of the spot wallet, real book: the member's, or the system
+/// account `mm` when `member` is `None`; opened with a zero balance row the first time (LED-12).
+async fn open_account(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    member: Option<uuid::Uuid>,
+    asset_id: uuid::Uuid,
+) -> anyhow::Result<uuid::Uuid> {
+    let existing: Option<uuid::Uuid> = sqlx::query_scalar(
+        "SELECT id FROM ledger_accounts WHERE owner_user_id IS NOT DISTINCT FROM $1          AND system_name IS NOT DISTINCT FROM $2 AND asset_id = $3 AND book = 'real'          AND wallet_type = 'spot' AND sub_balance = 'available'",
+    )
+    .bind(member)
+    .bind(member.is_none().then_some("mm"))
+    .bind(asset_id)
+    .fetch_optional(&mut **tx)
+    .await?;
+    if let Some(id) = existing {
+        return Ok(id);
+    }
+    let id = ids::new();
+    sqlx::query(
+        "INSERT INTO ledger_accounts (id, owner_user_id, system_name, asset_id, book, wallet_type,          sub_balance, normal_side) VALUES ($1, $2, $3, $4, 'real', 'spot', 'available', 'credit')",
+    )
+    .bind(id)
+    .bind(member)
+    .bind(member.is_none().then_some("mm"))
+    .bind(asset_id)
+    .execute(&mut **tx)
+    .await?;
+    sqlx::query("INSERT INTO ledger_balances (account_id, balance, version, updated_at) VALUES ($1, 0, 0, now())")
+        .bind(id)
+        .execute(&mut **tx)
+        .await?;
+    Ok(id)
 }
 
 /// The first admin. An existing admin with that email is left alone, so this never resets a

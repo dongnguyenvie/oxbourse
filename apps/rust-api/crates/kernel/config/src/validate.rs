@@ -73,22 +73,16 @@ impl Config {
     }
 
     /// EXC-21, MKD-1..3: a cluster shares its event log on JetStream (an in-process log would
-    /// split the index between processes), JetStream needs its URL and the index settings are
-    /// positive.
+    /// split the index between processes; the URL check is the engine's) and the index settings
+    /// are positive.
     fn validate_market(&self, errs: &mut Vec<ConfigError>) {
         let m = &self.market;
         if self.drivers.deploy_mode == DeployMode::Cluster
-            && m.eventlog != EventLogDriver::Jetstream
+            && self.engine.eventlog_driver != EventLogDriver::Jetstream
         {
             errs.push(ConfigError::Refused {
                 var: "EVENTLOG_DRIVER",
                 reason: "must be jetstream with DEPLOY_MODE=cluster".into(),
-            });
-        }
-        if m.eventlog == EventLogDriver::Jetstream && m.nats_url.is_none() {
-            errs.push(ConfigError::Required {
-                var: "NATS_URL",
-                when: "when EVENTLOG_DRIVER=jetstream",
             });
         }
         if m.index_stale_ms <= 0 {
@@ -142,6 +136,16 @@ impl Config {
             "DB_CONN_MAX_LIFETIME_S",
             !self.db.conn_max_lifetime.is_zero(),
         );
+        positive(errs, "SNAPSHOT_EVERY", self.engine.snapshot_every > 0);
+        positive(errs, "ENGINE_MAX_INFLIGHT", self.engine.max_inflight > 0);
+        if self.engine.eventlog_driver == crate::EventLogDriver::Jetstream
+            && self.engine.nats_url.is_none()
+        {
+            errs.push(ConfigError::Required {
+                var: "NATS_URL",
+                when: "when EVENTLOG_DRIVER is jetstream",
+            });
+        }
         positive(
             errs,
             "REALTIME_MAX_SOCKETS_PER_MEMBER",

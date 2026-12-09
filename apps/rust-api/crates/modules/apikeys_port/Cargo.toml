@@ -1,0 +1,15 @@
+[package]
+name = "oxb_mod_apikeys_port"
+version = "0.0.0"
+edition = "2024"
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+# What other modules may use of apikeys: the signed request, the principal and the canonical payloads
+# (DTOs and pure functions), no storage, no HTTP (ENG-583).
+[dependencies]
+oxb_kernel_core = { path = "../../kernel/core" }
+uuid.workspace = true

@@ -171,3 +171,41 @@ pub const BINARY_EXPOSURE_LIMIT: &str = "BINARY_EXPOSURE_LIMIT";
 pub const FOUR_EYES_REQUIRED: &str = "FOUR_EYES_REQUIRED";
 /// `ADJUSTMENT_DECIDED` (XAD-31): the adjustment is no longer pending.
 pub const ADJUSTMENT_DECIDED: &str = "ADJUSTMENT_DECIDED";
+
+// ---- Spot (SPT-3, SPT-8, SPT-9, SPT-26).
+/// `INVALID_TICK`: a limit price off the tick size.
+pub const INVALID_TICK: &str = "INVALID_TICK";
+/// `INVALID_LOT`: a size off the step size.
+pub const INVALID_LOT: &str = "INVALID_LOT";
+/// `MIN_NOTIONAL`: below the minimum notional.
+pub const MIN_NOTIONAL: &str = "MIN_NOTIONAL";
+/// `PRICE_BAND`: outside the price band.
+pub const PRICE_BAND: &str = "PRICE_BAND";
+/// `ORDER_NOT_OPEN`: a cancel of an order that is not open.
+pub const ORDER_NOT_OPEN: &str = "ORDER_NOT_OPEN";
+/// `MARKET_HALTED`: a new order on a halted market.
+pub const MARKET_HALTED: &str = "MARKET_HALTED";
+/// `MARKET_EXISTS`: a market with that symbol is already there (XAD-21).
+pub const MARKET_EXISTS: &str = "MARKET_EXISTS";
+/// `UNKNOWN_SYMBOL`: no such market.
+pub const UNKNOWN_SYMBOL: &str = "UNKNOWN_SYMBOL";
+/// `ENGINE_BUSY`: the shard lags ENGINE_MAX_INFLIGHT commands.
+pub const ENGINE_BUSY: &str = "ENGINE_BUSY";
+/// `ENGINE_UNAVAILABLE`: the event log refused the command.
+pub const ENGINE_UNAVAILABLE: &str = "ENGINE_UNAVAILABLE";
+
+// ---- API keys and signed requests (XAP-6, XAP-7).
+/// `API_KEY_LIMIT`: the member already has the most live keys.
+pub const API_KEY_LIMIT: &str = "API_KEY_LIMIT";
+/// `API_KEY_INVALID`: an unknown or revoked API key.
+pub const API_KEY_INVALID: &str = "API_KEY_INVALID";
+/// `IP_NOT_ALLOWED`: the caller's IP is not on the key's allow-list.
+pub const IP_NOT_ALLOWED: &str = "IP_NOT_ALLOWED";
+/// `TIMESTAMP_OUT_OF_WINDOW`: the signed timestamp is outside `recvWindow`.
+pub const TIMESTAMP_OUT_OF_WINDOW: &str = "TIMESTAMP_OUT_OF_WINDOW";
+/// `SIGNATURE_INVALID`: the HMAC does not match.
+pub const SIGNATURE_INVALID: &str = "SIGNATURE_INVALID";
+/// `SIGNATURE_REPLAY`: a signature already used.
+pub const SIGNATURE_REPLAY: &str = "SIGNATURE_REPLAY";
+/// `SCOPE_REQUIRED`: the key lacks the scope of the operation.
+pub const SCOPE_REQUIRED: &str = "SCOPE_REQUIRED";

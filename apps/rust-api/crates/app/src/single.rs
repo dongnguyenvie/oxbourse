@@ -40,11 +40,12 @@ pub async fn run_single(cfg: Config, with_optional: bool) -> Result<(), AppRunEr
         let _ = signal_tx.send(true);
     });
 
-    // One runtime for every task: the engines share the api's event log and pub/sub, so the
-    // index the marketdata engine appends is the one binary rounds read (BIN-20) and its public
-    // frames reach the api's sockets (MKD-20).
+    // One runtime for every task: the engines share the api's pub/sub, so the public frames of
+    // the marketdata engine (MKD-20) reach the api's sockets; the event log is the process's one
+    // log (BIN-20).
     let role = Role::api(true);
     check_deploy(&cfg, role.worker)?;
+    let engine_cfg = cfg.clone();
     let rt = Runtime::build(cfg).await?;
     let deps = rt.deps.clone();
     let mut tasks: JoinSet<(&'static str, Result<(), AppRunError>)> = JoinSet::new();
@@ -55,7 +56,9 @@ pub async fn run_single(cfg: Config, with_optional: bool) -> Result<(), AppRunEr
             .cloned()
             .ok_or_else(|| AppRunError::component("metrics", "missing registry"))?;
         let d = s.needs_deps().then(|| deps.clone());
-        tasks.spawn(engine(s, m, d, stopped(stop_rx.clone())).map_named(s.name()));
+        tasks.spawn(
+            engine(s, engine_cfg.clone(), m, d, stopped(stop_rx.clone())).map_named(s.name()),
+        );
     }
     tracing::info!(services = names.len(), "single: all services started");
 

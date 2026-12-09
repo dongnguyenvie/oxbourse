@@ -54,4 +54,6 @@ export enum PermissionKey {
   // Exchange
   /** Binary symbols: payout, limits, exposure, enable (XAD-20). */
   EXCHANGE_BINARY_WRITE = 'exchange:binary_write',
+  /** Create, halt and resume markets (XAD-21). */
+  EXCHANGE_MARKETS_WRITE = 'exchange:markets_write',
 }

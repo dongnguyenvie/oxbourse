@@ -1,0 +1,25 @@
+@@ -47,6 +47,7 @@
+     PermissionKey::ExchangeWalletApprove,
+     PermissionKey::ExchangeLedgerRead,
+     PermissionKey::ExchangeLedgerAdjust,
++    PermissionKey::ExchangeBinaryWrite,
+ ];
+ 
+ /// The role of a stored name; `None` for an unknown one (which grants nothing).
+@@ -155,7 +156,7 @@
+         P::SupportReply,
+         P::MetricsRead,
+     ];
+-    const CORE_ADMIN_EXTRA: [P; 13] = [
++    const CORE_ADMIN_EXTRA: [P; 14] = [
+         P::UserReadPrivate,
+         P::UserBan,
+         P::UserRestore,
+@@ -169,6 +170,7 @@
+         P::ExchangeWalletApprove,
+         P::ExchangeLedgerRead,
+         P::ExchangeLedgerAdjust,
++        P::ExchangeBinaryWrite,
+     ];
+ 
+     #[test]

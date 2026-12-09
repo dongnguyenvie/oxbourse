@@ -4,7 +4,7 @@
 //! index of `INDEX_SYMBOLS` on the 250 ms grid and appends each tick to the index log on the
 //! process's event log ([`Deps::eventlog`], read back by binary rounds, BIN-20), records the index
 //! metrics, and fans each tick out to the candle writer of `oxb_mod_marketdata` (MKD-10) and the
-//! public stream `index.<symbol>` (MKD-23).
+//! public stream `index.<symbol>` (MKD-25).
 
 use std::sync::Arc;
 use std::time::Duration;

@@ -189,6 +189,32 @@ pub struct Storage {
     pub public_url: Option<String>,
 }
 
+/// EVENTLOG_DRIVER: the event log of the engines (EXC-21).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum EventLogDriver {
+    /// One log per process: `single` mode (the api and the engines share it).
+    #[default]
+    Memory,
+    /// NATS JetStream at `NATS_URL`: cluster mode.
+    Jetstream,
+}
+
+/// The engines (EXC-21, EXC-23, EXC-24, EXC-28, SPT-23..26).
+#[derive(Debug, Clone)]
+pub struct Engine {
+    /// EVENTLOG_DRIVER.
+    pub eventlog_driver: EventLogDriver,
+    /// NATS_URL: required with EVENTLOG_DRIVER=jetstream.
+    pub nats_url: Sec,
+    /// ENGINE_SHARDS: `SYMBOL=shard` pairs, which spot shard owns which symbol (EXC-23).
+    pub shards: std::collections::BTreeMap<String, u32>,
+    /// SNAPSHOT_EVERY: a shard snapshot after each sequence that is a multiple of it (EXC-24).
+    pub snapshot_every: u64,
+    /// ENGINE_MAX_INFLIGHT: commands read and not yet published before a shard stops reading,
+    /// and the lag at which the gateway answers `ENGINE_BUSY` (EXC-28).
+    pub max_inflight: usize,
+}
+
 /// Observability.
 #[derive(Debug, Clone)]
 pub struct Observability {
@@ -227,26 +253,12 @@ pub struct Realtime {
     pub anon_max_total: u32,
 }
 
-/// EVENTLOG_DRIVER: where the engines' event log lives (EXC-21).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum EventLogDriver {
-    /// In-process, one log per process (`DEPLOY_MODE=single`).
-    #[default]
-    Memory,
-    /// NATS JetStream at `NATS_URL` (`DEPLOY_MODE=cluster`).
-    Jetstream,
-}
-
 /// The price sources `INDEX_FEEDS` accepts (MKD-1).
 pub const INDEX_FEED_NAMES: [&str; 3] = ["okx", "binance", "bybit"];
 
-/// The event log and the index of the `marketdata` service (EXC-21, MKD-1..5).
+/// The index of the `marketdata` service (MKD-1..5); its event log is the engines' (`Engine`).
 #[derive(Debug, Clone)]
 pub struct Market {
-    /// EVENTLOG_DRIVER (memory, jetstream).
-    pub eventlog: EventLogDriver,
-    /// NATS_URL, required by the jetstream driver.
-    pub nats_url: Option<String>,
     /// INDEX_FEEDS: the sources the index is built from, comma separated (MKD-1); empty = none.
     pub index_feeds: Vec<String>,
     /// INDEX_SYMBOLS: the index symbols the feeds subscribe to, such as `BTCUSDT` (MKD-2).
@@ -444,6 +456,59 @@ impl Storage {
     }
 }
 
+impl Engine {
+    pub(crate) fn read(r: &mut Reader) -> Self {
+        let eventlog_driver = match r.string("EVENTLOG_DRIVER", "memory").as_str() {
+            "memory" => EventLogDriver::Memory,
+            "jetstream" => EventLogDriver::Jetstream,
+            other => {
+                r.push(crate::ConfigError::Invalid {
+                    var: "EVENTLOG_DRIVER",
+                    value: other.to_string(),
+                    reason: "expected memory or jetstream".into(),
+                });
+                EventLogDriver::Memory
+            }
+        };
+        let raw = r.string("ENGINE_SHARDS", "BTCUSDT=0,ETHUSDT=0");
+        let mut shards = std::collections::BTreeMap::new();
+        for entry in raw.split(',').map(str::trim).filter(|e| !e.is_empty()) {
+            let parsed = entry.split_once('=').and_then(|(name, shard)| {
+                let name = name.trim();
+                let ok = !name.is_empty()
+                    && name.len() <= 20
+                    && name
+                        .bytes()
+                        .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit());
+                let shard = shard.trim().parse::<u32>().ok()?;
+                ok.then(|| (name.to_owned(), shard))
+            });
+            let reason = match parsed {
+                None => Some(format!(
+                    "`{entry}` is not SYMBOL=shard (SYMBOL: 1..=20 of A-Z, 0-9)"
+                )),
+                Some((name, shard)) => shards
+                    .insert(name.clone(), shard)
+                    .map(|_| format!("{name} is listed twice")),
+            };
+            if let Some(reason) = reason {
+                r.push(crate::ConfigError::Invalid {
+                    var: "ENGINE_SHARDS",
+                    value: raw.clone(),
+                    reason,
+                });
+            }
+        }
+        Self {
+            eventlog_driver,
+            nats_url: r.secret("NATS_URL"),
+            shards,
+            snapshot_every: r.parse("SNAPSHOT_EVERY", "10000"),
+            max_inflight: r.parse("ENGINE_MAX_INFLIGHT", "1024"),
+        }
+    }
+}
+
 impl Observability {
     pub(crate) fn read(r: &mut Reader) -> Self {
         Self {
@@ -474,18 +539,6 @@ impl Realtime {
 
 impl Market {
     pub(crate) fn read(r: &mut Reader) -> Self {
-        let eventlog = match r.string("EVENTLOG_DRIVER", "memory").as_str() {
-            "memory" => EventLogDriver::Memory,
-            "jetstream" => EventLogDriver::Jetstream,
-            other => {
-                r.push(crate::ConfigError::Invalid {
-                    var: "EVENTLOG_DRIVER",
-                    value: other.to_string(),
-                    reason: "is not one of memory, jetstream".into(),
-                });
-                EventLogDriver::Memory
-            }
-        };
         let index_feeds = r.list("INDEX_FEEDS", "okx,binance,bybit");
         for feed in &index_feeds {
             if !INDEX_FEED_NAMES.contains(&feed.as_str()) {
@@ -497,8 +550,6 @@ impl Market {
             }
         }
         Self {
-            eventlog,
-            nats_url: r.opt("NATS_URL"),
             index_feeds,
             index_symbols: r.list("INDEX_SYMBOLS", "BTCUSDT,ETHUSDT"),
             index_stale_ms: r.parse("INDEX_STALE_MS", "3000"),

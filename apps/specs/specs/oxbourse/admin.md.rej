@@ -1,0 +1,8 @@
+@@ -47,6 +47,7 @@
+ | `app_config:write` (versions, maintenance, legal) | – | ✅ |
+ | `admin:write` (manage admins and roles) | – | ✅ |
+ | `campaign:write` (marketing email campaigns) | – | ✅ |
++| `exchange:binary_write` (binary symbols: payout, limits, exposure, enable; XAD-20) | – | ✅ |
+ 
+ | Rule | Value |
+ |---|---|
