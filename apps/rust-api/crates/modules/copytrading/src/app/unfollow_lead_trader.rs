@@ -73,15 +73,9 @@ impl UseCases {
             .await?
         };
         let nickname = copy_wallets::portfolio_nickname(tx.conn(), row.portfolio_id).await?;
-        let available = if row.status == WalletStatus::Closed.as_str() {
-            0
-        } else {
-            self.accounts
-                .available(&mut tx, row.id, row.asset_id)
-                .await?
-        };
+        let view = self.wallet_view(&mut tx, row, nickname).await?;
         tx.commit().await?;
-        Ok(CopyWallet::of(row, nickname, available))
+        Ok(view)
     }
 
     /// Returns what the wallet holds to the copier and closes it. The profit share due to the

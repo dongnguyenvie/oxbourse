@@ -283,6 +283,9 @@ impl CopyAccounts for NoAccounts {
     async fn settlement_asset(&self) -> Result<Uuid, AppError> {
         Err(AppError::internal("not used by the bench"))
     }
+    async fn held(&self, _: Uuid, _: Uuid) -> Result<(i128, i128), AppError> {
+        Ok((0, 0))
+    }
     async fn fund(
         &self,
         _: &mut Tx<'_>,

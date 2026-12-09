@@ -18,6 +18,7 @@ mod close_my_lead_portfolio_position;
 mod copy_wallet_schemas;
 mod follow_lead_trader;
 mod get_lead_trader;
+mod get_my_copy_wallet;
 mod get_my_lead_application;
 mod get_my_lead_portfolio;
 mod get_my_lead_portfolio_balance;
@@ -53,6 +54,7 @@ pub fn router(cases: Arc<UseCases>) -> ModuleRouter {
         .routes(routes!(update_my_lead_portfolio::update_my_lead_portfolio))
         .routes(routes!(follow_lead_trader::follow_lead_trader))
         .routes(routes!(list_my_copy_wallets::list_my_copy_wallets))
+        .routes(routes!(get_my_copy_wallet::get_my_copy_wallet))
         .routes(routes!(unfollow_lead_trader::unfollow_lead_trader))
         .routes(routes!(update_my_copy_wallet::update_my_copy_wallet))
         .routes(routes!(

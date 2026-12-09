@@ -4,7 +4,6 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::{CopyWallet, UseCases};
-use crate::domain::copy_wallet::WalletStatus;
 use crate::infra::copy_wallets::{self, WalletAfter};
 
 /// The keyset of a wallets page (ENG-61).
@@ -42,14 +41,10 @@ impl UseCases {
         let mut tx = self.db.begin().await?;
         let mut wallets = Vec::with_capacity(rows.len());
         for r in rows {
-            let available = if r.wallet.status == WalletStatus::Closed.as_str() {
-                0
-            } else {
-                self.accounts
-                    .available(&mut tx, r.wallet.id, r.wallet.asset_id)
-                    .await?
-            };
-            wallets.push(CopyWallet::of(r.wallet, r.portfolio_nickname, available));
+            wallets.push(
+                self.wallet_view(&mut tx, r.wallet, r.portfolio_nickname)
+                    .await?,
+            );
         }
         tx.rollback().await?;
         paging::build(wallets, input, |w: &CopyWallet| WalletCursor {
