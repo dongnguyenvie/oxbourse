@@ -53,7 +53,25 @@ impl Config {
     /// Reads `.env` (if present) under the process environment and checks what must hold at boot.
     pub fn load() -> Result<Self, ConfigErrors> {
         let vars = Vars::from_process().map_err(|e| ConfigErrors(vec![e]))?;
-        Self::from_vars(&vars)
+        let mut cfg = Self::from_vars(&vars)?;
+        cfg.dev_otp_secret();
+        Ok(cfg)
+    }
+
+    /// Outside production an unset `AUTH_OTP_SECRET` gets a random per-process value, so email
+    /// OTP works in a fresh checkout; hashes do not survive a restart (ENG-604). Production
+    /// refuses a missing secret in [`Config::validate`] (ENG-576).
+    fn dev_otp_secret(&mut self) {
+        if self.is_production() || self.auth.otp_secret.is_some() {
+            return;
+        }
+        let mut b = [0u8; 32];
+        rand::fill(&mut b[..]);
+        let hex: String = b.iter().map(|x| format!("{x:02x}")).collect();
+        self.auth.otp_secret = Some(Secret::new(hex));
+        eprintln!(
+            "WARN AUTH_OTP_SECRET is unset: using a random per-process dev value (OTPs do not survive a restart); set one with `openssl rand -hex 32`"
+        );
     }
 
     /// Builds the config from given variables (tests, tools).
