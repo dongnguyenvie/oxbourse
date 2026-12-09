@@ -58,6 +58,7 @@ webp = { version = "=0.3.1", default-features = false }
 libheif-rs = { version = "=3.0.0", default-features = false, features = ["v1_17"] }
 image = { version = "=0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
 jsonwebtoken = { version = "=11.1.0", default-features = false, features = ["aws_lc_rs", "use_pem"] }
+rust_decimal = { version = "=1.40.0", default-features = false, features = ["std", "serde-with-str"] }
 # Apple JWS x5c chain (oxb_infra_storeverify appstore): parse and verify with aws-lc-rs, the provider
 # jsonwebtoken already uses.
 x509-parser = { version = "=0.18.1", default-features = false, features = ["verify-aws"] }
