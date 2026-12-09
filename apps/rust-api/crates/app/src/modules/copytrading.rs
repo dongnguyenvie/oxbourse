@@ -15,9 +15,9 @@ pub(super) fn module(deps: &Deps) -> Box<dyn Module> {
         deps,
         Arc::new(CopytradingEligibility::new(deps)),
         Arc::new(CopytradingAccounts::new(deps)),
-        Arc::new(CopytradingMirror::new(deps)),
-        Arc::new(CopytradingDesk::new(deps)),
         Arc::new(CopytradingStats::new(deps)),
         Arc::new(CopytradingAudit::new(deps)),
+        Arc::new(CopytradingMirror::new(deps)),
+        Arc::new(CopytradingDesk::new(deps)),
     ))
 }

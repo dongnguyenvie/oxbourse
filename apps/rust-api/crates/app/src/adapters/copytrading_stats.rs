@@ -11,13 +11,17 @@ use oxb_kernel_platform::Deps;
 use oxb_mod_assets::{AssetsModule, AssetsReader};
 use oxb_mod_copytrading::app::{CopierBook, DayFacts, StatsSource};
 use oxb_mod_ledger::infra::history::{self, BalanceFilter};
+use oxb_mod_ledger_port::{Owner, SubBalance};
 use uuid::Uuid;
+
+use super::copytrading_mirror::CopyBook;
 
 /// The futures fills, the ledger balances and the copy book as the copytrading module's
 /// [`StatsSource`].
 pub struct CopytradingStats {
     db: Db,
     assets: Arc<AssetsReader>,
+    book: CopyBook,
 }
 
 impl CopytradingStats {
@@ -26,6 +30,7 @@ impl CopytradingStats {
         Self {
             db: deps.db.clone(),
             assets: AssetsModule::new(deps, Arc::new(super::AssetsAdmin::new(deps))).reader(),
+            book: CopyBook::new(deps),
         }
     }
 }
@@ -90,8 +95,40 @@ impl StatsSource for CopytradingStats {
         Ok(i64::try_from(minor).unwrap_or(i64::MAX))
     }
 
-    /// Copy wallets arrive with OXB-9.2; until its table exists there is no copier to count.
-    async fn copier_book(&self, _portfolio: Uuid) -> Result<CopierBook, AppError> {
-        Ok(CopierBook::default())
+    /// The active copy wallets of the portfolio: their count and Σ equity (funds account plus the
+    /// wallet's own futures account, available and locked), CPY-4, CPY-10.
+    async fn copier_book(&self, portfolio: Uuid) -> Result<CopierBook, AppError> {
+        let rows: Vec<(Uuid, Uuid)> = sqlx::query_as(
+            "SELECT id, asset_id FROM copy_wallets WHERE portfolio_id = $1 AND status = 'active'",
+        )
+        .bind(portfolio)
+        .fetch_all(&mut *self.db.conn().acquire().await.map_err(AppError::from)?)
+        .await
+        .map_err(DbError::from_sqlx)?;
+        let mut tx = self.db.begin().await?;
+        let mut aum: i128 = 0;
+        for (wallet, asset) in &rows {
+            aum += self
+                .book
+                .balance(
+                    &mut tx,
+                    CopyBook::funds_owner(*wallet),
+                    *asset,
+                    SubBalance::Available,
+                )
+                .await?;
+            for sub in [SubBalance::Available, SubBalance::Locked] {
+                aum += self
+                    .book
+                    .balance(&mut tx, Owner::Member(*wallet), *asset, sub)
+                    .await?;
+            }
+        }
+        // A read only: nothing it created is kept.
+        tx.rollback().await?;
+        Ok(CopierBook {
+            aum: i64::try_from(aum).unwrap_or(i64::MAX),
+            copiers: i32::try_from(rows.len()).unwrap_or(i32::MAX),
+        })
     }
 }

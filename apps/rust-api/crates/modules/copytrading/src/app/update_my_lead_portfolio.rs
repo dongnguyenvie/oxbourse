@@ -177,8 +177,11 @@ impl UseCases {
             },
         )
         .await?;
+        let reason = infra::moderation::moderation_reason_of(tx.conn(), row.member_id).await?;
         tx.commit().await?;
-        Ok(row.into())
+        let mut out = Portfolio::from(row);
+        out.moderation_reason = reason;
+        Ok(out)
     }
 }
 
