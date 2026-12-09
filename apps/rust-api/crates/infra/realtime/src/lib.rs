@@ -50,6 +50,12 @@ pub const SUBPROTOCOL: &str = "oxb.realtime.v1";
 /// Default cap of open sockets per member on one process (`REALTIME_MAX_SOCKETS_PER_MEMBER`).
 pub const DEFAULT_MAX_SOCKETS_PER_MEMBER: usize = 10;
 
+/// Default cap of anonymous sockets per client IP on one process (`REALTIME_ANON_MAX_PER_IP`, XAP-20).
+pub const DEFAULT_MAX_ANON_PER_IP: usize = 4;
+
+/// Default cap of anonymous sockets in all on one process (`REALTIME_ANON_MAX_TOTAL`, XAP-20).
+pub const DEFAULT_MAX_ANON_TOTAL: usize = 10_000;
+
 /// Default bound of a socket's send queue in frames (`WS_CLIENT_QUEUE`, MKD-21).
 pub const DEFAULT_CLIENT_QUEUE: usize = 1024;
 
