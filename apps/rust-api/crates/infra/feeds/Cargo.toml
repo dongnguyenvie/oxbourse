@@ -16,18 +16,11 @@ bybit = ["dep:tokio-tungstenite", "dep:futures-util", "dep:serde_json"]
 cryptocom = ["dep:tokio-tungstenite", "dep:futures-util", "dep:serde_json"]
 okx = ["dep:tokio-tungstenite", "dep:futures-util", "dep:serde_json"]
 kraken = ["dep:tokio-tungstenite", "dep:futures-util", "dep:serde_json"]
-# Every public trade feed of this crate; the registry ([`names`], [`spawn`]) lists what is compiled.
-all = ["binance", "bybit", "cryptocom", "gate", "htx", "kraken", "kucoin", "okx"]
-gate = ["dep:tokio-tungstenite", "dep:futures-util", "dep:serde_json"]
-# Every public trade feed of this crate; the registry ([`names`], [`spawn`]) lists what is compiled.
-htx = ["dep:tokio-tungstenite", "dep:futures-util", "dep:serde_json", "dep:flate2"]
-# Every public trade feed of this crate; the registry ([`names`], [`spawn`]) lists what is compiled.
-kucoin = ["dep:tokio-tungstenite", "dep:futures-util", "dep:serde_json", "dep:reqwest"]
-# Every public trade feed of this crate; the registry ([`names`], [`spawn`]) lists what is compiled.
 gate = ["dep:tokio-tungstenite", "dep:futures-util", "dep:serde_json"]
 htx = ["dep:tokio-tungstenite", "dep:futures-util", "dep:serde_json", "dep:flate2"]
 kucoin = ["dep:tokio-tungstenite", "dep:futures-util", "dep:serde_json", "dep:reqwest"]
 # Every public trade feed of this crate; the registry ([`names`], [`spawn`]) lists what is compiled.
+all = ["binance", "bybit", "okx", "kraken", "gate", "kucoin", "cryptocom", "htx"]
 
 [dependencies]
 async-trait.workspace = true
