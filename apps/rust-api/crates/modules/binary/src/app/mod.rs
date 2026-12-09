@@ -3,6 +3,9 @@
 //! sees sqlx or another module (ENG-583).
 
 mod advance_rounds_job;
+mod place_binary_order;
+
+pub use place_binary_order::{PlaceBinaryOrder, PlacedBinaryOrder};
 
 use std::sync::Arc;
 
@@ -11,9 +14,12 @@ use chrono::{DateTime, Utc};
 use oxb_infra_events::Publisher;
 use oxb_infra_queue::Queue;
 use oxb_kernel_core::{AppError, Clock};
-use oxb_kernel_db::{Conn, Db, DbError};
+use oxb_kernel_db::{Conn, Db, DbError, Tx};
+use oxb_kernel_http::{GuardState, Guards};
+use oxb_mod_ledger_port::{AssetRef, Book};
 use uuid::Uuid;
 
+use crate::domain::orders::Side;
 use crate::domain::rounds::{IndexTick, RoundTimes};
 
 /// What the module needs of market data: the index ticks of a symbol (MKD-2, MKD-4).
@@ -107,26 +113,143 @@ pub trait RoundRepository: Send + Sync {
     async fn void(&self, conn: Conn<'_>, id: Uuid, now: DateTime<Utc>) -> Result<bool, DbError>;
 }
 
+/// A round with its symbol, as an order sees it (tables `binary_rounds`, `binary_symbols`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BetRound {
+    pub id: Uuid,
+    pub symbol_id: Uuid,
+    pub symbol_code: String,
+    pub symbol_enabled: bool,
+    /// The database value of the round status (BIN-18).
+    pub status: String,
+    pub locks_at: DateTime<Utc>,
+    /// The payout rate copied at open, `"0.8500"` (BIN-18).
+    pub payout_rate: String,
+    pub min_stake: i128,
+    pub max_stake: i128,
+    pub max_exposure: i128,
+    /// Σ potential payouts of the UP orders (BIN-15).
+    pub up_potential: i128,
+    /// Σ potential payouts of the DOWN orders (BIN-15).
+    pub down_potential: i128,
+}
+
+/// A stored order (table `binary_orders`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OrderRow {
+    pub id: Uuid,
+    pub round_id: Uuid,
+    pub symbol_code: String,
+    pub book: Book,
+    pub side: Side,
+    pub stake: i128,
+    pub payout_rate: String,
+    /// The database value of the order status (BIN-18).
+    pub status: String,
+    pub created_at: DateTime<Utc>,
+}
+
+/// An order to store.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewOrder {
+    pub id: Uuid,
+    pub user_id: Uuid,
+    pub round_id: Uuid,
+    pub symbol_id: Uuid,
+    pub book: Book,
+    pub side: Side,
+    pub stake: i128,
+    pub payout_rate: String,
+    pub idempotency_key: String,
+    pub now: DateTime<Utc>,
+}
+
+/// The tables `binary_rounds` and `binary_orders` as an order uses them (BIN-10, BIN-15).
+#[async_trait]
+pub trait OrderRepository: Send + Sync {
+    /// The round with its symbol, locked until the transaction ends so that two orders on one round
+    /// check the exposure one after the other (BIN-15); `None` when the round does not exist.
+    async fn lock_round(
+        &self,
+        tx: &mut Tx<'_>,
+        round_id: Uuid,
+    ) -> Result<Option<BetRound>, DbError>;
+
+    /// The order of the member with that idempotency key, if any (LED-20).
+    async fn find_order(
+        &self,
+        conn: Conn<'_>,
+        user_id: Uuid,
+        idempotency_key: &str,
+    ) -> Result<Option<OrderRow>, DbError>;
+
+    /// Stores the order as `open`; false when the member already has an order with the key.
+    async fn insert_order(&self, tx: &mut Tx<'_>, order: &NewOrder) -> Result<bool, DbError>;
+
+    /// Adds an accepted order to the round's totals: `stake` and `potential` payout of `side`.
+    async fn add_exposure(
+        &self,
+        tx: &mut Tx<'_>,
+        round_id: Uuid,
+        side: Side,
+        stake: i128,
+        potential: i128,
+        now: DateTime<Utc>,
+    ) -> Result<(), DbError>;
+}
+
+/// The stake entry to post (BIN-10): `stake` from the member's `binary` wallet to the `binary_pool`
+/// system account of the same book (PAP-7).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StakeEntry {
+    pub member_id: Uuid,
+    pub asset_id: Uuid,
+    pub book: Book,
+    /// Minor units, > 0.
+    pub amount: i128,
+    pub idempotency_key: String,
+    /// The order id.
+    pub reference: String,
+}
+
+/// What the module needs of the ledger: the quote asset and the stake entry.
+#[async_trait]
+pub trait BinaryLedger: Send + Sync {
+    /// The quote asset (`USDT`); an internal error when the registry has none.
+    async fn asset(&self, conn: Conn<'_>) -> Result<AssetRef, AppError>;
+
+    /// Posts the `binary_stake` entry on the caller's transaction (LED-2, LED-20); a short wallet
+    /// → `INSUFFICIENT_FUNDS` (LED-6).
+    async fn post_stake(&self, tx: &mut Tx<'_>, entry: &StakeEntry) -> Result<(), AppError>;
+}
+
 /// The use cases of the module on their shared components.
 // `jobs` and `events` are read by the use cases later phases add.
 #[allow(dead_code)]
 pub struct UseCases {
-    db: Db,
-    clock: Arc<dyn Clock>,
+    pub(crate) db: Db,
+    pub(crate) clock: Arc<dyn Clock>,
     jobs: Arc<dyn Queue>,
     events: Arc<dyn Publisher>,
+    guards: Arc<Guards>,
     rounds: Arc<dyn RoundRepository>,
+    pub(crate) orders: Arc<dyn OrderRepository>,
+    pub(crate) ledger: Arc<dyn BinaryLedger>,
     index: Arc<dyn IndexTicks>,
 }
 
 impl UseCases {
     /// Binds the use cases to their components.
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         db: Db,
         clock: Arc<dyn Clock>,
         jobs: Arc<dyn Queue>,
         events: Arc<dyn Publisher>,
+        guards: Arc<Guards>,
         rounds: Arc<dyn RoundRepository>,
+        orders: Arc<dyn OrderRepository>,
+        ledger: Arc<dyn BinaryLedger>,
         index: Arc<dyn IndexTicks>,
     ) -> Self {
         Self {
@@ -134,8 +257,18 @@ impl UseCases {
             clock,
             jobs,
             events,
+            guards,
             rounds,
+            orders,
+            ledger,
             index,
         }
+    }
+}
+
+/// Gives the `MemberAuth` extractor the guards of `Deps`.
+impl GuardState for UseCases {
+    fn guards(&self) -> &Guards {
+        &self.guards
     }
 }
