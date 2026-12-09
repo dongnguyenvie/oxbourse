@@ -75,7 +75,8 @@
         "setup": "Setup"
       },
       "assets": "Assets and networks",
-      "ledger": "Ledger"
+      "ledger": "Ledger",
+      "markets": "Markets"
     }
   },
   "auth": {
@@ -198,7 +199,9 @@
       "INVALID_SCHEDULE": "Choose a time from now up to 30 days ahead.",
       "FOUR_EYES_REQUIRED": "Another staff member has to approve or reject your own request.",
       "ADJUSTMENT_DECIDED": "This adjustment was already decided. Reload to see the outcome.",
-      "INSUFFICIENT_FUNDS": "The member's available balance is too low for this debit."
+      "INSUFFICIENT_FUNDS": "The member's available balance is too low for this debit.",
+      "MARKET_EXISTS": "A market with this symbol already exists.",
+      "UNKNOWN_SYMBOL": "This market no longer exists. Reload the list."
     },
     "roles": {
       "admin": "Admin",
@@ -755,6 +758,55 @@
           "insurance": "Insurance",
           "adjustment": "Adjustment"
         }
+      }
+    },
+    "markets": {
+      "title": "Markets",
+      "empty": "No spot markets yet.",
+      "notServed": "No engine shard",
+      "columns": {
+        "symbol": "Market",
+        "tickSize": "Tick",
+        "stepSize": "Step",
+        "minNotional": "Min notional",
+        "fees": "Maker / taker bps",
+        "lastPrice": "Last price",
+        "status": "Status",
+        "actions": "Actions"
+      },
+      "status": {
+        "TRADING": "Trading",
+        "HALTED": "Halted"
+      },
+      "fields": {
+        "baseAsset": "Base asset",
+        "quoteAsset": "Quote asset",
+        "symbol": "Symbol",
+        "tickSize": "Tick size (quote per base)",
+        "stepSize": "Step size (base)",
+        "minNotional": "Min notional (quote)",
+        "makerFeeBps": "Maker fee (bps)",
+        "takerFeeBps": "Taker fee (bps)",
+        "priceBandBps": "Price band (bps)",
+        "marketMaxSlippageBps": "Max slippage (bps)"
+      },
+      "create": {
+        "button": "New market",
+        "title": "New spot market",
+        "body": "Pick the base and quote assets of the registry. Sizes must make whole minor units; the market starts trading.",
+        "submit": "Create market",
+        "done": "{symbol} created."
+      },
+      "halt": {
+        "button": "Halt",
+        "title": "Halt {symbol}?",
+        "body": "New orders are refused until you resume it. Members can still cancel; the book is kept as it is.",
+        "confirm": "Halt market",
+        "done": "{symbol} halted."
+      },
+      "resume": {
+        "button": "Resume",
+        "done": "{symbol} resumed."
       }
     }
   },

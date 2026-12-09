@@ -15,7 +15,7 @@ use crate::domain::Market;
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[schema(as = SpotMarket)]
-pub struct SpotMarketBody {
+pub(super) struct SpotMarketBody {
     symbol: String,
     #[schema(format = Uuid)]
     base_asset_id: String,
@@ -41,7 +41,7 @@ pub struct SpotMarketBody {
 }
 
 impl SpotMarketBody {
-    fn of(m: Market, served: bool) -> Self {
+    pub(super) fn of(m: Market, served: bool) -> Self {
         Self {
             symbol: m.symbol,
             base_asset_id: m.base_asset_id.to_string(),

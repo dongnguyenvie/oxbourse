@@ -359,3 +359,12 @@ pub fn idempotency_key(headers: &HeaderMap) -> Result<String, AppError> {
     }
     Ok(value.to_owned())
 }
+
+/// The `Meta` of a staff request, for the audit log.
+pub fn meta(ctx: oxb_kernel_http::RequestContext) -> crate::app::Meta {
+    crate::app::Meta {
+        ip: ctx.client.ip,
+        user_agent: ctx.client.user_agent,
+        request_id: ctx.request_id,
+    }
+}
