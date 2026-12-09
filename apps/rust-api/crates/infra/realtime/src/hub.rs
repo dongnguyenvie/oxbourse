@@ -15,10 +15,10 @@ use tokio::time::{Instant, interval_at, timeout};
 use crate::outbox::Outbox;
 use crate::streams::{self, Registry, StreamSender};
 use crate::{
-    ClientOp, ClientRequest, CloseRequest, Closer, DEFAULT_CLIENT_QUEUE,
-    DEFAULT_MAX_SOCKETS_PER_MEMBER, DEFAULT_SLOW_AFTER, Envelope, Frame, MAX_STREAMS_PER_SOCKET,
-    Result, STREAM_ERROR_EVENT, SUBSCRIBED_EVENT, Sender, SessionCheck, UNSUBSCRIBED_EVENT,
-    close_code, stream_class, stream_error,
+    ClientOp, ClientRequest, CloseRequest, Closer, DEFAULT_CLIENT_QUEUE, DEFAULT_MAX_ANON_PER_IP,
+    DEFAULT_MAX_ANON_TOTAL, DEFAULT_MAX_SOCKETS_PER_MEMBER, DEFAULT_SLOW_AFTER, Envelope, Frame,
+    MAX_STREAMS_PER_SOCKET, Result, STREAM_ERROR_EVENT, SUBSCRIBED_EVENT, Sender, SessionCheck,
+    UNSUBSCRIBED_EVENT, close_code, stream_class, stream_error,
 };
 
 const USER_TOPIC: &str = "realtime:user:";
@@ -46,6 +46,11 @@ pub struct HubConfig {
     /// How long a send queue may stay full before the socket closes with 4008 (`WS_SLOW_MS`);
     /// zero = [`DEFAULT_SLOW_AFTER`].
     pub slow_after: Duration,
+    /// Anonymous (public-stream) sockets per client IP on this process; the next one closes with
+    /// 4029 (XAP-20). 0 = default.
+    pub max_anon_per_ip: usize,
+    /// Anonymous sockets in all on this process; the next one closes with 4029. 0 = default.
+    pub max_anon_total: usize,
 }
 
 impl Default for HubConfig {
@@ -56,8 +61,18 @@ impl Default for HubConfig {
             ping_every: DEFAULT_PING_EVERY,
             client_queue: DEFAULT_CLIENT_QUEUE,
             slow_after: DEFAULT_SLOW_AFTER,
+            max_anon_per_ip: DEFAULT_MAX_ANON_PER_IP,
+            max_anon_total: DEFAULT_MAX_ANON_TOTAL,
         }
     }
+}
+
+/// Who a socket belongs to: a member, or an anonymous client that reads public streams only.
+#[derive(Debug, Clone)]
+pub(crate) enum Who {
+    Member(Member),
+    /// Anonymous, with the client IP the per-IP cap counts.
+    Anonymous(String),
 }
 
 /// The authenticated member behind an upgrade request (the auth guard resolves it).
@@ -97,8 +112,15 @@ pub(crate) fn kick(ctl: &Ctl, req: CloseRequest) {
 }
 
 struct Entry {
-    user_id: String,
+    owner: Owner,
     ctl: Ctl,
+}
+
+/// The key a socket is counted under.
+#[derive(Clone)]
+enum Owner {
+    Member(String),
+    Ip(String),
 }
 
 #[derive(Default)]
@@ -106,6 +128,10 @@ struct State {
     conns: HashMap<u64, Entry>,
     /// Open sockets per member, for the cap (O(1) per connect).
     per_member: HashMap<String, usize>,
+    /// Open anonymous sockets per client IP.
+    per_ip: HashMap<String, usize>,
+    /// Open anonymous sockets.
+    anon: usize,
     next_id: u64,
     closed: bool,
 }
@@ -116,6 +142,8 @@ pub struct Hub {
     /// Allowed origin hosts, lowercase.
     pub(crate) origin_hosts: Vec<String>,
     max_per_member: usize,
+    max_anon_per_ip: usize,
+    max_anon_total: usize,
     ping_every: Duration,
     client_queue: usize,
     slow_after: Duration,
@@ -148,6 +176,16 @@ impl Hub {
                 DEFAULT_MAX_SOCKETS_PER_MEMBER
             } else {
                 cfg.max_sockets_per_member
+            },
+            max_anon_per_ip: if cfg.max_anon_per_ip == 0 {
+                DEFAULT_MAX_ANON_PER_IP
+            } else {
+                cfg.max_anon_per_ip
+            },
+            max_anon_total: if cfg.max_anon_total == 0 {
+                DEFAULT_MAX_ANON_TOTAL
+            } else {
+                cfg.max_anon_total
             },
             ping_every: if cfg.ping_every.is_zero() {
                 DEFAULT_PING_EVERY
@@ -230,22 +268,37 @@ impl Hub {
         Err(crate::RealtimeError::ShutdownTimeout(left))
     }
 
-    fn add(&self, user_id: &str) -> Added {
+    fn add(&self, who: &Who) -> Added {
         let mut s = self.lock();
         if s.closed {
             return Added::Closed;
         }
-        if s.per_member.get(user_id).copied().unwrap_or(0) >= self.max_per_member {
-            return Added::Full;
-        }
-        *s.per_member.entry(user_id.to_owned()).or_default() += 1;
+        let owner = match who {
+            Who::Member(m) => {
+                if s.per_member.get(&m.user_id).copied().unwrap_or(0) >= self.max_per_member {
+                    return Added::Full;
+                }
+                *s.per_member.entry(m.user_id.clone()).or_default() += 1;
+                Owner::Member(m.user_id.clone())
+            }
+            Who::Anonymous(ip) => {
+                if s.anon >= self.max_anon_total
+                    || s.per_ip.get(ip).copied().unwrap_or(0) >= self.max_anon_per_ip
+                {
+                    return Added::Full;
+                }
+                s.anon += 1;
+                *s.per_ip.entry(ip.clone()).or_default() += 1;
+                Owner::Ip(ip.clone())
+            }
+        };
         let id = s.next_id;
         s.next_id += 1;
         let ctl: Ctl = Arc::new(watch::channel(Signal::Run).0);
         s.conns.insert(
             id,
             Entry {
-                user_id: user_id.to_owned(),
+                owner,
                 ctl: ctl.clone(),
             },
         );
@@ -256,12 +309,11 @@ impl Hub {
     fn remove(&self, id: u64) {
         let mut s = self.lock();
         if let Some(e) = s.conns.remove(&id) {
-            if let std::collections::hash_map::Entry::Occupied(mut n) =
-                s.per_member.entry(e.user_id)
-            {
-                *n.get_mut() -= 1;
-                if *n.get() == 0 {
-                    n.remove();
+            match e.owner {
+                Owner::Member(user_id) => dec(&mut s.per_member, user_id),
+                Owner::Ip(ip) => {
+                    s.anon = s.anon.saturating_sub(1);
+                    dec(&mut s.per_ip, ip);
                 }
             }
             self.live.send_modify(|n| *n = n.saturating_sub(1));
@@ -285,8 +337,8 @@ impl Hub {
     }
 
     /// Serves one upgraded socket until the client leaves, its session ends or the hub closes.
-    pub(crate) async fn serve(self: Arc<Self>, mut socket: WebSocket, member: Member) {
-        let (id, ctl) = match self.add(&member.user_id) {
+    pub(crate) async fn serve(self: Arc<Self>, mut socket: WebSocket, who: Who) {
+        let (id, ctl) = match self.add(&who) {
             Added::Ok(id, ctl) => (id, ctl),
             Added::Closed => {
                 close_socket(&mut socket, close_code::GOING_AWAY, GOING_AWAY_REASON, None).await;
@@ -303,28 +355,37 @@ impl Hub {
             id,
         };
         let mut ctl_rx = ctl.subscribe();
-        let sub = match self
-            .ps
-            .subscribe(&format!("{USER_TOPIC}{}", member.user_id))
-            .await
-        {
-            Ok(sub) => sub,
-            Err(e) => {
-                tracing::warn!(error = %e, "realtime: subscribe failed");
-                let reason = "subscribe failed";
-                close_socket(&mut socket, close_code::INTERNAL, reason, Some(&mut ctl_rx)).await;
-                return;
-            }
+        // An anonymous socket has no member topic: it only reads public streams (XAP-20).
+        let (session_id, token) = match &who {
+            Who::Member(m) => (m.session_id.clone(), m.token.clone()),
+            Who::Anonymous(_) => (String::new(), None),
+        };
+        let sub = match &who {
+            Who::Member(m) => match self
+                .ps
+                .subscribe(&format!("{USER_TOPIC}{}", m.user_id))
+                .await
+            {
+                Ok(sub) => Some(sub),
+                Err(e) => {
+                    tracing::warn!(error = %e, "realtime: subscribe failed");
+                    let reason = "subscribe failed";
+                    close_socket(&mut socket, close_code::INTERNAL, reason, Some(&mut ctl_rx))
+                        .await;
+                    return;
+                }
+            },
+            Who::Anonymous(_) => None,
         };
         let outbox = Arc::new(Outbox::new(ctl.clone(), self.client_queue, self.slow_after));
         let conn = Arc::new(Conn {
             ps: self.ps.clone(),
-            session_id: member.session_id.clone(),
+            session_id,
             ctl,
             out: outbox.clone(),
             rooms: Mutex::new(HashMap::new()),
         });
-        let user_pump = tokio::spawn(user_pump(conn.clone(), sub));
+        let user_pump = sub.map(|sub| tokio::spawn(user_pump(conn.clone(), sub)));
         let mut subscribed: HashSet<String> = HashSet::new();
 
         let mut ping = interval_at(Instant::now() + self.ping_every, self.ping_every);
@@ -397,7 +458,7 @@ impl Hub {
                     if !send(&mut socket, Message::Ping(Default::default())).await {
                         break;
                     }
-                    if !self.still_valid(member.token.as_deref()).await {
+                    if !self.still_valid(token.as_deref()).await {
                         let (code, reason) = (close_code::SESSION_ENDED, "session ended");
                         close_socket(&mut socket, code, reason, Some(&mut ctl_rx)).await;
                         break;
@@ -405,7 +466,9 @@ impl Hub {
                 }
             }
         }
-        user_pump.abort();
+        if let Some(pump) = user_pump {
+            pump.abort();
+        }
         outbox.close();
         conn.leave_all();
         for stream in subscribed {
@@ -475,6 +538,15 @@ fn too_big(e: &axum::Error) -> bool {
             CapacityError::MessageTooLong { .. } | CapacityError::TooManyHeaders
         ))
     )
+}
+
+fn dec(map: &mut HashMap<String, usize>, key: String) {
+    if let std::collections::hash_map::Entry::Occupied(mut n) = map.entry(key) {
+        *n.get_mut() = n.get().saturating_sub(1);
+        if *n.get() == 0 {
+            n.remove();
+        }
+    }
 }
 
 /// Removes the socket from the hub when its serve loop ends, however it ends.
@@ -871,6 +943,47 @@ mod tests {
         wait_sockets(&h, 2).await;
         let _again = connect(addr, "user=u1").await;
         wait_sockets(&h, 3).await;
+    }
+
+    #[tokio::test]
+    async fn anonymous_sockets_read_public_streams_under_ip_caps() {
+        use crate::{Hub, HubConfig, StreamSender};
+        let ps = pubsub();
+        let h = Hub::new(
+            ps.clone(),
+            HubConfig {
+                max_anon_per_ip: 2,
+                max_anon_total: 3,
+                client_queue: TEST_CLIENT_QUEUE,
+                ..HubConfig::default()
+            },
+        );
+        let addr = serve(&h).await;
+        let mut a1 = connect(addr, "anon=1.1.1.1").await;
+        let _a2 = connect(addr, "anon=1.1.1.1").await;
+        wait_sockets(&h, 2).await;
+        // Public streams reach an anonymous socket; member events never do.
+        let sub = r#"{"op":"subscribe","streams":["ticker.BTCUSDT","orders.BTCUSDT"],"id":1}"#;
+        a1.send(Message::Text(sub.into())).await.unwrap();
+        assert_eq!(next_envelope(&mut a1).await.data["code"], "STREAM_UNKNOWN");
+        let sub = r#"{"op":"subscribe","streams":["ticker.BTCUSDT"]}"#;
+        a1.send(Message::Text(sub.into())).await.unwrap();
+        assert_eq!(next_envelope(&mut a1).await.kind, "subscribed");
+        h.send_to_stream("ticker.BTCUSDT", &serde_json::json!({ "last": "1" }))
+            .await
+            .unwrap();
+        assert_eq!(next_envelope(&mut a1).await.kind, "ticker.BTCUSDT");
+
+        // The third socket of one IP is closed with 4029; another IP still connects.
+        let mut third = connect(addr, "anon=1.1.1.1").await;
+        assert_eq!(next_close(&mut third).await.0, close_code::TOO_MANY_SOCKETS);
+        let _b = connect(addr, "anon=2.2.2.2").await;
+        wait_sockets(&h, 3).await;
+        // The total cap counts anonymous sockets only: a member still connects.
+        let mut over = connect(addr, "anon=3.3.3.3").await;
+        assert_eq!(next_close(&mut over).await.0, close_code::TOO_MANY_SOCKETS);
+        let _m = connect(addr, "user=u1").await;
+        wait_sockets(&h, 4).await;
     }
 
     #[tokio::test]
