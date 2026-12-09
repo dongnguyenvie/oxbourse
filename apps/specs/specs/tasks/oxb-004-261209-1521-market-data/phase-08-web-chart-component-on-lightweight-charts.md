@@ -3,18 +3,20 @@ title: "OXB-4.8 Web: chart component on lightweight-charts with realtime candles
 id: OXB-4.8
 kind: phase
 plan: OXB-4
-status: todo
+status: in-progress
 area: web
 model: sonnet
 brainstorm: no
 priority: P0
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-4-8
 blocked_by: [OXB-4.6, OXB-4.7]
 specs: [XUI-2, XUI-8]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-09"
 order: 8
+started: "2026-12-09"
+started_at: "2026-12-09T11:07:25.943Z"
 ---
 
 # OXB-4.8 Web: chart component on lightweight-charts with realtime candles
@@ -31,25 +33,32 @@ XUI-2, XUI-8; rules not yet specified are written into the spec in the same comm
 
 ## Files owned
 
-<!-- Only these change. Shared wiring: per-owner files (one registration file per module) rather than
-     one list two phases append to; a shared root file (package.json scripts, lockfile) names its owner. -->
-
-- Create:
-- Modify:
+- Create: `apps/web/app/features/chart/**` (types, api, `useCandleFeed`, `useChartColors`, `CandleChart`), `chart` keys in `en.json` / `vi.json`.
+- Modify: `apps/web/app/core/api/realtime.ts` (`useRealtimeStream`), `apps/web/orval.config.ts` (`marketdata` tag), `apps/web/package.json` + `pnpm-lock.yaml` (`lightweight-charts` 5.3.0), `THIRD_PARTY.md`, `apps/specs/specs/oxbourse/trading-web.md` (XUI-2).
 
 ## Steps
 
-1. <!-- generator commands first where one covers it, then hand edits -->
+1. `pnpm gen web:feature chart`; add the `marketdata` tag to Orval and regenerate.
+2. `useRealtimeStream`: counted public-stream subscriptions, resent after each open.
+3. `useCandleFeed`: history, live candles, refetch on reconnect; `CandleChart` with interval switcher, theme colours, i18n EN/VI.
 
 ## Acceptance
 
-- [ ] <!-- checkable result -->
+- [x] History loads from `candles` and the open candle updates from `candles.<symbol>.<interval>`.
+- [x] Symbol/interval change moves the subscription; reconnect refetches (XUI-8).
+- [x] Attribution kept; EN and VI keys.
 
 ## Gates
 
-- [ ] <!-- fast checks only: `pnpm gates:web`; no tests. Before done: merge the plan branch and run
-     them again. Work left: `pnpm task status <id> blocked`, never done. -->
+- [x] `pnpm gates:web`; plan branch merged and gates run again.
 
 ## Notes
 
+- The candle frame's `data` shape is not fixed by OXB-4.7 (no publisher yet); the chart assumes the REST candle shape `{ time, open, high, low, close, volume }` (written into XUI-2). The candles publisher must send that.
+- The interval list lives in `features/chart/chart-types.ts`, not `packages/core` (a core enum needs a Rust mirror, outside this ticket).
+- The stream needs a socket: `startRealtime` runs only while signed in until OXB-4.10 (anonymous public sockets).
+- `pnpm install` showed a failing `prepare` script (hook install) in this worktree; unrelated.
+
 ## Log
+
+- 2026-12-09 todo → in-progress (Dong Nguyen)
