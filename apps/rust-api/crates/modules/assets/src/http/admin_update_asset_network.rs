@@ -1,9 +1,10 @@
 //! `adminUpdateAssetNetwork`: `PATCH /v1/admin/assets/{assetId}/networks/{networkId}`.
 
+use crate::domain::errors;
 use std::sync::Arc;
 
 use axum::extract::State;
-use oxb_kernel_core::{AppError, ids};
+use oxb_kernel_core::ids;
 use oxb_kernel_http::{AdminAuth, HttpResult, Json, Path, RequestContext};
 use serde::Deserialize;
 use utoipa::{IntoParams, ToSchema};
@@ -62,7 +63,7 @@ pub(super) async fn admin_update_asset_network(
     let meta = meta(ctx);
     require(&cases, &admin, &meta, "adminUpdateAssetNetwork").await?;
     if !ids::valid(&path.asset_id) || !ids::valid(&path.network_id) {
-        return Err(AppError::not_found("network not found").into());
+        return Err(errors::network_not_found().into());
     }
     let out = cases
         .admin_update_asset_network(

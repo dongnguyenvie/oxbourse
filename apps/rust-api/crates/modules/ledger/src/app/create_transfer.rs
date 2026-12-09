@@ -1,4 +1,5 @@
-use oxb_kernel_core::{AppError, FieldError};
+use crate::domain::errors;
+use oxb_kernel_core::AppError;
 use oxb_kernel_db::in_tx;
 use oxb_mod_ledger_port::{
     AccountKey, Amount, Book, EntryKind, NewEntry, NewPosting, Owner, Side, SubBalance, Uuid,
@@ -43,16 +44,13 @@ impl UseCases {
         input: CreateTransferInput,
     ) -> Result<CreateTransfer, AppError> {
         if input.from == input.to {
-            return Err(AppError::validation([FieldError::new(
+            return Err(errors::field(
                 "body.to",
                 "expected a wallet other than from",
-            )]));
+            ));
         }
         if input.amount.minor() <= 0 {
-            return Err(AppError::validation([FieldError::new(
-                "body.amount",
-                "expected an amount > 0",
-            )]));
+            return Err(errors::field("body.amount", "expected an amount > 0"));
         }
         // One key per member: another member's key never collides with it (LED-20).
         let key = format!("transfer:{}:{}", input.member_id, input.idempotency_key);

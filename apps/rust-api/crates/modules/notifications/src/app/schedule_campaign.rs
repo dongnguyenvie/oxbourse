@@ -64,7 +64,7 @@ impl UseCases {
             .await;
         if let Err(e) = enq {
             // Put the draft back so the admin can retry.
-            let _ = self
+            if let Err(undo) = self
                 .campaigns
                 .transition(
                     self.db.conn(),
@@ -78,7 +78,10 @@ impl UseCases {
                         now,
                     },
                 )
-                .await;
+                .await
+            {
+                tracing::warn!(error = %undo, campaign_id = id, "campaign undo to draft failed (ENG-80)");
+            }
             return Err(AppError::internal(e));
         }
         self.audit_campaign(

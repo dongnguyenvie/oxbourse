@@ -74,9 +74,9 @@ impl UseCases {
         }
     }
 
-    /// Writes an admin-account audit row in its own transaction: the error is logged and returned
-    /// as `INTERNAL`; sign-in steps ignore it.
-    pub(super) async fn record_audit(&self, caller: &Caller, a: Audit) -> Result<(), AppError> {
+    /// Writes an admin-account audit row in its own transaction; a failure is logged at error and
+    /// never fails the caller (ENG-80).
+    pub(super) async fn record_audit(&self, caller: &Caller, a: Audit) {
         let event = AuditEvent {
             actor_id: a.actor_id.as_deref().and_then(|s| s.parse().ok()),
             action: a.action.to_owned(),
@@ -92,7 +92,6 @@ impl UseCases {
         let res: Result<(), AppError> = async {
             let mut tx = self.db.begin().await?;
             if let Err(e) = self.audit.write(&mut tx, event).await {
-                let _ = tx.rollback().await;
                 return Err(AppError::internal(e));
             }
             tx.commit().await?;
@@ -102,7 +101,6 @@ impl UseCases {
         if let Err(e) = &res {
             tracing::error!(action = a.action, error = %e, "admin audit write failed");
         }
-        res
     }
 
     /// Hashes a password on the bounded hashing pool (ENG-602).
@@ -164,31 +162,29 @@ impl UseCases {
             if let Err(e) = self.repo.lock(self.db.conn(), &a.id, until, now).await {
                 return AppError::from(e);
             }
-            let _ = self
-                .record_audit(
-                    caller,
-                    Audit {
-                        action: ACTION_LOCKED,
-                        actor_id: Some(a.id.clone()),
-                        entity_id: Some(a.id.clone()),
-                        after_state: Some(json!({ "step": step.as_str(), "failedAttempts": n })),
-                    },
-                )
-                .await;
-            tracing::warn!(admin_id = %a.id, until = %until, "admin_locked");
-            return locked(until);
-        }
-        let _ = self
-            .record_audit(
+            self.record_audit(
                 caller,
                 Audit {
-                    action: ACTION_SIGN_IN_FAILED,
+                    action: ACTION_LOCKED,
                     actor_id: Some(a.id.clone()),
                     entity_id: Some(a.id.clone()),
                     after_state: Some(json!({ "step": step.as_str(), "failedAttempts": n })),
                 },
             )
             .await;
+            tracing::warn!(admin_id = %a.id, until = %until, "admin_locked");
+            return locked(until);
+        }
+        self.record_audit(
+            caller,
+            Audit {
+                action: ACTION_SIGN_IN_FAILED,
+                actor_id: Some(a.id.clone()),
+                entity_id: Some(a.id.clone()),
+                after_state: Some(json!({ "step": step.as_str(), "failedAttempts": n })),
+            },
+        )
+        .await;
         match step {
             FailureStep::Password => invalid_credentials(),
             FailureStep::Totp => invalid_totp(),
@@ -266,21 +262,19 @@ impl UseCases {
         };
         let mut tx = self.db.begin().await?;
         if let Err(e) = self.repo.create_session(tx.conn(), &s).await {
-            let _ = tx.rollback().await;
             return Err(e.into());
         }
         tx.commit().await?;
-        let _ = self
-            .record_audit(
-                caller,
-                Audit {
-                    action: ACTION_SIGN_IN,
-                    actor_id: Some(a.id.clone()),
-                    entity_id: Some(a.id.clone()),
-                    after_state: None,
-                },
-            )
-            .await;
+        self.record_audit(
+            caller,
+            Audit {
+                action: ACTION_SIGN_IN,
+                actor_id: Some(a.id.clone()),
+                entity_id: Some(a.id.clone()),
+                after_state: None,
+            },
+        )
+        .await;
         let (access, access_exp) = self.access_token(&a.id, &s.id)?;
         Ok(IssuedSession {
             access_token: access,

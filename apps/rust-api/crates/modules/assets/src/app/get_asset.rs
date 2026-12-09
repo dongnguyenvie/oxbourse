@@ -1,3 +1,4 @@
+use crate::domain::errors;
 use oxb_kernel_core::AppError;
 
 use super::UseCases;
@@ -17,6 +18,6 @@ impl UseCases {
             .into_iter()
             .find(|a| a.enabled && a.matches(code))
             .map(|asset| GetAsset { asset })
-            .ok_or_else(|| AppError::not_found("asset not found"))
+            .ok_or_else(errors::asset_not_found)
     }
 }
