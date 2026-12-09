@@ -15,7 +15,7 @@ Service `marketdata` (`crates/modules/marketdata`, `crates/infra/feeds`). Ideas 
 
 | ID | Rule |
 |---|---|
-| MKD-1 | Feed drivers for three major exchanges' public WebSocket trade/ticker streams (source names appear only in the feed adapter code), one trait `PriceFeed` with reconnect (exponential backoff, jitter, max 30 s) and heartbeat; no API keys (public streams only). A `replay` driver plays recorded ticks from a file for tests and offline demo. |
+| MKD-1 | Feed drivers for three major exchanges' public WebSocket trade/ticker streams (source names appear only in the feed adapter code), one trait `PriceFeed` with reconnect (exponential backoff, jitter, max 30 s) and heartbeat; no API keys (public streams only). A `replay` driver plays recorded ticks from a file (one JSON tick `{source, symbol, price, tsMs}` per line; instant or at the recorded pace) for tests and offline demo. A connection silent for 10 s is treated as dead and reconnected; a stream that ends (replay) stops the driver without reconnect. |
 | MKD-2 | The **index price** of a symbol = median of the latest price of each source not older than `INDEX_STALE_MS` (default 3000); published every 250 ms and on change. With 1 fresh source the index is published flagged `degraded`; with 0 it is not published and dependent products pause (BIN-14, RSK-30). |
 | MKD-3 | A source more than `INDEX_OUTLIER_BPS` (default 100 bps) from the median of the others is excluded from that tick and counted in a metric. |
 | MKD-4 | Index ticks are events on the log (`evt.index.<symbol>`) with source prices, so binary settlement and mark price are auditable and replayable (EXC-22). |
