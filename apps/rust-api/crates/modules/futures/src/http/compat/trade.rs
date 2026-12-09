@@ -8,6 +8,7 @@ use axum::Json;
 use axum::extract::{Request, State};
 use oxb_kernel_http::RequestContext;
 use oxb_mod_apikeys_port::{ApiKeyScope, RateClass};
+use rust_decimal::prelude::ToPrimitive;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -16,10 +17,19 @@ use super::shape::{self, fixed, ms};
 use super::{Call, Compat, Reply};
 use crate::app::data::{self, OrderScope};
 use crate::app::{FuturesOrder, PlaceFuturesOrderInput, SetFuturesLeverageInput};
-use crate::domain::{OrderRequest, OrderType, Side, TimeInForce, WorkingType};
+use crate::domain::{Market, OrderRequest, OrderType, Side, TimeInForce, WorkingType};
 
-/// The notional cap the bracket answers carry: v1 has one bracket without a cap (RSK-6).
-const NOTIONAL_CAP: &str = "9007199254740991";
+/// The notional cap the answers carry for an unbounded bracket (RSK-6).
+const NOTIONAL_CAP: i64 = 9_007_199_254_740_991;
+
+/// The largest notional at `leverage` on `market` (RSK-50), as the decimal string the answers
+/// carry.
+fn max_notional_value(market: &Market, leverage: u32) -> String {
+    market.max_notional(leverage).map_or_else(
+        || NOTIONAL_CAP.to_string(),
+        |cap| market.amount(cap).to_string(),
+    )
+}
 
 fn symbol_of(call: &Call) -> Result<String, Fail> {
     Ok(call.params.req("symbol")?.to_ascii_uppercase())
@@ -290,9 +300,14 @@ pub async fn position_risk(
         .await?;
     let symbol = call.params.get("symbol").map(str::to_ascii_uppercase);
     let rows = data::positions(&c.cases, call.member()?, symbol.as_deref()).await?;
+    let markets = data::markets(&c.cases).await?;
     let out: Vec<Value> = rows
         .iter()
         .map(|p| {
+            let max_notional = markets.iter().find(|m| m.symbol == p.symbol).map_or_else(
+                || NOTIONAL_CAP.to_string(),
+                |m| max_notional_value(m, p.leverage),
+            );
             let sign = if p.direction == "short" { "-" } else { "" };
             let signed = |v: &str| format!("{sign}{}", fixed(v));
             json!({
@@ -304,7 +319,7 @@ pub async fn position_risk(
                 "unRealizedProfit": fixed(p.unrealized_pnl.as_deref().unwrap_or("0")),
                 "liquidationPrice": fixed(p.liquidation_price.as_deref().unwrap_or("0")),
                 "leverage": p.leverage.to_string(),
-                "maxNotionalValue": NOTIONAL_CAP,
+                "maxNotionalValue": max_notional,
                 "marginType": "isolated",
                 "isolatedMargin": fixed(&p.margin),
                 "isAutoAddMargin": "false",
@@ -333,6 +348,7 @@ pub async fn set_leverage(
         .int("leverage")?
         .ok_or_else(|| Fail::missing("leverage"))?;
     let leverage = u32::try_from(leverage).map_err(|_| Fail::illegal("leverage"))?;
+    let market = data::market(&c.cases, &symbol).await?;
     let position = c
         .cases
         .set_futures_leverage(SetFuturesLeverageInput {
@@ -345,7 +361,7 @@ pub async fn set_leverage(
     Ok(Json(json!({
         "symbol": position.symbol,
         "leverage": position.leverage,
-        "maxNotionalValue": NOTIONAL_CAP,
+        "maxNotionalValue": max_notional_value(&market, position.leverage),
     })))
 }
 
@@ -404,8 +420,8 @@ pub async fn set_position_mode(
     }
 }
 
-/// `GET /fapi/v1/leverageBracket`: the single bracket of each market (RSK-6), of one `symbol`
-/// or of all.
+/// `GET /fapi/v1/leverageBracket`: the tier table of each market (RSK-6, RSK-50), of one
+/// `symbol` or of all.
 pub async fn leverage_bracket(
     State(c): State<Arc<Compat>>,
     ctx: RequestContext,
@@ -425,19 +441,32 @@ pub async fn leverage_bracket(
         .iter()
         .filter(|m| symbol.as_ref().is_none_or(|s| &m.symbol == s))
         .map(|m| {
+            let brackets: Vec<Value> = m
+                .tiers()
+                .iter()
+                .map(|t| {
+                    let number = |d: rust_decimal::Decimal| json!(d.to_f64().unwrap_or_default());
+                    let cap: Value = t
+                        .bracket
+                        .notional_cap
+                        .map_or_else(|| json!(NOTIONAL_CAP), |cap| number(m.amount(cap)));
+                    json!({
+                        "bracket": t.number,
+                        "initialLeverage": t.bracket.max_leverage,
+                        "notionalCap": cap,
+                        "notionalFloor": number(m.amount(t.notional_floor)),
+                        "maintMarginRatio": shape::fixed_dec(
+                            rust_decimal::Decimal::from(t.bracket.mmr_bps)
+                                / rust_decimal::Decimal::from(10_000)
+                        ),
+                        "cum": number(m.maintenance_amount(t.maintenance_amount_bps)),
+                    })
+                })
+                .collect();
             json!({
                 "symbol": m.symbol,
                 "notionalCoef": 1.0,
-                "brackets": [{
-                    "bracket": 1,
-                    "initialLeverage": m.max_leverage,
-                    "notionalCap": 9_007_199_254_740_991_i64,
-                    "notionalFloor": 0,
-                    "maintMarginRatio": shape::fixed_dec(
-                        rust_decimal::Decimal::from(m.mmr_bps) / rust_decimal::Decimal::from(10_000)
-                    ),
-                    "cum": 0.0,
-                }],
+                "brackets": brackets,
             })
         })
         .collect();

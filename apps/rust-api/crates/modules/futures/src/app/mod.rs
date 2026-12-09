@@ -47,7 +47,7 @@ pub use place_futures_order::{PlaceFuturesOrder, PlaceFuturesOrderInput};
 pub use projector::Projector;
 pub use risk_loop::RiskMarket;
 pub use set_futures_leverage::{SetFuturesLeverage, SetFuturesLeverageInput};
-pub use view::{FuturesMarket, FuturesOrder, FuturesPosition, FuturesTrade};
+pub use view::{FuturesBracket, FuturesMarket, FuturesOrder, FuturesPosition, FuturesTrade};
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
