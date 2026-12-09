@@ -583,6 +583,10 @@ pub enum PermissionKey {
     ExchangeLedgerRead,
     #[serde(rename = "exchange:ledger_adjust")]
     ExchangeLedgerAdjust,
+    #[serde(rename = "exchange:faucet_grant")]
+    ExchangeFaucetGrant,
+    #[serde(rename = "exchange:binary_write")]
+    ExchangeBinaryWrite,
     #[serde(rename = "exchange:markets_write")]
     ExchangeMarketsWrite,
     #[serde(rename = "exchange:risk_read")]
@@ -612,6 +616,8 @@ impl PermissionKey {
         PermissionKey::ExchangeWalletApprove,
         PermissionKey::ExchangeLedgerRead,
         PermissionKey::ExchangeLedgerAdjust,
+        PermissionKey::ExchangeFaucetGrant,
+        PermissionKey::ExchangeBinaryWrite,
         PermissionKey::ExchangeMarketsWrite,
         PermissionKey::ExchangeRiskRead,
     ];
@@ -639,6 +645,8 @@ impl PermissionKey {
             PermissionKey::ExchangeWalletApprove => "exchange:wallet_approve",
             PermissionKey::ExchangeLedgerRead => "exchange:ledger_read",
             PermissionKey::ExchangeLedgerAdjust => "exchange:ledger_adjust",
+            PermissionKey::ExchangeFaucetGrant => "exchange:faucet_grant",
+            PermissionKey::ExchangeBinaryWrite => "exchange:binary_write",
             PermissionKey::ExchangeMarketsWrite => "exchange:markets_write",
             PermissionKey::ExchangeRiskRead => "exchange:risk_read",
         }
@@ -904,6 +912,106 @@ impl ApiKeyScope {
         match self {
             ApiKeyScope::Read => "READ",
             ApiKeyScope::Trade => "TRADE",
+        }
+    }
+}
+
+/// `WithdrawalStatus` (`packages/core` `wallet.enum.ts`).
+/// WAL-21: the state of a withdrawal; REJECTED and FAILED release the hold.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum WithdrawalStatus {
+    #[serde(rename = "REQUESTED")]
+    Requested,
+    #[serde(rename = "APPROVED")]
+    Approved,
+    #[serde(rename = "SIGNING")]
+    Signing,
+    #[serde(rename = "BROADCAST")]
+    Broadcast,
+    #[serde(rename = "CONFIRMED")]
+    Confirmed,
+    #[serde(rename = "REJECTED")]
+    Rejected,
+    #[serde(rename = "FAILED")]
+    Failed,
+}
+
+impl WithdrawalStatus {
+    /// Every value, in declaration order.
+    pub const ALL: &'static [WithdrawalStatus] = &[
+        WithdrawalStatus::Requested,
+        WithdrawalStatus::Approved,
+        WithdrawalStatus::Signing,
+        WithdrawalStatus::Broadcast,
+        WithdrawalStatus::Confirmed,
+        WithdrawalStatus::Rejected,
+        WithdrawalStatus::Failed,
+    ];
+
+    /// The persisted string.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            WithdrawalStatus::Requested => "REQUESTED",
+            WithdrawalStatus::Approved => "APPROVED",
+            WithdrawalStatus::Signing => "SIGNING",
+            WithdrawalStatus::Broadcast => "BROADCAST",
+            WithdrawalStatus::Confirmed => "CONFIRMED",
+            WithdrawalStatus::Rejected => "REJECTED",
+            WithdrawalStatus::Failed => "FAILED",
+        }
+    }
+}
+
+/// `WithdrawalRiskFlag` (`packages/core` `wallet.enum.ts`).
+/// WAL-26: why a withdrawal waits for staff review.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum WithdrawalRiskFlag {
+    #[serde(rename = "NEW_ACCOUNT")]
+    NewAccount,
+    #[serde(rename = "SECURITY_CHANGE")]
+    SecurityChange,
+    #[serde(rename = "UNTRADED_DEPOSIT")]
+    UntradedDeposit,
+}
+
+impl WithdrawalRiskFlag {
+    /// Every value, in declaration order.
+    pub const ALL: &'static [WithdrawalRiskFlag] = &[
+        WithdrawalRiskFlag::NewAccount,
+        WithdrawalRiskFlag::SecurityChange,
+        WithdrawalRiskFlag::UntradedDeposit,
+    ];
+
+    /// The persisted string.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            WithdrawalRiskFlag::NewAccount => "NEW_ACCOUNT",
+            WithdrawalRiskFlag::SecurityChange => "SECURITY_CHANGE",
+            WithdrawalRiskFlag::UntradedDeposit => "UNTRADED_DEPOSIT",
+        }
+    }
+}
+
+/// `FaucetGrantSource` (`packages/core` `faucet.enum.ts`).
+/// FCT-23: who issued a faucet grant: the member's own top-up (FCT-10) or staff (FCT-20).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum FaucetGrantSource {
+    #[serde(rename = "MEMBER")]
+    Member,
+    #[serde(rename = "STAFF")]
+    Staff,
+}
+
+impl FaucetGrantSource {
+    /// Every value, in declaration order.
+    pub const ALL: &'static [FaucetGrantSource] =
+        &[FaucetGrantSource::Member, FaucetGrantSource::Staff];
+
+    /// The persisted string.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            FaucetGrantSource::Member => "MEMBER",
+            FaucetGrantSource::Staff => "STAFF",
         }
     }
 }

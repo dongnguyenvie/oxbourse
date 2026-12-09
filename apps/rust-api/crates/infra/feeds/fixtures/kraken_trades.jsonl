@@ -1,0 +1,6 @@
+{"method":"subscribe","result":{"channel":"trade","snapshot":false,"symbol":"BTC/USDT"},"success":true,"time_in":"1970-01-01T00:00:01.000000Z","time_out":"1970-01-01T00:00:01.000100Z"}
+{"channel":"heartbeat"}
+{"channel":"trade","type":"update","data":[{"symbol":"BTC/USDT","side":"buy","price":64000.1,"qty":0.001,"ord_type":"market","trade_id":1,"timestamp":"1970-01-01T00:00:01.000000Z"}]}
+{"method":"pong","time_in":"1970-01-01T00:00:01.010000Z","time_out":"1970-01-01T00:00:01.010100Z"}
+{"channel":"trade","type":"update","data":[{"symbol":"ETH/USDT","side":"sell","price":3200.55,"qty":0.5,"ord_type":"limit","trade_id":2,"timestamp":"1970-01-01T00:00:01.020500Z"},{"symbol":"ETH/USDT","side":"buy","price":3200.60,"qty":0.1,"ord_type":"market","trade_id":3,"timestamp":"1970-01-01T00:00:01.021000Z"}]}
+{"channel":"status","type":"update","data":[{"api_version":"v2","system":"online"}]}

@@ -1,19 +1,22 @@
 //! The engine services of EXC-20, one binary each in `crates/bins/` (`oxb_bin_<service>`), and
 //! the skeleton every one of them runs until its engine lands: it reports itself running, serves
-//! `GET /healthz` and `GET /metrics` on `PORT`, and stops on SIGTERM / Ctrl-C.
+//! `GET /healthz` and `GET /metrics` on `PORT`, and stops on SIGTERM / Ctrl-C. `marketdata` runs
+//! the index engine ([`crate::index_service`]) on the shared components.
 //!
 //! `api` is not here: it is [`crate::run`] with [`crate::Role::api`].
 
 use std::sync::Arc;
 
 use oxb_kernel_config::{Config, EventLogDriver};
-use oxb_kernel_http::shutdown_signal;
+use oxb_kernel_http::{ShutdownBudget, shutdown_signal};
+use oxb_kernel_platform::Deps;
 use tokio::sync::watch;
+use tokio::time::Instant;
 
 use crate::matching::{
     MemorySnapshotStore, ObjectSnapshotStore, ShardMap, ShardSettings, SnapshotStore, run_shard,
 };
-use crate::{AppRunError, MetricsSet};
+use crate::{AppRunError, MetricsSet, Runtime};
 
 /// An engine service of EXC-20.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -65,24 +68,53 @@ impl Service {
     }
 }
 
+impl Service {
+    /// Whether its engine runs on the shared components ([`Deps`]): the `marketdata` service
+    /// (feeds, index, candles, public streams).
+    pub fn needs_deps(self) -> bool {
+        self == Service::Marketdata
+    }
+}
+
 /// The work of `service` until `stop` resolves. `matching` runs its spot and perp shards,
 /// `ledger-writer` the spot writers, `risk` the mark, funding and liquidation loop (RSK-28); the
 /// others are still the skeleton: they only wait.
 pub(crate) async fn engine(
     service: Service,
     cfg: Config,
-    _metrics: oxb_infra_observability::Metrics,
+    metrics: oxb_infra_observability::Metrics,
+    deps: Option<Deps>,
     stop: impl std::future::Future<Output = ()>,
 ) -> Result<(), AppRunError> {
     tracing::info!(service = service.name(), "running");
-    match service {
-        Service::Matching => matching(&cfg, stop).await?,
-        Service::LedgerWriter => ledger_writer(&cfg, stop).await?,
-        Service::MmBot => crate::mm_bot::run(&cfg, stop).await?,
-        Service::Risk => crate::risk::run(&cfg, stop).await?,
-        _ => stop.await,
+    match (service, deps) {
+        (Service::Marketdata, Some(deps)) => {
+            crate::index_service::run(deps, metrics, stop).await?;
+        }
+        (Service::Marketdata, None) => {
+            return Err(AppRunError::component(
+                "marketdata",
+                "the engine needs the shared components",
+            ));
+        }
+        (service, _) => engine_on_config(service, &cfg, stop).await?,
     }
     tracing::info!(service = service.name(), "stopped");
+    Ok(())
+}
+
+async fn engine_on_config(
+    service: Service,
+    cfg: &Config,
+    stop: impl std::future::Future<Output = ()>,
+) -> Result<(), AppRunError> {
+    match service {
+        Service::Matching => matching(cfg, stop).await?,
+        Service::LedgerWriter => ledger_writer(cfg, stop).await?,
+        Service::MmBot => crate::mm_bot::run(cfg, stop).await?,
+        Service::Risk => crate::risk::run(cfg, stop).await?,
+        _ => stop.await,
+    }
     Ok(())
 }
 
@@ -177,6 +209,13 @@ pub async fn run_service(cfg: Config, service: Service) -> Result<(), AppRunErro
         .ok_or_else(|| AppRunError::component("metrics", "missing registry"))?;
     let port = cfg.http.port;
     let engine_cfg = cfg.clone();
+    let budget = ShutdownBudget::from_config(&cfg);
+    let rt = if service.needs_deps() {
+        Some(Runtime::build(cfg).await?)
+    } else {
+        None
+    };
+    let deps = rt.as_ref().map(|rt| rt.deps.clone());
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await?;
     let (stop_tx, stop_rx) = watch::channel(false);
     tokio::spawn(async move {
@@ -196,9 +235,13 @@ pub async fn run_service(cfg: Config, service: Service) -> Result<(), AppRunErro
             service,
             engine_cfg,
             engine_metrics,
+            deps,
             crate::run::stopped(stop_rx)
         )
     );
+    if let Some(rt) = rt {
+        rt.close(Instant::now() + budget.timeout).await;
+    }
     http?;
     engine
 }
