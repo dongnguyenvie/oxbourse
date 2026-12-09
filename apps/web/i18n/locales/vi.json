@@ -72,7 +72,8 @@
         "queues": "Hàng chờ",
         "manage": "Quản lý",
         "setup": "Cấu hình"
-      }
+      },
+      "assets": "Tài sản và mạng"
     }
   },
   "auth": {
@@ -338,7 +339,11 @@
         "campaign_create": "Đã tạo chiến dịch",
         "campaign_update": "Đã cập nhật chiến dịch",
         "campaign_schedule": "Đã lên lịch chiến dịch",
-        "campaign_test_send": "Đã gửi thử chiến dịch"
+        "campaign_test_send": "Đã gửi thử chiến dịch",
+        "asset_create": "Đã thêm tài sản",
+        "asset_update": "Đã cập nhật tài sản",
+        "asset_network_create": "Đã thêm mạng",
+        "asset_network_update": "Đã cập nhật mạng"
       },
       "title": "Nhật ký thao tác"
     },
@@ -563,6 +568,65 @@
     },
     "actions": {
       "cancel": "Hủy"
+    },
+    "assets": {
+      "title": "Tài sản và mạng",
+      "addAsset": "Thêm tài sản",
+      "addAssetHint": "Mã và số thập phân không thể đổi sau này. Tài sản bắt đầu ở trạng thái bật, chưa có mạng.",
+      "addNetwork": "Thêm mạng",
+      "addNetworkHint": "Nạp và rút bắt đầu ở trạng thái tắt; bật khi trình theo dõi chuỗi đã sẵn sàng.",
+      "editNetwork": "Sửa mạng",
+      "editNetworkHint": "Chuỗi, loại, hợp đồng và số thập phân là cố định. Số tiền tính theo token nguyên.",
+      "edit": "Sửa",
+      "save": "Lưu",
+      "empty": "Chưa có tài sản nào.",
+      "noNetworks": "Chưa có mạng: thành viên chưa thể nạp hoặc rút tài sản này.",
+      "disabled": "Đã tắt",
+      "scale": "{n} số thập phân",
+      "switchedOn": "Đã bật {what}.",
+      "switchedOff": "Đã tắt {what}.",
+      "kind": {
+        "native": "Coin gốc",
+        "erc20": "Token ERC-20"
+      },
+      "flag": {
+        "enabled": "Bật",
+        "depositEnabled": "Nạp",
+        "withdrawEnabled": "Rút"
+      },
+      "columns": {
+        "network": "Chuỗi",
+        "contract": "Hợp đồng",
+        "decimals": "Số thập phân",
+        "minDeposit": "Nạp tối thiểu",
+        "minWithdraw": "Rút tối thiểu",
+        "maxWithdraw": "Rút tối đa",
+        "fee": "Phí rút",
+        "confirmations": "Xác nhận"
+      },
+      "fields": {
+        "code": "Mã",
+        "name": "Tên hiển thị",
+        "scale": "Số thập phân sổ cái",
+        "scaleHint": "Cố định mãi mãi; từ 0 đến 36.",
+        "chainId": "Mã chuỗi",
+        "kind": "Loại",
+        "contract": "Địa chỉ hợp đồng",
+        "contractHint": "Địa chỉ 0x chữ thường của token trên chuỗi này.",
+        "decimals": "Số thập phân token",
+        "confirmations": "Số xác nhận",
+        "minDeposit": "Nạp tối thiểu",
+        "minWithdraw": "Rút tối thiểu",
+        "maxWithdraw": "Rút tối đa",
+        "withdrawFee": "Phí rút",
+        "noCap": "Không giới hạn"
+      },
+      "confirm": {
+        "title": "Tắt?",
+        "assetBody": "{asset} sẽ bị ẩn khỏi thành viên và không dùng được nữa. Các thao tác đang chờ vẫn hoàn tất.",
+        "networkBody": "{flag} trên {asset} (chuỗi {chain}) sẽ từ chối yêu cầu mới. Các yêu cầu đang chờ vẫn hoàn tất.",
+        "action": "Tắt"
+      }
     }
   },
   "legal": {

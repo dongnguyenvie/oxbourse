@@ -41,4 +41,10 @@ export enum PermissionKey {
   ADMIN_WRITE = 'admin:write',
   /** Marketing email campaigns (notifications.md MKT-7..19). */
   CAMPAIGN_WRITE = 'campaign:write',
+
+  // Exchange (trading-admin.md XAD-1)
+  /** Assets and networks: add, edit limits and fees, enable / disable (XAD-12). */
+  EXCHANGE_ASSETS_WRITE = 'exchange:assets_write',
+  /** Approve or reject withdrawals above the threshold (XAD-30). */
+  EXCHANGE_WALLET_APPROVE = 'exchange:wallet_approve',
 }

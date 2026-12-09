@@ -5,6 +5,7 @@
 mod admin_metrics;
 mod admin_users;
 mod appconfig_admin;
+mod assets_admin;
 mod auth_appconfig;
 mod auth_users;
 mod noop;
@@ -18,6 +19,7 @@ mod users_auth;
 pub use admin_metrics::metric_sources;
 pub use admin_users::consumers as admin_users_consumers;
 pub use appconfig_admin::AppConfigAdmin;
+pub use assets_admin::AssetsAdmin;
 pub use auth_appconfig::AuthAppConfig;
 pub use auth_users::AuthUsers;
 pub use noop::{NoBlocks, NoChats, NoSanctions};
