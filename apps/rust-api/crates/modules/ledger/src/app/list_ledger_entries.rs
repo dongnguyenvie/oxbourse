@@ -63,10 +63,3 @@ impl UseCases {
         })
     }
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: listLedgerEntries rules (LED-2)"]
-    fn list_ledger_entries_rules() {}
-}

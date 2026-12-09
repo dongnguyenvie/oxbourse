@@ -54,7 +54,8 @@ Spec: `apps/specs/specs/oxbourse/` — LED-1, LED-3, WAL-2 and the rules each ph
 | [OXB-3.8](./phase-08-web-wallet-balances-and-transfer-dialog) | Web: wallet balances and transfer dialog | web | sonnet | no | OXB-3.5 |
 | [OXB-3.9](./phase-09-admin-assets-and-networks-pages) | Admin: assets and networks pages | web | sonnet | no | OXB-3.2 |
 | [OXB-3.10](./phase-10-admin-ledger-browser-reconciliation-runs-four) | Admin: ledger browser, reconciliation runs, four-eyes adjustments | web | sonnet | no | OXB-3.5, OXB-3.6 |
-| [OXB-3.11](./phase-11-test-ledger-conservation-property-tests-and) | Test: ledger conservation property tests and idempotency replay | test | opus | no | OXB-3.1, OXB-3.2, OXB-3.3, OXB-3.4, OXB-3.5, OXB-3.6, OXB-3.7, OXB-3.8, OXB-3.9, OXB-3.10 |
+| [OXB-3.11](./phase-11-test-ledger-conservation-property-tests-and) | Test: ledger conservation property tests and idempotency replay | test | opus | no | OXB-3.1, OXB-3.2, OXB-3.3, OXB-3.4, OXB-3.5, OXB-3.6, OXB-3.7, OXB-3.8, OXB-3.9, OXB-3.10, OXB-3.12 |
+| [OXB-3.12](./phase-12-fix-partitions-unguarded-against-truncate-until) | Fix: Partitions unguarded against TRUNCATE until the first maintenance run | rust | opus | no | — |
 <!-- phases:end -->
 
 ## Success criteria
