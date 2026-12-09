@@ -11,7 +11,7 @@ use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
 
 use super::schemas::{invalid, member_id};
-use crate::app::ListMyCopyProfitShares as ShareLine;
+use crate::app::ListMyCopyProfitShares;
 use crate::app::UseCases;
 
 // The query of `listMyCopyProfitShares`.
@@ -53,8 +53,8 @@ pub struct CopyProfitShareBody {
     created_at: DateTime<Utc>,
 }
 
-impl From<ShareLine> for CopyProfitShareBody {
-    fn from(s: ShareLine) -> Self {
+impl From<ListMyCopyProfitShares> for CopyProfitShareBody {
+    fn from(s: ListMyCopyProfitShares) -> Self {
         Self {
             id: s.id,
             wallet_id: s.wallet_id,

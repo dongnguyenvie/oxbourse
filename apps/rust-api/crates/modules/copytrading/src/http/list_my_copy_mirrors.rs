@@ -11,7 +11,7 @@ use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
 
 use super::schemas::{invalid, member_id};
-use crate::app::ListMyCopyMirrors as MirrorLine;
+use crate::app::ListMyCopyMirrors;
 use crate::app::UseCases;
 
 // The query of `listMyCopyMirrors`.
@@ -58,8 +58,8 @@ pub struct CopyMirrorBody {
     created_at: DateTime<Utc>,
 }
 
-impl From<MirrorLine> for CopyMirrorBody {
-    fn from(m: MirrorLine) -> Self {
+impl From<ListMyCopyMirrors> for CopyMirrorBody {
+    fn from(m: ListMyCopyMirrors) -> Self {
         Self {
             id: m.id.to_string(),
             wallet_id: m.wallet_id,
