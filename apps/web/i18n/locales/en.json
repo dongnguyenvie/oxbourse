@@ -1064,5 +1064,25 @@
       "4h": "4h",
       "1d": "1D"
     }
+  },
+  "spotMarket": {
+    "colorBlind": "Colour-blind colours",
+    "retry": "Retry",
+    "book": {
+      "title": "Order book",
+      "group": "Group",
+      "price": "Price",
+      "size": "Size",
+      "total": "Total",
+      "spread": "Spread",
+      "asks": "Asks (sell orders)",
+      "bids": "Bids (buy orders)",
+      "loading": "Loading the order book…",
+      "failed": "The order book could not load."
+    },
+    "trades": {
+      "title": "Recent trades",
+      "empty": "No trades yet."
+    }
   }
 }

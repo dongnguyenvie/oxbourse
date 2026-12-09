@@ -1064,5 +1064,25 @@
       "4h": "4g",
       "1d": "1N"
     }
+  },
+  "spotMarket": {
+    "colorBlind": "Màu cho người mù màu",
+    "retry": "Thử lại",
+    "book": {
+      "title": "Sổ lệnh",
+      "group": "Gộp",
+      "price": "Giá",
+      "size": "Khối lượng",
+      "total": "Tổng",
+      "spread": "Chênh lệch",
+      "asks": "Lệnh bán",
+      "bids": "Lệnh mua",
+      "loading": "Đang tải sổ lệnh…",
+      "failed": "Không tải được sổ lệnh."
+    },
+    "trades": {
+      "title": "Giao dịch gần đây",
+      "empty": "Chưa có giao dịch."
+    }
   }
 }
