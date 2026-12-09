@@ -3,18 +3,20 @@ title: OXB-14.2 SEC-9 email OTP step-up for API keys and security settings (API)
 id: OXB-14.2
 kind: phase
 plan: OXB-14
-status: todo
+status: in-progress
 area: rust
 model: opus
 brainstorm: no
 priority: P0
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-14-2
 blocked_by: []
 specs: [SEC-9, ACC-72]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-09"
 order: 2
+started: "2026-12-09"
+started_at: "2026-12-09T16:17:03.686Z"
 ---
 
 # OXB-14.2 SEC-9 email OTP step-up for API keys and security settings (API)
@@ -62,3 +64,5 @@ SEC-9 (security.md:21): an operation (e.g. `requestStepUpOtp` / `verifyStepUp`) 
 ## Notes
 
 ## Log
+
+- 2026-12-09 todo → in-progress (Dong Nguyen)

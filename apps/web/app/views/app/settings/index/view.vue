@@ -3,6 +3,7 @@ import { AuthProvider } from '@repo/core';
 import { useSession } from '~/core/session/composables/use-session';
 import { ArrowLeft } from 'lucide-vue-next';
 import { ROUTES } from '~/core/navigation/routes';
+import { AuthStepUpDialog } from '~/features/auth';
 import {
   useAccountSettings,
   SettingsDeleteAccountDialog,
@@ -103,5 +104,6 @@ async function signOutEverywhere() {
       @confirm="signOutEverywhere"
     />
     <SettingsDeleteAccountDialog v-model:open="deleteOpen" :state="account" />
+    <AuthStepUpDialog />
   </div>
 </template>

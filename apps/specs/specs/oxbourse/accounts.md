@@ -201,7 +201,7 @@ Withdrawn by plan OXB-1: the screens this section described were removed with th
 
 | ID | Rule |
 |---|---|
-| ACC-90 | Operations: `requestEmailOtp`, `verifyEmailOtp`, `signInWithGoogle`, `refreshSession`, `signOut`, `signOutEverywhere`, `mySessions`, `revokeSession`, `acceptConsent`. Sign-in operations return `AuthPayload { accessToken, refreshToken, accessTokenExpiresAt, user, isNewUser, needsConsent }`. |
+| ACC-90 | Operations: `requestEmailOtp`, `verifyEmailOtp`, `signInWithGoogle`, `refreshSession`, `signOut`, `signOutEverywhere`, `mySessions`, `revokeSession`, `acceptConsent`, `requestStepUpOtp`, `verifyStepUp` (SEC-9). Sign-in operations return `AuthPayload { accessToken, refreshToken, accessTokenExpiresAt, user, isNewUser, needsConsent }`. |
 | ACC-91 | Errors are problem+json bodies (ENG-51) carrying `{ code, ...extra }` with the codes below (`attemptsLeft`, `retryAfterSeconds`, `until`, `purgeAt` as named in the rules). |
 | ACC-92 | Existing members whose accepted versions are stale get `needsConsent = true` on sign-in and refresh; the member auth middleware then answers every call except the ACC-27 list with `CONSENT_REQUIRED`. Operations outside the list use `MemberAuth`, the exceptions its skip-consent variant (ENG-68). |
 | ACC-93 | A verified email shared by two identities links them (ACC-15) in both directions: an OTP for an address a Google identity already verified signs in to that user. |
@@ -214,10 +214,10 @@ Withdrawn by plan OXB-1: the screens this section described were removed with th
 | ID | Rule |
 |---|---|
 | ACC-100 | Operations: `me`, `updateOnboarding`, `completeOnboarding` (ACC-180..182), `updateLocale`, `myIdentities`, `linkGoogleIdentity`, `unlinkIdentity`, `requestEmailChange`, `confirmEmailChange`, `deleteAccount`, `restoreAccount`, `requestDataExport`, `myDataExport`, `downloadDataExport` (ACC-140..145). Errors use the ACC-91 shape. `deleteAccount` is open before consent (ACC-27); `restoreAccount` needs no session. |
-| ACC-101 | Change email: `requestEmailChange(newEmail, locale?)` checks the address (`INVALID_EMAIL`; `IDENTITY_IN_USE` when another user has it as an email identity, an identity email or `user.email`; `ACCOUNT_BANNED` per ACC-72), then sends the OTP through the auth OTP service, so ACC-1 to ACC-11 (cooldown, rate limits, attempts) apply. The pending change lives 10 minutes per user; a new request replaces it. `confirmEmailChange(code)` verifies it (`OTP_*` errors as in auth; no pending change → `OTP_EXPIRED`), replaces or adds the `EMAIL` identity, sets `user.email` to it (ACC-23) and sends the ACC-47 notice to the previous address. |
+| ACC-101 | Change email: `requestEmailChange(newEmail, locale?)` checks the address (`INVALID_EMAIL`; `IDENTITY_IN_USE` when another user has it as an email identity, an identity email or `user.email`; `ACCOUNT_BANNED` per ACC-72), then sends the OTP through the auth OTP service, so ACC-1 to ACC-11 (cooldown, rate limits, attempts) apply. The pending change lives 10 minutes per user; a new request replaces it. It needs a step-up (SEC-9, else 403 `STEP_UP_REQUIRED`). `confirmEmailChange(code)` verifies it (`OTP_*` errors as in auth; no pending change → `OTP_EXPIRED`), replaces or adds the `EMAIL` identity, sets `user.email` to it (ACC-23) and sends the ACC-47 notice to the previous address. |
 | ACC-106 | (withdrawn) |
 | ACC-107 | (withdrawn) |
-| ACC-102 | `unlinkIdentity(id)` → `LAST_IDENTITY` when it is the only one, `NOT_FOUND` when it is not the caller's. After unlinking, `user.email` is recomputed by ACC-23. |
+| ACC-102 | `unlinkIdentity(id)` needs a step-up (SEC-9, else 403 `STEP_UP_REQUIRED`); → `LAST_IDENTITY` when it is the only one, `NOT_FOUND` when it is not the caller's. After unlinking, `user.email` is recomputed by ACC-23. |
 | ACC-103 | Restore: signing in to a `deleted` account returns `ACCOUNT_PENDING_DELETION` with `purgeAt` and a `restoreToken` (single-use, 15 min; `null` once the purge date passed). `restoreAccount(restoreToken, device)` returns an `AuthPayload` for the restored account. An unknown, used or expired token, or an account past its purge date → `RESTORE_UNAVAILABLE`. A staff suspension in force at deletion comes back with the account (`ACCOUNT_SUSPENDED`, no session); a banned account cannot be restored (`ACCOUNT_BANNED`). |
 | ACC-104 | `deleteAccount(reason?)` stores the optional reason (≤ 500 characters, removed by the purge) and returns `{ deletedAt, purgeAt }`. It emits `users.deleted`; the notifications module drops push tokens on it. Other modules use `UsersService.isActiveMember` (status `ACTIVE`) or filter on status. |
 | ACC-105 | The purge is a delayed job on the `users` lane (`users.purge-account`, ENG-588) at `purgeAfter` (`deleted_at` + 30 days). It re-reads the user and does nothing if the account was restored. It deletes every storage object and file row the member uploaded, sessions, identities and consent rows, clears the name and replaces the email with a tombstone address. The user row stays so ban-list entries, ledger and audit entries keep their reference. It then emits `users.purged`; push tokens are handled by their module on that event. |
@@ -273,6 +273,7 @@ A member can ask for a copy of their personal data and gets a download link by e
 | `OTP_INVALID` | ACC-6 |
 | `OTP_LOCKED` | ACC-6 |
 | `OTP_COOLDOWN` | ACC-7 |
+| `STEP_UP_REQUIRED` | SEC-9, ACC-101, ACC-102 |
 | `RATE_LIMITED` | ACC-9 |
 | `INVALID_ID_TOKEN` | ACC-13 |
 | `INVALID_FIRST_NAME` | ACC-181 |

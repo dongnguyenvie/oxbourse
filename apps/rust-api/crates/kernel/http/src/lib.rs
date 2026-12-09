@@ -34,7 +34,7 @@ pub use error::{HttpError, HttpResult};
 pub use extract::{Json, Path, Query};
 pub use guard::{
     AdminAuth, AdminPrincipal, AdminValidator, AlreadyBound, GuardState, Guards, MemberAuth,
-    MemberPrincipal, MemberValidator, ValidateFuture,
+    MemberPrincipal, MemberValidator, StepUpChecker, ValidateFuture,
 };
 pub use health::{CheckFuture, Readiness, ReadyCheck};
 pub use page_info::PageInfoBody;

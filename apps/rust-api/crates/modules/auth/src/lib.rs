@@ -24,7 +24,7 @@ use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, 
 
 pub use crate::app::{
     AccountsProvider, BanListChecker, ConsentProvider, Consumers, Legal, LegalVersions,
-    MemberTokenValidator, Members, PlatformReadsProvider, SanctionAppeals,
+    MemberTokenValidator, Members, PlatformReadsProvider, SanctionAppeals, StepUpGate,
 };
 use crate::app::{Components, Settings, UseCases};
 use crate::domain::jobs::{OTP_MAIL, OtpMailPayload};
@@ -125,6 +125,8 @@ impl AuthModule {
         let cases = build_cases(deps, consumers);
         deps.guards
             .bind_member(Arc::new(MemberTokenValidator::new(cases.clone())))?;
+        deps.guards
+            .bind_step_up(Arc::new(StepUpGate::new(cases.clone())))?;
         Ok(Self { cases })
     }
 

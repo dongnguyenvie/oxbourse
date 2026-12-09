@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use axum::extract::State;
 use axum::http::StatusCode;
-use oxb_kernel_http::{HttpResult, Json, MemberAuth};
+use oxb_kernel_http::{GuardState, HttpResult, Json, MemberAuth};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -42,6 +42,7 @@ pub struct CreateApiKeyOutputBody {
     operation_id = "createApiKey",
     tag = "apikeys",
     summary = "Create an API key; the secret is in this response only",
+    description = "Needs an email OTP step-up within the last 5 minutes (SEC-9): 403 `STEP_UP_REQUIRED` otherwise.",
     security(("memberBearer" = [])),
     request_body = CreateApiKeyInputBody,
     responses((status = 201, description = "Created", body = CreateApiKeyOutputBody))
@@ -51,6 +52,8 @@ pub(super) async fn create_api_key(
     auth: MemberAuth,
     Json(body): Json<CreateApiKeyInputBody>,
 ) -> HttpResult<(StatusCode, Json<CreateApiKeyOutputBody>)> {
+    // SEC-9: a stolen access token alone never mints a key.
+    cases.guards().require_step_up(&auth.0).await?;
     let out = cases
         .create_api_key(CreateApiKeyInput {
             member_id: member_id(&auth)?,

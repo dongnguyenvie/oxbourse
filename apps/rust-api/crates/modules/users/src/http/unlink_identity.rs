@@ -26,6 +26,7 @@ pub struct UnlinkIdentityPath {
     summary = "Unlink a sign-in method",
     params(UnlinkIdentityPath),
     security(("memberBearer" = [])),
+    description = "Needs an email OTP step-up within the last 5 minutes (SEC-9): 403 `STEP_UP_REQUIRED` otherwise.",
     responses((status = 200, description = "OK", body = OkOutputBody))
 )]
 pub(super) async fn unlink_identity(
@@ -33,6 +34,7 @@ pub(super) async fn unlink_identity(
     member: ConsentedMember,
     Path(path): Path<UnlinkIdentityPath>,
 ) -> HttpResult<Json<OkOutputBody>> {
+    member.require_step_up(&cases).await?;
     if !ids::valid(&path.id) {
         return Err(invalid("path.id", "expected string to be RFC 4122 uuid").into());
     }

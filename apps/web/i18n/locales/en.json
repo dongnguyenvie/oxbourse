@@ -140,6 +140,12 @@
       "restore": "Restore account",
       "restoring": "Restoring…",
       "notNow": "Not now"
+    },
+    "stepUp": {
+      "title": "Confirm it's you",
+      "description": "We sent a 6-digit code to your email. Enter it to continue.",
+      "confirm": "Confirm",
+      "cancel": "Cancel"
     }
   },
   "footer": {
@@ -1080,7 +1086,8 @@
       "NOT_FOUND": "This was already removed.",
       "EXPORT_RATE_LIMITED": "You can request your data once every 24 hours. Try again later.",
       "EXPORT_EXPIRED": "This download has expired. Request a new one.",
-      "EXPORT_NOT_READY": "Your file is not ready yet."
+      "EXPORT_NOT_READY": "Your file is not ready yet.",
+      "STEP_UP_REQUIRED": "Confirm with the code from your email first."
     },
     "analytics": {
       "title": "Privacy",

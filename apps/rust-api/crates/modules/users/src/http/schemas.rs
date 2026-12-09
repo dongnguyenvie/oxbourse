@@ -7,7 +7,7 @@ use axum::http::request::Parts;
 use chrono::{DateTime, Utc};
 use oxb_kernel_core::enums::Locale;
 use oxb_kernel_core::{AppError, FieldError};
-use oxb_kernel_http::{HttpError, MemberAuth};
+use oxb_kernel_http::{GuardState, HttpError, MemberAuth, MemberPrincipal};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -19,6 +19,16 @@ use crate::app::{
 /// in that order (ACC-27). Every operation of this module takes it.
 pub struct ConsentedMember {
     pub user_id: String,
+    /// The signed-in member, for the step-up guard (SEC-9).
+    pub principal: MemberPrincipal,
+}
+
+impl ConsentedMember {
+    /// SEC-9: 403 `STEP_UP_REQUIRED` unless this session passed an email OTP step-up in the last
+    /// 5 minutes (security settings: email change, identity unlink).
+    pub async fn require_step_up(&self, cases: &UseCases) -> Result<(), AppError> {
+        cases.guards().require_step_up(&self.principal).await
+    }
 }
 
 impl FromRequestParts<Arc<UseCases>> for ConsentedMember {
@@ -30,7 +40,10 @@ impl FromRequestParts<Arc<UseCases>> for ConsentedMember {
     ) -> Result<Self, Self::Rejection> {
         let MemberAuth(m) = MemberAuth::from_request_parts(parts, state).await?;
         state.require_consent(&m.user_id).await?;
-        Ok(Self { user_id: m.user_id })
+        Ok(Self {
+            user_id: m.user_id.clone(),
+            principal: m,
+        })
     }
 }
 

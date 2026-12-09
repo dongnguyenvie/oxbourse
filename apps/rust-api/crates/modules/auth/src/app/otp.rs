@@ -88,12 +88,15 @@ impl OtpLimit {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum OtpKind {
     Email,
+    /// A step-up code of a signed-in member (SEC-9): never good for sign-in or a contact change.
+    StepUp,
 }
 
 impl OtpKind {
     fn as_str(self) -> &'static str {
         match self {
             Self::Email => "EMAIL",
+            Self::StepUp => "STEP_UP",
         }
     }
 }
@@ -130,9 +133,30 @@ impl UseCases {
         F: FnOnce(String, String) -> Fut,
         Fut: Future<Output = Result<(), AppError>>,
     {
+        self.issue_otp_of(OtpKind::Email, subject, limits, send)
+            .await
+    }
+
+    /// [`Self::issue_otp`] for a challenge of `kind`.
+    pub(crate) async fn issue_otp_of<F, Fut>(
+        &self,
+        kind: OtpKind,
+        subject: &str,
+        limits: &[OtpLimit],
+        send: F,
+    ) -> Result<OtpChallenge, AppError>
+    where
+        F: FnOnce(String, String) -> Fut,
+        Fut: Future<Output = Result<(), AppError>>,
+    {
+        // A step-up keeps its own cooldown and open challenge, apart from sign-in's (SEC-9).
+        let gate = match kind {
+            OtpKind::Email => subject.to_owned(),
+            OtpKind::StepUp => format!("stepup:{subject}"),
+        };
         let cache = &self.cache;
         let now = self.clock.now();
-        if let Some(raw) = cache.get(&cooldown_at(subject)).await.map_err(cache_err)?
+        if let Some(raw) = cache.get(&cooldown_at(&gate)).await.map_err(cache_err)?
             && let Ok(until) = String::from_utf8_lossy(&raw).parse::<i64>()
             && until > now.timestamp()
         {
@@ -142,7 +166,7 @@ impl UseCases {
             self.consume_limit(l).await?;
         }
         let n = cache
-            .incr(&cooldown_gate(subject), OTP_RESEND_COOLDOWN)
+            .incr(&cooldown_gate(&gate), OTP_RESEND_COOLDOWN)
             .await
             .map_err(cache_err)?;
         if n != 1 {
@@ -154,7 +178,7 @@ impl UseCases {
             now + TimeDelta::from_std(OTP_RESEND_COOLDOWN).map_err(AppError::internal)?;
         cache
             .set(
-                &cooldown_at(subject),
+                &cooldown_at(&gate),
                 resend_at.timestamp().to_string().as_bytes(),
                 OTP_RESEND_COOLDOWN,
             )
@@ -162,7 +186,7 @@ impl UseCases {
             .map_err(cache_err)?;
 
         // ACC-8: a new code kills every earlier open challenge for the subject.
-        if let Some(prev) = cache.get(&active_key(subject)).await.map_err(cache_err)? {
+        if let Some(prev) = cache.get(&active_key(&gate)).await.map_err(cache_err)? {
             let prev = String::from_utf8_lossy(&prev).into_owned();
             cache
                 .delete(&[
@@ -179,7 +203,7 @@ impl UseCases {
         let hash = self.otp_hash(&id, &code)?;
         let raw = serde_json::to_vec(&StoredChallenge {
             subject: subject.to_owned(),
-            kind: OtpKind::Email.as_str().to_owned(),
+            kind: kind.as_str().to_owned(),
             hash,
         })
         .map_err(AppError::internal)?;
@@ -188,7 +212,7 @@ impl UseCases {
             .await
             .map_err(cache_err)?;
         cache
-            .set(&active_key(subject), id.as_bytes(), OTP_TTL)
+            .set(&active_key(&gate), id.as_bytes(), OTP_TTL)
             .await
             .map_err(cache_err)?;
         send(id.clone(), code).await?;

@@ -27,6 +27,7 @@ pub struct RequestEmailChangeInput {
     tag = "users",
     summary = "Send a code to a new email",
     security(("memberBearer" = [])),
+    description = "Needs an email OTP step-up within the last 5 minutes (SEC-9): 403 `STEP_UP_REQUIRED` otherwise.",
     request_body = RequestEmailChangeInput,
     responses((status = 200, description = "OK", body = ContactChangeOutputBody))
 )]
@@ -36,6 +37,7 @@ pub(super) async fn request_email_change(
     ctx: RequestContext,
     Json(body): Json<RequestEmailChangeInput>,
 ) -> HttpResult<Json<ContactChangeOutputBody>> {
+    member.require_step_up(&cases).await?;
     if body.new_email.chars().count() > 320 {
         return Err(invalid("body.newEmail", "expected length <= 320").into());
     }
