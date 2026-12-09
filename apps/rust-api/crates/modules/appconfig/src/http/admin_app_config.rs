@@ -6,7 +6,7 @@ use axum::extract::State;
 use oxb_kernel_core::enums::PermissionKey;
 use oxb_kernel_http::{AdminAuth, HttpResult, Json, RequestContext};
 
-use super::schemas::{AdminAppConfigOutputBody, meta};
+use super::schemas::{AdminAppConfigResponse, meta};
 use crate::app::UseCases;
 
 #[utoipa::path(
@@ -16,13 +16,13 @@ use crate::app::UseCases;
     tag = "admin-appconfig",
     summary = "App settings",
     security(("adminBearer" = [])),
-    responses((status = 200, description = "OK", body = AdminAppConfigOutputBody))
+    responses((status = 200, description = "OK", body = AdminAppConfigResponse))
 )]
 pub(super) async fn admin_app_config(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
-) -> HttpResult<Json<AdminAppConfigOutputBody>> {
+) -> HttpResult<Json<AdminAppConfigResponse>> {
     cases
         .require(
             &admin,
@@ -32,7 +32,7 @@ pub(super) async fn admin_app_config(
         )
         .await?;
     let settings = cases.admin_app_config().await?;
-    Ok(Json(AdminAppConfigOutputBody {
+    Ok(Json(AdminAppConfigResponse {
         app_config: settings.into(),
     }))
 }

@@ -26,9 +26,7 @@ pub struct AdminReconciliationRunsQuery {
     after: Option<String>,
 }
 
-fn default_first() -> i64 {
-    20
-}
+use oxb_kernel_core::paging::default_first;
 
 #[utoipa::path(
     get,

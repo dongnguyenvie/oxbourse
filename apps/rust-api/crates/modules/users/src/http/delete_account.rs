@@ -15,7 +15,7 @@ use crate::domain::DELETION_REASON_MAX;
 // The optional reason of the deletion.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct DeleteAccountInput {
+pub struct DeleteAccountRequest {
     #[schema(max_length = 500, nullable = false)]
     reason: Option<String>,
 }
@@ -32,11 +32,11 @@ pub struct AccountDeletionBody {
 // Says when the purge removes the data (ACC-61).
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct DeleteAccountOutputBody {
+pub struct DeleteAccountResponse {
     deletion: AccountDeletionBody,
 }
 
-impl From<AccountDeletion> for DeleteAccountOutputBody {
+impl From<AccountDeletion> for DeleteAccountResponse {
     fn from(d: AccountDeletion) -> Self {
         Self {
             deletion: AccountDeletionBody {
@@ -54,14 +54,14 @@ impl From<AccountDeletion> for DeleteAccountOutputBody {
     tag = "users",
     summary = "Delete my account",
     security(("memberBearer" = [])),
-    request_body = DeleteAccountInput,
-    responses((status = 200, description = "OK", body = DeleteAccountOutputBody))
+    request_body = DeleteAccountRequest,
+    responses((status = 200, description = "OK", body = DeleteAccountResponse))
 )]
 pub(super) async fn delete_account(
     State(cases): State<Arc<UseCases>>,
     MemberAuthSkipConsent(member): MemberAuthSkipConsent,
-    Json(body): Json<DeleteAccountInput>,
-) -> HttpResult<Json<DeleteAccountOutputBody>> {
+    Json(body): Json<DeleteAccountRequest>,
+) -> HttpResult<Json<DeleteAccountResponse>> {
     if body
         .reason
         .as_deref()

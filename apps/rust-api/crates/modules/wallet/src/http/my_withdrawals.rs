@@ -31,7 +31,7 @@ fn default_first() -> i64 {
 // The response of `myWithdrawals`: a page (ENG-61).
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct MyWithdrawalsOutputBody {
+pub struct MyWithdrawalsResponse {
     data: Vec<Withdrawal>,
     page_info: PageInfoBody,
 }
@@ -44,13 +44,13 @@ pub struct MyWithdrawalsOutputBody {
     summary = "My withdrawals, newest first",
     security(("memberBearer" = [])),
     params(MyWithdrawalsQuery),
-    responses((status = 200, description = "OK", body = MyWithdrawalsOutputBody))
+    responses((status = 200, description = "OK", body = MyWithdrawalsResponse))
 )]
 pub(super) async fn my_withdrawals(
     State(cases): State<Arc<UseCases>>,
     MemberAuth(member): MemberAuth,
     Query(q): Query<MyWithdrawalsQuery>,
-) -> HttpResult<Json<MyWithdrawalsOutputBody>> {
+) -> HttpResult<Json<MyWithdrawalsResponse>> {
     if !(1..=100).contains(&q.first) {
         return Err(invalid("query.first", "expected number between 1 and 100").into());
     }
@@ -63,7 +63,7 @@ pub(super) async fn my_withdrawals(
             },
         )
         .await?;
-    Ok(Json(MyWithdrawalsOutputBody {
+    Ok(Json(MyWithdrawalsResponse {
         data: page.data.into_iter().map(Into::into).collect(),
         page_info: page.page_info.into(),
     }))

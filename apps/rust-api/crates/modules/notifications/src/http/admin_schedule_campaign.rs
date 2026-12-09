@@ -9,7 +9,7 @@ use oxb_kernel_http::{AdminAuth, HttpResult, Json, Path, RequestContext};
 use serde::Deserialize;
 use utoipa::{IntoParams, ToSchema};
 
-use super::schemas::AdminCampaignOutputBody;
+use super::schemas::AdminCampaignResponse;
 use crate::app::{AdminMeta, UseCases};
 
 // The path of `adminScheduleCampaign`.
@@ -23,7 +23,7 @@ pub struct AdminScheduleCampaignPath {
 // The body of `adminScheduleCampaign`.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct AdminScheduleCampaignInputBody {
+pub struct AdminScheduleCampaignRequest {
     scheduled_at: DateTime<Utc>,
 }
 
@@ -35,16 +35,16 @@ pub struct AdminScheduleCampaignInputBody {
     summary = "Schedule a draft campaign",
     security(("adminBearer" = [])),
     params(AdminScheduleCampaignPath),
-    request_body = AdminScheduleCampaignInputBody,
-    responses((status = 200, description = "OK", body = AdminCampaignOutputBody))
+    request_body = AdminScheduleCampaignRequest,
+    responses((status = 200, description = "OK", body = AdminCampaignResponse))
 )]
 pub(super) async fn admin_schedule_campaign(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
     Path(path): Path<AdminScheduleCampaignPath>,
-    Json(body): Json<AdminScheduleCampaignInputBody>,
-) -> HttpResult<Json<AdminCampaignOutputBody>> {
+    Json(body): Json<AdminScheduleCampaignRequest>,
+) -> HttpResult<Json<AdminCampaignResponse>> {
     let meta = AdminMeta {
         ip: ctx.client.ip,
         user_agent: ctx.client.user_agent,

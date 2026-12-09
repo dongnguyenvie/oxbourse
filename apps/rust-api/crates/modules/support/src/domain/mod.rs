@@ -1,12 +1,15 @@
 //! Entities and rules of the support module (no IO).
 
+pub mod errors;
 pub mod jobs;
 
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
+pub use errors::{
+    already_closed, email_required, invalid_attachment, no_recipient, not_found, note_required,
+};
 use oxb_kernel_core::enums::{SupportCategory, SupportRequestStatus};
-use oxb_kernel_core::{AppError, codes};
 
 /// Message length bounds (APP-15, APP-18), in characters after trimming.
 pub const MESSAGE_MIN: usize = 10;
@@ -54,28 +57,4 @@ pub struct Request {
 pub struct ListFilter {
     pub status: Option<SupportRequestStatus>,
     pub category: Option<SupportCategory>,
-}
-
-pub fn email_required() -> AppError {
-    AppError::bad_request(codes::EMAIL_REQUIRED, "")
-}
-
-pub fn not_found() -> AppError {
-    AppError::not_found("support request not found")
-}
-
-pub fn already_closed() -> AppError {
-    AppError::bad_request(codes::ALREADY_CLOSED, "")
-}
-
-pub fn note_required() -> AppError {
-    AppError::bad_request(codes::NOTE_REQUIRED, "")
-}
-
-pub fn no_recipient() -> AppError {
-    AppError::bad_request(codes::NO_RECIPIENT, "")
-}
-
-pub fn invalid_attachment() -> AppError {
-    AppError::bad_request(codes::INVALID_ATTACHMENT, "")
 }

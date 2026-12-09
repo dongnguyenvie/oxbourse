@@ -1,6 +1,6 @@
 ---
-title: OXB-14.38 Spot owns the trade posting rule and the matching shard runner
-id: OXB-14.38
+title: OXB-14.40 Spot owns the trade posting rule and the matching shard runner
+id: OXB-14.40
 kind: phase
 plan: OXB-14
 status: todo
@@ -14,10 +14,10 @@ blocked_by: [OXB-14.19, OXB-14.20, OXB-14.27, OXB-14.32]
 specs: [ENG-580, ENG-581, ENG-583, SPT-7, LED-22]
 created: 2026-12-10
 updated: 2026-12-10
-order: 38
+order: 40
 ---
 
-# OXB-14.38 Spot owns the trade posting rule and the matching shard runner
+# OXB-14.40 Spot owns the trade posting rule and the matching shard runner
 
 Plan: [OXB-14](./plan)
 

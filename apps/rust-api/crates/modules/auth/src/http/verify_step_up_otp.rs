@@ -15,7 +15,7 @@ use crate::app::UseCases;
 // The body of `verifyStepUpOtp`.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct VerifyStepUpOtpInputBody {
+pub struct VerifyStepUpOtpRequest {
     #[schema(format = Uuid)]
     challenge_id: String,
     #[schema(max_length = 16)]
@@ -25,7 +25,7 @@ pub struct VerifyStepUpOtpInputBody {
 // The response of `verifyStepUpOtp`.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct VerifyStepUpOtpOutputBody {
+pub struct VerifyStepUpOtpResponse {
     /// Money-moving operations accept the step-up until this time
     step_up_expires_at: DateTime<Utc>,
 }
@@ -37,14 +37,14 @@ pub struct VerifyStepUpOtpOutputBody {
     tag = "auth",
     summary = "Verify a step-up code: money-moving actions are allowed for 5 minutes (SEC-9)",
     security(("memberBearer" = [])),
-    request_body = VerifyStepUpOtpInputBody,
-    responses((status = 200, description = "OK", body = VerifyStepUpOtpOutputBody))
+    request_body = VerifyStepUpOtpRequest,
+    responses((status = 200, description = "OK", body = VerifyStepUpOtpResponse))
 )]
 pub(super) async fn verify_step_up_otp(
     State(cases): State<Arc<UseCases>>,
     MemberAuthSkipConsent(member): MemberAuthSkipConsent,
-    Json(body): Json<VerifyStepUpOtpInputBody>,
-) -> HttpResult<Json<VerifyStepUpOtpOutputBody>> {
+    Json(body): Json<VerifyStepUpOtpRequest>,
+) -> HttpResult<Json<VerifyStepUpOtpResponse>> {
     check_uuid("body.challengeId", &body.challenge_id)?;
     check_max("body.code", &body.code, 16)?;
     let until = cases
@@ -55,7 +55,7 @@ pub(super) async fn verify_step_up_otp(
             &body.code,
         )
         .await?;
-    Ok(Json(VerifyStepUpOtpOutputBody {
+    Ok(Json(VerifyStepUpOtpResponse {
         step_up_expires_at: until,
     }))
 }

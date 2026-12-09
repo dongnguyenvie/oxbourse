@@ -1,12 +1,14 @@
 //! Entities and rules of the apikeys module (no IO): the limits of XAP-6, the key material, the
 //! allow-list and the clock window of XAP-7.
 
+pub mod errors;
+
 use std::fmt::Write as _;
 use std::net::IpAddr;
 use std::time::Duration;
 
+use oxb_kernel_core::AppError;
 use oxb_kernel_core::enums::MemberStatus;
-use oxb_kernel_core::{AppError, codes};
 
 /// Longest label after trimming (XAP-6, `packages/core` `API_KEY_LABEL`).
 pub const LABEL_MAX: usize = 64;
@@ -75,10 +77,7 @@ pub fn ip_allowed(allowlist: &[String], client: &str) -> bool {
 pub fn recv_window(raw: Option<i64>) -> Result<i64, AppError> {
     let w = raw.unwrap_or(RECV_WINDOW_DEFAULT);
     if !(1..=RECV_WINDOW_MAX).contains(&w) {
-        return Err(AppError::bad_request(
-            codes::BAD_REQUEST,
-            "recvWindow must be between 1 and 60000",
-        ));
+        return Err(errors::invalid_recv_window());
     }
     Ok(w)
 }
@@ -88,11 +87,7 @@ pub fn check_timestamp(now_ms: i64, timestamp: i64, window: i64) -> Result<(), A
     if timestamp > now_ms.saturating_add(FUTURE_SKEW_MS)
         || now_ms.saturating_sub(timestamp) > window
     {
-        return Err(AppError::new(
-            401,
-            codes::TIMESTAMP_OUT_OF_WINDOW,
-            "the timestamp is outside recvWindow",
-        ));
+        return Err(errors::timestamp_out_of_window());
     }
     Ok(())
 }

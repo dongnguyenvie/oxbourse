@@ -5,7 +5,7 @@ use std::sync::Arc;
 use axum::extract::State;
 use oxb_kernel_http::{HttpResult, Json, MemberAuth};
 
-use super::schemas::NotificationPreferencesOutputBody;
+use super::schemas::NotificationPreferencesResponse;
 use crate::app::UseCases;
 
 #[utoipa::path(
@@ -15,12 +15,12 @@ use crate::app::UseCases;
     tag = "notifications",
     summary = "Push toggles per notification type",
     security(("memberBearer" = [])),
-    responses((status = 200, description = "OK", body = NotificationPreferencesOutputBody))
+    responses((status = 200, description = "OK", body = NotificationPreferencesResponse))
 )]
 pub(super) async fn notification_preferences(
     State(cases): State<Arc<UseCases>>,
     MemberAuth(m): MemberAuth,
-) -> HttpResult<Json<NotificationPreferencesOutputBody>> {
+) -> HttpResult<Json<NotificationPreferencesResponse>> {
     let p = cases.notification_preferences(&m.user_id).await?;
     Ok(Json(p.into()))
 }

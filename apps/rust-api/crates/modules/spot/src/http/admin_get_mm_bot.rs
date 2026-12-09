@@ -43,12 +43,12 @@ pub(super) struct MmBotBody {
 // The bot answer (ENG-60): `{ mmBot }`.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-#[schema(as = MmBotOutput)]
-pub(super) struct MmBotOutputBody {
+#[schema(as = MmBotResponse)]
+pub(super) struct MmBotResponse {
     mm_bot: MmBotBody,
 }
 
-impl From<AdminMmBot> for MmBotOutputBody {
+impl From<AdminMmBot> for MmBotResponse {
     fn from(b: AdminMmBot) -> Self {
         Self { mm_bot: b.into() }
     }
@@ -81,13 +81,13 @@ impl From<AdminMmBot> for MmBotBody {
     tag = "admin-spot",
     summary = "The market-maker bot: status and inventory",
     security(("adminBearer" = [])),
-    responses((status = 200, description = "OK", body = MmBotOutputBody))
+    responses((status = 200, description = "OK", body = MmBotResponse))
 )]
 pub(super) async fn admin_get_mm_bot(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
-) -> HttpResult<Json<MmBotOutputBody>> {
+) -> HttpResult<Json<MmBotResponse>> {
     cases
         .require(
             &admin,

@@ -1,6 +1,7 @@
+use crate::domain::errors;
 use oxb_infra_audit::AuditEvent;
+use oxb_kernel_core::AppError;
 use oxb_kernel_core::enums::SupportRequestStatus;
-use oxb_kernel_core::{AppError, codes};
 use serde_json::json;
 use uuid::Uuid;
 
@@ -47,10 +48,7 @@ impl UseCases {
         }
         let note = input.note.trim().to_owned();
         if note.chars().count() > NOTE_MAX {
-            return Err(AppError::bad_request(
-                codes::VALIDATION_FAILED,
-                "note is too long",
-            ));
+            return Err(errors::note_too_long());
         }
         let mut reply_to = String::new();
         if input.reply_to_member {

@@ -1,4 +1,4 @@
-use oxb_kernel_core::{AppError, FieldError};
+use oxb_kernel_core::AppError;
 
 use super::UseCases;
 use super::ports::{Point, TradeRow};
@@ -26,9 +26,7 @@ pub struct TradeSample<'a> {
     pub taker_side: &'a str,
 }
 
-fn invalid(location: &str, message: &str) -> AppError {
-    AppError::validation([FieldError::new(location, message)])
-}
+use oxb_kernel_core::validate::invalid;
 
 impl UseCases {
     /// Folds an index tick into the 1m … 1d index candles of its symbol. Idempotent: the same tick

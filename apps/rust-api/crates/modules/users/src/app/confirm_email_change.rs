@@ -29,7 +29,6 @@ impl UseCases {
         let (previous, locale) = match self.change_email_in(&mut tx, user_id, &email).await {
             Ok(r) => r,
             Err(e) => {
-                let _ = tx.rollback().await;
                 return Err(e);
             }
         };

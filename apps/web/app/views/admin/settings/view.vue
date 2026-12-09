@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { AdminUpdateAppConfigBody } from '~/core/api/__generated__/admin/models';
+import type { AdminUpdateAppConfigRequest } from '~/core/api/__generated__/admin/models';
 import MaintenanceCard from './maintenance-card.vue';
 import PlatformCard from './platform-card.vue';
 import { useAdminErrorMessage, useAdminFormat, AdminConfirmDialog } from '~/features/admin';
@@ -90,7 +90,7 @@ const invalid = computed(() =>
   ),
 );
 
-function input(): AdminUpdateAppConfigBody {
+function input(): AdminUpdateAppConfigRequest {
   return {
     minVersionIos: blank(form.minVersionIos),
     minVersionAndroid: blank(form.minVersionAndroid),
@@ -106,7 +106,7 @@ function input(): AdminUpdateAppConfigBody {
 }
 
 /** What the confirm step spells out (ADM-30); empty when the save needs no confirmation. */
-function effects(next: AdminUpdateAppConfigBody): string[] {
+function effects(next: AdminUpdateAppConfigRequest): string[] {
   const before = config.value;
   const lines: string[] = [];
   if (next.maintenanceEnabled && !before?.maintenance.enabled)

@@ -1,6 +1,6 @@
 ---
-title: "OXB-14.39 Market-data module owns its feeds, views, candles and index service"
-id: OXB-14.39
+title: "OXB-14.41 Market-data module owns its feeds, views, candles and index service"
+id: OXB-14.41
 kind: phase
 plan: OXB-14
 status: todo
@@ -10,14 +10,14 @@ brainstorm: no
 priority: P2
 owner:
 branch:
-blocked_by: [OXB-14.38, OXB-14.33]
+blocked_by: [OXB-14.40, OXB-14.33]
 specs: [ENG-580, ENG-583, MKD-12, MKD-29]
 created: 2026-12-10
 updated: 2026-12-10
-order: 39
+order: 41
 ---
 
-# OXB-14.39 Market-data module owns its feeds, views, candles and index service
+# OXB-14.41 Market-data module owns its feeds, views, candles and index service
 
 Plan: [OXB-14](./plan)
 
@@ -37,7 +37,7 @@ ENG-580, ENG-583 (an adapter starts no task and runs no loop), ENG-584, MKD-1..5
 
 ## Steps
 
-1. Move `crates/app/src/marketdata/{mod,view,candles,service}.rs` and `index_service.rs` into the marketdata module; it reads `evt.spot.<shard>` through `Deps::eventlog` and decodes records with the engine codec (edge of OXB-14.38).
+1. Move `crates/app/src/marketdata/{mod,view,candles,service}.rs` and `index_service.rs` into the marketdata module; it reads `evt.spot.<shard>` through `Deps::eventlog` and decodes records with the engine codec (edge of OXB-14.40).
 2. The module starts the feeds of its shards in `background()` (or a service function its role calls); drop `Depth::feeds` from spot and `tasks.extend(self.cases.feeds())` from spot's `background()`.
 3. Marketdata answers the depth snapshot through `modules/marketdata_port` (create it, ENG-583); `adapters/spot_depth.rs` keeps only `snapshot`: map the port's answer to `GetSpotDepth`.
 

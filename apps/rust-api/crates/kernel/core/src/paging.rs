@@ -15,6 +15,11 @@ pub const DEFAULT_FIRST: usize = 20;
 /// Largest page size; a bigger `first` is clamped.
 pub const MAX_FIRST: usize = 100;
 
+/// `#[serde(default = "default_first")]` of a `first` query parameter (ENG-61): [`DEFAULT_FIRST`].
+pub fn default_first() -> i64 {
+    DEFAULT_FIRST as i64
+}
+
 /// Query parameters of a paged operation.
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct PageInput {

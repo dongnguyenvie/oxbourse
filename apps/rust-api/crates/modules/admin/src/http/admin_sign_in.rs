@@ -14,7 +14,7 @@ use crate::app::{RateKey, UseCases};
 // Staff email and password.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct SignInBody {
+pub struct AdminSignInRequest {
     #[schema(format = Email, max_length = 254)]
     email: String,
     #[schema(min_length = 1, max_length = 256)]
@@ -41,13 +41,13 @@ pub struct SignInResult {
     tag = "admin-auth",
     summary = "Staff sign-in, step 1: email and password",
     description = "Returns a five-minute challenge for the TOTP step (or for enrolment on the first sign-in).",
-    request_body = SignInBody,
+    request_body = AdminSignInRequest,
     responses((status = 200, description = "OK", body = SignInResult))
 )]
 pub(super) async fn admin_sign_in(
     State(cases): State<Arc<UseCases>>,
     ctx: RequestContext,
-    Json(body): Json<SignInBody>,
+    Json(body): Json<AdminSignInRequest>,
 ) -> Response {
     if let Some(res) = limited(&cases, RateKey::SignIn, &ctx).await {
         return res;

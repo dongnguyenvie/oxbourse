@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use axum::extract::{RawQuery, State};
+use oxb_kernel_core::AppError;
 use oxb_kernel_core::enums::{AdminMetric, DevicePlatform, PermissionKey};
-use oxb_kernel_core::{AppError, FieldError};
 use oxb_kernel_http::{AdminAuth, HttpResult, Json};
 use oxb_mod_admin_port::require_permissions;
 use serde::{Deserialize, Serialize};
@@ -166,9 +166,7 @@ fn aggregation_str(a: oxb_kernel_core::enums::MetricAggregation) -> &'static str
     }
 }
 
-fn invalid(location: &str, message: &str) -> AppError {
-    AppError::validation([FieldError::new(location, message)])
-}
+use oxb_kernel_core::validate::invalid;
 
 /// Reads the query: `metrics` as a comma list in its first key only (later keys ignored), empty values skipped.
 fn parse_query(raw: Option<&str>) -> Result<MetricsQuery, AppError> {

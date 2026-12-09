@@ -8,28 +8,28 @@ use utoipa::ToSchema;
 /// Ok output body.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct OkOutputBody {
+pub struct OkResponse {
     ok: bool,
 }
 
-impl OkOutputBody {
+impl OkResponse {
     /// Creates a new instance.
     pub fn new(ok: bool) -> Self {
         Self { ok }
     }
 }
 
-// The `{ ok }` acknowledgement named `OKOutputBody` (push tokens, marketing unsubscribe, campaign
-// test send): a second schema beside `OkOutputBody`, kept so the contract matches.
+// The `{ ok }` acknowledgement named `OKResponse` (push tokens, marketing unsubscribe, campaign
+// test send): a second schema beside `OkResponse`, kept so the contract matches.
 /// Ok ack output body.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-#[schema(as = OKOutputBody)]
-pub struct OkAckOutputBody {
+#[schema(as = OkAckResponse)]
+pub struct OkAckResponse {
     ok: bool,
 }
 
-impl OkAckOutputBody {
+impl OkAckResponse {
     /// Creates a new instance.
     pub fn new(ok: bool) -> Self {
         Self { ok }

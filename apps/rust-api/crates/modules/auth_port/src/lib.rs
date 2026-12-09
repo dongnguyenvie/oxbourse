@@ -240,7 +240,7 @@ pub mod schemas {
     #[derive(Debug, Deserialize, ToSchema)]
     #[schema(as = DeviceInput)]
     #[serde(rename_all = "camelCase", deny_unknown_fields)]
-    pub struct DeviceInputBody {
+    pub struct DeviceRequest {
         /// UUID generated and persisted by the client
         #[schema(format = Uuid)]
         pub device_id: String,

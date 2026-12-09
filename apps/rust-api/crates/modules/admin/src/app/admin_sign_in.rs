@@ -29,17 +29,16 @@ impl UseCases {
                     Some(a) => (Some(a.id.clone()), "disabled"),
                     None => (None, "unknown_account"),
                 };
-                let _ = self
-                    .record_audit(
-                        caller,
-                        Audit {
-                            action: ACTION_SIGN_IN_FAILED,
-                            actor_id: None,
-                            entity_id,
-                            after_state: Some(json!({ "reason": reason })),
-                        },
-                    )
-                    .await;
+                self.record_audit(
+                    caller,
+                    Audit {
+                        action: ACTION_SIGN_IN_FAILED,
+                        actor_id: None,
+                        entity_id,
+                        after_state: Some(json!({ "reason": reason })),
+                    },
+                )
+                .await;
                 return Err(invalid_credentials());
             }
         };

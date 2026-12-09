@@ -8,7 +8,7 @@ use axum::response::{IntoResponse, Response};
 use oxb_kernel_core::{AppError, FieldError, ids};
 use oxb_kernel_http::{HttpError, Json, RequestContext};
 use oxb_mod_auth_port as port;
-use oxb_mod_auth_port::schemas::{AuthPayloadBody, DeviceInputBody};
+use oxb_mod_auth_port::schemas::{AuthPayloadBody, DeviceRequest};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -18,20 +18,20 @@ use crate::domain::clip_user_agent;
 // The token of `extra.restoreToken` in the `ACCOUNT_PENDING_DELETION` error.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct RestoreAccountInput {
+pub struct RestoreAccountRequest {
     #[schema(max_length = 128)]
     restore_token: String,
-    device: DeviceInputBody,
+    device: DeviceRequest,
 }
 
 // The new session.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct RestoreAccountOutputBody {
+pub struct RestoreAccountResponse {
     session: AuthPayloadBody,
 }
 
-impl From<port::AuthPayload> for RestoreAccountOutputBody {
+impl From<port::AuthPayload> for RestoreAccountResponse {
     fn from(p: port::AuthPayload) -> Self {
         Self { session: p.into() }
     }
@@ -47,13 +47,13 @@ fn invalid(location: &str, message: &str) -> Response {
     operation_id = "restoreAccount",
     tag = "users",
     summary = "Restore a deleted account with the token of the sign-in error",
-    request_body = RestoreAccountInput,
-    responses((status = 200, description = "OK", body = RestoreAccountOutputBody))
+    request_body = RestoreAccountRequest,
+    responses((status = 200, description = "OK", body = RestoreAccountResponse))
 )]
 pub(super) async fn restore_account(
     State(cases): State<Arc<UseCases>>,
     ctx: RequestContext,
-    Json(body): Json<RestoreAccountInput>,
+    Json(body): Json<RestoreAccountRequest>,
 ) -> Response {
     if let Some(wait) = cases.restore_retry_after(&ctx.client.ip).await {
         return HttpError(AppError::rate_limited_for(wait)).into_response();
@@ -99,7 +99,7 @@ pub(super) async fn restore_account(
         .restore_account(&body.restore_token, &device, &meta)
         .await
     {
-        Ok(p) => Json(RestoreAccountOutputBody::from(p)).into_response(),
+        Ok(p) => Json(RestoreAccountResponse::from(p)).into_response(),
         Err(e) => HttpError(e).into_response(),
     }
 }

@@ -5,7 +5,7 @@ use std::sync::Arc;
 use axum::extract::State;
 use oxb_kernel_http::{HttpResult, Json};
 
-use super::schemas::{ConsentedMember, MeOutputBody};
+use super::schemas::{ConsentedMember, MeResponse};
 use crate::app::UseCases;
 
 #[utoipa::path(
@@ -15,11 +15,11 @@ use crate::app::UseCases;
     tag = "users",
     summary = "My account and onboarding status",
     security(("memberBearer" = [])),
-    responses((status = 200, description = "OK", body = MeOutputBody))
+    responses((status = 200, description = "OK", body = MeResponse))
 )]
 pub(super) async fn me(
     State(cases): State<Arc<UseCases>>,
     member: ConsentedMember,
-) -> HttpResult<Json<MeOutputBody>> {
+) -> HttpResult<Json<MeResponse>> {
     Ok(Json(cases.me(&member.user_id).await?.into()))
 }

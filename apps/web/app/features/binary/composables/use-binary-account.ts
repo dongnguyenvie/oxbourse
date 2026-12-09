@@ -5,9 +5,9 @@ import { createTransfer, listBalances } from '~/core/api/__generated__/member/le
 import { listAssets } from '~/core/api/__generated__/member/assets/assets';
 import { claimPaperFunds, paperAccount } from '~/core/api/__generated__/member/paper/paper';
 import type {
-  CreateTransferBodyFrom,
-  CreateTransferBodyTo,
-  PaperAccountOutputBody,
+  CreateTransferRequestFrom,
+  CreateTransferRequestTo,
+  PaperAccountResponse,
 } from '~/core/api/__generated__/member/models';
 import { errorFailure, type ApiFailure } from '~/core/api/api-errors';
 import { QUOTE_SCALE, type BinaryBook } from '../binary-types';
@@ -24,7 +24,7 @@ export function useBinaryAccount() {
   const assetId = ref<string | null>(null);
   const binaryMinor = ref(0n);
   const fundingMinor = ref(0n);
-  const paper = ref<PaperAccountOutputBody | null>(null);
+  const paper = ref<PaperAccountResponse | null>(null);
   const loaded = ref(false);
   const busy = ref(false);
   const failure = ref<ApiFailure | null>(null);
@@ -102,8 +102,8 @@ export function useBinaryAccount() {
         {
           assetId: assetId.value,
           amount: formatMinor(fundingMinor.value),
-          from: 'funding' as CreateTransferBodyFrom,
-          to: 'binary' as CreateTransferBodyTo,
+          from: 'funding' as CreateTransferRequestFrom,
+          to: 'binary' as CreateTransferRequestTo,
           book: book.value,
         },
         { headers: { 'Idempotency-Key': crypto.randomUUID() } },

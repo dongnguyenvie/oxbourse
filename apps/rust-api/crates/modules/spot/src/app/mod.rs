@@ -250,9 +250,7 @@ impl MmControl for NoMm {
     }
 
     async fn set_killed(&self, _killed: bool) -> Result<(), AppError> {
-        Err(AppError::not_found(
-            "the market-maker bot is not configured",
-        ))
+        Err(crate::domain::errors::mm_bot_not_configured())
     }
 }
 

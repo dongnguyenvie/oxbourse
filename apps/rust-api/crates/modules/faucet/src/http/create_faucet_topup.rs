@@ -14,7 +14,7 @@ use crate::app::{CreateFaucetTopupInput, UseCases};
 // The body of `createFaucetTopup`.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct CreateFaucetTopupInputBody {
+pub struct CreateFaucetTopupRequest {
     /// The asset code, e.g. USDT
     #[schema(max_length = 12)]
     asset: String,
@@ -31,14 +31,14 @@ pub struct CreateFaucetTopupInputBody {
     summary = "Top up the real funding wallet from the demo faucet, within the caps and rate limit",
     security(("memberBearer" = [])),
     params(("Idempotency-Key" = String, Header, description = "1 to 128 printable ASCII characters; a repeat returns the first grant (XAP-2)")),
-    request_body = CreateFaucetTopupInputBody,
+    request_body = CreateFaucetTopupRequest,
     responses((status = 201, description = "Created", body = FaucetGrantOutput))
 )]
 pub(super) async fn create_faucet_topup(
     State(cases): State<Arc<UseCases>>,
     MemberAuth(member): MemberAuth,
     headers: HeaderMap,
-    Json(body): Json<CreateFaucetTopupInputBody>,
+    Json(body): Json<CreateFaucetTopupRequest>,
 ) -> HttpResult<(StatusCode, Json<FaucetGrantOutput>)> {
     let key = idempotency_key(&headers)?;
     let asset = asset_code("body.asset", &body.asset)?;

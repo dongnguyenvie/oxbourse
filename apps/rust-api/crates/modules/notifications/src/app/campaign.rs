@@ -16,7 +16,7 @@ use uuid::Uuid;
 
 use super::UseCases;
 use crate::domain::campaign::{
-    AUDIT_ENTITY_CAMPAIGN, Campaign, CampaignContent, CampaignStats, CampaignView, Delivery,
+    AUDIT_ENTITY_CAMPAIGN, Campaign, CampaignContentRequest, CampaignStats, CampaignView, Delivery,
 };
 use crate::domain::errors::campaign_not_found;
 
@@ -65,7 +65,7 @@ pub trait CampaignRepository: Send + Sync {
         &self,
         conn: Conn<'_>,
         id: &str,
-        content: &CampaignContent,
+        content: &CampaignContentRequest,
         now: DateTime<Utc>,
     ) -> Result<bool, DbError>;
 

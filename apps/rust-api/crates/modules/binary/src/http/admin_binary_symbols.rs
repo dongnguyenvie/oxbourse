@@ -14,7 +14,7 @@ use crate::app::UseCases;
 /// The symbols, by code.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct AdminBinarySymbolsOutputBody {
+pub struct AdminBinarySymbolsResponse {
     symbols: Vec<AdminSymbolBody>,
 }
 
@@ -25,13 +25,13 @@ pub struct AdminBinarySymbolsOutputBody {
     tag = "admin-binary",
     summary = "Binary symbols with payout, limits and exposure",
     security(("adminBearer" = [])),
-    responses((status = 200, description = "OK", body = AdminBinarySymbolsOutputBody))
+    responses((status = 200, description = "OK", body = AdminBinarySymbolsResponse))
 )]
 pub(super) async fn admin_binary_symbols(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
-) -> HttpResult<Json<AdminBinarySymbolsOutputBody>> {
+) -> HttpResult<Json<AdminBinarySymbolsResponse>> {
     cases
         .permit(
             &admin,
@@ -41,7 +41,7 @@ pub(super) async fn admin_binary_symbols(
         )
         .await?;
     let symbols = cases.admin_binary_symbols().await?;
-    Ok(Json(AdminBinarySymbolsOutputBody {
+    Ok(Json(AdminBinarySymbolsResponse {
         symbols: symbols.into_iter().map(Into::into).collect(),
     }))
 }

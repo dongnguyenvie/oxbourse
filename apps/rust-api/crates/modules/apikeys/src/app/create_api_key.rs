@@ -1,9 +1,9 @@
 use oxb_kernel_core::enums::ApiKeyScope;
-use oxb_kernel_core::{AppError, FieldError, codes};
+use oxb_kernel_core::{AppError, FieldError};
 use uuid::Uuid;
 
 use super::{ApiKey, UseCases, crypto};
-use crate::domain::{self, IP_ALLOWLIST_MAX, MAX_PER_MEMBER};
+use crate::domain::{self, IP_ALLOWLIST_MAX, MAX_PER_MEMBER, errors};
 use crate::infra::{self, NewKey};
 
 /// The input of `createApiKey` (XAP-6).
@@ -85,10 +85,7 @@ impl UseCases {
         tx.advisory_lock(member_lock(input.member_id)).await?;
         if infra::count_live(tx.conn(), input.member_id).await? >= MAX_PER_MEMBER {
             tx.rollback().await?;
-            return Err(AppError::conflict(
-                codes::API_KEY_LIMIT,
-                "a member has at most 20 live API keys",
-            ));
+            return Err(errors::api_key_limit());
         }
         let row = infra::insert(
             tx.conn(),

@@ -2,7 +2,7 @@ import {
   marketingEmailConsent,
   setMarketingEmailOptIn,
 } from '~/core/api/__generated__/member/notifications/notifications';
-import { SetMarketingEmailOptInInputBodySource } from '~/core/api/__generated__/member/models';
+import { SetMarketingEmailOptInRequestSource } from '~/core/api/__generated__/member/models';
 import { errorFailure, type ApiFailure } from '~/core/api/api-errors';
 import { ref } from 'vue';
 
@@ -28,7 +28,7 @@ export function useMarketingEmail() {
 
   async function choose(
     value: boolean,
-    source: SetMarketingEmailOptInInputBodySource = SetMarketingEmailOptInInputBodySource.SETTINGS,
+    source: SetMarketingEmailOptInRequestSource = SetMarketingEmailOptInRequestSource.SETTINGS,
   ): Promise<ApiFailure | null> {
     const previous = optIn.value;
     optIn.value = value;

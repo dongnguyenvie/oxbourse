@@ -6,10 +6,10 @@ import {
   adminUpdateAssetNetwork,
 } from '~/core/api/__generated__/admin/admin-assets/admin-assets';
 import type {
-  AdminCreateAssetInputBody,
-  AdminCreateAssetNetworkInputBody,
-  AdminUpdateAssetInputBody,
-  AdminUpdateAssetNetworkInputBody,
+  AdminCreateAssetRequest,
+  AdminCreateAssetNetworkRequest,
+  AdminUpdateAssetRequest,
+  AdminUpdateAssetNetworkRequest,
   AssetBody,
 } from '~/core/api/__generated__/admin/models';
 import { adminCall } from '~/features/admin';
@@ -52,12 +52,12 @@ export function useAdminAssets() {
     saving,
     failure,
     refresh,
-    createAsset: (body: AdminCreateAssetInputBody) => write(() => adminCreateAsset(body)),
-    updateAsset: (assetId: string, body: AdminUpdateAssetInputBody) =>
+    createAsset: (body: AdminCreateAssetRequest) => write(() => adminCreateAsset(body)),
+    updateAsset: (assetId: string, body: AdminUpdateAssetRequest) =>
       write(() => adminUpdateAsset(assetId, body)),
-    createNetwork: (assetId: string, body: AdminCreateAssetNetworkInputBody) =>
+    createNetwork: (assetId: string, body: AdminCreateAssetNetworkRequest) =>
       write(() => adminCreateAssetNetwork(assetId, body)),
-    updateNetwork: (assetId: string, networkId: string, body: AdminUpdateAssetNetworkInputBody) =>
+    updateNetwork: (assetId: string, networkId: string, body: AdminUpdateAssetNetworkRequest) =>
       write(() => adminUpdateAssetNetwork(assetId, networkId, body)),
   };
 }

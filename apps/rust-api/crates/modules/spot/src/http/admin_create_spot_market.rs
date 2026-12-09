@@ -11,7 +11,7 @@ use serde::Deserialize;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use super::list_spot_markets::SpotMarketOutputBody;
+use super::list_spot_markets::SpotMarketResponse;
 use super::schemas::meta;
 use crate::app::{AdminCreateSpotMarketInput, UseCases};
 
@@ -30,7 +30,7 @@ fn default_slippage_bps() -> u32 {
 // The body of `adminCreateSpotMarket` (XAD-21). Decimals are strings.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct AdminCreateSpotMarketInputBody {
+pub struct AdminCreateSpotMarketRequest {
     /// 1 to 20 of A-Z and 0-9
     symbol: String,
     #[schema(format = Uuid)]
@@ -69,15 +69,15 @@ fn uuid(field: &str, text: &str) -> Result<Uuid, AppError> {
     tag = "admin-spot",
     summary = "Create a spot market",
     security(("adminBearer" = [])),
-    request_body = AdminCreateSpotMarketInputBody,
-    responses((status = 201, description = "Created", body = SpotMarketOutputBody))
+    request_body = AdminCreateSpotMarketRequest,
+    responses((status = 201, description = "Created", body = SpotMarketResponse))
 )]
 pub(super) async fn admin_create_spot_market(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
-    Json(body): Json<AdminCreateSpotMarketInputBody>,
-) -> HttpResult<(axum::http::StatusCode, Json<SpotMarketOutputBody>)> {
+    Json(body): Json<AdminCreateSpotMarketRequest>,
+) -> HttpResult<(axum::http::StatusCode, Json<SpotMarketResponse>)> {
     let meta = meta(ctx);
     cases
         .require(
@@ -104,7 +104,7 @@ pub(super) async fn admin_create_spot_market(
         .await?;
     Ok((
         axum::http::StatusCode::CREATED,
-        Json(SpotMarketOutputBody::of(market, served)),
+        Json(SpotMarketResponse::of(market, served)),
     ))
 }
 

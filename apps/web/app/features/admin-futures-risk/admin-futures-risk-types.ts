@@ -1,18 +1,18 @@
 import type {
   AdminFuturesFundFlow,
-  AdminFuturesInsuranceFundOutputBody,
+  AdminFuturesInsuranceFundResponse,
   AdminFuturesPosition,
   FuturesFundingRate,
-  ListFuturesFundingRatesOutputBody,
+  ListFuturesFundingRatesResponse,
 } from '~/core/api/__generated__/admin/models';
 import type { FuturesMarket } from '~/core/api/__generated__/member/models';
 
 /** Staff risk rows (XAD-32), as the admin-futures operations return them. */
 export type RiskPosition = AdminFuturesPosition;
 export type RiskFundFlow = AdminFuturesFundFlow;
-export type RiskInsuranceFund = AdminFuturesInsuranceFundOutputBody;
+export type RiskInsuranceFund = AdminFuturesInsuranceFundResponse;
 export type RiskFundingRate = FuturesFundingRate;
-export type RiskFundingHistory = ListFuturesFundingRatesOutputBody;
+export type RiskFundingHistory = ListFuturesFundingRatesResponse;
 /** A perp market with its risk parameters (FUT-1, RSK-6). */
 export type RiskMarket = FuturesMarket;
 

@@ -2,7 +2,6 @@
 
 use chrono::{DateTime, Utc};
 use oxb_kernel_core::enums::{DevicePlatform, Locale, SupportCategory, SupportRequestStatus};
-use oxb_kernel_core::{AppError, FieldError};
 use oxb_mod_files_port::{FileRef, UploadRef};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
@@ -10,9 +9,7 @@ use utoipa::ToSchema;
 use crate::app::Row;
 
 /// A 422 for one refused field.
-pub fn invalid(location: &str, message: &str) -> AppError {
-    AppError::validation([FieldError::new(location, message)])
-}
+pub use oxb_kernel_core::validate::invalid;
 
 // `SupportCategory` on the wire.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, ToSchema)]

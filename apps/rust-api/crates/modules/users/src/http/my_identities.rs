@@ -13,7 +13,7 @@ use crate::app::UseCases;
 // Lists the sign-in methods, oldest first.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct MyIdentitiesOutputBody {
+pub struct MyIdentitiesResponse {
     #[schema(nullable = true)]
     identities: Vec<MemberIdentity>,
 }
@@ -25,14 +25,14 @@ pub struct MyIdentitiesOutputBody {
     tag = "users",
     summary = "My sign-in methods",
     security(("memberBearer" = [])),
-    responses((status = 200, description = "OK", body = MyIdentitiesOutputBody))
+    responses((status = 200, description = "OK", body = MyIdentitiesResponse))
 )]
 pub(super) async fn my_identities(
     State(cases): State<Arc<UseCases>>,
     member: ConsentedMember,
-) -> HttpResult<Json<MyIdentitiesOutputBody>> {
+) -> HttpResult<Json<MyIdentitiesResponse>> {
     let rows = cases.my_identities(&member.user_id).await?;
-    Ok(Json(MyIdentitiesOutputBody {
+    Ok(Json(MyIdentitiesResponse {
         identities: rows.into_iter().map(Into::into).collect(),
     }))
 }

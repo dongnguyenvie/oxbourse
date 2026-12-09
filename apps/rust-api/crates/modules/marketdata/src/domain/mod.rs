@@ -1,6 +1,8 @@
 //! Entities and rules of the marketdata module (no IO): candle intervals and their UTC-aligned
 //! buckets (MKD-10), the candle shape (MKD-11).
 
+pub mod errors;
+
 /// What a candle series is built from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {

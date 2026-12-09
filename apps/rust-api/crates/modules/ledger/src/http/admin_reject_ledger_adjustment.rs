@@ -8,7 +8,7 @@ use oxb_kernel_http::{AdminAuth, HttpResult, Json, Path, RequestContext};
 use serde::Deserialize;
 use utoipa::IntoParams;
 
-use super::admin_schemas::{AdjustmentOutputBody, DecisionBody, meta, staff_id};
+use super::admin_schemas::{AdjustmentResponse, LedgerAdjustmentDecisionRequest, meta, staff_id};
 use super::schemas::uuid;
 use crate::app::UseCases;
 
@@ -29,16 +29,16 @@ pub struct AdminRejectLedgerAdjustmentPath {
     summary = "Reject an adjustment another staff member requested",
     security(("adminBearer" = [])),
     params(AdminRejectLedgerAdjustmentPath),
-    request_body = DecisionBody,
-    responses((status = 200, description = "OK", body = AdjustmentOutputBody))
+    request_body = LedgerAdjustmentDecisionRequest,
+    responses((status = 200, description = "OK", body = AdjustmentResponse))
 )]
 pub(super) async fn admin_reject_ledger_adjustment(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
     Path(path): Path<AdminRejectLedgerAdjustmentPath>,
-    Json(body): Json<DecisionBody>,
-) -> HttpResult<Json<AdjustmentOutputBody>> {
+    Json(body): Json<LedgerAdjustmentDecisionRequest>,
+) -> HttpResult<Json<AdjustmentResponse>> {
     let meta = meta(ctx);
     cases
         .require(

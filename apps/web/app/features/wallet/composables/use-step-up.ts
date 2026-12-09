@@ -1,6 +1,6 @@
 import { ref } from 'vue';
 import { requestStepUpOtp, verifyStepUpOtp } from '~/core/api/__generated__/member/auth/auth';
-import type { RequestStepUpOtpInputLocale } from '~/core/api/__generated__/member/models';
+import type { RequestStepUpOtpRequestLocale } from '~/core/api/__generated__/member/models';
 import { errorFailure, type ApiFailure } from '~/core/api/api-errors';
 
 /**
@@ -27,7 +27,7 @@ export function useStepUp() {
     return !!expiresAt.value && new Date(expiresAt.value).getTime() > Date.now();
   }
 
-  async function request(locale: RequestStepUpOtpInputLocale): Promise<boolean> {
+  async function request(locale: RequestStepUpOtpRequestLocale): Promise<boolean> {
     pending.value = true;
     failure.value = null;
     try {
