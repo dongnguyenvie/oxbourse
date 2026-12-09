@@ -31,10 +31,10 @@ mod tests {
     #[tokio::test]
     async fn confirm_support_screenshot_upload_rules() {
         let h = Harness::new();
-        let chat = h.files.add(FileFeatureType::ChatPhoto);
+        let wrong = h.files.add(FileFeatureType::ProfilePhoto);
         let e = h
             .cases
-            .confirm_support_screenshot_upload("u", &chat)
+            .confirm_support_screenshot_upload("u", &wrong)
             .await
             .unwrap_err();
         assert_eq!((e.status(), e.code()), (400, codes::INVALID_ATTACHMENT));

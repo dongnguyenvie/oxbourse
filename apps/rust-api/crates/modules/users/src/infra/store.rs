@@ -278,11 +278,9 @@ impl Repository for PgStore {
         conn: Conn<'_>,
         q: &DirectoryQuery,
     ) -> Result<Vec<User>, DbError> {
-        let mut sql = format!(
-            "SELECT {COLUMNS} FROM users WHERE status = 'ACTIVE' AND id <> $1::uuid \
-             AND id <> ALL($2::uuid[])"
-        );
-        let mut n = 2;
+        let mut sql =
+            format!("SELECT {COLUMNS} FROM users WHERE status = 'ACTIVE' AND id <> $1::uuid");
+        let mut n = 1;
         if !q.query.is_empty() {
             n += 1;
             sql.push_str(&format!(" AND first_name ILIKE ${n}"));
@@ -299,9 +297,7 @@ impl Repository for PgStore {
             " ORDER BY users.created_at DESC, users.id DESC LIMIT ${}",
             n + 1
         ));
-        let mut query = sqlx::query_as::<_, UserRow>(&sql)
-            .bind(&q.viewer_id)
-            .bind(&q.exclude);
+        let mut query = sqlx::query_as::<_, UserRow>(&sql).bind(&q.viewer_id);
         if !q.query.is_empty() {
             query = query.bind(like_contains(&q.query));
         }

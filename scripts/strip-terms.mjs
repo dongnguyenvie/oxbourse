@@ -77,6 +77,37 @@ export const ALLOW = [
     line: 'photo-overlay|WSH-43',
     why: 'a design token name and the design-system gallery',
   },
+  ...['pubsub', 'realtime'].map((m) => ({
+    path: `apps/rust-api/crates/infra/${m}/**`,
+    why: 'the pub/sub `Subscription` and a socket subscription: infrastructure vocabulary, not the store subscriptions module',
+  })),
+  {
+    path: 'apps/rust-api/crates/**',
+    line: '[Pp]rofile[_ ]?[Pp]hoto|PROFILE_PHOTO',
+    why: 'the member profile image is a kept file feature (FileFeatureType::PROFILE_PHOTO, ENG-70); the wire value stays',
+  },
+  {
+    path: 'packages/core/src/enums/file-media.enum.ts',
+    line: 'PROFILE_PHOTO',
+    why: 'the member profile image file feature (mirrors the Rust enum)',
+  },
+  {
+    path: 'mockups/boilerplate-redesign.html',
+    line: 'images\\.unsplash\\.com/photo-',
+    why: 'stock image URLs of the visual reference: `photo-<id>` is part of the Unsplash path',
+  },
+  // The notifications push pipeline is built around one NEW_MESSAGE type (conversation id, presence,
+  // blocks) and keeps its consumer ports; OXB-1.3 binds them to the no-ops of adapters/noop.rs.
+  ...[
+    'apps/rust-api/crates/modules/notifications/**',
+    'apps/rust-api/crates/modules/notifications_port/**',
+    'apps/rust-api/crates/app/src/adapters/noop.rs',
+    'apps/rust-api/crates/app/tests/files_support_notifications_flows.rs',
+  ].map((path) => ({
+    path,
+    line: '(?i:conversation|photo|subscription)',
+    why: 'push pipeline of the NEW_MESSAGE type and generic SNS subscription confirmation: replaced when the exchange adds its own notification types',
+  })),
   {
     path: 'docs/web-architecture.md',
     line: 'owns the subscription',

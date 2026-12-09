@@ -178,14 +178,9 @@ pub struct MetricsReport {
 pub fn aggregation_of(m: AdminMetric) -> MetricAggregation {
     match m {
         AdminMetric::Dau => MetricAggregation::Average,
-        AdminMetric::Wau | AdminMetric::Mau | AdminMetric::ActiveSubscriptions => {
-            MetricAggregation::Last
-        }
+        AdminMetric::Wau | AdminMetric::Mau => MetricAggregation::Last,
         AdminMetric::SignUps
         | AdminMetric::OnboardingCompletions
-        | AdminMetric::FirstMessages
-        | AdminMetric::Messages
-        | AdminMetric::Reports
         | AdminMetric::Bans
         | AdminMetric::Revenue => MetricAggregation::Sum,
     }
@@ -296,11 +291,7 @@ mod tests {
             (M::Mau, A::Last),
             (M::SignUps, A::Sum),
             (M::OnboardingCompletions, A::Sum),
-            (M::FirstMessages, A::Sum),
-            (M::Messages, A::Sum),
-            (M::Reports, A::Sum),
             (M::Bans, A::Sum),
-            (M::ActiveSubscriptions, A::Last),
             (M::Revenue, A::Sum),
         ];
         assert_eq!(go.len(), AdminMetric::ALL.len());
