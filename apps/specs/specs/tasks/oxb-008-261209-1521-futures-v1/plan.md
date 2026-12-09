@@ -55,8 +55,11 @@ Spec: `apps/specs/specs/oxbourse/` — FUT-1, RSK-1, RSK-20, RSK-30 and the rule
 | [OXB-8.9](./phase-09-web-futures-order-form-with-leverage) | Web: futures order form with leverage and TP/SL | web | sonnet | no | OXB-8.7 |
 | [OXB-8.10](./phase-10-web-positions-tab-liquidation-price-close) | Web: positions tab, liquidation price, close and margin dialogs | web | sonnet | no | OXB-8.7 |
 | [OXB-8.11](./phase-11-admin-risk-pages-insurance-fund-funding) | Admin: risk pages, insurance fund, funding history | web | sonnet | no | OXB-8.7 |
-| [OXB-8.12](./phase-12-test-pnl-margin-liquidation-funding-tables) | Test: PnL, margin, liquidation, funding tables, conservation, replay | test | opus | no | OXB-8.1, OXB-8.2, OXB-8.3, OXB-8.4, OXB-8.5, OXB-8.6, OXB-8.7, OXB-8.8, OXB-8.9, OXB-8.10, OXB-8.11 |
+| [OXB-8.12](./phase-12-test-pnl-margin-liquidation-funding-tables) | Test: PnL, margin, liquidation, funding tables, conservation, replay | test | opus | no | OXB-8.1, OXB-8.2, OXB-8.3, OXB-8.4, OXB-8.5, OXB-8.6, OXB-8.7, OXB-8.8, OXB-8.9, OXB-8.10, OXB-8.11, OXB-8.14, OXB-8.15, OXB-8.16 |
 | [OXB-8.13](./phase-13-risk-service-loop-mark-funding-liquidation) | Risk service loop: mark, funding, liquidation wiring | rust | opus | no | OXB-8.7 |
+| [OXB-8.14](./phase-14-fix-mark-ema-restore-before-the) | Fix: Mark EMA restore before the first basis sample | rust | sonnet | no | — |
+| [OXB-8.15](./phase-15-fix-rsk-22-pause-on-fund) | Fix: RSK-22 pause on fund shortfalls outside liquidation | rust | opus | no | — |
+| [OXB-8.16](./phase-16-fix-pnl-account-name-for-perp) | Fix: pnl account name for perp symbols over 12 characters | rust | sonnet | no | — |
 <!-- phases:end -->
 
 ## Success criteria

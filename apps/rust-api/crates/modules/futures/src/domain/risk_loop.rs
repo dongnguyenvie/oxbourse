@@ -124,3 +124,63 @@ pub struct RestingReduceOnly {
     /// Lots not yet filled.
     pub remaining: u64,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pos(size: i64, margin: i128) -> PositionState {
+        PositionState {
+            size,
+            entry_value: if size == 0 { 0 } else { 1_000 },
+            margin,
+            leverage: 10,
+            realized_pnl: 0,
+        }
+    }
+
+    fn pay(long: bool, amount: i128) -> FundingPayment {
+        FundingPayment {
+            member: Uuid::nil(),
+            long,
+            amount,
+        }
+    }
+
+    #[test]
+    fn funding_effect_on_the_position_as_it_is_now() {
+        let e = |p: PositionState, f: FundingPayment| {
+            let x = funding_effect(&p, &f);
+            (x.margin, x.available)
+        };
+        // the position it was computed on: the margin moves, a payer at most its margin
+        assert_eq!(e(pos(5, 10), pay(true, -5)), (-5, 0));
+        assert_eq!(e(pos(5, 3), pay(true, -5)), (-3, 0));
+        assert_eq!(e(pos(5, 0), pay(true, -5)), (0, 0));
+        assert_eq!(e(pos(-5, 10), pay(false, -5)), (-5, 0));
+        assert_eq!(e(pos(5, 10), pay(true, 7)), (7, 0));
+        assert_eq!(e(pos(-5, 0), pay(false, 7)), (7, 0));
+        // a payer that closed or flipped since pays nothing (the fund bears it)
+        assert_eq!(e(pos(0, 0), pay(true, -5)), (0, 0));
+        assert_eq!(e(pos(-5, 10), pay(true, -5)), (0, 0));
+        // a receiver that closed or flipped is paid into available
+        assert_eq!(e(pos(0, 0), pay(true, 7)), (0, 7));
+        assert_eq!(e(pos(-5, 10), pay(true, 7)), (0, 7));
+        assert_eq!(e(pos(5, 10), pay(false, 7)), (0, 7));
+        // nothing to move
+        assert_eq!(e(pos(5, 10), pay(true, 0)), (0, 0));
+    }
+
+    #[test]
+    fn funding_keys_per_member_and_time() {
+        let a = FundingApplication {
+            symbol: "BTCUSDTPERP".into(),
+            funding_time: 28_800_000,
+            payments: vec![],
+        };
+        assert_eq!(
+            a.key(Uuid::nil()),
+            "funding:BTCUSDTPERP:28800000:00000000-0000-0000-0000-000000000000"
+        );
+    }
+}
