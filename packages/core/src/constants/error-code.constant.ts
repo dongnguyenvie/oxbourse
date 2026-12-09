@@ -99,6 +99,11 @@ export const ErrorCode = {
   LEDGER_UNBALANCED: 'LEDGER_UNBALANCED',
   INSUFFICIENT_FUNDS: 'INSUFFICIENT_FUNDS',
   IDEMPOTENCY_CONFLICT: 'IDEMPOTENCY_CONFLICT',
+
+  // Binary options (BIN-10, BIN-15).
+  ROUND_NOT_OPEN: 'ROUND_NOT_OPEN',
+  STAKE_OUT_OF_LIMITS: 'STAKE_OUT_OF_LIMITS',
+  BINARY_EXPOSURE_LIMIT: 'BINARY_EXPOSURE_LIMIT',
   /** A ledger adjustment is approved by a staff member other than its requester (XAD-31). */
   FOUR_EYES_REQUIRED: 'FOUR_EYES_REQUIRED',
   /** The ledger adjustment was already approved or rejected (XAD-31). */

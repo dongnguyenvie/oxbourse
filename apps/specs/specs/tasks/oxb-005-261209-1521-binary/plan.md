@@ -53,7 +53,8 @@ Spec: `apps/specs/specs/oxbourse/` — BIN-1, BIN-12, PAP-1 and the rules each p
 | [OXB-5.7](./phase-07-web-binary-trading-screen) | Web: binary trading screen | web | sonnet | no | OXB-5.5, OXB-4.8 |
 | [OXB-5.8](./phase-08-admin-binary-symbols-rounds-and-pool) | Admin: binary symbols, rounds and pool P&L | web | sonnet | no | OXB-5.5 |
 | [OXB-5.9](./phase-09-copy-en-and-vi-text-for) | Copy: EN and VI text for binary and wallet screens | web | haiku | no | OXB-5.7 |
-| [OXB-5.10](./phase-10-test-settlement-table-tests-replay-pool) | Test: settlement table tests, replay, pool conservation | test | opus | no | OXB-5.1, OXB-5.2, OXB-5.3, OXB-5.4, OXB-5.5, OXB-5.6, OXB-5.7, OXB-5.8, OXB-5.9 |
+| [OXB-5.10](./phase-10-test-settlement-table-tests-replay-pool) | Test: settlement table tests, replay, pool conservation | test | opus | no | OXB-5.1, OXB-5.2, OXB-5.3, OXB-5.4, OXB-5.5, OXB-5.6, OXB-5.7, OXB-5.8, OXB-5.9, OXB-5.11 |
+| [OXB-5.11](./phase-11-fix-paper-reset-ignores-open-paper) | Fix: Paper reset ignores open paper binary stakes | rust | opus | no | — |
 <!-- phases:end -->
 
 ## Success criteria
