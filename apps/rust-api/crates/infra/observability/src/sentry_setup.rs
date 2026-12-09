@@ -17,6 +17,14 @@ pub struct SentryOptions {
     pub production: bool,
 }
 
+/// Why Sentry did not start.
+#[derive(Debug, thiserror::Error)]
+pub enum SentryError {
+    /// `SENTRY_DSN` is not a DSN.
+    #[error("SENTRY_DSN: {0}")]
+    Dsn(#[from] sentry::types::ParseDsnError),
+}
+
 /// Flushes pending events when dropped (hold it in `main` until shutdown).
 pub struct SentryGuard(Option<sentry::ClientInitGuard>);
 
@@ -37,14 +45,12 @@ impl SentryGuard {
 
 /// Initialises Sentry (panic capture on, 2 s flush at drop); without a DSN it does nothing.
 /// Call before the Tokio runtime starts its threads when possible (Sentry docs).
-pub fn init_sentry(o: &SentryOptions) -> Result<SentryGuard, String> {
+pub fn init_sentry(o: &SentryOptions) -> Result<SentryGuard, SentryError> {
     if o.dsn.is_empty() {
         return Ok(SentryGuard(None));
     }
     // `ClientOptions::dsn` panics on a bad value; refuse it as an error instead.
-    o.dsn
-        .parse::<sentry::types::Dsn>()
-        .map_err(|e| format!("SENTRY_DSN: {e}"))?;
+    o.dsn.parse::<sentry::types::Dsn>()?;
     let rate = o
         .traces_sample_rate
         .unwrap_or(if o.production { 0.1 } else { 1.0 });

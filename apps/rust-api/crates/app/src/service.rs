@@ -170,7 +170,7 @@ async fn matching(
                 match result {
                     Ok(report) => tracing::info!(?report, "matching shard ended"),
                     Err(e) => {
-                        tracing::error!(err = %e, "matching shard failed; stopping the others");
+                        tracing::error!(error = %e, "matching shard failed; stopping the others");
                         failure.get_or_insert(e);
                     }
                 }

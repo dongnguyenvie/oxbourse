@@ -3,18 +3,21 @@ title: "OXB-14.24 Observability: request and job spans, typed library errors, lo
 id: OXB-14.24
 kind: phase
 plan: OXB-14
-status: todo
+status: done
 area: rust
 model: sonnet
 brainstorm: no
 priority: P2
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-14-24
 blocked_by: [OXB-14.9, OXB-14.16, OXB-14.23]
 specs: [OBS-1, ENG-585]
 created: 2026-12-09
-updated: "2026-12-09"
+updated: "2026-12-10"
 order: 24
+started: "2026-12-10"
+finished: "2026-12-10"
+minutes: 17
 ---
 
 # OXB-14.24 Observability: request and job spans, typed library errors, log field names
@@ -52,14 +55,17 @@ Span layer in the HTTP middleware and queue dispatch; `thiserror` enums; `error`
 
 ## Acceptance
 
-- [ ] Finding 1 no longer holds (re-check its file:line).
-- [ ] Finding 2 no longer holds (re-check its file:line).
-- [ ] Finding 3 no longer holds (re-check its file:line).
+- [x] Finding 1 no longer holds (re-check its file:line).
+- [x] Finding 2 no longer holds (re-check its file:line).
+- [x] Finding 3 no longer holds (re-check its file:line).
 
 ## Gates
 
-- [ ] `pnpm gates:rust`
-- [ ] `pnpm format:check`
+- [x] `pnpm gates:rust`
+- [x] `pnpm format:check`
 ## Notes
 
 ## Log
+
+- 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 17m: request/job spans in oxb_kernel_core::span (OBS-1 extended); thiserror enums for the String errors; error/member_id log fields. cargo test --workspace: 24 failures that predate this ticket (copytrading fixture inserts the dropped futures_markets.max_leverage column; 3 upload tests in files_support_notifications_flows answer 401, reproduced on the base).

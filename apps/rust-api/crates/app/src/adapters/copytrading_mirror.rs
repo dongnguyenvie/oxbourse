@@ -229,7 +229,7 @@ impl CopyBook {
             })
             .await
         {
-            tracing::warn!(account = %account, err = %e, "copy wallet: cancel failed");
+            tracing::warn!(account = %account, error = %e, "copy wallet: cancel failed");
         }
         let positions: Vec<(String, i64, String)> = {
             let mut guard = self.db.conn().acquire().await?;
@@ -272,7 +272,7 @@ impl CopyBook {
                 })
                 .await;
             if let Err(e) = placed {
-                tracing::warn!(account = %account, symbol, err = %e, "copy wallet: close failed");
+                tracing::warn!(account = %account, symbol, error = %e, "copy wallet: close failed");
             }
         }
         Ok(())

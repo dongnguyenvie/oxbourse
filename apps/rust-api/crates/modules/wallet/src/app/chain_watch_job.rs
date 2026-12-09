@@ -309,7 +309,7 @@ impl UseCases {
             tracing::error!(
                 alert = "wallet_deposit_reorged",
                 deposit_id = %d.id,
-                user_id = %d.user_id,
+                member_id = %d.user_id,
                 block = d.block_number,
                 "a credited deposit left the canonical chain: staff adjustment needed"
             );

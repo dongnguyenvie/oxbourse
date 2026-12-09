@@ -3598,6 +3598,7 @@ dependencies = [
  "apalis-redis",
  "apalis-sql",
  "chrono",
+ "oxb_kernel_core",
  "redis",
  "serde",
  "serde_json",
@@ -3705,6 +3706,7 @@ dependencies = [
  "chrono",
  "serde",
  "serde_json",
+ "tracing",
  "uuid",
  "validator",
 ]
@@ -3731,6 +3733,7 @@ dependencies = [
  "oxb_kernel_core",
  "serde",
  "serde_json",
+ "thiserror",
  "tokio",
  "tower",
  "tower-http 0.7.1",
