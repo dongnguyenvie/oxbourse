@@ -251,7 +251,7 @@ async fn funding(app: &App, user: &str, asset: &str, sub: &str) -> i128 {
         app,
         "SELECT b.balance::text FROM ledger_accounts a JOIN ledger_balances b ON b.account_id = a.id \
          WHERE a.owner_user_id = $1::uuid AND a.asset_id = $2::uuid AND a.book = 'real' \
-           AND a.wallet_type = 'funding' AND a.sub_balance = $3::ledger_sub_balance",
+           AND a.wallet_type = 'funding' AND a.sub_balance = $3::text",
         &[user, asset, sub],
     )
     .await

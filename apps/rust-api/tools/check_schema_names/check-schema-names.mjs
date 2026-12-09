@@ -20,6 +20,16 @@ function* rustFiles(dir) {
   }
 }
 
+// ENG-58: an operation carries one tag, a module folder name or `admin-` plus one (`health` is the
+// kernel's). A module is a folder of crates/modules that is not a `*_port` contract crate.
+const modules = new Set(
+  readdirSync(join(crates, 'modules')).filter(
+    (m) => !m.endsWith('_port') && statSync(join(crates, 'modules', m)).isDirectory(),
+  ),
+);
+const tagOk = (t) =>
+  t === 'health' || modules.has(t) || (t.startsWith('admin-') && modules.has(t.slice('admin-'.length)));
+
 const declared = new Map(); // component name -> [file:line]
 for (const file of rustFiles(crates)) {
   const lines = readFileSync(file, 'utf8').split('\n');
@@ -61,6 +71,17 @@ for (const file of rustFiles(crates)) {
   });
 }
 const bad = [];
+for (const file of rustFiles(crates)) {
+  readFileSync(file, 'utf8')
+    .split('\n')
+    .forEach((line, i) => {
+      const m = line.match(/^\s*tag\s*=\s*"([^"]+)"/);
+      if (m && !tagOk(m[1]))
+        bad.push(
+          `${relative(app, file)}:${i + 1}: tag "${m[1]}" names no module (ENG-58: a module folder name or admin-<module>)`,
+        );
+    });
+}
 for (const [n, at] of requestBodies) {
   const c = names.get(n) ?? n;
   if (!c.endsWith('Request')) bad.push(`${at}: request body ${c} must be named FooBarRequest (ENG-58)`);
@@ -70,7 +91,7 @@ for (const [c, at] of declared) {
     bad.push(`${at[0]}: ${c} must be FooBarRequest / FooBarResponse (ENG-58)`);
 }
 if (bad.length) {
-  console.error(`check:schema-names: ${bad.length} body name(s) break ENG-58`);
+  console.error(`check:schema-names: ${bad.length} name(s) break ENG-58`);
   for (const b of bad) console.error(`- ${b}`);
   process.exit(1);
 }
