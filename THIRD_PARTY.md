@@ -14,3 +14,9 @@ workspace).
 | Component | Path in this repo | Source URL | Commit | Licence |
 |-----------|-------------------|------------|--------|---------|
 | None yet  | -                 | -          | -      | -       |
+
+## Dependencies with a notice to keep
+
+| Package | Used in | Licence | Notice |
+|---------|---------|---------|--------|
+| `lightweight-charts` (TradingView) | `apps/web` chart feature (XUI-2) | Apache-2.0 | The chart keeps its `attributionLogo` (a TradingView link on the chart), as the licence's NOTICE requires. |

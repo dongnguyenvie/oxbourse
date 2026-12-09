@@ -879,5 +879,18 @@
       "title": "Giao dịch gần đây",
       "empty": "Chưa có giao dịch."
     }
+  },
+  "chart": {
+    "interval": "Khung thời gian",
+    "label": "Biểu đồ nến {symbol}",
+    "retry": "Thử lại",
+    "intervals": {
+      "1m": "1p",
+      "5m": "5p",
+      "15m": "15p",
+      "1h": "1g",
+      "4h": "4g",
+      "1d": "1N"
+    }
   }
 }
