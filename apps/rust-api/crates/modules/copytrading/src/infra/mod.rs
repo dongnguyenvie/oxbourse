@@ -3,6 +3,7 @@
 pub mod copy_wallets;
 pub mod lead_transfers;
 pub mod mirrors;
+pub mod profit_shares;
 
 use chrono::{DateTime, Utc};
 use oxb_kernel_db::{Conn, DbError};

@@ -4,6 +4,7 @@ use uuid::Uuid;
 
 use super::{CopyWallet, UseCases, member_lock};
 use crate::domain::copy_wallet::WalletStatus;
+use crate::domain::profit_share;
 use crate::infra::copy_wallets::{self, CopyWalletRow};
 
 /// The result of `unfollowLeadTrader`.
@@ -51,6 +52,15 @@ impl UseCases {
             let status = if input.close_positions {
                 WalletStatus::Unfollowing
             } else {
+                // The positions become the copier's own: the last profit share is taken now
+                // (CPY-33).
+                self.settle_profit_share(
+                    &mut tx,
+                    wallet.id,
+                    &profit_share::detach_period(wallet.id),
+                    now,
+                )
+                .await?;
                 WalletStatus::Detached
             };
             copy_wallets::set_status(
@@ -75,8 +85,8 @@ impl UseCases {
     }
 
     /// Returns what the wallet holds to the copier and closes it. The profit share due to the
-    /// lead trader (CPY-31) is taken from this amount by the settlement of OXB-9.4 before the
-    /// refund.
+    /// lead trader is settled first (CPY-31, CPY-33), unless the wallet is `detached`: its share
+    /// was taken at the unfollow and what it made since is the copier's own.
     async fn close_wallet(
         &self,
         tx: &mut Tx<'_>,
@@ -84,6 +94,10 @@ impl UseCases {
         close_positions: bool,
         now: chrono::DateTime<chrono::Utc>,
     ) -> Result<CopyWalletRow, AppError> {
+        if wallet.status != WalletStatus::Detached.as_str() {
+            self.settle_profit_share(tx, wallet.id, &profit_share::close_period(wallet.id), now)
+                .await?;
+        }
         let funds = self
             .accounts
             .available(tx, wallet.id, wallet.asset_id)

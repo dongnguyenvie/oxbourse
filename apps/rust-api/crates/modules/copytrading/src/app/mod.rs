@@ -22,6 +22,8 @@ mod mirror;
 mod place_my_lead_portfolio_order;
 mod set_my_lead_portfolio_leverage;
 mod transfer_my_lead_portfolio_funds;
+mod profit_share;
+mod settle_profit_shares_job;
 mod unfollow_lead_trader;
 mod update_my_copy_wallet;
 mod update_my_lead_portfolio;
