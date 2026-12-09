@@ -22,7 +22,7 @@ use oxb_mod_spot::app::{CancelAllSpotOrdersInput, Engine, PlaceSpotOrderInput, U
 use oxb_mod_spot::domain::{Market, OrderRequest, OrderType, Side, TimeInForce};
 use rust_decimal::Decimal;
 
-use crate::adapters::{SpotLedger, SpotMatching};
+use crate::adapters::{SpotAssets, SpotAudit, SpotLedger, SpotMatching};
 use crate::{AppRunError, Runtime};
 
 pub use config::{ConfigError, MmConfig};
@@ -101,6 +101,8 @@ pub async fn run(
             max_inflight: cfg.engine.max_inflight,
         },
         deps.guards.clone(),
+        Arc::new(SpotAssets::new(deps)),
+        Arc::new(SpotAudit::new(deps)),
     );
     let index = EventLogIndex::new(deps.eventlog.clone());
     let mut bot = Bot {

@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
+
 use oxb_kernel_core::AppError;
 use oxb_kernel_db::Tx;
 use oxb_kernel_platform::Deps;
@@ -41,7 +42,7 @@ impl SpotAssets {
     /// A reader over the shared components; it only wires structs.
     pub fn new(deps: &Deps) -> Self {
         Self {
-            reader: AssetsModule::new(deps).reader(),
+            reader: AssetsModule::new(deps, Arc::new(super::AssetsAdmin::new(deps))).reader(),
         }
     }
 }
