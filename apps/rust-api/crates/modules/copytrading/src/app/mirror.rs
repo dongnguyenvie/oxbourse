@@ -5,32 +5,40 @@
 //!   cursors are read in stream order; each moves the lead position the stream built (CPY-26) and
 //!   writes one `pending` copy per active wallet with the wallet's controls at that sequence, in the
 //!   transaction that moves the cursor. A crash loses nothing and a replay doubles nothing.
-//! - **Copiers** ([`MirrorEngine::work`]): each wallet has its own task and a bounded wake queue
-//!   (CPY-23); it works its pending copies in fill order: sizing ([`crate::domain::mirror`]), the
-//!   margin moved from the wallet's funds after checking they hold it (a ledger system account may
-//!   go below zero, a copy wallet must not), then reduce-only and opening IOC orders through the
-//!   normal futures order path keyed `copy:<leadFillKey>:<r|o>` (CPY-22). A refusal or an error is
-//!   recorded on that copy and never reaches another copier or the lead.
+//! - **Copiers** ([`MirrorEngine::work_chunk`]): a woken wallet is queued once (CPY-23) and worked
+//!   in a batch of up to [`BATCH`] wallets, a wallet in one batch at a time so its copies go in
+//!   fill order. One transaction takes the oldest pending copy of each wallet of the batch: sizing
+//!   ([`crate::domain::mirror`]), the margin moved from the wallet's funds after checking they hold
+//!   it (a ledger system account may go below zero, a copy wallet must not); then the batch's
+//!   reduce-only and opening IOC orders go through the normal futures order path at once, keyed
+//!   `copy:<leadFillKey>:<r|o>` (CPY-22), and their outcomes are written in one statement: two
+//!   commits per batch instead of two per copier (CPY-24). A batch whose transaction fails splits
+//!   in halves, worked at once, down to the one wallet that fails, which leaves the batch and is
+//!   worked alone ([`MirrorEngine::work`]): a refusal or an error is recorded on that copy and
+//!   never reaches another copier or the lead.
 //! - **Housekeeping** ([`MirrorEngine::housekeep`]): the max loss stop (CPY-13), and wallets that
 //!   wait for their last position to close (`unfollowing`, `detached`, CPY-18) close through
 //!   `unfollowLeadTrader`.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::future::Future;
+use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use async_trait::async_trait;
+use futures_util::StreamExt;
 use oxb_kernel_core::{AppError, Clock};
 use oxb_kernel_db::{Db, Tx};
 use oxb_kernel_platform::BackgroundTask;
 use rust_decimal::Decimal;
-use tokio::sync::mpsc;
+use tokio::sync::{Notify, Semaphore};
 use uuid::Uuid;
 
 use super::{UnfollowLeadTraderInput, UseCases};
 use crate::domain::copy_wallet::{CopyMode, WalletStatus};
 use crate::domain::mirror::{self, Copier, LeadFill, MarketRules, Plan, Side, Skip};
-use crate::infra::mirrors::{self, CursorRow, FanOut, MirrorRow, Outcome, WalletState};
+use crate::infra::mirrors::{self, CursorRow, FanOut, MirrorRow, Outcome, Settle, WalletState};
 
 /// How often the fan-out reads new lead fills (CPY-24).
 const POLL: Duration = Duration::from_millis(50);
@@ -40,11 +48,12 @@ const HOUSEKEEPING: Duration = Duration::from_secs(2);
 const FILL_BATCH: i64 = 200;
 /// Wallets worked by one recovery or housekeeping pass.
 const PASS_LIMIT: i64 = 1_000;
-/// The wake queue of one copier (CPY-23): a full queue already holds a wake, so the fan-out
-/// never waits on a copier.
-const QUEUE_CAPACITY: usize = 4;
-/// A copier task with nothing to do for this long ends; the next wake starts another.
-const IDLE: Duration = Duration::from_secs(30);
+/// Wallets worked by one batch transaction (CPY-24): 1 000 copiers are 20 batches, 40 commits.
+pub const BATCH: usize = 50;
+/// Batches worked at once, at most; bounded further by half the pool.
+pub const MAX_BATCHES: usize = 16;
+/// The after-copy work (sweep, max loss stop) of a batch run at once.
+const AFTER_COPY_CONCURRENCY: usize = 8;
 /// Tries of a copy that fails with a server error before it is recorded `failed`.
 const MAX_ATTEMPTS: i32 = 5;
 
@@ -196,6 +205,12 @@ fn described(e: &AppError) -> String {
     format!("{}: {}", e.code(), e.message())
 }
 
+/// Told the wallets of each copy recorded, as soon as it is.
+pub type Worked<'a> = &'a (dyn Fn(&[Uuid]) + Send + Sync);
+
+/// A batch's work: the wallets worked in a batch, and the ones worked alone.
+type BatchFuture<'a> = Pin<Box<dyn Future<Output = (Vec<Uuid>, Vec<Uuid>)> + Send + 'a>>;
+
 /// The mirroring engine of one process.
 pub struct MirrorEngine {
     db: Db,
@@ -204,8 +219,25 @@ pub struct MirrorEngine {
     venue: Arc<dyn MirrorVenue>,
     /// `COPY_MAX_SLIPPAGE_BPS` of the config: the cap of a portfolio that sets none (CPY-74).
     default_slippage_bps: u32,
-    /// The wake queue of each copy wallet with a running task.
-    queues: Mutex<HashMap<Uuid, mpsc::Sender<()>>>,
+    /// The woken wallets waiting for a batch, and the ones in a batch.
+    wakes: Mutex<Wakes>,
+    /// Signals the dispatcher that `wakes.ready` holds wallets.
+    woken: Notify,
+    /// The batches worked at once.
+    batches: Arc<Semaphore>,
+}
+
+/// The wake set of the copiers (CPY-23): a wallet is queued at most once, so its queue is bounded
+/// and the fan-out never waits on a copier.
+#[derive(Default)]
+struct Wakes {
+    /// Woken wallets in wake order, each once.
+    ready: Vec<Uuid>,
+    queued: HashSet<Uuid>,
+    /// Wallets in a batch now.
+    running: HashSet<Uuid>,
+    /// Wallets woken while in a batch: queued again when it ends.
+    again: HashSet<Uuid>,
 }
 
 impl MirrorEngine {
@@ -217,22 +249,28 @@ impl MirrorEngine {
         venue: Arc<dyn MirrorVenue>,
         default_slippage_bps: u32,
     ) -> Self {
+        let pool = usize::try_from(db.pool().options().get_max_connections()).unwrap_or(2);
+        let batches = (pool / 2).clamp(1, MAX_BATCHES);
         Self {
             db,
             clock,
             cases,
             venue,
             default_slippage_bps,
-            queues: Mutex::new(HashMap::new()),
+            wakes: Mutex::new(Wakes::default()),
+            woken: Notify::new(),
+            batches: Arc::new(Semaphore::new(batches)),
         }
     }
 
-    /// The fan-out loop and the housekeeping loop; the copier tasks start from them.
+    /// The fan-out loop, the copier dispatcher and the housekeeping loop.
     pub fn tasks(self: &Arc<Self>) -> Vec<BackgroundTask> {
         let fan = Arc::clone(self);
+        let dispatch = Arc::clone(self);
         let house = Arc::clone(self);
         vec![
             Box::pin(async move { fan.run_fan_out().await }),
+            Box::pin(async move { dispatch.run_dispatch().await }),
             Box::pin(async move { house.run_housekeeping().await }),
         ]
     }
@@ -365,49 +403,223 @@ impl MirrorEngine {
         Ok(woken)
     }
 
-    /// Wakes the copier task of `wallet`, starting it when none runs. Never waits (CPY-23).
-    fn wake(self: &Arc<Self>, wallet: Uuid) {
-        let Ok(mut queues) = self.queues.lock() else {
+    /// Queues `wallet` for a batch; a wallet in a batch now is queued again when it ends. Never
+    /// waits (CPY-23).
+    fn wake(&self, wallet: Uuid) {
+        let Ok(mut wakes) = self.wakes.lock() else {
             return;
         };
-        if let Some(sender) = queues.get(&wallet) {
-            match sender.try_send(()) {
-                Ok(()) | Err(mpsc::error::TrySendError::Full(())) => return,
-                Err(mpsc::error::TrySendError::Closed(())) => {
-                    queues.remove(&wallet);
-                }
-            }
+        if wakes.running.contains(&wallet) {
+            wakes.again.insert(wallet);
+        } else if wakes.queued.insert(wallet) {
+            wakes.ready.push(wallet);
         }
-        let (sender, receiver) = mpsc::channel(QUEUE_CAPACITY);
-        let _ = sender.try_send(());
-        queues.insert(wallet, sender);
-        let engine = Arc::clone(self);
-        tokio::spawn(async move { engine.copier(wallet, receiver).await });
+        drop(wakes);
+        self.woken.notify_one();
     }
 
-    /// The task of one copy wallet: works its pending copies on each wake until idle.
-    async fn copier(self: Arc<Self>, wallet: Uuid, mut wakes: mpsc::Receiver<()>) {
-        while let Ok(Some(())) = tokio::time::timeout(IDLE, wakes.recv()).await {
-            loop {
-                match self.work(wallet).await {
-                    Ok(true) => {}
-                    Ok(false) => break,
-                    Err(e) => {
-                        tracing::warn!(wallet = %wallet, err = %e, "copy mirroring: copier failed");
-                        break;
+    /// Takes the queued wallets into batches of [`BATCH`], each on its own task, at most
+    /// [`MAX_BATCHES`] at once.
+    async fn run_dispatch(self: Arc<Self>) {
+        loop {
+            self.woken.notified().await;
+            let ready = {
+                let Ok(mut wakes) = self.wakes.lock() else {
+                    return;
+                };
+                let ready = std::mem::take(&mut wakes.ready);
+                for w in &ready {
+                    wakes.queued.remove(w);
+                    wakes.running.insert(*w);
+                }
+                ready
+            };
+            for chunk in ready.chunks(BATCH) {
+                let Ok(permit) = Arc::clone(&self.batches).acquire_owned().await else {
+                    return;
+                };
+                let engine = Arc::clone(&self);
+                let chunk = chunk.to_vec();
+                tokio::spawn(async move {
+                    engine.work_chunk(&chunk, &|_| {}).await;
+                    drop(permit);
+                    engine.release(&chunk);
+                });
+            }
+        }
+    }
+
+    /// Works the wallets of one batch until none has a pending copy left. `worked` is told the
+    /// wallets of each copy recorded, as soon as it is (the CPY-24 bench times them). A wallet
+    /// whose copy failed its batch transaction leaves the batch: its next copies are worked alone,
+    /// so a copier that keeps failing never holds up the others again.
+    pub async fn work_chunk(&self, chunk: &[Uuid], worked: Worked<'_>) {
+        let mut group = chunk.to_vec();
+        let mut alone = Vec::new();
+        while !group.is_empty() {
+            let (more, failing) = self.work_batch(group, worked).await;
+            alone.extend(failing);
+            group = more;
+        }
+        alone.sort_unstable();
+        alone.dedup();
+        futures_util::stream::iter(alone)
+            .for_each_concurrent(AFTER_COPY_CONCURRENCY, |wallet| async move {
+                loop {
+                    match self.work(wallet).await {
+                        Ok(true) => worked(&[wallet]),
+                        Ok(false) => break,
+                        Err(e) => {
+                            tracing::warn!(wallet = %wallet, err = %e, "copy mirroring: copier failed");
+                            break;
+                        }
                     }
                 }
+            })
+            .await;
+    }
+
+    /// Ends a batch: a wallet woken meanwhile is queued again.
+    fn release(&self, chunk: &[Uuid]) {
+        let Ok(mut wakes) = self.wakes.lock() else {
+            return;
+        };
+        let mut requeued = false;
+        for w in chunk {
+            wakes.running.remove(w);
+            if wakes.again.remove(w) && wakes.queued.insert(*w) {
+                wakes.ready.push(*w);
+                requeued = true;
             }
         }
         drop(wakes);
-        if let Ok(mut queues) = self.queues.lock()
-            && queues.get(&wallet).is_some_and(mpsc::Sender::is_closed)
-        {
-            queues.remove(&wallet);
+        if requeued {
+            self.woken.notify_one();
         }
     }
 
-    /// Works the oldest pending copy of `wallet` (CPY-21..CPY-23); `true` when there may be more.
+    /// Works the oldest pending copy of each wallet of `group` (CPY-21..CPY-24): one transaction
+    /// sizes and funds them all, the orders go out at once, one statement records them. Returns
+    /// the wallets that worked a copy in a batch (they may have more), and the ones worked alone.
+    /// When the transaction fails the batch splits in halves, worked at once, down to the one
+    /// wallet whose copy fails, worked alone by [`MirrorEngine::work`] so its error is recorded on
+    /// its copy and the others go on.
+    fn work_batch<'a>(&'a self, group: Vec<Uuid>, worked: Worked<'a>) -> BatchFuture<'a> {
+        Box::pin(async move {
+            match self.prepare_batch(&group).await {
+                Ok(batch) => {
+                    let ids = self.complete(batch, worked).await;
+                    (ids, Vec::new())
+                }
+                Err(e) if group.len() > 1 => {
+                    tracing::debug!(err = %e, size = group.len(), "copy mirroring: batch splits");
+                    let mut a = group;
+                    let b = a.split_off(a.len() / 2);
+                    let ((mut more, mut alone), (more_b, alone_b)) = futures_util::future::join(
+                        self.work_batch(a, worked),
+                        self.work_batch(b, worked),
+                    )
+                    .await;
+                    more.extend(more_b);
+                    alone.extend(alone_b);
+                    (more, alone)
+                }
+                Err(_) => {
+                    let wallet = group[0];
+                    match self.work(wallet).await {
+                        Ok(true) => worked(&[wallet]),
+                        Ok(false) => {}
+                        Err(e) => {
+                            tracing::warn!(wallet = %wallet, err = %e, "copy mirroring: copier failed");
+                        }
+                    }
+                    (Vec::new(), vec![wallet])
+                }
+            }
+        })
+    }
+
+    /// Places the orders of a prepared batch at once, records their outcomes in one statement,
+    /// then runs the after-copy work; returns the wallets of the batch.
+    async fn complete(&self, prepared: Vec<Batched>, worked: Worked<'_>) -> Vec<Uuid> {
+        // each copier's own orders, keyed by its copy (CPY-22)
+        let placed = futures_util::future::join_all(prepared.iter().map(|p| async move {
+            match &p.job {
+                Some(job) => Some(self.place(&p.row, job).await),
+                None => None,
+            }
+        }))
+        .await;
+        let settled: Vec<(i64, Settle)> = prepared
+            .iter()
+            .zip(placed)
+            .filter_map(|(p, outcome)| outcome.map(|o| (p.row.id, settle(&p.row, o))))
+            .collect();
+        let now = self.clock.now();
+        if let Err(e) = mirrors::settle_many(self.db.conn(), &settled, now).await {
+            tracing::warn!(err = %e, "copy mirroring: batch record failed, one by one");
+            for row in &settled {
+                if let Err(e) =
+                    mirrors::settle_many(self.db.conn(), std::slice::from_ref(row), now).await
+                {
+                    tracing::warn!(copy = row.0, err = %e, "copy mirroring: record failed");
+                }
+            }
+        }
+        let ids: Vec<Uuid> = prepared.iter().map(|p| p.state.id).collect();
+        worked(&ids);
+        futures_util::stream::iter(prepared.iter())
+            .for_each_concurrent(AFTER_COPY_CONCURRENCY, |p| {
+                self.after_copy(&p.state, &p.row)
+            })
+            .await;
+        ids
+    }
+
+    /// The transaction of a batch: locks its wallets (one held by another worker is left out),
+    /// takes the oldest pending copy of each, sizes and funds them, and records the copies that
+    /// place nothing. Any error rolls back the whole batch.
+    async fn prepare_batch(&self, wallets: &[Uuid]) -> Result<Vec<Batched>, AppError> {
+        let now = self.clock.now();
+        let mut tx = self.db.begin().await?;
+        let states = mirrors::lock_wallets(tx.conn(), wallets).await?;
+        if states.is_empty() {
+            tx.rollback().await?;
+            return Ok(Vec::new());
+        }
+        let ids: Vec<Uuid> = states.iter().map(|w| w.id).collect();
+        let mut states: HashMap<Uuid, WalletState> =
+            states.into_iter().map(|w| (w.id, w)).collect();
+        let rows = mirrors::next_pending_many(tx.conn(), &ids).await?;
+        let mut batch = Vec::with_capacity(rows.len());
+        let mut done = Vec::new();
+        for row in rows {
+            let Some(state) = states.remove(&row.wallet_id) else {
+                continue;
+            };
+            let job = if state.status == WalletStatus::Active.as_str() {
+                match self.copy(&mut tx, &state, &row).await? {
+                    Prepared::Done(outcome) => {
+                        done.push((row.id, Settle::Finish(outcome)));
+                        None
+                    }
+                    Prepared::Place(job) => Some(job),
+                }
+            } else {
+                let outcome = failed("COPY_NOT_ACTIVE: the copy wallet no longer copies");
+                done.push((row.id, Settle::Finish(outcome)));
+                None
+            };
+            batch.push(Batched { state, row, job });
+        }
+        mirrors::settle_many(tx.conn(), &done, now).await?;
+        // the margin moved is durable before any order can use it
+        tx.commit().await?;
+        Ok(batch)
+    }
+
+    /// Works the oldest pending copy of `wallet` alone (CPY-21..CPY-23); `true` when there may be
+    /// more.
     pub async fn work(&self, wallet: Uuid) -> Result<bool, AppError> {
         let now = self.clock.now();
         let mut tx = self.db.begin().await?;
@@ -451,24 +663,8 @@ impl MirrorEngine {
         row: &MirrorRow,
         outcome: Result<Outcome<'static>, AppError>,
     ) -> Result<(), AppError> {
-        let now = self.clock.now();
-        match outcome {
-            Ok(o) => mirrors::finish(self.db.conn(), row.id, &o, now).await?,
-            Err(e) if e.is_server_error() && row.attempts + 1 < MAX_ATTEMPTS => {
-                mirrors::retry(self.db.conn(), row.id, &described(&e), now).await?;
-            }
-            Err(e) => {
-                let o = Outcome {
-                    status: "failed",
-                    reduce_quantity: None,
-                    reduce_order_id: None,
-                    open_quantity: None,
-                    open_order_id: None,
-                    error: Some(described(&e)),
-                };
-                mirrors::finish(self.db.conn(), row.id, &o, now).await?;
-            }
-        }
+        let one = [(row.id, settle(row, outcome))];
+        mirrors::settle_many(self.db.conn(), &one, self.clock.now()).await?;
         Ok(())
     }
 
@@ -728,6 +924,26 @@ impl MirrorEngine {
             })
             .await?;
         Ok(())
+    }
+}
+
+/// A copy of a batch, sized and funded.
+struct Batched {
+    state: WalletState,
+    row: MirrorRow,
+    /// The orders to place; `None` when the copy is already recorded.
+    job: Option<Job>,
+}
+
+/// What one try of a copy leaves on its row: a server error is tried again, at most
+/// [`MAX_ATTEMPTS`] times, then the copy is `failed` (CPY-27).
+fn settle(row: &MirrorRow, outcome: Result<Outcome<'static>, AppError>) -> Settle {
+    match outcome {
+        Ok(o) => Settle::Finish(o),
+        Err(e) if e.is_server_error() && row.attempts + 1 < MAX_ATTEMPTS => {
+            Settle::Retry(described(&e))
+        }
+        Err(e) => Settle::Finish(failed(&described(&e))),
     }
 }
 
