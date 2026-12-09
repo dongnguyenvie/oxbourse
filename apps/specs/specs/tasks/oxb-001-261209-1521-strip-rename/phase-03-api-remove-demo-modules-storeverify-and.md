@@ -3,7 +3,7 @@ title: "OXB-1.3 API: remove demo modules, storeverify and imageproc, rebind port
 id: OXB-1.3
 kind: phase
 plan: OXB-1
-status: in-progress
+status: done
 area: rust
 model: opus
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 3
 started: "2026-12-09"
-started_at: "2026-12-09T08:49:25.174Z"
+finished: "2026-12-09"
+minutes: 6
 ---
 
 # OXB-1.3 API: remove demo modules, storeverify and imageproc, rebind ports to no-ops
@@ -67,3 +68,4 @@ EXC-4; rules not yet specified are written into the spec in the same commit (ENG
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 6m: demo modules, storeverify, imageproc removed; kept ports on adapters/noop.rs; gates:rust green
