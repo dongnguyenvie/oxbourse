@@ -38,11 +38,11 @@ XUI-6; rules not yet specified are written into the spec in the same commit (ENG
      one list two phases append to; a shared root file (package.json scripts, lockfile) names its owner. -->
 
 - Create: `apps/web/app/features/wallet/` deposit, withdraw, step-up, history components and composables
-- Modify: `apps/web/app/views/app/wallet/view.vue`, `apps/web/app/features/wallet/index.ts`, `apps/web/i18n/locales/{en,vi}.json`, `apps/web/orval.config.ts`, `apps/specs/specs/oxbourse/trading-web.md` (XUI-10)
+- Modify: `apps/web/app/views/app/wallet/view.vue`, `apps/web/app/features/wallet/index.ts`, `apps/web/i18n/locales/{en,vi}.json`, `apps/web/orval.config.ts`, `apps/specs/specs/oxbourse/trading-web.md` (XUI-17)
 
 ## Steps
 
-1. Add the `wallet` tag to the member Orval outputs; build deposit dialog (QR, Sepolia warning), withdraw dialog (email step-up code, then `createWithdrawal`), withdrawal history; wire into the wallet view; EN and VI keys; spec XUI-10.
+1. Add the `wallet` tag to the member Orval outputs; build deposit dialog (QR, Sepolia warning), withdraw dialog (email step-up code, then `createWithdrawal`), withdrawal history; wire into the wallet view; EN and VI keys; spec XUI-17.
 
 ## Acceptance
 
@@ -61,4 +61,4 @@ XUI-6; rules not yet specified are written into the spec in the same commit (ENG
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
-- 2026-12-09 in-progress → done (Dong Nguyen) in 14m: Deposit (address, QR, Sepolia warning), withdraw with email step-up, withdrawal history on the wallet page; EN/VI; XUI-10
+- 2026-12-09 in-progress → done (Dong Nguyen) in 14m: Deposit (address, QR, Sepolia warning), withdraw with email step-up, withdrawal history on the wallet page; EN/VI; XUI-17
