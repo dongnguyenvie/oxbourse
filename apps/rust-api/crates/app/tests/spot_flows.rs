@@ -39,6 +39,7 @@ use oxb_mod_ledger::port::{
     SubBalance, WalletType,
 };
 use oxb_mod_ledger::{Ledger, LedgerModule};
+use oxb_mod_marketdata::MarketdataModule;
 use oxb_mod_spot::app::{Answers, Engine, Matching, PlaceSpotOrderInput, UseCases};
 use oxb_mod_spot::domain::{
     Answer, EngineEvent, EngineOrder, MarketSpec, OrderRequest, OrderStatus, OrderType, Outcome,
@@ -233,7 +234,7 @@ async fn harness(mode: Mode) -> Option<H> {
         Arc::new(SpotNotify::new(&deps)),
         Engine {
             matching: matching.clone(),
-            depth: Arc::new(SpotDepth::new(&deps)),
+            depth: Arc::new(SpotDepth::new(MarketdataModule::new(&deps).depth())),
             shards: BTreeMap::from([(symbol.clone(), shard)]),
             max_inflight: 1_000,
             place_ttl: TTL,

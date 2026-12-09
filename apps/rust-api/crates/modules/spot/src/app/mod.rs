@@ -47,7 +47,6 @@ use oxb_infra_events::Publisher;
 use oxb_infra_queue::Queue;
 use oxb_kernel_core::{AppError, Clock};
 use oxb_kernel_db::{Db, Tx};
-use oxb_kernel_platform::BackgroundTask;
 pub use oxb_mod_admin_port::StaffAction;
 pub use oxb_mod_apikeys_port::{ApiPrincipal, KeyRequest, RateClass, SignedRequest};
 pub use oxb_mod_ledger_port::NewHold;
@@ -192,16 +191,12 @@ pub trait Matching: Send + Sync {
     async fn answers(&self, shard: u32, from: u64) -> Result<Box<dyn Answers>, AppError>;
 }
 
-/// The public depth of the books (MKD-12, MKD-13): the feed that reads the event records and the
-/// snapshot it serves. `oxb_app` implements it over `oxb_app::marketdata` (ENG-581, ENG-583).
+/// The public depth of the books (MKD-12, MKD-13): the snapshot the market-data feeds keep.
+/// `oxb_app` implements it over `oxb_mod_marketdata_port` (ENG-583).
 #[async_trait]
 pub trait Depth: Send + Sync {
     /// The top levels of `symbol`; `None` while the feed has not seen the symbol.
     async fn snapshot(&self, symbol: &str) -> Result<Option<GetSpotDepth>, AppError>;
-
-    /// The feed of each shard in `shards`: it builds the books from the event records and
-    /// publishes `depth.<symbol>`, `trades.<symbol>` and `ticker.<symbol>` (MKD-20).
-    fn feeds(&self, shards: &[u32]) -> Vec<BackgroundTask>;
 }
 
 /// A reader of event records ([`Matching::answers`]).
@@ -349,14 +344,6 @@ impl UseCases {
     /// The signer, when wired.
     pub(crate) fn signer(&self) -> Option<&Arc<dyn Signer>> {
         self.signer.as_ref()
-    }
-
-    /// The public market-data feed of each shard of `ENGINE_SHARDS` (MKD-13).
-    pub fn feeds(&self) -> Vec<BackgroundTask> {
-        let shards: BTreeSet<u32> = self.engine.shards.values().copied().collect();
-        self.engine
-            .depth
-            .feeds(&shards.into_iter().collect::<Vec<_>>())
     }
 
     /// One projector per shard of `ENGINE_SHARDS` (SPT-13).

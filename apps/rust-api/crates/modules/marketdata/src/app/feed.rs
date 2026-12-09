@@ -1,4 +1,4 @@
-//! Public spot market data from engine events (MKD-10, MKD-12, MKD-20): the order-book depth with
+//! Public market data from engine events (MKD-10, MKD-12, MKD-20): the order-book depth with
 //! sequence numbers, public trades and the ticker of every symbol of a shard, rebuilt by reading
 //! `evt.spot.<shard>` and published on `depth.<symbol>`, `trades.<symbol>` and `ticker.<symbol>`.
 //!
@@ -9,14 +9,6 @@
 //! Prices are ticks and sizes lots, as integers in decimal strings (EXC-10): a client scales them
 //! with the market config.
 
-mod candles;
-mod service;
-mod view;
-
-pub use candles::{CandleFold, Units, UnitsSource};
-
-pub(crate) use service::spawn_replay;
-
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -26,7 +18,8 @@ use oxb_infra_eventlog::{EventLog, EventLogError, Subject};
 use oxb_infra_realtime::{RealtimeError, StreamSender};
 use serde_json::json;
 
-pub use view::{DepthDiff, DepthSnapshot, MarketView, PublicTrade, Ticker, Update};
+use super::candle_fold::CandleFold;
+use super::view::{DepthSnapshot, MarketView, Ticker, Update};
 
 /// Levels per side of a depth snapshot (MKD-10).
 pub const DEPTH_LEVELS: usize = 20;
@@ -194,7 +187,7 @@ impl DepthSnapshot {
     }
 }
 
-fn levels(l: &[(u64, u128)]) -> Vec<[String; 2]> {
+pub(super) fn levels(l: &[(u64, u128)]) -> Vec<[String; 2]> {
     l.iter()
         .map(|(p, q)| [p.to_string(), q.to_string()])
         .collect()

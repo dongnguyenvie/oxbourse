@@ -49,6 +49,7 @@ oxb_mod_faucet = { path = "../modules/faucet" }
 oxb_mod_spot = { path = "../modules/spot" }
 oxb_mod_apikeys = { path = "../modules/apikeys" }
 oxb_mod_marketdata = { path = "../modules/marketdata" }
+oxb_mod_marketdata_port = { path = "../modules/marketdata_port" }
 oxb_mod_futures = { path = "../modules/futures" }
 oxb_engine_matching = { path = "../engines/matching" }
 oxb_engine_risk = { path = "../engines/risk" }
