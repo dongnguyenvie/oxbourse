@@ -24,7 +24,7 @@ use std::sync::Arc;
 use oxb_kernel_platform::{BackgroundTask, Deps, Module, ModuleRouter};
 use oxb_mod_realtime_port::{Event, Source};
 
-use crate::app::{Engine, Feeds, Funds, Matching, Risk, Signer, UseCases};
+use crate::app::{Audit, Book, Engine, Feeds, Funds, Matching, Risk, Signer, UseCases};
 use crate::http::compat::Compat;
 
 /// What the module consumes of other modules, engines and services (ENG-583).
@@ -37,6 +37,10 @@ pub struct Providers {
     pub risk: Arc<dyn Risk>,
     /// The mark and funding logs of the risk service (RSK-8, RSK-32).
     pub feeds: Arc<dyn Feeds>,
+    /// The audit log of staff actions (XAD-32).
+    pub audit: Arc<dyn Audit>,
+    /// The ledger's insurance fund, read-only (XAD-32).
+    pub book: Arc<dyn Book>,
     /// The check of signed compat requests (XAP-7, XAP-30).
     pub signer: Arc<dyn Signer>,
 }
@@ -66,6 +70,8 @@ impl FuturesModule {
             },
             providers.risk,
             providers.feeds,
+            providers.audit,
+            providers.book,
             deps.realtime.clone(),
             deps.guards.clone(),
         ));

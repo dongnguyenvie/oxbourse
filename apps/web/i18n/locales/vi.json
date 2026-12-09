@@ -76,7 +76,8 @@
       },
       "assets": "Tài sản và mạng",
       "ledger": "Sổ cái",
-      "markets": "Thị trường"
+      "markets": "Thị trường",
+      "futuresRisk": "Rủi ro hợp đồng tương lai"
     }
   },
   "auth": {
@@ -808,6 +809,90 @@
         "button": "Mở lại",
         "done": "Đã mở lại {symbol}."
       }
+    },
+    "futuresRisk": {
+      "title": "Rủi ro hợp đồng tương lai",
+      "refresh": "Làm mới",
+      "allSymbols": "Tất cả cặp",
+      "tabs": {
+        "positions": "Vị thế",
+        "liquidations": "Thanh lý",
+        "funding": "Phí tài trợ",
+        "insurance": "Quỹ bảo hiểm",
+        "params": "Tham số rủi ro"
+      },
+      "columns": {
+        "symbol": "Cặp",
+        "member": "Thành viên",
+        "direction": "Hướng",
+        "quantity": "Số lượng",
+        "entry": "Giá vào",
+        "mark": "Giá đánh dấu",
+        "liquidation": "Giá thanh lý",
+        "margin": "Ký quỹ",
+        "leverage": "Đòn bẩy",
+        "ratio": "Tỷ lệ ký quỹ",
+        "date": "Ngày",
+        "reference": "Tham chiếu",
+        "volume": "Giá trị chuyển",
+        "fundDelta": "Thay đổi quỹ",
+        "kind": "Loại",
+        "fundingTime": "Thời điểm tài trợ",
+        "rate": "Tỷ lệ",
+        "markTicks": "Giá đánh dấu (tick)",
+        "skipped": "Bỏ qua",
+        "status": "Trạng thái",
+        "maxLeverage": "Đòn bẩy tối đa",
+        "mmr": "Ký quỹ duy trì",
+        "fees": "Phí maker / taker",
+        "last": "Giá khớp gần nhất"
+      },
+      "positions": {
+        "hint": "Các vị thế đang mở, tỷ lệ ký quỹ cao nhất trước. Tỷ lệ từ 1 trở lên sẽ bị thanh lý.",
+        "empty": "Không có vị thế đang mở."
+      },
+      "liquidations": {
+        "hint": "Các bút toán thanh lý trong sổ cái, mới nhất trước. Số tiền tính theo đơn vị nhỏ nhất của tài sản thanh toán.",
+        "empty": "Chưa có thanh lý."
+      },
+      "funding": {
+        "next": "Lần tài trợ tới: {time}",
+        "empty": "Chưa có kỳ tài trợ."
+      },
+      "insurance": {
+        "balance": "Quỹ bảo hiểm ({asset}), đơn vị nhỏ nhất",
+        "scale": "1 đơn vị = 10^-{scale} tài sản. Số âm nghĩa là quỹ không đủ bù lỗ.",
+        "paused": "Đang chỉ giảm vị thế:",
+        "none": "không có",
+        "flows": "Bút toán của quỹ",
+        "empty": "Chưa có bút toán của quỹ."
+      },
+      "params": {
+        "hint": "Tham số rủi ro của từng thị trường perp. Thay đổi thực hiện trong cấu hình thị trường.",
+        "empty": "Không có thị trường perp."
+      },
+      "enums": {
+        "direction": {
+          "LONG": "Mua (long)",
+          "SHORT": "Bán (short)",
+          "FLAT": "Không vị thế"
+        },
+        "kind": {
+          "liquidation": "Thanh lý",
+          "funding": "Tài trợ",
+          "insurance": "Bảo hiểm",
+          "adjustment": "Điều chỉnh"
+        },
+        "skipped": {
+          "noMark": "Không có giá đánh dấu",
+          "noSamples": "Không có mẫu premium"
+        },
+        "marketStatus": {
+          "TRADING": "Đang giao dịch",
+          "REDUCE_ONLY": "Chỉ giảm vị thế",
+          "HALTED": "Tạm dừng"
+        }
+      }
     }
   },
   "legal": {
@@ -1079,6 +1164,11 @@
         "detail": {
           "title": "Spot trading (cần dịch)"
         }
+      },
+      "futures": {
+        "detail": {
+          "title": "Giao dịch futures"
+        }
       }
     }
   },
@@ -1247,6 +1337,79 @@
       "MARKET_HALTED": "Thị trường đang tạm dừng. Bạn chỉ có thể hủy lệnh, không đặt lệnh mới.",
       "UNKNOWN_SYMBOL": "Thị trường này không tồn tại.",
       "ORDER_NOT_OPEN": "Lệnh này không còn mở.",
+      "ENGINE_BUSY": "Thị trường đang bận. Hãy thử lại sau giây lát.",
+      "ENGINE_UNAVAILABLE": "Không kết nối được thị trường. Hãy thử lại sau giây lát.",
+      "IDEMPOTENCY_CONFLICT": "Khóa lệnh này đã dùng cho một lệnh khác. Hãy thử lại."
+    }
+  },
+  "futuresTrade": {
+    "title": "Hợp đồng tương lai vĩnh cửu {symbol}",
+    "market": "Thị trường",
+    "lastPrice": "Giá gần nhất",
+    "markPrice": "Giá đánh dấu",
+    "maxLeverage": "Đòn bẩy tối đa",
+    "halted": "Tạm dừng",
+    "unknown": "Thị trường này không tồn tại",
+    "unknownHint": "Không có thị trường vĩnh cửu nào tên {symbol}. Hãy chọn một thị trường trong danh sách.",
+    "positions": "Vị thế",
+    "form": {
+      "title": "Đặt lệnh",
+      "side": {
+        "BUY": "Mua / Long",
+        "SELL": "Bán / Short"
+      },
+      "type": "Loại lệnh",
+      "kind": {
+        "LIMIT": "Giới hạn",
+        "MARKET": "Thị trường"
+      },
+      "tif": "Hiệu lực lệnh",
+      "tifs": {
+        "GTC": "Đến khi hủy",
+        "IOC": "Khớp ngay hoặc hủy",
+        "FOK": "Khớp hết hoặc hủy",
+        "POST_ONLY": "Chỉ đặt chờ"
+      },
+      "leverage": "Đòn bẩy",
+      "available": "Khả dụng trong ví futures",
+      "price": "Giá ({asset})",
+      "quantity": "Khối lượng ({asset})",
+      "percent": "Tỷ lệ ký quỹ khả dụng",
+      "reduceOnly": "Chỉ giảm vị thế",
+      "takeProfit": "Chốt lời",
+      "stopLoss": "Cắt lỗ",
+      "soon": "Sắp có",
+      "tpslSoon": "Lệnh chốt lời, cắt lỗ và lệnh dừng chưa được hỗ trợ.",
+      "marginNeeded": "Ký quỹ cần (ước tính)",
+      "minNotional": "Giá trị lệnh tối thiểu",
+      "fees": "Phí (maker / taker)",
+      "feesValue": "{maker}% / {taker}%",
+      "halted": "Thị trường đang tạm dừng: bạn chỉ có thể hủy lệnh và giảm vị thế, không mở mới.",
+      "sending": "Đang gửi…",
+      "submit": {
+        "BUY": "Mua / Long {asset}",
+        "SELL": "Bán / Short {asset}"
+      },
+      "signIn": "Đăng nhập để giao dịch.",
+      "placed": "Đã gửi lệnh.",
+      "issues": {
+        "PRICE_REQUIRED": "Nhập giá.",
+        "QUANTITY_REQUIRED": "Nhập khối lượng.",
+        "TICK_OFF": "Giá phải là bội số của {tick}.",
+        "LOT_OFF": "Khối lượng phải là bội số của {step}.",
+        "BELOW_MINIMUM": "Giá trị lệnh thấp hơn mức tối thiểu {min}.",
+        "LEVERAGE_OFF": "Đòn bẩy phải là số nguyên từ 1 đến {max}.",
+        "NOT_ENOUGH": "Số dư futures khả dụng không đủ cho ký quỹ này."
+      }
+    },
+    "errors": {
+      "INSUFFICIENT_FUNDS": "Số dư futures khả dụng không đủ cho lệnh này.",
+      "INVALID_TICK": "Giá không khớp bước giá của thị trường.",
+      "INVALID_LOT": "Khối lượng không khớp bước khối lượng của thị trường.",
+      "MIN_NOTIONAL": "Giá trị lệnh thấp hơn mức tối thiểu của thị trường.",
+      "PRICE_BAND": "Giá quá xa giá đánh dấu.",
+      "MARKET_HALTED": "Thị trường đang tạm dừng. Bạn có thể hủy lệnh nhưng không đặt lệnh mới.",
+      "UNKNOWN_SYMBOL": "Thị trường này không tồn tại.",
       "ENGINE_BUSY": "Thị trường đang bận. Hãy thử lại sau giây lát.",
       "ENGINE_UNAVAILABLE": "Không kết nối được thị trường. Hãy thử lại sau giây lát.",
       "IDEMPOTENCY_CONFLICT": "Khóa lệnh này đã dùng cho một lệnh khác. Hãy thử lại."

@@ -56,6 +56,7 @@ export const ROUTES = {
     settingsData: page('/app/settings/data'),
     wallet: page('/app/wallet'),
     tradeSpotDetail: pageWith('/app/trade/spot/:symbol()'),
+    tradeFuturesDetail: pageWith('/app/trade/futures/:symbol()'),
   },
   /** Admin console — needs a session with an admin role. */
   admin: {
@@ -78,6 +79,7 @@ export const ROUTES = {
     admins: page('/admin/admins'),
     ledger: page('/admin/ledger'),
     markets: page('/admin/markets'),
+    futuresRisk: page('/admin/futures-risk'),
   },
 } as const;
 
@@ -172,5 +174,11 @@ export const ADMIN_NAV = [
     to: ROUTES.admin.markets,
     icon: 'CandlestickChart',
     permission: PermissionKey.EXCHANGE_MARKETS_WRITE,
+  },
+  {
+    labelKey: 'nav.admin.futuresRisk',
+    to: ROUTES.admin.futuresRisk,
+    icon: 'ShieldAlert',
+    permission: PermissionKey.EXCHANGE_RISK_READ,
   },
 ] as const;
