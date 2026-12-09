@@ -103,7 +103,12 @@ mod tests {
         let mut ops = Vec::new();
         for (path, item) in v["paths"].as_object().unwrap() {
             for (method, op) in item.as_object().unwrap() {
-                assert_eq!(op["tags"], serde_json::json!(["files"]), "{path}");
+                let tag = if path.starts_with("/v1/admin/") {
+                    "admin-files"
+                } else {
+                    "files"
+                };
+                assert_eq!(op["tags"], serde_json::json!([tag]), "{path}");
                 ops.push((
                     method.clone(),
                     path.clone(),
@@ -113,6 +118,7 @@ mod tests {
         }
         ops.sort();
         let mut expected: Vec<(String, String, String)> = [
+            ("post", "/v1/admin/files/{id}/confirm", "adminConfirmUpload"),
             ("post", "/v1/files/uploads", "createPresignedUpload"),
             ("post", "/v1/files/{id}/confirm", "confirmFileUpload"),
         ]
