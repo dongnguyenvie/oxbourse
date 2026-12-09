@@ -1,0 +1,2177 @@
+<title>Oxbourse Wallet Admin</title>
+<meta
+  name="claude:search"
+  content="Interactive mockups of wallet and token management for Oxbourse, a self-hosted crypto exchange on the Sepolia testnet: admin screens for assets and networks, hot and cold wallets, deposit addresses, sweeps, a four-eyes withdrawal queue, chain reconciliation and signer status, plus the member wallet with deposit, withdraw and whitelist. Dense dark and light exchange admin console with English and Vietnamese copy."
+/>
+<meta name="claude:viewport-fit-sides" content="cover" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link
+  href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+  rel="stylesheet"
+/>
+<style>
+  /* VOICE work: a professional trading terminal, dense and calm
+   IDEA a trading desk terminal: every panel is a ruled instrument on one 4px grid
+   PICTURE the live candle chart (and on binary, the price line racing its strike)
+   COLOUR graphite ground, ink, Ox violet brand (continues the stack's plum), up/down green-red or blue-orange (CB)
+   TYPE Inter for UI, JetBrains Mono tabular for every price/size
+   LAYOUT desktop: header 48, ticker 52, grid [chart 1fr | book 288 | form 304], bottom tabs; phone: stacked, sticky buy/sell bar */
+  :root {
+    --bg: #0a0d12;
+    --panel: #10141b;
+    --panel-2: #161b24;
+    --hover: #1c2230;
+    --line: #212835;
+    --line-2: #2b3444;
+    --ink: #e7ebf1;
+    --ink-2: #a3adbb;
+    --muted: #6f7a8b;
+    --ox: #8f74ff;
+    --ox-ink: #fff;
+    --ox-soft: rgba(143, 116, 255, 0.14);
+    --up: #1fbf86;
+    --down: #f2495e;
+    --warn: #f3b13c;
+    --info: #4aa3ff;
+    --up-soft: rgba(31, 191, 134, 0.13);
+    --down-soft: rgba(242, 73, 94, 0.13);
+    --r: 6px;
+    --r-lg: 10px;
+    color-scheme: dark;
+  }
+  :root[data-theme='light'] {
+    --bg: #eef0f3;
+    --panel: #ffffff;
+    --panel-2: #f6f7f9;
+    --hover: #eef1f5;
+    --line: #e3e6eb;
+    --line-2: #d5dae1;
+    --ink: #121620;
+    --ink-2: #4a5363;
+    --muted: #7a8494;
+    --ox: #6a4ff0;
+    --ox-soft: rgba(106, 79, 240, 0.1);
+    --up: #0f9d6c;
+    --down: #d9314a;
+    --up-soft: rgba(15, 157, 108, 0.1);
+    --down-soft: rgba(217, 49, 74, 0.1);
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme='dark']) {
+      --bg: #eef0f3;
+      --panel: #ffffff;
+      --panel-2: #f6f7f9;
+      --hover: #eef1f5;
+      --line: #e3e6eb;
+      --line-2: #d5dae1;
+      --ink: #121620;
+      --ink-2: #4a5363;
+      --muted: #7a8494;
+      --ox: #6a4ff0;
+      --ox-soft: rgba(106, 79, 240, 0.1);
+      --up: #0f9d6c;
+      --down: #d9314a;
+      --up-soft: rgba(15, 157, 108, 0.1);
+      --down-soft: rgba(217, 49, 74, 0.1);
+      color-scheme: light;
+    }
+  }
+  :root[data-cb='on'] {
+    --up: #3b8cff;
+    --down: #ff9419;
+    --up-soft: rgba(59, 140, 255, 0.14);
+    --down-soft: rgba(255, 148, 25, 0.14);
+  }
+  * {
+    box-sizing: border-box;
+    min-width: 0;
+  }
+  html,
+  body {
+    margin: 0;
+  }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font:
+      13px/1.45 Inter,
+      system-ui,
+      sans-serif;
+    overflow-x: clip;
+  }
+  button,
+  input,
+  select {
+    font: inherit;
+    color: inherit;
+  }
+  .n {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .up {
+    color: var(--up);
+  }
+  .down {
+    color: var(--down);
+  }
+  .mut {
+    color: var(--muted);
+  }
+  .ink2 {
+    color: var(--ink-2);
+  }
+  a {
+    color: var(--ox);
+  }
+  /* shell */
+  .top {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    height: 48px;
+    padding: 0 max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px));
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+  }
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+  }
+  .nav {
+    display: flex;
+    gap: 2px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    flex: 1;
+  }
+  .nav button {
+    background: none;
+    border: 0;
+    padding: 6px 10px;
+    border-radius: var(--r);
+    color: var(--ink-2);
+    cursor: pointer;
+    white-space: nowrap;
+    font-weight: 500;
+  }
+  .nav button:hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
+  .nav button[aria-current='true'] {
+    color: var(--ink);
+    background: var(--panel-2);
+    box-shadow: inset 0 -2px 0 var(--ox);
+  }
+  .tools {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .seg {
+    display: inline-flex;
+    border: 1px solid var(--line-2);
+    border-radius: var(--r);
+    overflow: hidden;
+  }
+  .seg button {
+    background: none;
+    border: 0;
+    padding: 4px 8px;
+    cursor: pointer;
+    color: var(--ink-2);
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .seg button[aria-pressed='true'] {
+    background: var(--ox-soft);
+    color: var(--ink);
+  }
+  main {
+    padding: 8px max(8px, env(safe-area-inset-right, 0px)) 24px max(8px, env(safe-area-inset-left, 0px));
+  }
+  .pan {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+  }
+  .ph {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--line);
+    font-weight: 600;
+  }
+  .tabs {
+    display: flex;
+    gap: 16px;
+    padding: 0 12px;
+    border-bottom: 1px solid var(--line);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .tabs button {
+    background: none;
+    border: 0;
+    padding: 10px 0;
+    color: var(--muted);
+    cursor: pointer;
+    font-weight: 500;
+    white-space: nowrap;
+    border-bottom: 2px solid transparent;
+  }
+  .tabs button[aria-selected='true'] {
+    color: var(--ink);
+    border-color: var(--ox);
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 12px;
+    border-radius: var(--r);
+    border: 1px solid var(--line-2);
+    background: var(--panel-2);
+    cursor: pointer;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .btn:hover {
+    border-color: var(--muted);
+  }
+  .btn.pri {
+    background: var(--ox);
+    border-color: var(--ox);
+    color: var(--ox-ink);
+  }
+  .btn.buy {
+    background: var(--up);
+    border-color: var(--up);
+    color: #fff;
+    height: 40px;
+    width: 100%;
+  }
+  .btn.sell {
+    background: var(--down);
+    border-color: var(--down);
+    color: #fff;
+    height: 40px;
+    width: 100%;
+  }
+  .btn.sm {
+    height: 26px;
+    padding: 0 8px;
+    font-size: 12px;
+  }
+  .btn:focus-visible,
+  .nav button:focus-visible,
+  input:focus-visible,
+  select:focus-visible {
+    outline: 2px solid var(--ox);
+    outline-offset: 1px;
+  }
+  .field {
+    display: flex;
+    align-items: center;
+    height: 36px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--r);
+    background: var(--panel-2);
+    padding: 0 10px;
+    gap: 8px;
+  }
+  .field label {
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .field input {
+    flex: 1;
+    border: 0;
+    background: none;
+    text-align: right;
+    outline: none;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 14px;
+    width: 100%;
+  }
+  .field span {
+    color: var(--muted);
+    font-size: 12px;
+  }
+  select.field {
+    width: 100%;
+    appearance: auto;
+  }
+  .kv {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--ink-2);
+    font-size: 12px;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    background: var(--panel-2);
+    color: var(--ink-2);
+    border: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  .chip.up {
+    background: var(--up-soft);
+    color: var(--up);
+    border-color: transparent;
+  }
+  .chip.down {
+    background: var(--down-soft);
+    color: var(--down);
+    border-color: transparent;
+  }
+  .chip.ox {
+    background: var(--ox-soft);
+    color: var(--ox);
+    border-color: transparent;
+  }
+  .chip.warn {
+    color: var(--warn);
+  }
+  .scroll {
+    overflow-x: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  th {
+    font-weight: 500;
+    color: var(--muted);
+    text-align: left;
+    padding: 7px 10px;
+    font-size: 12px;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--line);
+  }
+  td {
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  tr:hover td {
+    background: var(--hover);
+  }
+  .r {
+    text-align: right;
+  }
+  h1 {
+    font-size: 28px;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    margin: 0;
+  }
+  h2 {
+    font-size: 16px;
+    margin: 0;
+  }
+  /* ticker */
+  .ticker {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    padding: 8px 14px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .ticker .sym {
+    font-size: 17px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .ticker .last {
+    font-size: 18px;
+    font-weight: 600;
+  }
+  .ticker .st {
+    display: flex;
+    flex-direction: column;
+    font-size: 11px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .ticker .st b {
+    color: var(--ink);
+    font-weight: 500;
+    font-size: 12px;
+  }
+  /* trade grid */
+  .tg {
+    display: grid;
+    gap: 6px;
+    grid-template-columns: minmax(0, 1fr) 288px 304px;
+    grid-template-areas: 'tk tk tk' 'ch bk fm' 'bt bt fm';
+  }
+  .tk {
+    grid-area: tk;
+  }
+  .ch {
+    grid-area: ch;
+  }
+  .bk {
+    grid-area: bk;
+  }
+  .fm {
+    grid-area: fm;
+  }
+  .bt {
+    grid-area: bt;
+  }
+  .ch {
+    display: flex;
+    flex-direction: column;
+    min-height: 460px;
+  }
+  .cbar {
+    display: flex;
+    gap: 4px;
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--line);
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .cbar button {
+    background: none;
+    border: 0;
+    color: var(--muted);
+    padding: 3px 6px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 12px;
+  }
+  .cbar button[aria-pressed='true'] {
+    color: var(--ink);
+    background: var(--panel-2);
+  }
+  .cv {
+    position: relative;
+    flex: 1;
+    min-height: 360px;
+  }
+  .cv canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .ob {
+    font-size: 12px;
+  }
+  .ob .row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    padding: 0 12px;
+    height: 20px;
+    align-items: center;
+    position: relative;
+    cursor: pointer;
+  }
+  .ob .row:hover {
+    background: var(--hover);
+  }
+  .ob .row i {
+    position: absolute;
+    right: 0;
+    top: 1px;
+    bottom: 1px;
+    opacity: 1;
+  }
+  .ob .row span {
+    position: relative;
+    text-align: right;
+  }
+  .ob .row span:first-child {
+    text-align: left;
+  }
+  .ob .hd {
+    color: var(--muted);
+    height: 26px;
+  }
+  .ob .mid {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 6px 12px;
+    border-block: 1px solid var(--line);
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .fmx {
+    padding: 12px;
+    display: grid;
+    gap: 10px;
+  }
+  .bs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    background: var(--panel-2);
+    border-radius: var(--r);
+    padding: 3px;
+  }
+  .bs button {
+    border: 0;
+    background: none;
+    height: 32px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--ink-2);
+  }
+  .bs button.on.b {
+    background: var(--up);
+    color: #fff;
+  }
+  .bs button.on.s {
+    background: var(--down);
+    color: #fff;
+  }
+  .pct {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+  }
+  .pct button {
+    height: 24px;
+    border: 1px solid var(--line-2);
+    background: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 11px;
+    color: var(--ink-2);
+  }
+  .pct button:hover {
+    border-color: var(--ox);
+    color: var(--ink);
+  }
+  .empty {
+    padding: 28px;
+    text-align: center;
+    color: var(--muted);
+  }
+  /* generic grids */
+  .g2 {
+    display: grid;
+    gap: 8px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .g3 {
+    display: grid;
+    gap: 8px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .g4 {
+    display: grid;
+    gap: 8px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .stat {
+    padding: 14px;
+  }
+  .stat .l {
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .stat .v {
+    font-size: 22px;
+    font-weight: 600;
+    margin-top: 4px;
+  }
+  .page {
+    max-width: 1280px;
+    margin: 0 auto;
+    display: grid;
+    gap: 10px;
+  }
+  .mb {
+    display: none;
+  }
+  /* binary */
+  .bin {
+    display: grid;
+    gap: 6px;
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
+  .round {
+    font-size: 40px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  .ring {
+    height: 6px;
+    border-radius: 3px;
+    background: var(--panel-2);
+    overflow: hidden;
+  }
+  .ring i {
+    display: block;
+    height: 100%;
+    background: var(--ox);
+    transition: width 0.9s linear;
+  }
+  .ud {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .ud button {
+    height: 64px;
+    border: 0;
+    border-radius: var(--r-lg);
+    color: #fff;
+    font-weight: 700;
+    font-size: 17px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.2;
+  }
+  .ud button small {
+    font-weight: 500;
+    font-size: 12px;
+    opacity: 0.9;
+  }
+  .hist {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .hist b {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 11px;
+    color: #fff;
+  }
+  /* wallet */
+  .side {
+    display: grid;
+    gap: 8px;
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+  .vnav {
+    display: flex;
+    flex-direction: column;
+    padding: 6px;
+  }
+  .vnav button {
+    text-align: left;
+    background: none;
+    border: 0;
+    padding: 9px 10px;
+    border-radius: var(--r);
+    cursor: pointer;
+    color: var(--ink-2);
+    font-weight: 500;
+  }
+  .vnav button[aria-current='true'] {
+    background: var(--ox-soft);
+    color: var(--ink);
+  }
+  .qr {
+    width: 148px;
+    height: 148px;
+    background: #fff;
+    padding: 8px;
+    border-radius: 8px;
+  }
+  .addr {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+    padding: 10px;
+    background: var(--panel-2);
+    border-radius: var(--r);
+    border: 1px dashed var(--line-2);
+  }
+  .steps {
+    display: grid;
+    gap: 14px;
+    padding: 16px;
+  }
+  .step {
+    display: grid;
+    grid-template-columns: 24px 1fr;
+    gap: 10px;
+  }
+  .step > b {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--ox-soft);
+    color: var(--ox);
+    display: grid;
+    place-items: center;
+    font-size: 12px;
+  }
+  .bar {
+    height: 6px;
+    background: var(--panel-2);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .bar i {
+    display: block;
+    height: 100%;
+    background: var(--ox);
+  }
+  /* copy */
+  .tcard {
+    padding: 14px;
+    display: grid;
+    gap: 10px;
+  }
+  .av {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+    color: #fff;
+    flex: none;
+  }
+  .spark {
+    height: 46px;
+  }
+  /* admin */
+  .adm {
+    display: grid;
+    grid-template-columns: 200px minmax(0, 1fr);
+    gap: 8px;
+  }
+  .adm .field {
+    height: 30px;
+  }
+  .adm .btn {
+    height: 28px;
+  }
+  .ok {
+    color: var(--up);
+  }
+  .bad {
+    color: var(--down);
+  }
+  /* auth / home */
+  .auth {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 440px);
+    gap: 10px;
+    max-width: 1080px;
+    margin: 16px auto;
+  }
+  .otp {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 8px;
+  }
+  .otp input {
+    height: 48px;
+    text-align: center;
+    font-size: 20px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--r);
+    background: var(--panel-2);
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .hero {
+    padding: 22px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    gap: 20px;
+    align-items: center;
+  }
+  .note {
+    font-size: 12px;
+    color: var(--muted);
+    text-align: center;
+    padding: 12px;
+  }
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%);
+    background: var(--ink);
+    color: var(--bg);
+    padding: 9px 14px;
+    border-radius: 8px;
+    font-weight: 500;
+    z-index: 50;
+  }
+  @media (max-width: 1100px) {
+    .tg {
+      grid-template-columns: minmax(0, 1fr) 288px;
+      grid-template-areas: 'tk tk' 'ch ch' 'bk fm' 'bt bt';
+    }
+    .bin {
+      grid-template-columns: 1fr;
+    }
+    .g4 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 760px) {
+    .tg {
+      grid-template-columns: 1fr;
+      grid-template-areas: 'tk' 'ch' 'bk' 'fm' 'bt';
+    }
+    .ch {
+      min-height: 360px;
+    }
+    .cv {
+      min-height: 280px;
+    }
+    .side,
+    .adm,
+    .auth,
+    .hero {
+      grid-template-columns: 1fr;
+    }
+    .g3,
+    .g2 {
+      grid-template-columns: 1fr;
+    }
+    .vnav {
+      flex-direction: row;
+      overflow-x: auto;
+    }
+    .vnav button {
+      white-space: nowrap;
+    }
+    .hide-m {
+      display: none;
+    }
+    .mb {
+      display: grid;
+      position: sticky;
+      bottom: 0;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding: 8px 0 calc(8px + env(safe-area-inset-bottom, 0px));
+      background: var(--bg);
+      z-index: 10;
+    }
+    .logo span {
+      display: none;
+    }
+    h1 {
+      font-size: 24px;
+    }
+  }
+  @media (max-width: 600px) {
+    th,
+    td {
+      padding: 6px 5px;
+      font-size: 12px;
+    }
+    .g4 {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ring i {
+      transition: none;
+    }
+  }
+</style>
+<style>
+  /* wallet-admin additions */
+  .wa {
+    display: grid;
+    grid-template-columns: 210px minmax(0, 1fr);
+    gap: 8px;
+    align-items: start;
+  }
+  .vnav .grp {
+    font-size: 11px;
+    color: var(--muted);
+    padding: 10px 10px 4px;
+    font-weight: 600;
+  }
+  .vnav button .n {
+    float: right;
+    color: var(--muted);
+    font-size: 11px;
+  }
+  .sec {
+    display: grid;
+    gap: 8px;
+  }
+  .shead {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 10px;
+    justify-content: space-between;
+    padding: 6px 2px 4px;
+  }
+  .shead p {
+    margin: 4px 0 0;
+    color: var(--ink-2);
+    max-width: 70ch;
+  }
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(10em, 1fr));
+    gap: 8px;
+  }
+  .stat2 {
+    padding: 10px 12px;
+  }
+  .stat2 small {
+    color: var(--muted);
+    font-size: 12px;
+    display: block;
+  }
+  .stat2 b {
+    font-size: 20px;
+    font-weight: 600;
+  }
+  .grid2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 8px;
+  }
+  .pad {
+    padding: 12px;
+    display: grid;
+    gap: 10px;
+  }
+  .gauge {
+    position: relative;
+    height: 10px;
+    background: var(--panel-2);
+    border-radius: 5px;
+    overflow: visible;
+    border: 1px solid var(--line);
+  }
+  .gauge i {
+    position: absolute;
+    inset: 0 auto 0 0;
+    border-radius: 5px;
+    background: var(--ox);
+  }
+  .gauge i.over {
+    background: var(--warn);
+  }
+  .gauge em {
+    position: absolute;
+    top: -4px;
+    bottom: -4px;
+    width: 2px;
+    background: var(--ink);
+  }
+  .prop {
+    color: var(--info);
+    font-size: 11px;
+    font-weight: 600;
+    border: 1px dashed var(--info);
+    border-radius: 4px;
+    padding: 0 5px;
+    white-space: nowrap;
+  }
+  .alert {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    padding: 10px 12px;
+    border: 1px solid var(--warn);
+    border-radius: var(--r-lg);
+    background: color-mix(in srgb, var(--warn) 9%, var(--panel));
+  }
+  .alert.bad {
+    border-color: var(--down);
+    background: color-mix(in srgb, var(--down) 8%, var(--panel));
+    color: var(--ink);
+  }
+  .tog {
+    width: 30px;
+    height: 18px;
+    border-radius: 9px;
+    border: 0;
+    background: var(--line-2);
+    position: relative;
+    cursor: pointer;
+    vertical-align: middle;
+  }
+  .tog::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #fff;
+    transition: left 0.15s;
+  }
+  .tog[aria-checked='true'] {
+    background: var(--up);
+  }
+  .tog[aria-checked='true']::after {
+    left: 14px;
+  }
+  .flow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: center;
+    font-size: 11px;
+  }
+  .flow span {
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: var(--panel-2);
+    color: var(--muted);
+    border: 1px solid var(--line);
+  }
+  .flow span.on {
+    background: var(--ox-soft);
+    color: var(--ox);
+    border-color: transparent;
+    font-weight: 600;
+  }
+  .flow span.done {
+    color: var(--ink-2);
+  }
+  .form {
+    display: grid;
+    gap: 8px;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  }
+  .lbl {
+    display: grid;
+    gap: 4px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .lbl input,
+  .lbl select,
+  .lbl textarea {
+    height: 30px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--r);
+    background: var(--panel-2);
+    padding: 0 8px;
+    font-size: 13px;
+    color: var(--ink);
+  }
+  .lbl textarea {
+    height: 56px;
+    padding: 6px 8px;
+  }
+  .lbl input[readonly] {
+    color: var(--ink-2);
+    border-style: dashed;
+  }
+  .drawer {
+    border-top: 1px solid var(--line);
+    background: var(--panel-2);
+    padding: 12px;
+    display: grid;
+    gap: 10px;
+  }
+  .wtabs {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .conf {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .conf .bar {
+    width: 70px;
+  }
+  .member .btn,
+  .member .field {
+    height: 36px;
+  }
+  .qrbox {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  .mono {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+  }
+  .sig {
+    font-size: 28px;
+    font-weight: 700;
+  }
+  .theme-admin .btn {
+    height: 28px;
+  }
+  .theme-admin .lbl input,
+  .theme-admin .lbl select {
+    height: 28px;
+  }
+  @media (max-width: 860px) {
+    .wa {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .wa .vnav {
+      flex-direction: row;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .wa .vnav .grp {
+      display: none;
+    }
+    .wa .vnav button {
+      white-space: nowrap;
+    }
+    .wa .vnav button .n {
+      display: none;
+    }
+  }
+  @media (max-width: 600px) {
+    .hide-sm {
+      display: none;
+    }
+    .top .logo span {
+      display: none;
+    }
+  }
+</style>
+<header class="top">
+  <div class="logo">
+    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+      <rect width="24" height="24" rx="6" fill="var(--ox)" />
+      <path d="M6 15l4-6 4 4 4-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" />
+    </svg>
+    <span>Oxbourse</span>
+    <span class="chip ox" data-t="testnet">Sepolia</span>
+  </div>
+  <div class="nav" style="flex: 1"></div>
+  <div class="tools">
+    <div class="seg" id="mode">
+      <button data-mode="admin" aria-pressed="true" data-t="admin">Admin</button
+      ><button data-mode="member" aria-pressed="false" data-t="member">Member</button>
+    </div>
+    <div class="seg">
+      <button data-lang="en" aria-pressed="true">EN</button
+      ><button data-lang="vi" aria-pressed="false">VI</button>
+    </div>
+    <div class="seg hide-sm">
+      <button id="cb" aria-pressed="false" title="Colour-blind up/down">CB</button>
+    </div>
+    <div class="seg">
+      <button id="theme" aria-pressed="false" aria-label="Theme">◐</button>
+    </div>
+  </div>
+</header>
+<main>
+  <div class="wa">
+    <nav class="pan vnav" id="snav"></nav>
+    <div id="view" class="sec"></div>
+  </div>
+  <p class="note" data-t="foot"></p>
+</main>
+<div class="toast" id="toast" hidden></div>
+<script>
+  {
+    const S = {
+      lang: 'en',
+      sec: 'assets',
+      open: null,
+      wtab: 'balances',
+      wf: 'all',
+      asset: 'USDT',
+      net: 'erc20',
+    };
+    const D = {
+      en: {
+        testnet: 'Sepolia testnet',
+        admin: 'Admin',
+        member: 'Member',
+        foot: 'Sample data on Sepolia testnet (chain 11155111). Addresses and hashes are fake placeholders; no key material is ever shown. Fields marked "proposed" are not in the spec yet.',
+        proposed: 'proposed',
+        g_admin: 'Wallet & tokens',
+        g_member: 'Member wallet',
+        assets: 'Assets & tokens',
+        wallets: 'Hot / cold wallets',
+        deposits: 'Deposit addresses',
+        sweeps: 'Sweeps',
+        withdrawals: 'Withdrawals queue',
+        recon: 'Chain reconciliation',
+        signer: 'Signer status',
+        wallet: 'Wallet',
+        assets_d:
+          'One asset (ledger currency) has one or more networks (WAL-2). Scale, chain, kind, contract and decimals never change after creation (WAL-3). Every write is audited (WAL-8).',
+        add_asset: 'Add asset',
+        add_net: 'Add network',
+        code: 'Code',
+        name: 'Name',
+        scale: 'Ledger scale',
+        status: 'Status',
+        networks: 'Networks',
+        enabled: 'Enabled',
+        disabled: 'Disabled',
+        edit: 'Edit',
+        close: 'Close',
+        save: 'Save (audited)',
+        chain: 'Chain',
+        kind: 'Kind',
+        contract: 'Contract',
+        native: 'native',
+        decimals: 'Decimals',
+        conf: 'Confirmations',
+        dep: 'Deposit',
+        wd: 'Withdraw',
+        min_dep: 'Min deposit',
+        min_wd: 'Min withdraw',
+        max_wd: 'Max withdraw',
+        fee: 'Withdraw fee',
+        sweep_min: 'Sweep min',
+        hot_max: 'Hot wallet max',
+        reason: 'Reason (written to the audit log)',
+        reason_ph: 'e.g. token contract paused upstream',
+        immut: 'Fixed after creation',
+        new_net_off: 'A new network starts with deposits and withdrawals off.',
+        saved: 'Saved; audit entry asset_network.update written',
+        hot: 'Hot balance',
+        cold: 'Cold address',
+        cold_ro: 'read-only, from config; no key in the system',
+        gas: 'Gas balance',
+        nonce: 'Nonce allocator',
+        next_nonce: 'Next nonce',
+        pending: 'Pending txs',
+        over: 'Over HOT_WALLET_MAX: move the surplus to cold (WAL-23). Refills from cold are manual.',
+        of_max: 'of max',
+        replace: 'Replace stuck tx',
+        hd: "HD path m/44'/60'/1'/0/i. Addresses only; keys live in the signer.",
+        issued: 'Addresses issued',
+        address: 'Address',
+        path: 'Path',
+        member_id: 'Member',
+        balance: 'On-chain balance',
+        deps: 'Deposits',
+        amount: 'Amount',
+        tx: 'Tx',
+        state: 'State',
+        swept_at: 'Swept at',
+        seen: 'seen',
+        confirming: 'confirming',
+        credited: 'credited',
+        swept: 'swept',
+        reorged: 'reorged',
+        queue: 'Queue',
+        history: 'History',
+        from: 'From',
+        to: 'To',
+        topup: 'Gas top-up',
+        signed: 'Signed tx stored',
+        retry: 'Retry',
+        rebroadcast: 'Rebroadcast same signed tx',
+        sweeps_d:
+          'Addresses holding ≥ sweep min are swept to hot. ERC-20 first gets an ETH top-up from hot; gas posts to the fees account (WAL-24). The signed hash is stored before broadcast, so a retry rebroadcasts it (WAL-25).',
+        wd_d: 'Above WITHDRAW_REVIEW_THRESHOLD two different staff approve (four-eyes, XAD). Rejection needs a reason and releases the hold.',
+        all: 'All',
+        awaiting1: 'awaiting 1st',
+        awaiting2: 'awaiting 2nd',
+        approved: 'approved',
+        signing: 'signing',
+        broadcast: 'broadcast',
+        confirmed: 'confirmed',
+        failed: 'failed',
+        reverted: 'reverted',
+        rejected: 'rejected',
+        risk: 'Risk',
+        stepup: 'step-up OK',
+        approve1: 'Approve (1st)',
+        approve2: 'Approve (2nd)',
+        reject: 'Reject',
+        same_staff: 'You gave the 1st approval; a different staff member must give the 2nd.',
+        r_new: 'account < 7 d',
+        r_2fa: '2FA changed 24 h',
+        r_untraded: 'deposit not traded',
+        r_newaddr: 'new address',
+        explorer: 'Open in Sepolia explorer',
+        recon_d:
+          'Per asset: Σ ledger liabilities (balances + pending withdrawals) vs on-chain hot + cold + unswept (WAL-27, LED-50). Drift above RECON_TOLERANCE alerts staff.',
+        liab: 'Ledger liabilities',
+        onchain: 'On-chain total',
+        unswept: 'Unswept',
+        drift: 'Drift',
+        tol: 'Tolerance',
+        ok: 'within tolerance',
+        breach: 'over tolerance',
+        alerts: 'Alert history',
+        last_run: 'Last run',
+        signer_d:
+          'Signer trait with mock and remote drivers (WAL-30). No driver reads a key or mnemonic from repo, env or database. Every signing request is audited without key material (WAL-32).',
+        mode: 'Driver',
+        health: 'Health',
+        last_sig: 'Last signature',
+        chains: 'Allowed chains',
+        prod_guard: 'SIGNER=mock refuses to start with APP_ENV=production (WAL-31).',
+        sig_log: 'Signing log',
+        purpose: 'Purpose',
+        approval: 'Staff approval',
+        healthy: 'healthy',
+        latency: 'Latency p95',
+        balances: 'Balances',
+        transfer: 'Transfer',
+        deposit: 'Deposit',
+        withdraw: 'Withdraw',
+        whitelist: 'Whitelist',
+        whist: 'History',
+        total: 'Estimated total',
+        funding: 'Funding',
+        spot: 'Spot',
+        futures: 'Futures',
+        binary: 'Binary',
+        asset: 'Asset',
+        available: 'Available',
+        locked: 'In orders / held',
+        swap: 'Swap',
+        max: 'Max',
+        confirm: 'Confirm',
+        network: 'Network',
+        dep_addr: 'Your deposit address',
+        copy: 'Copy',
+        copied: 'Copied',
+        dep_warn:
+          'Send only {a} on Sepolia to this address. Credited after {c} confirmations. Minimum {m} {a}.',
+        wl_pick: 'Whitelisted address',
+        receive: 'You receive',
+        otp: 'Email code (step-up)',
+        send_code: 'Send code',
+        submit_wd: 'Submit withdrawal',
+        wd_ok: 'Withdrawal requested; it will appear in history.',
+        daily: 'Daily limit left',
+        wl_on: 'Withdraw only to whitelisted addresses',
+        wl_add: 'Add address',
+        label: 'Label',
+        added: 'Added',
+        usable: 'Usable',
+        in24: 'usable in 24 h',
+        remove: 'Remove',
+        type: 'Type',
+        time: 'Time',
+        w_trans: 'transfer',
+        requested: 'requested',
+        pending_conf: 'confirming',
+      },
+      vi: {
+        testnet: 'Mạng thử Sepolia',
+        admin: 'Quản trị',
+        member: 'Thành viên',
+        foot: 'Dữ liệu mẫu trên mạng thử Sepolia (chain 11155111). Địa chỉ và hash là giá trị giả; không bao giờ hiển thị khóa. Mục ghi "đề xuất" chưa có trong spec.',
+        proposed: 'đề xuất',
+        g_admin: 'Ví & token',
+        g_member: 'Ví thành viên',
+        assets: 'Tài sản & token',
+        wallets: 'Ví nóng / lạnh',
+        deposits: 'Địa chỉ nạp',
+        sweeps: 'Gom tiền (sweep)',
+        withdrawals: 'Hàng chờ rút',
+        recon: 'Đối soát chuỗi',
+        signer: 'Trạng thái ký',
+        wallet: 'Ví',
+        assets_d:
+          'Một tài sản (tiền tệ sổ cái) có một hoặc nhiều mạng (WAL-2). Scale, chuỗi, loại, hợp đồng và decimals không đổi sau khi tạo (WAL-3). Mọi thay đổi đều được ghi audit (WAL-8).',
+        add_asset: 'Thêm tài sản',
+        add_net: 'Thêm mạng',
+        code: 'Mã',
+        name: 'Tên',
+        scale: 'Scale sổ cái',
+        status: 'Trạng thái',
+        networks: 'Mạng',
+        enabled: 'Bật',
+        disabled: 'Tắt',
+        edit: 'Sửa',
+        close: 'Đóng',
+        save: 'Lưu (có audit)',
+        chain: 'Chuỗi',
+        kind: 'Loại',
+        contract: 'Hợp đồng',
+        native: 'gốc',
+        decimals: 'Decimals',
+        conf: 'Số xác nhận',
+        dep: 'Nạp',
+        wd: 'Rút',
+        min_dep: 'Nạp tối thiểu',
+        min_wd: 'Rút tối thiểu',
+        max_wd: 'Rút tối đa',
+        fee: 'Phí rút',
+        sweep_min: 'Ngưỡng gom',
+        hot_max: 'Trần ví nóng',
+        reason: 'Lý do (ghi vào nhật ký audit)',
+        reason_ph: 'vd: hợp đồng token bị tạm dừng',
+        immut: 'Cố định sau khi tạo',
+        new_net_off: 'Mạng mới được tạo với nạp và rút đều tắt.',
+        saved: 'Đã lưu; đã ghi audit asset_network.update',
+        hot: 'Số dư ví nóng',
+        cold: 'Địa chỉ ví lạnh',
+        cold_ro: 'chỉ đọc, từ cấu hình; hệ thống không giữ khóa',
+        gas: 'Số dư gas',
+        nonce: 'Bộ cấp nonce',
+        next_nonce: 'Nonce kế tiếp',
+        pending: 'Giao dịch chờ',
+        over: 'Vượt HOT_WALLET_MAX: chuyển phần dư sang ví lạnh (WAL-23). Nạp lại từ ví lạnh làm thủ công.',
+        of_max: 'trên trần',
+        replace: 'Thay giao dịch kẹt',
+        hd: "Đường dẫn HD m/44'/60'/1'/0/i. Chỉ có địa chỉ; khóa nằm ở bộ ký.",
+        issued: 'Địa chỉ đã cấp',
+        address: 'Địa chỉ',
+        path: 'Đường dẫn',
+        member_id: 'Thành viên',
+        balance: 'Số dư on-chain',
+        deps: 'Khoản nạp',
+        amount: 'Số lượng',
+        tx: 'Tx',
+        state: 'Trạng thái',
+        swept_at: 'Gom lúc',
+        seen: 'đã thấy',
+        confirming: 'đang xác nhận',
+        credited: 'đã ghi có',
+        swept: 'đã gom',
+        reorged: 'bị reorg',
+        queue: 'Hàng chờ',
+        history: 'Lịch sử',
+        from: 'Từ',
+        to: 'Đến',
+        topup: 'Nạp gas',
+        signed: 'Đã lưu tx đã ký',
+        retry: 'Thử lại',
+        rebroadcast: 'Phát lại đúng tx đã ký',
+        sweeps_d:
+          'Địa chỉ có ≥ ngưỡng gom sẽ được gom về ví nóng. ERC-20 cần nạp ETH làm gas từ ví nóng trước; phí gas ghi vào tài khoản fees (WAL-24). Hash đã ký được lưu trước khi phát, nên thử lại chỉ phát lại tx đó (WAL-25).',
+        wd_d: 'Trên WITHDRAW_REVIEW_THRESHOLD cần hai nhân viên khác nhau duyệt (bốn mắt, XAD). Từ chối phải có lý do và giải phóng khoản giữ.',
+        all: 'Tất cả',
+        awaiting1: 'chờ duyệt 1',
+        awaiting2: 'chờ duyệt 2',
+        approved: 'đã duyệt',
+        signing: 'đang ký',
+        broadcast: 'đã phát',
+        confirmed: 'đã xác nhận',
+        failed: 'thất bại',
+        reverted: 'bị revert',
+        rejected: 'bị từ chối',
+        risk: 'Rủi ro',
+        stepup: 'đã xác thực bước 2',
+        approve1: 'Duyệt (lần 1)',
+        approve2: 'Duyệt (lần 2)',
+        reject: 'Từ chối',
+        same_staff: 'Bạn đã duyệt lần 1; lần 2 phải do nhân viên khác.',
+        r_new: 'tài khoản < 7 ngày',
+        r_2fa: 'đổi 2FA trong 24 giờ',
+        r_untraded: 'nạp chưa giao dịch',
+        r_newaddr: 'địa chỉ mới',
+        explorer: 'Mở trên trình duyệt Sepolia',
+        recon_d:
+          'Theo tài sản: Σ nợ sổ cái (số dư + lệnh rút chờ) so với on-chain nóng + lạnh + chưa gom (WAL-27, LED-50). Lệch quá RECON_TOLERANCE sẽ cảnh báo.',
+        liab: 'Nợ sổ cái',
+        onchain: 'Tổng on-chain',
+        unswept: 'Chưa gom',
+        drift: 'Độ lệch',
+        tol: 'Dung sai',
+        ok: 'trong dung sai',
+        breach: 'vượt dung sai',
+        alerts: 'Lịch sử cảnh báo',
+        last_run: 'Lần chạy gần nhất',
+        signer_d:
+          'Trait Signer với driver mock và remote (WAL-30). Không driver nào đọc khóa hay mnemonic từ repo, env hay CSDL. Mọi yêu cầu ký đều được audit, không kèm khóa (WAL-32).',
+        mode: 'Driver',
+        health: 'Tình trạng',
+        last_sig: 'Lần ký gần nhất',
+        chains: 'Chuỗi cho phép',
+        prod_guard: 'SIGNER=mock không khởi động khi APP_ENV=production (WAL-31).',
+        sig_log: 'Nhật ký ký',
+        purpose: 'Mục đích',
+        approval: 'Duyệt của nhân viên',
+        healthy: 'ổn định',
+        latency: 'Độ trễ p95',
+        balances: 'Số dư',
+        transfer: 'Chuyển ví',
+        deposit: 'Nạp',
+        withdraw: 'Rút',
+        whitelist: 'Danh sách trắng',
+        whist: 'Lịch sử',
+        total: 'Tổng ước tính',
+        funding: 'Funding',
+        spot: 'Spot',
+        futures: 'Futures',
+        binary: 'Binary',
+        asset: 'Tài sản',
+        available: 'Khả dụng',
+        locked: 'Trong lệnh / đang giữ',
+        swap: 'Đảo',
+        max: 'Tối đa',
+        confirm: 'Xác nhận',
+        network: 'Mạng',
+        dep_addr: 'Địa chỉ nạp của bạn',
+        copy: 'Sao chép',
+        copied: 'Đã sao chép',
+        dep_warn: 'Chỉ gửi {a} trên Sepolia vào địa chỉ này. Ghi có sau {c} xác nhận. Tối thiểu {m} {a}.',
+        wl_pick: 'Địa chỉ trong danh sách trắng',
+        receive: 'Bạn nhận',
+        otp: 'Mã email (xác thực bước 2)',
+        send_code: 'Gửi mã',
+        submit_wd: 'Gửi lệnh rút',
+        wd_ok: 'Đã tạo lệnh rút; xem trong lịch sử.',
+        daily: 'Hạn mức ngày còn lại',
+        wl_on: 'Chỉ rút về địa chỉ trong danh sách trắng',
+        wl_add: 'Thêm địa chỉ',
+        label: 'Nhãn',
+        added: 'Ngày thêm',
+        usable: 'Dùng được',
+        in24: 'dùng được sau 24 giờ',
+        remove: 'Xóa',
+        type: 'Loại',
+        time: 'Thời gian',
+        w_trans: 'chuyển ví',
+        requested: 'đã yêu cầu',
+        pending_conf: 'đang xác nhận',
+      },
+    };
+    const t = (k) => D[S.lang][k] ?? D.en[k] ?? k;
+    const $ = (s) => document.querySelector(s);
+    const A = (i, h = 'Ab') => `0x${h}${String(i).padStart(4, '0')}…0000${String(i).padStart(2, '0')}`;
+    const H = (i) => `0x${String(i).padStart(4, '0')}ab…00${String(i).padStart(2, '0')}`;
+    const fmt = (n, d = 2) =>
+      Number(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+    const chip = (k, c) => `<span class="chip ${c || ''}">${t(k)}</span>`;
+    const prop = () => `<span class="prop">${t('proposed')}</span>`;
+    const tog = (on, id) =>
+      `<button class="tog" role="switch" aria-checked="${on}" data-tog="${id}"></button>`;
+    const toast = (m) => {
+      const e = $('#toast');
+      e.textContent = m;
+      e.hidden = false;
+      clearTimeout(toast.h);
+      toast.h = setTimeout(() => (e.hidden = true), 2200);
+    };
+    const tbl = (heads, rows) =>
+      `<div class="scroll"><table><thead><tr>${heads.map((h) => `<th class="${h[1] || ''}">${h[0]}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+    const head = (k, d, right = '') =>
+      `<div class="shead"><div><h1>${t(k)}</h1><p>${t(d)}</p></div><div class="wtabs">${right}</div></div>`;
+
+    // sample data
+    const ASSETS = [
+      {
+        code: 'ETH',
+        name: 'Ether',
+        scale: 18,
+        on: true,
+        nets: [
+          {
+            id: 'eth',
+            kind: 'native',
+            c: null,
+            dec: 18,
+            conf: 12,
+            dep: true,
+            wd: true,
+            minD: '0.005',
+            minW: '0.01',
+            maxW: '50',
+            fee: '0.0008',
+            sweep: '0.05',
+            hot: '25',
+          },
+        ],
+      },
+      {
+        code: 'USDT',
+        name: 'Tether USD (test)',
+        scale: 6,
+        on: true,
+        nets: [
+          {
+            id: 'erc20',
+            kind: 'erc20',
+            c: A(1, 'AbC'),
+            dec: 6,
+            conf: 12,
+            dep: true,
+            wd: true,
+            minD: '5',
+            minW: '10',
+            maxW: '250000',
+            fee: '1.5',
+            sweep: '100',
+            hot: '200000',
+          },
+        ],
+      },
+      {
+        code: 'USDC',
+        name: 'USD Coin (test)',
+        scale: 6,
+        on: true,
+        nets: [
+          {
+            id: 'erc20',
+            kind: 'erc20',
+            c: A(2, 'AbC'),
+            dec: 6,
+            conf: 12,
+            dep: true,
+            wd: false,
+            minD: '5',
+            minW: '10',
+            maxW: '',
+            fee: '1.5',
+            sweep: '100',
+            hot: '100000',
+          },
+        ],
+      },
+      {
+        code: 'OXT',
+        name: 'Ox test token',
+        scale: 8,
+        on: false,
+        nets: [
+          {
+            id: 'erc20',
+            kind: 'erc20',
+            c: A(3, 'AbC'),
+            dec: 18,
+            conf: 20,
+            dep: false,
+            wd: false,
+            minD: '1',
+            minW: '10',
+            maxW: '10000',
+            fee: '2',
+            sweep: '500',
+            hot: '50000',
+          },
+        ],
+      },
+    ];
+    const HOT = [
+      { a: 'ETH', bal: 18.42, max: 25, gas: 18.42, nonce: 4127, pend: 1 },
+      { a: 'USDT', bal: 236400, max: 200000, gas: null, nonce: 4127, pend: 1 },
+      { a: 'USDC', bal: 61250, max: 100000, gas: null, nonce: 4127, pend: 1 },
+    ];
+    const ADDRS = [
+      [1042, 'M-10422', '412.00 USDT', 'credited'],
+      [1041, 'M-10419', '0.250 ETH', 'confirming'],
+      [1040, 'M-10388', '0.00', 'swept'],
+      [1039, 'M-10377', '88.00 USDC', 'credited'],
+      [1038, 'M-10360', '0.00', 'swept'],
+    ];
+    const DEPS = [
+      [1, 'M-10419', '0.250', 'ETH', 7, 12, 'confirming', ''],
+      [2, 'M-10422', '412.00', 'USDT', 12, 12, 'credited', ''],
+      [3, 'M-10388', '1,500.00', 'USDT', 12, 12, 'swept', '2026-12-09 08:14'],
+      [4, 'M-10377', '88.00', 'USDC', 12, 12, 'credited', ''],
+      [5, 'M-10301', '40.00', 'USDT', 3, 12, 'reorged', ''],
+      [6, 'M-10360', '0.900', 'ETH', 12, 12, 'swept', '2026-12-09 07:52'],
+      [7, 'M-10422', '12.00', 'USDT', 1, 12, 'seen', ''],
+    ];
+    const SWEEPQ = [
+      [1042, '412.00 USDT', 'topup', 'gas 0.0021 ETH · 4/12', 0],
+      [1039, '88.00 USDC', 'waiting', '—', 0],
+      [1036, '230.00 USDT', 'broadcast', H(31), 0],
+      [1031, '0.420 ETH', 'retry', H(27), 2],
+    ];
+    const SWEEPH = [
+      [1040, '1,500.00 USDT', H(21), '0.0019 ETH', '2026-12-09 08:14'],
+      [1038, '0.900 ETH', H(19), '0.0004 ETH', '2026-12-09 07:52'],
+      [1029, '640.00 USDC', H(14), '0.0020 ETH', '2026-12-08 22:30'],
+    ];
+    const WDS = [
+      {
+        id: 'W-5521',
+        m: 'M-10422',
+        amt: '18,000.00',
+        a: 'USDT',
+        to: A(11),
+        st: 'awaiting1',
+        risk: ['r_new'],
+        by: '',
+      },
+      {
+        id: 'W-5520',
+        m: 'M-10301',
+        amt: '9,500.00',
+        a: 'USDT',
+        to: A(12),
+        st: 'awaiting2',
+        risk: ['r_2fa', 'r_newaddr'],
+        by: 'staff-04',
+      },
+      { id: 'W-5519', m: 'M-10377', amt: '4.200', a: 'ETH', to: A(13), st: 'awaiting2', risk: [], by: 'you' },
+      {
+        id: 'W-5518',
+        m: 'M-10360',
+        amt: '120.00',
+        a: 'USDC',
+        to: A(14),
+        st: 'signing',
+        risk: [],
+        by: 'auto',
+      },
+      {
+        id: 'W-5517',
+        m: 'M-10388',
+        amt: '2,000.00',
+        a: 'USDT',
+        to: A(15),
+        st: 'broadcast',
+        risk: [],
+        by: 'staff-02 + staff-04',
+        h: H(41),
+      },
+      {
+        id: 'W-5516',
+        m: 'M-10419',
+        amt: '0.150',
+        a: 'ETH',
+        to: A(16),
+        st: 'confirmed',
+        risk: [],
+        by: 'auto',
+        h: H(40),
+      },
+      {
+        id: 'W-5515',
+        m: 'M-10301',
+        amt: '500.00',
+        a: 'USDT',
+        to: A(17),
+        st: 'reverted',
+        risk: [],
+        by: 'auto',
+        h: H(39),
+      },
+      {
+        id: 'W-5514',
+        m: 'M-10290',
+        amt: '30,000.00',
+        a: 'USDT',
+        to: A(18),
+        st: 'rejected',
+        risk: ['r_untraded'],
+        by: 'staff-02',
+        why: 'Deposit not traded; asked member to confirm source',
+      },
+    ];
+    const FLOW = ['awaiting1', 'awaiting2', 'approved', 'signing', 'broadcast', 'confirmed'];
+    const RECON = [
+      { a: 'ETH', liab: 31.204, hot: 18.42, cold: 12.0, uns: 0.784, tol: 0.001 },
+      { a: 'USDT', liab: 1201820.0, hot: 236400.0, cold: 965000.0, uns: 452.0, tol: 1 },
+      { a: 'USDC', liab: 161417.5, hot: 61250.0, cold: 100000.0, uns: 88.0, tol: 1 },
+    ];
+    const BAL = [
+      { a: 'USDT', f: 1240.5, s: 3820.12, fu: 2500, b: 150, lock: 410, px: 1 },
+      { a: 'ETH', f: 0.84, s: 1.2, fu: 0, b: 0, lock: 0.3, px: 3120 },
+      { a: 'USDC', f: 300, s: 0, fu: 0, b: 0, lock: 0, px: 1 },
+    ];
+    const WL = [
+      { l: 'Cold storage', a: A(21), d: '2026-11-02', ok: true },
+      { l: 'Desk wallet', a: A(22), d: '2026-12-08', ok: false },
+    ];
+    const MH = [
+      ['2026-12-09 09:02', 'deposit', '0.250 ETH', 'pending_conf', '7/12'],
+      ['2026-12-09 08:40', 'withdraw', '200.00 USDT', 'broadcast', H(44)],
+      ['2026-12-08 17:15', 'w_trans', '500.00 USDT', 'confirmed', 'funding → futures'],
+      ['2026-12-08 11:03', 'withdraw', '1,000.00 USDT', 'rejected', 'Address check failed'],
+      ['2026-12-07 20:20', 'deposit', '1,500.00 USDT', 'credited', H(33)],
+    ];
+    const stC = {
+      confirming: 'warn',
+      seen: '',
+      credited: 'up',
+      swept: 'ox',
+      reorged: 'down',
+      awaiting1: 'warn',
+      awaiting2: 'warn',
+      approved: 'ox',
+      signing: 'ox',
+      broadcast: 'ox',
+      confirmed: 'up',
+      failed: 'down',
+      reverted: 'down',
+      rejected: 'down',
+      pending_conf: 'warn',
+      requested: 'warn',
+    };
+
+    const V = {};
+    V.assets = () => {
+      const rows = ASSETS.flatMap((x, i) => {
+        const r = [
+          `<tr><td><b>${x.code}</b></td><td>${x.name}</td><td class="r n">${x.scale}</td><td>${x.on ? chip('enabled', 'up') : chip('disabled', 'down')}</td><td class="r n">${x.nets.length}</td><td class="r"><button class="btn sm" data-open="${i}">${S.open === i ? t('close') : t('edit')}</button></td></tr>`,
+        ];
+        if (S.open === i)
+          r.push(
+            `<tr><td colspan="6" style="padding:0;white-space:normal"><div class="drawer"><div class="form"><label class="lbl">${t('code')}<input id="a-code" value="${x.code}" readonly></label><label class="lbl">${t('name')}<input id="a-name" value="${x.name}"></label><label class="lbl">${t('scale')}<input id="a-scale" value="${x.scale}" readonly></label><label class="lbl">${t('status')}<select id="a-on"><option ${x.on ? 'selected' : ''}>${t('enabled')}</option><option ${x.on ? '' : 'selected'}>${t('disabled')}</option></select></label></div>${x.nets
+              .map(
+                (n) =>
+                  `<div class="pan pad"><div class="kv"><b style="color:var(--ink)">Sepolia · 11155111 · ${n.kind === 'native' ? t('native') : 'ERC-20'}</b><span class="mono">${n.c || '—'}</span></div><div class="form"><label class="lbl">${t('decimals')}<input value="${n.dec}" readonly title="${t('immut')}"></label><label class="lbl">${t('conf')}<input value="${n.conf}"></label><label class="lbl">${t('min_dep')}<input value="${n.minD}"></label><label class="lbl">${t('min_wd')}<input value="${n.minW}"></label><label class="lbl">${t('max_wd')}<input value="${n.maxW}" placeholder="∞"></label><label class="lbl">${t('fee')}<input value="${n.fee}"></label><label class="lbl"><span>${t('sweep_min')} ${prop()}</span><input value="${n.sweep}"></label><label class="lbl"><span>${t('hot_max')} ${prop()}</span><input value="${n.hot}"></label></div><div class="flow" style="gap:16px;font-size:12px"><span style="border:0;background:none">${t('dep')} ${tog(n.dep, 'd' + i)}</span><span style="border:0;background:none">${t('wd')} ${tog(n.wd, 'w' + i)}</span></div></div>`,
+              )
+              .join(
+                '',
+              )}<label class="lbl">${t('reason')}<textarea id="a-reason" placeholder="${t('reason_ph')}"></textarea></label><div class="wtabs"><button class="btn pri" data-save>${t('save')}</button><button class="btn" data-addnet>${t('add_net')}</button><span class="mut" style="align-self:center;font-size:12px">${t('new_net_off')}</span></div></div></td></tr>`,
+          );
+        return r;
+      });
+      const nets = ASSETS.flatMap((x) =>
+        x.nets.map(
+          (n) =>
+            `<tr><td><b>${x.code}</b></td><td>Sepolia</td><td>${n.kind === 'native' ? t('native') : 'ERC-20'}</td><td class="mono">${n.c || '—'}</td><td class="r n">${n.dec}</td><td class="r n">${n.conf}</td><td>${n.dep ? '<span class="ok">● on</span>' : '<span class="mut">○ off</span>'}</td><td>${n.wd ? '<span class="ok">● on</span>' : '<span class="mut">○ off</span>'}</td><td class="r n">${n.minD}</td><td class="r n">${n.minW} – ${n.maxW || '∞'}</td><td class="r n">${n.fee}</td><td class="r n">${n.sweep}</td><td class="r n">${n.hot}</td></tr>`,
+        ),
+      );
+      return (
+        head('assets', 'assets_d', `<button class="btn pri" data-open="new">+ ${t('add_asset')}</button>`) +
+        `<div class="pan">${tbl([[t('code')], [t('name')], [t('scale'), 'r'], [t('status')], [t('networks'), 'r'], ['', 'r']], rows)}</div>` +
+        `<div class="pan"><div class="ph">${t('networks')} <span class="mut" style="font-weight:400">asset_networks</span></div>${tbl([[t('code')], [t('chain')], [t('kind')], [t('contract')], [t('decimals'), 'r'], [t('conf'), 'r'], [t('dep')], [t('wd')], [t('min_dep'), 'r'], [t('min_wd') + ' – ' + t('max_wd'), 'r'], [t('fee'), 'r'], [t('sweep_min') + ' *', 'r'], [t('hot_max') + ' *', 'r']], nets)}<p class="note" style="text-align:left">* ${t('proposed')}: SWEEP_MIN / HOT_WALLET_MAX ${S.lang === 'vi' ? 'hiện là biến cấu hình (WAL-23, WAL-24), đề xuất chuyển theo từng mạng' : 'are config values today (WAL-23, WAL-24); per-network columns proposed'}</p></div>`
+      );
+    };
+    V.wallets = () => {
+      const over = HOT.filter((h) => h.bal > h.max);
+      return (
+        head('wallets', 'hd') +
+        over
+          .map(
+            (h) =>
+              `<div class="alert"><b class="n" style="color:var(--warn)">▲ ${h.a}</b><span>${t('over')} <span class="n">${fmt(h.bal - h.max)} ${h.a}</span></span></div>`,
+          )
+          .join('') +
+        `<div class="grid2">${HOT.map((h) => {
+          const p = Math.min(100, (h.bal / h.max) * 100),
+            o = h.bal > h.max;
+          return `<div class="pan pad"><div class="kv"><b style="color:var(--ink);font-size:14px">${h.a} · Sepolia</b>${o ? chip('breach', 'down') : chip('ok', 'up')}</div><div><small class="mut">${t('hot')}</small><div class="n" style="font-size:20px;font-weight:600">${fmt(h.bal, h.a === 'ETH' ? 3 : 2)} <span class="mut" style="font-size:12px">${h.a}</span></div></div><div class="gauge" title="${fmt((h.bal / h.max) * 100, 0)}% ${t('of_max')}"><i class="${o ? 'over' : ''}" style="width:${o ? 100 : p}%"></i><em style="left:${o ? (h.max / h.bal) * 100 : 100}%"></em></div><div class="kv"><span>${fmt((h.bal / h.max) * 100, 0)}% ${t('of_max')}</span><span class="n">${t('hot_max')} ${fmt(h.max, 0)}</span></div><div class="kv"><span>${t('gas')}</span><span class="n">${h.gas == null ? '→ ETH hot ' + fmt(18.42, 3) : fmt(h.gas, 3) + ' ETH'}</span></div><div class="kv"><span>${t('cold')}</span><span class="mono" title="${t('cold_ro')}">${A(90, 'C01d')} 🔒</span></div></div>`;
+        }).join('')}</div>` +
+        `<div class="pan"><div class="ph">${t('nonce')} <span class="mut" style="font-weight:400">hot ${A(80, 'H07')} · chain 11155111</span></div><div class="stats" style="padding:12px"><div class="stat2"><small>${t('next_nonce')}</small><b class="n">4127</b></div><div class="stat2"><small>${t('pending')}</small><b class="n">3</b></div><div class="stat2"><small>${t('cold')}</small><b class="mono" style="font-size:13px">${t('cold_ro')}</b></div></div>${tbl(
+          [['Nonce', 'r'], [t('purpose')], [t('tx')], [t('state')], ['Age', 'r'], ['', 'r']],
+          [
+            `<tr><td class="r n">4124</td><td>W-5517 USDT</td><td class="mono">${H(41)}</td><td>${chip('broadcast', 'ox')}</td><td class="r n">1m 40s</td><td></td></tr>`,
+            `<tr><td class="r n">4125</td><td>sweep #1036</td><td class="mono">${H(31)}</td><td>${chip('broadcast', 'ox')}</td><td class="r n">48s</td><td></td></tr>`,
+            `<tr><td class="r n">4126</td><td>gas top-up #1042</td><td class="mono">${H(30)}</td><td><span class="chip warn">stuck 14m</span></td><td class="r n">14m 02s</td><td class="r"><button class="btn sm" data-toast="WAL-25">${t('replace')}</button></td></tr>`,
+          ],
+        )}</div>`
+      );
+    };
+    V.deposits = () => {
+      const d = DEPS.map(
+        (x) =>
+          `<tr><td class="mono">${H(x[0] + 50)}</td><td>${x[1]}</td><td class="r n">${x[2]} ${x[3]}</td><td><div class="conf"><div class="bar"><i style="width:${(x[4] / x[5]) * 100}%;background:${x[6] === 'reorged' ? 'var(--down)' : x[4] >= x[5] ? 'var(--up)' : 'var(--warn)'}"></i></div><span class="n">${x[4]}/${x[5]}</span></div></td><td>${chip(x[6], stC[x[6]])}</td><td class="n mut">${x[7] || '—'}</td></tr>`,
+      );
+      return (
+        head('deposits', 'hd') +
+        `<div class="stats"><div class="pan stat2"><small>${t('issued')}</small><b class="n">1,043</b></div><div class="pan stat2"><small>${t('confirming')}</small><b class="n">2</b></div><div class="pan stat2"><small>${t('unswept')}</small><b class="n">500.00 USDT</b></div><div class="pan stat2"><small>${t('reorged')} (7d)</small><b class="n down">1</b></div></div>` +
+        `<div class="pan"><div class="ph">${t('issued')}</div>${tbl(
+          [[t('address')], [t('path')], [t('member_id')], [t('balance'), 'r'], [t('state')]],
+          ADDRS.map(
+            (x) =>
+              `<tr><td class="mono">${A(x[0], 'D3p')}</td><td class="mono mut">m/44'/60'/1'/0/${x[0]}</td><td>${x[1]}</td><td class="r n">${x[2]}</td><td>${chip(x[3], stC[x[3]])}</td></tr>`,
+          ),
+        )}</div>` +
+        `<div class="pan"><div class="ph">${t('deps')} <span class="mut" style="font-weight:400">seen → confirming → credited → swept · reorged</span></div>${tbl([[t('tx')], [t('member_id')], [t('amount'), 'r'], [t('conf')], [t('state')], [t('swept_at')]], d)}</div>`
+      );
+    };
+    V.sweeps = () =>
+      head('sweeps', 'sweeps_d') +
+      `<div class="pan"><div class="ph">${t('queue')}</div>${tbl(
+        [
+          [t('from')],
+          [t('amount'), 'r'],
+          [t('state')],
+          [t('topup') + ' / ' + t('signed')],
+          [t('retry'), 'r'],
+          ['', 'r'],
+        ],
+        SWEEPQ.map(
+          (x) =>
+            `<tr><td class="mono">${A(x[0], 'D3p')}</td><td class="r n">${x[1]}</td><td><div class="flow">${['waiting', 'topup', 'signed', 'broadcast'].map((s, i) => `<span class="${s === x[2] || (x[2] === 'retry' && s === 'broadcast') ? 'on' : ['waiting', 'topup', 'signed', 'broadcast'].indexOf(x[2]) > i || x[2] === 'retry' ? 'done' : ''}">${s === 'topup' ? t('topup') : s === 'signed' ? t('signed') : s === 'broadcast' ? t('broadcast') : '…'}</span>`).join('')}</div></td><td class="mono">${x[3]}</td><td class="r n ${x[4] ? 'down' : 'mut'}">${x[4] ? x[4] + '× RPC timeout' : '0'}</td><td class="r">${x[2] === 'retry' ? `<button class="btn sm" data-toast="${t('rebroadcast')}">${t('rebroadcast')}</button>` : ''}</td></tr>`,
+        ),
+      )}</div>` +
+      `<div class="pan"><div class="ph">${t('history')}</div>${tbl(
+        [[t('from')], [t('amount'), 'r'], [t('tx')], [t('topup') + ' (fees)', 'r'], [t('swept_at')]],
+        SWEEPH.map(
+          (x) =>
+            `<tr><td class="mono">${A(x[0], 'D3p')}</td><td class="r n">${x[1]}</td><td><a class="mono" href="https://sepolia.etherscan.io/" target="_blank" rel="noopener">${x[2]} ↗</a></td><td class="r n">${x[3]}</td><td class="n mut">${x[4]}</td></tr>`,
+        ),
+      )}</div>`;
+    V.withdrawals = () => {
+      const f = ['all', 'awaiting1', 'awaiting2', 'signing', 'broadcast', 'confirmed', 'rejected'];
+      const list = WDS.filter(
+        (w) =>
+          S.wf === 'all' ||
+          w.st === S.wf ||
+          (S.wf === 'rejected' && ['rejected', 'failed', 'reverted'].includes(w.st)),
+      );
+      const rows = list.flatMap((w) => {
+        const i = FLOW.indexOf(w.st);
+        const r = [
+          `<tr><td class="n"><b>${w.id}</b></td><td>${w.m}</td><td class="r n">${w.amt} ${w.a}</td><td class="mono">${w.to}</td><td><div class="flow">${i >= 0 ? FLOW.map((s, j) => `<span class="${j === i ? 'on' : j < i ? 'done' : ''}">${t(s)}</span>`).join('') : chip(w.st, 'down')}</div></td><td><span class="chip up">✓ ${t('stepup')}</span> ${w.risk.map((k) => `<span class="chip warn">⚑ ${t(k)}</span>`).join(' ')}</td><td>${w.h ? `<a class="mono" href="https://sepolia.etherscan.io/" target="_blank" rel="noopener" title="${t('explorer')}">${w.h} ↗</a>` : w.why ? `<span class="mut">${w.why}</span>` : '<span class="mut">—</span>'}</td><td class="r">${w.st.startsWith('awaiting') ? `<button class="btn sm" data-wopen="${w.id}">${S.open === w.id ? t('close') : t('edit')}</button>` : ''}</td></tr>`,
+        ];
+        if (S.open === w.id) {
+          const mine = w.by === 'you';
+          r.push(
+            `<tr><td colspan="8" style="padding:0;white-space:normal"><div class="drawer"><div class="kv"><span>1st: <b class="n">${w.by || '—'}</b></span><span>${t('daily')}: <span class="n">32,000 USDT</span></span></div>${mine ? `<div class="alert"><span>${t('same_staff')}</span></div>` : ''}<label class="lbl">${t('reason')}<textarea id="w-reason" placeholder="${t('reason_ph')}"></textarea></label><div class="wtabs"><button class="btn pri" ${mine ? 'disabled style="opacity:.5"' : ''} data-wact="ok">${w.st === 'awaiting1' ? t('approve1') : t('approve2')}</button><button class="btn" style="color:var(--down)" data-wact="no">${t('reject')}</button></div></div></td></tr>`,
+          );
+        }
+        return r;
+      });
+      return (
+        head('withdrawals', 'wd_d') +
+        `<div class="stats"><div class="pan stat2"><small>${t('awaiting1')}</small><b class="n">1</b></div><div class="pan stat2"><small>${t('awaiting2')}</small><b class="n">2</b></div><div class="pan stat2"><small>WITHDRAW_REVIEW_THRESHOLD</small><b class="n">1,000 USD</b></div><div class="pan stat2"><small>${t('failed')} / ${t('reverted')} 24h</small><b class="n down">1</b></div></div>` +
+        `<div class="pan"><div class="tabs">${f.map((k) => `<button aria-selected="${S.wf === k}" data-wf="${k}">${t(k)}</button>`).join('')}</div>${tbl([['ID'], [t('member_id')], [t('amount'), 'r'], [t('to')], [t('state')], [t('risk')], [t('tx')], ['', 'r']], rows)}</div>`
+      );
+    };
+    V.recon = () =>
+      head(
+        'recon',
+        'recon_d',
+        `<span class="mut" style="align-self:center">${t('last_run')} <span class="n">09:05:00</span></span>`,
+      ) +
+      `<div class="pan">${tbl(
+        [
+          [t('asset')],
+          [t('liab'), 'r'],
+          [t('hot'), 'r'],
+          [t('cold'), 'r'],
+          [t('unswept'), 'r'],
+          [t('onchain'), 'r'],
+          [t('drift'), 'r'],
+          [t('tol'), 'r'],
+          [t('status')],
+        ],
+        RECON.map((x) => {
+          const on = x.hot + x.cold + x.uns,
+            d = on - x.liab,
+            bad = Math.abs(d) > x.tol,
+            dp = x.a === 'ETH' ? 3 : 2;
+          return `<tr><td><b>${x.a}</b></td><td class="r n">${fmt(x.liab, dp)}</td><td class="r n">${fmt(x.hot, dp)}</td><td class="r n">${fmt(x.cold, dp)}</td><td class="r n">${fmt(x.uns, dp)}</td><td class="r n">${fmt(on, dp)}</td><td class="r n ${bad ? 'down' : ''}">${d >= 0 ? '+' : '−'}${fmt(Math.abs(d), dp)}</td><td class="r n mut">±${x.tol}</td><td>${bad ? `<span class="chip down">▲ ${t('breach')}</span>` : `<span class="chip up">✓ ${t('ok')}</span>`}</td></tr>`;
+        }),
+      )}</div>` +
+      `<div class="pan"><div class="ph">${t('alerts')}</div>${tbl(
+        [[t('time')], [t('asset')], [t('drift'), 'r'], [t('status')]],
+        [
+          `<tr><td class="n">2026-12-09 09:05</td><td>USDC</td><td class="r n down">−79.50</td><td><span class="chip down">open</span></td></tr>`,
+          `<tr><td class="n">2026-12-08 14:20</td><td>USDT</td><td class="r n">+3.00</td><td><span class="chip">resolved · sweep gas booked</span></td></tr>`,
+          `<tr><td class="n">2026-12-05 02:10</td><td>ETH</td><td class="r n">−0.004</td><td><span class="chip">resolved · reorg re-credit</span></td></tr>`,
+        ],
+      )}</div>`;
+    V.signer = () =>
+      head('signer', 'signer_d') +
+      `<div class="stats"><div class="pan stat2"><small>${t('mode')}</small><b>remote</b> <span class="chip">mTLS</span></div><div class="pan stat2"><small>${t('health')}</small><b class="ok">● ${t('healthy')}</b></div><div class="pan stat2"><small>${t('last_sig')}</small><b class="n">09:04:41</b></div><div class="pan stat2"><small>${t('latency')} ${prop()}</small><b class="n">212 ms</b></div><div class="pan stat2"><small>${t('chains')}</small><b class="n">11155111</b></div></div>` +
+      `<div class="alert"><span>🛡 ${t('prod_guard')} ${S.lang === 'vi' ? 'Môi trường dev dùng mock (chain 31337/11155111).' : 'Dev runs mock (chains 31337/11155111 only).'}</span></div>` +
+      `<div class="pan"><div class="ph">${t('sig_log')} <span class="mut" style="font-weight:400">audit · ${S.lang === 'vi' ? 'không có khóa' : 'no key material'}</span></div>${tbl(
+        [[t('time')], [t('purpose')], [t('amount'), 'r'], [t('to')], [t('approval')], [t('tx')]],
+        [
+          `<tr><td class="n">09:04:41</td><td>withdrawal W-5517</td><td class="r n">2,000.00 USDT</td><td class="mono">${A(15)}</td><td>staff-02 + staff-04</td><td class="mono">${H(41)}</td></tr>`,
+          `<tr><td class="n">09:03:12</td><td>sweep #1036</td><td class="r n">230.00 USDT</td><td class="mono">${A(80, 'H07')}</td><td class="mut">—</td><td class="mono">${H(31)}</td></tr>`,
+          `<tr><td class="n">08:50:02</td><td>gas top-up #1042</td><td class="r n">0.0021 ETH</td><td class="mono">${A(1042, 'D3p')}</td><td class="mut">—</td><td class="mono">${H(30)}</td></tr>`,
+        ],
+      )}</div>`;
+    V.wallet = () => {
+      const tabs = ['balances', 'transfer', 'deposit', 'withdraw', 'whitelist', 'whist'];
+      const tot = BAL.reduce((s, b) => s + (b.f + b.s + b.fu + b.b) * b.px, 0);
+      const net = ASSETS.find((x) => x.code === S.asset).nets[0];
+      let body = '';
+      if (S.wtab === 'balances')
+        body = `<div class="pad"><div><small class="mut">${t('total')}</small><div class="n" style="font-size:28px;font-weight:600">≈ ${fmt(tot)} <span class="mut" style="font-size:14px">USD</span></div></div></div>${tbl(
+          [
+            [t('asset')],
+            [t('funding'), 'r'],
+            [t('spot'), 'r'],
+            [t('futures'), 'r'],
+            [t('binary'), 'r'],
+            [t('locked'), 'r'],
+          ],
+          BAL.map((b) => {
+            const d = b.a === 'ETH' ? 4 : 2;
+            return `<tr><td><b>${b.a}</b></td><td class="r n">${fmt(b.f, d)}</td><td class="r n">${fmt(b.s, d)}</td><td class="r n">${fmt(b.fu, d)}</td><td class="r n">${fmt(b.b, d)}</td><td class="r n mut">${fmt(b.lock, d)}</td></tr>`;
+          }),
+        )}`;
+      if (S.wtab === 'transfer')
+        body = `<div class="pad" style="max-width:520px"><div class="form" style="grid-template-columns:1fr auto 1fr;align-items:end"><label class="lbl">${t('from')}<select id="tr-from"><option>${t('funding')}</option><option>${t('spot')}</option><option>${t('futures')}</option><option>${t('binary')}</option></select></label><button class="btn" data-toast="⇄" aria-label="${t('swap')}">⇄</button><label class="lbl">${t('to')}<select id="tr-to"><option>${t('spot')}</option><option>${t('funding')}</option><option>${t('futures')}</option><option>${t('binary')}</option></select></label></div><label class="lbl">${t('asset')}<select id="tr-asset"><option>USDT</option><option>ETH</option><option>USDC</option></select></label><div class="field"><label>${t('amount')}</label><input id="tr-amt" value="500.00" inputmode="decimal"><span>USDT</span></div><div class="kv"><span>${t('available')}</span><span class="n">1,240.50 USDT</span></div><button class="btn pri" data-toast="OK">${t('confirm')}</button></div>`;
+      const sel = `<div class="form"><label class="lbl">${t('asset')}<select id="m-asset">${['USDT', 'ETH', 'USDC'].map((a) => `<option ${a === S.asset ? 'selected' : ''}>${a}</option>`).join('')}</select></label><label class="lbl">${t('network')}<select id="m-net"><option>Sepolia · ${net.kind === 'native' ? t('native') : 'ERC-20'}</option></select></label></div>`;
+      if (S.wtab === 'deposit')
+        body = `<div class="pad" style="max-width:620px">${sel}<div class="qrbox"><svg class="qr" viewBox="0 0 21 21" shape-rendering="crispEdges">${qr()}</svg><div style="flex:1;min-width:220px;display:grid;gap:8px"><small class="mut">${t('dep_addr')}</small><div class="addr">${A(1042, 'D3p')}</div><button class="btn" data-copy>${t('copy')}</button><div class="kv"><span>${t('min_dep')}</span><span class="n">${net.minD} ${S.asset}</span></div><div class="kv"><span>${t('conf')}</span><span class="n">${net.conf}</span></div></div></div><div class="alert"><span>${t('dep_warn').replace(/\{a\}/g, S.asset).replace('{c}', net.conf).replace('{m}', net.minD)}</span></div></div>`;
+      if (S.wtab === 'withdraw') {
+        const amt = 200,
+          fee = Number(net.fee);
+        body = `<div class="pad" style="max-width:620px">${sel}<label class="lbl">${t('wl_pick')}<select id="m-to">${WL.map((w) => `<option ${w.ok ? '' : 'disabled'}>${w.l} · ${w.a}${w.ok ? '' : ' (' + t('in24') + ')'}</option>`).join('')}</select></label><div class="field"><label>${t('amount')}</label><input id="m-amt" value="${amt}" inputmode="decimal"><span>${S.asset}</span><button class="btn sm">${t('max')}</button></div><div class="kv"><span>${t('available')}</span><span class="n">1,240.50 ${S.asset}</span></div><div class="kv"><span>${t('min_wd')} / ${t('max_wd')}</span><span class="n">${net.minW} / ${net.maxW || '∞'}</span></div><div class="kv"><span>${t('fee')}</span><span class="n">${net.fee} ${S.asset}</span></div><div class="kv"><span>${t('daily')}</span><span class="n">49,800 ${S.asset}</span></div><div class="kv" style="font-size:14px;color:var(--ink)"><b>${t('receive')}</b><b class="n" id="m-recv">${fmt(amt - fee, S.asset === 'ETH' ? 4 : 2)} ${S.asset}</b></div><div class="form" style="grid-template-columns:1fr auto;align-items:end"><label class="lbl">${t('otp')}<input id="m-otp" inputmode="numeric" maxlength="6" placeholder="••••••"></label><button class="btn" data-toast="OK">${t('send_code')}</button></div><button class="btn pri" data-toast="${t('wd_ok')}">${t('submit_wd')}</button></div>`;
+      }
+      if (S.wtab === 'whitelist')
+        body = `<div class="pad"><div class="kv" style="font-size:13px;color:var(--ink)"><span>${t('wl_on')}</span>${tog(true, 'wl')}</div></div>${tbl(
+          [[t('label')], [t('address')], [t('network')], [t('added')], [t('usable')], ['', 'r']],
+          WL.map(
+            (w) =>
+              `<tr><td>${w.l}</td><td class="mono">${w.a}</td><td>Sepolia</td><td class="n">${w.d}</td><td>${w.ok ? chip('enabled', 'up') : `<span class="chip warn">${t('in24')}</span>`}</td><td class="r"><button class="btn sm">${t('remove')}</button></td></tr>`,
+          ),
+        )}<div class="pad"><div class="form"><label class="lbl">${t('label')}<input id="wl-l" placeholder="Hardware wallet"></label><label class="lbl">${t('address')}<input id="wl-a" placeholder="0x0000…0000"></label></div><div><button class="btn pri" data-toast="${t('in24')}">${t('wl_add')}</button> <span class="mut" style="font-size:12px">EIP-55 · OTP</span></div></div>`;
+      if (S.wtab === 'whist')
+        body = tbl(
+          [[t('time')], [t('type')], [t('amount'), 'r'], [t('state')], [t('tx')]],
+          MH.map(
+            (x) =>
+              `<tr><td class="n">${x[0]}</td><td>${t(x[1])}</td><td class="r n">${x[2]}</td><td>${chip(x[3], stC[x[3]])}</td><td class="mono mut">${x[4]}</td></tr>`,
+          ),
+        );
+      return `<div class="member sec"><div class="shead"><div><h1>${t('wallet')}</h1></div></div><div class="pan"><div class="tabs">${tabs.map((k) => `<button aria-selected="${S.wtab === k}" data-wtab="${k}">${t(k)}</button>`).join('')}</div>${body}</div></div>`;
+    };
+    function qr() {
+      let s = 7,
+        o = '<rect width="21" height="21" fill="#fff"/>';
+      const fixed = (x, y) => (x < 8 && y < 8) || (x > 12 && y < 8) || (x < 8 && y > 12);
+      for (let y = 0; y < 21; y++)
+        for (let x = 0; x < 21; x++) {
+          s = (s * 16807) % 2147483647;
+          if (!fixed(x, y) && s % 2) o += `<rect x="${x}" y="${y}" width="1" height="1" fill="#000"/>`;
+        }
+      [
+        [0, 0],
+        [14, 0],
+        [0, 14],
+      ].forEach(
+        ([x, y]) =>
+          (o += `<rect x="${x + 0.5}" y="${y + 0.5}" width="6" height="6" fill="none" stroke="#000"/><rect x="${x + 2}" y="${y + 2}" width="3" height="3" fill="#000"/>`),
+      );
+      return o;
+    }
+
+    const ADMIN = ['assets', 'wallets', 'deposits', 'sweeps', 'withdrawals', 'recon', 'signer'];
+    const badge = { withdrawals: 3, wallets: 1, recon: 1 };
+    function render() {
+      const isA = ADMIN.includes(S.sec);
+      document.documentElement.lang = S.lang;
+      document.body.classList.toggle('theme-admin', isA);
+      document.querySelectorAll('[data-t]').forEach((e) => (e.textContent = t(e.dataset.t)));
+      document
+        .querySelectorAll('[data-mode]')
+        .forEach((b) => b.setAttribute('aria-pressed', (b.dataset.mode === 'admin') === isA));
+      $('#snav').innerHTML =
+        `<div class="grp">${t('g_admin')}</div>` +
+        ADMIN.map(
+          (k) =>
+            `<button data-sec="${k}" aria-current="${S.sec === k}">${t(k)}${badge[k] ? `<span class="n">${badge[k]}</span>` : ''}</button>`,
+        ).join('') +
+        `<div class="grp">${t('g_member')}</div><button data-sec="wallet" aria-current="${S.sec === 'wallet'}">${t('wallet')}</button>`;
+      $('#view').innerHTML = V[S.sec]();
+    }
+    const go = () => {
+      const h = location.hash.slice(1);
+      if (V[h]) S.sec = h;
+      S.open = null;
+      render();
+    };
+    addEventListener('hashchange', go);
+    document.addEventListener('click', (e) => {
+      const b = e.target.closest('button,a');
+      if (!b) return;
+      const d = b.dataset;
+      if (d.sec) location.hash = d.sec;
+      else if (d.mode) location.hash = d.mode === 'admin' ? 'assets' : 'wallet';
+      else if (d.lang) {
+        S.lang = d.lang;
+        document
+          .querySelectorAll('[data-lang]')
+          .forEach((x) => x.setAttribute('aria-pressed', x.dataset.lang === S.lang));
+        render();
+      } else if (b.id === 'cb') {
+        const on = b.getAttribute('aria-pressed') !== 'true';
+        b.setAttribute('aria-pressed', on);
+        document.documentElement.dataset.cb = on ? 'on' : 'off';
+      } else if (b.id === 'theme') {
+        const r = document.documentElement,
+          dark = r.dataset.theme
+            ? r.dataset.theme === 'dark'
+            : !matchMedia('(prefers-color-scheme: light)').matches;
+        r.dataset.theme = dark ? 'light' : 'dark';
+      } else if (d.open !== undefined) {
+        S.open = d.open === 'new' ? null : S.open === +d.open ? null : +d.open;
+        if (d.open === 'new')
+          toast(
+            S.lang === 'vi'
+              ? 'POST /v1/admin/assets: mã, tên, scale'
+              : 'POST /v1/admin/assets: code, name, scale',
+          );
+        render();
+      } else if (d.wopen) {
+        S.open = S.open === d.wopen ? null : d.wopen;
+        render();
+      } else if (d.wf) {
+        S.wf = d.wf;
+        S.open = null;
+        render();
+      } else if (d.wtab) {
+        S.wtab = d.wtab;
+        render();
+      } else if (d.tog) b.setAttribute('aria-checked', b.getAttribute('aria-checked') !== 'true');
+      else if (d.save !== undefined) {
+        const r = $('#a-reason');
+        if (!r.value.trim()) {
+          r.focus();
+          r.style.borderColor = 'var(--down)';
+          return;
+        }
+        toast(t('saved'));
+        S.open = null;
+        render();
+      } else if (d.wact) {
+        const r = $('#w-reason');
+        if (d.wact === 'no' && !r.value.trim()) {
+          r.focus();
+          r.style.borderColor = 'var(--down)';
+          return;
+        }
+        toast(d.wact === 'no' ? t('rejected') : t('approved'));
+        S.open = null;
+        render();
+      } else if (d.copy !== undefined) {
+        navigator.clipboard?.writeText(A(1042, 'D3p')).catch(() => {});
+        toast(t('copied'));
+      } else if (d.addnet !== undefined) toast(t('new_net_off'));
+      else if (d.toast) toast(d.toast);
+    });
+    document.addEventListener('change', (e) => {
+      if (e.target.id === 'm-asset') {
+        S.asset = e.target.value;
+        render();
+      }
+    });
+    document.addEventListener('input', (e) => {
+      if (e.target.id === 'm-amt') {
+        const n = ASSETS.find((x) => x.code === S.asset).nets[0];
+        const v = Math.max(0, (parseFloat(e.target.value) || 0) - Number(n.fee));
+        $('#m-recv').textContent = `${fmt(v, S.asset === 'ETH' ? 4 : 2)} ${S.asset}`;
+      }
+    });
+    go();
+  }
+</script>
