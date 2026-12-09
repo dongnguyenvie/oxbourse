@@ -3372,6 +3372,7 @@ name = "oxb_infra_feeds"
 version = "0.0.0"
 dependencies = [
  "async-trait",
+ "flate2",
  "futures-util",
  "oxb_infra_feeds",
  "reqwest",

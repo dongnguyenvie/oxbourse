@@ -29,6 +29,8 @@ pub mod gate;
 pub mod kucoin;
 #[cfg(feature = "cryptocom")]
 pub mod cryptocom;
+#[cfg(feature = "htx")]
+pub mod htx;
 #[cfg(feature = "okx")]
 pub mod okx;
 mod registry;
