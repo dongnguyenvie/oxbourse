@@ -42,6 +42,8 @@ oxb_mod_spot = { path = "../modules/spot" }
 oxb_mod_apikeys = { path = "../modules/apikeys" }
 oxb_engine_matching = { path = "../engines/matching" }
 oxb_mod_marketdata = { path = "../modules/marketdata" }
+oxb_infra_index = { path = "../infra/index" }
+rust_decimal.workspace = true
 async-trait.workspace = true
 uuid.workspace = true
 serde_json.workspace = true
