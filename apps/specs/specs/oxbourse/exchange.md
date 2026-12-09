@@ -8,7 +8,7 @@ covers: 'Oxbourse product and scope, glossary, money units, services and shardin
 
 # Exchange
 
-Oxbourse is an open-source (Apache-2.0), self-hostable crypto exchange in Rust + TypeScript with
+Oxbourse is an open-source (MIT), self-hostable crypto exchange in Rust + TypeScript with
 three products on one ledger: **binary options** (MVP), **spot** (central limit order book) and
 **USDT-M perpetual futures**. It is for education and self-hosting: it is not a custodial service,
 on-chain money is EVM **Sepolia testnet** only, and binary options are restricted in many
