@@ -72,6 +72,7 @@ Wave 1 (no blockers): 14.1, 14.2, 14.4, 14.5, 14.7, 14.9, 14.10, 14.11, 14.12, 1
 | [OXB-14.31](./phase-31-test-regressions-for-the-p0-and) | Test: regressions for the P0 and P1 fixes | test | opus | no | OXB-14.1, OXB-14.2, OXB-14.3, OXB-14.4, OXB-14.5, OXB-14.6, OXB-14.7, OXB-14.8, OXB-14.9, OXB-14.10, OXB-14.11, OXB-14.12, OXB-14.13 |
 | [OXB-14.32](./phase-32-spot-a-late-delivered-place-command) | Spot: a late-delivered place command must never rest after the sweep released its hold | rust | opus | no | OXB-14.1 |
 | [OXB-14.33](./phase-33-spot-market-candles-from-trades) | Spot market candles from trades | rust | sonnet | no | OXB-14.7 |
+| [OXB-14.34](./phase-34-fix-files-staff-confirm-their-own) | Fix: files: staff confirm their own presigned upload | rust | sonnet | no | — |
 <!-- phases:end -->
 
 ## Success criteria
