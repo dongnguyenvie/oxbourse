@@ -208,8 +208,12 @@ const MEMBER_OPS: [(&str, &str); 10] = [
     ("GET", "/v1/notification-preferences"),
 ];
 
-const ADMIN_OPS: [(&str, &str); 12] = [
+const ADMIN_OPS: [(&str, &str); 13] = [
     ("POST", "/v1/files/uploads"),
+    (
+        "POST",
+        "/v1/admin/files/00000000-0000-7000-8000-000000000001/confirm",
+    ),
     ("GET", "/v1/admin/support-requests"),
     (
         "GET",
