@@ -3,9 +3,9 @@
 use std::sync::Arc;
 
 use axum::extract::State;
-use rb_kernel_core::FieldError;
-use rb_kernel_core::enums::SubscriptionStore;
-use rb_kernel_http::{HttpResult, Json, MemberAuth};
+use oxb_kernel_core::FieldError;
+use oxb_kernel_core::enums::SubscriptionStore;
+use oxb_kernel_http::{HttpResult, Json, MemberAuth};
 use serde::Deserialize;
 use utoipa::ToSchema;
 

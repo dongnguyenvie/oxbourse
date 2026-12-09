@@ -16,14 +16,14 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 // ---- Rules as data ----------------------------------------------------------------------------
 
 // Crate kinds, from the folder under crates/. `port` is a modules/<m>_port folder.
-// Name prefix of the crate per kind (ENG-595; the workspace uses rb_mod_ for modules).
+// Name prefix of the crate per kind (ENG-595; the workspace uses oxb_mod_ for modules).
 const KINDS = {
-  bin: { group: 'bins', prefix: 'rb_bin_' },
-  kernel: { group: 'kernel', prefix: 'rb_kernel_' },
-  infra: { group: 'infra', prefix: 'rb_infra_' },
-  module: { group: 'modules', prefix: 'rb_mod_' },
-  port: { group: 'modules', prefix: 'rb_mod_' },
-  app: { group: 'app', prefix: 'rb_app', single: true },
+  bin: { group: 'bins', prefix: 'oxb_bin_' },
+  kernel: { group: 'kernel', prefix: 'oxb_kernel_' },
+  infra: { group: 'infra', prefix: 'oxb_infra_' },
+  module: { group: 'modules', prefix: 'oxb_mod_' },
+  port: { group: 'modules', prefix: 'oxb_mod_' },
+  app: { group: 'app', prefix: 'oxb_app', single: true },
 };
 
 // from kind -> kinds it may depend on (ENG-581). Same rules for dev-dependencies, except that
@@ -53,10 +53,10 @@ const EDGE_RULES = [
   { from: 'kernel', to: ['kernel'], why: 'kernel/* depends on kernel/* only' },
 ];
 // The testkit boots components for tests: kernel and infra, never modules/app (cycle).
-const TESTKIT = 'rb_kernel_testkit';
+const TESTKIT = 'oxb_kernel_testkit';
 const TESTKIT_MAY_USE = ['kernel', 'infra'];
 // kernel/platform holds Deps (one Arc<dyn Trait> per infra component) and the Module trait.
-const PLATFORM = 'rb_kernel_platform';
+const PLATFORM = 'oxb_kernel_platform';
 const PLATFORM_MAY_USE = ['kernel', 'infra'];
 
 // External crates a *_port may use besides kernel (ENG-583: DTOs and topics, no logic, no I/O).
@@ -127,7 +127,7 @@ for (const [name, c] of crates) {
   if (c.kind !== 'app' && !SNAKE.test(c.folder)) fail(name, where, 'crate folders are snake_case (ENG-595)');
   const k = KINDS[c.kind];
   const want = k.single ? k.prefix : k.prefix + c.folder;
-  if (name !== want) fail(name, where, `crate name must be ${want} (rb_<group>_<folder>, ENG-595)`);
+  if (name !== want) fail(name, where, `crate name must be ${want} (oxb_<group>_<folder>, ENG-595)`);
   if (c.kind === 'port') {
     const owner = c.folder.slice(0, -'_port'.length);
     if (!crates.has(KINDS.module.prefix + owner))
@@ -314,7 +314,7 @@ for (const [name, c] of crates) {
       fail(
         name,
         `${rel(f)}:${lineOf(m.index)}  ${m[0]}`,
-        'bind a typed array (`col = ANY($1::uuid[])`, rb_kernel_db::uuids) so the index serves it (ENG-600)',
+        'bind a typed array (`col = ANY($1::uuid[])`, oxb_kernel_db::uuids) so the index serves it (ENG-600)',
       );
   }
 }

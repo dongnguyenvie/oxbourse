@@ -2,10 +2,10 @@ use std::collections::{HashMap, HashSet};
 use std::io::{Cursor, Write};
 
 use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
-use rb_infra_mailer::Data;
-use rb_infra_queue::{EnqueueOptions, JobError, JobResult, QueueExt};
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::DataExportStatus;
+use oxb_infra_mailer::Data;
+use oxb_infra_queue::{EnqueueOptions, JobError, JobResult, QueueExt};
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::DataExportStatus;
 use serde_json::{Map, Value, json};
 use zip::write::SimpleFileOptions;
 
@@ -301,19 +301,19 @@ mod tests {
         use crate::app::{DataExportRepository, Repository};
         use crate::domain::jobs::BuildDataExportPayload;
         use crate::infra::PgDataExports;
-        use rb_infra_storage::ObjectStore;
+        use oxb_infra_storage::ObjectStore;
         use std::io::Read;
         let Some((h, db)) = Harness::pg() else { return };
         let member = seed_member(&db, "ACTIVE").await;
         let other = seed_member(&db, "ACTIVE").await;
         *h.module_exports.blocked.lock().unwrap() = Some(other);
-        rb_kernel_testkit::exec(
+        oxb_kernel_testkit::exec(
             &db,
             "INSERT INTO consents (id, user_id, document, version) VALUES ($1::uuid, $2::uuid, 'TERMS', 'v1')",
-            &[rb_kernel_core::ids::new_string().as_str().into(), (&member).into()],
+            &[oxb_kernel_core::ids::new_string().as_str().into(), (&member).into()],
         )
         .await;
-        let eid = rb_kernel_core::ids::new_string();
+        let eid = oxb_kernel_core::ids::new_string();
         PgDataExports
             .create_export(db.conn(), &eid, &member, h.clock.now())
             .await
@@ -378,7 +378,7 @@ mod tests {
         h.cases
             .run_build_data_export(
                 BuildDataExportPayload {
-                    export_id: rb_kernel_core::ids::new_string(),
+                    export_id: oxb_kernel_core::ids::new_string(),
                 },
                 1,
             )
@@ -387,7 +387,7 @@ mod tests {
         assert_eq!(h.mail.sent().len(), 1);
 
         // A failing build retries until the last attempt, which marks the export FAILED.
-        let eid2 = rb_kernel_core::ids::new_string();
+        let eid2 = oxb_kernel_core::ids::new_string();
         PgDataExports
             .create_export(db.conn(), &eid2, &member, h.clock.now())
             .await

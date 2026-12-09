@@ -1,4 +1,4 @@
-use rb_kernel_core::AppError;
+use oxb_kernel_core::AppError;
 
 use super::{PhotoView, UseCases};
 
@@ -15,7 +15,7 @@ impl UseCases {
 
 #[cfg(test)]
 mod tests {
-    use rb_kernel_core::enums::FileFeatureType;
+    use oxb_kernel_core::enums::FileFeatureType;
 
     use crate::app::ConfirmPhotoUploadInput;
     use crate::app::testing::{Harness, new_id};

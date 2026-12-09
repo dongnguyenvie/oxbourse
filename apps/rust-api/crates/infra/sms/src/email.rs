@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use rb_infra_mailer::{Mailer, Message};
+use oxb_infra_mailer::{Mailer, Message};
 
 use crate::{BoxFuture, Sender, SmsError};
 

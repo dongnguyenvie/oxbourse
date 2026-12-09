@@ -1,12 +1,12 @@
-//! `rb_mod_photos` consumes the files module (ENG-583).
+//! `oxb_mod_photos` consumes the files module (ENG-583).
 
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use rb_kernel_core::AppError;
-use rb_kernel_platform::Deps;
-use rb_mod_files::{FilesModule, FilesProvider, PresignRequest};
-use rb_mod_photos::app::{Files, UploadRequest, UploadSlot, UploadedFile};
+use oxb_kernel_core::AppError;
+use oxb_kernel_platform::Deps;
+use oxb_mod_files::{FilesModule, FilesProvider, PresignRequest};
+use oxb_mod_photos::app::{Files, UploadRequest, UploadSlot, UploadedFile};
 
 /// The files [`FilesProvider`] as the photos module's [`Files`].
 pub struct PhotosFiles {

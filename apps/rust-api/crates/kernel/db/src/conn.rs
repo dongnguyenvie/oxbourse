@@ -81,7 +81,7 @@ impl DerefMut for ConnGuard<'_> {
 /// [`DbError`].
 ///
 /// ```no_run
-/// # use rb_kernel_db::{Conn, DbError, first};
+/// # use oxb_kernel_db::{Conn, DbError, first};
 /// #[derive(sqlx::FromRow)]
 /// struct Row { id: i64 }
 ///

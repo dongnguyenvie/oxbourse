@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use chrono::{DateTime, Utc};
-use rb_kernel_core::AppError;
+use oxb_kernel_core::AppError;
 
 use super::UseCases;
 use crate::domain::{APPEAL_REPORTS_SHOWN, Appeal, ReportSummary};

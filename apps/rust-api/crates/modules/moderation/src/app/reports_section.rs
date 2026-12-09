@@ -1,7 +1,7 @@
 //! The "reports" block of a member's detail page.
 
 use chrono::{DateTime, Utc};
-use rb_kernel_core::AppError;
+use oxb_kernel_core::AppError;
 
 use super::{FlagItem, UseCases};
 use crate::domain::ReportSummary;

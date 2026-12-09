@@ -1,7 +1,7 @@
 //! `adminClaimQueueItem` (MOD-12): takes or refreshes the caller's claim for another 30 minutes.
 
 use chrono::Duration;
-use rb_kernel_core::{AppError, codes};
+use oxb_kernel_core::{AppError, codes};
 
 use super::claims::claimed;
 use super::reports::is_open;

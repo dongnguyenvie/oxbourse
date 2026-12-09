@@ -1,4 +1,4 @@
-//! `rb_infra_queue`: background jobs on apalis 0.7 behind our own types (ENG-587, ENG-588).
+//! `oxb_infra_queue`: background jobs on apalis 0.7 behind our own types (ENG-587, ENG-588).
 //!
 //! Modules see [`Queue`] (enqueue, cancel), [`JobRegistry`] (handlers and schedules), [`Job`],
 //! [`JobError`], [`HandlerOptions`] and [`EnqueueOptions`]; no apalis type is public, so a
@@ -24,7 +24,7 @@
 //!
 //! ```no_run
 //! use std::time::Duration;
-//! use rb_infra_queue::{
+//! use oxb_infra_queue::{
 //!     EnqueueOptions, HandlerOptions, JobError, JobRegistry, Queue, QueueExt, QueueService,
 //!     WorkerConfig,
 //! };
@@ -35,7 +35,7 @@
 //!     member_id: String,
 //! }
 //!
-//! # async fn demo() -> Result<(), rb_infra_queue::QueueError> {
+//! # async fn demo() -> Result<(), oxb_infra_queue::QueueError> {
 //! let queue = QueueService::memory();
 //!
 //! // A module's `jobs(&mut JobRegistry)`.
@@ -57,7 +57,7 @@
 //!     &SendDigest { member_id: "all".into() },
 //! )?;
 //!
-//! // The worker role (`rb_app`).
+//! // The worker role (`oxb_app`).
 //! let workers = queue.start(registry, WorkerConfig::default())?;
 //!
 //! // A use case: a second enqueue with the same dedupe id while the first waits is a no-op.
@@ -159,7 +159,7 @@ pub trait QueueExt: Queue {
 
 impl<Q: Queue + ?Sized> QueueExt for Q {}
 
-/// The driver chosen by `QUEUE_DRIVER`; `rb_app` builds it from config.
+/// The driver chosen by `QUEUE_DRIVER`; `oxb_app` builds it from config.
 #[derive(Debug, Clone)]
 pub enum QueueDriver {
     Memory,
@@ -375,7 +375,7 @@ mod tests {
                     sqlx::query("DELETE FROM apalis.jobs WHERE job_type = 'rb.jobs'")
                         .execute(&pool)
                         .await
-                        .expect("apalis.jobs exists: run `rb_bin_cli migrate`");
+                        .expect("apalis.jobs exists: run `oxb_bin_cli migrate`");
                 }
                 _ => unreachable!(),
             }

@@ -3,9 +3,9 @@
 //! the provider one page at a time; consent and suppression are this module's tables.
 
 use chrono::{DateTime, Duration, Utc};
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::CampaignSegment;
-use rb_mod_users_port::notifications::{MailAudienceMember, MailAudienceQuery};
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::CampaignSegment;
+use oxb_mod_users_port::notifications::{MailAudienceMember, MailAudienceQuery};
 
 use super::{UseCases, email_hash};
 use crate::domain::constants::{DISPATCH_BATCH, UNFINISHED_AFTER_HOURS};

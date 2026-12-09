@@ -5,9 +5,9 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::FacebookTokenKind;
-use rb_mod_auth_port::VerifiedIdentity;
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::FacebookTokenKind;
+use oxb_mod_auth_port::VerifiedIdentity;
 
 use super::UseCases;
 use crate::domain::invalid_id_token;
@@ -163,8 +163,8 @@ fn refused(provider: &str, e: &IdpError) -> AppError {
 mod tests {
     use crate::app::IdpSettings;
     use crate::app::testing::Harness;
-    use rb_kernel_core::enums::FacebookTokenKind;
-    use rb_mod_auth_port::VerifiedIdentity;
+    use oxb_kernel_core::enums::FacebookTokenKind;
+    use oxb_mod_auth_port::VerifiedIdentity;
 
     fn ident() -> VerifiedIdentity {
         VerifiedIdentity {
@@ -185,7 +185,7 @@ mod tests {
         }
     }
 
-    fn invalid<T: std::fmt::Debug>(r: Result<T, rb_kernel_core::AppError>) {
+    fn invalid<T: std::fmt::Debug>(r: Result<T, oxb_kernel_core::AppError>) {
         let e = r.unwrap_err();
         assert_eq!((e.status(), e.code()), (401, "INVALID_ID_TOKEN"));
     }

@@ -1,6 +1,6 @@
 use chrono::{DateTime, Utc};
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::MemberStatus;
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::MemberStatus;
 
 use super::UseCases;
 use crate::domain::{OnboardingStatus, User, contact_email, not_found, onboarding_status};

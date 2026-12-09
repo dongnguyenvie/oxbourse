@@ -1,15 +1,15 @@
-//! `PgStore` (sessions, consents, identities) on a Postgres migrated by `rb_bin_cli migrate`
+//! `PgStore` (sessions, consents, identities) on a Postgres migrated by `oxb_bin_cli migrate`
 //! (RB-3.10, ENG-593): `TEST_DATABASE_URL`; skipped when it is not set.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use chrono::{DateTime, Duration, Utc};
-use rb_kernel_core::ids;
-use rb_kernel_db::{ConstraintKind, Db};
-use rb_kernel_testkit::{count_of, db, email, seed_session, seed_user};
-use rb_mod_auth::app::Repository;
-use rb_mod_auth::domain::{Consent, Identity, Session};
-use rb_mod_auth::infra::PgStore;
+use oxb_kernel_core::ids;
+use oxb_kernel_db::{ConstraintKind, Db};
+use oxb_kernel_testkit::{count_of, db, email, seed_session, seed_user};
+use oxb_mod_auth::app::Repository;
+use oxb_mod_auth::domain::{Consent, Identity, Session};
+use oxb_mod_auth::infra::PgStore;
 
 fn session(user_id: &str, device: &str, hash: &str, used: DateTime<Utc>) -> Session {
     Session {
@@ -408,7 +408,7 @@ async fn first_platforms_is_the_oldest_session() {
     }
     let ids = vec![a.clone(), b.clone(), none.clone(), "not-a-uuid".to_owned()];
     let got: std::collections::HashMap<String, String> =
-        rb_mod_auth::infra::platforms::first_platforms(db.conn(), &ids)
+        oxb_mod_auth::infra::platforms::first_platforms(db.conn(), &ids)
             .await
             .unwrap()
             .into_iter()
@@ -418,7 +418,7 @@ async fn first_platforms_is_the_oldest_session() {
     // a member without a session and an invalid id are missing
     assert_eq!(got.len(), 2);
     assert!(
-        rb_mod_auth::infra::platforms::first_platforms(db.conn(), &[])
+        oxb_mod_auth::infra::platforms::first_platforms(db.conn(), &[])
             .await
             .unwrap()
             .is_empty()

@@ -1,6 +1,6 @@
 //! The errors of the subscriptions module, with empty messages.
 
-use rb_kernel_core::{AppError, codes};
+use oxb_kernel_core::{AppError, codes};
 
 pub fn invalid_purchase() -> AppError {
     AppError::new(400, codes::INVALID_PURCHASE, "")

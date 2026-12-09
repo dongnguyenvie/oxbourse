@@ -1,7 +1,7 @@
 //! `adminReport` (MOD-14, MOD-27): the case page of a report; opening it logs `evidence.view`.
 
 use chrono::{DateTime, Utc};
-use rb_kernel_core::AppError;
+use oxb_kernel_core::AppError;
 use serde_json::{Value, json};
 
 use super::audit::Entry;
@@ -185,7 +185,7 @@ mod tests {
     use crate::app::Meta;
     use crate::app::testing::{Harness, new_id};
     use crate::domain::SnapshotRow;
-    use rb_kernel_core::enums::ModerationActionType as T;
+    use oxb_kernel_core::enums::ModerationActionType as T;
 
     #[tokio::test]
     async fn admin_report_rules() {

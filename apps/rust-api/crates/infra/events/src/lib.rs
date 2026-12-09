@@ -1,4 +1,4 @@
-//! `rb_infra_events`: domain events through a Postgres outbox (ENG-589, ENG-91, ENG-474).
+//! `oxb_infra_events`: domain events through a Postgres outbox (ENG-589, ENG-91, ENG-474).
 //!
 //! - [`Publisher::publish`] (or [`PublisherExt::publish_json`]) inserts one `outbox_events` row on
 //!   the caller's [`Tx`], so the event commits or rolls back with the change that caused it; a
@@ -26,13 +26,13 @@
 //! use std::sync::Arc;
 //! use std::time::Duration;
 //!
-//! use rb_infra_events::{
+//! use oxb_infra_events::{
 //!     Outbox, PostgresOutbox, Publisher, PublisherExt, Relay, RELAY_INTERVAL, listen,
 //!     register_sweep,
 //! };
-//! use rb_infra_queue::{JobError, JobRegistry, Queue, QueueService, WorkerConfig};
-//! use rb_kernel_core::SystemClock;
-//! use rb_kernel_db::{Db, DbOptions, in_tx};
+//! use oxb_infra_queue::{JobError, JobRegistry, Queue, QueueService, WorkerConfig};
+//! use oxb_kernel_core::SystemClock;
+//! use oxb_kernel_db::{Db, DbOptions, in_tx};
 //! use serde::{Deserialize, Serialize};
 //!
 //! // In the publishing module's `domain/events.rs` (re-exported from its `_port`).
@@ -46,7 +46,7 @@
 //! let db = Db::connect_lazy(&DbOptions::new("postgres://localhost/app"))?;
 //! let queue = QueueService::memory();
 //!
-//! // `rb_app`: the outbox, its Deps handle and the routing it gives to the modules' `jobs()`.
+//! // `oxb_app`: the outbox, its Deps handle and the routing it gives to the modules' `jobs()`.
 //! let outbox = Arc::new(PostgresOutbox::new(
 //!     db.clone(),
 //!     Arc::new(queue.clone()) as Arc<dyn Queue>,
@@ -105,9 +105,9 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use tokio::sync::Notify;
 
-use rb_infra_queue::{BoxFuture, HandlerOptions, JobError, JobRegistry, QueueError};
-use rb_kernel_core::Clock;
-use rb_kernel_db::{DbError, Tx};
+use oxb_infra_queue::{BoxFuture, HandlerOptions, JobError, JobRegistry, QueueError};
+use oxb_kernel_core::Clock;
+use oxb_kernel_db::{DbError, Tx};
 
 pub use drivers::memory::MemoryOutbox;
 #[cfg(feature = "postgres")]
@@ -291,7 +291,7 @@ pub fn register_sweep(
 mod tests {
     #![allow(clippy::unwrap_used, clippy::expect_used)]
     use super::*;
-    use rb_kernel_core::FixedClock;
+    use oxb_kernel_core::FixedClock;
 
     #[test]
     fn job_name_kebabs_topic() {
@@ -306,7 +306,7 @@ mod tests {
         );
         // every produced name is a valid queue job name
         for (l, t) in [("safety", "chats.messageSent"), ("x", "a.bC")] {
-            rb_infra_queue::validate_name(&job_name(l, t)).unwrap();
+            oxb_infra_queue::validate_name(&job_name(l, t)).unwrap();
         }
     }
 
@@ -355,11 +355,11 @@ mod tests {
         let later = Utc::now() + chrono::Duration::days(8);
         let mut reg = JobRegistry::new();
         register_sweep(&mut reg, out.clone(), Arc::new(FixedClock::new(later))).unwrap();
-        let svc = rb_infra_queue::QueueService::memory();
+        let svc = oxb_infra_queue::QueueService::memory();
         let w = svc
-            .start(reg, rb_infra_queue::WorkerConfig::default())
+            .start(reg, oxb_infra_queue::WorkerConfig::default())
             .unwrap();
-        rb_infra_queue::Queue::enqueue(
+        oxb_infra_queue::Queue::enqueue(
             &svc,
             JOB_SWEEP,
             serde_json::Value::Null,

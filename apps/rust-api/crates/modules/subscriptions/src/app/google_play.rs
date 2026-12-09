@@ -3,9 +3,9 @@
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use rb_infra_storeverify::Subscription;
-use rb_kernel_core::enums::{StoreTransactionStatus, SubscriptionStore};
-use rb_kernel_core::{AppError, ids};
+use oxb_infra_storeverify::Subscription;
+use oxb_kernel_core::enums::{StoreTransactionStatus, SubscriptionStore};
+use oxb_kernel_core::{AppError, ids};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -291,7 +291,7 @@ impl UseCases {
 mod tests {
     use base64::Engine;
     use base64::engine::general_purpose::STANDARD;
-    use rb_kernel_core::codes;
+    use oxb_kernel_core::codes;
     use serde_json::json;
 
     use super::PlayPush;

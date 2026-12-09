@@ -1,5 +1,5 @@
-use rb_kernel_core::{AppError, ids};
-use rb_mod_chats_port::ConversationOpened;
+use oxb_kernel_core::{AppError, ids};
+use oxb_mod_chats_port::ConversationOpened;
 
 use super::{ConversationView, UseCases};
 use crate::domain::errors::{invalid_target, not_allowed, not_found};
@@ -51,13 +51,13 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     use crate::app::testing::Harness;
-    use rb_mod_chats_port::CONVERSATION_OPENED;
+    use oxb_mod_chats_port::CONVERSATION_OPENED;
 
     #[tokio::test]
     async fn create_conversation_rules() {
         let Some(h) = Harness::with_db() else { return };
         let (a, b) = (h.user(), h.user());
-        let code = |e: rb_kernel_core::AppError| (e.status(), e.code());
+        let code = |e: oxb_kernel_core::AppError| (e.status(), e.code());
         // oneself
         let e = h.cases.create_conversation(&a, &a).await.unwrap_err();
         assert_eq!(code(e), (400, "INVALID_TARGET"));
@@ -119,6 +119,6 @@ mod tests {
     }
 
     fn uuid_like() -> String {
-        rb_kernel_core::ids::new_string()
+        oxb_kernel_core::ids::new_string()
     }
 }

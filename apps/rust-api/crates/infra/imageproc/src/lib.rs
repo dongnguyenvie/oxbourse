@@ -1,4 +1,4 @@
-//! `rb_infra_imageproc`: processes uploaded photos: decode (JPEG, PNG, WebP), apply the EXIF
+//! `oxb_infra_imageproc`: processes uploaded photos: decode (JPEG, PNG, WebP), apply the EXIF
 //! orientation, bound the size, optionally blur, re-encode. Encoders write no metadata, so every
 //! output is free of EXIF (GPS included), XMP and IPTC. The work is CPU-bound and synchronous:
 //! callers run it in `tokio::task::spawn_blocking`.

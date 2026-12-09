@@ -36,17 +36,17 @@ const check = (crates) => {
   }
 };
 
-const kernel = { path: 'kernel/core', name: 'rb_kernel_core' };
-const infra = { path: 'infra/db', name: 'rb_infra_db', deps: ['rb_kernel_core'] };
-const users = { path: 'modules/users', name: 'rb_mod_users', deps: ['rb_kernel_core', 'rb_infra_db'] };
+const kernel = { path: 'kernel/core', name: 'oxb_kernel_core' };
+const infra = { path: 'infra/db', name: 'oxb_infra_db', deps: ['oxb_kernel_core'] };
+const users = { path: 'modules/users', name: 'oxb_mod_users', deps: ['oxb_kernel_core', 'oxb_infra_db'] };
 const usersPort = {
   path: 'modules/users_port',
-  name: 'rb_mod_users_port',
-  deps: ['rb_kernel_core', 'serde'],
+  name: 'oxb_mod_users_port',
+  deps: ['oxb_kernel_core', 'serde'],
 };
-const chats = { path: 'modules/chats', name: 'rb_mod_chats', deps: ['rb_kernel_core'] };
-const app = { path: 'app', name: 'rb_app', deps: ['rb_mod_users', 'rb_kernel_core'] };
-const bin = { path: 'bins/server', name: 'rb_bin_server', deps: ['rb_app', 'rb_kernel_core'] };
+const chats = { path: 'modules/chats', name: 'oxb_mod_chats', deps: ['oxb_kernel_core'] };
+const app = { path: 'app', name: 'oxb_app', deps: ['oxb_mod_users', 'oxb_kernel_core'] };
+const bin = { path: 'bins/server', name: 'oxb_bin_server', deps: ['oxb_app', 'oxb_kernel_core'] };
 const good = [kernel, infra, users, usersPort, chats, app, bin];
 
 const rejects = (r, text) => {
@@ -62,40 +62,40 @@ test('a clean workspace passes', () => {
 
 test('module -> other module crate is reported', () => {
   rejects(
-    check([...good.filter((c) => c !== chats), { ...chats, deps: ['rb_kernel_core', 'rb_mod_users'] }]),
-    /rb_mod_chats\s+depends on rb_mod_users/,
+    check([...good.filter((c) => c !== chats), { ...chats, deps: ['oxb_kernel_core', 'oxb_mod_users'] }]),
+    /oxb_mod_chats\s+depends on oxb_mod_users/,
   );
 });
 
 test('module -> other module port is allowed, own port too', () => {
   const r = check([
     ...good.filter((c) => c !== chats),
-    { ...chats, deps: ['rb_kernel_core', 'rb_mod_users_port'] },
+    { ...chats, deps: ['oxb_kernel_core', 'oxb_mod_users_port'] },
   ]);
   assert.equal(r.status, 0, r.out);
 });
 
 test('kernel -> infra, infra -> modules and kernel -> app edges are reported', () => {
-  const badKernel = { ...kernel, deps: ['rb_infra_db'] };
-  const badInfra = { ...infra, deps: ['rb_kernel_core', 'rb_mod_users'] };
+  const badKernel = { ...kernel, deps: ['oxb_infra_db'] };
+  const badInfra = { ...infra, deps: ['oxb_kernel_core', 'oxb_mod_users'] };
   const r = check([badKernel, badInfra, users, usersPort, chats, app, bin]);
-  rejects(r, /rb_kernel_core\s+depends on rb_infra_db/);
-  assert.match(r.out, /rb_infra_db\s+depends on rb_mod_users/);
+  rejects(r, /oxb_kernel_core\s+depends on oxb_infra_db/);
+  assert.match(r.out, /oxb_infra_db\s+depends on oxb_mod_users/);
   rejects(
-    check([{ ...kernel, deps: ['rb_app'] }, infra, users, usersPort, chats, app, bin]),
-    /rb_kernel_core\s+depends on rb_app/,
+    check([{ ...kernel, deps: ['oxb_app'] }, infra, users, usersPort, chats, app, bin]),
+    /oxb_kernel_core\s+depends on oxb_app/,
   );
 });
 
 test('port -> module, infra or sqlx/axum is reported', () => {
   for (const [dep, text] of [
-    ['rb_mod_chats', /rb_mod_users_port\s+depends on rb_mod_chats/],
-    ['rb_infra_db', /rb_mod_users_port\s+depends on rb_infra_db/],
+    ['oxb_mod_chats', /oxb_mod_users_port\s+depends on oxb_mod_chats/],
+    ['oxb_infra_db', /oxb_mod_users_port\s+depends on oxb_infra_db/],
     ['sqlx', /depends on external crate sqlx/],
     ['axum', /depends on external crate axum/],
   ]) {
     rejects(
-      check([kernel, infra, users, { ...usersPort, deps: ['rb_kernel_core', dep] }, chats, app, bin]),
+      check([kernel, infra, users, { ...usersPort, deps: ['oxb_kernel_core', dep] }, chats, app, bin]),
       text,
     );
   }
@@ -103,34 +103,42 @@ test('port -> module, infra or sqlx/axum is reported', () => {
 
 test('non-bin -> app and any crate -> bin are reported', () => {
   rejects(
-    check([kernel, { ...infra, deps: ['rb_kernel_core', 'rb_app'] }, users, usersPort, chats, app, bin]),
-    /rb_infra_db\s+depends on rb_app\s+rule: only bins/,
+    check([kernel, { ...infra, deps: ['oxb_kernel_core', 'oxb_app'] }, users, usersPort, chats, app, bin]),
+    /oxb_infra_db\s+depends on oxb_app\s+rule: only bins/,
   );
   rejects(
-    check([kernel, infra, users, usersPort, chats, { ...app, deps: ['rb_mod_users', 'rb_bin_server'] }, bin]),
-    /rb_app\s+depends on rb_bin_server\s+rule: nothing depends on bins/,
+    check([
+      kernel,
+      infra,
+      users,
+      usersPort,
+      chats,
+      { ...app, deps: ['oxb_mod_users', 'oxb_bin_server'] },
+      bin,
+    ]),
+    /oxb_app\s+depends on oxb_bin_server\s+rule: nothing depends on bins/,
   );
 });
 
 test('kernel/testkit in [dependencies] is reported, as a dev-dependency it is allowed', () => {
-  const testkit = { path: 'kernel/testkit', name: 'rb_kernel_testkit', deps: ['rb_kernel_core'] };
+  const testkit = { path: 'kernel/testkit', name: 'oxb_kernel_testkit', deps: ['oxb_kernel_core'] };
   rejects(
     check([
       kernel,
       testkit,
-      { ...infra, deps: ['rb_kernel_core', 'rb_kernel_testkit'] },
+      { ...infra, deps: ['oxb_kernel_core', 'oxb_kernel_testkit'] },
       users,
       usersPort,
       chats,
       app,
       bin,
     ]),
-    /depends on rb_kernel_testkit in \[dependencies\]/,
+    /depends on oxb_kernel_testkit in \[dependencies\]/,
   );
   const r = check([
     kernel,
     testkit,
-    { ...infra, dev: ['rb_kernel_testkit'] },
+    { ...infra, dev: ['oxb_kernel_testkit'] },
     users,
     usersPort,
     chats,
@@ -141,7 +149,7 @@ test('kernel/testkit in [dependencies] is reported, as a dev-dependency it is al
   rejects(
     check([
       kernel,
-      { ...testkit, deps: ['rb_kernel_core', 'rb_mod_users'] },
+      { ...testkit, deps: ['oxb_kernel_core', 'oxb_mod_users'] },
       infra,
       users,
       usersPort,
@@ -149,21 +157,21 @@ test('kernel/testkit in [dependencies] is reported, as a dev-dependency it is al
       app,
       bin,
     ]),
-    /rb_kernel_testkit\s+depends on rb_mod_users/,
+    /oxb_kernel_testkit\s+depends on oxb_mod_users/,
   );
 });
 
 test('crate name or folder naming mismatch is reported', () => {
   rejects(
-    check([kernel, { ...infra, name: 'rb_infra_database' }, users, usersPort, chats, app, bin]),
-    /crate name must be rb_infra_db/,
+    check([kernel, { ...infra, name: 'oxb_infra_database' }, users, usersPort, chats, app, bin]),
+    /crate name must be oxb_infra_db/,
   );
   rejects(
-    check([kernel, { path: 'infra/Redis', name: 'rb_infra_Redis' }, users, usersPort, chats, app, bin]),
+    check([kernel, { path: 'infra/Redis', name: 'oxb_infra_Redis' }, users, usersPort, chats, app, bin]),
     /crate folders are snake_case/,
   );
   rejects(
-    check([kernel, { path: 'misc/thing', name: 'rb_misc_thing' }, users, usersPort, chats, app, bin]),
+    check([kernel, { path: 'misc/thing', name: 'oxb_misc_thing' }, users, usersPort, chats, app, bin]),
     /a crate lives in crates/,
   );
   rejects(
@@ -172,7 +180,7 @@ test('crate name or folder naming mismatch is reported', () => {
       infra,
       users,
       usersPort,
-      { path: 'modules/orphan_port', name: 'rb_mod_orphan_port', deps: ['rb_kernel_core'] },
+      { path: 'modules/orphan_port', name: 'oxb_mod_orphan_port', deps: ['oxb_kernel_core'] },
       chats,
       app,
       bin,

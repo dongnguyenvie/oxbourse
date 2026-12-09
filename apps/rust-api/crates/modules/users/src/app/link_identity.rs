@@ -2,10 +2,10 @@
 //! to this member is returned as is; linked to another member, or the member has another of the
 //! provider: `IDENTITY_IN_USE`; on the ban list: `ACCOUNT_BANNED` (ACC-72).
 
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::{AuthProvider, FacebookTokenKind};
-use rb_kernel_core::ids;
-use rb_mod_auth_port::{BanListQuery, UserIdentity, VerifiedIdentity};
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::{AuthProvider, FacebookTokenKind};
+use oxb_kernel_core::ids;
+use oxb_mod_auth_port::{BanListQuery, UserIdentity, VerifiedIdentity};
 
 use super::{MemberIdentity, UseCases};
 use crate::domain::{account_banned, canonical_email, not_found, provider_subject};
@@ -110,8 +110,8 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     use crate::app::testing::*;
-    fn verified(subject: &str, audience: &str) -> rb_mod_auth_port::VerifiedIdentity {
-        rb_mod_auth_port::VerifiedIdentity {
+    fn verified(subject: &str, audience: &str) -> oxb_mod_auth_port::VerifiedIdentity {
+        oxb_mod_auth_port::VerifiedIdentity {
             subject: subject.into(),
             email: Some("a@example.test".into()),
             email_verified: true,
@@ -123,7 +123,7 @@ mod tests {
     #[tokio::test]
     async fn link_identity_rules() {
         use crate::domain::provider_subject;
-        use rb_kernel_core::codes;
+        use oxb_kernel_core::codes;
         let h = Harness::new();
         *h.accounts.verified.lock().unwrap() = Some(verified("g-1", ""));
 

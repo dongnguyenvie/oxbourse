@@ -1,16 +1,16 @@
-//! `rb_mod_notifications` consumes the members of the users module (ENG-583): the push gate's
+//! `oxb_mod_notifications` consumes the members of the users module (ENG-583): the push gate's
 //! accounts and the locale of a registered token.
 
 use std::collections::HashMap;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use rb_kernel_core::AppError;
-use rb_kernel_platform::Deps;
-use rb_mod_notifications::{
+use oxb_kernel_core::AppError;
+use oxb_kernel_platform::Deps;
+use oxb_mod_notifications::{
     Accounts, MailAudienceMember, MailAudienceQuery, MailMember, MailMembers, PushAccount,
 };
-use rb_mod_users::{NotificationsReadsProvider, SafetyReadsProvider, UsersModule};
+use oxb_mod_users::{NotificationsReadsProvider, SafetyReadsProvider, UsersModule};
 
 /// The users reads as the notifications module's [`Accounts`].
 pub struct NotificationsUsers {

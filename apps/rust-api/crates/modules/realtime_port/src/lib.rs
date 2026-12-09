@@ -1,4 +1,4 @@
-//! `rb_mod_realtime_port`: what the modules that push realtime events give the realtime module: the
+//! `oxb_mod_realtime_port`: what the modules that push realtime events give the realtime module: the
 //! event types and their payloads, documented on `GET /v1/realtime` so clients get generated types
 //! (ENG-36, ENG-583).
 

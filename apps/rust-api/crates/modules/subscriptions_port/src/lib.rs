@@ -1,6 +1,6 @@
-//! `rb_mod_subscriptions_port`: what other modules may use of the subscriptions module (ENG-583):
+//! `oxb_mod_subscriptions_port`: what other modules may use of the subscriptions module (ENG-583):
 //! the event topics and payloads and the DTOs of its providers (data export, admin section). A
-//! consumer never depends on `rb_mod_subscriptions`.
+//! consumer never depends on `oxb_mod_subscriptions`.
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};

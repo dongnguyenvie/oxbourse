@@ -1,4 +1,4 @@
-//! `rb_mod_files`: presigned uploads, their confirmation, orphan cleanup and the files provider
+//! `oxb_mod_files`: presigned uploads, their confirmation, orphan cleanup and the files provider
 //! other modules consume (ENG-342).
 //!
 //! Layout every module follows (RB-1 Design):
@@ -8,7 +8,7 @@
 //! - [`http`]: one file per operation (handler, query / path / body DTOs), plus the router.
 //!
 //! `FilesModule::new` only wires structs: no query, no dial (the offline build of
-//! `rb_bin_cli openapi` calls it).
+//! `oxb_bin_cli openapi` calls it).
 
 pub mod app;
 pub mod domain;
@@ -16,21 +16,21 @@ pub mod http;
 pub mod infra;
 
 pub use app::FilesProvider;
-/// The port DTO `rb_app` adapts `FilesProvider` with (ENG-581: `rb_app` reaches ports through the module).
-pub use rb_mod_files_port::PresignRequest;
+/// The port DTO `oxb_app` adapts `FilesProvider` with (ENG-581: `oxb_app` reaches ports through the module).
+pub use oxb_mod_files_port::PresignRequest;
 
 use std::sync::Arc;
 
-use rb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
+use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
 
 use crate::app::{Components, UseCases};
 use crate::domain::jobs::CLEANUP_ORPHANS;
-use rb_infra_queue::HandlerOptions;
+use oxb_infra_queue::HandlerOptions;
 
 /// The module name: the tag of its operations and its job lane.
 pub const NAME: &str = "files";
 
-/// The files module, built once at boot by `rb_app::modules::files`.
+/// The files module, built once at boot by `oxb_app::modules::files`.
 pub struct FilesModule {
     cases: Arc<UseCases>,
 }
@@ -96,7 +96,7 @@ mod tests {
     #[tokio::test]
     async fn router_operations() {
         let h = crate::app::testing::Harness::offline();
-        let (_, doc) = rb_kernel_http::OpenApiRouter::new()
+        let (_, doc) = oxb_kernel_http::OpenApiRouter::new()
             .nest("/v1", crate::http::router(h.cases.clone()))
             .split_for_parts();
         let v = serde_json::to_value(&doc).unwrap();

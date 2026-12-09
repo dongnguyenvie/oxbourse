@@ -4,8 +4,8 @@
 use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
-use rb_kernel_core::AppError;
-use rb_kernel_db::Db;
+use oxb_kernel_core::AppError;
+use oxb_kernel_db::Db;
 
 use super::{Accounts, Repository};
 use crate::domain::Action;

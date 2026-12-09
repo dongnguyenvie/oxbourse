@@ -1,8 +1,8 @@
 //! The session platform reads of the dashboard metrics.
 
 use chrono::{DateTime, Utc};
-use rb_kernel_core::ids;
-use rb_kernel_db::{Conn, DbError};
+use oxb_kernel_core::ids;
+use oxb_kernel_db::{Conn, DbError};
 
 /// Members with a session used since `since`, per platform.
 pub async fn active_users_by_platform(

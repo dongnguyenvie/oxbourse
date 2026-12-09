@@ -1,7 +1,7 @@
 //! HTTP tests of the 22 admin operations of RB-4 (admin-auth 8, admin-accounts 6, admin-audit 1,
 //! admin-metrics 1, admin-users 2, admin-appconfig 4): success shapes, problem codes, the RBAC
 //! matrix and the repository effects (sessions revoked in the same transaction, audit columns).
-//! Needs a Postgres migrated by `rb_bin_cli migrate` (`TEST_DATABASE_URL`), skipped when unset.
+//! Needs a Postgres migrated by `oxb_bin_cli migrate` (`TEST_DATABASE_URL`), skipped when unset.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -15,7 +15,7 @@ macro_rules! app {
         match app().await {
             Some(a) => a,
             None => {
-                eprintln!("skipped: set TEST_DATABASE_URL (after `rb_bin_cli migrate`)");
+                eprintln!("skipped: set TEST_DATABASE_URL (after `oxb_bin_cli migrate`)");
                 return;
             }
         }
@@ -363,7 +363,7 @@ async fn saturated_password_hashing_answers_503_without_counting_a_failure() {
     // ENG-602: one hashing slot and a 1 ms wait, so concurrent sign-ins past the first are refused
     // at once instead of queueing a 64 MiB hash each
     let Ok(url) = std::env::var("TEST_DATABASE_URL") else {
-        eprintln!("skipped: set TEST_DATABASE_URL (after `rb_bin_cli migrate`)");
+        eprintln!("skipped: set TEST_DATABASE_URL (after `oxb_bin_cli migrate`)");
         return;
     };
     let a = app_with(&[
@@ -431,13 +431,14 @@ async fn me_refresh_sign_out_change_password() {
         assert_eq!((r.status, r.code()), (401, "UNAUTHENTICATED"), "{path}");
     }
     // a member token is not a staff token
-    let member = rb_kernel_testkit::seed_user(&a.rt.deps.db, &rb_kernel_testkit::email("m")).await;
-    let mut claims = rb_infra_security::Claims::new(
+    let member =
+        oxb_kernel_testkit::seed_user(&a.rt.deps.db, &oxb_kernel_testkit::email("m")).await;
+    let mut claims = oxb_infra_security::Claims::new(
         &member,
-        rb_kernel_core::ids::new_string(),
-        rb_infra_security::AUDIENCE_MEMBER,
+        oxb_kernel_core::ids::new_string(),
+        oxb_infra_security::AUDIENCE_MEMBER,
     );
-    claims.id = rb_kernel_core::ids::new_string();
+    claims.id = oxb_kernel_core::ids::new_string();
     let t =
         a.rt.deps
             .tokens
@@ -467,7 +468,7 @@ async fn me_refresh_sign_out_change_password() {
     let ends: String = sqlx::query_scalar(
         "SELECT expires_at::text FROM admin_sessions WHERE refresh_token_hash = $1",
     )
-    .bind(rb_mod_admin::domain::secrets::refresh_hash(&refresh))
+    .bind(oxb_mod_admin::domain::secrets::refresh_hash(&refresh))
     .fetch_one(a.pool())
     .await
     .unwrap();
@@ -485,7 +486,7 @@ async fn me_refresh_sign_out_change_password() {
     let ends2: String = sqlx::query_scalar(
         "SELECT expires_at::text FROM admin_sessions WHERE refresh_token_hash = $1",
     )
-    .bind(rb_mod_admin::domain::secrets::refresh_hash(&refresh2))
+    .bind(oxb_mod_admin::domain::secrets::refresh_hash(&refresh2))
     .fetch_one(a.pool())
     .await
     .unwrap();
@@ -527,11 +528,11 @@ async fn me_refresh_sign_out_change_password() {
     assert_eq!(r.status, 401);
     // change password: wrong current, weak new, then success revokes the other sessions
     let other = {
-        let refresh = rb_kernel_core::ids::new_string();
-        let sid = rb_kernel_testkit::seed_staff_session(
+        let refresh = oxb_kernel_core::ids::new_string();
+        let sid = oxb_kernel_testkit::seed_staff_session(
             &a.rt.deps.db,
             &s.id,
-            &rb_mod_admin::domain::secrets::refresh_hash(&refresh),
+            &oxb_mod_admin::domain::secrets::refresh_hash(&refresh),
         )
         .await;
         (sid.clone(), a.token_of(&s.id, &sid))
@@ -670,7 +671,7 @@ async fn accounts_create_list_disable_enable_role_reset() {
     let admin = a.staff("admin").await;
     let other_admin = a.staff("admin").await; // keeps LAST_ADMIN away from these tests
     let _ = other_admin;
-    let email = rb_kernel_testkit::email("Invitee");
+    let email = oxb_kernel_testkit::email("Invitee");
     // create: 201, temporary password of 24 characters, must change it
     let r = a
         .call(
@@ -713,7 +714,7 @@ async fn accounts_create_list_disable_enable_role_reset() {
             "POST",
             "/v1/admin/accounts",
             Some(&admin.token),
-            body(json!({"email": rb_kernel_testkit::email("x"), "role": "owner"})),
+            body(json!({"email": oxb_kernel_testkit::email("x"), "role": "owner"})),
         )
         .await;
     assert_eq!(r.status, 422);
@@ -763,7 +764,7 @@ async fn accounts_create_list_disable_enable_role_reset() {
             "PUT",
             &format!(
                 "/v1/admin/accounts/{}/role",
-                rb_kernel_core::ids::new_string()
+                oxb_kernel_core::ids::new_string()
             ),
             Some(&admin.token),
             body(json!({"role": "admin"})),
@@ -826,7 +827,7 @@ async fn accounts_create_list_disable_enable_role_reset() {
     assert_eq!(attempts, 0);
     // reset-totp clears the authenticator, the recovery codes and the sessions
     sqlx::query("INSERT INTO admin_recovery_codes (id, admin_id, code_hash) VALUES ($1::uuid, $2::uuid, 'h')")
-        .bind(rb_kernel_core::ids::new_string()).bind(&victim.id).execute(a.pool()).await.unwrap();
+        .bind(oxb_kernel_core::ids::new_string()).bind(&victim.id).execute(a.pool()).await.unwrap();
     let r = a
         .call(
             "POST",
@@ -856,7 +857,7 @@ async fn accounts_create_list_disable_enable_role_reset() {
         ("POST", "reset-totp"),
         ("PUT", "role"),
     ] {
-        let rid = rb_kernel_core::ids::new_string();
+        let rid = oxb_kernel_core::ids::new_string();
         let b = if p == "role" {
             body(json!({"role": "admin"}))
         } else {
@@ -915,7 +916,7 @@ async fn accounts_create_list_disable_enable_role_reset() {
 #[tokio::test]
 async fn create_account_mails_the_invitation() {
     let Ok(url) = std::env::var("TEST_DATABASE_URL") else {
-        eprintln!("skipped: set TEST_DATABASE_URL (after `rb_bin_cli migrate`)");
+        eprintln!("skipped: set TEST_DATABASE_URL (after `oxb_bin_cli migrate`)");
         return;
     };
     let (a, mailer) = app_capturing_mail(&[
@@ -931,7 +932,7 @@ async fn create_account_mails_the_invitation() {
     .await
     .unwrap();
     let admin = a.staff("admin").await;
-    let email = rb_kernel_testkit::email("invitee-mail").to_lowercase();
+    let email = oxb_kernel_testkit::email("invitee-mail").to_lowercase();
     let r = a
         .call(
             "POST",
@@ -963,7 +964,7 @@ async fn create_account_mails_the_invitation() {
     }
     // a failing mailer keeps the account and answers inviteEmailQueued false
     mailer.fail.store(true, std::sync::atomic::Ordering::SeqCst);
-    let other = rb_kernel_testkit::email("invitee-down").to_lowercase();
+    let other = oxb_kernel_testkit::email("invitee-down").to_lowercase();
     let r = a
         .call(
             "POST",
@@ -993,7 +994,7 @@ async fn audit_log_filters_order_and_cursor() {
                 "POST",
                 "/v1/admin/accounts",
                 Some(&admin.token),
-                body(json!({"email": rb_kernel_testkit::email("aud"), "role": "moderator"})),
+                body(json!({"email": oxb_kernel_testkit::email("aud"), "role": "moderator"})),
             )
             .await;
         assert_eq!(r.status, 201);
@@ -1046,7 +1047,7 @@ async fn audit_log_filters_order_and_cursor() {
         &admin,
         &format!(
             "first=100&targetUserId={}",
-            rb_kernel_core::ids::new_string()
+            oxb_kernel_core::ids::new_string()
         ),
     )
     .await;
@@ -1132,7 +1133,7 @@ async fn metrics_report_contract_and_refusals() {
         .unwrap();
     for (d, v) in [("2020-03-01", 2.0_f64), ("2020-03-02", 3.0)] {
         sqlx::query("INSERT INTO daily_metrics (id, date, metric, dimension_key, dimensions, value) VALUES ($1::uuid, $2::date, 'SIGN_UPS', '', '{}', $3)")
-            .bind(rb_kernel_core::ids::new_string()).bind(d).bind(v).execute(a.pool()).await.unwrap();
+            .bind(oxb_kernel_core::ids::new_string()).bind(d).bind(v).execute(a.pool()).await.unwrap();
     }
     let r = a
         .call(
@@ -1211,8 +1212,8 @@ async fn member_search_and_detail() {
     let a = app!();
     let admin = a.staff("admin").await;
     let moderator = a.staff("moderator").await;
-    let email = rb_kernel_testkit::email("directory");
-    let uid = rb_kernel_testkit::seed_user(&a.rt.deps.db, &email).await;
+    let email = oxb_kernel_testkit::email("directory");
+    let uid = oxb_kernel_testkit::seed_user(&a.rt.deps.db, &email).await;
     sqlx::query("UPDATE users SET first_name = 'Zelda' WHERE id = $1::uuid")
         .bind(&uid)
         .execute(a.pool())
@@ -1317,7 +1318,7 @@ async fn member_search_and_detail() {
     let r = a
         .call(
             "GET",
-            &format!("/v1/admin/users/{}", rb_kernel_core::ids::new_string()),
+            &format!("/v1/admin/users/{}", oxb_kernel_core::ids::new_string()),
             Some(&admin.token),
             None,
         )
@@ -1386,7 +1387,7 @@ async fn appconfig_admin_operations() {
         .await;
     assert_eq!(r.status, 200);
     // legal documents: publish, read back, duplicate, bad version
-    let version = format!("t{}", &rb_kernel_core::ids::new_string()[28..]);
+    let version = format!("t{}", &oxb_kernel_core::ids::new_string()[28..]);
     let doc = json!({"type": "TERMS", "locale": "en", "version": version, "content": "# Terms\nBe nice."});
     let r = a
         .call(
@@ -1464,7 +1465,7 @@ async fn rbac_matrix_every_role_and_operation() {
     let admin = a.staff("admin").await;
     let moderator = a.staff("moderator").await;
     let _keep = a.staff("admin").await;
-    let id = rb_kernel_core::ids::new_string();
+    let id = oxb_kernel_core::ids::new_string();
     // (method, path, body, moderator allowed)
     let ops: Vec<(&str, String, Option<Value>, bool)> = vec![
         ("GET", "/v1/admin/me".into(), None, true),
@@ -1472,7 +1473,7 @@ async fn rbac_matrix_every_role_and_operation() {
         (
             "POST",
             "/v1/admin/accounts".into(),
-            body(json!({"email": rb_kernel_testkit::email("rb"), "role": "moderator"})),
+            body(json!({"email": oxb_kernel_testkit::email("rb"), "role": "moderator"})),
             false,
         ),
         (

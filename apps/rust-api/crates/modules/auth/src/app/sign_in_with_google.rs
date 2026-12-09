@@ -1,6 +1,6 @@
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::AuthProvider;
-use rb_mod_auth_port::AuthPayload;
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::AuthProvider;
+use oxb_mod_auth_port::AuthPayload;
 
 use super::UseCases;
 use super::sign_in::{SignInContext, VerifiedSignIn};
@@ -22,7 +22,7 @@ impl UseCases {
 mod tests {
     use crate::app::IdpSettings;
     use crate::app::testing::{Harness, sign_in_ctx};
-    use rb_mod_auth_port::VerifiedIdentity;
+    use oxb_mod_auth_port::VerifiedIdentity;
 
     fn on() -> IdpSettings {
         IdpSettings {

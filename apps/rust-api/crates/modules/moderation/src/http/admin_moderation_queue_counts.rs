@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use axum::extract::State;
-use rb_kernel_http::{AdminAuth, HttpResult, Json};
+use oxb_kernel_http::{AdminAuth, HttpResult, Json};
 
 use super::queue_schemas::CountsOutputBody;
 use crate::app::UseCases;

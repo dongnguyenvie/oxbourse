@@ -6,8 +6,8 @@ use std::sync::Arc;
 use axum::extract::State;
 use axum::http::StatusCode;
 use chrono::{DateTime, Utc};
-use rb_kernel_core::{AppError, FieldError};
-use rb_kernel_http::{HttpResult, Json, MemberAuth};
+use oxb_kernel_core::{AppError, FieldError};
+use oxb_kernel_http::{HttpResult, Json, MemberAuth};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 

@@ -2,7 +2,7 @@
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use rb_infra_security::sha256_hex;
+use oxb_infra_security::sha256_hex;
 
 /// A refresh token: 32 random bytes, base64url without padding.
 pub fn new_refresh_token() -> String {

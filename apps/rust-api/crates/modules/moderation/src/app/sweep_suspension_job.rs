@@ -1,6 +1,6 @@
 //! `sweep-suspension`: ends the suspensions whose job was lost.
 
-use rb_infra_queue::{JobError, JobResult};
+use oxb_infra_queue::{JobError, JobResult};
 
 use super::UseCases;
 use crate::domain::SWEEP_LIMIT;

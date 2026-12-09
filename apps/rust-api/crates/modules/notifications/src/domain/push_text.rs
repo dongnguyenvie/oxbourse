@@ -1,6 +1,6 @@
 //! The localized title and body of a push and its deep link (NTF-3, NTF-16, NTF-18).
 
-use rb_kernel_core::enums::NotificationType;
+use oxb_kernel_core::enums::NotificationType;
 
 /// The title and body of a push.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]

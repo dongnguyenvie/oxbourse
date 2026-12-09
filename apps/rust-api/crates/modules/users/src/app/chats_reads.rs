@@ -1,11 +1,11 @@
 //! The provider the chats module reads members through (CHA-28, CHA-52, CHA-105, ADM-40). It
-//! answers in the DTOs of `rb_mod_users_port`; RB-7.4 adapts it to the trait chats declares.
+//! answers in the DTOs of `oxb_mod_users_port`; RB-7.4 adapts it to the trait chats declares.
 
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use rb_kernel_core::AppError;
-use rb_mod_users_port::chats::ChatMember;
+use oxb_kernel_core::AppError;
+use oxb_mod_users_port::chats::ChatMember;
 
 use super::UseCases;
 
@@ -57,7 +57,7 @@ mod tests {
             seed_member(&db, "ACTIVE").await,
             seed_member(&db, "SUSPENDED").await,
         );
-        let ghost = rb_kernel_core::ids::new_string();
+        let ghost = oxb_kernel_core::ids::new_string();
         let got = p
             .chat_members(&[a.clone(), b.clone(), ghost.clone(), "bad".into()])
             .await

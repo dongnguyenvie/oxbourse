@@ -1,9 +1,9 @@
 //! The App Store side (SUB-7, SUB-10, SUB-13): verify a signed transaction, restore, and apply the
 //! App Store Server Notifications v2.
 
-use rb_infra_storeverify::AppNotification;
-use rb_kernel_core::enums::{StoreTransactionStatus, SubscriptionStore};
-use rb_kernel_core::{AppError, codes, ids};
+use oxb_infra_storeverify::AppNotification;
+use oxb_kernel_core::enums::{StoreTransactionStatus, SubscriptionStore};
+use oxb_kernel_core::{AppError, codes, ids};
 
 use super::{MySubscription, UseCases, store_err};
 use crate::domain::constants::{HANDLED_APP_STORE_NOTIFICATIONS, RESTORE_MAX};
@@ -168,7 +168,7 @@ impl UseCases {
 mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
-    use rb_kernel_core::codes;
+    use oxb_kernel_core::codes;
 
     use super::restore_each;
     use crate::app::testing::*;
@@ -380,7 +380,7 @@ mod tests {
         assert_eq!(calls.load(Ordering::SeqCst), 3);
         // So does a 5xx.
         let e = restore_each(&items, |_| async {
-            Err(rb_kernel_core::AppError::internal("boom"))
+            Err(oxb_kernel_core::AppError::internal("boom"))
         })
         .await
         .unwrap_err();

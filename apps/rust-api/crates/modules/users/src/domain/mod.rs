@@ -76,7 +76,7 @@ pub fn provider_subject(provider: &str, subject: &str) -> String {
 
 /// The member's contact address from their identities (ACC-23): the email identity first, then
 /// Google, Apple, Facebook; empty when none carries one.
-pub fn contact_email_of(identities: &[rb_mod_auth_port::UserIdentity]) -> String {
+pub fn contact_email_of(identities: &[oxb_mod_auth_port::UserIdentity]) -> String {
     for provider in ["EMAIL", "GOOGLE", "APPLE", "FACEBOOK"] {
         for i in identities {
             if i.provider == provider

@@ -3,8 +3,8 @@
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use rb_kernel_core::{AppError, codes};
-use rb_kernel_db::{Conn, DbError};
+use oxb_kernel_core::{AppError, codes};
+use oxb_kernel_db::{Conn, DbError};
 use serde_json::Value;
 
 /// A row of `data_exports`.
@@ -74,7 +74,7 @@ pub struct SafetyExport {
 }
 
 /// The files each module owns (`photos/`, `messages.json`, ..., ACC-141). Other members appear by
-/// first name only: the rule is the users module's, the data is the module's. `rb_app` adapts the
+/// first name only: the rule is the users module's, the data is the module's. `oxb_app` adapts the
 /// providers to it in `adapters/users_exports.rs`.
 #[async_trait]
 pub trait Exports: Send + Sync {

@@ -7,7 +7,7 @@ import { ApiError, failureFromProblem, WebErrorCode, type ProblemBody } from './
 import { useRuntimeConfig, useNuxtApp } from '#imports';
 
 /**
- * The one fetch wrapper of the generated service layer (BP-4, mutator of `orval.config.ts`):
+ * The one fetch wrapper of the generated service layer (mutator of `orval.config.ts`):
  * base URL, device headers, bearer (refreshed first when near expiry, one refresh and retry
  * on 401), `Accept-Language`, and problem+json as an `ApiError` carrying the `ApiFailure`
  * (ENG-95). Features call only generated hooks / services; nothing else talks to the API.

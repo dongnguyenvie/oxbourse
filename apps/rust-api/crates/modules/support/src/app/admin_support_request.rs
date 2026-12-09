@@ -1,4 +1,4 @@
-use rb_kernel_core::AppError;
+use oxb_kernel_core::AppError;
 
 use super::{Row, UseCases};
 
@@ -11,7 +11,7 @@ impl UseCases {
 
 #[cfg(test)]
 mod tests {
-    use rb_kernel_core::enums::SupportCategory;
+    use oxb_kernel_core::enums::SupportCategory;
 
     use crate::app::testing::Harness;
 
@@ -28,7 +28,7 @@ mod tests {
                 .id,
             r.id
         );
-        for id in ["nope", &rb_kernel_core::ids::new_string()] {
+        for id in ["nope", &oxb_kernel_core::ids::new_string()] {
             let e = h.cases.admin_support_request(id).await.unwrap_err();
             assert_eq!(e.status(), 404, "{id}");
         }

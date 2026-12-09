@@ -7,7 +7,7 @@ pub mod secrets;
 pub mod totp;
 
 use chrono::{DateTime, Duration, Utc};
-use rb_kernel_core::enums::AdminStatus;
+use oxb_kernel_core::enums::AdminStatus;
 
 pub use errors::*;
 pub use secrets::*;
@@ -30,7 +30,7 @@ pub const RECOVERY_CODE_COUNT: usize = 10;
 /// Shortest staff password, in characters.
 pub const PASSWORD_MIN_LENGTH: usize = 12;
 /// Issuer of the otpauth URI.
-pub const TOTP_ISSUER: &str = "Boilerplate";
+pub const TOTP_ISSUER: &str = "Oxbourse";
 
 /// Audit entity type and actions.
 pub const ENTITY_ADMIN_ACCOUNT: &str = "AdminAccount";
@@ -167,7 +167,7 @@ impl Me {
             id: a.id.clone(),
             email: a.email.clone(),
             role: a.role.clone(),
-            permissions: rb_mod_admin_port::permission_names(&a.role),
+            permissions: oxb_mod_admin_port::permission_names(&a.role),
             totp_enabled: a.totp_enabled_at.is_some(),
             must_change_password: a.must_change_password,
         }

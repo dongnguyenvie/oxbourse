@@ -4,11 +4,11 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use chrono::{Duration, Utc};
-use rb_kernel_core::ids;
-use rb_kernel_testkit::{db, email, seed_user};
-use rb_mod_safety::app::{ModerationRepository, Repository};
-use rb_mod_safety::domain::{Block, Report, ReportSnapshot, UserFlag};
-use rb_mod_safety::infra::PgStore;
+use oxb_kernel_core::ids;
+use oxb_kernel_testkit::{db, email, seed_user};
+use oxb_mod_safety::app::{ModerationRepository, Repository};
+use oxb_mod_safety::domain::{Block, Report, ReportSnapshot, UserFlag};
+use oxb_mod_safety::infra::PgStore;
 use serde_json::json;
 
 fn report(reporter: &str, reported: &str) -> Report {

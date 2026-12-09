@@ -2,8 +2,8 @@
 //! session. 5 per IP per hour.
 
 use chrono::{DateTime, Utc};
-use rb_infra_ratelimit::Rule;
-use rb_kernel_core::{AppError, codes, ids};
+use oxb_infra_ratelimit::Rule;
+use oxb_kernel_core::{AppError, codes, ids};
 
 use super::UseCases;
 use super::appeal_tokens::{redeem_token, still_applies, unappealable};
@@ -117,7 +117,7 @@ impl UseCases {
 
 #[cfg(test)]
 mod tests {
-    use rb_kernel_core::enums::ModerationActionType as T;
+    use oxb_kernel_core::enums::ModerationActionType as T;
 
     use crate::app::testing::{Harness, new_id};
     use crate::app::{ActInput, Meta};

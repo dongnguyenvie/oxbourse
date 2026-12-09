@@ -56,17 +56,17 @@ pub use validator::MemberTokenValidator;
 use std::sync::Arc;
 use std::time::Duration;
 
-use rb_infra_cache::Cache;
-use rb_infra_events::Publisher;
-use rb_infra_mailer::TemplatedMailer;
-use rb_infra_observability::Analytics;
-use rb_infra_queue::Queue;
-use rb_infra_ratelimit::Limiter;
-use rb_infra_security::TokenProvider;
-use rb_infra_sms::Sender as SmsSender;
-use rb_kernel_core::Clock;
-use rb_kernel_db::Db;
-use rb_kernel_http::{GuardState, Guards};
+use oxb_infra_cache::Cache;
+use oxb_infra_events::Publisher;
+use oxb_infra_mailer::TemplatedMailer;
+use oxb_infra_observability::Analytics;
+use oxb_infra_queue::Queue;
+use oxb_infra_ratelimit::Limiter;
+use oxb_infra_security::TokenProvider;
+use oxb_infra_sms::Sender as SmsSender;
+use oxb_kernel_core::Clock;
+use oxb_kernel_db::Db;
+use oxb_kernel_http::{GuardState, Guards};
 
 /// The session lifetimes and cap, the OTP secret and the SMS countries, from `config`.
 #[derive(Clone)]
@@ -153,7 +153,7 @@ impl UseCases {
     }
 
     /// The consent guard of member operations.
-    pub async fn require_consent(&self, user_id: &str) -> Result<(), rb_kernel_core::AppError> {
+    pub async fn require_consent(&self, user_id: &str) -> Result<(), oxb_kernel_core::AppError> {
         self.consents.require(user_id).await
     }
 }

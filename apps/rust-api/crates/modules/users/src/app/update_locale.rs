@@ -1,5 +1,5 @@
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::Locale;
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::Locale;
 
 use super::{Me, UseCases};
 
@@ -18,8 +18,8 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     use crate::app::testing::*;
-    use rb_kernel_core::Clock;
-    use rb_kernel_core::enums::Locale;
+    use oxb_kernel_core::Clock;
+    use oxb_kernel_core::enums::Locale;
     #[tokio::test]
     async fn update_locale_rules() {
         let h = Harness::with_user("u1");

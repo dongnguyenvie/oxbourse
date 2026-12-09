@@ -1,7 +1,7 @@
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use rb_kernel_core::AppError;
-use rb_kernel_db::{Conn, DbError};
+use oxb_kernel_core::AppError;
+use oxb_kernel_db::{Conn, DbError};
 use serde_json::{Value, json};
 
 use super::ChatsProvider;
@@ -50,7 +50,7 @@ impl ChatsProvider {
 mod tests {
     use crate::app::testing::Harness;
     use chrono::Duration;
-    use rb_kernel_core::Clock;
+    use oxb_kernel_core::Clock;
 
     #[tokio::test]
     async fn export_messages() {

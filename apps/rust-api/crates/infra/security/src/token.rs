@@ -158,7 +158,7 @@ impl TokenProvider for JwtProvider {
         let now = Utc::now();
         let exp = now + ttl;
         let id = if claims.id.is_empty() {
-            rb_kernel_core::ids::new_string()
+            oxb_kernel_core::ids::new_string()
         } else {
             claims.id
         };

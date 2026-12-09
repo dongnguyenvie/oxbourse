@@ -2,7 +2,7 @@
 //! chat send → outbox → relay, unsend and the retention job, moderation actions (suspension jobs,
 //! claims sweep, ban), the subscriptions flows on the `fake` store drivers (verify, App Store and
 //! Google Play webhooks, expiry sweep, reconcile) and the outbox topics written in the use case
-//! transaction. Postgres from `TEST_DATABASE_URL` (migrated by `rb_bin_cli migrate`, skipped when
+//! transaction. Postgres from `TEST_DATABASE_URL` (migrated by `oxb_bin_cli migrate`, skipped when
 //! unset); the queue workers and the events relay run in process on the memory queue.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -17,19 +17,19 @@ use axum::body::Body;
 use axum::http::{Request, header};
 use base64::Engine;
 use chrono::{Duration as Dur, Utc};
-use rb_app::adapters::SubscriptionsUsers;
-use rb_app::{Runtime, modules};
-use rb_infra_events::Relay;
-use rb_infra_events::register_sweep;
-use rb_infra_queue::{EnqueueOptions, JobRegistry, Queue, WorkerConfig, Workers};
-use rb_infra_security::{AUDIENCE_MEMBER, Claims};
-use rb_infra_storeverify::fake::{FakeAppStore, FakeGooglePlay};
-use rb_infra_storeverify::{AppNotification, AppTransaction, Stores, Subscription};
-use rb_kernel_config::{Config, Vars};
-use rb_kernel_core::enums::{StoreEnvironment, StoreTransactionStatus};
-use rb_kernel_http::{HttpSettings, Readiness};
-use rb_kernel_testkit::{email, seed_session, seed_user};
-use rb_mod_subscriptions::{Consumers, SubscriptionsModule};
+use oxb_app::adapters::SubscriptionsUsers;
+use oxb_app::{Runtime, modules};
+use oxb_infra_events::Relay;
+use oxb_infra_events::register_sweep;
+use oxb_infra_queue::{EnqueueOptions, JobRegistry, Queue, WorkerConfig, Workers};
+use oxb_infra_security::{AUDIENCE_MEMBER, Claims};
+use oxb_infra_storeverify::fake::{FakeAppStore, FakeGooglePlay};
+use oxb_infra_storeverify::{AppNotification, AppTransaction, Stores, Subscription};
+use oxb_kernel_config::{Config, Vars};
+use oxb_kernel_core::enums::{StoreEnvironment, StoreTransactionStatus};
+use oxb_kernel_http::{HttpSettings, Readiness};
+use oxb_kernel_testkit::{email, seed_session, seed_user};
+use oxb_mod_subscriptions::{Consumers, SubscriptionsModule};
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
@@ -83,7 +83,7 @@ async fn flow() -> Option<Flow> {
     ));
     let settings = HttpSettings::from_config(&rt.deps.config);
     let routers = mods.iter().map(|m| m.router()).collect();
-    let (router, _) = rb_kernel_http::build(&settings, routers, &Readiness::new(vec![]));
+    let (router, _) = oxb_kernel_http::build(&settings, routers, &Readiness::new(vec![]));
     let mut registry = JobRegistry::new();
     for m in &mods {
         m.jobs(&mut registry, &*rt.outbox).unwrap();
@@ -119,7 +119,7 @@ macro_rules! flow {
         match flow().await {
             Some(f) => f,
             None => {
-                eprintln!("skipped: set TEST_DATABASE_URL (after `rb_bin_cli migrate`)");
+                eprintln!("skipped: set TEST_DATABASE_URL (after `oxb_bin_cli migrate`)");
                 return;
             }
         }
@@ -132,8 +132,8 @@ async fn member(a: &App) -> (String, String) {
     let sid = seed_session(
         db,
         &id,
-        &rb_kernel_core::ids::new_string(),
-        &rb_kernel_core::ids::new_string(),
+        &oxb_kernel_core::ids::new_string(),
+        &oxb_kernel_core::ids::new_string(),
         Utc::now(),
     )
     .await;
@@ -480,13 +480,13 @@ async fn sweep_claims_deletes_expired_claims_and_keeps_live_ones() {
     let admin = a.staff("admin").await;
     let mut ids = vec![];
     for (n, expires) in ["-1 hour", "1 hour"].iter().enumerate() {
-        let id = rb_kernel_core::ids::new_string();
+        let id = oxb_kernel_core::ids::new_string();
         sqlx::query(&format!(
             "INSERT INTO moderation_claims (id, item_type, item_id, moderator_id, expires_at, updated_at) \
              VALUES ($1::uuid, 'REPORT', $2::uuid, $3::uuid, now() + interval '{expires}', now())"
         ))
         .bind(&id)
-        .bind(rb_kernel_core::ids::new_string())
+        .bind(oxb_kernel_core::ids::new_string())
         .bind(&admin.id)
         .execute(a.pool())
         .await
@@ -573,7 +573,7 @@ async fn app_store_purchase_then_signed_notification_then_replay() {
     let a = &f.a;
     let (user, t) = member(a).await;
     let (other, ot) = member(a).await;
-    let orig = format!("orig-{}", rb_kernel_core::ids::new_string());
+    let orig = format!("orig-{}", oxb_kernel_core::ids::new_string());
     assert_eq!(plan(a, &t).await, "FREE");
     f.apple.add_transaction("signed-tx", app_tx(&user, &orig));
     f.apple.set_subscription(sub(
@@ -691,7 +691,7 @@ async fn google_play_purchase_acknowledges_and_the_push_expires_it() {
     let f = flow!();
     let a = &f.a;
     let (user, t) = member(a).await;
-    let token = format!("tok-{}", rb_kernel_core::ids::new_string());
+    let token = format!("tok-{}", oxb_kernel_core::ids::new_string());
     f.play.set_subscription(
         &token,
         sub(&user, &token, StoreTransactionStatus::Active, Dur::days(30)),
@@ -781,8 +781,8 @@ async fn expiry_sweep_and_reconcile_follow_the_store() {
     let (u1, t1) = member(a).await;
     let (u2, t2) = member(a).await;
     let (o1, o2) = (
-        format!("o1-{}", rb_kernel_core::ids::new_string()),
-        format!("o2-{}", rb_kernel_core::ids::new_string()),
+        format!("o1-{}", oxb_kernel_core::ids::new_string()),
+        format!("o2-{}", oxb_kernel_core::ids::new_string()),
     );
     for (u, o, t) in [(&u1, &o1, &t1), (&u2, &o2, &t2)] {
         f.apple.add_transaction(format!("tx-{o}"), app_tx(u, o));

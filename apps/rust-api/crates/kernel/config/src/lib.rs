@@ -1,4 +1,4 @@
-//! `rb_kernel_config`: the whole environment read once into typed structs, one per group, with the
+//! `oxb_kernel_config`: the whole environment read once into typed structs, one per group, with the
 //! variable names and defaults of `apps/rust-api/.env.example` (RB-1 Design, ENG-73..78, ENG-405,
 //! ENG-488, ENG-569, ENG-576). There is no global: `Config::load()` returns the value and the
 //! caller passes it down.
@@ -304,7 +304,7 @@ mod tests {
     #[test]
     fn process_env_over_dotenv() {
         // `HOME` is in every process environment; the file sets it and another name too.
-        let dir = std::env::temp_dir().join(format!("rb-config-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("oxb-config-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(
             dir.join(".env"),

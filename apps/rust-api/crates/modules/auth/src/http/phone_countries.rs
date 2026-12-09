@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use axum::extract::State;
-use rb_kernel_http::Json;
+use oxb_kernel_http::Json;
 use serde::Serialize;
 use utoipa::ToSchema;
 

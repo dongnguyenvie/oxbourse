@@ -1,6 +1,6 @@
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::AuthProvider;
-use rb_mod_auth_port::AuthPayload;
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::AuthProvider;
+use oxb_mod_auth_port::AuthPayload;
 
 use super::UseCases;
 use super::otp::OtpKind;
@@ -38,8 +38,8 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     use crate::app::testing::{Harness, sign_in_ctx};
-    use rb_kernel_core::enums::Locale;
-    use rb_mod_auth_port::ParsedPhone;
+    use oxb_kernel_core::enums::Locale;
+    use oxb_mod_auth_port::ParsedPhone;
 
     #[tokio::test]
     async fn verify_phone_otp_rules() {

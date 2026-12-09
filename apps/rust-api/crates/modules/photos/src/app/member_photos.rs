@@ -1,4 +1,4 @@
-use rb_kernel_core::AppError;
+use oxb_kernel_core::AppError;
 
 use super::{PhotoView, UseCases};
 use crate::domain::errors::not_found;

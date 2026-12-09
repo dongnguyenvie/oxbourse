@@ -1,6 +1,6 @@
-use rb_infra_imageproc::{Format, Options};
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::FileFeatureType;
+use oxb_infra_imageproc::{Format, Options};
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::FileFeatureType;
 
 use super::{PhotoView, UseCases, photo_lock};
 use crate::domain::errors::{file_unavailable, photo_invalid, photos_max};
@@ -65,7 +65,7 @@ impl UseCases {
     }
 
     async fn photo_of_file(&self, user_id: &str, file_id: &str) -> Result<Option<Photo>, AppError> {
-        if !rb_kernel_core::ids::valid(file_id) {
+        if !oxb_kernel_core::ids::valid(file_id) {
             return Ok(None);
         }
         Ok(self
@@ -77,7 +77,7 @@ impl UseCases {
     /// The writes of the transaction: the lock, the count, the file claim, the shift, the row.
     async fn create_in(
         &self,
-        tx: &mut rb_kernel_db::Tx<'_>,
+        tx: &mut oxb_kernel_db::Tx<'_>,
         user_id: &str,
         input: &ConfirmPhotoUploadInput,
         file: &super::UploadedFile,
@@ -109,7 +109,7 @@ impl UseCases {
                 .await?;
         }
         let photo = Photo {
-            id: rb_kernel_core::ids::new_string(),
+            id: oxb_kernel_core::ids::new_string(),
             user_id: user_id.to_owned(),
             file_id: file.id.clone(),
             storage_key: file.key.clone(),

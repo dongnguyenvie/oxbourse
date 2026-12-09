@@ -1,8 +1,8 @@
 //! `subscriptions.reconcile` (SUB-14): every 6 hours every live transaction is refreshed from its
 //! store, so a missed notification is caught up.
 
-use rb_infra_queue::{JobError, JobResult};
-use rb_kernel_core::AppError;
+use oxb_infra_queue::{JobError, JobResult};
+use oxb_kernel_core::AppError;
 
 use super::UseCases;
 use crate::domain::constants::RECONCILE_PAGE;

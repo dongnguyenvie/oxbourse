@@ -1,7 +1,7 @@
 //! What the use cases need from storage and from other modules. The repository speaks
-//! `rb_kernel_db::Conn` (the pool or the open transaction) and `DbError`, never a sqlx type, so it
+//! `oxb_kernel_db::Conn` (the pool or the open transaction) and `DbError`, never a sqlx type, so it
 //! stays object safe and testable with a fake. The consumer traits are the ones the users module
-//! needs from modules that are not ported yet or live in other crates; `rb_app` adapts providers
+//! needs from modules that are not ported yet or live in other crates; `oxb_app` adapts providers
 //! to them in `adapters/users_<provider>.rs` (ENG-583, ENG-570).
 
 use std::collections::HashMap;
@@ -9,10 +9,10 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use rb_kernel_core::AppError;
-use rb_kernel_db::{Conn, DbError};
-use rb_mod_users_port::AuthMember;
-use rb_mod_users_port::notifications::{MailAudienceMember, MailAudienceQuery, MailMember};
+use oxb_kernel_core::AppError;
+use oxb_kernel_db::{Conn, DbError};
+use oxb_mod_users_port::AuthMember;
+use oxb_mod_users_port::notifications::{MailAudienceMember, MailAudienceQuery, MailMember};
 
 use super::Accounts;
 use crate::domain::User;
@@ -267,7 +267,7 @@ pub trait AdminIndex: Send + Sync {
     ) -> Result<std::collections::HashSet<String>, AppError>;
 }
 
-/// The providers the users module consumes, bound at boot by `rb_app::modules::users`.
+/// The providers the users module consumes, bound at boot by `oxb_app::modules::users`.
 #[derive(Clone)]
 pub struct Consumers {
     pub accounts: std::sync::Arc<dyn Accounts>,

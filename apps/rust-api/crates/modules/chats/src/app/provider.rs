@@ -3,9 +3,9 @@
 
 use std::sync::Arc;
 
-use rb_infra_cache::Cache;
-use rb_kernel_core::AppError;
-use rb_kernel_db::Db;
+use oxb_infra_cache::Cache;
+use oxb_kernel_core::AppError;
+use oxb_kernel_db::Db;
 
 use super::Repository;
 use crate::domain::{Conversation, Message, ordered_pair};
@@ -24,7 +24,7 @@ impl ChatsProvider {
 
     /// The conversation, closed or not.
     pub async fn conversation(&self, id: &str) -> Result<Option<Conversation>, AppError> {
-        if !rb_kernel_core::ids::valid(id) {
+        if !oxb_kernel_core::ids::valid(id) {
             return Ok(None);
         }
         Ok(self
@@ -36,7 +36,7 @@ impl ChatsProvider {
 
     /// Whether the two members share the conversation.
     pub async fn shared(&self, id: &str, a: &str, b: &str) -> Result<bool, AppError> {
-        if !rb_kernel_core::ids::valid(id) {
+        if !oxb_kernel_core::ids::valid(id) {
             return Ok(false);
         }
         Ok(self
@@ -52,7 +52,7 @@ impl ChatsProvider {
 
     /// The conversation id of a pair.
     pub async fn of_pair(&self, a: &str, b: &str) -> Result<Option<String>, AppError> {
-        if !rb_kernel_core::ids::valid(a) || !rb_kernel_core::ids::valid(b) {
+        if !oxb_kernel_core::ids::valid(a) || !oxb_kernel_core::ids::valid(b) {
             return Ok(None);
         }
         let (low, high) = ordered_pair(a, b);
@@ -68,7 +68,7 @@ impl ChatsProvider {
         id: &str,
         limit: i64,
     ) -> Result<(Vec<Message>, bool), AppError> {
-        if !rb_kernel_core::ids::valid(id) || limit < 1 {
+        if !oxb_kernel_core::ids::valid(id) || limit < 1 {
             return Ok((Vec::new(), false));
         }
         let mut rows = self

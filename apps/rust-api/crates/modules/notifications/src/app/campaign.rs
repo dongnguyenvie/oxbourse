@@ -5,12 +5,12 @@ use std::collections::{HashMap, HashSet};
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use rb_infra_audit::AuditEvent;
-use rb_kernel_core::enums::{CampaignStatus, PermissionKey};
-use rb_kernel_core::{AppError, ids};
-use rb_kernel_db::{Conn, DbError};
-use rb_kernel_http::AdminPrincipal;
-use rb_mod_admin_port::{ACTION_PERMISSION_DENIED, ENTITY_ADMIN_ACCOUNT, require_permissions};
+use oxb_infra_audit::AuditEvent;
+use oxb_kernel_core::enums::{CampaignStatus, PermissionKey};
+use oxb_kernel_core::{AppError, ids};
+use oxb_kernel_db::{Conn, DbError};
+use oxb_kernel_http::AdminPrincipal;
+use oxb_mod_admin_port::{ACTION_PERMISSION_DENIED, ENTITY_ADMIN_ACCOUNT, require_permissions};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -255,7 +255,7 @@ impl UseCases {
 /// The `{name, segment}` the update and create audit rows carry.
 pub(super) fn name_and_segment(
     name: &str,
-    segment: rb_kernel_core::enums::CampaignSegment,
+    segment: oxb_kernel_core::enums::CampaignSegment,
 ) -> Value {
     json!({ "name": name, "segment": segment.as_str() })
 }

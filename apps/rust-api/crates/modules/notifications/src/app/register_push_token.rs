@@ -1,7 +1,7 @@
 //! `registerPushToken` (NTF-9): stores this device's Expo token, moving it away from another member
 //! or device.
 
-use rb_kernel_core::{AppError, ids};
+use oxb_kernel_core::{AppError, ids};
 
 use super::UseCases;
 use super::ports::TokenWrite;

@@ -1,14 +1,14 @@
 //! The provider the auth module reads and writes the `users` table through (ENG-567). It answers in
-//! the DTOs of `rb_mod_users_port`; RB-3.3 adapts it to the trait auth declares
+//! the DTOs of `oxb_mod_users_port`; RB-3.3 adapts it to the trait auth declares
 //! (`adapters/auth_users.rs`). Every method takes the [`Conn`] to run on, so a call joins the
 //! transaction of the caller.
 
 use std::sync::Arc;
 use std::time::Duration;
 
-use rb_kernel_core::AppError;
-use rb_kernel_db::{Conn, ConstraintKind};
-use rb_mod_users_port::{AuthMember, CreateAuthMemberError};
+use oxb_kernel_core::AppError;
+use oxb_kernel_db::{Conn, ConstraintKind};
+use oxb_mod_users_port::{AuthMember, CreateAuthMemberError};
 
 use super::UseCases;
 use crate::domain::User;

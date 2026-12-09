@@ -1,8 +1,8 @@
 //! `adminReportQueue` (MOD-31): auto-hidden targets first, then urgent, then the target's open
 //! reports, low-trust last, oldest first.
 
-use rb_kernel_core::paging::PageInput;
-use rb_kernel_core::{AppError, Page};
+use oxb_kernel_core::paging::PageInput;
+use oxb_kernel_core::{AppError, Page};
 
 use super::reports::{offset_of, offset_page};
 use super::{ReportItem, UseCases};
@@ -45,7 +45,7 @@ impl UseCases {
 
 #[cfg(test)]
 mod tests {
-    use rb_kernel_core::PageInput;
+    use oxb_kernel_core::PageInput;
 
     use crate::app::testing::Harness;
 

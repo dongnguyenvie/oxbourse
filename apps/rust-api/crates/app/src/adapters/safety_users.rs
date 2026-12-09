@@ -1,4 +1,4 @@
-//! `rb_mod_safety` consumes members, profile snapshots, chats and the object store (ENG-583).
+//! `oxb_mod_safety` consumes members, profile snapshots, chats and the object store (ENG-583).
 //!
 //! Members and the profile text read the `users` table directly: the users crate has no provider
 //! for the status transition safety needs inside its own transaction.
@@ -6,14 +6,14 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use rb_infra_storage::ObjectStore;
-use rb_kernel_core::AppError;
-use rb_kernel_db::{Conn, Db, DbError, first};
-use rb_kernel_platform::Deps;
-use rb_mod_photos::PhotosProvider;
+use oxb_infra_storage::ObjectStore;
+use oxb_kernel_core::AppError;
+use oxb_kernel_db::{Conn, Db, DbError, first};
+use oxb_kernel_platform::Deps;
+use oxb_mod_photos::PhotosProvider;
 
 use super::UsersPhotos;
-use rb_mod_safety::{
+use oxb_mod_safety::{
     ChatMessage, Consumers, Conversations, Members, Objects, ProfileText, Snapshots, SourcePhoto,
 };
 
@@ -115,13 +115,13 @@ impl Snapshots for SafetyMembers {
 
 /// The conversation reads of the chats provider.
 pub struct SafetyChats {
-    chats: Arc<rb_mod_chats::ChatsProvider>,
+    chats: Arc<oxb_mod_chats::ChatsProvider>,
 }
 
 impl SafetyChats {
     pub fn new(deps: &Deps) -> Self {
         Self {
-            chats: rb_mod_chats::provider(deps),
+            chats: oxb_mod_chats::provider(deps),
         }
     }
 }

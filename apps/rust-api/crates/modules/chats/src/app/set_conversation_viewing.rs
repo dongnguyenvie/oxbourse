@@ -1,4 +1,4 @@
-use rb_kernel_core::AppError;
+use oxb_kernel_core::AppError;
 
 use super::UseCases;
 use super::is_viewing::viewing_key;
@@ -32,7 +32,7 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     use crate::app::testing::Harness;
-    use rb_infra_cache::Cache;
+    use oxb_infra_cache::Cache;
 
     #[tokio::test]
     async fn set_conversation_viewing_rules() {

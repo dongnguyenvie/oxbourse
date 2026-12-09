@@ -3,12 +3,12 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use chrono::Utc;
-use rb_kernel_core::ids;
-use rb_kernel_db::Db;
-use rb_kernel_testkit::{db, email, seed_user};
-use rb_mod_chats::app::{MessageQuery, Repository};
-use rb_mod_chats::domain::{Message, UNREAD_COUNT_CAP, ordered_pair};
-use rb_mod_chats::infra::PgChats;
+use oxb_kernel_core::ids;
+use oxb_kernel_db::Db;
+use oxb_kernel_testkit::{db, email, seed_user};
+use oxb_mod_chats::app::{MessageQuery, Repository};
+use oxb_mod_chats::domain::{Message, UNREAD_COUNT_CAP, ordered_pair};
+use oxb_mod_chats::infra::PgChats;
 
 /// Two members and their conversation: (low, high, conversation id).
 async fn pair(db: &Db) -> (String, String, String) {
@@ -334,7 +334,7 @@ async fn unread_counts_stop_at_the_cap_and_start_at_the_read_mark() {
         .create_message(db.conn(), &mine, true)
         .await
         .unwrap();
-    let count = |rows: Vec<rb_mod_chats::app::UnreadRow>| {
+    let count = |rows: Vec<oxb_mod_chats::app::UnreadRow>| {
         rows.iter()
             .filter(|r| r.conversation_id == cid)
             .map(|r| (r.sender_id.clone(), r.count))

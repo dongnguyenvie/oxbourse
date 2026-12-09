@@ -1,4 +1,4 @@
-use rb_kernel_core::AppError;
+use oxb_kernel_core::AppError;
 
 use super::UseCases;
 use super::exports::DataExport;
@@ -25,8 +25,8 @@ mod tests {
         assert!(h.cases.my_data_export(&id).await.unwrap().is_none());
         let now = chrono::Utc::now();
         let (old, new) = (
-            rb_kernel_core::ids::new_string(),
-            rb_kernel_core::ids::new_string(),
+            oxb_kernel_core::ids::new_string(),
+            oxb_kernel_core::ids::new_string(),
         );
         PgDataExports
             .create_export(db.conn(), &old, &id, now - chrono::Duration::hours(2))

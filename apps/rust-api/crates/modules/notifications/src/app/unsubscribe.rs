@@ -9,10 +9,10 @@ use std::time::Duration;
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use hmac::{Hmac, KeyInit, Mac};
-use rb_infra_ratelimit::Rule;
-use rb_infra_security::sha256_hex;
-use rb_kernel_core::enums::MarketingConsentSource;
-use rb_kernel_core::{AppError, codes, ids};
+use oxb_infra_ratelimit::Rule;
+use oxb_infra_security::sha256_hex;
+use oxb_kernel_core::enums::MarketingConsentSource;
+use oxb_kernel_core::{AppError, codes, ids};
 use sha2::Sha256;
 
 use super::UseCases;
@@ -119,7 +119,7 @@ impl UseCases {
 mod tests {
     use super::*;
     use crate::app::testing::{Harness, member};
-    use rb_kernel_testkit::fetch_i64;
+    use oxb_kernel_testkit::fetch_i64;
 
     /// Signed with the algorithm of the former Go API's unsubscribe links (HMAC-SHA256 of the
     /// member id bytes, base64url without padding), key `GO_KEY`.

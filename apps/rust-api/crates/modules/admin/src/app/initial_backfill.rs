@@ -1,6 +1,6 @@
 //! The start-up backfill (ADM-42).
 
-use rb_infra_queue::{EnqueueOptions, QueueExt};
+use oxb_infra_queue::{EnqueueOptions, QueueExt};
 
 use super::metrics::{METRICS_BACKFILL_DAYS, Metrics};
 use crate::domain::jobs::{INITIAL_BACKFILL_ID, METRICS_BACKFILL, MetricsBackfillPayload};

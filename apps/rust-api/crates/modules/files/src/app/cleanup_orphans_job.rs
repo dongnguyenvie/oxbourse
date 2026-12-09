@@ -1,4 +1,4 @@
-use rb_infra_queue::{JobError, JobResult};
+use oxb_infra_queue::{JobError, JobResult};
 
 use super::UseCases;
 use crate::domain::ORPHAN_AGE;
@@ -17,7 +17,7 @@ impl UseCases {
     }
 
     /// Returns how many files were removed.
-    async fn cleanup_orphans(&self) -> Result<usize, rb_kernel_db::DbError> {
+    async fn cleanup_orphans(&self) -> Result<usize, oxb_kernel_db::DbError> {
         let cutoff = self.clock.now() - ORPHAN_AGE;
         let files = self
             .repo
@@ -46,7 +46,7 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     use chrono::Duration;
-    use rb_kernel_core::enums::{FileFeatureType, FileStatus};
+    use oxb_kernel_core::enums::{FileFeatureType, FileStatus};
 
     use crate::app::PresignInput;
     use crate::app::testing::Harness;

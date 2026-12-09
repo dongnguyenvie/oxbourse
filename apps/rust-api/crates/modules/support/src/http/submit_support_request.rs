@@ -5,8 +5,8 @@ use std::sync::Arc;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use rb_kernel_core::{AppError, ids};
-use rb_kernel_http::{HttpError, Json, RequestContext};
+use oxb_kernel_core::{AppError, ids};
+use oxb_kernel_http::{HttpError, Json, RequestContext};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -114,7 +114,7 @@ async fn run(
                 platform: body.platform.map(Into::into),
                 locale: body
                     .locale
-                    .map(|l| rb_kernel_core::enums::Locale::from(l).as_str().to_owned())
+                    .map(|l| oxb_kernel_core::enums::Locale::from(l).as_str().to_owned())
                     .unwrap_or_default(),
                 attachment_file_id: body.attachment_file_id.unwrap_or_default(),
             },

@@ -1,8 +1,8 @@
 //! Store notifications are claimed once (SUB-13), and bound to a member by the account token set at
 //! purchase (SUB-9).
 
-use rb_kernel_core::{AppError, ids};
-use rb_kernel_db::ConstraintKind;
+use oxb_kernel_core::{AppError, ids};
+use oxb_kernel_db::ConstraintKind;
 
 use super::UseCases;
 use crate::domain::StoreNotification;

@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use rb_kernel_core::enums::{ReportReason, ReportStatus};
+use oxb_kernel_core::enums::{ReportReason, ReportStatus};
 
 /// The queue lane of this module's listeners (ENG-476).
 pub const LANE: &str = "safety";
