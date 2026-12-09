@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/bins/*", "crates/kernel/*", "crates/infra/*", "crates/modules/*", "crates/app"]
+members = ["crates/bins/*", "crates/kernel/*", "crates/infra/*", "crates/modules/*", "crates/engines/*", "crates/app"]
 
 [workspace.package]
 edition = "2024"
@@ -16,7 +16,7 @@ expect_used = "warn"
 
 # Every library of the RB-1 plan, pinned once and exact (ENG-534). Crates take them with
 # `dep.workspace = true`. Crate naming: `oxb_<folder group>_<name>` (bins `oxb_bin_*`, kernel
-# `oxb_kernel_*`, infra `oxb_infra_*`, modules `oxb_mod_*`, wiring `oxb_app`).
+# `oxb_kernel_*`, infra `oxb_infra_*`, modules `oxb_mod_*`, engines `oxb_engine_*`, wiring `oxb_app`).
 [workspace.dependencies]
 tokio = { version = "=1.54.1", features = ["macros", "rt-multi-thread", "signal", "sync", "time", "net"] }
 axum = { version = "=0.8.9", default-features = false, features = ["json", "query", "tokio", "http1", "http2", "matched-path", "original-uri"] }
