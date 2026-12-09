@@ -16,16 +16,19 @@ mod publish_signed_out_everywhere;
 mod publish_signed_up;
 mod refresh_session;
 mod request_email_otp;
+mod request_step_up_otp;
 mod revoke_session;
 mod session_issuer;
 mod sign_in;
 mod sign_in_with_google;
 mod sign_out;
 mod sign_out_everywhere;
+mod step_up;
 #[cfg(test)]
 pub(crate) mod testing;
 mod validator;
 mod verify_email_otp;
+mod verify_step_up_otp;
 
 pub use accounts::AccountsProvider;
 pub use consents::ConsentProvider;
@@ -37,6 +40,7 @@ pub use ports::{
     BanListChecker, Consumers, Legal, LegalVersions, Members, Repository, SanctionAppeals,
 };
 pub use sign_in::SignInContext;
+pub use step_up::{STEP_UP_TTL, StepUpProvider};
 pub use validator::MemberTokenValidator;
 
 use std::sync::Arc;

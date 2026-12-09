@@ -14,6 +14,8 @@ const MEMBER_TAGS = [
   'appconfig',
   'assets',
   'ledger',
+  'wallet',
+  'faucet',
   'marketdata',
   'spot',
   'binary',
@@ -25,12 +27,14 @@ const ADMIN_TAGS = [
   'admin-assets',
   'admin-audit',
   'admin-auth',
+  'admin-faucet',
   'admin-ledger',
   'admin-binary',
   'admin-metrics',
   'admin-spot',
   'admin-support',
   'admin-users',
+  'admin-wallet',
 ];
 
 const INPUT = '../rust-api/openapi.yaml';

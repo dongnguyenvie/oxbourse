@@ -4,6 +4,7 @@
 // stays in a phone-width column. Pages with `wide: true` in their meta
 // (settings) get room for two columns; pages with `fill: true` take the whole area.
 import { useHead, useRoute } from '#imports';
+import { FaucetBanner } from '~/features/faucet';
 import SharedAppAlerts from '~/shared/components/app-alerts.vue';
 import LayoutAppRail from '~/shell/app-rail.vue';
 import LayoutAppTabBar from '~/shell/app-tab-bar.vue';
@@ -16,6 +17,7 @@ const route = useRoute();
   <div class="theme-app flex min-h-[100dvh] bg-background">
     <LayoutAppRail class="hidden md:flex" />
     <div class="flex min-w-0 flex-1 flex-col">
+      <FaucetBanner />
       <!-- Clears the fixed tab bar: h-16 plus the home-indicator inset. -->
       <main
         class="mx-auto w-full flex-1 pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0"

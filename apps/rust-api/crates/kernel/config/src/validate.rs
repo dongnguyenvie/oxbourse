@@ -1,10 +1,18 @@
 //! Boot refusals (ENG-74, ENG-75, ENG-488, ENG-575, ENG-576).
 
-use crate::{Config, ConfigError, DeployMode, Driver, EventLogDriver};
+use crate::{Config, ConfigError, DeployMode, Driver, EventLogDriver, SignerDriver};
 
 /// The public half of the RS256 pair `.env.example` once shipped (ENG-576); its private half is
 /// public, so production refuses it.
 const SAMPLE_JWT_PUBLIC_KEY: &str = "LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUlJQklqQU5CZ2txaGtpRzl3MEJBUUVGQUFPQ0FROEFNSUlCQ2dLQ0FRRUF0VjNyNEhVT3VwQ0RxRHVKUkFpRgo4TVRsWkVmbnJFQlZSYXZ4SEdncmRkYk4wOWthMnBCQmtreFd3ZG0wTE1CK1VRK0hISDdXZzFQL1FsVS9jQTRzCmo1WjdENlZKRllUWkFyYS9ULzhnQ2x4Vzg4dUdER25PWEVULzFodkpLbUhPVTdibnlLeDc5VlZwalQzdTFRRkYKQmdyeWdTbWZXUWROeXp0L0tEd1BBQmRUaSt5Y0ZDSGRSaGNHVENST2VOcEtzN3BaNHNFNXFmb2pEODcyeHRENAo4ampvZnQrTDN3NDFnVTlHMWFHNFFmZ0d1cnkwOFJOQUo1ZkpQcDVTYWhmU2EydU53dG42SytycEs3MThocVVMCmVoYUtGZTl4ZW5OaU1RRytCMXBjbDRKWHZkZmNWZSswaXMvOEs0ZlFpM0d3a0FOT213OHNrMFcvNllPMGdFM1UKVFFJREFRQUIKLS0tLS1FTkQgUFVCTElDIEtFWS0tLS0tCg==";
+
+/// The deposit xpub of the public Anvil test mnemonic at `m/44'/60'/1'/0`, the dev value of
+/// `.env.example` that matches the mock signer (WAL-10, WAL-30); anyone holds its private keys, so
+/// production refuses it.
+const TEST_DEPOSIT_XPUB: &str = "xpub6EFHUEbYV13535ChA9yg5xZTWowwFCmFoWnhLbwkd91xHoirGu89GTZwBSUBnBpFeY5EV2cgof8yuyDnkeGALcD8DgGYJSiQfkxKpunWTX1";
+
+/// Sepolia, the only chain of v1 (WAL-1).
+const SEPOLIA_CHAIN_ID: u64 = 11_155_111;
 
 impl Config {
     pub(crate) fn validate(&self) -> Vec<ConfigError> {
@@ -40,6 +48,25 @@ impl Config {
                     reason: "is the sample key; generate a pair".into(),
                 });
             }
+            if self.signer.driver == SignerDriver::Mock {
+                errs.push(ConfigError::Refused {
+                    var: "SIGNER",
+                    reason: "mock signs with public test keys; production needs remote (WAL-31)"
+                        .into(),
+                });
+            }
+            if self.signer.deposit_xpub.as_deref() == Some(TEST_DEPOSIT_XPUB) {
+                errs.push(ConfigError::Refused {
+                    var: "WALLET_DEPOSIT_XPUB",
+                    reason: "is the xpub of the public Anvil test mnemonic (WAL-10, WAL-31)".into(),
+                });
+            }
+            if self.faucet.enabled {
+                errs.push(ConfigError::Refused {
+                    var: "DEMO_FAUCET_ENABLED",
+                    reason: "issues demo money; production never runs the faucet (FCT-2)".into(),
+                });
+            }
             if self.mail.smtp_host.is_empty() {
                 errs.push(ConfigError::Required {
                     var: "SMTP_HOST",
@@ -63,6 +90,33 @@ impl Config {
             }
         }
         self.validate_market(&mut errs);
+        if self.chain.chain_id != SEPOLIA_CHAIN_ID && !self.chain.allow_mainnet {
+            errs.push(ConfigError::Refused {
+                var: "CHAIN_ID",
+                reason: "is not Sepolia (11155111); another chain needs WALLET_ALLOW_MAINNET=true and the `mainnet` build feature (WAL-1)".into(),
+            });
+        }
+        if self.chain.watch_batch_blocks == 0 {
+            errs.push(ConfigError::Invalid {
+                var: "CHAIN_WATCH_BATCH_BLOCKS",
+                value: "0".into(),
+                reason: "must be at least 1".into(),
+            });
+        }
+        if self.signer.driver == SignerDriver::Remote {
+            if self.signer.remote_url.is_none() {
+                errs.push(ConfigError::Required {
+                    var: "SIGNER_REMOTE_URL",
+                    when: "with SIGNER=remote",
+                });
+            }
+            if self.signer.remote_secret.is_none() {
+                errs.push(ConfigError::Required {
+                    var: "SIGNER_REMOTE_SECRET",
+                    when: "with SIGNER=remote",
+                });
+            }
+        }
         if self.uses_redis() && self.redis.url.is_none() {
             errs.push(ConfigError::Required {
                 var: "REDIS_URL",
