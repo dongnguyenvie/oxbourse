@@ -80,8 +80,7 @@ pub async fn run(
     cfg: &oxb_kernel_config::Config,
     stop: impl std::future::Future<Output = ()>,
 ) -> Result<(), AppRunError> {
-    let mm =
-        MmConfig::from_env(&cfg.app.app_env).map_err(|e| AppRunError::component(COMPONENT, e))?;
+    let mm = MmConfig::from_config(cfg).map_err(|e| AppRunError::component(COMPONENT, e))?;
     if !mm.enabled {
         tracing::info!("mm-bot disabled (MM_ENABLED is not true)");
         stop.await;

@@ -36,8 +36,13 @@ pub fn init_observability(
 ) -> Result<ObservabilityGuard, crate::AppRunError> {
     let o = &cfg.observability;
     let otel = oxb_infra_observability::init_telemetry(
-        &oxb_infra_observability::LogOptions::for_env(&o.log_level, cfg.is_production()),
+        &oxb_infra_observability::LogOptions::for_env(
+            &o.log_level,
+            cfg.is_production(),
+            o.log_format.as_deref(),
+        ),
         &format!("oxb-{service}"),
+        o.otlp_endpoint.as_deref(),
     )
     .map_err(|e| crate::AppRunError::component("logging", e))?;
     let sentry = oxb_infra_observability::init_sentry(&oxb_infra_observability::SentryOptions {

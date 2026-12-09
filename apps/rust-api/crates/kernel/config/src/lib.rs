@@ -13,7 +13,7 @@ mod vars;
 pub use error::{ConfigError, ConfigErrors};
 pub use groups::{
     App, Auth, Db, DeployMode, Driver, Drivers, Engine, EventLogDriver, Http, Limits, Mail, Market,
-    MarketFeed, Observability, Push, Realtime, Redis, Storage,
+    MarketFeed, MmBot, Observability, Push, Realtime, Redis, Storage,
 };
 pub use secret::Secret;
 pub use vars::{Reader, Vars};
@@ -49,6 +49,8 @@ pub struct Config {
     pub limits: Limits,
     /// The event log and the index (EXC-21, MKD-1..5).
     pub market: Market,
+    /// The market-maker bot's `MM_*` variables.
+    pub mm_bot: MmBot,
 }
 
 impl Config {
@@ -94,6 +96,7 @@ impl Config {
             realtime: Realtime::read(&mut r),
             limits: Limits::read(&mut r),
             market: Market::read(&mut r),
+            mm_bot: MmBot::read(&mut r),
         };
         let mut errors = r.into_errors();
         if errors.is_empty() {
@@ -168,6 +171,8 @@ mod tests {
             // Sample values for variables that have no default (an address, a bucket, a
             // placeholder prefix): the example fills them in, the code leaves them unset.
             .filter(|(k, _)| !NO_DEFAULT.contains(k))
+            // `MM_*` are the bot's own raw settings (PAP-10): `MmConfig` holds their defaults.
+            .filter(|(k, _)| !k.starts_with("MM_"))
             .map(|(k, v)| (k.to_owned(), v.trim_matches('"').to_owned()));
         Vars::from_pairs(pairs)
     }
@@ -192,6 +197,26 @@ mod tests {
             ("BAN_LIST_SECRET", "s"),
             ("SMTP_HOST", "smtp.example.com"),
         ]
+    }
+
+    #[test]
+    fn dotenv_only_values_reach_log_otel_and_mm_bot() {
+        let c = cfg(&[
+            ("LOG_FORMAT", "pretty"),
+            ("OTEL_EXPORTER_OTLP_ENDPOINT", "http://otel:4318"),
+            ("MM_ENABLED", "true"),
+            ("MM_SYMBOLS", "BTCUSDT"),
+            ("MMX", "no"),
+        ])
+        .expect("boots");
+        assert_eq!(c.observability.log_format.as_deref(), Some("pretty"));
+        assert_eq!(
+            c.observability.otlp_endpoint.as_deref(),
+            Some("http://otel:4318")
+        );
+        assert_eq!(c.mm_bot.get("MM_ENABLED").as_deref(), Some("true"));
+        assert_eq!(c.mm_bot.get("MM_SYMBOLS").as_deref(), Some("BTCUSDT"));
+        assert_eq!(c.mm_bot.get("MMX"), None);
     }
 
     #[test]

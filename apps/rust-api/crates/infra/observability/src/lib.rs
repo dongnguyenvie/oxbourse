@@ -3,7 +3,7 @@
 //! - [`logging`]: `tracing-subscriber`, JSON when `LOG_FORMAT=json` (OBS-1), level from
 //!   `LOG_LEVEL` (`RUST_LOG` directives win when set); [`request_span`] carries `request_id`,
 //!   `member_id`, `symbol`, `order_id`.
-//! - [`otel`]: OTLP trace export when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, and trace context in
+//! - [`otel`]: OTLP trace export when the typed `OTEL_EXPORTER_OTLP_ENDPOINT` is set, and trace context in
 //!   message headers (OBS-2).
 //! - [`metrics`]: Prometheus registry and `GET /metrics` router (OBS-3).
 //! - [`redact`]: scrubbing of secrets, OTPs, keys and addresses from log text (OBS-5).
