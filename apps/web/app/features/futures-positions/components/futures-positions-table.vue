@@ -6,6 +6,7 @@ import EmptyState from '~/shared/components/empty-state.vue';
 import SharedFormError from '~/shared/components/form-error.vue';
 import { Button } from '~/shared/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/shared/ui/table';
+import { accountRatioBps } from '../account-ratio';
 import type { FuturesPositionsState } from '../composables/use-futures-positions';
 import ClosePositionDialog from './close-position-dialog.vue';
 import MarginDialog from './margin-dialog.vue';
@@ -13,8 +14,11 @@ import MarginDialog from './margin-dialog.vue';
 /**
  * XUI-14 (XUI-5): the positions tab of the futures screen: one row per open position with size,
  * entry and mark price, liquidation price (RSK-13), margin, unrealized PnL, a "Close at market"
- * button and the add / remove margin dialog. Every number is the API's decimal string (XUI-7).
- * Direction and PnL sign are also text, never colour alone.
+ * button and the add / remove margin dialog. XUI-22: each row also says its margin type (a cross
+ * position has no margin dialog, RSK-51), its hedge side (RSK-53) and its ADL queue quintile as
+ * five bars (RSK-52), and the cross account's margin ratio shows above the table. Every number is
+ * the API's decimal string (XUI-7). Direction, PnL sign and ADL rank are also text, never colour
+ * alone.
  */
 const props = defineProps<{
   state: FuturesPositionsState;
@@ -38,6 +42,20 @@ const closeOpen = ref(false);
 const adjusting = ref<FuturesPosition | null>(null);
 const marginOpen = ref(false);
 
+const ratioBps = computed(() =>
+  accountRatioBps(props.state.positions.value, props.availableMinor, props.settleScale),
+);
+const ratioClass = computed(() =>
+  ratioBps.value === null
+    ? ''
+    : ratioBps.value >= 8000
+      ? 'text-destructive'
+      : ratioBps.value >= 5000
+        ? 'text-warning'
+        : '',
+);
+const rowKey = (p: FuturesPosition) => `${p.symbol}:${p.positionSide}`;
+
 const directionClass = (d: string) => (d === 'LONG' ? 'text-success' : 'text-destructive');
 const pnlClass = (v: string | null | undefined) =>
   v?.startsWith('-') ? 'text-destructive' : v && v !== '0' ? 'text-success' : '';
@@ -59,6 +77,10 @@ function askMargin(p: FuturesPosition) {
     </p>
     <template v-else>
       <SharedFormError :message="futuresError(state.failure.value)" />
+      <p v-if="ratioBps !== null" class="px-2 py-1 text-xs text-muted-foreground" role="status">
+        {{ $t('futuresPositions.accountRatio') }}
+        <span class="font-mono font-semibold tabular-nums" :class="ratioClass">{{ ratioBps / 100 }}%</span>
+      </p>
       <EmptyState v-if="state.loaded.value && !rows.length" :title="$t('futuresPositions.empty')" />
       <div v-else class="overflow-x-auto">
         <Table>
@@ -76,18 +98,25 @@ function askMargin(p: FuturesPosition) {
                 $t('futuresPositions.col.margin')
               }}</TableHead>
               <TableHead class="text-right">{{ $t('futuresPositions.col.pnl') }}</TableHead>
+              <TableHead class="text-center">{{ $t('futuresPositions.col.adl') }}</TableHead>
               <TableHead />
             </TableRow>
           </TableHeader>
           <TableBody>
-            <TableRow v-for="p in rows" :key="p.symbol">
+            <TableRow v-for="p in rows" :key="rowKey(p)">
               <TableCell class="whitespace-nowrap">
                 {{ p.symbol }}
                 <span class="text-xs text-muted-foreground">{{ p.leverage }}×</span>
+                <span class="ml-1 text-xs text-muted-foreground">{{
+                  $t(`futuresPositions.marginType.${p.marginType}`)
+                }}</span>
               </TableCell>
-              <TableCell :class="directionClass(p.direction)">{{
-                $t(`futuresPositions.direction.${p.direction}`)
-              }}</TableCell>
+              <TableCell :class="directionClass(p.direction)">
+                {{ $t(`futuresPositions.direction.${p.direction}`) }}
+                <span v-if="p.positionSide !== 'BOTH'" class="text-xs text-muted-foreground">{{
+                  $t('futuresPositions.hedgeSide')
+                }}</span>
+              </TableCell>
               <TableCell class="text-right font-mono tabular-nums">{{ p.quantity }}</TableCell>
               <TableCell class="text-right font-mono tabular-nums">{{ p.entryPrice ?? '—' }}</TableCell>
               <TableCell class="max-[760px]:hidden text-right font-mono tabular-nums">{{
@@ -100,10 +129,33 @@ function askMargin(p: FuturesPosition) {
               <TableCell class="text-right font-mono tabular-nums" :class="pnlClass(p.unrealizedPnl)">{{
                 p.unrealizedPnl ?? '—'
               }}</TableCell>
+              <TableCell class="text-center">
+                <span
+                  class="inline-flex items-end gap-px"
+                  role="img"
+                  :aria-label="$t('futuresPositions.adl', { quintile: p.adlQuintile })"
+                  :title="$t('futuresPositions.adl', { quintile: p.adlQuintile })"
+                >
+                  <span
+                    v-for="n in 5"
+                    :key="n"
+                    class="w-1 rounded-sm"
+                    :class="
+                      n <= p.adlQuintile ? (p.adlQuintile >= 4 ? 'bg-destructive' : 'bg-warning') : 'bg-muted'
+                    "
+                    :style="{ height: `${4 + n * 2}px` }"
+                  />
+                </span>
+              </TableCell>
               <TableCell class="whitespace-nowrap text-right">
-                <Button type="button" variant="ghost" size="sm" @click="askMargin(p)">{{
-                  $t('futuresPositions.margin.action')
-                }}</Button>
+                <Button
+                  v-if="p.marginType !== 'CROSS'"
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  @click="askMargin(p)"
+                  >{{ $t('futuresPositions.margin.action') }}</Button
+                >
                 <Button type="button" variant="outline" size="sm" @click="askClose(p)">{{
                   $t('futuresPositions.close.action')
                 }}</Button>

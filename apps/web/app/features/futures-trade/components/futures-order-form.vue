@@ -12,9 +12,17 @@ import { Label } from '~/shared/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~/shared/ui/select';
 import { Slider } from '~/shared/ui/slider';
 import { usePlacePerpOrder } from '../composables/use-place-perp-order';
-import { hasLimitPrice, isStop, marginNeeded, sizeForPercent } from '../order-validation';
+import {
+  hasLimitPrice,
+  isStop,
+  marginNeeded,
+  positionSideOf,
+  reducesOnly,
+  sizeForPercent,
+} from '../order-validation';
 import type {
   PerpDraft,
+  PerpIntent,
   PerpKind,
   PerpMarket,
   PerpSide,
@@ -27,7 +35,8 @@ import type {
  * XUI-5 / XUI-15 / XUI-16: the futures order form (spot's column plus leverage). Long (buy) and
  * short (sell), limit (GTC, IOC, FOK, post-only), market, stop-market and stop-limit orders (a
  * stop price on the mark or the last price, FUT-18), an attached take-profit and stop-loss (FUT-8),
- * reduce-only (FUT-4), a leverage slider up to the market's cap (RSK-10), the margin the order
+ * reduce-only (FUT-4) or, in hedge mode, open / close of a position side (RSK-53, XUI-22), a
+ * leverage slider up to the market's cap (RSK-10), the margin the order
  * takes and the available futures balance. Every number is a decimal string checked on scaled
  * integers (XUI-7).
  */
@@ -37,6 +46,8 @@ const props = defineProps<{
   /** Leverage of the member's open position on this symbol, `null` when flat. */
   positionLeverage: number | null;
   signedIn: boolean;
+  /** The member's position mode is hedge (RSK-53). */
+  hedge?: boolean;
 }>();
 const emit = defineEmits<{ placed: [] }>();
 const side = defineModel<PerpSide>('side', { default: 'BUY' });
@@ -53,6 +64,7 @@ const draft = reactive<PerpDraft>({
   price: props.market.markPrice ?? props.market.lastPrice ?? '',
   quantity: '',
   reduceOnly: false,
+  intent: 'OPEN',
   leverage: startLeverage(),
   stopPrice: '',
   workingType: 'MARK',
@@ -68,6 +80,8 @@ const available = computed(() =>
   props.funds ? `${toDisplay(props.funds.availableMinor, props.funds.scale)} ${props.funds.code}` : '—',
 );
 const needMinor = computed(() => marginNeeded(draft, props.market, props.funds));
+const closing = computed(() => reducesOnly(draft, props.hedge ?? false));
+const sideLabel = computed(() => positionSideOf(draft, true));
 const needText = computed(() =>
   needMinor.value !== null && props.funds
     ? `${toDisplay(needMinor.value, props.funds.scale)} ${props.funds.code}`
@@ -122,6 +136,11 @@ function onKind(value: unknown) {
   percent.value = [0];
   place.reset();
 }
+function onIntent(next: PerpIntent) {
+  draft.intent = next;
+  percent.value = [0];
+  place.reset();
+}
 function onLeverage(value: number[] | undefined) {
   draft.leverage = value?.[0] ?? 1;
   place.reset();
@@ -139,6 +158,7 @@ async function submit() {
     props.market,
     props.funds,
     props.positionLeverage,
+    props.hedge ?? false,
   );
   if (!order) return;
   place.reset();
@@ -297,7 +317,30 @@ async function submit() {
         </div>
       </div>
 
-      <label class="flex items-center gap-2 text-sm">
+      <div v-if="hedge" class="flex flex-col gap-1">
+        <div
+          class="grid grid-cols-2 gap-1 rounded-md bg-muted p-1"
+          role="radiogroup"
+          :aria-label="$t('futuresTrade.form.intent')"
+        >
+          <button
+            v-for="i in ['OPEN', 'CLOSE'] as const"
+            :key="i"
+            type="button"
+            role="radio"
+            :aria-checked="draft.intent === i"
+            class="h-7 rounded-md text-xs font-semibold"
+            :class="draft.intent === i ? 'bg-background' : 'text-muted-foreground'"
+            @click="onIntent(i)"
+          >
+            {{ $t(`futuresTrade.form.intents.${i}`) }}
+          </button>
+        </div>
+        <p class="text-xs text-muted-foreground">
+          {{ $t(`futuresTrade.form.hedgeSide.${sideLabel}`) }}
+        </p>
+      </div>
+      <label v-else class="flex items-center gap-2 text-sm">
         <input v-model="draft.reduceOnly" type="checkbox" class="size-4 accent-primary" />
         {{ $t('futuresTrade.form.reduceOnly') }}
       </label>
@@ -331,7 +374,7 @@ async function submit() {
       <dl class="flex flex-col gap-1 text-xs text-muted-foreground">
         <div class="flex justify-between">
           <dt>{{ $t('futuresTrade.form.marginNeeded') }}</dt>
-          <dd class="font-mono tabular-nums">{{ draft.reduceOnly ? '0' : needText }}</dd>
+          <dd class="font-mono tabular-nums">{{ closing ? '0' : needText }}</dd>
         </div>
         <div class="flex justify-between">
           <dt>{{ $t('futuresTrade.form.minNotional') }}</dt>
@@ -363,7 +406,9 @@ async function submit() {
         {{
           place.submitting.value
             ? $t('futuresTrade.form.sending')
-            : $t(`futuresTrade.form.submit.${side}`, { asset: market.baseCode })
+            : hedge
+              ? $t(`futuresTrade.form.hedgeSubmit.${draft.intent}.${sideLabel}`, { asset: market.baseCode })
+              : $t(`futuresTrade.form.submit.${side}`, { asset: market.baseCode })
         }}
       </Button>
       <p v-else class="text-sm text-muted-foreground">{{ $t('futuresTrade.form.signIn') }}</p>
