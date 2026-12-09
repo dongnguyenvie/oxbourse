@@ -205,7 +205,10 @@
       "ADJUSTMENT_DECIDED": "This adjustment was already decided. Reload to see the outcome.",
       "INSUFFICIENT_FUNDS": "The member's available balance is too low for this debit.",
       "MARKET_EXISTS": "A market with this symbol already exists.",
-      "UNKNOWN_SYMBOL": "This market no longer exists. Reload the list."
+      "UNKNOWN_SYMBOL": "This market no longer exists. Reload the list.",
+      "LEAD_ALREADY": "This member is already a lead trader.",
+      "LEAD_NICKNAME_TAKEN": "Another lead trader or applicant already uses this nickname.",
+      "LEAD_APPLICATION_DECIDED": "This application was already approved or rejected. Reload the list."
     },
     "roles": {
       "admin": "Admin",
@@ -1586,7 +1589,7 @@
       "fixed_amount": "Fixed amount",
       "fixed_ratio": "Fixed ratio",
       "fixed_amountHint": "Every copied order uses the same margin.",
-      "fixed_ratioHint": "Size follows the lead's size by your wallet equity against theirs."
+      "fixed_ratioHint": "Size follows the lead's size, scaled by your wallet equity against theirs."
     },
     "side": {
       "buy": "Buy",
@@ -1726,6 +1729,11 @@
       "noneHint": "Apply to become a lead trader to open a portfolio."
     },
     "errors": {
+      "LEAD_NOT_ELIGIBLE": "Your account does not meet the lead trader requirements yet.",
+      "LEAD_APPLICATION_PENDING": "Your lead trader application is already under review.",
+      "LEAD_ALREADY": "You are already a lead trader.",
+      "LEAD_NICKNAME_TAKEN": "That nickname is already taken. Choose another.",
+      "LEAD_APPLICATION_DECIDED": "This application was already approved or rejected.",
       "COPY_OWN_PORTFOLIO": "You cannot copy your own portfolio.",
       "COPY_PORTFOLIO_SUSPENDED": "This lead trader is suspended and cannot be followed.",
       "COPY_INVITE_REQUIRED": "This portfolio is private: enter a valid invite code.",
