@@ -693,8 +693,13 @@ async fn a_step_up_does_not_pass_on_another_session_of_the_member() {
     app.step_up(&first).await;
     let body = json!({"label": "bot", "scopes": ["READ"]});
     refused(
-        &app.call("POST", "/v1/api-keys", Some(&second.access), Some(body.clone()))
-            .await,
+        &app.call(
+            "POST",
+            "/v1/api-keys",
+            Some(&second.access),
+            Some(body.clone()),
+        )
+        .await,
         403,
         "STEP_UP_REQUIRED",
     );
