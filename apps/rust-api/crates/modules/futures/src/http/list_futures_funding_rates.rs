@@ -68,20 +68,27 @@ pub(super) async fn list_futures_funding_rates(
     let symbol = required_symbol("query.symbol", q.symbol)?;
     let n = usize::try_from(first(q.first)?).unwrap_or(20);
     let out = cases.list_futures_funding_rates(&symbol, n).await?;
-    Ok(Json(ListFuturesFundingRatesOutputBody {
-        symbol: out.symbol,
-        next_funding_time: out.next_funding_time,
-        data: out
-            .rates
-            .into_iter()
-            .map(|r| FundingRateBody {
-                funding_time: r.funding_time,
-                rate: r.rate,
-                mark_ticks: r.mark_ticks.map(|t| t.to_string()),
-                skipped: r.skipped,
-            })
-            .collect(),
-    }))
+    Ok(Json(ListFuturesFundingRatesOutputBody::of(out)))
+}
+
+impl ListFuturesFundingRatesOutputBody {
+    /// The body of a funding history (also served by `adminFuturesFundingRates`).
+    pub(super) fn of(out: crate::app::ListFuturesFundingRates) -> Self {
+        Self {
+            symbol: out.symbol,
+            next_funding_time: out.next_funding_time,
+            data: out
+                .rates
+                .into_iter()
+                .map(|r| FundingRateBody {
+                    funding_time: r.funding_time,
+                    rate: r.rate,
+                    mark_ticks: r.mark_ticks.map(|t| t.to_string()),
+                    skipped: r.skipped,
+                })
+                .collect(),
+        }
+    }
 }
 
 #[cfg(test)]

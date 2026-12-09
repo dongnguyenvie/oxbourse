@@ -585,6 +585,8 @@ pub enum PermissionKey {
     ExchangeLedgerAdjust,
     #[serde(rename = "exchange:markets_write")]
     ExchangeMarketsWrite,
+    #[serde(rename = "exchange:risk_read")]
+    ExchangeRiskRead,
 }
 
 impl PermissionKey {
@@ -611,6 +613,7 @@ impl PermissionKey {
         PermissionKey::ExchangeLedgerRead,
         PermissionKey::ExchangeLedgerAdjust,
         PermissionKey::ExchangeMarketsWrite,
+        PermissionKey::ExchangeRiskRead,
     ];
 
     /// The persisted string.
@@ -637,6 +640,7 @@ impl PermissionKey {
             PermissionKey::ExchangeLedgerRead => "exchange:ledger_read",
             PermissionKey::ExchangeLedgerAdjust => "exchange:ledger_adjust",
             PermissionKey::ExchangeMarketsWrite => "exchange:markets_write",
+            PermissionKey::ExchangeRiskRead => "exchange:risk_read",
         }
     }
 }
