@@ -40,6 +40,14 @@ let lastOpenAt = 0;
 let refetchOnOpen = false;
 const listeners = new Set<Listener>();
 const reconnectListeners = new Set<() => void>();
+/** Public streams (MKD-20) with a live subscriber: subscribed again on every open. */
+const streamRefs = new Map<string, number>();
+
+function sendStreamOp(op: 'subscribe' | 'unsubscribe', streams: string[]) {
+  if (streams.length && socket?.readyState === WebSocket.OPEN) {
+    socket.send(JSON.stringify({ op, streams }));
+  }
+}
 
 async function connect() {
   if (!running || socket) return;
@@ -52,6 +60,7 @@ async function connect() {
     attempt = 0;
     refetchOnOpen = false;
     lastOpenAt = Date.now();
+    sendStreamOp('subscribe', [...streamRefs.keys()]);
     // Events missed while offline are not replayed: listeners refetch what they show.
     if (recovered) reconnectListeners.forEach((listener) => listener());
   };
@@ -148,6 +157,38 @@ export function useRealtimeEvent<T extends RealtimeEventType>(
   const dispose = () => {
     listeners.delete(listener);
     if (onReconnect) reconnectListeners.delete(onReconnect);
+  };
+  if (getCurrentInstance()) onScopeDispose(dispose);
+  return dispose;
+}
+
+/**
+ * Subscribes the socket to a public stream (MKD-20, e.g. `candles.BTCUSDT.1m`) and calls
+ * `handler` with each frame's `data` until the returned function (or the calling scope) disposes
+ * it. Subscriptions are counted per stream and sent again after every reconnect; `onReconnect`
+ * runs after a dropped connection came back, to refetch what the stream missed (XUI-8).
+ */
+export function useRealtimeStream<T = unknown>(
+  stream: string,
+  handler: (data: T) => void,
+  onReconnect?: () => void,
+) {
+  const stopEvent = useRealtimeEvent(stream, (event) => handler(event.data as T), onReconnect);
+  const refs = streamRefs.get(stream) ?? 0;
+  streamRefs.set(stream, refs + 1);
+  if (refs === 0) sendStreamOp('subscribe', [stream]);
+  let done = false;
+  const dispose = () => {
+    if (done) return;
+    done = true;
+    stopEvent();
+    const left = (streamRefs.get(stream) ?? 1) - 1;
+    if (left > 0) {
+      streamRefs.set(stream, left);
+      return;
+    }
+    streamRefs.delete(stream);
+    sendStreamOp('unsubscribe', [stream]);
   };
   if (getCurrentInstance()) onScopeDispose(dispose);
   return dispose;
