@@ -37,7 +37,9 @@ pub enum CancelReason {
 /// [`MarketAmount::Quote`](crate::MarketAmount::Quote) order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Remaining {
+    /// Lots left.
     Lots(Lots),
+    /// Quote minor units left.
     Quote(u128),
 }
 
@@ -46,18 +48,27 @@ pub enum Remaining {
 /// in quote.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Trade {
+    /// Resting order that was filled.
     pub maker_order: OrderId,
+    /// Owner of the maker order.
     pub maker_member: MemberId,
+    /// Incoming order.
     pub taker_order: OrderId,
+    /// Owner of the taker order.
     pub taker_member: MemberId,
+    /// Side of the taker (the maker is the opposite).
     pub taker_side: Side,
+    /// Trade price: the maker's price.
     pub price: Ticks,
+    /// Trade size.
     pub size: Lots,
     /// Base minor units that moved (`size × base_per_lot`).
     pub base: u128,
     /// Quote minor units that moved (`price × size × quote_per_tick_lot`).
     pub quote: u128,
+    /// Maker fee, in the asset the maker receives.
     pub maker_fee: Fee,
+    /// Taker fee, in the asset the taker receives.
     pub taker_fee: Fee,
 }
 
@@ -66,39 +77,60 @@ pub struct Trade {
 /// `OrderRested`, `OrderCancelled` or `OrderDone` for the taker; or `OrderRejected` alone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Event {
+    /// The order passed the pre-trade checks and is matching.
     OrderAccepted(NewOrder),
+    /// The order was refused; nothing traded.
     OrderRejected {
+        /// Order refused.
         id: OrderId,
+        /// Its owner.
         member: MemberId,
+        /// Why.
         reason: RejectReason,
     },
+    /// A fill.
     Trade(Trade),
     /// The remainder of an order now rests on the book at its limit price.
     OrderRested {
+        /// Order now resting.
         id: OrderId,
+        /// Its owner.
         member: MemberId,
+        /// Its side.
         side: Side,
+        /// Its limit price.
         price: Ticks,
+        /// Lots resting.
         remaining: Lots,
     },
     /// The remainder of an order left the engine unfilled.
     OrderCancelled {
+        /// Order cancelled.
         id: OrderId,
+        /// Its owner.
         member: MemberId,
+        /// Its side.
         side: Side,
+        /// What was left unfilled.
         remaining: Remaining,
+        /// Why.
         reason: CancelReason,
     },
     /// The order filled in full (a quote-sized market order: less than one lot left) and left
     /// the engine.
     OrderDone {
+        /// Order done.
         id: OrderId,
+        /// Its owner.
         member: MemberId,
+        /// Its side.
         side: Side,
     },
     /// A cancel named an order that is not open for that member (SPT-8 `ORDER_NOT_OPEN`).
     CancelRejected {
+        /// Order named by the cancel.
         id: OrderId,
+        /// Member asking.
         member: MemberId,
     },
 }

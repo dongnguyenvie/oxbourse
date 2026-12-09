@@ -17,7 +17,6 @@
 //! (EXC-10); floats are denied.
 
 #![deny(clippy::float_arithmetic)]
-
 #![deny(missing_docs)]
 
 mod book;

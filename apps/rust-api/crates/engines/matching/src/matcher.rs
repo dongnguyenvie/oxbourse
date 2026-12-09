@@ -97,7 +97,7 @@ impl Matcher {
                         CancelReason::SelfTrade,
                     )),
                     (_, TimeInForce::Gtc | TimeInForce::PostOnly) => {
-                        self.rest(&order, price, remaining, out)
+                        self.rest(&order, price, remaining, out);
                     }
                     (_, TimeInForce::Ioc | TimeInForce::Fok) => out.push(cancelled(
                         &order,

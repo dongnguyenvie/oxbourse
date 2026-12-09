@@ -19,19 +19,27 @@ pub enum TimeInForce {
 /// (compat `quoteOrderQty`: spend it on a buy, receive it on a sell).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MarketAmount {
+    /// Trade this many lots.
     Base(Lots),
+    /// Spend (buy) or receive (sell) up to this many quote minor units.
     Quote(u128),
 }
 
 /// Order type and its parameters.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OrderKind {
+    /// `LIMIT`: trades at `price` or better.
     Limit {
+        /// Limit price.
         price: Ticks,
+        /// Order size.
         size: Lots,
+        /// What happens to the part that does not fill at once.
         tif: TimeInForce,
     },
+    /// `MARKET`: trades at once within the slippage cap; the remainder is cancelled.
     Market {
+        /// Size or quote amount.
         amount: MarketAmount,
     },
 }
@@ -40,24 +48,33 @@ pub enum OrderKind {
 /// priority (SPT-4).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NewOrder {
+    /// Engine order id, from the gateway.
     pub id: OrderId,
+    /// Owner of the order.
     pub member: MemberId,
+    /// Buy or sell.
     pub side: Side,
+    /// Type and parameters.
     pub kind: OrderKind,
+    /// Shard sequence of the command.
     pub seq: Seq,
 }
 
 /// A command of one symbol book.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Command {
+    /// Place a new order (SPT-2).
     Place(NewOrder),
     /// Cancel one resting order of `member` (SPT-8).
     Cancel {
+        /// Order to cancel.
         id: OrderId,
+        /// Member asking; only the owner may cancel.
         member: MemberId,
     },
     /// Cancel every resting order of `member` on this symbol (SPT-8 `cancelAllOrders`).
     CancelAll {
+        /// Member whose orders go.
         member: MemberId,
     },
 }
