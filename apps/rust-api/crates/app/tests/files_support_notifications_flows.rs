@@ -234,15 +234,14 @@ where
 
 // ---- uploads ------------------------------------------------------------------------------
 
-/// A PENDING upload of member `uid`: the generic presign is staff-only (ENG-70) and no member
-/// feature upload exists yet, so staff presign and the row is handed to the member (test seam).
-async fn presign(r: &Rig, uid: &str, size: i64, ct: &str) -> (String, String) {
-    let staff = r.staff("admin").await;
+/// A PENDING upload presigned by the staff member holding `staff` (ENG-70): the staff member owns
+/// the row and confirms it with `adminConfirmUpload` (ENG-605).
+async fn presign(r: &Rig, staff: &str, size: i64, ct: &str) -> (String, String) {
     let resp = r
         .call(
             "POST",
             "/v1/files/uploads",
-            Some(&staff),
+            Some(staff),
             Some(
                 json!({"filename": "a.jpg", "contentType": ct, "fileSize": size,
                 "featureType": "PROFILE_PHOTO", "isPublic": false}),
@@ -250,19 +249,12 @@ async fn presign(r: &Rig, uid: &str, size: i64, ct: &str) -> (String, String) {
         )
         .await;
     assert_eq!(resp.status, 201, "{:?}", resp.body);
-    let f = &resp.body["upload"]["file"];
+    let id = resp.body["upload"]["file"]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
     let key = r
-        .text(
-            "SELECT storage_key FROM files WHERE id=$1::uuid",
-            f["id"].as_str().unwrap(),
-        )
-        .await
-        .unwrap();
-    let id = f["id"].as_str().unwrap().to_owned();
-    sqlx::query("UPDATE files SET owner_user_id = $1::uuid WHERE id = $2::uuid")
-        .bind(uid)
-        .bind(&id)
-        .execute(r.rt.deps.db.pool())
+        .text("SELECT storage_key FROM files WHERE id=$1::uuid", &id)
         .await
         .unwrap();
     (id, key)
@@ -271,44 +263,85 @@ async fn presign(r: &Rig, uid: &str, size: i64, ct: &str) -> (String, String) {
 #[tokio::test]
 async fn upload_confirm_happy_path() {
     let r = rig!();
-    let (uid, tok, _) = r.member().await;
-    let (id, key) = presign(&r, &uid, 4, "image/jpeg").await;
+    let tok = r.staff("admin").await;
+    let (id, key) = presign(&r, &tok, 4, "image/jpeg").await;
     // not uploaded yet: the object is missing
     let c = r
-        .call("POST", &format!("/v1/files/{id}/confirm"), Some(&tok), None)
+        .call(
+            "POST",
+            &format!("/v1/admin/files/{id}/confirm"),
+            Some(&tok),
+            None,
+        )
         .await;
     assert_eq!(c.status, 400, "{:?}", c.body);
     assert_eq!(c.body["code"], "FILE_MISMATCH");
     r.store.upload(&key, vec![1, 2, 3, 4], "image/jpeg");
     let c = r
-        .call("POST", &format!("/v1/files/{id}/confirm"), Some(&tok), None)
+        .call(
+            "POST",
+            &format!("/v1/admin/files/{id}/confirm"),
+            Some(&tok),
+            None,
+        )
         .await;
     assert_eq!(c.status, 200, "{:?}", c.body);
     assert_eq!(c.body["file"]["status"], "UPLOADED");
     // idempotent
     let c = r
-        .call("POST", &format!("/v1/files/{id}/confirm"), Some(&tok), None)
+        .call(
+            "POST",
+            &format!("/v1/admin/files/{id}/confirm"),
+            Some(&tok),
+            None,
+        )
         .await;
     assert_eq!(c.status, 200, "{:?}", c.body);
     assert_eq!(c.body["file"]["status"], "UPLOADED");
+    // another staff member and a member see 404
+    let other = r.staff("admin").await;
+    let c = r
+        .call(
+            "POST",
+            &format!("/v1/admin/files/{id}/confirm"),
+            Some(&other),
+            None,
+        )
+        .await;
+    assert_eq!(c.status, 404, "{:?}", c.body);
+    let (_, mtok, _) = r.member().await;
+    let c = r
+        .call(
+            "POST",
+            &format!("/v1/admin/files/{id}/confirm"),
+            Some(&mtok),
+            None,
+        )
+        .await;
+    assert_eq!(c.status, 401, "{:?}", c.body);
 }
 
 #[tokio::test]
 async fn upload_confirm_rejects_size_and_type_mismatch() {
     let r = rig!();
-    let (uid, tok, _) = r.member().await;
-    let (id, key) = presign(&r, &uid, 4, "image/jpeg").await;
+    let tok = r.staff("admin").await;
+    let (id, key) = presign(&r, &tok, 4, "image/jpeg").await;
     r.store.upload(&key, vec![0; 9], "image/jpeg");
     let c = r
-        .call("POST", &format!("/v1/files/{id}/confirm"), Some(&tok), None)
+        .call(
+            "POST",
+            &format!("/v1/admin/files/{id}/confirm"),
+            Some(&tok),
+            None,
+        )
         .await;
     assert_eq!(c.body["code"], "FILE_MISMATCH", "{:?}", c.body);
-    let (id2, key2) = presign(&r, &uid, 4, "image/jpeg").await;
+    let (id2, key2) = presign(&r, &tok, 4, "image/jpeg").await;
     r.store.upload(&key2, vec![0; 4], "image/png");
     let c = r
         .call(
             "POST",
-            &format!("/v1/files/{id2}/confirm"),
+            &format!("/v1/admin/files/{id2}/confirm"),
             Some(&tok),
             None,
         )
@@ -325,9 +358,9 @@ async fn upload_confirm_rejects_size_and_type_mismatch() {
 #[tokio::test]
 async fn cleanup_retires_old_orphans_and_their_objects() {
     let r = rig!();
-    let (uid, tok, _) = r.member().await;
-    let (old, old_key) = presign(&r, &uid, 4, "image/jpeg").await;
-    let (fresh, fresh_key) = presign(&r, &uid, 4, "image/jpeg").await;
+    let tok = r.staff("admin").await;
+    let (old, old_key) = presign(&r, &tok, 4, "image/jpeg").await;
+    let (fresh, fresh_key) = presign(&r, &tok, 4, "image/jpeg").await;
     r.store.upload(&old_key, vec![0; 4], "image/jpeg");
     r.store.upload(&fresh_key, vec![0; 4], "image/jpeg");
     sqlx::query("UPDATE files SET created_at = now() - interval '25 hours', updated_at = now() - interval '25 hours' WHERE id=$1::uuid")
@@ -357,7 +390,6 @@ async fn cleanup_retires_old_orphans_and_their_objects() {
         1
     );
     assert!(r.store.contains(&fresh_key));
-    let _ = uid;
 }
 
 // ---- webhooks -----------------------------------------------------------------------------
