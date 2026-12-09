@@ -36,12 +36,10 @@ export function useMetricsFormat() {
   const formatDay = (date: string) =>
     fmt.calendarDate(`${date}T00:00:00Z`, { day: 'numeric', month: 'short' });
 
-  /** "iOS", "Gold", "App Store · VND"; the total reads as the metric's own name. */
+  /** "iOS"; the total reads as the metric's own name. */
   function seriesLabel(metric: AdminMetric, series: MetricSeries): string {
     const dimensions = (series.dimensions ?? {}) as Record<string, string>;
     if (dimensions.platform) return t(`admin.metrics.platforms.${dimensions.platform}`);
-    if (dimensions.plan) return t(`admin.tier.${dimensions.plan}`);
-    if (dimensions.store) return `${t(`admin.metrics.stores.${dimensions.store}`)} · ${dimensions.currency}`;
     return t(`admin.metrics.names.${metric}`);
   }
 

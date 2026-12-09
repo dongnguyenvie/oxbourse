@@ -2,7 +2,7 @@ import { AdminMetric } from '@repo/core';
 import type { AdminMetricsData } from './composables/use-admin-metrics';
 
 /** ADM-47: for these a rise is bad news, so up reads red. */
-export const HIGHER_IS_WORSE: readonly AdminMetric[] = [AdminMetric.REPORTS, AdminMetric.BANS];
+export const HIGHER_IS_WORSE: readonly AdminMetric[] = [AdminMetric.BANS];
 
 /** ADM-46: relative change, or null when there is nothing to compare with ("New"). */
 export function changeRatio(value: number, previous: number): number | null {

@@ -215,9 +215,6 @@ impl Repository for FakeRepo {
         self.consents.lock().unwrap().extend_from_slice(rows);
         Ok(())
     }
-    async fn shares_device(&self, _: Conn<'_>, _: &str, _: &str) -> Result<bool, DbError> {
-        unimplemented!()
-    }
     async fn user_ids_by_subject(&self, _: Conn<'_>, _: &str) -> Result<Vec<String>, DbError> {
         unimplemented!()
     }

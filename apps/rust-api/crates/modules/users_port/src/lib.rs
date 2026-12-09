@@ -8,10 +8,7 @@ use chrono::{DateTime, Utc};
 use oxb_kernel_core::AppError;
 use serde::{Deserialize, Serialize};
 
-pub mod chats;
 pub mod notifications;
-pub mod safety;
-pub mod subscriptions;
 pub mod support;
 
 /// Topic `users.onboarded`: onboarding finished, the member is now ACTIVE (ACC-182).
