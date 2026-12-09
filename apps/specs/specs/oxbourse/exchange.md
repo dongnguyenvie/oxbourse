@@ -80,10 +80,10 @@ Area specs: [Ledger](/specs/oxbourse/ledger), [Wallet](/specs/oxbourse/wallet),
 | ID | Rule |
 |---|---|
 | EXC-90 | D1 event log: **NATS JetStream** over Kafka/Redpanda: one small binary, built-in KV and object store for snapshots, per-subject ordering, simple self-hosting; Kafka's ecosystem is not needed at this scale. ADR `docs/adr/0002-event-log-nats-jetstream.md`. |
-| EXC-91 | D2 numbers: minor units `i128` for amounts, `rust_decimal` for prices (EXC-10). ADR 0003. |
-| EXC-92 | D3 engines as separate processes sharded by symbol, event-sourced, with a single-process mode for dev (EXC-20..24). ADR 0004. |
-| EXC-93 | D4 ledger in Postgres, double-entry, append-only, partitioned by month (LED). ADR 0005. |
-| EXC-94 | D5 chain: EVM Sepolia only, signer behind a trait, real keys outside the repo (WAL, SEC). ADR 0006. |
+| EXC-91 | D2 numbers: minor units `i128` for amounts, `rust_decimal` for prices (EXC-10). ADR `docs/adr/0003-money-minor-units-and-decimal-prices.md`. |
+| EXC-92 | D3 engines as separate processes sharded by symbol, event-sourced, with a single-process mode for dev (EXC-20..24). ADR `docs/adr/0004-engines-sharded-event-sourced-processes.md`. |
+| EXC-93 | D4 ledger in Postgres, double-entry, append-only, partitioned by month (LED). ADR `docs/adr/0005-ledger-in-postgres-double-entry.md`. |
+| EXC-94 | D5 chain: EVM Sepolia only, signer behind a trait, real keys outside the repo (WAL, SEC). ADR `docs/adr/0006-evm-sepolia-signer-trait.md`. |
 | EXC-95 | D6 commits keep the repo format `<area>: <what>` (ENG-533), which reads as a conventional commit with the area as scope type; release notes come from CHANGELOG.md, not commit parsing. |
 | EXC-96 | D7 binary payout is fixed per symbol (default 85 %), tie (close == open) refunds the stake. |
 | EXC-97 | D8 binary price source is the index price (median of three external feeds, MKD-1), never one exchange. |
