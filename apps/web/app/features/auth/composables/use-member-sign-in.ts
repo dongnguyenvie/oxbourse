@@ -1,4 +1,4 @@
-import { AppealStatus, ErrorCode } from '@repo/core';
+import { ErrorCode } from '@repo/core';
 import { ROUTES } from '~/core/navigation/routes';
 import { AnalyticsEvent, track } from '~/core/analytics/analytics';
 import { errorFailure, fetchFailure, type ApiFailure } from '~/core/api/api-errors';
@@ -6,7 +6,6 @@ import { useSessionStore } from '~/core/session/session-store';
 import type { SignInMethod } from '~/core/session/session-types';
 import { nextMemberRoute, safeRedirect } from '../auth-redirect';
 import { useCurrentConsent } from './use-current-consent';
-import { usePendingAppeal } from './use-pending-appeal';
 import { usePendingRestore } from './use-pending-restore';
 import { useSession } from '~/core/session/composables/use-session';
 import { ref } from 'vue';
@@ -23,7 +22,6 @@ export function useMemberSignIn() {
   const consent = useCurrentConsent();
   const route = useRoute();
   const pendingRestore = usePendingRestore();
-  const pendingAppeal = usePendingAppeal();
   const pending = ref(false);
   const failure = ref<ApiFailure | null>(null);
 
@@ -34,7 +32,7 @@ export function useMemberSignIn() {
     pending.value = true;
     failure.value = null;
     track(AnalyticsEvent.SIGN_IN_STARTED, {
-      method: method === 'emailOtp' ? 'email' : method === 'phoneOtp' ? 'phone' : method,
+      method: method === 'emailOtp' ? 'email' : method,
     });
     try {
       const current = await consent.get().catch((error: unknown) => {
@@ -53,18 +51,6 @@ export function useMemberSignIn() {
           redirect: safeRedirect(route.query.redirect),
         };
         await navigateTo(ROUTES.auth.restore);
-      }
-      // MOD-89: a banned or suspended member gets the appeal page instead of an inline error.
-      if (failed.code === ErrorCode.ACCOUNT_BANNED || failed.code === ErrorCode.ACCOUNT_SUSPENDED) {
-        const { until, reasonCategory, appealStatus, appealToken } = failed.extras;
-        pendingAppeal.value = {
-          code: failed.code,
-          until: typeof until === 'string' ? until : null,
-          reasonCategory: typeof reasonCategory === 'string' ? reasonCategory : null,
-          appealStatus: typeof appealStatus === 'string' ? appealStatus : AppealStatus.UNAVAILABLE,
-          appealToken: typeof appealToken === 'string' ? appealToken : null,
-        };
-        await navigateTo(ROUTES.auth.appeal);
       }
       return failed;
     } finally {
