@@ -75,10 +75,9 @@ impl Router for Routes {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used, clippy::expect_used)]
     use super::*;
-    use crate::testutil::{Mode, RecQueue};
     use chrono::Utc;
+    use oxb_kernel_testkit::{QueueFail, RecordingQueue};
 
     fn event(topic: &str) -> Event {
         Event {
@@ -110,19 +109,19 @@ mod tests {
         let r = Routes::new();
         r.route("safety", "a.b");
         r.route("push", "a.b");
-        let q = RecQueue::new(Mode::Ok);
+        let q = RecordingQueue::default();
         r.enqueue(Some(&q), &event("a.b")).await.unwrap();
         assert_eq!(q.names(), ["safety.on-a-b", "push.on-a-b"]);
-        assert_eq!(q.ids(), ["safety:on:e1", "push:on:e1"]);
+        assert_eq!(q.dedupe_ids(), ["safety:on:e1", "push:on:e1"]);
         // the job payload is the event, as JSON
-        let body = q.jobs.lock().unwrap()[0].1.clone();
+        let body = q.jobs.lock().unwrap()[0].payload.clone();
         assert_eq!(body["id"], "e1");
         assert_eq!(body["topic"], "a.b");
         assert_eq!(body["payload"], serde_json::json!({ "k": 1 }));
         assert!(body.get("createdAt").is_some());
 
         // nobody listens: nothing enqueued, and no queue is needed
-        let q2 = RecQueue::new(Mode::Ok);
+        let q2 = RecordingQueue::default();
         r.enqueue(Some(&q2), &event("a.none")).await.unwrap();
         r.enqueue(None, &event("a.none")).await.unwrap();
         assert!(q2.names().is_empty());
@@ -139,11 +138,11 @@ mod tests {
         r.route("safety", "a.b");
         r.route("push", "a.b");
         r.route("mail", "a.b");
-        let closed = RecQueue::new(Mode::Closed);
+        let closed = RecordingQueue::failing(QueueFail::Closed);
         let err = r.enqueue(Some(&closed), &event("a.b")).await.unwrap_err();
         assert!(err.is_closed(), "{err}");
 
-        let flaky = RecQueue::new(Mode::FailOn("push"));
+        let flaky = RecordingQueue::failing(QueueFail::OnName("push"));
         let err = r.enqueue(Some(&flaky), &event("a.b")).await.unwrap_err();
         assert!(
             matches!(&err, EventsError::Enqueue(m) if m.contains("push.on-a-b") && !m.contains("safety")),
@@ -156,7 +155,7 @@ mod tests {
             "the other lanes were still enqueued"
         );
 
-        let both = RecQueue::new(Mode::FailOn("on-a-b"));
+        let both = RecordingQueue::failing(QueueFail::OnName("on-a-b"));
         let EventsError::Enqueue(m) = r.enqueue(Some(&both), &event("a.b")).await.unwrap_err()
         else {
             panic!("want Enqueue");

@@ -29,5 +29,6 @@ uuid = { workspace = true }
 workspace = true
 
 [dev-dependencies]
+oxb_kernel_testkit = { path = "../../kernel/testkit" }
 async-trait.workspace = true
 oxb_infra_eventlog = { path = "../eventlog", features = ["memory"] }

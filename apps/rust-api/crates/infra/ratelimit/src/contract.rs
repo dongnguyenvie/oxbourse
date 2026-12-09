@@ -75,7 +75,6 @@ pub async fn closed_limiter_fails(l: &dyn Limiter) {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used, clippy::expect_used)]
     use std::sync::Arc;
 
     use oxb_infra_cache::Cache;

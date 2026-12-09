@@ -341,7 +341,6 @@ pub async fn run_service(cfg: Config, service: Service) -> Result<(), AppRunErro
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used)]
 
     use std::time::Duration;
 

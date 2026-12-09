@@ -154,7 +154,6 @@ impl Config {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used, clippy::expect_used)]
     use super::*;
 
     const EXAMPLE: &str = include_str!("../../../../.env.example");

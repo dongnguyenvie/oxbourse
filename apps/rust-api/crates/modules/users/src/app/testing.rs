@@ -1,7 +1,7 @@
 //! The `UseCases` harness of the unit tests (RB-3.21), same pattern as the auth harness: in-memory
 //! fakes for the repository and the consumer traits, a fixed clock and a lazy pool that is never
 //! queried (fakes ignore `Conn`). A test that needs a transaction runs against Postgres instead.
-#![allow(dead_code, clippy::unwrap_used, clippy::expect_used)]
+#![allow(dead_code)]
 
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -14,14 +14,14 @@ use oxb_infra_cache::Cache;
 use oxb_infra_cache::memory::MemoryCache;
 use oxb_infra_mailer::{Renderer, TemplatedMailer};
 use oxb_infra_observability::NoopAnalytics;
-use oxb_infra_queue::{BoxFuture, EnqueueOptions, Queue, QueueError};
+use oxb_infra_queue::BoxFuture;
 use oxb_infra_ratelimit::FixedWindow;
 use oxb_kernel_core::AppError;
 pub use oxb_kernel_core::Clock;
 use oxb_kernel_core::enums::Locale;
 use oxb_kernel_db::{Conn, Db, DbError, DbOptions};
 use oxb_kernel_http::Guards;
-use oxb_kernel_testkit::{CaptureMailer, MemoryStore};
+use oxb_kernel_testkit::{CaptureMailer, FixedClock, MemoryStore, RecordingQueue, clock_at_noon};
 use oxb_mod_auth_port::{
     AuthPayload, BanListQuery, ClientMeta, DeviceInput, OtpChallenge, UserConsent, UserIdentity,
     UserSession, VerifiedIdentity,
@@ -32,26 +32,6 @@ use serde_json::Value;
 
 use super::*;
 use crate::domain::User;
-
-/// A clock that only moves when the test says so.
-pub struct FixedClock(pub Mutex<DateTime<Utc>>);
-
-impl FixedClock {
-    pub fn at_noon() -> Arc<Self> {
-        Arc::new(Self(Mutex::new(
-            Utc.with_ymd_and_hms(2026, 11, 8, 12, 0, 0).unwrap(),
-        )))
-    }
-    pub fn advance(&self, by: Duration) {
-        *self.0.lock().unwrap() += chrono::Duration::from_std(by).unwrap();
-    }
-}
-
-impl Clock for FixedClock {
-    fn now(&self) -> DateTime<Utc> {
-        *self.0.lock().unwrap()
-    }
-}
 
 /// An ACTIVE, named, onboarded member; tests change the fields they care about.
 pub fn user(id: &str) -> User {
@@ -367,42 +347,6 @@ impl DataExportRepository for FakeExports {
     }
 }
 
-/// One enqueued job.
-#[derive(Debug, Clone)]
-pub struct Enqueued {
-    pub name: String,
-    pub payload: Value,
-    pub delay: Option<Duration>,
-    pub dedupe_id: Option<String>,
-}
-
-/// A queue that records what was enqueued.
-#[derive(Default)]
-pub struct RecordingQueue {
-    pub jobs: Mutex<Vec<Enqueued>>,
-}
-
-impl Queue for RecordingQueue {
-    fn enqueue<'a>(
-        &'a self,
-        name: &'a str,
-        payload: Value,
-        opts: EnqueueOptions,
-    ) -> BoxFuture<'a, Result<String, QueueError>> {
-        let id = opts.dedupe_id.clone().unwrap_or_else(|| "job".into());
-        self.jobs.lock().unwrap().push(Enqueued {
-            name: name.to_owned(),
-            payload,
-            delay: opts.delay,
-            dedupe_id: opts.dedupe_id,
-        });
-        Box::pin(std::future::ready(Ok(id)))
-    }
-    fn cancel<'a>(&'a self, _: &'a str) -> BoxFuture<'a, Result<(), QueueError>> {
-        Box::pin(std::future::ready(Ok(())))
-    }
-}
-
 struct NoEvents;
 impl oxb_infra_events::Publisher for NoEvents {
     fn publish<'a, 'c>(
@@ -667,7 +611,7 @@ impl Harness {
         *accounts.resend_at.lock().unwrap() =
             Some(Utc.with_ymd_and_hms(2026, 11, 8, 12, 1, 0).unwrap());
         let consent = Arc::new(FakeConsent(AtomicBool::new(true)));
-        let clock = FixedClock::at_noon();
+        let clock = clock_at_noon();
         let cache = Arc::new(MemoryCache::new(1000));
         let queue = Arc::new(RecordingQueue::default());
         let storage = Arc::new(MemoryStore::new());

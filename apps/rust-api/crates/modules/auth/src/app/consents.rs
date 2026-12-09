@@ -22,7 +22,7 @@ pub struct ConsentProvider {
 }
 
 impl ConsentProvider {
-    pub(crate) fn new(
+    pub fn new(
         repo: Arc<dyn Repository>,
         db: Db,
         cache: Arc<dyn Cache>,

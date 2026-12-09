@@ -56,10 +56,12 @@ fn burn_key(id: &str) -> String {
 fn active_key(subject: &str) -> String {
     format!("otp:active:{}", sha256_hex(subject.as_bytes()))
 }
-pub(crate) fn cooldown_gate(subject: &str) -> String {
+/// The cache key that refuses a second code of `subject` inside the cooldown (ACC-6).
+pub fn cooldown_gate(subject: &str) -> String {
     format!("otp:cd:{}", sha256_hex(subject.as_bytes()))
 }
-pub(crate) fn cooldown_at(subject: &str) -> String {
+/// The cache key of when that cooldown ends.
+pub fn cooldown_at(subject: &str) -> String {
     format!("otp:cdat:{}", sha256_hex(subject.as_bytes()))
 }
 

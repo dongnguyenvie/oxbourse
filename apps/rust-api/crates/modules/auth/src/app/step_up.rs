@@ -105,6 +105,7 @@ impl StepUpChecker for StepUpGate {
 #[cfg(test)]
 mod tests {
     use oxb_infra_cache::Cache;
+    use oxb_kernel_core::Clock;
     use oxb_kernel_core::enums::Locale;
     use oxb_kernel_http::{MemberPrincipal, StepUpChecker};
 
@@ -206,16 +207,13 @@ mod tests {
             .verify_step_up_otp("u1", "s1", &ch.challenge_id, &code)
             .await
             .unwrap();
-        assert_eq!(
-            ends - *h.clock.0.lock().unwrap(),
-            chrono::TimeDelta::minutes(5)
-        );
+        assert_eq!(ends - h.clock.now(), chrono::TimeDelta::minutes(5));
         gate(&h)
             .require_step_up(&principal("u1", "s1"))
             .await
             .unwrap();
         // the clock past the 5 minutes: no longer fresh even while the cache entry lingers
-        *h.clock.0.lock().unwrap() += chrono::TimeDelta::minutes(5);
+        h.clock.advance(std::time::Duration::from_secs(300));
         assert!(
             gate(&h)
                 .require_step_up(&principal("u1", "s1"))

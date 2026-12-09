@@ -69,7 +69,6 @@ async fn play(mut feed: impl PriceFeed, repeat: bool, out: mpsc::Sender<Tick>) {
 }
 
 #[cfg(test)]
-#[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
 

@@ -271,7 +271,6 @@ pub(crate) async fn stopped(mut rx: watch::Receiver<bool>) {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used)]
     use std::time::{Duration, Instant};
 
     use super::{BLOCKING_GRACE, block_on};

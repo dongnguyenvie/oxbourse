@@ -170,7 +170,6 @@ impl Outbox for PostgresOutbox {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used, clippy::expect_used)]
     //! Integration tests on Postgres (the `outbox_events` table, created by the migrations): they
     //! run when `DATABASE_URL` is set and skip otherwise. They share one table, so they take a lock
     //! and start from an empty table.
@@ -180,8 +179,8 @@ mod tests {
     use oxb_kernel_db::{DbOptions, in_tx};
 
     use super::*;
-    use crate::testutil::{Mode, RecQueue};
     use crate::{PublisherExt, Relay, listen};
+    use oxb_kernel_testkit::{QueueFail, RecordingQueue};
 
     static LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
@@ -207,7 +206,7 @@ mod tests {
         Some(Rig { db, _guard: guard })
     }
 
-    fn outbox(rig: &Rig, q: &Arc<RecQueue>) -> Arc<PostgresOutbox> {
+    fn outbox(rig: &Rig, q: &Arc<RecordingQueue>) -> Arc<PostgresOutbox> {
         let out = Arc::new(PostgresOutbox::new(
             rig.db.clone(),
             q.clone() as Arc<dyn Queue>,
@@ -237,7 +236,7 @@ mod tests {
     #[tokio::test]
     async fn publish_joins_transaction() {
         let Some(rig) = rig().await else { return };
-        let q = Arc::new(RecQueue::new(Mode::Ok));
+        let q = Arc::new(RecordingQueue::default());
         let out = outbox(&rig, &q);
 
         // committed with the transaction
@@ -296,7 +295,7 @@ mod tests {
             .execute(tx.executor())
             .await
             .unwrap();
-        let q2 = Arc::new(RecQueue::new(Mode::Ok));
+        let q2 = Arc::new(RecordingQueue::default());
         let out2 = PostgresOutbox::new(rig.db.clone(), q2 as Arc<dyn Queue>);
         // a payload Postgres cannot store as jsonb: a NUL in a string
         let res = out2
@@ -308,7 +307,7 @@ mod tests {
     #[tokio::test]
     async fn commit_wakes_relay() {
         let Some(rig) = rig().await else { return };
-        let q = Arc::new(RecQueue::new(Mode::Ok));
+        let q = Arc::new(RecordingQueue::default());
         let out = outbox(&rig, &q);
         let woke = |out: Arc<PostgresOutbox>| async move {
             tokio::time::timeout(Duration::from_millis(300), out.woken().notified())
@@ -335,7 +334,7 @@ mod tests {
     #[tokio::test]
     async fn relay_once_enqueues_and_marks() {
         let Some(rig) = rig().await else { return };
-        let q = Arc::new(RecQueue::new(Mode::Ok));
+        let q = Arc::new(RecordingQueue::default());
         let out = outbox(&rig, &q);
         out.route("push", "a.b");
         publish_one(&rig.db, &out, "a.b", 1).await;
@@ -354,9 +353,9 @@ mod tests {
             2,
             "an unheard event is marked too"
         );
-        assert!(q.ids().iter().all(|i| i.contains(":on:")));
+        assert!(q.dedupe_ids().iter().all(|i| i.contains(":on:")));
         // the job payload is the stored event
-        let body = q.jobs.lock().unwrap()[0].1.clone();
+        let body = q.jobs.lock().unwrap()[0].payload.clone();
         assert_eq!(body["topic"], "a.b");
         assert_eq!(body["payload"], serde_json::json!({ "n": 1 }));
         assert!(uuid::Uuid::parse_str(body["id"].as_str().unwrap()).is_ok());
@@ -372,7 +371,7 @@ mod tests {
     #[tokio::test]
     async fn relay_once_records_failure() {
         let Some(rig) = rig().await else { return };
-        let q = Arc::new(RecQueue::new(Mode::FailOn("audit")));
+        let q = Arc::new(RecordingQueue::failing(QueueFail::OnName("audit")));
         let out = outbox(&rig, &q);
         publish_one(&rig.db, &out, "a.b", 1).await;
 
@@ -389,7 +388,7 @@ mod tests {
         assert_eq!(count(&rig.db, "attempts = 2").await, 1);
 
         // a closed queue rolls the batch back: no attempt is recorded
-        q.set(Mode::Closed);
+        q.set_fail(QueueFail::Closed);
         assert!(out.relay_once().await.unwrap_err().is_closed());
         assert_eq!(
             count(&rig.db, "attempts = 2 AND relayed_at IS NULL").await,
@@ -397,7 +396,7 @@ mod tests {
         );
 
         // the queue recovers: the event is relayed, the last error is kept for the record
-        q.set(Mode::Ok);
+        q.set_fail(QueueFail::Never);
         assert_eq!(out.relay_once().await.unwrap(), 1);
         assert_eq!(
             count(&rig.db, "relayed_at IS NOT NULL AND attempts = 2").await,
@@ -421,8 +420,8 @@ mod tests {
 
         // The first relay claims a full batch and holds it open (slow enqueues); the second starts
         // meanwhile and must skip the locked rows and take the rest.
-        let qa = Arc::new(RecQueue::new(Mode::Ok).slow(Duration::from_millis(10)));
-        let qb = Arc::new(RecQueue::new(Mode::Ok));
+        let qa = Arc::new(RecordingQueue::default().slow(Duration::from_millis(10)));
+        let qb = Arc::new(RecordingQueue::default());
         let (a, b) = (outbox(&rig, &qa), outbox(&rig, &qb));
         let ta = tokio::spawn({
             let a = a.clone();
@@ -437,8 +436,8 @@ mod tests {
             total - BATCH_SIZE,
             "the second relay took the rows the first had not locked"
         );
-        let mut ids = qa.ids();
-        ids.extend(qb.ids());
+        let mut ids = qa.dedupe_ids();
+        ids.extend(qb.dedupe_ids());
         let n = ids.len();
         ids.sort();
         ids.dedup();
@@ -450,7 +449,7 @@ mod tests {
     #[tokio::test]
     async fn sweep_deletes_old_relayed() {
         let Some(rig) = rig().await else { return };
-        let q = Arc::new(RecQueue::new(Mode::Ok));
+        let q = Arc::new(RecordingQueue::default());
         let out = outbox(&rig, &q);
         sqlx::query(
             "INSERT INTO outbox_events (id, topic, payload, relayed_at) VALUES \
@@ -485,7 +484,7 @@ mod tests {
     #[tokio::test]
     async fn relay_drains_on_tick_without_a_wake() {
         let Some(rig) = rig().await else { return };
-        let q = Arc::new(RecQueue::new(Mode::Ok));
+        let q = Arc::new(RecordingQueue::default());
         let out = outbox(&rig, &q);
         let relay = Relay::new(out.clone() as Arc<dyn Outbox>, Duration::from_millis(200)).start();
         // another process publishes: this one's relay is not woken, only its interval finds it
