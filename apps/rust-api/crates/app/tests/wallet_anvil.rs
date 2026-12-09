@@ -479,6 +479,7 @@ fn cases(app: &App, start_block: u64, tolerance: u64) -> UseCases {
             cold_address: None,
             tolerance,
         },
+        demo_faucet: false,
         signer: deps.signer.clone(),
         db: deps.db.clone(),
         clock: deps.clock.clone(),

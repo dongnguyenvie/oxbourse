@@ -18,6 +18,7 @@ mod admin;
 mod appconfig;
 mod assets;
 mod auth;
+mod faucet;
 mod files;
 mod ledger;
 mod notifications;
@@ -43,6 +44,7 @@ pub fn build(deps: &Deps) -> Result<Vec<Box<dyn Module>>, AppRunError> {
         assets::module(deps),
         ledger::module(deps),
         wallet::module(deps),
+        faucet::module(deps),
     ])
 }
 

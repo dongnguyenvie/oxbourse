@@ -47,6 +47,7 @@ const ADMIN: &[PermissionKey] = &[
     PermissionKey::ExchangeWalletApprove,
     PermissionKey::ExchangeLedgerRead,
     PermissionKey::ExchangeLedgerAdjust,
+    PermissionKey::ExchangeFaucetGrant,
 ];
 
 /// The role of a stored name; `None` for an unknown one (which grants nothing).
@@ -155,7 +156,7 @@ mod tests {
         P::SupportReply,
         P::MetricsRead,
     ];
-    const CORE_ADMIN_EXTRA: [P; 13] = [
+    const CORE_ADMIN_EXTRA: [P; 14] = [
         P::UserReadPrivate,
         P::UserBan,
         P::UserRestore,
@@ -169,6 +170,7 @@ mod tests {
         P::ExchangeWalletApprove,
         P::ExchangeLedgerRead,
         P::ExchangeLedgerAdjust,
+        P::ExchangeFaucetGrant,
     ];
 
     #[test]

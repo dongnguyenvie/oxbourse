@@ -133,6 +133,13 @@ pub const REGISTRY: &[DataFate] = &[
             "Financial records: the four-eyes record of an adjustment entry is kept with the ledger (LED-4, XAD-31).",
         ),
     },
+    // faucet
+    DataFate {
+        table: "faucet_grants",
+        fate: Fate::Keep(
+            "Financial records: each grant mirrors a faucet ledger entry and is kept with the ledger (LED-4, FCT-24).",
+        ),
+    },
     // wallet
     DataFate {
         table: "wallet_withdrawals",

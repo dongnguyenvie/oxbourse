@@ -51,4 +51,6 @@ export enum PermissionKey {
   EXCHANGE_LEDGER_READ = 'exchange:ledger_read',
   /** Run reconciliation; request, approve and reject four-eyes adjustments (XAD-31). */
   EXCHANGE_LEDGER_ADJUST = 'exchange:ledger_adjust',
+  /** Demo faucet: grant to a member, pause and resume, read the stats (FCT-20..23). */
+  EXCHANGE_FAUCET_GRANT = 'exchange:faucet_grant',
 }
