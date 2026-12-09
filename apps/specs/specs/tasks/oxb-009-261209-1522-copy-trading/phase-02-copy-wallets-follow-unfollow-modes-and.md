@@ -3,7 +3,7 @@ title: "OXB-9.2 Copy wallets: follow, unfollow, modes and controls"
 id: OXB-9.2
 kind: phase
 plan: OXB-9
-status: in-progress
+status: done
 area: rust
 model: sonnet
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 2
 started: "2026-12-09"
-started_at: "2026-12-09T15:18:21.635Z"
+finished: "2026-12-09"
+minutes: 0
 ---
 
 # OXB-9.2 Copy wallets: follow, unfollow, modes and controls
@@ -62,3 +63,4 @@ CPY-10, CPY-11, CPY-12, CPY-13, CPY-14; rules not yet specified are written into
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 0m: Copy wallets: followLeadTrader, unfollowLeadTrader, updateMyCopyWallet, listMyCopyWallets; copy_wallets migration; ledger-backed CopyAccounts port; CPY-15..CPY-18
