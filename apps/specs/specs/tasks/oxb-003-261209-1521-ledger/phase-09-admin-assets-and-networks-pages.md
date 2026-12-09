@@ -3,18 +3,20 @@ title: "OXB-3.9 Admin: assets and networks pages"
 id: OXB-3.9
 kind: phase
 plan: OXB-3
-status: todo
+status: blocked
 area: web
 model: sonnet
 brainstorm: no
 priority: P0
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-3-9
 blocked_by: [OXB-3.2]
 specs: [XAD-12, XAD-1]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-09"
 order: 9
+started: "2026-12-09"
+minutes: 0
 ---
 
 # OXB-3.9 Admin: assets and networks pages
@@ -53,3 +55,6 @@ XAD-12, XAD-1; rules not yet specified are written into the spec in the same com
 ## Notes
 
 ## Log
+
+- 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → blocked (Dong Nguyen): No admin API exists: the assets module (OXB-3.2) has only listAssets/getAsset (public, enabled only). No phase owns adminListAssets / adminCreateAsset / adminUpdateAsset / network create+update (with assets.changed publish), so the Orval client has nothing to call and web may not hand-write fetches (ENG-66). Needs a rust phase (or a widened 3.2) adding those admin-assets operations; then this phase builds pages under apps/web (features/admin-assets, views/admin/assets, pages/admin/assets, EN+VI keys).
