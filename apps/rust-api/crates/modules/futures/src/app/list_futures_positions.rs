@@ -10,7 +10,8 @@ pub type ListFuturesPositions = FuturesPosition;
 
 impl UseCases {
     /// The member's open positions (and flat ones still holding margin) at the newest mark, else
-    /// the last price (FUT-14, RSK-2, RSK-3, RSK-13), by symbol.
+    /// the last price (FUT-14, RSK-2, RSK-3, RSK-13), by symbol; in hedge mode a `long` and a
+    /// `short` position per symbol (RSK-53).
     ///
     /// # Errors
     /// `UNKNOWN_SYMBOL` for a stored position of a market that is gone, a database error.
@@ -31,13 +32,10 @@ impl UseCases {
                 }
                 _ => None,
             };
-            out.push(FuturesPosition::of(
-                &market,
-                &position,
-                mark,
-                figures,
-                row.updated_at,
-            ));
+            out.push(
+                FuturesPosition::of(&market, &position, mark, figures, row.updated_at)
+                    .on_side(super::hedge::order_side(&row.position_side)?),
+            );
         }
         Ok(out)
     }

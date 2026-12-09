@@ -11,8 +11,8 @@ use super::{FuturesOrder, UseCases};
 use crate::domain::position::fee_on;
 use crate::domain::{
     ANSWER_TIMEOUT, Checked, EngineOrder, MAX_ORDER_ID, MarginOrder, Market, OrderKind,
-    OrderRequest, OrderStatus, OrderType, Outcome, PlaceResult, Side, TimeInForce, WorkingType,
-    hold_reference, place_result,
+    OrderRequest, OrderStatus, OrderType, Outcome, PlaceResult, PositionSide, Side, TimeInForce,
+    WorkingType, hold_reference, order_side_for_mode, place_result,
 };
 use crate::infra::{self, NewOrderRow, OrderRow};
 
@@ -39,9 +39,9 @@ fn text(d: Option<Decimal>) -> Option<String> {
     d.map(|d| d.normalize().to_string())
 }
 
-/// Whether a stored order is the same request as `input` (XAP-2). A reduce-only `limit` / `market`
-/// order may have been resized down (FUT-9), so its quantity is not compared.
-fn same_request(row: &OrderRow, input: &PlaceFuturesOrderInput) -> bool {
+/// Whether a stored order is the same request as `input` on `side` (XAP-2, RSK-53). A reduce-only
+/// `limit` / `market` order may have been resized down (FUT-9), so its quantity is not compared.
+fn same_request(row: &OrderRow, input: &PlaceFuturesOrderInput, side: PositionSide) -> bool {
     let r = &input.request;
     let eq = |stored: &Option<String>, given: Option<Decimal>| {
         stored.as_deref().and_then(|s| s.parse::<Decimal>().ok()) == given
@@ -69,6 +69,50 @@ fn same_request(row: &OrderRow, input: &PlaceFuturesOrderInput) -> bool {
         && row.reduce_only == r.is_reduce_only()
         && (resized || row.quantity.parse::<Decimal>().ok() == quantity)
         && row.client_order_id == input.client_order_id
+        && row.position_side == side.as_str()
+}
+
+/// The position side of an order in the member's mode (RSK-53), and the request as hedge mode
+/// reads it: an order that closes its side is reduce-only. In one-way mode `positionSide` is
+/// absent or `BOTH`; in hedge mode it is `LONG` or `SHORT`, `reduceOnly` is not given, and
+/// conditional orders and attached TP/SL are refused (not available in hedge mode yet).
+fn hedge_request(
+    request: &mut OrderRequest,
+    dual_side: bool,
+    asked: Option<PositionSide>,
+) -> Result<PositionSide, AppError> {
+    let Some(side) = order_side_for_mode(dual_side, asked) else {
+        let message = if dual_side {
+            "hedge mode: LONG or SHORT (RSK-53)"
+        } else {
+            "one-way mode: absent or BOTH (RSK-53)"
+        };
+        return Err(AppError::validation([FieldError::new(
+            "body.positionSide",
+            message,
+        )]));
+    };
+    if !side.is_hedge() {
+        return Ok(side);
+    }
+    if request.reduce_only {
+        return Err(AppError::validation([FieldError::new(
+            "body.reduceOnly",
+            "not used in hedge mode: an order that closes its position side is reduce-only (RSK-53)",
+        )]));
+    }
+    if request.order_type.is_conditional()
+        || request.close_position
+        || request.take_profit_price.is_some()
+        || request.stop_loss_price.is_some()
+    {
+        return Err(AppError::validation([FieldError::new(
+            "body.type",
+            "conditional orders and attached TP/SL are not available in hedge mode (RSK-53)",
+        )]));
+    }
+    request.reduce_only = side.closes(request.side);
+    Ok(side)
 }
 
 impl UseCases {
@@ -89,7 +133,25 @@ impl UseCases {
         &self,
         input: PlaceFuturesOrderInput,
     ) -> Result<PlaceFuturesOrder, AppError> {
-        if let Some(found) = self.repeat(&input).await? {
+        self.place_futures_order_on(input, None).await
+    }
+
+    /// [`UseCases::place_futures_order`] with the `positionSide` the member asked for (RSK-53):
+    /// `None` or `both` in one-way mode, `long` or `short` in hedge mode (else
+    /// `VALIDATION_FAILED` on `body.positionSide`). A hedge order trades the position of its side
+    /// and, when it closes it, is reduce-only.
+    ///
+    /// # Errors
+    /// As [`UseCases::place_futures_order`].
+    pub async fn place_futures_order_on(
+        &self,
+        mut input: PlaceFuturesOrderInput,
+        position_side: Option<PositionSide>,
+    ) -> Result<PlaceFuturesOrder, AppError> {
+        let dual_side = infra::hedge::dual_side(self.db.conn(), input.member_id).await?;
+        let side = hedge_request(&mut input.request, dual_side, position_side)?;
+        let input = input;
+        if let Some(found) = self.repeat(&input, side).await? {
             return Ok(found);
         }
         let market = self.market(&input.symbol).await?;
@@ -104,10 +166,13 @@ impl UseCases {
                 .await?;
         }
         if r.order_type.is_conditional() {
-            let (id, _) = match self.insert_with_hold(&input, &market, shard, checked).await {
+            let (id, _) = match self
+                .insert_with_hold(&input, &market, shard, checked, (dual_side, side))
+                .await
+            {
                 Ok(placed) => placed,
                 Err(Insert::Failed(e)) => return Err(e),
-                Err(Insert::Taken) => return self.on_taken(&input).await,
+                Err(Insert::Taken) => return self.on_taken(&input, side).await,
             };
             let order: FuturesOrder = infra::order(self.db.conn(), input.member_id, id)
                 .await?
@@ -122,10 +187,13 @@ impl UseCases {
         self.ensure_not_busy(shard).await?;
         self.ensure_open(shard, &market).await?;
 
-        let (id, lots) = match self.insert_with_hold(&input, &market, shard, checked).await {
+        let (id, lots) = match self
+            .insert_with_hold(&input, &market, shard, checked, (dual_side, side))
+            .await
+        {
             Ok(placed) => placed,
             Err(Insert::Failed(e)) => return Err(e),
-            Err(Insert::Taken) => return self.on_taken(&input).await,
+            Err(Insert::Taken) => return self.on_taken(&input, side).await,
         };
         let order_id = u64::try_from(id).map_err(AppError::internal)?;
         let order = EngineOrder {
@@ -199,13 +267,14 @@ impl UseCases {
     async fn repeat(
         &self,
         input: &PlaceFuturesOrderInput,
+        side: PositionSide,
     ) -> Result<Option<PlaceFuturesOrder>, AppError> {
         let Some(row) =
             infra::order_by_key(self.db.conn(), input.member_id, &input.idempotency_key).await?
         else {
             return Ok(None);
         };
-        if !same_request(&row, input) {
+        if !same_request(&row, input, side) {
             return Err(AppError::conflict(
                 codes::IDEMPOTENCY_CONFLICT,
                 "this Idempotency-Key was used for another order",
@@ -217,21 +286,39 @@ impl UseCases {
     }
 
     /// The admission (FUT-9, RSK-7), the `pending` order row and its hold, in one transaction
-    /// under the member's position row lock. Returns the order id and its admitted lots.
+    /// under the member's position row lock (the position of the order's side, the mode row
+    /// share-locked, RSK-53). Returns the order id and its admitted lots.
     async fn insert_with_hold(
         &self,
         input: &PlaceFuturesOrderInput,
         market: &Market,
         shard: u32,
         checked: Checked,
+        (dual_side, position_side): (bool, PositionSide),
     ) -> Result<(i64, u64), Insert> {
         let spec = risk_spec(market)?;
         let mut tx = self.db.begin().await.map_err(AppError::from)?;
+        if infra::hedge::share_dual_side(&mut tx, input.member_id)
+            .await
+            .map_err(AppError::from)?
+            != dual_side
+        {
+            return Err(AppError::validation([FieldError::new(
+                "body.positionSide",
+                "the position mode changed: send the order again (RSK-53)",
+            )])
+            .into());
+        }
         let default_leverage =
             i32::try_from(market.default_leverage()).map_err(AppError::internal)?;
-        let row = infra::lock_position(&mut tx, input.member_id, &market.symbol, default_leverage)
-            .await
-            .map_err(AppError::from)?;
+        let row = super::hedge::lock_side(
+            &mut tx,
+            input.member_id,
+            market,
+            position_side,
+            default_leverage,
+        )
+        .await?;
         let position = position_of(&row)?;
         let free = self
             .funds
@@ -315,6 +402,7 @@ impl UseCases {
                 working_type: r.watching().map(WorkingType::as_str),
                 close_position: r.close_position,
                 parent_order_id: None,
+                position_side: position_side.as_str(),
                 now: self.clock.now(),
             },
         )
@@ -352,8 +440,9 @@ impl UseCases {
     async fn on_taken(
         &self,
         input: &PlaceFuturesOrderInput,
+        side: PositionSide,
     ) -> Result<PlaceFuturesOrder, AppError> {
-        if let Some(found) = self.repeat(input).await? {
+        if let Some(found) = self.repeat(input, side).await? {
             return Ok(found);
         }
         Err(AppError::validation([FieldError::new(
@@ -501,6 +590,7 @@ impl UseCases {
                 working_type: Some(r.watching().unwrap_or(WorkingType::Mark).as_str()),
                 close_position: false,
                 parent_order_id: Some(parent),
+                position_side: PositionSide::Both.as_str(),
                 now: self.clock.now(),
             },
         )

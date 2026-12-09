@@ -19,8 +19,8 @@ use super::{
     EntryKind, FundsAccount, FundsEntry, FundsPosting, FuturesPosition, LedgerSide, Risk, UseCases,
 };
 use crate::domain::{
-    FundingApplication, MarginOrder, Market, PositionState, RestingReduceOnly, RiskSpec, Side,
-    fund_shortfall, funding_effect, hold_reference, insurance_account,
+    FundingApplication, MarginOrder, Market, PositionSide, PositionState, RestingReduceOnly,
+    RiskSpec, Side, fund_shortfall, funding_effect, hold_reference, insurance_account,
 };
 use crate::infra::{self, OrderRow};
 
@@ -90,7 +90,8 @@ impl UseCases {
         Ok(out)
     }
 
-    /// The open positions of `symbol` by member id, as stored now (RSK-23, RSK-28).
+    /// The open one-way positions (side `both`) of `symbol` by member id, as stored now (RSK-23,
+    /// RSK-28); the hedge positions are [`UseCases::open_hedge_positions`].
     ///
     /// # Errors
     /// A database error or a broken position row.
@@ -101,7 +102,31 @@ impl UseCases {
         infra::open_positions_of_symbol(self.db.conn(), symbol)
             .await?
             .iter()
+            .filter(|r| r.position_side == PositionSide::Both.as_str())
             .map(|r| Ok((r.member_id, position_of(r)?)))
+            .collect()
+    }
+
+    /// The open hedge positions (sides `long` and `short`) of `symbol` by member id and side, as
+    /// stored now (RSK-23, RSK-53).
+    ///
+    /// # Errors
+    /// A database error or a broken position row.
+    pub async fn open_hedge_positions(
+        &self,
+        symbol: &str,
+    ) -> Result<Vec<(Uuid, PositionSide, PositionState)>, AppError> {
+        infra::open_positions_of_symbol(self.db.conn(), symbol)
+            .await?
+            .iter()
+            .filter(|r| r.position_side != PositionSide::Both.as_str())
+            .map(|r| {
+                Ok((
+                    r.member_id,
+                    super::hedge::order_side(&r.position_side)?,
+                    position_of(r)?,
+                ))
+            })
             .collect()
     }
 
@@ -139,8 +164,15 @@ impl UseCases {
         // lock the positions in member order
         payments.sort_by_key(|p| p.member);
         for p in &payments {
-            let row = infra::lock_position(&mut tx, p.member, &market.symbol, leverage).await?;
+            // a hedge member is paid on the side of the payment's direction (RSK-53)
+            let side = super::hedge::side_of_direction(&mut tx, p.member, p.long).await?;
+            let row = super::hedge::lock_side(&mut tx, p.member, &market, side, leverage).await?;
             let mut position = position_of(&row)?;
+            let key = if side.is_hedge() {
+                format!("{}:{}", event.key(p.member), side.as_str())
+            } else {
+                event.key(p.member)
+            };
             let effect = funding_effect(&position, p);
             let mut postings = Vec::new();
             let locked = FundsAccount::Locked(p.member);
@@ -165,9 +197,9 @@ impl UseCases {
                 .post(
                     &mut tx,
                     &FundsEntry {
-                        idempotency_key: event.key(p.member),
+                        idempotency_key: key.clone(),
                         kind: EntryKind::Funding,
-                        reference: Some(event.key(p.member)),
+                        reference: Some(key),
                         asset_id: market.settle_asset_id,
                         postings,
                     },
@@ -175,23 +207,12 @@ impl UseCases {
                 .await?;
             if effect.margin != 0 {
                 position.margin += effect.margin;
-                infra::set_position(
-                    &mut tx,
-                    p.member,
-                    &market.symbol,
-                    position.size,
-                    &position.entry_value.to_string(),
-                    &position.margin.to_string(),
-                    i32::try_from(position.leverage).map_err(AppError::internal)?,
-                    &position.realized_pnl.to_string(),
-                    now,
-                )
-                .await?;
+                super::hedge::write_side(&mut tx, p.member, &market, side, &position, now).await?;
                 outbox
                     .position(
                         &mut tx,
                         p.member,
-                        &FuturesPosition::of(&market, &position, None, None, now),
+                        &FuturesPosition::of(&market, &position, None, None, now).on_side(side),
                     )
                     .await?;
             }
@@ -226,12 +247,19 @@ impl UseCases {
             let lots = remaining_lots(market, &order)?;
             let side = Side::parse(&order.side).ok_or_else(|| AppError::internal("bad side"))?;
             let id = u64::try_from(order.id).map_err(AppError::internal)?;
+            // a non-reduce-only hedge order opens its own side in full (RSK-53)
+            let flat = PositionState::flat(leverage);
+            let against = if order.position_side == PositionSide::Both.as_str() {
+                position
+            } else {
+                &flat
+            };
             let required = if lots == 0 {
                 0
             } else {
                 self.risk.order_margin(
                     &spec,
-                    position,
+                    against,
                     &MarginOrder {
                         side,
                         ticks: u64::try_from(order.margin_price_ticks)
@@ -295,19 +323,25 @@ impl UseCases {
     }
 }
 
-/// The member's resting reduce-only orders on the market that `position` leaves too large
-/// (FUT-10), oldest first, in the caller's transaction.
-pub(crate) async fn reduce_only_excess(
+/// The member's resting reduce-only orders on the market that `position`, the position of
+/// `position_side`, leaves too large (FUT-10), oldest first, in the caller's transaction. Only the
+/// orders on that side count against it (RSK-53: a hedge order that closes its side is
+/// reduce-only; one-way orders are side `both`).
+pub(crate) async fn reduce_only_excess_on(
     tx: &mut Tx<'_>,
     risk: &dyn Risk,
     market: &Market,
-    position: &PositionState,
+    (position, position_side): (&PositionState, PositionSide),
     member: Uuid,
 ) -> Result<Vec<u64>, AppError> {
     let mut resting = Vec::new();
     for order in infra::open_orders_for_update(tx, member, &market.symbol).await? {
         // resting orders only: not on its way to the book, not waiting for a trigger (FUT-18)
-        if !order.reduce_only || order.status == "pending" || order.status == "untriggered" {
+        if !order.reduce_only
+            || order.status == "pending"
+            || order.status == "untriggered"
+            || order.position_side != position_side.as_str()
+        {
             continue;
         }
         let side = Side::parse(&order.side).ok_or_else(|| AppError::internal("bad side"))?;

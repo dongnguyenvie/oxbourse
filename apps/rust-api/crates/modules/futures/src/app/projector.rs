@@ -23,7 +23,7 @@ use oxb_kernel_db::{Db, Tx};
 use uuid::Uuid;
 
 use super::gateway::{market_of, minor, position_of, risk_spec};
-use super::risk_loop::reduce_only_excess;
+use super::risk_loop::reduce_only_excess_on;
 use super::streams::{Outbox, TradeUpdate};
 use super::triggers::{expire_armed_tp_sl, expire_unfilled_children};
 use super::{
@@ -33,9 +33,9 @@ use super::{
 use crate::domain::position::fee_on;
 use crate::domain::{
     Answer, EngineEvent, FEES_ACCOUNT, Fill, LiqAccount, LiquidationFill, Market, Outcome,
-    PositionState, Settlement, Side, fund_shortfall, hold_reference, initial_margin,
-    insurance_account, is_liquidation_order, liquidation_key, pnl_account, settle_fill,
-    stored_order_id,
+    PositionSide, PositionState, Settlement, Side, fund_shortfall, hedge_split, hold_reference,
+    initial_margin, insurance_account, is_liquidation_order, liquidation_key, pnl_account,
+    settle_fill, stored_order_id,
 };
 use crate::infra::{self, NewTrade, OrderRow};
 
@@ -80,6 +80,22 @@ fn id_of(order: u64) -> Result<i64, AppError> {
 struct SideSettled {
     fee: i128,
     pnl: i128,
+}
+
+/// One leg of a member order's fill side on one position (RSK-53): all of the fill, or for a
+/// hedge close that raced, the part that closes and the rest that opens the other side.
+struct Leg {
+    position_side: PositionSide,
+    ticks: u64,
+    lots: u64,
+    /// Settle minor units of the leg's notional.
+    quote: i128,
+    /// The trading fee this leg pays (all of it on the first leg).
+    fee: i128,
+    /// What the order's hold has left before the leg.
+    hold_left: i128,
+    /// The ledger key of the leg's `trade` entry.
+    key: String,
 }
 
 impl Projector {
@@ -432,19 +448,30 @@ impl Projector {
         let settled = self
             .settle_side(tx, outbox, market, f, order, member, side, is_maker, at)
             .await?;
-        if settled.is_some() {
-            let row = infra::lock_position(tx, member, &market.symbol, 1).await?;
+        let Some((settled, position_side)) = settled else {
+            return Ok(None);
+        };
+        {
+            let row = super::hedge::lock_side(tx, member, market, position_side, 1).await?;
             let position = position_of(&row)?;
-            for id in reduce_only_excess(tx, self.risk.as_ref(), market, &position, member).await? {
+            for id in reduce_only_excess_on(
+                tx,
+                self.risk.as_ref(),
+                market,
+                (&position, position_side),
+                member,
+            )
+            .await?
+            {
                 cancels.push((market.symbol.clone(), id, member));
             }
-            if position.size == 0 {
+            if position.size == 0 && !position_side.is_hedge() {
                 let now = self.clock.now();
                 expire_armed_tp_sl(self.funds.as_ref(), tx, outbox, member, &market.symbol, now)
                     .await?;
             }
         }
-        Ok(settled)
+        Ok(Some(settled))
     }
 
     /// Settles one fill side of a liquidation order (RSK-25): the position and one `liquidation`
@@ -463,7 +490,14 @@ impl Projector {
     ) -> Result<Option<SideSettled>, AppError> {
         let spec = risk_spec(market)?;
         let leverage = i32::try_from(market.default_leverage()).map_err(AppError::internal)?;
-        let row = infra::lock_position(tx, member, &market.symbol, leverage).await?;
+        // a hedge member's liquidation order closes the side it trades against (RSK-53)
+        let position_side = super::hedge::side_of_direction(
+            tx,
+            member,
+            PositionSide::closed_by(side) == PositionSide::Long,
+        )
+        .await?;
+        let row = super::hedge::lock_side(tx, member, market, position_side, leverage).await?;
         let before = position_of(&row)?;
         if before.side() != Some(side.opposite()) {
             tracing::error!(order_id, %member, symbol = %market.symbol, "futures projector: liquidation fill on a position it does not close");
@@ -541,26 +575,15 @@ impl Projector {
             leverage: before.leverage,
             realized_pnl: before.realized_pnl + s.realized_pnl,
         };
-        infra::set_position(
-            tx,
-            member,
-            &market.symbol,
-            after.size,
-            &after.entry_value.to_string(),
-            &after.margin.to_string(),
-            i32::try_from(after.leverage).map_err(AppError::internal)?,
-            &after.realized_pnl.to_string(),
-            now,
-        )
-        .await?;
+        super::hedge::write_side(tx, member, market, position_side, &after, now).await?;
         outbox
             .position(
                 tx,
                 member,
-                &FuturesPosition::of(market, &after, None, None, now),
+                &FuturesPosition::of(market, &after, None, None, now).on_side(position_side),
             )
             .await?;
-        if after.size == 0 {
+        if after.size == 0 && !position_side.is_hedge() {
             expire_armed_tp_sl(self.funds.as_ref(), tx, outbox, member, &market.symbol, now)
                 .await?;
         }
@@ -572,7 +595,13 @@ impl Projector {
     }
 
     /// Settles one side of a fill: the position, the order's fill and hold, and the ledger entry.
-    /// `None` for an order the module has no row of.
+    /// `None` for an order the module has no row of; else what was settled and the position side
+    /// the order trades (RSK-53).
+    ///
+    /// A hedge order trades the position of its side. One that closes it is reduce-only, so its
+    /// fill is never larger than the position unless two closing orders raced; then the fill
+    /// closes the position and the rest opens the other side (the fill's own direction, never a
+    /// flip of a hedge position), the fee on the first leg.
     #[allow(clippy::too_many_arguments)]
     async fn settle_side(
         &self,
@@ -585,29 +614,96 @@ impl Projector {
         side: Side,
         is_maker: bool,
         (shard, seq, index): (i32, i64, usize),
-    ) -> Result<Option<SideSettled>, AppError> {
+    ) -> Result<Option<(SideSettled, PositionSide)>, AppError> {
         let Some(order) = infra::order_for_update(tx, id_of(order_id)?).await? else {
             tracing::warn!(order_id, symbol = %market.symbol, "futures projector: fill of an order not placed by the gateway");
             return Ok(None);
         };
-        let spec = risk_spec(market)?;
-        let row = infra::lock_position(tx, member, &market.symbol, order.leverage).await?;
-        let before = position_of(&row)?;
-        let effect = self.risk.fill(&spec, &before, side, f.ticks, f.lots)?;
-        let leverage = u32::try_from(order.leverage).map_err(AppError::internal)?;
         let overflow = || AppError::internal("futures settlement overflow");
-        // the position margin of the opening lots is their initial margin at the fill price
-        let im_open = initial_margin(spec.quote_per_tick_lot, f.ticks, effect.opened, leverage)
-            .ok_or_else(overflow)?;
         let bps = if is_maker {
             market.maker_fee_bps
         } else {
             market.taker_fee_bps
         };
         let fee = fee_on(f.quote, bps).ok_or_else(overflow)?;
-        let hold_left =
+        let role = if is_maker { "maker" } else { "taker" };
+        let key = format!("perp:{shard}:{seq}:{index}:{role}");
+        let position_side = super::hedge::order_side(&order.position_side)?;
+        let mut hold_left =
             minor(&order.hold_amount, "hold_amount")? - minor(&order.hold_taken, "hold_taken")?;
-        let settled = settle_fill(&before, &effect, im_open, fee, hold_left);
+        let quote = i128::try_from(f.quote).map_err(AppError::internal)?;
+        let (close, rest) = if position_side.closes(side) {
+            let row =
+                super::hedge::lock_side(tx, member, market, position_side, order.leverage).await?;
+            hedge_split(position_of(&row)?.lots(), f.lots)
+        } else {
+            (f.lots, 0)
+        };
+        if rest > 0 {
+            tracing::error!(order_id, %member, symbol = %market.symbol, rest, "futures projector: hedge close larger than the position; the rest opens the other side");
+        }
+        let value = |lots: u64| -> Result<i128, AppError> {
+            let v = market
+                .spec()
+                .map_err(|e| AppError::internal(format!("{}: {e}", market.symbol)))?
+                .value(f.ticks, lots)
+                .ok_or_else(overflow)?;
+            i128::try_from(v).map_err(AppError::internal)
+        };
+        let mut total = SideSettled { fee, pnl: 0 };
+        let mut fee_left = fee;
+        for (leg_side, lots, leg_key) in [
+            (position_side, close, key.clone()),
+            (position_side.opposite(), rest, format!("{key}:rest")),
+        ] {
+            if lots == 0 {
+                continue;
+            }
+            let leg_quote = if lots == f.lots { quote } else { value(lots)? };
+            let leg = Leg {
+                position_side: leg_side,
+                ticks: f.ticks,
+                lots,
+                quote: leg_quote,
+                fee: fee_left,
+                hold_left,
+                key: leg_key,
+            };
+            let (pnl, take) = self
+                .settle_leg(tx, outbox, market, &order, member, side, &leg)
+                .await?;
+            total.pnl += pnl;
+            hold_left -= take;
+            fee_left = 0;
+        }
+        Ok(Some((total, position_side)))
+    }
+
+    /// One leg of a fill side on the position of `leg.position_side` (FUT-13, RSK-53): the
+    /// position, the order's fill and hold, and the ledger entry. Returns the realized `PnL` and
+    /// what was taken from the hold.
+    #[allow(clippy::too_many_arguments)]
+    async fn settle_leg(
+        &self,
+        tx: &mut Tx<'_>,
+        outbox: &mut Outbox,
+        market: &Market,
+        order: &OrderRow,
+        member: Uuid,
+        side: Side,
+        leg: &Leg,
+    ) -> Result<(i128, i128), AppError> {
+        let spec = risk_spec(market)?;
+        let row =
+            super::hedge::lock_side(tx, member, market, leg.position_side, order.leverage).await?;
+        let before = position_of(&row)?;
+        let effect = self.risk.fill(&spec, &before, side, leg.ticks, leg.lots)?;
+        let leverage = u32::try_from(order.leverage).map_err(AppError::internal)?;
+        let overflow = || AppError::internal("futures settlement overflow");
+        // the position margin of the opening lots is their initial margin at the fill price
+        let im_open = initial_margin(spec.quote_per_tick_lot, leg.ticks, effect.opened, leverage)
+            .ok_or_else(overflow)?;
+        let settled = settle_fill(&before, &effect, im_open, leg.fee, leg.hold_left);
         // a cover the fund does not hold is a shortfall (RSK-26): it posts, and RSK-22 applies
         let cover = settled.fee_cover + settled.loss_cover;
         let shortfall = if cover > 0 {
@@ -623,22 +719,13 @@ impl Projector {
         } else {
             0
         };
-        let role = if is_maker { "maker" } else { "taker" };
-        self.post(
-            tx,
-            market,
-            &order,
-            &settled,
-            format!("perp:{shard}:{seq}:{index}:{role}"),
-        )
-        .await?;
+        self.post(tx, market, order, &settled, leg.key.clone())
+            .await?;
         infra::add_fill(
             tx,
             order.id,
-            &market.quantity(f.lots).to_string(),
-            &market
-                .amount(i128::try_from(f.quote).map_err(AppError::internal)?)
-                .to_string(),
+            &market.quantity(leg.lots).to_string(),
+            &market.amount(leg.quote).to_string(),
             &settled.take.to_string(),
             self.clock.now(),
         )
@@ -651,30 +738,16 @@ impl Projector {
             realized_pnl: before.realized_pnl + effect.realized_pnl,
         };
         let now = self.clock.now();
-        infra::set_position(
-            tx,
-            member,
-            &market.symbol,
-            after.size,
-            &after.entry_value.to_string(),
-            &after.margin.to_string(),
-            i32::try_from(after.leverage).map_err(AppError::internal)?,
-            &after.realized_pnl.to_string(),
-            now,
-        )
-        .await?;
+        super::hedge::write_side(tx, member, market, leg.position_side, &after, now).await?;
         outbox
             .position(
                 tx,
                 member,
-                &FuturesPosition::of(market, &after, None, None, now),
+                &FuturesPosition::of(market, &after, None, None, now).on_side(leg.position_side),
             )
             .await?;
         insurance_shortfall(tx, &market.symbol, shortfall, now).await?;
-        Ok(Some(SideSettled {
-            fee,
-            pnl: effect.realized_pnl,
-        }))
+        Ok((effect.realized_pnl, settled.take))
     }
 
     /// The `trade` entry of one fill side (FUT-13).

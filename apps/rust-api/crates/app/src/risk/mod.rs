@@ -22,6 +22,8 @@
 //! order ids from a sequence that starts at the start time in ms × 2¹⁶ (unique across restarts,
 //! below `LIQUIDATION_ORDER_BIT`), and reads the mark and event logs from their ends.
 
+mod hedge;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::time::Duration;
@@ -74,6 +76,8 @@ struct LiqSymbol {
     tiers: MarginTiers,
     units: ContractUnits,
     liquidator: Liquidator,
+    /// The liquidators of the hedge positions (RSK-53).
+    hedge: hedge::HedgeLiquidators,
 }
 
 type LiqState = Arc<Mutex<BTreeMap<String, LiqSymbol>>>;
@@ -323,6 +327,7 @@ fn liq_symbol(
         tiers: crate::adapters::futures_risk::tiers(&m.spec).map_err(component)?,
         units: crate::adapters::futures_risk::units(&m.spec).map_err(component)?,
         liquidator: Liquidator::restore(config, first_seq, []),
+        hedge: hedge::HedgeLiquidators::new(config, first_seq),
     })
 }
 
@@ -341,6 +346,7 @@ async fn follow_marks(
         let record = record.map_err(AppError::internal)?;
         let tick: MarkTick = serde_json::from_slice(&record.payload).map_err(AppError::internal)?;
         let positions = positions_of(cases, symbol).await?;
+        let hedged = hedge::hedge_positions(cases, symbol).await?;
         let mut triggers = trigger_book(&cases.trigger_orders(symbol).await?);
         let mut state = state.lock().await;
         let Some(s) = state.get_mut(symbol) else {
@@ -351,10 +357,11 @@ async fn follow_marks(
             price: Ticks(tick.mark_price),
             seq: record.seq,
         };
-        let liquidations = s
+        let mut liquidations = s
             .liquidator
             .on_mark(price_tick, &s.tiers, s.units, &positions, &mut triggers)
             .map_err(AppError::internal)?;
+        liquidations.extend(s.hedge.on_mark(price_tick, &s.tiers, s.units, &hedged)?);
         for l in &liquidations {
             if !l.cancelled_triggers.is_empty() {
                 cases
@@ -591,7 +598,9 @@ async fn follow_ends(
         let mut state = state.lock().await;
         if let Some(s) = state.get_mut(symbol.as_str()) {
             for id in ended {
-                s.liquidator.on_order_ended(id);
+                if !s.liquidator.on_order_ended(id) {
+                    s.hedge.on_order_ended(id);
+                }
             }
         }
     }
@@ -613,7 +622,8 @@ impl FundingPositions for DeskPositions {
         &self,
         symbol: &Symbol,
     ) -> Result<Vec<(MemberId, Isolated)>, FundingFeedError> {
-        self.cases
+        let mut out = self
+            .cases
             .open_positions(symbol.as_str())
             .await
             .map_err(positions_error)?
@@ -624,7 +634,16 @@ impl FundingPositions for DeskPositions {
                     crate::adapters::futures_risk::isolated(p).map_err(positions_error)?,
                 ))
             })
-            .collect()
+            .collect::<Result<Vec<_>, FundingFeedError>>()?;
+        // hedge positions pay and receive on their own (RSK-31, RSK-53)
+        out.extend(
+            hedge::hedge_positions(&self.cases, symbol.as_str())
+                .await
+                .map_err(positions_error)?
+                .all(),
+        );
+        out.sort_by_key(|(member, _)| *member);
+        Ok(out)
     }
 
     async fn apply(&self, event: &FundingEvent) -> Result<(), FundingFeedError> {
