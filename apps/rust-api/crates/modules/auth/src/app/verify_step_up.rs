@@ -90,7 +90,7 @@ mod tests {
     use oxb_kernel_core::enums::Locale;
     use oxb_kernel_http::MemberPrincipal;
 
-    use super::proof_key;
+    use super::{STEP_UP_TTL, proof_key};
     use crate::app::testing::{Harness, member};
 
     fn principal(user: &str, session: &str) -> MemberPrincipal {
@@ -162,5 +162,30 @@ mod tests {
         // and ends with its 5 minutes
         h.cache.delete(&[proof_key("s1").as_str()]).await.unwrap();
         assert!(c.require_step_up(&me).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn a_step_up_proof_lives_five_minutes() {
+        // SEC-9 (OXB-14.31): the proof ends 5 minutes after the code, never later.
+        assert_eq!(STEP_UP_TTL.as_secs(), 300);
+        let h = Harness::new();
+        h.members
+            .rows
+            .lock()
+            .unwrap()
+            .push(member("u1", "a@x.io", "ACTIVE"));
+        let c = &h.cases;
+        let me = principal("u1", "s1");
+        let ch = c.request_step_up_otp("u1", Locale::En).await.unwrap();
+        let code = h.mailed_code("a@x.io");
+        let ends = c
+            .verify_step_up(&me, &ch.challenge_id, &code)
+            .await
+            .unwrap();
+        assert_eq!(
+            ends - *h.clock.0.lock().unwrap(),
+            chrono::TimeDelta::minutes(5)
+        );
+        c.require_step_up(&me).await.unwrap();
     }
 }
