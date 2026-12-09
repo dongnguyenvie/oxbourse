@@ -32,10 +32,8 @@ use oxb_mod_marketdata::MarketdataModule;
 use rust_decimal::Decimal;
 use uuid::Uuid;
 
-use super::{
-    FuturesAudit, FuturesBook, FuturesDepth, FuturesFeeds, FuturesLedger, FuturesMatching,
-    FuturesRisk,
-};
+use super::{FuturesAudit, FuturesBook, FuturesDepth, FuturesLedger, FuturesMatching};
+use oxb_mod_futures::app::{EngineRisk, LogFeeds};
 
 /// The futures use cases on the shared components, for the copy wallets' orders: the same order
 /// path as a member's (CPY-20). It only wires structs; its background tasks are the futures
@@ -51,8 +49,8 @@ fn futures_cases(deps: &Deps) -> Arc<FuturesCases> {
             max_inflight: deps.config.engine.max_inflight,
             liq_fee_bps: deps.config.engine.liq_fee_bps,
         },
-        Arc::new(FuturesRisk),
-        Arc::new(FuturesFeeds::new(deps)),
+        Arc::new(EngineRisk),
+        Arc::new(LogFeeds::new(&deps.eventlog)),
         Arc::new(FuturesAudit::new(deps)),
         Arc::new(FuturesBook::new(deps)),
         Arc::new(FuturesDepth::new(MarketdataModule::new(deps).depth())),

@@ -127,6 +127,25 @@ async fn mm_bot(
     Ok(())
 }
 
+/// The risk service of `oxb_mod_futures` (EXC-20, RSK-28) on the market-data module's perp books.
+async fn risk(
+    cfg: &Config,
+    stop: impl std::future::Future<Output = ()>,
+) -> Result<(), AppRunError> {
+    let rt = Runtime::build(cfg.clone()).await?;
+    let deps = &rt.deps;
+    // the risk service runs no depth feed: the `api` publishes the perp books (FUT-20)
+    let futures = crate::modules::futures::build(deps, MarketdataModule::new(deps).depth());
+    let board = Arc::new(crate::adapters::FuturesBoard::new(Arc::clone(
+        &deps.eventlog,
+    )));
+    let ran = futures.run_risk(deps, board, stop).await;
+    drop(futures);
+    rt.close(tokio::time::Instant::now() + std::time::Duration::from_secs(5))
+        .await;
+    ran.map_err(|e| AppRunError::component("risk", e.to_string()))
+}
+
 async fn engine_on_config(
     service: Service,
     cfg: &Config,
@@ -136,7 +155,7 @@ async fn engine_on_config(
         Service::Matching => matching(cfg, stop).await?,
         Service::LedgerWriter => ledger_writer(cfg, stop).await?,
         Service::MmBot => mm_bot(cfg, stop).await?,
-        Service::Risk => crate::risk::run(cfg, stop).await?,
+        Service::Risk => risk(cfg, stop).await?,
         _ => stop.await,
     }
     Ok(())
