@@ -1,4 +1,4 @@
-//! Spot market candles from trades (MKD-29): the spot depth feed folds the fills of
+//! Spot market candles from trades (MKD-30): the spot depth feed folds the fills of
 //! `evt.spot.<shard>` into `market` candles at the time of the event log record, converts ticks
 //! and lots with the market units, leaves a bucket without fills empty, and a replay of the log
 //! folds nothing twice and sends no frame. Needs `TEST_DATABASE_URL` (migrated); skipped when

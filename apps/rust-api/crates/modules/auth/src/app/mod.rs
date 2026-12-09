@@ -23,13 +23,15 @@ mod sign_in;
 mod sign_in_with_google;
 mod sign_out;
 mod sign_out_everywhere;
+mod step_up;
 #[cfg(test)]
 pub(crate) mod testing;
 mod validator;
 mod verify_email_otp;
-mod verify_step_up;
+mod verify_step_up_otp;
 
 pub use accounts::AccountsProvider;
+pub use consents::ConsentGate;
 pub use consents::ConsentProvider;
 pub use identity_tokens::{IdentityVerifier, Idp, IdpError, IdpSettings, non_empty_ids};
 pub use my_sessions::MemberSession;
@@ -39,8 +41,8 @@ pub use ports::{
     BanListChecker, Consumers, Legal, LegalVersions, Members, Repository, SanctionAppeals,
 };
 pub use sign_in::SignInContext;
+pub use step_up::{STEP_UP_TTL, StepUpGate, StepUpProvider, step_up_required};
 pub use validator::MemberTokenValidator;
-pub use verify_step_up::{StepUpGate, step_up_required};
 
 use std::sync::Arc;
 use std::time::Duration;

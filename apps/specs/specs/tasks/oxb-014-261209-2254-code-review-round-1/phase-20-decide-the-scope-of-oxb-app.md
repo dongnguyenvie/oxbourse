@@ -37,7 +37,7 @@ ENG-580, ENG-583; behaviour the spec does not describe is written into it in the
 2. **Keep `oxb_app` wiring only and move the logic to the owning modules** (chosen): the owner decision of this plan is "oxb_app wiring-only: port adapters only, logic in the owning module". Spot owns its posting rule and shard runner, marketdata its feeds, views, candles and index service, paper the market-maker bot; modules may use the pure engine crates. More code moves, done in follow-up phases so this spec phase owns no Rust file another wave holds.
 3. **Move only `trade_entry`**, leave the services in `app`: closes the money-rule finding but leaves ENG-580 contradicted by the shard runner, feeds and bot.
 
-Chosen 2: ENG-580 says `app` holds no business or money rule and no service loop, a service lives in the module that owns its rules and is handed to the process by it, there is no `services` group; ENG-583 says what an adapter may do (type mapping and forwarding: no task, no loop, no event log or table read, no state) and names the real adapter path `app/src/adapters/<consumer>_<provider>.rs`; ENG-584 says `oxb_app` starts the services modules hand it. Follow-ups: OXB-14.34 (spot: `trade_entry`, decoder, shard runner; ENG-581 module → engine edge with `check:structure`), OXB-14.35 (marketdata: feeds, views, candles, index service; `spot_depth` adapter maps types only), OXB-14.36 (paper: market-maker bot).
+Chosen 2: ENG-580 says `app` holds no business or money rule and no service loop, a service lives in the module that owns its rules and is handed to the process by it, there is no `services` group; ENG-583 says what an adapter may do (type mapping and forwarding: no task, no loop, no event log or table read, no state) and names the real adapter path `app/src/adapters/<consumer>_<provider>.rs`; ENG-584 says `oxb_app` starts the services modules hand it. Follow-ups: OXB-14.38 (spot: `trade_entry`, decoder, shard runner; ENG-581 module → engine edge with `check:structure`), OXB-14.39 (marketdata: feeds, views, candles, index service; `spot_depth` adapter maps types only), OXB-14.40 (paper: market-maker bot).
 
 ## Findings
 
@@ -60,7 +60,7 @@ Either amend ENG-580/583 (a `services` group, what an adapter may do) or open fo
 
 ## Acceptance
 
-- [x] Finding 1 no longer holds as a spec question: ENG-580/583/584 state the scope, and the code it names moves in OXB-14.34 (`matching/ledger.rs:83` `trade_entry`, `matching/shard.rs`), OXB-14.35 (`marketdata/`, `adapters/spot_depth.rs:80-85`) and OXB-14.36 (`mm_bot/`).
+- [x] Finding 1 no longer holds as a spec question: ENG-580/583/584 state the scope, and the code it names moves in OXB-14.38 (`matching/ledger.rs:83` `trade_entry`, `matching/shard.rs`), OXB-14.39 (`marketdata/`, `adapters/spot_depth.rs:80-85`) and OXB-14.40 (`mm_bot/`).
 
 ## Gates
 

@@ -725,9 +725,9 @@ async fn accounts_create_list_disable_enable_role_reset() {
     assert_eq!(r.status, 200, "{:?}", r.body);
     let list = r.body["accounts"].as_array().unwrap();
     assert!(list.iter().any(|x| x["id"] == id.as_str()));
-    let times: Vec<&str> = list
+    let times: Vec<chrono::DateTime<chrono::Utc>> = list
         .iter()
-        .map(|x| x["createdAt"].as_str().unwrap())
+        .map(|x| x["createdAt"].as_str().unwrap().parse().unwrap())
         .collect();
     assert!(times.windows(2).all(|w| w[0] <= w[1]), "oldest first");
     // role change: self refused, unknown role refused, success audited

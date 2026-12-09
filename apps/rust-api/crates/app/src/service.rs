@@ -68,8 +68,6 @@ impl Service {
     }
 }
 
-/// The work of `service` until `stop` resolves. `matching` runs its spot shards and
-/// `ledger-writer` their writers; the others are still the skeleton: they only wait.
 impl Service {
     /// Whether its engine runs on the shared components ([`Deps`]): the `marketdata` service
     /// (feeds, index, candles, public streams).
@@ -78,6 +76,9 @@ impl Service {
     }
 }
 
+/// The work of `service` until `stop` resolves. `matching` runs its spot and perp shards,
+/// `ledger-writer` the spot writers, `risk` the mark, funding and liquidation loop (RSK-28); the
+/// others are still the skeleton: they only wait.
 pub(crate) async fn engine(
     service: Service,
     cfg: Config,
@@ -111,13 +112,14 @@ async fn engine_on_config(
         Service::Matching => matching(cfg, stop).await?,
         Service::LedgerWriter => ledger_writer(cfg, stop).await?,
         Service::MmBot => crate::mm_bot::run(cfg, stop).await?,
+        Service::Risk => crate::risk::run(cfg, stop).await?,
         _ => stop.await,
     }
     Ok(())
 }
 
-/// The spot matching service (EXC-23, SPT-23..26): one [`run_shard`] per shard `ENGINE_SHARDS`
-/// names, on the event log of `EVENTLOG_DRIVER`. Snapshots go to object storage with JetStream
+/// The matching service (EXC-23, SPT-23..26, FUT-6): a spot and a perp [`run_shard`] per shard
+/// `ENGINE_SHARDS` names, on the event log of `EVENTLOG_DRIVER`. Snapshots go to object storage with JetStream
 /// and stay in memory with the memory log (which a restart loses too). The first shard that
 /// fails stops the others.
 async fn matching(
@@ -136,17 +138,21 @@ async fn matching(
     let (stop_tx, stop_rx) = watch::channel(false);
     let mut tasks = tokio::task::JoinSet::new();
     for shard in shards.shards() {
-        let settings = ShardSettings {
-            snapshot_every: cfg.engine.snapshot_every,
-            max_inflight: cfg.engine.max_inflight,
-            ..ShardSettings::spot(shard)
-        };
-        tasks.spawn(run_shard(
-            Arc::clone(&log),
-            Arc::clone(&store),
-            settings,
-            crate::run::stopped(stop_rx.clone()),
-        ));
+        // each shard number runs a spot and a perp engine (FUT-6): the spot and futures gateways
+        // open only their own markets' symbols on them
+        for base in [ShardSettings::spot(shard), ShardSettings::perp(shard)] {
+            let settings = ShardSettings {
+                snapshot_every: cfg.engine.snapshot_every,
+                max_inflight: cfg.engine.max_inflight,
+                ..base
+            };
+            tasks.spawn(run_shard(
+                Arc::clone(&log),
+                Arc::clone(&store),
+                settings,
+                crate::run::stopped(stop_rx.clone()),
+            ));
+        }
     }
     tracing::info!(shards = tasks.len(), "matching shards started");
     tokio::pin!(stop);
@@ -253,4 +259,83 @@ pub async fn run_service(cfg: Config, service: Service) -> Result<(), AppRunErro
     http?;
     internal?;
     engine
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+
+    use std::time::Duration;
+
+    use oxb_kernel_config::Vars;
+    use oxb_mod_marketdata::MarketdataModule;
+    use oxb_mod_marketdata::app::CandlesInput;
+
+    use super::*;
+
+    fn now_ms() -> i64 {
+        chrono::Utc::now().timestamp_millis()
+    }
+
+    /// OXB-14.7: `marketdata` used to fall into `_ => stop.await`; it now runs the feeds and the
+    /// index and folds each index tick into the index candles (MKD-2, MKD-11).
+    #[tokio::test]
+    async fn the_marketdata_service_runs_its_feeds_index_and_candles() {
+        assert!(Service::Marketdata.needs_deps());
+        let none = Config::from_vars(&Vars::default()).unwrap();
+        let metrics = oxb_infra_observability::Metrics::new("marketdata").unwrap();
+        assert!(
+            engine(Service::Marketdata, none, metrics, None, async {})
+                .await
+                .is_err(),
+            "without the shared components it fails instead of idling"
+        );
+        let Ok(url) = std::env::var("TEST_DATABASE_URL") else {
+            eprintln!("skipped: set TEST_DATABASE_URL (after `oxb_bin_cli migrate up`)");
+            return;
+        };
+        let fixture = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../infra/feeds/fixtures/btcusdt.jsonl"
+        );
+        let cfg = Config::from_vars(&Vars::from_pairs([
+            ("DATABASE_URL", url.as_str()),
+            ("AUTH_OTP_SECRET", "otp-secret-otp-secret-otp-secret"),
+            ("SMTP_HOST", ""),
+            (
+                "APP_ENCRYPTION_KEY",
+                "MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=",
+            ),
+            ("MARKET_FEED", "replay"),
+            ("MARKET_REPLAY_FILE", fixture),
+            ("MARKET_REPLAY_SPEED", "1"),
+            ("MARKET_REPLAY_LOOP", "true"),
+            ("INDEX_SYMBOLS", "BTCUSDT"),
+        ]))
+        .unwrap();
+        let rt = Runtime::build(cfg.clone()).await.unwrap();
+        let from = now_ms() - 60_000;
+        let metrics = oxb_infra_observability::Metrics::new("marketdata").unwrap();
+        engine(
+            Service::Marketdata,
+            cfg,
+            metrics,
+            Some(rt.deps.clone()),
+            tokio::time::sleep(Duration::from_secs(3)),
+        )
+        .await
+        .unwrap();
+        let out = MarketdataModule::new(&rt.deps)
+            .writer()
+            .candles(CandlesInput {
+                symbol: "BTCUSDT".into(),
+                interval: "1m".into(),
+                kind: Some("index".into()),
+                from,
+                to: now_ms() + 60_000,
+            })
+            .await
+            .unwrap();
+        assert!(!out.candles.is_empty(), "the replayed index made candles");
+    }
 }

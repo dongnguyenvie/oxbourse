@@ -26,6 +26,9 @@ export const TABLE_OWNERS = {
   marketdata: ['candles*', 'public_trades'],
   spot: ['spot_*'],
   apikeys: ['api_keys'],
+  futures: ['futures_*'],
+  wallet: ['wallet_*'],
+  faucet: ['faucet_*'],
   infra: ['outbox_events'],
 };
 export function ownerOf(table) {

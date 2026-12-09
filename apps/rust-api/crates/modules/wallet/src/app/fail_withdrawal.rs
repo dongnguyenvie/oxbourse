@@ -1,0 +1,45 @@
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::WithdrawalStatus;
+use uuid::Uuid;
+
+use super::UseCases;
+use crate::domain::{REASON_MAX, Withdrawal, can_move, withdrawal_not_pending};
+
+impl UseCases {
+    /// Fails an `approved`, `signing` or `broadcast` withdrawal (WAL-21): its hold is released
+    /// (WAL-26, LED-11) in the same transaction. Failing a failed one returns it unchanged. The
+    /// signing path (OXB-6.6) calls it; no operation exposes it.
+    pub async fn fail_withdrawal(&self, id: Uuid, reason: &str) -> Result<Withdrawal, AppError> {
+        let mut tx = self.db.begin().await?;
+        let mut w = self
+            .repo
+            .lock_withdrawal(tx.conn(), id)
+            .await?
+            .ok_or_else(|| AppError::not_found("withdrawal not found"))?;
+        if w.status == WithdrawalStatus::Failed {
+            tx.rollback().await?;
+            return Ok(w);
+        }
+        if !can_move(w.status, WithdrawalStatus::Failed) {
+            return Err(withdrawal_not_pending());
+        }
+        self.funds
+            .release_hold(&mut tx, w.hold_id, &format!("withdrawal:{id}:release"))
+            .await?;
+        let now = self.clock.now();
+        w.status = WithdrawalStatus::Failed;
+        w.failure_reason = Some(reason.chars().take(REASON_MAX).collect());
+        w.closed_at = Some(now);
+        w.updated_at = now;
+        self.repo.update_withdrawal(tx.conn(), &w).await?;
+        tx.commit().await?;
+        Ok(w)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    #[ignore = "test ticket: unit: failWithdrawal releases the hold from approved, signing and broadcast"]
+    fn fail_withdrawal_rules() {}
+}

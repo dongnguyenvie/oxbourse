@@ -32,7 +32,7 @@ Wave 1 (no blockers): 14.1, 14.2, 14.4, 14.5, 14.7, 14.9, 14.10, 14.11, 14.12, 1
 ## Decisions
 
 - Open, for the owner (see [review](./review) *Decisions for the owner*): ENG-64 list names, Postgres enums on money tables (OXB-14.18), the scope of `oxb_app` (OXB-14.20), admin tags.
-- 2026-12-10 Scope of oxb_app (OXB-14.20): oxb_app stays wiring only (owner decision). ENG-580: no services group; a long-running service and every business or money rule live in the module that owns them (spot: trade_entry, ledger decoder, shard runner; marketdata: feeds, views, candles, index service; paper: mm-bot), handed to the process by that module. ENG-583: an adapter maps types and forwards only (no task, loop, event-log or table read, state), path app/src/adapters/<consumer>_<provider>.rs. ENG-584: app starts the services modules hand it. Code moves in OXB-14.34, OXB-14.35, OXB-14.36; ENG-581 gains modules -> engines in OXB-14.34.
+- 2026-12-10 Scope of oxb_app (OXB-14.20): oxb_app stays wiring only (owner decision). ENG-580: no services group; a long-running service and every business or money rule live in the module that owns them (spot: trade_entry, ledger decoder, shard runner; marketdata: feeds, views, candles, index service; paper: mm-bot), handed to the process by that module. ENG-583: an adapter maps types and forwards only (no task, loop, event-log or table read, state), path app/src/adapters/<consumer>_<provider>.rs. ENG-584: app starts the services modules hand it. Code moves in OXB-14.38, OXB-14.39, OXB-14.40; ENG-581 gains modules -> engines in OXB-14.38.
 
 ## Phases
 
@@ -69,13 +69,17 @@ Wave 1 (no blockers): 14.1, 14.2, 14.4, 14.5, 14.7, 14.9, 14.10, 14.11, 14.12, 1
 | [OXB-14.27](./phase-27-matching-engine-refuses-a-zero-price) | Matching engine refuses a zero price | rust | haiku | no | OXB-14.1, OXB-14.14 |
 | [OXB-14.28](./phase-28-web-admin-tables-keyboard-reachable-rows) | Web admin tables: keyboard-reachable rows | web | haiku | no | — |
 | [OXB-14.29](./phase-29-test-layout-shared-fakes-db-tests) | Test layout: shared fakes, DB tests in tests/, redundant lint allows | test | sonnet | no | OXB-14.25, OXB-14.26 |
-| [OXB-14.30](./phase-30-rule-citations-undefined-and-withdrawn-ids) | Rule citations: undefined and withdrawn ids | docs | haiku | no | OXB-14.1, OXB-14.2, OXB-14.4, OXB-14.5, OXB-14.6, OXB-14.7, OXB-14.8, OXB-14.9, OXB-14.10, OXB-14.14, OXB-14.15, OXB-14.16, OXB-14.17, OXB-14.18, OXB-14.20, OXB-14.21, OXB-14.22, OXB-14.24, OXB-14.25, OXB-14.26, OXB-14.29, OXB-14.34, OXB-14.35, OXB-14.36 |
-| [OXB-14.31](./phase-31-test-regressions-for-the-p0-and) | Test: regressions for the P0 and P1 fixes | test | opus | no | OXB-14.1, OXB-14.2, OXB-14.3, OXB-14.4, OXB-14.5, OXB-14.6, OXB-14.7, OXB-14.8, OXB-14.9, OXB-14.10, OXB-14.11, OXB-14.12, OXB-14.13 |
+| [OXB-14.30](./phase-30-rule-citations-undefined-and-withdrawn-ids) | Rule citations: undefined and withdrawn ids | docs | haiku | no | OXB-14.1, OXB-14.2, OXB-14.4, OXB-14.5, OXB-14.6, OXB-14.7, OXB-14.8, OXB-14.9, OXB-14.10, OXB-14.14, OXB-14.15, OXB-14.16, OXB-14.17, OXB-14.18, OXB-14.20, OXB-14.21, OXB-14.22, OXB-14.24, OXB-14.25, OXB-14.26, OXB-14.29, OXB-14.38, OXB-14.39, OXB-14.40 |
+| [OXB-14.31](./phase-31-test-regressions-for-the-p0-and) | Test: regressions for the P0 and P1 fixes | test | opus | no | OXB-14.1, OXB-14.2, OXB-14.3, OXB-14.4, OXB-14.5, OXB-14.6, OXB-14.7, OXB-14.8, OXB-14.9, OXB-14.10, OXB-14.11, OXB-14.12, OXB-14.13, OXB-14.35, OXB-14.36 |
 | [OXB-14.32](./phase-32-spot-a-late-delivered-place-command) | Spot: a late-delivered place command must never rest after the sweep released its hold | rust | opus | no | OXB-14.1 |
 | [OXB-14.33](./phase-33-spot-market-candles-from-trades) | Spot market candles from trades | rust | sonnet | no | OXB-14.7 |
-| [OXB-14.34](./phase-34-spot-owns-posting-rule-and-shard) | Spot owns the trade posting rule and the matching shard runner | rust | opus | no | OXB-14.19, OXB-14.20, OXB-14.27, OXB-14.32 |
-| [OXB-14.35](./phase-35-marketdata-owns-feeds-views-and-index) | Market-data module owns its feeds, views, candles and index service | rust | sonnet | no | OXB-14.34, OXB-14.33 |
-| [OXB-14.36](./phase-36-paper-owns-the-market-maker-bot) | Paper module owns the market-maker bot | rust | sonnet | no | OXB-14.9, OXB-14.34 |
+| [OXB-14.34](./phase-34-fix-files-staff-confirm-their-own) | Fix: files: staff confirm their own presigned upload | rust | sonnet | no | — |
+| [OXB-14.35](./phase-35-fix-seed-reads-mm-member-id) | Fix: seed reads MM_MEMBER_ID through the typed Config | rust | haiku | no | — |
+| [OXB-14.36](./phase-36-fix-index-grid-is-not-starved) | Fix: index grid is not starved by always-ready ticks | rust | haiku | no | — |
+| [OXB-14.37](./phase-37-wallet-faucet-asset-port) | wallet and faucet read the asset registry through a port | rust | sonnet | no | — |
+| [OXB-14.38](./phase-38-spot-owns-posting-rule-and-shard) | Spot owns the trade posting rule and the matching shard runner | rust | opus | no | OXB-14.19, OXB-14.20, OXB-14.27, OXB-14.32 |
+| [OXB-14.39](./phase-39-marketdata-owns-feeds-views-and-index) | Market-data module owns its feeds, views, candles and index service | rust | sonnet | no | OXB-14.38, OXB-14.33 |
+| [OXB-14.40](./phase-40-paper-owns-the-market-maker-bot) | Paper module owns the market-maker bot | rust | sonnet | no | OXB-14.9, OXB-14.38 |
 <!-- phases:end -->
 
 ## Success criteria

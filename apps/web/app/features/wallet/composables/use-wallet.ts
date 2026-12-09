@@ -51,7 +51,14 @@ export function useWallet() {
         if (!page.pageInfo.hasNextPage || !page.pageInfo.endCursor) break;
         after = page.pageInfo.endCursor;
       }
-      assets.value = registry.map((a) => ({ id: a.id, code: a.code, name: a.name, scale: a.scale }));
+      assets.value = registry.map((a) => ({
+        id: a.id,
+        code: a.code,
+        name: a.name,
+        scale: a.scale,
+        depositChains: a.networks.filter((n) => n.depositEnabled).map((n) => n.chainId),
+        withdrawChains: a.networks.filter((n) => n.withdrawEnabled).map((n) => n.chainId),
+      }));
       rows.value = next;
       loaded.value = true;
     } catch (e) {
