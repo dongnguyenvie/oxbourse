@@ -245,6 +245,16 @@ pub mod sql {
     }
 
     #[must_use]
+    pub fn parse_wallet_type(s: &str) -> WalletType {
+        match s {
+            "futures" => WalletType::Futures,
+            "binary" => WalletType::Binary,
+            "funding" => WalletType::Funding,
+            _ => WalletType::Spot,
+        }
+    }
+
+    #[must_use]
     pub fn sub_balance(s: SubBalance) -> &'static str {
         match s {
             SubBalance::Available => "available",

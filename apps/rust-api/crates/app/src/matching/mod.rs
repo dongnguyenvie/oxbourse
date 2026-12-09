@@ -7,9 +7,11 @@
 //! - [`run_shard`]: one shard until its stop signal; [`ShardSettings`] its knobs.
 //! - [`SnapshotStore`]: where snapshots live ([`ObjectSnapshotStore`], [`MemorySnapshotStore`]).
 //! - [`engine_busy`]: the gateway's `ENGINE_BUSY` test (EXC-28).
+//! - [`ledger`]: the spot decoder of the ledger-writer and its service (SPT-27, LED-22).
 //!
 //! The books themselves are the pure `oxb_engine_matching` crate; this module is its IO.
 
+pub mod ledger;
 mod shard;
 mod store;
 
