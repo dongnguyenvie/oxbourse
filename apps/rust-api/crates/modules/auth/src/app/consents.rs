@@ -99,6 +99,26 @@ impl ConsentProvider {
     }
 }
 
+/// The consent check the auth module binds into the shared guards (ACC-27, ACC-92): `MemberAuth`
+/// of every module runs it.
+pub struct ConsentGate(Arc<super::UseCases>);
+
+impl ConsentGate {
+    /// The gate over the module's use cases.
+    pub fn new(cases: Arc<super::UseCases>) -> Self {
+        Self(cases)
+    }
+}
+
+impl oxb_kernel_http::ConsentChecker for ConsentGate {
+    fn require_consent<'a>(
+        &'a self,
+        member: &'a oxb_kernel_http::MemberPrincipal,
+    ) -> oxb_kernel_http::ValidateFuture<'a, ()> {
+        Box::pin(async move { self.0.require_consent(&member.user_id).await })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use crate::app::LegalVersions;

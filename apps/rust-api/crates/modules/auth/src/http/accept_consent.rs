@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use axum::extract::State;
-use oxb_kernel_http::{HttpResult, Json, MemberAuth, RequestContext};
+use oxb_kernel_http::{HttpResult, Json, MemberAuthSkipConsent, RequestContext};
 use serde::Deserialize;
 use utoipa::ToSchema;
 
@@ -35,7 +35,7 @@ pub struct AcceptConsentInput {
 )]
 pub(super) async fn accept_consent(
     State(cases): State<Arc<UseCases>>,
-    MemberAuth(m): MemberAuth,
+    MemberAuthSkipConsent(m): MemberAuthSkipConsent,
     ctx: RequestContext,
     Json(body): Json<AcceptConsentInput>,
 ) -> HttpResult<Json<OkOutputBody>> {
