@@ -31,13 +31,16 @@ pub(crate) const NAMESPACE: &str = "rb.jobs";
 /// Postgres driver settings (`DB_URL`; the queue keeps its own small pool).
 #[derive(Debug, Clone)]
 pub struct PostgresOptions {
+    /// Url.
     pub url: String,
+    /// Max connections.
     pub max_connections: u32,
     /// How often an idle worker polls for due jobs.
     pub poll_interval: Duration,
 }
 
 impl PostgresOptions {
+    /// Creates a new instance.
     pub fn new(url: impl Into<String>) -> Self {
         Self {
             url: url.into(),

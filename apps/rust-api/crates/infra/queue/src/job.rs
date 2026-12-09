@@ -16,6 +16,7 @@ pub struct Job {
     pub payload: serde_json::Value,
     /// 1 on the first run.
     pub attempt: u32,
+    /// Enqueued at.
     pub enqueued_at: DateTime<Utc>,
 }
 
@@ -33,19 +34,24 @@ impl Job {
 /// (the dead letter, ENG-485).
 #[derive(Debug, Clone, thiserror::Error)]
 pub enum JobError {
+    /// Retry.
     #[error("{0}")]
     Retry(String),
+    /// Permanent.
     #[error("permanent: {0}")]
     Permanent(String),
 }
 
 impl JobError {
+    /// A failure the queue retries under the job's attempts and backoff.
     pub fn retry(msg: impl Into<String>) -> Self {
         Self::Retry(msg.into())
     }
+    /// A failure that is not retried.
     pub fn permanent(msg: impl Into<String>) -> Self {
         Self::Permanent(msg.into())
     }
+    /// Whether the failure is permanent (no retry).
     pub fn is_permanent(&self) -> bool {
         matches!(self, Self::Permanent(_))
     }
@@ -79,14 +85,17 @@ impl Default for HandlerOptions {
 }
 
 impl HandlerOptions {
+    /// Sets the maximum attempts.
     pub fn attempts(mut self, n: u32) -> Self {
         self.max_attempts = n.max(1);
         self
     }
+    /// Sets the delay between attempts.
     pub fn backoff(mut self, d: Duration) -> Self {
         self.backoff = d;
         self
     }
+    /// Sets the per-attempt timeout.
     pub fn timeout(mut self, d: Duration) -> Self {
         self.timeout = d;
         self
@@ -118,17 +127,21 @@ pub struct EnqueueOptions {
 }
 
 impl EnqueueOptions {
+    /// Creates a new instance.
     pub fn new() -> Self {
         Self::default()
     }
+    /// Delays the first run.
     pub fn delay(mut self, d: Duration) -> Self {
         self.delay = Some(d);
         self
     }
+    /// Sets the id that deduplicates enqueues of the same job.
     pub fn dedupe_id(mut self, id: impl Into<String>) -> Self {
         self.dedupe_id = Some(id.into());
         self
     }
+    /// Sets the maximum attempts.
     pub fn max_attempts(mut self, n: u32) -> Self {
         self.max_attempts = Some(n.max(1));
         self
