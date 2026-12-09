@@ -290,7 +290,7 @@ fn order_trade_update(
             "R": o.reduce_only,
             "wt": shape::working_type(o),
             "ot": shape::order_type(o),
-            "ps": "BOTH",
+            "ps": o.position_side.as_compat(),
             "cp": o.close_position,
             "rp": "0",
             "pP": false,
@@ -300,8 +300,18 @@ fn order_trade_update(
     })
 }
 
+/// The compat margin type of a position and its isolated wallet (none for a cross one, RSK-51).
+fn margin_of(p: &FuturesPosition) -> (&'static str, String) {
+    if p.margin_type == crate::domain::MarginType::Cross.as_api() {
+        ("cross", shape::fixed("0"))
+    } else {
+        ("isolated", shape::fixed(&p.margin))
+    }
+}
+
 fn position_entry(p: &FuturesPosition) -> Value {
     let sign = if p.direction == "short" { "-" } else { "" };
+    let (mt, iw) = margin_of(p);
     json!({
         "s": p.symbol,
         "pa": format!("{sign}{}", shape::fixed(&p.quantity)),
@@ -309,9 +319,9 @@ fn position_entry(p: &FuturesPosition) -> Value {
         "bep": shape::fixed(p.entry_price.as_deref().unwrap_or("0")),
         "cr": shape::fixed(&p.realized_pnl),
         "up": shape::fixed(p.unrealized_pnl.as_deref().unwrap_or("0")),
-        "mt": "isolated",
-        "iw": shape::fixed(&p.margin),
-        "ps": "BOTH",
+        "mt": mt,
+        "iw": iw,
+        "ps": p.position_side.as_compat(),
     })
 }
 
@@ -342,10 +352,10 @@ fn margin_call(
         "cw": "0.00000000",
         "p": positions.iter().map(|p| json!({
             "s": p.symbol,
-            "ps": "BOTH",
+            "ps": p.position_side.as_compat(),
             "pa": format!("{}{}", if p.direction == "short" { "-" } else { "" }, shape::fixed(&p.quantity)),
-            "mt": "isolated",
-            "iw": shape::fixed(&p.margin),
+            "mt": margin_of(p).0,
+            "iw": margin_of(p).1,
             "mp": shape::fixed(p.mark_price.as_deref().unwrap_or("0")),
             "up": shape::fixed(p.unrealized_pnl.as_deref().unwrap_or("0")),
             "mm": shape::fixed(p.maintenance_margin.as_deref().unwrap_or("0")),
