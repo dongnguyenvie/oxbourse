@@ -1,0 +1,121 @@
+use oxb_kernel_core::AppError;
+use oxb_kernel_db::Tx;
+use uuid::Uuid;
+
+use super::{CopyWallet, UseCases, member_lock};
+use crate::domain::copy_wallet::WalletStatus;
+use crate::infra::copy_wallets::{self, CopyWalletRow};
+
+/// The result of `unfollowLeadTrader`.
+pub type UnfollowLeadTrader = CopyWallet;
+
+/// What `unfollowLeadTrader` takes (CPY-14).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnfollowLeadTraderInput {
+    pub copier_id: Uuid,
+    pub portfolio_id: Uuid,
+    /// True: every copy position closes at market. False: they stay open as the copier's own.
+    pub close_positions: bool,
+}
+
+impl UseCases {
+    /// Stops copying a portfolio (CPY-14). Mirroring stops at once; with `close_positions` every
+    /// position of the copy wallet closes at market. Once the wallet holds no position its funds
+    /// return to the copier's futures wallet in one ledger entry and the wallet is `closed`;
+    /// until then it is `unfollowing` (closing) or `detached` (positions kept as the copier's own).
+    ///
+    /// # Errors
+    /// 404 when the copier has no open copy wallet on the portfolio, a database error.
+    pub async fn unfollow_lead_trader(
+        &self,
+        input: UnfollowLeadTraderInput,
+    ) -> Result<UnfollowLeadTrader, AppError> {
+        let now = self.clock.now();
+        let mut tx = self.db.begin().await?;
+        tx.advisory_lock(member_lock(input.copier_id)).await?;
+        let Some(wallet) =
+            copy_wallets::open_wallet_for_update(tx.conn(), input.copier_id, input.portfolio_id)
+                .await?
+        else {
+            tx.rollback().await?;
+            return Err(AppError::not_found("no copy wallet on this portfolio"));
+        };
+        if input.close_positions {
+            self.accounts.close_positions(&mut tx, wallet.id).await?;
+        }
+        let open = self.accounts.open_positions(&mut tx, wallet.id).await?;
+        let row = if open == 0 {
+            self.close_wallet(&mut tx, &wallet, input.close_positions, now)
+                .await?
+        } else {
+            let status = if input.close_positions {
+                WalletStatus::Unfollowing
+            } else {
+                WalletStatus::Detached
+            };
+            copy_wallets::set_status(
+                tx.conn(),
+                wallet.id,
+                status.as_str(),
+                Some(input.close_positions),
+                now,
+            )
+            .await?
+        };
+        let nickname = copy_wallets::portfolio_nickname(tx.conn(), row.portfolio_id).await?;
+        let available = if row.status == WalletStatus::Closed.as_str() {
+            0
+        } else {
+            self.accounts
+                .available(&mut tx, row.id, row.asset_id)
+                .await?
+        };
+        tx.commit().await?;
+        Ok(CopyWallet::of(row, nickname, available))
+    }
+
+    /// Returns what the wallet holds to the copier and closes it. The profit share due to the
+    /// lead trader (CPY-31) is taken from this amount by the settlement of OXB-9.4 before the
+    /// refund.
+    async fn close_wallet(
+        &self,
+        tx: &mut Tx<'_>,
+        wallet: &CopyWalletRow,
+        close_positions: bool,
+        now: chrono::DateTime<chrono::Utc>,
+    ) -> Result<CopyWalletRow, AppError> {
+        let funds = self
+            .accounts
+            .available(tx, wallet.id, wallet.asset_id)
+            .await?;
+        if let Ok(amount) = i64::try_from(funds)
+            && amount > 0
+        {
+            self.accounts
+                .refund(
+                    tx,
+                    wallet.copier_id,
+                    wallet.id,
+                    wallet.asset_id,
+                    amount,
+                    &format!("copy-refund:{}", wallet.id),
+                )
+                .await?;
+        }
+        Ok(copy_wallets::set_status(
+            tx.conn(),
+            wallet.id,
+            WalletStatus::Closed.as_str(),
+            Some(close_positions),
+            now,
+        )
+        .await?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    #[ignore = "test ticket: unit: unfollowLeadTrader rules (CPY-14)"]
+    fn unfollow_lead_trader_rules() {}
+}

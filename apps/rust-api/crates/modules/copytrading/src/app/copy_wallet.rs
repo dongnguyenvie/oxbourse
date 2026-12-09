@@ -1,0 +1,122 @@
+//! The copy wallet as the copier sees it (CPY-10..CPY-14), and the port its funds and positions
+//! go through (ENG-583).
+
+use async_trait::async_trait;
+use chrono::{DateTime, Utc};
+use oxb_kernel_core::AppError;
+use oxb_kernel_db::Tx;
+use uuid::Uuid;
+
+use crate::domain::copy_wallet::{CopyMode, WalletStatus};
+use crate::infra::copy_wallets::CopyWalletRow;
+
+/// Where a copy wallet's funds and positions live, read and moved on the caller's transaction
+/// (CPY-10, CPY-14). `oxb_app` implements it over the ledger: the funds sit on the system account
+/// `copy:<walletId>` of the futures wallet, so a transfer is one balanced entry (LED-3).
+#[async_trait]
+pub trait CopyAccounts: Send + Sync {
+    /// The USDT asset the copy wallets are held in.
+    ///
+    /// # Errors
+    /// A database error.
+    async fn settlement_asset(&self) -> Result<Uuid, AppError>;
+
+    /// Moves `amount` minor units from the copier's available futures balance to the copy wallet,
+    /// keyed `key` (LED-20).
+    ///
+    /// # Errors
+    /// 422 `INSUFFICIENT_FUNDS`, a database error.
+    async fn fund(
+        &self,
+        tx: &mut Tx<'_>,
+        copier: Uuid,
+        wallet: Uuid,
+        asset: Uuid,
+        amount: i64,
+        key: &str,
+    ) -> Result<(), AppError>;
+
+    /// The funds of the copy wallet that no position holds, in minor units.
+    ///
+    /// # Errors
+    /// A database error.
+    async fn available(&self, tx: &mut Tx<'_>, wallet: Uuid, asset: Uuid)
+    -> Result<i128, AppError>;
+
+    /// Moves `amount` minor units from the copy wallet back to the copier's futures wallet,
+    /// keyed `key` (LED-20).
+    ///
+    /// # Errors
+    /// A database error.
+    async fn refund(
+        &self,
+        tx: &mut Tx<'_>,
+        copier: Uuid,
+        wallet: Uuid,
+        asset: Uuid,
+        amount: i64,
+        key: &str,
+    ) -> Result<(), AppError>;
+
+    /// How many positions the copy wallet holds open.
+    ///
+    /// # Errors
+    /// A database error.
+    async fn open_positions(&self, tx: &mut Tx<'_>, wallet: Uuid) -> Result<i64, AppError>;
+
+    /// Closes every position of the copy wallet at market (CPY-14); positions that cannot close
+    /// at once stay open and show in `open_positions`.
+    ///
+    /// # Errors
+    /// A database error.
+    async fn close_positions(&self, tx: &mut Tx<'_>, wallet: Uuid) -> Result<(), AppError>;
+}
+
+/// A copy wallet (CPY-10..CPY-13).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CopyWallet {
+    pub id: Uuid,
+    pub portfolio_id: Uuid,
+    pub portfolio_nickname: String,
+    pub status: WalletStatus,
+    pub stop_reason: Option<String>,
+    pub mode: CopyMode,
+    /// Minor units; present in `fixed_amount` mode.
+    pub fixed_margin: Option<i64>,
+    /// 0 follows the lead's.
+    pub leverage: i32,
+    pub take_profit_bps: i32,
+    pub stop_loss_bps: i32,
+    pub max_loss_bps: i32,
+    /// The net amount put in, minor units.
+    pub invested: i64,
+    /// Funds in the wallet not held by a position, minor units.
+    pub available: i128,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+    pub closed_at: Option<DateTime<Utc>>,
+}
+
+impl CopyWallet {
+    /// The view of a row with the funds read for it and its portfolio's nickname.
+    pub(crate) fn of(row: CopyWalletRow, nickname: String, available: i128) -> Self {
+        Self {
+            id: row.id,
+            portfolio_id: row.portfolio_id,
+            portfolio_nickname: nickname,
+            status: WalletStatus::parse(&row.status).unwrap_or(WalletStatus::Active),
+            stop_reason: row.stop_reason,
+            mode: CopyMode::parse(&row.mode).unwrap_or(CopyMode::FixedRatio),
+            fixed_margin: row.fixed_margin,
+            leverage: row.leverage,
+            take_profit_bps: row.take_profit_bps,
+            stop_loss_bps: row.stop_loss_bps,
+            max_loss_bps: row.max_loss_bps,
+            invested: row.invested,
+            available,
+            created_at: row.created_at,
+            updated_at: row.updated_at,
+            closed_at: row.closed_at,
+        }
+    }
+}

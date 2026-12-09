@@ -1,5 +1,7 @@
 //! The sqlx repository (runtime queries, `FromRow`, no `query!` macros, ENG-582).
 
+pub mod copy_wallets;
+
 use chrono::{DateTime, Utc};
 use oxb_kernel_db::{Conn, DbError};
 use uuid::Uuid;
@@ -122,7 +124,7 @@ pub struct PortfolioRow {
     pub updated_at: DateTime<Utc>,
 }
 
-const PORTFOLIO_COLUMNS: &str = "id, member_id, nickname, bio, avatar_file_id, visibility, \
+pub(crate) const PORTFOLIO_COLUMNS: &str = "id, member_id, nickname, bio, avatar_file_id, visibility, \
      invite_code, max_copiers, staff_max_copiers, min_copy_amount, profit_share_bps, \
      allowed_symbols, status, hidden, created_at, updated_at";
 

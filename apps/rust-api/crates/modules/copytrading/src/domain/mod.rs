@@ -1,6 +1,8 @@
 //! Entities and rules of the copytrading module (no IO): the lead trader requirements (CPY-1) and
 //! the portfolio settings and their limits (CPY-3).
 
+pub mod copy_wallet;
+
 /// The member's account is at least this many days old to apply (CPY-1).
 pub const LEAD_MIN_ACCOUNT_AGE_DAYS: i64 = 30;
 /// Closed futures trades needed to apply (CPY-1).

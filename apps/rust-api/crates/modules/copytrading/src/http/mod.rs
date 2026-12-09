@@ -3,9 +3,14 @@
 //! under `/v1`.
 
 mod apply_lead_trader;
+mod copy_wallet_schemas;
+mod follow_lead_trader;
 mod get_my_lead_application;
 mod get_my_lead_portfolio;
+mod list_my_copy_wallets;
 mod schemas;
+mod unfollow_lead_trader;
+mod update_my_copy_wallet;
 mod update_my_lead_portfolio;
 
 use std::sync::Arc;
@@ -21,6 +26,10 @@ pub fn router(cases: Arc<UseCases>) -> ModuleRouter {
         .routes(routes!(get_my_lead_application::get_my_lead_application))
         .routes(routes!(get_my_lead_portfolio::get_my_lead_portfolio))
         .routes(routes!(update_my_lead_portfolio::update_my_lead_portfolio))
+        .routes(routes!(follow_lead_trader::follow_lead_trader))
+        .routes(routes!(list_my_copy_wallets::list_my_copy_wallets))
+        .routes(routes!(unfollow_lead_trader::unfollow_lead_trader))
+        .routes(routes!(update_my_copy_wallet::update_my_copy_wallet))
         // gen:operations
         .with_state(cases)
 }
