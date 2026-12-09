@@ -3,7 +3,7 @@ title: OXB-14.5 API keys stop working when the member is banned or suspended
 id: OXB-14.5
 kind: phase
 plan: OXB-14
-status: todo
+status: done
 area: rust
 model: sonnet
 brainstorm: no
@@ -13,8 +13,9 @@ branch:
 blocked_by: []
 specs: [ACC-72, XAP-7]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-09"
 order: 5
+finished: "2026-12-09"
 ---
 
 # OXB-14.5 API keys stop working when the member is banned or suspended
@@ -59,3 +60,5 @@ Either revoke keys on the ban/suspend event, or have `verify_signed` / `verify_k
 ## Notes
 
 ## Log
+
+- 2026-12-09 todo → done: member status checked through a Members consumer trait on every key check; unit test member_refused; XAP-7 updated

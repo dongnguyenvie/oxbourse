@@ -15,17 +15,27 @@ pub use revoke_api_key::RevokeApiKey;
 
 use std::sync::Arc;
 
+use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use oxb_infra_cache::Cache;
 use oxb_infra_ratelimit::Limiter;
 use oxb_infra_security::Cipher;
 use oxb_kernel_core::enums::ApiKeyScope;
 use oxb_kernel_core::{AppError, Clock};
-use oxb_kernel_db::Db;
+use oxb_kernel_db::{Conn, Db};
 use oxb_kernel_http::Guards;
 use uuid::Uuid;
 
 use crate::infra::KeyRow;
+
+/// What the module needs of the members (ENG-583): the status of the member a key belongs to, so a
+/// banned, suspended or deleted member's keys stop working (ACC-72, XAP-7). `oxb_app` adapts the
+/// users module to it.
+#[async_trait]
+pub trait Members: Send + Sync {
+    /// The member's status (`ACTIVE`, `BANNED`, ...), or `None` when the member does not exist.
+    async fn status(&self, conn: Conn<'_>, member_id: Uuid) -> Result<Option<String>, AppError>;
+}
 
 /// One key as the member sees it: never the secret (XAP-6).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -71,6 +81,7 @@ pub struct UseCases {
     cache: Arc<dyn Cache>,
     limiter: Arc<dyn Limiter>,
     guards: Arc<Guards>,
+    members: Arc<dyn Members>,
 }
 
 impl UseCases {
@@ -82,6 +93,7 @@ impl UseCases {
         cache: Arc<dyn Cache>,
         limiter: Arc<dyn Limiter>,
         guards: Arc<Guards>,
+        members: Arc<dyn Members>,
     ) -> Self {
         Self {
             db,
@@ -90,6 +102,7 @@ impl UseCases {
             cache,
             limiter,
             guards,
+            members,
         }
     }
 }
