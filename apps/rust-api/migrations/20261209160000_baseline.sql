@@ -1,9 +1,8 @@
--- Baseline of the Boilerplate schema (ENG-400): one sqlx migration equal to the final schema
--- of the removed Go API, which was written as goose migrations (its five migrations squashed; no database was deployed). Every table of the kept
--- modules (auth, users, admin, files, app config, support, notifications, chats, photos, safety,
--- moderation, subscriptions), the hand-written CHECKs (ENG-401), the events outbox and the apalis
--- queue schema. No cross-module foreign keys (ENG-129). Ids (UUID v7) and `updated_at` are set by
--- the API, not by the database. A later schema change is a new migration
+-- Baseline of the Oxbourse schema (ENG-400): one sqlx migration with the tables of the kept
+-- modules (auth, users, admin, files, app config, support, notifications), the member directory
+-- indexes, the hand-written CHECKs (ENG-401), the events outbox and the apalis queue schema.
+-- No cross-module foreign keys (ENG-129). Ids (UUID v7) and `updated_at` are set by the API, not
+-- by the database. A later schema change is a new migration
 -- (`pnpm --filter rust-api db:new <module>_<what>`), never an edit of this file.
 
 -- CreateSchema
@@ -179,51 +178,6 @@ CREATE TABLE "consents" (
 );
 
 -- CreateTable
-CREATE TABLE "conversations" (
-    "id" UUID NOT NULL,
-    "user_low_id" UUID NOT NULL,
-    "user_high_id" UUID NOT NULL,
-    "last_message_at" TIMESTAMPTZ(6),
-    "last_message_id" UUID,
-    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "closed_at" TIMESTAMPTZ(6),
-    "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-
-    CONSTRAINT "conversations_pkey" PRIMARY KEY ("id")
-);
-
--- CreateTable
-CREATE TABLE "conversation_members" (
-    "conversation_id" UUID NOT NULL,
-    "user_id" UUID NOT NULL,
-    "last_read_message_id" UUID,
-    "last_read_at" TIMESTAMPTZ(6),
-    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-
-    CONSTRAINT "conversation_members_pkey" PRIMARY KEY ("conversation_id","user_id")
-);
-
--- CreateTable
-CREATE TABLE "messages" (
-    "id" UUID NOT NULL,
-    "conversation_id" UUID NOT NULL,
-    "sender_id" UUID NOT NULL,
-    "kind" TEXT NOT NULL,
-    "text" TEXT,
-    "photo_file_id" UUID,
-    "photo_key" TEXT,
-    "photo_bucket" TEXT,
-    "photo_status" TEXT,
-    "client_message_id" TEXT NOT NULL,
-    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "deleted_at" TIMESTAMPTZ(6),
-    "unsent_at" TIMESTAMPTZ(6),
-    "scrubbed_at" TIMESTAMPTZ(6),
-
-    CONSTRAINT "messages_pkey" PRIMARY KEY ("id")
-);
-
--- CreateTable
 CREATE TABLE "files" (
     "id" UUID NOT NULL,
     "owner_user_id" UUID NOT NULL,
@@ -241,69 +195,6 @@ CREATE TABLE "files" (
     "updated_at" TIMESTAMPTZ(6) NOT NULL,
 
     CONSTRAINT "files_pkey" PRIMARY KEY ("id")
-);
-
--- CreateTable
-CREATE TABLE "moderation_actions" (
-    "id" UUID NOT NULL,
-    "user_id" UUID NOT NULL,
-    "type" TEXT NOT NULL,
-    "reason" TEXT NOT NULL,
-    "note" TEXT NOT NULL,
-    "expires_at" TIMESTAMPTZ(6),
-    "actor_id" UUID,
-    "report_id" UUID,
-    "acknowledged_at" TIMESTAMPTZ(6),
-    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-
-    CONSTRAINT "moderation_actions_pkey" PRIMARY KEY ("id")
-);
-
--- CreateTable
-CREATE TABLE "ban_entries" (
-    "id" UUID NOT NULL,
-    "kind" TEXT NOT NULL,
-    "value_hash" TEXT NOT NULL,
-    "reason" TEXT NOT NULL,
-    "note" TEXT,
-    "user_id" UUID,
-    "action_id" UUID,
-    "actor_id" UUID,
-    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-
-    CONSTRAINT "ban_entries_pkey" PRIMARY KEY ("id")
-);
-
--- CreateTable
-CREATE TABLE "ban_appeals" (
-    "id" UUID NOT NULL,
-    "user_id" UUID NOT NULL,
-    "action_id" UUID NOT NULL,
-    "sanction_type" TEXT NOT NULL,
-    "message" TEXT NOT NULL,
-    "locale" TEXT NOT NULL DEFAULT 'en',
-    "status" TEXT NOT NULL DEFAULT 'PENDING',
-    "note" TEXT,
-    "decided_by_id" UUID,
-    "decided_at" TIMESTAMPTZ(6),
-    "ip" TEXT,
-    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updated_at" TIMESTAMPTZ(6) NOT NULL,
-
-    CONSTRAINT "ban_appeals_pkey" PRIMARY KEY ("id")
-);
-
--- CreateTable
-CREATE TABLE "moderation_claims" (
-    "id" UUID NOT NULL,
-    "item_type" TEXT NOT NULL,
-    "item_id" UUID NOT NULL,
-    "moderator_id" UUID NOT NULL,
-    "expires_at" TIMESTAMPTZ(6) NOT NULL,
-    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updated_at" TIMESTAMPTZ(6) NOT NULL,
-
-    CONSTRAINT "moderation_claims_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
@@ -404,136 +295,6 @@ CREATE TABLE "campaign_deliveries" (
     "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "campaign_deliveries_pkey" PRIMARY KEY ("id")
-);
-
--- CreateTable
-CREATE TABLE "photos" (
-    "id" UUID NOT NULL,
-    "user_id" UUID NOT NULL,
-    "file_id" UUID NOT NULL,
-    "storage_key" TEXT NOT NULL,
-    "bucket" TEXT NOT NULL,
-    "position" INTEGER NOT NULL,
-    "width" INTEGER NOT NULL,
-    "height" INTEGER NOT NULL,
-    "content_type" TEXT NOT NULL,
-    "size_bytes" INTEGER NOT NULL,
-    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updated_at" TIMESTAMPTZ(6) NOT NULL,
-    "deleted_at" TIMESTAMPTZ(6),
-
-    CONSTRAINT "photos_pkey" PRIMARY KEY ("id")
-);
-
--- CreateTable
-CREATE TABLE "blocks" (
-    "id" UUID NOT NULL,
-    "blocker_id" UUID NOT NULL,
-    "blocked_id" UUID NOT NULL,
-    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-
-    CONSTRAINT "blocks_pkey" PRIMARY KEY ("id")
-);
-
--- CreateTable
-CREATE TABLE "reports" (
-    "id" UUID NOT NULL,
-    "reporter_id" UUID NOT NULL,
-    "reported_id" UUID NOT NULL,
-    "reasons" TEXT[],
-    "details" TEXT,
-    "context" TEXT NOT NULL,
-    "conversation_id" UUID,
-    "status" TEXT NOT NULL DEFAULT 'OPEN',
-    "priority" TEXT NOT NULL DEFAULT 'NORMAL',
-    "is_low_trust" BOOLEAN NOT NULL DEFAULT false,
-    "resolution" TEXT,
-    "resolved_by_id" UUID,
-    "resolved_at" TIMESTAMPTZ(6),
-    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updated_at" TIMESTAMPTZ(6) NOT NULL,
-
-    CONSTRAINT "reports_pkey" PRIMARY KEY ("id")
-);
-
--- CreateTable
-CREATE TABLE "report_snapshots" (
-    "id" UUID NOT NULL,
-    "report_id" UUID NOT NULL,
-    "profile_snapshot" JSONB,
-    "chat_snapshot" JSONB,
-    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-
-    CONSTRAINT "report_snapshots_pkey" PRIMARY KEY ("id")
-);
-
--- CreateTable
-CREATE TABLE "user_flags" (
-    "id" UUID NOT NULL,
-    "user_id" UUID NOT NULL,
-    "type" TEXT NOT NULL,
-    "priority" TEXT NOT NULL DEFAULT 'NORMAL',
-    "details" JSONB,
-    "resolution" TEXT,
-    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "resolved_at" TIMESTAMPTZ(6),
-    "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-
-    CONSTRAINT "user_flags_pkey" PRIMARY KEY ("id")
-);
-
--- CreateTable
-CREATE TABLE "store_transactions" (
-    "id" UUID NOT NULL,
-    "user_id" UUID NOT NULL,
-    "store" TEXT NOT NULL,
-    "product_id" TEXT NOT NULL,
-    "original_transaction_id" TEXT NOT NULL,
-    "transaction_id" TEXT NOT NULL,
-    "environment" TEXT NOT NULL,
-    "purchased_at" TIMESTAMPTZ(6) NOT NULL,
-    "expires_at" TIMESTAMPTZ(6) NOT NULL,
-    "auto_renew" BOOLEAN NOT NULL DEFAULT true,
-    "status" TEXT NOT NULL,
-    "revoked_at" TIMESTAMPTZ(6),
-    "is_trial" BOOLEAN NOT NULL DEFAULT false,
-    "offer_type" TEXT,
-    "payload" JSONB NOT NULL,
-    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updated_at" TIMESTAMPTZ(6) NOT NULL,
-
-    CONSTRAINT "store_transactions_pkey" PRIMARY KEY ("id")
-);
-
--- CreateTable
-CREATE TABLE "entitlements" (
-    "id" UUID NOT NULL,
-    "user_id" UUID NOT NULL,
-    "plan" TEXT NOT NULL,
-    "transaction_id" UUID,
-    "source" TEXT NOT NULL DEFAULT 'STORE',
-    "starts_at" TIMESTAMPTZ(6) NOT NULL,
-    "expires_at" TIMESTAMPTZ(6) NOT NULL,
-    "status" TEXT NOT NULL,
-    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updated_at" TIMESTAMPTZ(6) NOT NULL,
-
-    CONSTRAINT "entitlements_pkey" PRIMARY KEY ("id")
-);
-
--- CreateTable
-CREATE TABLE "store_notifications" (
-    "id" UUID NOT NULL,
-    "store" TEXT NOT NULL,
-    "notification_id" TEXT NOT NULL,
-    "type" TEXT NOT NULL,
-    "subtype" TEXT,
-    "payload" JSONB NOT NULL,
-    "received_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "processed_at" TIMESTAMPTZ(6),
-    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-
-    CONSTRAINT "store_notifications_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
@@ -661,27 +422,6 @@ CREATE UNIQUE INDEX "sessions_user_id_device_id_key" ON "sessions"("user_id", "d
 CREATE INDEX "consents_user_id_document_version_idx" ON "consents"("user_id", "document", "version");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "conversations_user_low_id_user_high_id_key" ON "conversations"("user_low_id", "user_high_id");
-
--- CreateIndex
-CREATE INDEX "conversations_closed_at_idx" ON "conversations"("closed_at");
-
--- CreateIndex
-CREATE INDEX "conversation_members_user_id_idx" ON "conversation_members"("user_id");
-
--- CreateIndex
-CREATE INDEX "messages_conversation_id_created_at_idx" ON "messages"("conversation_id", "created_at" DESC);
-
--- CreateIndex
-CREATE INDEX "messages_conversation_id_id_idx" ON "messages"("conversation_id", "id" DESC);
-
--- CreateIndex
-CREATE INDEX "messages_unsent_at_idx" ON "messages"("unsent_at");
-
--- CreateIndex
-CREATE UNIQUE INDEX "messages_sender_id_client_message_id_key" ON "messages"("sender_id", "client_message_id");
-
--- CreateIndex
 CREATE INDEX "files_owner_user_id_status_idx" ON "files"("owner_user_id", "status");
 
 -- CreateIndex
@@ -689,36 +429,6 @@ CREATE INDEX "files_status_created_at_idx" ON "files"("status", "created_at");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "files_bucket_storage_key_key" ON "files"("bucket", "storage_key");
-
--- CreateIndex
-CREATE INDEX "moderation_actions_user_id_created_at_idx" ON "moderation_actions"("user_id", "created_at");
-
--- CreateIndex
-CREATE INDEX "moderation_actions_user_id_type_acknowledged_at_idx" ON "moderation_actions"("user_id", "type", "acknowledged_at");
-
--- CreateIndex
-CREATE UNIQUE INDEX "ban_entries_value_hash_key" ON "ban_entries"("value_hash");
-
--- CreateIndex
-CREATE INDEX "ban_entries_user_id_idx" ON "ban_entries"("user_id");
-
--- CreateIndex
-CREATE INDEX "ban_entries_action_id_idx" ON "ban_entries"("action_id");
-
--- CreateIndex
-CREATE UNIQUE INDEX "ban_appeals_action_id_key" ON "ban_appeals"("action_id");
-
--- CreateIndex
-CREATE INDEX "ban_appeals_status_created_at_idx" ON "ban_appeals"("status", "created_at");
-
--- CreateIndex
-CREATE INDEX "ban_appeals_user_id_idx" ON "ban_appeals"("user_id");
-
--- CreateIndex
-CREATE INDEX "moderation_claims_expires_at_idx" ON "moderation_claims"("expires_at");
-
--- CreateIndex
-CREATE UNIQUE INDEX "moderation_claims_item_type_item_id_key" ON "moderation_claims"("item_type", "item_id");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "push_tokens_token_key" ON "push_tokens"("token");
@@ -746,57 +456,6 @@ CREATE INDEX "campaign_deliveries_message_id_idx" ON "campaign_deliveries"("mess
 
 -- CreateIndex
 CREATE UNIQUE INDEX "campaign_deliveries_campaign_id_user_id_key" ON "campaign_deliveries"("campaign_id", "user_id");
-
--- CreateIndex
-CREATE UNIQUE INDEX "photos_file_id_key" ON "photos"("file_id");
-
--- CreateIndex
-CREATE INDEX "photos_user_id_deleted_at_position_idx" ON "photos"("user_id", "deleted_at", "position");
-
--- CreateIndex
-CREATE INDEX "blocks_blocked_id_idx" ON "blocks"("blocked_id");
-
--- CreateIndex
-CREATE UNIQUE INDEX "blocks_blocker_id_blocked_id_key" ON "blocks"("blocker_id", "blocked_id");
-
--- CreateIndex
-CREATE INDEX "reports_reported_id_status_created_at_idx" ON "reports"("reported_id", "status", "created_at");
-
--- CreateIndex
-CREATE INDEX "reports_reporter_id_created_at_idx" ON "reports"("reporter_id", "created_at");
-
--- CreateIndex
-CREATE INDEX "reports_status_priority_created_at_idx" ON "reports"("status", "priority", "created_at");
-
--- CreateIndex
-CREATE INDEX "report_snapshots_report_id_idx" ON "report_snapshots"("report_id");
-
--- CreateIndex
-CREATE INDEX "user_flags_user_id_type_resolved_at_idx" ON "user_flags"("user_id", "type", "resolved_at");
-
--- CreateIndex
-CREATE INDEX "user_flags_resolved_at_priority_created_at_idx" ON "user_flags"("resolved_at", "priority", "created_at");
-
--- CreateIndex
-CREATE INDEX "store_transactions_user_id_idx" ON "store_transactions"("user_id");
-
--- CreateIndex
-CREATE INDEX "store_transactions_status_expires_at_idx" ON "store_transactions"("status", "expires_at");
-
--- CreateIndex
-CREATE UNIQUE INDEX "store_transactions_store_original_transaction_id_key" ON "store_transactions"("store", "original_transaction_id");
-
--- CreateIndex
-CREATE UNIQUE INDEX "entitlements_transaction_id_key" ON "entitlements"("transaction_id");
-
--- CreateIndex
-CREATE INDEX "entitlements_user_id_status_idx" ON "entitlements"("user_id", "status");
-
--- CreateIndex
-CREATE INDEX "entitlements_status_expires_at_idx" ON "entitlements"("status", "expires_at");
-
--- CreateIndex
-CREATE UNIQUE INDEX "store_notifications_store_notification_id_key" ON "store_notifications"("store", "notification_id");
 
 -- CreateIndex
 CREATE INDEX "support_requests_status_created_at_idx" ON "support_requests"("status", "created_at");
@@ -835,28 +494,20 @@ ALTER TABLE "sessions" ADD CONSTRAINT "sessions_user_id_fkey" FOREIGN KEY ("user
 ALTER TABLE "consents" ADD CONSTRAINT "consents_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "conversation_members" ADD CONSTRAINT "conversation_members_conversation_id_fkey" FOREIGN KEY ("conversation_id") REFERENCES "conversations"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "messages" ADD CONSTRAINT "messages_conversation_id_fkey" FOREIGN KEY ("conversation_id") REFERENCES "conversations"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "ban_entries" ADD CONSTRAINT "ban_entries_action_id_fkey" FOREIGN KEY ("action_id") REFERENCES "moderation_actions"("id") ON DELETE SET NULL ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "ban_appeals" ADD CONSTRAINT "ban_appeals_action_id_fkey" FOREIGN KEY ("action_id") REFERENCES "moderation_actions"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
--- AddForeignKey
 ALTER TABLE "campaign_deliveries" ADD CONSTRAINT "campaign_deliveries_campaign_id_fkey" FOREIGN KEY ("campaign_id") REFERENCES "campaigns"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- AddForeignKey
-ALTER TABLE "report_snapshots" ADD CONSTRAINT "report_snapshots_report_id_fkey" FOREIGN KEY ("report_id") REFERENCES "reports"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+-- Member directory and name search indexes (users; ACC-191, ENG-600).
+-- ACC-191: `members` pages active members by (created_at DESC, id DESC) on a keyset cursor.
+CREATE INDEX users_directory_idx ON users (created_at DESC, id DESC) WHERE status = 'ACTIVE';
+
+-- The name searches: `first_name ILIKE '%q%'` (members) and `ILIKE 'q%'` (admin `adminUsers`).
+-- pg_trgm is a trusted extension (Postgres 13+): the database owner can create it.
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE INDEX users_first_name_trgm_idx ON users USING gin (first_name gin_trgm_ops);
 
 -- Hand-written part of the baseline (ENG-400..402): structural invariants only. Enum-valued
 -- columns stay plain text validated in the API: a CHECK list per column would need a migration
 -- for every new value.
-ALTER TABLE "conversations" ADD CONSTRAINT "conversations_pair_ordered_check" CHECK ("user_low_id" < "user_high_id");
-ALTER TABLE "photos" ADD CONSTRAINT "photos_position_check" CHECK ("position" >= 0);
 
 -- Events outbox (component/events): domain events stored in the publishing transaction and
 -- relayed into one queue job per listener (ENG-91, ENG-474). Owned by the component; no column is a
