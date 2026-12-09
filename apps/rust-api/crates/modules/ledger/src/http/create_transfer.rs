@@ -87,10 +87,3 @@ pub(super) async fn create_transfer(
         replayed: out.replayed,
     }))
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: POST /v1/ledger/transfers answers its contract and the problem codes"]
-    fn create_transfer_http() {}
-}

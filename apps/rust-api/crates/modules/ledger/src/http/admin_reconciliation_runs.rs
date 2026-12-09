@@ -65,10 +65,3 @@ pub(super) async fn admin_reconciliation_runs(
         .await?;
     Ok(Json(PageReconciliationRunBody::of(page)))
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket OXB-3.11: http: GET /v1/admin/ledger/reconciliation-runs pages newest first"]
-    fn admin_reconciliation_runs_http() {}
-}

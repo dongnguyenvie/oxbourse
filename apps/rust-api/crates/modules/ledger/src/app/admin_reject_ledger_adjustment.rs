@@ -63,10 +63,3 @@ impl UseCases {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket OXB-3.11: unit: adminRejectLedgerAdjustment closes a pending request without an entry"]
-    fn reject_ledger_adjustment_rules() {}
-}

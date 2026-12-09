@@ -69,10 +69,3 @@ pub(super) async fn admin_request_ledger_adjustment(
         .await?;
     Ok(Json(a.into()))
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket OXB-3.11: http: POST /v1/admin/ledger/adjustments records a pending adjustment"]
-    fn admin_request_ledger_adjustment_http() {}
-}
