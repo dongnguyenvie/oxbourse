@@ -22,7 +22,9 @@ use oxb_infra_eventlog::{EventLog, Subject};
 use oxb_kernel_core::{AppError, SystemClock, codes};
 use oxb_kernel_db::Db;
 use oxb_mod_ledger::Ledger;
-use oxb_mod_ledger::app::{EngineEntry, EnginePosting, EventDecoder, LedgerWriter};
+use oxb_mod_ledger::app::{
+    EngineAccount, EngineEntry, EngineOp, EnginePosting, EventDecoder, LedgerWriter,
+};
 use oxb_mod_ledger_port::{
     AccountKey, Amount, Book, EntryKind, HoldStatus, NewEntry, NewHold, NewPosting, Owner, Side,
     SubBalance, Uuid, WalletType,
@@ -710,7 +712,7 @@ async fn the_deferred_trigger_refuses_what_bypasses_the_ledger() {
 struct Deposits;
 
 impl EventDecoder for Deposits {
-    fn entries(&self, payload: &[u8]) -> Result<Vec<EngineEntry>, AppError> {
+    fn ops(&self, payload: &[u8]) -> Result<Vec<EngineOp>, AppError> {
         let text = std::str::from_utf8(payload).map_err(AppError::internal)?;
         let parts: Vec<&str> = text.split(':').collect();
         let [m, asset, amount, rest @ ..] = parts.as_slice() else {
@@ -724,21 +726,23 @@ impl EventDecoder for Deposits {
         if amount == 0 {
             return Ok(vec![]);
         }
-        let deposit = |n: i128| EngineEntry {
-            kind: EntryKind::Deposit,
-            reference: None,
-            postings: vec![
-                EnginePosting {
-                    account: hot(asset),
-                    side: Side::Debit,
-                    amount: Amount::from_minor(n),
-                },
-                EnginePosting {
-                    account: available(m, asset),
-                    side: Side::Credit,
-                    amount: Amount::from_minor(n),
-                },
-            ],
+        let deposit = |n: i128| {
+            EngineOp::Post(EngineEntry {
+                kind: EntryKind::Deposit,
+                reference: None,
+                postings: vec![
+                    EnginePosting {
+                        account: EngineAccount::Key(hot(asset)),
+                        side: Side::Debit,
+                        amount: Amount::from_minor(n),
+                    },
+                    EnginePosting {
+                        account: EngineAccount::Key(available(m, asset)),
+                        side: Side::Credit,
+                        amount: Amount::from_minor(n),
+                    },
+                ],
+            })
         };
         // `:2` asks for a second entry of the same event (key `…:<seq>:1`)
         Ok(if rest.first() == Some(&"2") {
