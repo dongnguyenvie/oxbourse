@@ -3,18 +3,21 @@ title: "OXB-14.8 Realtime wire shapes: trades side, depth and ticker frames, pri
 id: OXB-14.8
 kind: phase
 plan: OXB-14
-status: todo
+status: done
 area: rust
 model: sonnet
 brainstorm: no
 priority: P1
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-14-8
 blocked_by: [OXB-14.7, OXB-14.6]
 specs: [MKD-13, MKD-25, XAP-21, XUI-8]
 created: 2026-12-09
-updated: "2026-12-09"
+updated: "2026-12-10"
 order: 8
+started: "2026-12-09"
+finished: "2026-12-10"
+minutes: 58
 ---
 
 # OXB-14.8 Realtime wire shapes: trades side, depth and ticker frames, private sequence
@@ -65,3 +68,6 @@ One shape in the spec (fix MKD-25 or the code), core enum for the side, a sequen
 ## Notes
 
 ## Log
+
+- 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 58m: Trade frame now emits lower-case side; MKD-25 reconciled to MKD-13 shapes; XAP-21 private sequence and recent-trades REST seed marked deferred; web restarts list on reconnect
