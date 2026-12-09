@@ -1,4 +1,4 @@
-//! The engine of the `marketdata` service (EXC-20, MKD-1..5, MKD-10, MKD-20): the public trade
+//! The engine of the `marketdata` service (EXC-20, MKD-1..9, MKD-10, MKD-14, MKD-20): the public trade
 //! feeds of `INDEX_FEEDS` (one task each, reconnecting with backoff, `oxb_infra_feeds::run`) send
 //! their ticks into one channel; the index service (`oxb_infra_index::service::run`) computes the
 //! index of `INDEX_SYMBOLS` on the 250 ms grid and appends each tick to the index log on the
@@ -35,11 +35,6 @@ pub(crate) async fn run(
     stop: impl std::future::Future<Output = ()>,
 ) -> Result<(), AppRunError> {
     let market = deps.config.market.clone();
-    let cfg = IndexConfig {
-        stale_ms: market.index_stale_ms,
-        outlier_bps: market.index_outlier_bps,
-        tick_ms: INDEX_TICK_MS,
-    };
     let log: Arc<dyn IndexLog> = Arc::new(EventLogIndex::new(deps.eventlog.clone()));
     let index_metrics = IndexMetrics::new(metrics.registry())
         .map_err(|e| AppRunError::component("marketdata metrics", e))?;
@@ -55,6 +50,8 @@ pub(crate) async fn run(
     } else {
         market.index_feeds.clone()
     };
+    let cfg =
+        index_config(&market, &feed_names).map_err(|e| AppRunError::component("marketdata", e))?;
     for name in &feed_names {
         if !oxb_infra_feeds::spawn(name, &symbols, tick_tx.clone(), &mut feeds) {
             return Err(AppRunError::component(
@@ -98,6 +95,44 @@ pub(crate) async fn run(
         tracing::warn!("marketdata: fan-out cut at the shutdown grace");
     }
     Ok(())
+}
+
+/// The index settings of `market` over the feeds started (MKD-8, MKD-9, MKD-14): refuses a weight
+/// for a feed that is not started, a quorum above the feeds started and a zero total weight.
+fn index_config(
+    market: &oxb_kernel_config::Market,
+    feeds: &[String],
+) -> Result<IndexConfig, String> {
+    if let Some(name) = market.index_weights.keys().find(|k| !feeds.contains(k)) {
+        return Err(format!(
+            "INDEX_WEIGHTS: {name} is not a feed of INDEX_FEEDS ({})",
+            feeds.join(", ")
+        ));
+    }
+    // A source counts once however often it is listed (MKD-9).
+    let distinct = feeds
+        .iter()
+        .collect::<std::collections::BTreeSet<_>>()
+        .len();
+    if market.index_quorum > distinct {
+        return Err(format!(
+            "INDEX_QUORUM: {} is above the {distinct} feeds started",
+            market.index_quorum
+        ));
+    }
+    let cfg = IndexConfig {
+        stale_ms: market.index_stale_ms,
+        outlier_bps: market.index_outlier_bps,
+        tick_ms: INDEX_TICK_MS,
+        quorum: market.index_quorum,
+        weights: market.index_weights.clone(),
+        max_jump_bps: market.index_max_jump_bps,
+        breaker_reset_ms: market.index_breaker_reset_ms,
+    };
+    if feeds.iter().all(|f| cfg.weight(f) == 0) {
+        return Err("INDEX_WEIGHTS: the total weight of the feeds is zero".into());
+    }
+    Ok(cfg)
 }
 
 /// Folds each index tick into the index candles of its symbol and sends it on `index.<symbol>`.

@@ -1,0 +1,7 @@
+{"id":"connid1","type":"welcome"}
+{"id":"1","type":"ack"}
+{"type":"message","topic":"/market/match:BTC-USDT","subject":"trade.l3match","data":{"symbol":"BTC-USDT","price":"64000.1","size":"0.001","side":"buy","time":"1700000000123456789","tradeId":"t1","sequence":"1"}}
+{"id":"2","type":"pong"}
+{"type":"message","topic":"/market/match:ETH-USDT","subject":"trade.l3match","data":{"symbol":"ETH-USDT","price":"3200.55","size":"0.5","side":"sell","time":"1700000000200000000","tradeId":"t2","sequence":"2"}}
+{"type":"notice","topic":"/market/match:ETH-USDT","data":{"info":"unknown frame"}}
+{"type":"message","topic":"/market/match:ETH-USDT","subject":"trade.l3match","data":{"symbol":"ETH-USDT","price":"3200.60","size":"0.1","side":"buy","time":"1700000000210999999","tradeId":"t3","sequence":"3"}}
