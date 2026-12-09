@@ -120,6 +120,8 @@ export default defineNuxtConfig({
       'admin/users/index': false,
       'admin/users/[id]': false,
       'app/home': false,
+      'admin/ledger': false,
+      'app/wallet': false,
     },
     langDir: 'locales',
     locales: [
