@@ -3,18 +3,20 @@ title: "OXB-3.1 Migrations: assets, asset_networks, ledger accounts, entries, po
 id: OXB-3.1
 kind: phase
 plan: OXB-3
-status: todo
+status: in-progress
 area: rust
 model: opus
 brainstorm: no
 priority: P0
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-3-1
 blocked_by: [OXB-2.8]
 specs: [LED-1, LED-2, LED-3, LED-4, LED-40, LED-41, WAL-2]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-09"
 order: 1
+started: "2026-12-09"
+started_at: "2026-12-09T09:15:09.572Z"
 ---
 
 # OXB-3.1 Migrations: assets, asset_networks, ledger accounts, entries, postings (partitioned), balances, conservation trigger
@@ -34,16 +36,17 @@ LED-1, LED-2, LED-3, LED-4, LED-40, LED-41, WAL-2; rules not yet specified are w
 <!-- Only these change. Shared wiring: per-owner files (one registration file per module) rather than
      one list two phases append to; a shared root file (package.json scripts, lockfile) names its owner. -->
 
-- Create:
-- Modify:
+- Create: `apps/rust-api/migrations/20261209160000_ledger_assets_and_ledger.sql`
+- Modify: `apps/rust-api/crates/modules/users/src/domain/registry.rs` (ledger_accounts row), `apps/specs/specs/oxbourse/ledger.md` (LED-3, LED-4, LED-40 detail)
 
 ## Steps
 
-1. <!-- generator commands first where one covers it, then hand edits -->
+1. Write the migration (assets, asset_networks, ledger enums, accounts, partitioned entries/postings, balances, partition function, conservation and append-only triggers).
+2. List ledger_accounts in the user-data registry; spec detail in ledger.md.
 
 ## Acceptance
 
-- [ ] <!-- checkable result -->
+- [x] Migration file present; `pnpm gates:rust` passes
 
 ## Gates
 
@@ -52,4 +55,8 @@ LED-1, LED-2, LED-3, LED-4, LED-40, LED-41, WAL-2; rules not yet specified are w
 
 ## Notes
 
+- No DB run in this phase (no tests rule); OXB-3.11 exercises the triggers. The app role name `oxbourse_app` is revoked only if it exists; the trigger enforces LED-4 regardless.
+
 ## Log
+
+- 2026-12-09 todo → in-progress (Dong Nguyen)
