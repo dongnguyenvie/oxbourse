@@ -16,10 +16,13 @@ impl UseCases {
         &self,
         member_id: Uuid,
     ) -> Result<GetMyLeadPortfolio, AppError> {
-        infra::portfolio_of(self.db.conn(), member_id)
+        let row = infra::portfolio_of(self.db.conn(), member_id)
             .await?
-            .map(Portfolio::from)
-            .ok_or_else(|| AppError::not_found("no lead portfolio"))
+            .ok_or_else(|| AppError::not_found("no lead portfolio"))?;
+        let mut out = Portfolio::from(row);
+        out.moderation_reason =
+            infra::moderation::moderation_reason_of(self.db.conn(), member_id).await?;
+        Ok(out)
     }
 }
 

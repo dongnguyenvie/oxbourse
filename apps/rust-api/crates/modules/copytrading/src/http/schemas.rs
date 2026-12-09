@@ -39,7 +39,7 @@ impl From<Visibility> for VisibilityChoice {
 }
 
 // The status of a lead application (CPY-1).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 #[schema(as = LeadApplicationStatus)]
 pub enum ApplicationStatus {
@@ -49,7 +49,7 @@ pub enum ApplicationStatus {
 }
 
 impl ApplicationStatus {
-    fn of(s: &str) -> Self {
+    pub(super) fn of(s: &str) -> Self {
         match s {
             "approved" => Self::Approved,
             "rejected" => Self::Rejected,
@@ -59,7 +59,7 @@ impl ApplicationStatus {
 }
 
 // The status of a lead portfolio (CPY-50).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 #[schema(as = LeadPortfolioStatus)]
 pub enum PortfolioStatus {
@@ -125,8 +125,30 @@ pub struct PortfolioBody {
     /// Empty: every symbol
     allowed_symbols: Vec<String>,
     status: PortfolioStatus,
+    /// The reason of the last staff moderation, null when never moderated
+    #[schema(nullable = true)]
+    moderation_reason: Option<String>,
     created_at: DateTime<Utc>,
     updated_at: DateTime<Utc>,
+}
+
+impl PortfolioStatus {
+    pub(super) fn as_str(self) -> &'static str {
+        match self {
+            Self::Active => "active",
+            Self::Suspended => "suspended",
+        }
+    }
+}
+
+impl ApplicationStatus {
+    pub(super) fn as_str(self) -> &'static str {
+        match self {
+            Self::Pending => "pending",
+            Self::Approved => "approved",
+            Self::Rejected => "rejected",
+        }
+    }
 }
 
 impl From<Portfolio> for PortfolioBody {
@@ -148,6 +170,7 @@ impl From<Portfolio> for PortfolioBody {
             } else {
                 PortfolioStatus::Active
             },
+            moderation_reason: p.moderation_reason,
             created_at: p.created_at,
             updated_at: p.updated_at,
         }

@@ -3,21 +3,49 @@
 //! sees sqlx. The member operations of OXB-9.1 are `apply_lead_trader`, `get_my_lead_application`,
 //! `get_my_lead_portfolio` and `update_my_lead_portfolio` (CPY-1..3).
 
+mod admin_approve_lead_application;
+mod admin_lead_applications;
+mod admin_lead_portfolios;
+mod admin_reject_lead_application;
+mod admin_restore_lead_portfolio;
+mod admin_set_lead_portfolio_caps;
+mod admin_set_lead_portfolio_hidden;
+mod admin_suspend_lead_portfolio;
 mod apply_lead_trader;
+mod audit;
 mod copy_wallet;
 mod follow_lead_trader;
 mod get_my_lead_application;
 mod get_my_lead_portfolio;
 mod list_my_copy_wallets;
+mod moderate_portfolio;
 mod unfollow_lead_trader;
 mod update_my_copy_wallet;
 mod update_my_lead_portfolio;
 
+pub use admin_approve_lead_application::{
+    AdminApproveLeadApplication, AdminApproveLeadApplicationInput,
+};
+pub use admin_lead_applications::{AdminLeadApplication, AdminLeadApplications};
+pub use admin_lead_portfolios::{AdminLeadPortfolio, AdminLeadPortfolios};
+pub use admin_reject_lead_application::{
+    AdminRejectLeadApplication, AdminRejectLeadApplicationInput,
+};
+pub use admin_restore_lead_portfolio::{AdminRestoreLeadPortfolio, AdminRestoreLeadPortfolioInput};
+pub use admin_set_lead_portfolio_caps::{
+    AdminSetLeadPortfolioCaps, AdminSetLeadPortfolioCapsInput,
+};
+pub use admin_set_lead_portfolio_hidden::{
+    AdminSetLeadPortfolioHidden, AdminSetLeadPortfolioHiddenInput,
+};
+pub use admin_suspend_lead_portfolio::{AdminSuspendLeadPortfolio, AdminSuspendLeadPortfolioInput};
 pub use apply_lead_trader::{ApplyLeadTrader, ApplyLeadTraderInput};
+pub use audit::{Audit, Meta};
 pub use copy_wallet::{CopyAccounts, CopyWallet};
 pub use follow_lead_trader::{FollowLeadTrader, FollowLeadTraderInput};
 pub use get_my_lead_application::GetMyLeadApplication;
 pub use get_my_lead_portfolio::GetMyLeadPortfolio;
+pub use oxb_mod_admin_port::StaffAction;
 pub use unfollow_lead_trader::{UnfollowLeadTrader, UnfollowLeadTraderInput};
 pub use update_my_copy_wallet::{UpdateMyCopyWallet, UpdateMyCopyWalletInput};
 pub use update_my_lead_portfolio::{UpdateMyLeadPortfolio, UpdateMyLeadPortfolioInput};
@@ -106,6 +134,8 @@ pub struct Portfolio {
     pub allowed_symbols: Vec<String>,
     /// `active` or `suspended`.
     pub status: String,
+    /// The reason of the last staff moderation (CPY-50); `None` when never moderated.
+    pub moderation_reason: Option<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -125,6 +155,7 @@ impl From<PortfolioRow> for Portfolio {
             profit_share_bps: r.profit_share_bps,
             allowed_symbols: r.allowed_symbols,
             status: r.status,
+            moderation_reason: None,
             created_at: r.created_at,
             updated_at: r.updated_at,
         }
@@ -138,6 +169,7 @@ pub struct UseCases {
     eligibility: Arc<dyn LeadEligibility>,
     accounts: Arc<dyn CopyAccounts>,
     guards: Arc<Guards>,
+    audit: Arc<dyn Audit>,
 }
 
 impl UseCases {
@@ -148,6 +180,7 @@ impl UseCases {
         eligibility: Arc<dyn LeadEligibility>,
         accounts: Arc<dyn CopyAccounts>,
         guards: Arc<Guards>,
+        audit: Arc<dyn Audit>,
     ) -> Self {
         Self {
             db,
@@ -155,6 +188,7 @@ impl UseCases {
             eligibility,
             accounts,
             guards,
+            audit,
         }
     }
 }

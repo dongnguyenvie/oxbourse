@@ -82,6 +82,7 @@ export const ROUTES = {
     ledger: page('/admin/ledger'),
     markets: page('/admin/markets'),
     futuresRisk: page('/admin/futures-risk'),
+    copyTrading: page('/admin/copy-trading'),
   },
 } as const;
 
@@ -191,5 +192,11 @@ export const ADMIN_NAV = [
     to: ROUTES.admin.futuresRisk,
     icon: 'ShieldAlert',
     permission: PermissionKey.EXCHANGE_RISK_READ,
+  },
+  {
+    labelKey: 'nav.admin.copyTrading',
+    to: ROUTES.admin.copyTrading,
+    icon: 'Users',
+    permission: PermissionKey.EXCHANGE_COPY_WRITE,
   },
 ] as const;
