@@ -180,6 +180,7 @@ impl Rig {
     async fn member(&self) -> (String, String, String) {
         let addr = email("flows");
         let id = seed_user(&self.rt.deps.db, &addr).await;
+        oxb_kernel_testkit::seed_consent(&self.rt.deps.db, &id).await;
         let sid = seed_session(
             &self.rt.deps.db,
             &id,
