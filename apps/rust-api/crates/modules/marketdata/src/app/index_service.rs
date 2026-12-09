@@ -9,6 +9,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use super::{IndexSample, UseCases as CandleWriter};
 use oxb_infra_feeds::Tick;
 use oxb_infra_index::eventlog::EventLogIndex;
 use oxb_infra_index::service::{Outputs, run as run_index};
@@ -16,11 +17,19 @@ use oxb_infra_index::{INDEX_TICK_MS, IndexConfig, IndexLog, IndexMetrics, IndexT
 use oxb_infra_realtime::StreamSender;
 use oxb_kernel_config::MarketFeed;
 use oxb_kernel_platform::Deps;
-use oxb_mod_marketdata::{IndexSample, MarketdataModule, UseCases as CandleWriter};
 use tokio::sync::{broadcast, mpsc};
 use tokio::task::JoinSet;
 
-use crate::AppRunError;
+/// Why the index service did not start (the process refuses to boot on it).
+#[derive(Debug, thiserror::Error)]
+#[error("{0}")]
+pub struct IndexServiceError(String);
+
+impl IndexServiceError {
+    fn component(what: &str, e: impl std::fmt::Display) -> Self {
+        Self(format!("{what}: {e}"))
+    }
+}
 
 /// Ticks waiting between the feeds and the index.
 const FEED_BUFFER: usize = 4_096;
@@ -30,23 +39,24 @@ const FANOUT_BUFFER: usize = 1_024;
 const FANOUT_GRACE: Duration = Duration::from_secs(2);
 
 /// Runs the feeds and the index until `stop` resolves.
-pub(crate) async fn run(
+pub async fn run_index_service(
     deps: Deps,
+    writer: Arc<CandleWriter>,
     metrics: oxb_infra_observability::Metrics,
     stop: impl std::future::Future<Output = ()>,
-) -> Result<(), AppRunError> {
+) -> Result<(), IndexServiceError> {
     let market = deps.config.market.clone();
     let log: Arc<dyn IndexLog> = Arc::new(EventLogIndex::new(deps.eventlog.clone()));
     let index_metrics = IndexMetrics::new(metrics.registry())
-        .map_err(|e| AppRunError::component("marketdata metrics", e))?;
+        .map_err(|e| IndexServiceError::component("marketdata metrics", e))?;
 
     let (tick_tx, tick_rx) = mpsc::channel::<Tick>(FEED_BUFFER);
     let symbols: Vec<&str> = market.index_symbols.iter().map(String::as_str).collect();
     let mut feeds = JoinSet::new();
     let feed_names: Vec<String> = match market.feed {
         MarketFeed::Replay => {
-            crate::marketdata::spawn_replay(&market, tick_tx.clone(), &mut feeds)
-                .map_err(|e| AppRunError::component("marketdata", e))?;
+            super::replay::spawn_replay(&market, tick_tx.clone(), &mut feeds)
+                .map_err(|e| IndexServiceError::component("marketdata", e))?;
             vec!["replay".to_owned()]
         }
         MarketFeed::Live => {
@@ -60,7 +70,7 @@ pub(crate) async fn run(
             };
             for name in &names {
                 if !oxb_infra_feeds::spawn(name, &symbols, tick_tx.clone(), &mut feeds) {
-                    return Err(AppRunError::component(
+                    return Err(IndexServiceError::component(
                         "marketdata",
                         format!(
                             "INDEX_FEEDS: {name} is not one of {}",
@@ -82,7 +92,7 @@ pub(crate) async fn run(
         }
         MarketFeed::Live => index_config(&market, &feed_names),
     }
-    .map_err(|e| AppRunError::component("marketdata", e))?;
+    .map_err(|e| IndexServiceError::component("marketdata", e))?;
     // The index sees its input end once every feed task ends.
     drop(tick_tx);
     tracing::info!(
@@ -92,7 +102,6 @@ pub(crate) async fn run(
     );
 
     let (fan_tx, fan_rx) = broadcast::channel::<IndexTick>(FANOUT_BUFFER);
-    let writer = MarketdataModule::new(&deps).writer();
     let streams: Arc<dyn StreamSender> = deps.hub.clone();
     let fanout = tokio::spawn(fan_out(fan_rx, writer, streams));
 

@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, HashMap};
 use oxb_engine_matching::{CancelReason, Event, OrderId, Remaining, Side};
 use serde_json::json;
 
-use super::levels;
+use super::feed::levels;
 
 /// Depth levels: price in ticks to total lots.
 type Levels = BTreeMap<u64, u128>;

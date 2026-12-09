@@ -2,7 +2,7 @@
 //! it runs
 //!
 //! - the mark feed ([`crate::mark::run_mark`]) on the index (MKD-5) and the perp books, which it
-//!   rebuilds from `evt.perp.<shard>` ([`crate::marketdata::follow_board`]) (RSK-1, RSK-8);
+//!   rebuilds from `evt.perp.<shard>` ([`oxb_mod_marketdata::app::follow_board`]) (RSK-1, RSK-8);
 //! - funding ([`crate::funding::run_funding`]) over the futures positions, each event's payments
 //!   applied once with their ledger entries ([`DeskPositions`], RSK-30..34);
 //! - liquidation: each new mark tick of `evt.mark_<symbol>.0` goes to the symbol's
@@ -70,8 +70,9 @@ use crate::funding::{
     FundingEvent, FundingFeed, FundingFeedError, FundingPositions, FundingSymbol,
 };
 use crate::mark::{MARK_INDEX_MAX_AGE_MS, MarkFeed, MarkLog, MarkSymbol, MarkTick};
-use crate::marketdata::{MarketBoard, follow_board};
 use crate::{AppRunError, Runtime};
+use oxb_mod_marketdata::MarketdataModule;
+use oxb_mod_marketdata::app::{MarketBoard, follow_board};
 use oxb_mod_spot::app::matching_service::PERP_ENGINE;
 
 const COMPONENT: &str = "risk";
@@ -129,7 +130,7 @@ fn use_cases(rt: &Runtime, cfg: &Config) -> UseCases {
         Arc::new(FuturesAudit::new(deps)),
         Arc::new(FuturesBook::new(deps)),
         // the risk service runs no depth feed: the `api` publishes the perp books (FUT-20)
-        Arc::new(FuturesDepth::new(deps)),
+        Arc::new(FuturesDepth::new(MarketdataModule::new(deps).depth())),
         deps.realtime.clone(),
         deps.guards.clone(),
     )

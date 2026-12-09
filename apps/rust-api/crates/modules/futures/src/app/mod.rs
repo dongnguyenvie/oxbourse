@@ -349,16 +349,12 @@ pub trait Feeds: Send + Sync {
     async fn funding(&self, symbol: &str, first: usize) -> Result<Vec<FundingRateRow>, AppError>;
 }
 
-/// The public depth of the perp books (FUT-20, MKD-12, MKD-13): the feed that reads the perp event
-/// records and publishes `depth.<symbol>`, `trades.<symbol>` and `ticker.<symbol>`, and the
-/// snapshot it serves. `oxb_app` implements it over `oxb_app::marketdata` (ENG-581, ENG-583).
+/// The public depth of the perp books (FUT-20, MKD-12, MKD-13): the snapshot the market-data feeds
+/// keep. `oxb_app` implements it over `oxb_mod_marketdata_port` (ENG-583).
 #[async_trait]
 pub trait Depth: Send + Sync {
     /// The top levels of `symbol`; `None` while the feed has not seen the symbol.
     async fn snapshot(&self, symbol: &str) -> Result<Option<GetFuturesDepth>, AppError>;
-
-    /// The feed of each perp shard in `shards`.
-    fn feeds(&self, shards: &[u32]) -> Vec<oxb_kernel_platform::BackgroundTask>;
 }
 
 /// The check of a signed compat request (XAP-7, XAP-30): `oxb_app` implements it over the apikeys
@@ -481,12 +477,6 @@ impl UseCases {
             guards,
             opened: Mutex::new(BTreeSet::new()),
         }
-    }
-
-    /// The public market-data feed of each perp shard of `ENGINE_SHARDS` (FUT-20).
-    pub fn depth_feeds(&self) -> Vec<oxb_kernel_platform::BackgroundTask> {
-        let shards: BTreeSet<u32> = self.engine.shards.values().copied().collect();
-        self.depth.feeds(&shards.into_iter().collect::<Vec<_>>())
     }
 
     /// One projector per shard of `ENGINE_SHARDS` (FUT-13).
