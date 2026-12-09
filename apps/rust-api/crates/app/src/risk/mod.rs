@@ -71,8 +71,8 @@ use crate::funding::{
 };
 use crate::mark::{MARK_INDEX_MAX_AGE_MS, MarkFeed, MarkLog, MarkSymbol, MarkTick};
 use crate::marketdata::{MarketBoard, follow_board};
-use crate::matching::PERP_ENGINE;
 use crate::{AppRunError, Runtime};
+use oxb_mod_spot::app::matching_service::PERP_ENGINE;
 
 const COMPONENT: &str = "risk";
 

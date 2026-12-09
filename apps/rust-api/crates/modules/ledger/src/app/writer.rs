@@ -13,7 +13,8 @@ use oxb_infra_eventlog::{EventLog, Record, Subject};
 use oxb_kernel_core::{AppError, Clock};
 use oxb_kernel_db::{Db, Tx};
 use oxb_mod_ledger_port::{
-    AccountKey, Amount, EntryKind, HoldCapture, NewEntry, NewPosting, Owner, Side, SubBalance, Uuid,
+    AccountKey, EngineAccount, EngineEntry, EngineOp, EventDecoder, HoldCapture, NewEntry,
+    NewPosting, Side, Uuid,
 };
 use tokio::sync::mpsc;
 
@@ -23,58 +24,6 @@ use crate::infra;
 /// Most events applied in one transaction (LED-21): small, so the shared rows a batch locks (a
 /// member's balances, the `fees` account) are held only briefly.
 pub const BATCH_MAX: usize = 100;
-
-/// The account of an engine posting (LED-13, LED-22).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum EngineAccount {
-    /// The account of this key, opened on first use.
-    Key(AccountKey),
-    /// The `locked` account of the open hold with this reference; the posting is a debit and its
-    /// amount is captured from the hold (LED-13).
-    Hold(String),
-    /// The account of `owner` and `sub_balance` in the asset, book and wallet of the open hold
-    /// with reference `hold`.
-    BesideHold {
-        hold: String,
-        owner: Owner,
-        sub_balance: SubBalance,
-    },
-}
-
-/// One posting an engine event asks for.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EnginePosting {
-    pub account: EngineAccount,
-    pub side: Side,
-    pub amount: Amount,
-}
-
-/// One entry an engine event asks for; the writer gives it its key.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EngineEntry {
-    pub kind: EntryKind,
-    pub reference: Option<String>,
-    pub postings: Vec<EnginePosting>,
-}
-
-/// What an engine event asks of the ledger; each takes the next key of the event (LED-22).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum EngineOp {
-    /// Post this entry.
-    Post(EngineEntry),
-    /// Release what the open hold with this reference has left (LED-11, LED-13); none open → no-op.
-    Release(String),
-}
-
-/// Turns one engine event into what it asks of the ledger (nothing for an event that moves no
-/// money). Each engine supplies its own; it is pure, so a replay decodes the same operations.
-pub trait EventDecoder: Send + Sync {
-    /// The operations of the event `payload`, in order.
-    ///
-    /// # Errors
-    /// An event that cannot be decoded: the writer stops (LED-22).
-    fn ops(&self, payload: &[u8]) -> Result<Vec<EngineOp>, AppError>;
-}
 
 /// The idempotency key of the `index`-th entry of event `seq` (LED-20): `<engine>:<shard>:<seq>`,
 /// then `:<index>` for the second entry on.

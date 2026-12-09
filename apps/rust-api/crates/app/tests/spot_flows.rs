@@ -29,7 +29,6 @@ use oxb_app::Runtime;
 use oxb_app::adapters::{
     LedgerAdmin, SpotAssets, SpotAudit, SpotDepth, SpotLedger, SpotMatching, SpotNotify,
 };
-use oxb_app::matching::{MemorySnapshotStore, ShardSettings, run_shard};
 use oxb_infra_eventlog::memory::MemoryEventLog;
 use oxb_kernel_config::{Config, Vars};
 use oxb_kernel_core::{AppError, Clock, FixedClock};
@@ -39,6 +38,7 @@ use oxb_mod_ledger::port::{
     SubBalance, WalletType,
 };
 use oxb_mod_ledger::{Ledger, LedgerModule};
+use oxb_mod_spot::app::matching_service::{MemorySnapshotStore, ShardSettings, run_shard};
 use oxb_mod_spot::app::{Answers, Engine, Matching, PlaceSpotOrderInput, UseCases};
 use oxb_mod_spot::domain::{
     Answer, EngineEvent, EngineOrder, MarketSpec, OrderRequest, OrderStatus, OrderType, Outcome,
