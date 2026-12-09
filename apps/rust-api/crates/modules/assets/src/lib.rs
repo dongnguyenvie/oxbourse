@@ -1,5 +1,5 @@
 //! `oxb_mod_assets`: the asset registry (WAL-2..4, WAL-6): the public reads `listAssets` and
-//! `getAsset`, the registry cache dropped by `assets.changed`, and the [`AssetsReader`] other
+//! `getAsset`, the staff operations `admin*` (XAD-12), the registry cache dropped by `assets.changed`, and the [`AssetsReader`] other
 //! modules consume through `oxb_mod_assets_port`.
 //!
 //! Layout every module follows (RB-1 Design):
@@ -23,7 +23,7 @@ use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, 
 use oxb_mod_assets_port::{CHANGED, Changed};
 
 pub use crate::app::AssetsReader;
-use crate::app::UseCases;
+use crate::app::{Audit, UseCases};
 use crate::domain::LANE;
 
 /// The module name: the tag of its operations and its job lane.
@@ -36,7 +36,7 @@ pub struct AssetsModule {
 
 impl AssetsModule {
     /// Wires the use cases on the shared components.
-    pub fn new(deps: &Deps) -> Self {
+    pub fn new(deps: &Deps, audit: Arc<dyn Audit>) -> Self {
         Self {
             cases: Arc::new(UseCases::new(
                 Arc::new(infra::PgStore),
@@ -44,6 +44,8 @@ impl AssetsModule {
                 deps.cache.clone(),
                 deps.clock.clone(),
                 deps.events.clone(),
+                audit,
+                deps.guards.clone(),
             )),
         }
     }
@@ -92,8 +94,8 @@ mod tests {
     use oxb_kernel_core::FixedClock;
     use oxb_kernel_db::{Conn, Db, DbError, DbOptions};
 
-    use crate::app::{Repository, UseCases};
-    use crate::domain::Asset;
+    use crate::app::{Audit, Repository, UseCases};
+    use crate::domain::{Asset, AssetChanges, NetworkChanges, NewAsset, NewNetwork};
 
     struct Fake {
         reads: AtomicUsize,
@@ -112,6 +114,56 @@ mod tests {
                 networks: vec![],
             };
             Ok(vec![asset("ETH", true), asset("OLD", false)])
+        }
+
+        async fn find_asset(&self, _: Conn<'_>, _: &str) -> Result<Option<Asset>, DbError> {
+            Ok(None)
+        }
+
+        async fn insert_asset(&self, _: Conn<'_>, _: &str, _: &NewAsset) -> Result<(), DbError> {
+            Ok(())
+        }
+
+        async fn update_asset(
+            &self,
+            _: Conn<'_>,
+            _: &str,
+            _: &AssetChanges,
+        ) -> Result<bool, DbError> {
+            Ok(false)
+        }
+
+        async fn insert_network(
+            &self,
+            _: Conn<'_>,
+            _: &str,
+            _: &str,
+            _: &NewNetwork,
+        ) -> Result<bool, DbError> {
+            Ok(false)
+        }
+
+        async fn update_network(
+            &self,
+            _: Conn<'_>,
+            _: &str,
+            _: &str,
+            _: &NetworkChanges,
+        ) -> Result<bool, DbError> {
+            Ok(false)
+        }
+    }
+
+    struct NoAudit;
+
+    #[async_trait]
+    impl Audit for NoAudit {
+        async fn record(
+            &self,
+            _: &mut oxb_kernel_db::Tx<'_>,
+            _: oxb_mod_admin_port::StaffAction,
+        ) -> Result<(), oxb_kernel_core::AppError> {
+            Ok(())
         }
     }
 
@@ -135,6 +187,8 @@ mod tests {
             Arc::new(MemoryCache::new(10)),
             Arc::new(FixedClock::new(std::time::SystemTime::now().into())),
             Arc::new(NoEvents),
+            Arc::new(NoAudit),
+            Arc::new(oxb_kernel_http::Guards::new()),
         )
     }
 
