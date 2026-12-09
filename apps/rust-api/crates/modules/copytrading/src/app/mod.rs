@@ -19,7 +19,10 @@ pub use copy_wallet::{CopyAccounts, CopyWallet};
 pub use follow_lead_trader::{FollowLeadTrader, FollowLeadTraderInput};
 pub use get_my_lead_application::GetMyLeadApplication;
 pub use get_my_lead_portfolio::GetMyLeadPortfolio;
-pub use mirror::{CopyOrder, CopyPlaced, MirrorEngine, MirrorVenue, VenueFill, VenueMarket};
+pub use mirror::{
+    BATCH, CopyOrder, CopyPlaced, MAX_BATCHES, MirrorEngine, MirrorVenue, VenueFill, VenueMarket,
+    Worked,
+};
 pub use unfollow_lead_trader::{UnfollowLeadTrader, UnfollowLeadTraderInput};
 pub use update_my_copy_wallet::{UpdateMyCopyWallet, UpdateMyCopyWalletInput};
 pub use update_my_lead_portfolio::{UpdateMyLeadPortfolio, UpdateMyLeadPortfolioInput};

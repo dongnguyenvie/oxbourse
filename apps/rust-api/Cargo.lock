@@ -3839,6 +3839,7 @@ dependencies = [
  "async-trait",
  "axum",
  "chrono",
+ "futures-util",
  "oxb_kernel_core",
  "oxb_kernel_db",
  "oxb_kernel_http",
