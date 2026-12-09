@@ -204,8 +204,260 @@ pub async fn replay_feed<F: PriceFeed>(
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
+    use std::str::FromStr;
+
+    use oxb_infra_eventlog::memory::MemoryEventLog;
+    use oxb_infra_feeds::replay::{Pace, ReplayFeed};
+    use rust_decimal::Decimal;
+
+    use super::*;
+    use crate::eventlog::EventLogIndex;
+    use crate::{INDEX_STALE_MS, SourceStatus};
+
+    const FIXTURE: &str = include_str!("../../feeds/fixtures/btcusdt.jsonl");
+
+    fn fixture_ticks() -> Vec<Tick> {
+        FIXTURE
+            .lines()
+            .map(|l| serde_json::from_str(l).unwrap())
+            .collect()
+    }
+
+    /// A seeded stream of ticks from four sources over three symbols, with jitter, gaps, one
+    /// source that goes silent, one that is sometimes far off, and a late (older) tick now and
+    /// then. xorshift: fixed seed, fixed stream.
+    fn synthetic(n: usize, seed: u64) -> Vec<Tick> {
+        synthetic_with(n, seed, true)
+    }
+
+    fn synthetic_with(n: usize, seed: u64, with_late: bool) -> Vec<Tick> {
+        let mut x = seed | 1;
+        let mut next = move || {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            x
+        };
+        let sources = ["alpha", "beta", "gamma", "delta"];
+        let symbols = [
+            ("BTCUSDT", 6_400_000i64),
+            ("ETHUSDT", 320_000),
+            ("SOLUSDT", 15_000),
+        ];
+        let mut ts = 1_700_000_000_000i64;
+        let mut out = Vec::with_capacity(n);
+        for i in 0..n {
+            ts += i64::try_from(next() % 120).unwrap();
+            let (symbol, base) = symbols[usize::try_from(next() % 3).unwrap()];
+            let si = usize::try_from(next() % 4).unwrap();
+            if si == 3 && (i / 500) % 2 == 1 {
+                continue; // `delta` is silent in every other block of 500
+            }
+            let drift = i64::try_from(next() % 200).unwrap() - 100;
+            let mut cents = base + drift * base / 100_000;
+            if si == 2 && next() % 50 == 0 {
+                cents = cents * 105 / 100; // a 5 % spike on `gamma`
+            }
+            let late = if next() % 40 == 0 && with_late {
+                400
+            } else {
+                0
+            };
+            out.push(Tick {
+                source: sources[si].to_owned(),
+                symbol: symbol.to_owned(),
+                price: Decimal::new(cents, 2),
+                ts_ms: ts - late,
+            });
+        }
+        out
+    }
+
+    fn json(ticks: &[IndexTick]) -> String {
+        ticks
+            .iter()
+            .map(|t| serde_json::to_string(t).unwrap())
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
     #[test]
-    #[ignore = "test ticket OXB-4.9: replaying the same file twice gives the same index ticks"]
-    fn replay_is_deterministic() {}
+    #[ignore = "bug filed from OXB-4.9: grid_ceil overflows on a timestamp near i64::MAX"]
+    fn grid_ceil_does_not_overflow() {
+        assert_eq!(grid_ceil(i64::MAX, 250) % 250, 0);
+    }
+
+    #[test]
+    fn grid_helpers() {
+        assert_eq!(grid_ceil(1000, 250), 1000);
+        assert_eq!(grid_ceil(1001, 250), 1250);
+        assert_eq!(grid_ceil(-1, 250), 0);
+        assert_eq!(grid_floor(1249, 250), 1000);
+        assert_eq!(grid_floor(-1, 250), -250);
+        assert_eq!(grid_ceil(5, 0), 5, "a zero step is one");
+    }
+
+    #[test]
+    fn replay_fixture_is_exact() {
+        let out = replay(IndexConfig::default(), fixture_ticks(), None);
+        // 1000: only `alpha` has spoken (degraded). 1250: the three latest prices; the ticks of
+        // 1270 and 1290 are after the step and wait for a grid time that never comes.
+        assert_eq!(out.len(), 2, "{out:?}");
+        assert_eq!(out[0].id, "index.BTCUSDT.1000");
+        assert_eq!(out[0].price, Decimal::from_str("64000.1").unwrap());
+        assert!(out[0].degraded);
+        assert_eq!(out[1].id, "index.BTCUSDT.1250");
+        assert_eq!(out[1].price, Decimal::from_str("64001.5").unwrap());
+        assert!(!out[1].degraded);
+        assert_eq!(out[1].sources.len(), 3);
+    }
+
+    #[test]
+    fn replay_is_deterministic() {
+        let ticks = synthetic(6000, 0x00C0_FFEE);
+        let first = replay(IndexConfig::default(), ticks.clone(), None);
+        assert!(
+            first.len() > 1000,
+            "enough ticks to mean something: {}",
+            first.len()
+        );
+        for _ in 0..3 {
+            assert_eq!(
+                json(&replay(IndexConfig::default(), ticks.clone(), None)),
+                json(&first)
+            );
+        }
+        // A different seed is a different stream, so the equality above is not vacuous.
+        let other = replay(IndexConfig::default(), synthetic(6000, 7), None);
+        assert_ne!(json(&other), json(&first));
+    }
+
+    #[test]
+    fn replay_output_is_grid_ordered_with_unique_ids() {
+        let out = replay(IndexConfig::default(), synthetic(4000, 42), None);
+        let mut seen = std::collections::BTreeSet::new();
+        let mut last: std::collections::BTreeMap<String, i64> = std::collections::BTreeMap::new();
+        for t in &out {
+            assert_eq!(t.at_ms % 250, 0, "{}", t.id);
+            assert_eq!(t.id, IndexTick::event_id(&t.symbol, t.at_ms));
+            assert!(seen.insert(t.id.clone()), "duplicate id {}", t.id);
+            let prev = last.insert(t.symbol.clone(), t.at_ms);
+            assert!(
+                prev.is_none_or(|p| t.at_ms > p),
+                "{} not after {prev:?}",
+                t.id
+            );
+            assert!(t.price > Decimal::ZERO);
+            assert!(!t.sources.is_empty());
+            // No source in the median is stale at the step.
+            for s in &t.sources {
+                let fresh = t.at_ms - s.ts_ms <= INDEX_STALE_MS;
+                assert_eq!(
+                    s.status != SourceStatus::Stale,
+                    fresh,
+                    "{} {}",
+                    t.id,
+                    s.source
+                );
+            }
+        }
+        // The whole output is also in non-decreasing grid order across symbols.
+        assert!(out.windows(2).all(|w| w[0].at_ms <= w[1].at_ms));
+    }
+
+    #[test]
+    fn incremental_push_equals_batch_replay() {
+        let ticks = synthetic(3000, 99);
+        let batch = replay(IndexConfig::default(), ticks.clone(), None);
+        let mut r = Replayer::new(IndexConfig::default());
+        let mut inc: Vec<IndexTick> = Vec::new();
+        for t in &ticks {
+            inc.extend(r.push(t, None));
+        }
+        inc.extend(r.finish(None));
+        assert_eq!(json(&inc), json(&batch));
+        // `finish` twice adds nothing.
+        assert!(r.finish(None).is_empty());
+    }
+
+    #[tokio::test]
+    async fn replay_feed_equals_replay_of_the_same_ticks() {
+        let ticks = synthetic(2000, 5);
+        let jsonl: String = ticks
+            .iter()
+            .map(|t| serde_json::to_string(t).unwrap() + "\n")
+            .collect();
+        let mut feed = ReplayFeed::from_jsonl(&jsonl, Pace::Instant).unwrap();
+        let from_feed = replay_feed(&mut feed, IndexConfig::default(), None)
+            .await
+            .unwrap();
+        // Replaying the same feed again (connect rewinds) gives the same ticks too.
+        let again = replay_feed(&mut feed, IndexConfig::default(), None)
+            .await
+            .unwrap();
+        let direct = replay(IndexConfig::default(), ticks, None);
+        assert_eq!(json(&from_feed), json(&direct));
+        assert_eq!(json(&again), json(&direct));
+    }
+
+    #[tokio::test]
+    async fn replayed_into_the_log_twice_stores_once() {
+        let ticks = replay(IndexConfig::default(), synthetic(3000, 11), None);
+        let log = Arc::new(MemoryEventLog::new());
+        let idx = EventLogIndex::new(log.clone());
+        for _ in 0..2 {
+            for t in &ticks {
+                idx.append(t).await.unwrap();
+            }
+        }
+        // The log holds each tick once: reading by time returns what a replay produced.
+        for sym in ["BTCUSDT", "ETHUSDT", "SOLUSDT"] {
+            let want: Vec<&IndexTick> = ticks.iter().filter(|t| t.symbol == sym).collect();
+            let subject = crate::eventlog::subject(sym).unwrap();
+            let seq = oxb_infra_eventlog::EventLog::last_seq(log.as_ref(), &subject)
+                .await
+                .unwrap();
+            assert_eq!(seq, want.len() as u64, "{sym}");
+            let latest = idx.latest(sym).await.unwrap().unwrap();
+            assert_eq!(&latest, *want.last().unwrap());
+            let mid = want[want.len() / 2];
+            assert_eq!(
+                &idx.first_at_or_after(sym, mid.at_ms)
+                    .await
+                    .unwrap()
+                    .unwrap(),
+                mid
+            );
+        }
+    }
+
+    #[test]
+    fn replay_from_disk_order_independence_of_symbols() {
+        // Interleaving of symbols in the file does not change any one symbol's series.
+        // No late ticks: a timestamp behind the file order is seen by whichever step comes next
+        // in the file, which depends on the other symbols.
+        let ticks = synthetic_with(3000, 21, false);
+        let all = replay(IndexConfig::default(), ticks.clone(), None);
+        let only: Vec<Tick> = ticks
+            .iter()
+            .filter(|t| t.symbol == "ETHUSDT")
+            .cloned()
+            .collect();
+        let eth_alone = replay(IndexConfig::default(), only, None);
+        let eth_in_all: Vec<&IndexTick> = all.iter().filter(|t| t.symbol == "ETHUSDT").collect();
+        // The grid starts at the first tick of the file, so the alone run may start later or end
+        // earlier; the ticks of the overlap must be equal.
+        let by_id: std::collections::BTreeMap<&str, &&IndexTick> =
+            eth_in_all.iter().map(|t| (t.id.as_str(), t)).collect();
+        let mut compared = 0;
+        for t in &eth_alone {
+            if let Some(o) = by_id.get(t.id.as_str()) {
+                assert_eq!(t, **o, "{}", t.id);
+                compared += 1;
+            }
+        }
+        assert!(compared > 100, "{compared}");
+    }
 }
