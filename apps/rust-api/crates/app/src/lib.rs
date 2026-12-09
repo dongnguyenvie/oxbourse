@@ -13,6 +13,8 @@
 //! - [`service`]: the engine services of EXC-20 (skeletons) and [`run_service`], one per binary.
 //! - [`matching`]: the spot matching service: shards over the event log, one thread per book,
 //!   snapshots and replay, backpressure (EXC-23, EXC-24, EXC-28).
+//! - [`funding`]: perp funding from the recorded marks: premium samples, 8 h rate, payments as
+//!   ledger entries once per (symbol, funding time) (RSK-30..33).
 //! - [`marketdata`]: public depth, trades and ticker from the engine events (MKD-10, MKD-12).
 //! - [`single`]: [`run_single`], every service as a task of one process (`DEPLOY_MODE=single`).
 //! - [`metrics`]: [`MetricsSet`], the `GET /metrics` of one or several services (OBS-3).
@@ -23,6 +25,7 @@ pub mod adapters;
 pub mod deploy;
 pub mod drivers;
 mod error;
+pub mod funding;
 pub mod mark;
 pub mod marketdata;
 pub mod matching;

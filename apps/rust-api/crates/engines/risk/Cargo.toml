@@ -5,8 +5,9 @@ edition = "2024"
 rust-version.workspace = true
 publish = false
 
-# Pure perp risk math (RSK-2..13): positions, entry value, PnL, isolated margin and leverage. No IO, no
-# async, no clock; integer quote minor units from `oxb_kernel_money`, units from the matching spec.
+# Pure perp risk math (RSK-2..13, RSK-30..33): positions, entry value, PnL, isolated margin,
+# leverage and funding. No IO, no async, no clock; integer quote minor units from
+# `oxb_kernel_money`, units from the matching spec.
 
 # Strict profile (OSS-7): copied from `oxb_kernel_money`; `check:lint-profile` enforces it.
 [lints.rust]
