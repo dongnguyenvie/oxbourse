@@ -19,15 +19,19 @@ mod apikeys;
 mod appconfig;
 mod assets;
 mod auth;
+mod binary;
+mod faucet;
 mod files;
 mod futures;
 mod ledger;
 mod marketdata;
 mod notifications;
+mod paper;
 mod realtime;
 mod spot;
 mod support;
 mod users;
+mod wallet;
 
 pub(crate) use users::consumers as users_consumers;
 
@@ -45,6 +49,10 @@ pub fn build(deps: &Deps) -> Result<Vec<Box<dyn Module>>, AppRunError> {
         notifications::module(deps),
         assets::module(deps),
         ledger::module(deps),
+        wallet::module(deps),
+        faucet::module(deps),
+        paper::module(deps),
+        binary::module(deps),
         marketdata::module(deps),
         spot::module(deps),
         apikeys::module(deps),

@@ -1,0 +1,6 @@
+{"time":1700000000,"time_ms":1700000000100,"channel":"spot.trades","event":"subscribe","result":{"status":"success"}}
+{"time":1700000001,"time_ms":1700000001000,"channel":"spot.trades","event":"update","result":{"id":101,"create_time":1700000001,"create_time_ms":"1700000001234.567","side":"buy","currency_pair":"BTC_USDT","amount":"0.001","price":"64000.10"}}
+{"time":1700000001,"channel":"spot.pong","event":"","error":null,"result":null}
+{"time":1700000002,"time_ms":1700000002000,"channel":"spot.trades","event":"update","result":{"id":102,"create_time":1700000002,"create_time_ms":"1700000002001.2","side":"sell","currency_pair":"ETH_USDT","amount":"0.5","price":"3200.55"}}
+{"time":1700000003,"channel":"spot.unknown_channel","event":"update","result":{"foo":"bar"}}
+{"time":1700000003,"time_ms":1700000003000,"channel":"spot.trades","event":"update","result":{"id":103,"create_time":1700000003,"create_time_ms":"1700000003500","side":"buy","currency_pair":"ETH_USDT","amount":"0.1","price":"3200.60"}}

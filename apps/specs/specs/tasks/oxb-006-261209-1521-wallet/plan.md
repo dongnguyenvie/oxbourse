@@ -54,7 +54,8 @@ Spec: `apps/specs/specs/oxbourse/` — WAL-0, WAL-10, WAL-20, WAL-30 and the rul
 | [OXB-6.8](./phase-08-chain-reconciliation-liabilities-vs-hot-cold) | Chain reconciliation: liabilities vs hot, cold and unswept balances | rust | sonnet | no | OXB-6.4, OXB-3.6 |
 | [OXB-6.9](./phase-09-web-deposit-and-withdraw-screens-with) | Web: deposit and withdraw screens with OTP step-up | web | sonnet | no | OXB-6.3, OXB-6.5 |
 | [OXB-6.10](./phase-10-admin-withdrawals-queue-with-four-eyes) | Admin: withdrawals queue with four-eyes | web | sonnet | no | OXB-6.5 |
-| [OXB-6.11](./phase-11-test-anvil-end-to-end-deposit) | Test: Anvil end-to-end deposit, withdraw, reorg | test | opus | no | OXB-6.1, OXB-6.2, OXB-6.3, OXB-6.4, OXB-6.5, OXB-6.6, OXB-6.7, OXB-6.8, OXB-6.9, OXB-6.10 |
+| [OXB-6.11](./phase-11-test-anvil-end-to-end-deposit) | Test: Anvil end-to-end deposit, withdraw, reorg | test | opus | no | OXB-6.1, OXB-6.2, OXB-6.3, OXB-6.4, OXB-6.5, OXB-6.6, OXB-6.7, OXB-6.8, OXB-6.9, OXB-6.10, OXB-6.12 |
+| [OXB-6.12](./phase-12-fix-native-transfer-gas-from-eth) | Fix: Native transfer gas from eth_estimateGas, not a fixed 21000 | rust | haiku | no | — |
 <!-- phases:end -->
 
 ## Success criteria
