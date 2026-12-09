@@ -1,13 +1,13 @@
 //! The process role and the deploy refusals (ENG-488, ENG-584).
 //!
-//! - `DEPLOY_MODE=single`: one `rb_bin_api` process with the workers on (the default).
-//! - `DEPLOY_MODE=cluster`: any number of `rb_bin_api --worker=false` plus `rb_bin_worker`
-//!   processes on the redis drivers (`rb_kernel_config` refuses cluster on memory drivers or
+//! - `DEPLOY_MODE=single`: one `oxb_bin_api` process with the workers on (the default).
+//! - `DEPLOY_MODE=cluster`: any number of `oxb_bin_api --worker=false` plus `oxb_bin_worker`
+//!   processes on the redis drivers (`oxb_kernel_config` refuses cluster on memory drivers or
 //!   without `REDIS_URL`).
 //! - Workers off with `QUEUE_DRIVER=memory` refuses to boot whatever the mode: nothing would run
 //!   the jobs.
 
-use rb_kernel_config::Config;
+use oxb_kernel_config::Config;
 
 use crate::AppRunError;
 
@@ -21,12 +21,12 @@ pub struct Role {
 }
 
 impl Role {
-    /// `rb_bin_api`: HTTP, and the workers when `worker`.
+    /// `oxb_bin_api`: HTTP, and the workers when `worker`.
     pub fn api(worker: bool) -> Self {
         Self { http: true, worker }
     }
 
-    /// `rb_bin_worker`: the workers, no HTTP.
+    /// `oxb_bin_worker`: the workers, no HTTP.
     pub fn worker() -> Self {
         Self {
             http: false,
@@ -50,7 +50,7 @@ pub fn worker_flag(
                 Some(v) => v,
                 None => {
                     return Err(AppRunError::Build(format!(
-                        "unknown argument {a:?} (usage: rb_bin_api [--worker[=true|false]])"
+                        "unknown argument {a:?} (usage: oxb_bin_api [--worker[=true|false]])"
                     )));
                 }
             },

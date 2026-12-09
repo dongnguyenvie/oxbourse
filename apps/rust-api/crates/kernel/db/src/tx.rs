@@ -132,7 +132,7 @@ pub type TxFuture<'t, T, E> = Pin<Box<dyn Future<Output = Result<T, E>> + Send +
 /// cannot promise `Send` yet).
 ///
 /// ```no_run
-/// # use rb_kernel_db::{Db, DbError, in_tx};
+/// # use oxb_kernel_db::{Db, DbError, in_tx};
 /// async fn rename(db: &Db, id: i64, name: String) -> Result<(), DbError> {
 ///     in_tx(db, |tx| Box::pin(async move {
 ///         sqlx::query("UPDATE things SET name = $2 WHERE id = $1")

@@ -1,0 +1,27 @@
+[package]
+name = "oxb_infra_eventlog"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Drivers behind features (ENG-587): `memory` (single mode) and `jetstream` (cluster, EXC-21).
+# `contract` is the shared driver suite both run.
+[features]
+default = ["memory"]
+memory = []
+jetstream = ["dep:async-nats", "dep:futures-util", "dep:tracing"]
+contract = []
+
+[dependencies]
+async-trait.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+async-nats = { workspace = true, optional = true }
+futures-util = { workspace = true, optional = true }
+tracing = { workspace = true, optional = true }
+
+[dev-dependencies]
+oxb_infra_eventlog = { path = ".", features = ["memory", "jetstream", "contract"] }
+
+[lints]
+workspace = true

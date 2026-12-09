@@ -1,4 +1,4 @@
-//! `rb_infra_sms`: SMS sender trait for phone sign-in with a twilio driver, a stub (log) driver and
+//! `oxb_infra_sms`: SMS sender trait for phone sign-in with a twilio driver, a stub (log) driver and
 //! the email-sandbox driver, each behind a cargo feature (RB-1 Design). Nothing is sent by building
 //! a request.
 
@@ -73,7 +73,7 @@ mod tests {
     mod sandbox {
         use std::sync::{Arc, Mutex};
 
-        use rb_infra_mailer::{BoxFuture, MailError, Mailer, Message};
+        use oxb_infra_mailer::{BoxFuture, MailError, Mailer, Message};
 
         use super::*;
 

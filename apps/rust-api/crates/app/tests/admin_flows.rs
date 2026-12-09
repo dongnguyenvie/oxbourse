@@ -1,5 +1,5 @@
 //! Flow tests of RB-4.7 on the booted app (memory drivers, a Postgres migrated by
-//! `rb_bin_cli migrate` through `TEST_DATABASE_URL`, skipped when unset): sign-in with a stored
+//! `oxb_bin_cli migrate` through `TEST_DATABASE_URL`, skipped when unset): sign-in with a stored
 //! Argon2id hash, the metrics jobs against `daily_metrics`, and the audit rows' transaction. The
 //! HTTP matrix lives in `admin_http.rs`; the shared harness in `admin_common`.
 
@@ -13,13 +13,13 @@ use std::sync::{Arc, Mutex};
 use admin_common::*;
 use async_trait::async_trait;
 use chrono::{TimeZone, Utc};
-use rb_infra_audit::AuditEvent;
-use rb_infra_queue::{BoxFuture, EnqueueOptions, Queue, QueueError};
-use rb_kernel_core::enums::AdminMetric;
-use rb_kernel_core::{AppError, FixedClock};
-use rb_mod_admin::app::{MetricDay, MetricSource, MetricValue, Metrics, MetricsComponents};
-use rb_mod_admin::domain::jobs::{INITIAL_BACKFILL_ID, METRICS_BACKFILL, MetricsBackfillPayload};
-use rb_mod_admin::infra::PgDailyMetrics;
+use oxb_infra_audit::AuditEvent;
+use oxb_infra_queue::{BoxFuture, EnqueueOptions, Queue, QueueError};
+use oxb_kernel_core::enums::AdminMetric;
+use oxb_kernel_core::{AppError, FixedClock};
+use oxb_mod_admin::app::{MetricDay, MetricSource, MetricValue, Metrics, MetricsComponents};
+use oxb_mod_admin::domain::jobs::{INITIAL_BACKFILL_ID, METRICS_BACKFILL, MetricsBackfillPayload};
+use oxb_mod_admin::infra::PgDailyMetrics;
 use serde_json::json;
 
 macro_rules! app {
@@ -27,7 +27,7 @@ macro_rules! app {
         match app().await {
             Some(a) => a,
             None => {
-                eprintln!("skipped: set TEST_DATABASE_URL (after `rb_bin_cli migrate`)");
+                eprintln!("skipped: set TEST_DATABASE_URL (after `oxb_bin_cli migrate`)");
                 return;
             }
         }
@@ -41,11 +41,11 @@ const GO_HASH: &str = "$argon2id$v=19$m=65536,t=3,p=4$Vs+oLV1XgF/C5cm1Du6sJA$0f7
 #[tokio::test]
 async fn go_hashed_password_signs_in_through_totp_to_an_authorized_call() {
     let a = app!();
-    let email = rb_kernel_testkit::email("staff-gohash");
-    let secret = rb_mod_admin::domain::totp::new_totp_secret();
+    let email = oxb_kernel_testkit::email("staff-gohash");
+    let secret = oxb_mod_admin::domain::totp::new_totp_secret();
     let enc = a.rt.deps.cipher.encrypt(&secret).unwrap();
     let id =
-        rb_kernel_testkit::seed_staff(&a.rt.deps.db, &email, "admin", GO_HASH, Some(&enc)).await;
+        oxb_kernel_testkit::seed_staff(&a.rt.deps.db, &email, "admin", GO_HASH, Some(&enc)).await;
     let r = a
         .call(
             "POST",
@@ -98,7 +98,7 @@ fn action(actor: &str, name: &str, entity: &str) -> AuditEvent {
         before_state: None,
         after_state: Some(json!({"status": "x"})),
         actor_ip: Some("203.0.113.9".to_owned()),
-        user_agent: Some("rb-test".to_owned()),
+        user_agent: Some("oxb-test".to_owned()),
         created_at: None,
     }
 }
@@ -116,7 +116,7 @@ async fn audit_row_lives_and_dies_with_its_transaction() {
     let a = app!();
     let actor = a.staff("admin").await;
     let rec = a.rt.deps.audit.clone();
-    let entity = rb_kernel_core::ids::new_string();
+    let entity = oxb_kernel_core::ids::new_string();
     // rolled back: no row
     let mut tx = a.rt.deps.db.begin().await.unwrap();
     rec.write(&mut tx, action(&actor.id, "admin.disable", &entity))
@@ -139,7 +139,7 @@ async fn audit_row_lives_and_dies_with_its_transaction() {
     .await
     .unwrap();
     assert!(ip.is_some_and(|v| !v.contains("203.0.113.9")));
-    assert!(ua.is_some_and(|v| v != "rb-test"));
+    assert!(ua.is_some_and(|v| v != "oxb-test"));
 }
 
 #[tokio::test]
@@ -173,7 +173,7 @@ async fn refused_account_change_leaves_no_audit_row() {
     .unwrap();
     assert_eq!(before, after);
     // a successful one writes exactly one
-    let email = rb_kernel_testkit::email("audited");
+    let email = oxb_kernel_testkit::email("audited");
     let r = a
         .call(
             "POST",

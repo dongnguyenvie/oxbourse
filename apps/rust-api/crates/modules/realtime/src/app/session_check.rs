@@ -3,8 +3,8 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use rb_infra_realtime::SessionCheck;
-use rb_kernel_http::Guards;
+use oxb_infra_realtime::SessionCheck;
+use oxb_kernel_http::Guards;
 
 /// Runs the member guard on a bearer token: `false` (revoked, banned, expired) closes the socket
 /// with 4001.

@@ -28,7 +28,7 @@ on `PORT` / 7001.
 
 ## Cluster smoke (ENG-488)
 
-`node scripts/e2e-web/cluster.mjs` with two `rb_bin_api --worker=false` instances (ports 7001 and
-`E2E_API_URL_2`, default 7002) and one `rb_bin_worker` on `DEPLOY_MODE=cluster`, the three redis
+`node scripts/e2e-web/cluster.mjs` with two `oxb_bin_api --worker=false` instances (ports 7001 and
+`E2E_API_URL_2`, default 7002) and one `oxb_bin_worker` on `DEPLOY_MODE=cluster`, the three redis
 drivers (`CACHE_DRIVER`, `PUBSUB_DRIVER`, `QUEUE_DRIVER`) and one `REDIS_URL`: a chat message sent
 through instance 1 must reach the realtime socket of the other member on instance 2.

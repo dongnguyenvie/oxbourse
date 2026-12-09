@@ -5,8 +5,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use rb_kernel_core::AppError;
-use rb_kernel_db::{Conn, DbError};
+use oxb_kernel_core::AppError;
+use oxb_kernel_db::{Conn, DbError};
 
 use super::UseCases;
 

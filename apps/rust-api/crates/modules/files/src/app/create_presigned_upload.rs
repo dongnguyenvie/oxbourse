@@ -2,9 +2,9 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
-use rb_infra_ratelimit::Rule;
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::{FileFeatureType, FileStatus};
+use oxb_infra_ratelimit::Rule;
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::{FileFeatureType, FileStatus};
 
 use super::UseCases;
 use crate::domain::File;
@@ -72,7 +72,7 @@ impl UseCases {
         if input.expires_in > 0 {
             ttl = Duration::from_secs(input.expires_in as u64);
         }
-        let id = rb_kernel_core::ids::new_string();
+        let id = oxb_kernel_core::ids::new_string();
         let key = format!(
             "{}/{id}{}",
             key_folder(user_id, feature, &input.folder),
@@ -136,8 +136,8 @@ impl UseCases {
 
 #[cfg(test)]
 mod tests {
-    use rb_kernel_core::codes;
-    use rb_kernel_core::enums::{FileFeatureType, FileStatus};
+    use oxb_kernel_core::codes;
+    use oxb_kernel_core::enums::{FileFeatureType, FileStatus};
 
     use super::PresignInput;
     use crate::app::testing::Harness;
@@ -160,7 +160,7 @@ mod tests {
         let Some(h) = Harness::with_db() else { return };
         let u = h.owner().await;
         let c = &h.cases;
-        let invalid = |e: rb_kernel_core::AppError| {
+        let invalid = |e: oxb_kernel_core::AppError| {
             assert_eq!((e.status(), e.code()), (400, codes::FILE_INVALID));
         };
 

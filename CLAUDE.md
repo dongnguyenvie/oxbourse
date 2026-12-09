@@ -1,6 +1,6 @@
 # Oxbourse monorepo
 
-Oxbourse: open-source (Apache-2.0) self-hostable crypto exchange in Rust + TypeScript (binary options MVP, spot CLOB, USDT-M perps, copy trading, on one double-entry ledger; EVM Sepolia only); built on the boilerplate foundation (auth, realtime, files, notifications, admin console), being stripped by plan OXB-1 (demo modules and apps/mobile go). The API and engines are Rust (`apps/rust-api`); exchange spec starts at `apps/specs/specs/oxbourse/exchange.md`, no-secrets rules SEC-1..10. Product scope and business-logic principles: `SUMMARY.md`. Business spec:
+Oxbourse: open-source (MIT) self-hostable crypto exchange in Rust + TypeScript (binary options MVP, spot CLOB, USDT-M perps, copy trading, on one double-entry ledger; EVM Sepolia only); built on the boilerplate foundation (auth, realtime, files, notifications, admin console), being stripped by plan OXB-1 (demo modules and apps/mobile go). The API and engines are Rust (`apps/rust-api`); exchange spec starts at `apps/specs/specs/oxbourse/exchange.md`, no-secrets rules SEC-1..10. Product scope and business-logic principles: `SUMMARY.md`. Business spec:
 `apps/specs/specs/oxbourse/` (start at `_index.md`); engineering rules (`ENG-<n>`):
 `apps/specs/specs/oxbourse/engineering.md`. Tasks: in the repo, `apps/specs/specs/tasks/`
 (`pnpm task`, board at `/tasks` in the spec hub, ENG-538); plan with the `task-plan` skill, work a
@@ -17,9 +17,8 @@ payment-processor code.
 |---|---|---|
 | `apps/rust-api` | Rust REST API (Cargo workspace: axum + utoipa + sqlx, OpenAPI 3.1), Postgres, in-process queue and realtime hub, port 7001; it writes the contract (`apps/rust-api/openapi.yaml`) and owns the schema (`apps/rust-api/migrations`) | `apps/rust-api/CLAUDE.md`, `docs/rust-api-architecture.md` |
 | `apps/web` | Nuxt 4 + shadcn-vue + Tailwind + Orval service layer: web app (home, members, chat, photos, profile), public legal pages, admin console, port 3001 | `apps/web/CLAUDE.md`, `docs/web-architecture.md` |
-| `apps/mobile` | Expo SDK 58 + Expo Router + NativeWind + React Native Reusables + Orval service layer | `apps/mobile/CLAUDE.md`, `docs/mobile-architecture.md` |
 | `apps/specs` | Spec hub (markdown), port 3002 | `apps/specs/README.md` |
-| `packages/core` | Enums, constants and helpers shared by api, web and mobile (ENG-104, ENG-130) | `packages/core/README.md` |
+| `packages/core` | Enums, constants and helpers shared by api and web (ENG-104, ENG-130) | `packages/core/README.md` |
 | `packages/email` | Transactional email templates (React Email) | `packages/email/README.md` |
 | `packages/repo-skills` | `pnpm task` CLI, task templates, agent skills `task-plan` / `task-run` / `task-coordinate` (ENG-538, ENG-539) | `packages/repo-skills/README.md` |
 
@@ -32,9 +31,9 @@ Starting a new project from this repo: `docs/new-project.md`; an agent asks its 
 1. **Spec first** (ENG-531): behaviour the spec does not describe is written into the spec in the
    same commit; `pnpm lint:spec` reports 0 duplicates.
 2. **Generators first** (ENG-510): a Rust module, operation, job, event, component or
-   migration (`rust:*`), and a web page, feature, composable, mobile feature, screen, hook or core enum starts
+   migration (`rust:*`), and a web page, feature, composable or core enum starts
    from `pnpm gen <target>` (`pnpm gen --help`).
-3. **Names**: web and mobile files and folders kebab-case; Rust crates and files snake_case
+3. **Names**: web files and folders kebab-case; Rust crates and files snake_case
    (`pnpm lint:names`); API infrastructure in `crates/kernel` and `crates/infra`, domain code in
    `crates/modules/<name>` (ENG-580, ENG-595).
 4. **REST contract**: `fooBar` operations with one tag (the module; `admin-<module>` for staff
@@ -61,8 +60,7 @@ Starting a new project from this repo: `docs/new-project.md`; an agent asks its 
     `pnpm-workspace.yaml` `overrides`.
 11. **Gates before a commit** (ENG-532): `pnpm format` and `pnpm format:check` (markdown is
     formatted by hand); the gates of each app touched (rust-api `pnpm gates:rust`, ENG-594; web `pnpm --filter web
-    check-types` and `pnpm check:api:web`; mobile `pnpm --filter mobile typecheck` and
-    `pnpm check:api:mobile`); `pnpm typecheck:all` before syncing. No `build`; tests only in test
+    check-types` and `pnpm check:api:web`); `pnpm typecheck:all` before syncing. No `build`; tests only in test
     tickets (ENG-441).
 12. **Commits** (ENG-533): `<area>: <what>`, the task id (`RB-12.1`) on its own line; never a
     `Co-Authored-By` or AI attribution line.
@@ -85,4 +83,3 @@ Two modes (ENG-560); a brief from `pnpm task prompt` says which.
   coordinator merges, and the plan reaches `master` in one pull request.
 
 Conflicts, lockfile and ownership rules: ENG-537 and `docs/workflow.md` *Sync with other workers*.
-A native dependency added to `apps/mobile` is reported: the dev client must be rebuilt (ENG-535).

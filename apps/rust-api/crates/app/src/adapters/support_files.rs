@@ -1,14 +1,14 @@
-//! `rb_mod_support` consumes the files provider for screenshots (ENG-583).
+//! `oxb_mod_support` consumes the files provider for screenshots (ENG-583).
 
 use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use rb_kernel_core::AppError;
-use rb_kernel_platform::Deps;
-use rb_mod_files::{FilesModule, FilesProvider};
-use rb_mod_support::app::Files;
-use rb_mod_support::{FileRef, PresignRequest, UploadRef};
+use oxb_kernel_core::AppError;
+use oxb_kernel_platform::Deps;
+use oxb_mod_files::{FilesModule, FilesProvider};
+use oxb_mod_support::app::Files;
+use oxb_mod_support::{FileRef, PresignRequest, UploadRef};
 
 /// The files [`FilesProvider`] as the support module's [`Files`].
 pub struct SupportFiles {

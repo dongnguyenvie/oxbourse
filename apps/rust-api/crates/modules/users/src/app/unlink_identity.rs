@@ -1,6 +1,6 @@
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::AuthProvider;
-use rb_mod_auth_port::UserIdentity;
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::AuthProvider;
+use oxb_mod_auth_port::UserIdentity;
 
 use super::UseCases;
 use crate::domain::{contact_email_of, last_identity, not_found, phone_user_email};
@@ -28,7 +28,7 @@ impl UseCases {
 
     async fn unlink_in(
         &self,
-        tx: &mut rb_kernel_db::Tx<'_>,
+        tx: &mut oxb_kernel_db::Tx<'_>,
         user_id: &str,
         identity_id: &str,
     ) -> Result<UserIdentity, AppError> {
@@ -77,8 +77,8 @@ mod tests {
     use crate::app::testing::*;
     use crate::domain::jobs::REVOKE_APPLE_GRANT;
     use chrono::TimeZone;
-    use rb_kernel_core::codes;
-    use rb_mod_auth_port::UserIdentity;
+    use oxb_kernel_core::codes;
+    use oxb_mod_auth_port::UserIdentity;
 
     fn identity(user: &str, id: &str, provider: &str, email: Option<&str>, n: u32) -> UserIdentity {
         let at = chrono::Utc.with_ymd_and_hms(2026, 11, 1, 9, n, 0).unwrap();
@@ -96,7 +96,7 @@ mod tests {
         }
     }
 
-    async fn contact(db: &rb_kernel_db::Db, id: &str) -> (String, Option<String>) {
+    async fn contact(db: &oxb_kernel_db::Db, id: &str) -> (String, Option<String>) {
         let u = crate::infra::PgStore
             .find_user(db.conn(), id)
             .await
@@ -109,15 +109,15 @@ mod tests {
     async fn unlink_identity_rules() {
         let Some((h, db)) = Harness::pg() else { return };
         // The fixed addresses below are unique in `users`: clear what an earlier run left.
-        rb_kernel_testkit::exec(
+        oxb_kernel_testkit::exec(
             &db,
             "DELETE FROM users WHERE phone = '+84911111111' OR email IN \
              ('g@example.test', 'g2@example.test', 'ap@example.test', 'k@example.test', 'a@example.test')",
             &[],
         )
         .await;
-        let id = rb_kernel_testkit::seed_user(&db, &rb_kernel_testkit::email("ul")).await;
-        rb_kernel_testkit::exec(
+        let id = oxb_kernel_testkit::seed_user(&db, &oxb_kernel_testkit::email("ul")).await;
+        oxb_kernel_testkit::exec(
             &db,
             "UPDATE users SET phone = '+84911111111' WHERE id = $1::uuid",
             &[(&id).into()],
@@ -168,7 +168,7 @@ mod tests {
         assert_eq!(contact(&db, &id).await, ("g@example.test".to_owned(), None));
 
         // Only a phone left after an email-kind unlink: the placeholder address.
-        let p = rb_kernel_testkit::seed_user(&db, &rb_kernel_testkit::email("ul2")).await;
+        let p = oxb_kernel_testkit::seed_user(&db, &oxb_kernel_testkit::email("ul2")).await;
         put(vec![
             identity(&p, "j1", "GOOGLE", Some("g2@example.test"), 1),
             identity(&p, "j2", "PHONE", None, 2),
@@ -180,7 +180,7 @@ mod tests {
         );
 
         // An Apple grant is queued for revocation.
-        let a = rb_kernel_testkit::seed_user(&db, &rb_kernel_testkit::email("ul3")).await;
+        let a = oxb_kernel_testkit::seed_user(&db, &oxb_kernel_testkit::email("ul3")).await;
         let mut apple = identity(&a, "k1", "APPLE", Some("ap@example.test"), 1);
         apple.refresh_token_enc = Some("enc".into());
         apple.client_id = Some("com.example".into());

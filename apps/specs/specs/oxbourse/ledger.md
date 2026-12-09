@@ -57,7 +57,7 @@ other modules move money only through `ledger_port`. Ideas from cala-ledger (Apa
 |---|---|
 | LED-50 | A reconciliation job (hourly, and on demand from the admin console) checks: per asset and book, Σ all postings = 0 net; each cached balance = sum of its postings; Σ member+system balances of an on-chain asset = hot + cold wallet chain balances ± pending; engine positions/orders hold amounts = ledger holds. Drift raises `ledger_reconciliation_drift` metric and an admin alert; it never auto-corrects. |
 | LED-51 | Property tests (proptest) generate random sequences of deposits, transfers, holds, trades, fees and reversals and assert after each step: LED-3 per entry, Σ balances = 0 per asset, no member balance < 0, available = balance − holds, replay of the same entries with the same keys changes nothing (LED-20). |
-| LED-52 | The ledger never uses floats (EXC-10); conversions to display strings live in `packages/core` and `crates/kernel/core` money helpers, round-trip tested. |
+| LED-52 | The ledger never uses floats (EXC-10); conversions to display strings live in `packages/core` and `crates/kernel/money` (`oxb_kernel_money`: `Amount`, `Scale`, `Rounding`, `Price`, `to_display` / `from_display`, which refuses more decimals than the scale) money helpers, round-trip tested. |
 
 ## Parity notes
 

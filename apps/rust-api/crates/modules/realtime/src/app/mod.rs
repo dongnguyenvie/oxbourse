@@ -3,13 +3,12 @@
 
 pub mod catalog;
 mod close_sessions;
-mod on_action_taken;
 mod session_check;
 
 use std::sync::Arc;
 
-use rb_infra_realtime::{Closer, Hub};
-use rb_kernel_http::{GuardState, Guards};
+use oxb_infra_realtime::{Closer, Hub};
+use oxb_kernel_http::{GuardState, Guards};
 
 pub use session_check::GuardsCheck;
 

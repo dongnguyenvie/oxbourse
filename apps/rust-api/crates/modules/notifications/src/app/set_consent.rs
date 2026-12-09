@@ -1,8 +1,8 @@
 //! `setMarketingEmailOptIn` (MKT-3): a no-op when the state already matches, so repeated
 //! unsubscribes add no history. Unsubscribe and the provider events share it.
 
-use rb_kernel_core::enums::MarketingConsentSource;
-use rb_kernel_core::{AppError, ids};
+use oxb_kernel_core::enums::MarketingConsentSource;
+use oxb_kernel_core::{AppError, ids};
 
 use super::UseCases;
 use super::get_consent::{Consent, ConsentEvent, ConsentState};
@@ -60,7 +60,7 @@ impl UseCases {
 mod tests {
     use super::*;
     use crate::app::testing::Harness;
-    use rb_kernel_testkit::{fetch_i64, fetch_string};
+    use oxb_kernel_testkit::{fetch_i64, fetch_string};
 
     async fn events(h: &Harness, uid: &str) -> i64 {
         fetch_i64(

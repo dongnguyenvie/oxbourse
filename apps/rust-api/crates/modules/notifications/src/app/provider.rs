@@ -1,11 +1,11 @@
 //! [`NotificationsProvider`]: what other modules ask of notifications through
-//! `rb_mod_notifications_port`.
+//! `oxb_mod_notifications_port`.
 
 use std::sync::Arc;
 
-use rb_infra_queue::{EnqueueOptions, QueueExt};
-use rb_kernel_core::AppError;
-use rb_mod_notifications_port::PushRequest;
+use oxb_infra_queue::{EnqueueOptions, QueueExt};
+use oxb_kernel_core::AppError;
+use oxb_mod_notifications_port::PushRequest;
 
 use super::UseCases;
 use crate::domain::jobs::{PUSH, PushPayload};
@@ -30,7 +30,7 @@ impl NotificationsProvider {
 
 /// Queues `notifications.push` for `req` (shared with the listeners of this module).
 pub(super) async fn enqueue_push(
-    jobs: &std::sync::Arc<dyn rb_infra_queue::Queue>,
+    jobs: &std::sync::Arc<dyn oxb_infra_queue::Queue>,
     req: &PushRequest,
 ) -> Result<(), AppError> {
     let payload = PushPayload {
@@ -66,7 +66,7 @@ mod tests {
         let h = Harness::offline();
         let p = NotificationsProvider::new(h.cases.clone());
         let mut req = PushRequest {
-            kind: rb_mod_notifications_port::NotificationType::NewMessage,
+            kind: oxb_mod_notifications_port::NotificationType::NewMessage,
             recipient_id: "r1".into(),
             actor_id: "a1".into(),
             conversation_id: "c1".into(),

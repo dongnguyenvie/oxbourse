@@ -1,5 +1,5 @@
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::DataExportStatus;
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::DataExportStatus;
 
 use super::UseCases;
 use super::exports::{DataExport, export_rate_limited};
@@ -19,7 +19,7 @@ impl UseCases {
                 return Err(export_rate_limited(retry_at));
             }
         }
-        let id = rb_kernel_core::ids::new_string();
+        let id = oxb_kernel_core::ids::new_string();
         self.exports_repo
             .create_export(self.db.conn(), &id, user_id, now)
             .await?;
@@ -64,7 +64,7 @@ mod tests {
 
         h.clock.advance(Duration::from_secs(23 * 3600));
         let e = h.cases.request_data_export("u1").await.unwrap_err();
-        assert_eq!(e.code(), rb_kernel_core::codes::EXPORT_RATE_LIMITED);
+        assert_eq!(e.code(), oxb_kernel_core::codes::EXPORT_RATE_LIMITED);
         assert!(e.extra().get("retryAt").is_some_and(|v| v.is_string()));
         assert_eq!(
             h.exports.rows.lock().unwrap().len(),

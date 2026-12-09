@@ -1,10 +1,10 @@
-//! `rb_mod_users_port`: what other modules may use of the users module: DTOs, event topics and
-//! payloads (ENG-583). A consumer never depends on `rb_mod_users`; it declares the trait it needs
-//! in its own crate and `rb_app` adapts the provider of `rb_mod_users` to it in
+//! `oxb_mod_users_port`: what other modules may use of the users module: DTOs, event topics and
+//! payloads (ENG-583). A consumer never depends on `oxb_mod_users`; it declares the trait it needs
+//! in its own crate and `oxb_app` adapts the provider of `oxb_mod_users` to it in
 //! `adapters/<consumer>_users.rs`.
 
 use chrono::{DateTime, Utc};
-use rb_kernel_core::AppError;
+use oxb_kernel_core::AppError;
 use serde::{Deserialize, Serialize};
 
 pub mod chats;

@@ -1,6 +1,6 @@
 //! `adminCampaignPreview` (MKT-13): renders a campaign without sending it.
 
-use rb_kernel_core::AppError;
+use oxb_kernel_core::AppError;
 
 use super::UseCases;
 use super::campaign_props::campaign_props;
@@ -41,8 +41,8 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     use crate::app::testing::Harness;
-    use rb_kernel_core::enums::CampaignStatus;
-    use rb_kernel_core::{codes, ids};
+    use oxb_kernel_core::enums::CampaignStatus;
+    use oxb_kernel_core::{codes, ids};
 
     #[tokio::test]
     async fn preview_campaign_rules() {

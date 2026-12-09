@@ -2,8 +2,8 @@
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use rb_kernel_core::ids;
-use rb_kernel_db::{Conn, DbError, first};
+use oxb_kernel_core::ids;
+use oxb_kernel_db::{Conn, DbError, first};
 
 use crate::app::{Repository, TokenWrite};
 use crate::domain::{Preferences, PushToken};

@@ -4,9 +4,9 @@
 use std::collections::{BTreeMap, HashMap};
 
 use chrono::NaiveDate;
-use rb_kernel_core::enums::{AdminMetric, DevicePlatform, MetricAggregation, PermissionKey};
-use rb_kernel_core::{AppError, codes};
-use rb_mod_admin_port::grants;
+use oxb_kernel_core::enums::{AdminMetric, DevicePlatform, MetricAggregation, PermissionKey};
+use oxb_kernel_core::{AppError, codes};
+use oxb_mod_admin_port::grants;
 
 use super::metrics::{
     DATE_LAYOUT, METRICS_MAX_RANGE_DAYS, METRICS_TIME_ZONE, MetricPoint, MetricResult,
@@ -167,7 +167,7 @@ fn aggregate(agg: MetricAggregation, days: &[String], values: &HashMap<&str, f64
 mod tests {
     use std::collections::{BTreeMap, HashMap};
 
-    use rb_kernel_core::enums::{AdminMetric, DevicePlatform, MetricAggregation};
+    use oxb_kernel_core::enums::{AdminMetric, DevicePlatform, MetricAggregation};
 
     use super::{StoredMetric, aggregate, metric_result};
 

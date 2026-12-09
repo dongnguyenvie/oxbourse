@@ -3,7 +3,7 @@
 
 use std::sync::Mutex;
 
-use rb_infra_queue::{BoxFuture, EnqueueOptions, Queue, QueueError};
+use oxb_infra_queue::{BoxFuture, EnqueueOptions, Queue, QueueError};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {

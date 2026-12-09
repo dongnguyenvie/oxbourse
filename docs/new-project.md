@@ -207,7 +207,7 @@ baseline once, while it has no deployed database (§3.7).
 | Spec `_index.md` | Rewrite product, glossary, principles, constants, module map; keep *Spec conventions* |
 | `apps/specs/specs/tasks/bp-*` | Remove (old plans) |
 | `mockups/boilerplate-redesign.html`, `docs/design-guidelines.md` palette | Replace with the new design |
-| `apps/rust-api` | Keep; rename the `rb_` crate prefix (ENG-595) in one commit (`docs/rust-api-architecture.md`) |
+| `apps/rust-api` | Keep; rename the `oxb_` crate prefix (ENG-595) in one commit (`docs/rust-api-architecture.md`) |
 | `.github/workflows/api-image.yml`, `apps/rust-api/Dockerfile`, `docker-compose.*`, `.env*.example` | Keep, rename |
 
 ## 3. Procedure
@@ -223,7 +223,7 @@ of `CLAUDE.md` and `SUMMARY.md` changes in 3.3, on `master`, before any agent wo
 Fresh history (default):
 
 ```sh
-git clone --depth 1 https://github.com/dongnguyenvie/go-ts-boilerplate.git acme-platform
+git clone --depth 1 https://github.com/<owner>/<boilerplate>.git acme-platform
 cd acme-platform && git rev-parse --short HEAD     # note the source commit
 rm -rf .git && git init -b master && git add -A && git commit -m "chore: start from go-ts-boilerplate <sha>"
 gh repo create <owner>/acme-platform --private --source . --remote origin --push
@@ -256,7 +256,7 @@ Gate: `pnpm task check`, `pnpm task list` (empty board).
 | Agent and product docs | `CLAUDE.md`, `AGENTS.md`, `apps/*/CLAUDE.md`, `SUMMARY.md`, `README.md`, `docs/*.md`, `apps/specs/specs/_index.md` |
 | Containers and DB | `docker-compose.dev.yml` (`container_name`, `POSTGRES_DB`, bucket), `docker-compose.full-dev-deploy.yaml` (image, DB, network), `apps/rust-api/Dockerfile` header comments |
 | Env examples | `apps/rust-api/.env.example` (`DATABASE_URL`, `S3_BUCKET`, `MAIL_FROM`, `MARKETING_MAIL_FROM`, `SUPPORT_INBOX_EMAIL`), `apps/web/.env.example` (`SENTRY_PROJECT`), `apps/mobile/.env*.example`, `.env.deploy.example` |
-| API identity | the same defaults in `crates/kernel/config`, the OpenAPI title and the `service` of `/healthz` (`crates/app`), the WebSocket subprotocol `app.realtime.v1` in `crates/infra/realtime`, `apps/web/app/core/api/realtime.ts` and `REALTIME_PROTOCOL` in `apps/mobile/src/core/brand.ts` (change all three together). |
+| API identity | the same defaults in `crates/kernel/config`, the OpenAPI title and the `service` of `/healthz` (`crates/app`), the WebSocket subprotocol `oxb.realtime.v1` in `crates/infra/realtime`, `apps/web/app/core/api/realtime.ts` and `REALTIME_PROTOCOL` in `apps/mobile/src/core/brand.ts` (change all three together). |
 | Mobile identity | `app.json` (`name`, `slug`, `owner`, `scheme`, bundle id, package, colours, `extra.eas.projectId` → new EAS project), `eas.json` (API URLs), `src/core/brand.ts` (scheme, app id `com.example.boilerplate`, storage prefix `app.`), `src/shared/theme/colors.ts`; icons with `pnpm --filter mobile brand:assets` |
 | Web identity | `i18n/locales/{en,vi}.json` `brand.name`, `app/assets/css/main.css` tokens |
 | Email | `packages/email/src/theme.ts`, footer and copy in `templates/`, then `pnpm --filter @repo/email export:rust` |
@@ -454,7 +454,7 @@ Gate: `pnpm lint:spec`, `pnpm check:docs`, `pnpm check:strip apps/specs docs`, t
 
 | # | Pitfall | Fix |
 |---|---|---|
-| 1 | A consumer interface whose provider module is gone still has a field in the module's `Providers`; the wiring in `crates/app` stops the boot naming the missing port (and `rb_bin_cli openapi` with it). The `auth` ports for ban list, appeals and legal are the case: `moderation` answers the first two (`crates/app/src/adapters/auth_moderation.rs`); `users` consumes entitlements, photos and the admin index | Bind a no-op adapter in `crates/app/src/adapters` that answers the neutral value (not banned, no appeal offer, free tier, no photos) with a `// TODO(<task id>)`, or keep a slim `moderation` (ENG-570); boot the API and the worker in the test phase |
+| 1 | A consumer interface whose provider module is gone still has a field in the module's `Providers`; the wiring in `crates/app` stops the boot naming the missing port (and `oxb_bin_cli openapi` with it). The `auth` ports for ban list, appeals and legal are the case: `moderation` answers the first two (`crates/app/src/adapters/auth_moderation.rs`); `users` consumes entitlements, photos and the admin index | Bind a no-op adapter in `crates/app/src/adapters` that answers the neutral value (not banned, no appeal offer, free tier, no photos) with a `// TODO(<task id>)`, or keep a slim `moderation` (ENG-570); boot the API and the worker in the test phase |
 | 2 | `users` export sources (the `users_*` adapters), the admin member index and detail sections, and the `AdminMetric` sources read tables of other modules | They fail to build once the module is gone; adapt user detail, the export and `AdminMetric` (keep the sources of kept modules only) |
 | 3 | `notifications` reads `chats` and `safety` through their ports for the push gate | Remove the port with the module, or bind a no-op |
 | 4 | The mailer embeds the `packages/email` templates exported to `crates/infra/mailer/templates/gen` (gitignored) at build time (ENG-601): after deleting or renaming a template, a stale or empty `gen/` builds a binary that refuses to boot, naming the templates a module sends that are missing, while `cargo check` still passes (with a build warning) | `pnpm --filter @repo/email export:rust` after every template change, then rebuild; `pnpm generate` runs it; a fresh worktree needs `pnpm generate` before any HTTP test; drop the template from the module's `mail_templates` with the template |
@@ -493,7 +493,7 @@ Write each phase's *Gates* from this table (the template only names the generic 
 | ACM-1.4 mobile | §3.8 (mobile `orval.config.ts`), §3.9 for mobile | §3.9 mobile gate |
 | ACM-1.5 infra | §3.10 | §3.10 gate |
 | ACM-1.6 docs | §3.11 docs part | `pnpm check:docs`, `pnpm check:strip docs` |
-| ACM-1.7 test | `pnpm verify`, `pnpm gen:check`, `pnpm e2e:web`; boot `pnpm --filter rust-api dev` and the worker (`cargo run -p rb_bin_worker` in `apps/rust-api`) | each bug: `pnpm task fix ACM-1.7 "<wrong behaviour>" --area <area>` |
+| ACM-1.7 test | `pnpm verify`, `pnpm gen:check`, `pnpm e2e:web`; boot `pnpm --filter rust-api dev` and the worker (`cargo run -p oxb_bin_worker` in `apps/rust-api`) | each bug: `pnpm task fix ACM-1.7 "<wrong behaviour>" --area <area>` |
 
 An app not built (§0) changes its phase, not the plan's shape: the mobile phase becomes "Mobile:
 remove the app" and the web phase "Web: remove the app", both on §3.9 *An app not built* and its

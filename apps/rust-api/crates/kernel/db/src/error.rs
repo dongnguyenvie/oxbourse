@@ -85,9 +85,9 @@ impl From<sqlx::Error> for DbError {
 
 /// Any database failure that no constraint rule claimed is a 500 `INTERNAL` whose cause is logged,
 /// never returned (ENG-585).
-impl From<DbError> for rb_kernel_core::AppError {
+impl From<DbError> for oxb_kernel_core::AppError {
     fn from(err: DbError) -> Self {
-        rb_kernel_core::AppError::internal(err)
+        oxb_kernel_core::AppError::internal(err)
     }
 }
 
@@ -98,7 +98,7 @@ pub type ConstraintRule<E> = (&'static str, fn() -> E);
 /// (or an unlisted constraint) goes through `E: From<DbError>`.
 ///
 /// ```no_run
-/// # use rb_kernel_db::{DbError, map_constraint};
+/// # use oxb_kernel_db::{DbError, map_constraint};
 /// # #[derive(Debug, PartialEq)] enum AppError { EmailTaken, Internal }
 /// # impl From<DbError> for AppError { fn from(_: DbError) -> Self { AppError::Internal } }
 /// fn email_taken() -> AppError { AppError::EmailTaken }

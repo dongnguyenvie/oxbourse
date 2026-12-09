@@ -1,7 +1,7 @@
-//! `rb_kernel_db`: the database kernel of the Rust API (ENG-586, ENG-489).
+//! `oxb_kernel_db`: the database kernel of the Rust API (ENG-586, ENG-489).
 //!
 //! - [`Db`]: the sqlx Postgres pool, built lazily from [`DbOptions`] so a process that never
-//!   queries (`/healthz`, `rb_bin_cli openapi`) needs no database.
+//!   queries (`/healthz`, `oxb_bin_cli openapi`) needs no database.
 //! - [`Tx`]: the only transaction carrier. A use case opens it with [`Db::begin`] or [`in_tx`] and
 //!   passes `&mut Tx` to every repository, port or component method that must join it. Nesting is a
 //!   savepoint ([`Tx::nested`]); dropping a `Tx` without [`Tx::commit`] rolls back.
@@ -14,7 +14,7 @@
 //! - [`first`], [`DbError`] and [`map_constraint`]: one optional row, and the constraint name of a
 //!   unique / foreign key / check violation turned into the caller's error (an `AppError`).
 //! - [`MIGRATOR`], [`migrate_up`] and [`status`]: the sqlx migrations of `apps/rust-api/migrations`
-//!   embedded in the binary (ENG-400), run by `rb_bin_cli migrate`.
+//!   embedded in the binary (ENG-400), run by `oxb_bin_cli migrate`.
 //! - [`uuids`]: string ids as a typed `uuid[]` bind, so `col = ANY($1::uuid[])` uses the column's
 //!   index (ENG-600).
 //!
@@ -24,7 +24,7 @@
 //! # A use case with two writes and an after-commit action
 //!
 //! ```no_run
-//! use rb_kernel_db::{Db, DbError, Tx, in_tx};
+//! use oxb_kernel_db::{Db, DbError, Tx, in_tx};
 //!
 //! # #[derive(Debug)] struct AppError;
 //! # impl From<DbError> for AppError { fn from(_: DbError) -> Self { AppError } }
@@ -382,7 +382,7 @@ mod tests {
         );
         assert_eq!(map_constraint(other, &rules), E::Other);
         // the AppError boundary: 500 INTERNAL
-        let app: rb_kernel_core::AppError = DbError::Other(sqlx::Error::PoolTimedOut).into();
+        let app: oxb_kernel_core::AppError = DbError::Other(sqlx::Error::PoolTimedOut).into();
         assert_eq!(app.status(), 500);
         drop_table(&db, t).await;
     }

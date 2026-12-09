@@ -1,6 +1,6 @@
-use rb_infra_storage::StorageError;
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::FileStatus;
+use oxb_infra_storage::StorageError;
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::FileStatus;
 
 use super::{UseCases, is_confirmed};
 use crate::domain::File;
@@ -45,8 +45,8 @@ impl UseCases {
 
 #[cfg(test)]
 mod tests {
-    use rb_kernel_core::codes;
-    use rb_kernel_core::enums::{FileFeatureType, FileStatus};
+    use oxb_kernel_core::codes;
+    use oxb_kernel_core::enums::{FileFeatureType, FileStatus};
 
     use crate::app::PresignInput;
     use crate::app::testing::Harness;

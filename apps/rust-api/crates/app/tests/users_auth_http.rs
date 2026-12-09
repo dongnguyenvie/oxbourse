@@ -1,5 +1,5 @@
 //! HTTP tests of the 34 users and auth operations (RB-3.10): the real modules on the memory
-//! drivers and a Postgres migrated by `rb_bin_cli migrate` (`TEST_DATABASE_URL`, skipped when
+//! drivers and a Postgres migrated by `oxb_bin_cli migrate` (`TEST_DATABASE_URL`, skipped when
 //! unset), driven in process through tower `oneshot`. Success shapes, problem codes and guard
 //! refusals.
 
@@ -8,9 +8,9 @@
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, header};
-use rb_app::{Runtime, modules};
-use rb_kernel_config::{Config, Vars};
-use rb_kernel_http::{HttpSettings, Readiness};
+use oxb_app::{Runtime, modules};
+use oxb_kernel_config::{Config, Vars};
+use oxb_kernel_http::{HttpSettings, Readiness};
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
@@ -34,7 +34,7 @@ impl Resp {
 pub async fn app() -> Option<App> {
     let _ = tracing_subscriber::fmt()
         .with_test_writer()
-        .with_env_filter("warn,rb_=debug")
+        .with_env_filter("warn,oxb_=debug")
         .try_init();
     let url = std::env::var("TEST_DATABASE_URL").ok()?;
     let pairs = [
@@ -47,7 +47,7 @@ pub async fn app() -> Option<App> {
     let mods = modules::build(&rt.deps).unwrap();
     let settings = HttpSettings::from_config(&rt.deps.config);
     let routers = mods.iter().map(|m| m.router()).collect();
-    let (router, _) = rb_kernel_http::build(&settings, routers, &Readiness::new(vec![]));
+    let (router, _) = oxb_kernel_http::build(&settings, routers, &Readiness::new(vec![]));
     std::mem::forget(mods);
     Some(App { router, rt })
 }
@@ -95,7 +95,7 @@ impl App {
 }
 
 fn rand_octet() -> u8 {
-    (rb_kernel_core::ids::new().as_u128() % 250) as u8 + 1
+    (oxb_kernel_core::ids::new().as_u128() % 250) as u8 + 1
 }
 
 pub struct Member {
@@ -128,7 +128,7 @@ impl App {
         (0..1_000_000)
             .map(|n| format!("{n:06}"))
             .find(|c| {
-                rb_infra_security::hmac_sha256_hex(
+                oxb_infra_security::hmac_sha256_hex(
                     secret.as_bytes(),
                     format!("{challenge_id}{c}").as_bytes(),
                 ) == hash
@@ -141,7 +141,7 @@ impl App {
     async fn code_for(&self, subject: &str) -> String {
         let key = format!(
             "otp:active:{}",
-            rb_infra_security::sha256_hex(subject.as_bytes())
+            oxb_infra_security::sha256_hex(subject.as_bytes())
         );
         let id = self
             .rt
@@ -156,7 +156,7 @@ impl App {
 
     /// Lets a subject ask for a new code at once (the resend cooldown is a cache entry).
     async fn reset_cooldown(&self, subject: &str) {
-        let h = rb_infra_security::sha256_hex(subject.as_bytes());
+        let h = oxb_infra_security::sha256_hex(subject.as_bytes());
         let keys = [format!("otp:cd:{h}"), format!("otp:cdat:{h}")];
         self.rt
             .deps
@@ -169,7 +169,7 @@ impl App {
     /// Signs a new member in through the email OTP operations, accepting the current legal
     /// documents when `consent` is set.
     pub async fn sign_in(&self, tag: &str) -> Member {
-        let email = rb_kernel_testkit::email(tag);
+        let email = oxb_kernel_testkit::email(tag);
         let r = self
             .call(
                 "POST",
@@ -184,7 +184,7 @@ impl App {
             .unwrap()
             .to_owned();
         let code = self.code_of(&challenge).await;
-        let device_id = rb_kernel_core::ids::new_string();
+        let device_id = oxb_kernel_core::ids::new_string();
         let r = self
             .call(
                 "POST",
@@ -324,7 +324,7 @@ async fn public_operations_answer_without_a_token() {
             "POST",
             "/v1/auth/sessions/refresh",
             None,
-            Some(json!({"refreshToken": "nope", "deviceId": rb_kernel_core::ids::new_string()})),
+            Some(json!({"refreshToken": "nope", "deviceId": oxb_kernel_core::ids::new_string()})),
         )
         .await;
     assert!(is_problem(&r) && r.status == 401, "{:?}", r.body);
@@ -346,7 +346,7 @@ async fn public_operations_answer_without_a_token() {
 #[tokio::test]
 async fn email_otp_flow_signs_a_new_member_in_and_refuses_a_wrong_code() {
     let Some(app) = app().await else { return };
-    let email = rb_kernel_testkit::email("otp");
+    let email = oxb_kernel_testkit::email("otp");
     let r = app
         .call(
             "POST",
@@ -370,7 +370,7 @@ async fn email_otp_flow_signs_a_new_member_in_and_refuses_a_wrong_code() {
         .await;
     assert_eq!(again.status, 429, "{:?}", again.body);
     assert!(is_problem(&again));
-    let dev = device(&rb_kernel_core::ids::new_string());
+    let dev = device(&oxb_kernel_core::ids::new_string());
     let bad = app
         .call("POST", "/v1/auth/email-otp/verify", None, Some(json!({"challengeId": challenge, "code": "000000", "device": dev, "consent": {"termsVersion": "1", "privacyVersion": "1"}})))
         .await;
@@ -446,7 +446,7 @@ async fn me_onboarding_locale_and_identities() {
     let r = app
         .call(
             "DELETE",
-            &format!("/v1/me/identities/{}", rb_kernel_core::ids::new_string()),
+            &format!("/v1/me/identities/{}", oxb_kernel_core::ids::new_string()),
             t,
             None,
         )
@@ -542,7 +542,7 @@ async fn revoking_a_session_and_signing_out() {
     let r = app
         .call(
             "DELETE",
-            &format!("/v1/auth/sessions/{}", rb_kernel_core::ids::new_string()),
+            &format!("/v1/auth/sessions/{}", oxb_kernel_core::ids::new_string()),
             Some(&access2),
             None,
         )
@@ -598,7 +598,7 @@ async fn members_directory_and_profile() {
     let r = app
         .call(
             "GET",
-            &format!("/v1/members/{}", rb_kernel_core::ids::new_string()),
+            &format!("/v1/members/{}", oxb_kernel_core::ids::new_string()),
             t,
             None,
         )
@@ -642,7 +642,7 @@ async fn data_export_request_latest_and_download_before_ready() {
             "POST",
             &format!(
                 "/v1/me/data-exports/{}/download",
-                rb_kernel_core::ids::new_string()
+                oxb_kernel_core::ids::new_string()
             ),
             t,
             None,
@@ -674,7 +674,10 @@ async fn deleting_the_account_ends_its_sessions_and_blocks_sign_in() {
 
 fn phone_number() -> String {
     // a Vietnamese mobile number, unique per call
-    format!("97{:07}", rb_kernel_core::ids::new().as_u128() % 10_000_000)
+    format!(
+        "97{:07}",
+        oxb_kernel_core::ids::new().as_u128() % 10_000_000
+    )
 }
 
 #[tokio::test]
@@ -682,7 +685,7 @@ async fn email_change_requests_a_code_and_confirms_it() {
     let Some(app) = app().await else { return };
     let m = app.sign_in("echange").await;
     let t = Some(m.access.as_str());
-    let new_email = rb_kernel_testkit::email("echange-new");
+    let new_email = oxb_kernel_testkit::email("echange-new");
     refused(
         &app.call(
             "POST",
@@ -780,7 +783,7 @@ async fn phone_sign_in_and_phone_change() {
     let e164 = r.body["phone"].as_str().unwrap_or_default().to_owned();
     assert!(e164.starts_with("+84"), "{:?}", r.body);
     let code = app.code_of(&challenge).await;
-    let dev = rb_kernel_core::ids::new_string();
+    let dev = oxb_kernel_core::ids::new_string();
     let r = app
         .call("POST", "/v1/auth/phone-otp/verify", None, Some(json!({"challengeId": challenge, "code": code, "device": device(&dev), "consent": {"termsVersion": "1", "privacyVersion": "1"}})))
         .await;
@@ -852,7 +855,7 @@ async fn phone_sign_in_and_phone_change() {
 #[tokio::test]
 async fn social_sign_in_and_linking_refuse_a_bad_token() {
     let Some(app) = app().await else { return };
-    let dev = device(&rb_kernel_core::ids::new_string());
+    let dev = device(&oxb_kernel_core::ids::new_string());
     for (path, mut body) in [
         ("/v1/auth/google", json!({"idToken": "garbage"})),
         (
@@ -915,18 +918,18 @@ async fn a_deleted_account_is_restored_with_its_token() {
         .to_owned();
     let code = app.code_of(&challenge).await;
     let r = app
-        .call("POST", "/v1/auth/email-otp/verify", None, Some(json!({"challengeId": challenge, "code": code, "device": device(&rb_kernel_core::ids::new_string())})))
+        .call("POST", "/v1/auth/email-otp/verify", None, Some(json!({"challengeId": challenge, "code": code, "device": device(&oxb_kernel_core::ids::new_string())})))
         .await;
     assert_eq!(r.code(), "ACCOUNT_PENDING_DELETION", "{:?}", r.body);
     let token = r.body["extra"]["restoreToken"].as_str().unwrap().to_owned();
     // a wrong token is refused
-    let r = app.call("POST", "/v1/account-restores", None, Some(json!({"restoreToken": "nope", "device": device(&rb_kernel_core::ids::new_string())}))).await;
+    let r = app.call("POST", "/v1/account-restores", None, Some(json!({"restoreToken": "nope", "device": device(&oxb_kernel_core::ids::new_string())}))).await;
     assert!(
         is_problem(&r) && (400..500).contains(&r.status),
         "{:?}",
         r.body
     );
-    let dev = rb_kernel_core::ids::new_string();
+    let dev = oxb_kernel_core::ids::new_string();
     let r = app
         .call(
             "POST",

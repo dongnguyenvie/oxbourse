@@ -1,13 +1,13 @@
 //! What the users module needs from the auth module: sessions, restore token and the Apple grant
-//! (ENG-567, ENG-583). `rb_app` adapts the provider of `rb_mod_auth` to it in
+//! (ENG-567, ENG-583). `oxb_app` adapts the provider of `oxb_mod_auth` to it in
 //! `adapters/users_auth.rs`; RB-3.6 extends it with the identity calls.
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::{FacebookTokenKind, Locale};
-use rb_kernel_db::Conn;
-use rb_mod_auth_port::{
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::{FacebookTokenKind, Locale};
+use oxb_kernel_db::Conn;
+use oxb_mod_auth_port::{
     AuthPayload, BanListQuery, ClientMeta, DeviceInput, OtpChallenge, ParsedPhone, UserIdentity,
     UserSession, VerifiedIdentity,
 };

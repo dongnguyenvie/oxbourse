@@ -1,14 +1,14 @@
-//! What the member search and detail read of other modules (ENG-567): the consumer traits `rb_app`
+//! What the member search and detail read of other modules (ENG-567): the consumer traits `oxb_app`
 //! adapts in `adapters/admin_users.rs`, and the staff permission check the two operations share.
 
 use std::sync::Arc;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use rb_kernel_core::enums::{MemberStatus, PermissionKey, SubscriptionTier};
-use rb_kernel_core::{AppError, Page, PageInput};
-use rb_kernel_http::AdminPrincipal;
-use rb_mod_admin_port::require_permissions;
+use oxb_kernel_core::enums::{MemberStatus, PermissionKey, SubscriptionTier};
+use oxb_kernel_core::{AppError, Page, PageInput};
+use oxb_kernel_http::AdminPrincipal;
+use oxb_mod_admin_port::require_permissions;
 use serde_json::Value;
 
 use super::UseCases;
@@ -84,7 +84,7 @@ impl UseCases {
             .record_audit(
                 caller,
                 Audit {
-                    action: rb_mod_admin_port::ACTION_PERMISSION_DENIED,
+                    action: oxb_mod_admin_port::ACTION_PERMISSION_DENIED,
                     actor_id: Some(admin.admin_id.clone()),
                     entity_id: Some(admin.admin_id.clone()),
                     after_state: Some(denied.after_state()),
@@ -96,6 +96,6 @@ impl UseCases {
 
     /// Whether the role reads private member data.
     pub(super) fn can_see_private(admin: &AdminPrincipal) -> bool {
-        rb_mod_admin_port::grants(&admin.role, PermissionKey::UserReadPrivate)
+        oxb_mod_admin_port::grants(&admin.role, PermissionKey::UserReadPrivate)
     }
 }

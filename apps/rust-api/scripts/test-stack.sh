@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Postgres and Redis for the rust-api tests (RB-1.29). Usage: test-stack.sh up|down|env
-#   up    start the containers, wait until ready, apply the sqlx migrations (rb_bin_cli migrate up)
+#   up    start the containers, wait until ready, apply the sqlx migrations (oxb_bin_cli migrate up)
 #   down  stop and remove them
 #   env   print the exports for DATABASE_URL and REDIS_URL
 # Names and ports are overridable so parallel test phases never collide.
@@ -23,7 +23,7 @@ case "${1:-}" in
       sleep 1
     done
     sleep 2
-    (cd "${ROOT}/apps/rust-api" && DATABASE_URL="${DB_URL}" cargo run -q -p rb_bin_cli -- migrate up)
+    (cd "${ROOT}/apps/rust-api" && DATABASE_URL="${DB_URL}" cargo run -q -p oxb_bin_cli -- migrate up)
     ;;
   down)
     docker rm -f "${PREFIX}-pg" "${PREFIX}-redis" >/dev/null 2>&1 || true

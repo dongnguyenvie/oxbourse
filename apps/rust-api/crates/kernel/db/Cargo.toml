@@ -1,11 +1,11 @@
 [package]
-name = "rb_kernel_db"
+name = "oxb_kernel_db"
 version = "0.0.0"
 edition = "2024"
 publish = false
 
 [dependencies]
-rb_kernel_core = { path = "../core" }
+oxb_kernel_core = { path = "../core" }
 sqlx = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true }

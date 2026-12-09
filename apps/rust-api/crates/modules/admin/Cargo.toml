@@ -1,5 +1,5 @@
 [package]
-name = "rb_mod_admin"
+name = "oxb_mod_admin"
 version = "0.0.0"
 edition = "2024"
 publish = false
@@ -8,16 +8,16 @@ publish = false
 workspace = true
 
 [dependencies]
-rb_kernel_core = { path = "../../kernel/core" }
-rb_kernel_db = { path = "../../kernel/db" }
-rb_kernel_http = { path = "../../kernel/http" }
-rb_kernel_platform = { path = "../../kernel/platform" }
-rb_infra_audit = { path = "../../infra/audit" }
-rb_infra_queue = { path = "../../infra/queue", default-features = false }
-rb_infra_mailer = { path = "../../infra/mailer", default-features = false }
-rb_infra_ratelimit = { path = "../../infra/ratelimit", default-features = false }
-rb_infra_security = { path = "../../infra/security" }
-rb_mod_admin_port = { path = "../admin_port" }
+oxb_kernel_core = { path = "../../kernel/core" }
+oxb_kernel_db = { path = "../../kernel/db" }
+oxb_kernel_http = { path = "../../kernel/http" }
+oxb_kernel_platform = { path = "../../kernel/platform" }
+oxb_infra_audit = { path = "../../infra/audit" }
+oxb_infra_queue = { path = "../../infra/queue", default-features = false }
+oxb_infra_mailer = { path = "../../infra/mailer", default-features = false }
+oxb_infra_ratelimit = { path = "../../infra/ratelimit", default-features = false }
+oxb_infra_security = { path = "../../infra/security" }
+oxb_mod_admin_port = { path = "../admin_port" }
 async-trait.workspace = true
 axum.workspace = true
 base64.workspace = true
@@ -34,5 +34,5 @@ utoipa.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
-rb_kernel_testkit = { path = "../../kernel/testkit" }
+oxb_kernel_testkit = { path = "../../kernel/testkit" }
 tokio = { workspace = true, features = ["test-util"] }

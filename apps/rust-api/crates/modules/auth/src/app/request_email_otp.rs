@@ -1,7 +1,7 @@
-use rb_infra_security::Cipher;
-use rb_kernel_core::enums::Locale;
-use rb_kernel_core::{AppError, validate};
-use rb_mod_auth_port::OtpChallenge;
+use oxb_infra_security::Cipher;
+use oxb_kernel_core::enums::Locale;
+use oxb_kernel_core::{AppError, validate};
+use oxb_mod_auth_port::OtpChallenge;
 
 use super::UseCases;
 use super::otp::{
@@ -65,7 +65,7 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     use crate::app::testing::Harness;
-    use rb_kernel_core::enums::Locale;
+    use oxb_kernel_core::enums::Locale;
 
     #[tokio::test]
     async fn request_email_otp_rules() {

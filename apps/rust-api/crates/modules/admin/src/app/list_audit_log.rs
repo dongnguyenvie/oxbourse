@@ -2,8 +2,8 @@
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use rb_kernel_core::{AppError, Page, PageInput, paging};
-use rb_kernel_db::{Conn, DbError};
+use oxb_kernel_core::{AppError, Page, PageInput, paging};
+use oxb_kernel_db::{Conn, DbError};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 

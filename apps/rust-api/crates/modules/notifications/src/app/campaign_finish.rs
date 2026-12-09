@@ -1,7 +1,7 @@
 //! Marks a campaign SENT once nothing is queued; the dispatch and the sends share it.
 
-use rb_infra_queue::JobError;
-use rb_kernel_core::enums::CampaignStatus;
+use oxb_infra_queue::JobError;
+use oxb_kernel_core::enums::CampaignStatus;
 
 use super::UseCases;
 use super::campaign::Transition;
@@ -42,8 +42,8 @@ mod tests {
     use crate::app::DeliveryRepository;
     use crate::app::testing::Harness;
     use crate::infra::PgStore;
-    use rb_kernel_core::enums::CampaignStatus;
-    use rb_kernel_core::ids;
+    use oxb_kernel_core::enums::CampaignStatus;
+    use oxb_kernel_core::ids;
 
     #[tokio::test]
     async fn campaign_finish_rules() {
