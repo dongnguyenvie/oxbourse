@@ -107,12 +107,6 @@ pub trait SendStore: Send + Sync {
         chain_id: i64,
         limit: i64,
     ) -> Result<Vec<(Uuid, WithdrawalStatus)>, DbError>;
-    /// The kind, contract and confirmations of a network of the registry.
-    async fn send_network(
-        &self,
-        conn: Conn<'_>,
-        network_id: Uuid,
-    ) -> Result<Option<SendNetwork>, DbError>;
     /// Locks the allocator row of a sending address (`FOR UPDATE`) and returns its next nonce;
     /// the row is created with `start` when missing.
     async fn lock_nonce(
@@ -273,9 +267,9 @@ impl UseCases {
             return Ok(Signed::Skipped);
         }
         let net = self
-            .send_store
-            .send_network(tx.conn(), w.network_id)
+            .registry()
             .await?
+            .send_network(w.network_id)?
             .ok_or_else(|| AppError::internal("withdrawal network not found"))?;
         let call = build_call(&w, &net)?;
         let estimate = self
@@ -445,9 +439,9 @@ impl UseCases {
             .await?
             .ok_or_else(withdrawal_not_found)?;
         let net = self
-            .send_store
-            .send_network(self.db.conn(), w.network_id)
+            .registry()
             .await?
+            .send_network(w.network_id)?
             .ok_or_else(|| AppError::internal("withdrawal network not found"))?;
         if !is_final(head, receipt.block_number, net.confirmations) {
             return Ok(Tracked::Waiting);

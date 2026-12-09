@@ -7,8 +7,8 @@ use std::sync::Arc;
 use oxb_kernel_core::{AppError, Clock, ids};
 use oxb_kernel_db::{Conn, Tx};
 use oxb_mod_ledger_port::{
-    AccountKey, Amount, AssetRef, Balance, Book, EntryKind, Hold, HoldCapture, HoldStatus,
-    MemberBalance, NewEntry, NewHold, NewPosting, Owner, PostedEntry, Side, SubBalance, Uuid,
+    AccountKey, Amount, Balance, Book, EntryKind, Hold, HoldCapture, HoldStatus, MemberBalance,
+    NewEntry, NewHold, NewPosting, Owner, PostedEntry, Side, SubBalance, Uuid,
 };
 
 use crate::domain::{self, LedgerError, sql};
@@ -374,18 +374,6 @@ fn replayed(first: &KeyUse, fingerprint: &str) -> Result<PostedEntry, AppError> 
 }
 
 impl Ledger {
-    /// The enabled asset with this code (WAL-2).
-    ///
-    /// # Errors
-    /// A database error.
-    pub async fn asset_by_code(
-        &self,
-        conn: Conn<'_>,
-        code: &str,
-    ) -> Result<Option<AssetRef>, AppError> {
-        Ok(infra::asset_by_code(conn, code).await?)
-    }
-
     /// The accounts of a member for an asset in a book with their cached balances (LED-5); with
     /// `lock` (inside a transaction) the balance rows stay locked until it ends.
     ///

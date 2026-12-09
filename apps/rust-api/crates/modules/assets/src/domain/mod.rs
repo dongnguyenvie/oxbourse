@@ -15,6 +15,15 @@ pub struct Asset {
     pub name: String,
     pub scale: i16,
     pub enabled: bool,
+    /// Member withdrawals of the asset per rolling 24 h, minor units, if limited (WAL-28).
+    #[serde(default)]
+    pub withdraw_daily_limit: Option<String>,
+    /// From this amount a withdrawal waits for staff review (WAL-28).
+    #[serde(default)]
+    pub withdraw_review_threshold: Option<String>,
+    /// From this amount a withdrawal needs two approvers (WAL-28).
+    #[serde(default)]
+    pub withdraw_dual_threshold: Option<String>,
     pub networks: Vec<Network>,
 }
 
@@ -33,6 +42,12 @@ pub struct Network {
     pub confirmations: i32,
     pub deposit_enabled: bool,
     pub withdraw_enabled: bool,
+    /// Unswept deposits of an address from which they are swept, chain units (WAL-33).
+    #[serde(default)]
+    pub sweep_min: Option<String>,
+    /// Hot wallet balance above which staff are alerted, chain units (WAL-34).
+    #[serde(default)]
+    pub hot_wallet_max: Option<String>,
 }
 
 impl Asset {
@@ -250,6 +265,9 @@ mod tests {
             name: "Ether".into(),
             scale: 18,
             enabled: true,
+            withdraw_daily_limit: None,
+            withdraw_review_threshold: None,
+            withdraw_dual_threshold: None,
             networks: vec![],
         };
         assert!(a.matches("ETH"));

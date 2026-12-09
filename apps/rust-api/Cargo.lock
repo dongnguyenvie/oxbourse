@@ -3259,6 +3259,7 @@ dependencies = [
  "oxb_mod_apikeys",
  "oxb_mod_appconfig",
  "oxb_mod_assets",
+ "oxb_mod_assets_port",
  "oxb_mod_auth",
  "oxb_mod_binary",
  "oxb_mod_faucet",

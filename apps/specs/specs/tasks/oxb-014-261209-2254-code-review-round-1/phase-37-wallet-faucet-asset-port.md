@@ -3,18 +3,21 @@ title: OXB-14.37 wallet and faucet read the asset registry through a port
 id: OXB-14.37
 kind: phase
 plan: OXB-14
-status: todo
+status: done
 area: rust
 model: sonnet
 brainstorm: no
 priority: P2
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-14-20
 blocked_by: []
 specs: [ENG-567, ENG-583]
 created: 2026-12-10
-updated: 2026-12-10
+updated: "2026-12-10"
 order: 37
+started: "2026-12-10"
+finished: "2026-12-10"
+minutes: 0
 ---
 
 # OXB-14.37 wallet and faucet read the asset registry through a port
@@ -51,3 +54,6 @@ ENG-567, ENG-581, ENG-583. Found merging master into plan/oxb-14: master's walle
 ## Notes
 
 ## Log
+
+- 2026-12-10 todo → in-progress (Dong Nguyen): folded into OXB-14.20 by the coordinator
+- 2026-12-10 in-progress → done (Dong Nguyen) in 0m: done in OXB-14.20: wallet AssetRegistry, faucet Assets, adapters WalletAssets/FaucetAssets, withdrawals store asset code and scale; exceptions removed

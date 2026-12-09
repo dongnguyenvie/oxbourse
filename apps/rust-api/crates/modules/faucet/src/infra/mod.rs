@@ -10,7 +10,7 @@ use oxb_kernel_money::Amount;
 use uuid::Uuid;
 
 use crate::app::Repository;
-use crate::domain::{Asset, AssetStats, Grant, Settings};
+use crate::domain::{AssetStats, Grant, Settings};
 
 /// The Postgres repository of the faucet module.
 #[derive(Debug, Clone, Copy, Default)]
@@ -31,23 +31,6 @@ fn parse_source(s: &str) -> Result<FaucetGrantSource, DbError> {
         .copied()
         .find(|v| v.as_str() == s)
         .ok_or_else(|| decode(&format!("bad grant source {s}")))
-}
-
-#[derive(sqlx::FromRow)]
-struct AssetRow {
-    id: Uuid,
-    code: String,
-    enabled: bool,
-}
-
-impl From<AssetRow> for Asset {
-    fn from(r: AssetRow) -> Self {
-        Self {
-            id: r.id,
-            code: r.code,
-            enabled: r.enabled,
-        }
-    }
 }
 
 #[derive(sqlx::FromRow)]
@@ -114,29 +97,6 @@ struct StatsRow {
 
 #[async_trait]
 impl Repository for PgStore {
-    async fn asset(&self, conn: Conn<'_>, code: &str) -> Result<Option<Asset>, DbError> {
-        let mut c = conn.acquire().await?;
-        let row: Option<AssetRow> =
-            sqlx::query_as("SELECT id, code, enabled FROM assets WHERE code = $1")
-                .bind(code)
-                .fetch_optional(&mut *c)
-                .await
-                .map_err(DbError::from_sqlx)?;
-        Ok(row.map(Into::into))
-    }
-
-    async fn assets(&self, conn: Conn<'_>, codes: &[String]) -> Result<Vec<Asset>, DbError> {
-        let mut c = conn.acquire().await?;
-        let rows: Vec<AssetRow> = sqlx::query_as(
-            "SELECT id, code, enabled FROM assets WHERE code = ANY($1) ORDER BY code",
-        )
-        .bind(codes)
-        .fetch_all(&mut *c)
-        .await
-        .map_err(DbError::from_sqlx)?;
-        Ok(rows.into_iter().map(Into::into).collect())
-    }
-
     async fn settings(&self, conn: Conn<'_>) -> Result<Settings, DbError> {
         let mut c = conn.acquire().await?;
         let row: Option<SettingsRow> = sqlx::query_as(
