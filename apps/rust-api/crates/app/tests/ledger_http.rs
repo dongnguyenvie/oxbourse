@@ -46,6 +46,7 @@ fn uuid() -> String {
 async fn member(a: &App) -> (String, String) {
     let db = &a.rt.deps.db;
     let id = seed_user(db, &email("ledger")).await;
+    oxb_kernel_testkit::seed_consent(db, &id).await;
     let sid = seed_session(db, &id, &uuid(), &uuid(), Utc::now()).await;
     let t =
         a.rt.deps
