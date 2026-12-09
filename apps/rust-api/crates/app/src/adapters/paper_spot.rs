@@ -44,7 +44,9 @@ impl PaperSpotOrders {
                     shards: cfg.engine.shards.clone(),
                     max_inflight: cfg.engine.max_inflight,
                     place_ttl: cfg.engine.spot_place_ttl,
-                    depth: Arc::new(SpotDepth::new(deps)),
+                    depth: Arc::new(SpotDepth::new(
+                        oxb_mod_marketdata::MarketdataModule::new(deps).depth(),
+                    )),
                 },
                 deps.guards.clone(),
                 Arc::new(SpotAssets::new(deps)),

@@ -19,3 +19,15 @@ serde_json.workspace = true
 utoipa.workspace = true
 async-trait.workspace = true
 sqlx.workspace = true
+oxb_kernel_config = { path = "../../kernel/config" }
+oxb_infra_eventlog = { path = "../../infra/eventlog" }
+oxb_infra_feeds = { path = "../../infra/feeds", features = ["replay", "all"] }
+oxb_infra_index = { path = "../../infra/index", features = ["eventlog"] }
+oxb_infra_observability = { path = "../../infra/observability" }
+oxb_infra_realtime = { path = "../../infra/realtime" }
+oxb_engine_matching = { path = "../../engines/matching" }
+oxb_mod_marketdata_port = { path = "../marketdata_port" }
+rust_decimal.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true

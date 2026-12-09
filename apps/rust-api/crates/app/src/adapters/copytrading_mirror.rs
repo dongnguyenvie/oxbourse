@@ -28,6 +28,7 @@ use oxb_mod_ledger_port::{
     AccountKey, Amount, Book, EntryKind, NewEntry, NewPosting, Owner, Side as LedgerSide,
     SubBalance, WalletType,
 };
+use oxb_mod_marketdata::MarketdataModule;
 use rust_decimal::Decimal;
 use uuid::Uuid;
 
@@ -54,7 +55,7 @@ fn futures_cases(deps: &Deps) -> Arc<FuturesCases> {
         Arc::new(FuturesFeeds::new(deps)),
         Arc::new(FuturesAudit::new(deps)),
         Arc::new(FuturesBook::new(deps)),
-        Arc::new(FuturesDepth::new(deps)),
+        Arc::new(FuturesDepth::new(MarketdataModule::new(deps).depth())),
         deps.realtime.clone(),
         deps.guards.clone(),
     ))
