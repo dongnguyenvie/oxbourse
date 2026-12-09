@@ -54,10 +54,3 @@ impl UseCases {
         })
     }
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket OXB-3.11: unit: adminLedgerAdjustments pages newest first and filters by status"]
-    fn ledger_adjustments_rules() {}
-}

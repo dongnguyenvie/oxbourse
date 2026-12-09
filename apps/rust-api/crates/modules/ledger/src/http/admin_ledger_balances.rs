@@ -93,10 +93,3 @@ pub(super) async fn admin_ledger_balances(
         .await?;
     Ok(Json(PageLedgerBalanceBody::of(page)))
 }
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket OXB-3.11: http: GET /v1/admin/ledger/balances needs exchange:ledger_read"]
-    fn admin_ledger_balances_http() {}
-}

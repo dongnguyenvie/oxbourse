@@ -306,8 +306,284 @@ pub mod sql {
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::too_many_lines,
+    clippy::many_single_char_names
+)]
 mod tests {
+    use std::collections::HashMap;
+
+    use proptest::prelude::*;
+
+    use super::*;
+    use oxb_mod_ledger_port::NewPosting;
+
+    fn account(asset: Uuid, is_member: bool, normal: Side) -> AccountInfo {
+        AccountInfo {
+            id: Uuid::now_v7(),
+            asset_id: asset,
+            book: Book::Real,
+            is_member,
+            normal_side: normal,
+        }
+    }
+
+    fn posting(a: &AccountInfo, side: Side, minor: i128) -> NewPosting {
+        NewPosting {
+            account_id: a.id,
+            side,
+            amount: Amount::from_minor(minor),
+        }
+    }
+
+    fn entry(postings: Vec<NewPosting>) -> NewEntry {
+        NewEntry {
+            idempotency_key: "k".into(),
+            kind: EntryKind::Transfer,
+            reference: None,
+            reverses_entry_id: None,
+            postings,
+        }
+    }
+
+    fn map(accounts: &[&AccountInfo]) -> HashMap<Uuid, AccountInfo> {
+        accounts.iter().map(|a| (a.id, (*a).clone())).collect()
+    }
+
     #[test]
-    #[ignore = "test ticket OXB-3.11: deltas refuses unbalanced entries and apply refuses negative member balances"]
-    fn rules() {}
+    fn rules() {
+        let (usdt, eth) = (Uuid::now_v7(), Uuid::now_v7());
+        let m = account(usdt, true, Side::Credit);
+        let hot = account(usdt, false, Side::Debit);
+        let fees = account(usdt, false, Side::Credit);
+        let m_eth = account(eth, true, Side::Credit);
+        let accounts = map(&[&m, &hot, &fees, &m_eth]);
+
+        // a deposit: debit the debit-normal hot wallet, credit the member; both balances rise
+        let d = deltas(
+            &entry(vec![
+                posting(&hot, Side::Debit, 100),
+                posting(&m, Side::Credit, 100),
+            ]),
+            &accounts,
+        )
+        .unwrap();
+        assert_eq!(d[&hot.id], 100);
+        assert_eq!(d[&m.id], 100);
+        // deltas come back in account-id order (LED-21 lock order)
+        let keys: Vec<_> = d.keys().copied().collect();
+        let mut sorted = keys.clone();
+        sorted.sort_unstable();
+        assert_eq!(keys, sorted);
+
+        // three postings that balance, one account twice nets out
+        let d = deltas(
+            &entry(vec![
+                posting(&m, Side::Debit, 30),
+                posting(&fees, Side::Credit, 10),
+                posting(&m, Side::Credit, 20),
+            ]),
+            &accounts,
+        )
+        .unwrap();
+        assert_eq!(d[&m.id], -10);
+        assert_eq!(d[&fees.id], 10);
+
+        // LED-3 refusals
+        let unbalanced =
+            |e: NewEntry| matches!(deltas(&e, &accounts), Err(LedgerError::Unbalanced(_)));
+        assert!(
+            unbalanced(entry(vec![posting(&m, Side::Credit, 1)])),
+            "one posting"
+        );
+        assert!(unbalanced(entry(vec![])), "no posting");
+        assert!(unbalanced(entry(vec![
+            posting(&hot, Side::Debit, 100),
+            posting(&m, Side::Credit, 99),
+        ])));
+        assert!(
+            unbalanced(entry(vec![
+                posting(&hot, Side::Debit, 0),
+                posting(&m, Side::Credit, 0),
+            ])),
+            "zero amounts"
+        );
+        assert!(
+            unbalanced(entry(vec![
+                posting(&hot, Side::Debit, -5),
+                posting(&m, Side::Credit, -5),
+            ])),
+            "negative amounts"
+        );
+        // balanced in total but not per asset
+        assert!(
+            unbalanced(entry(vec![
+                posting(&m, Side::Debit, 5),
+                posting(&m_eth, Side::Credit, 5),
+            ])),
+            "per asset"
+        );
+        // an unknown account is a caller bug
+        let stranger = account(usdt, true, Side::Credit);
+        assert_eq!(
+            deltas(
+                &entry(vec![
+                    posting(&m, Side::Debit, 1),
+                    posting(&stranger, Side::Credit, 1)
+                ]),
+                &accounts
+            ),
+            Err(LedgerError::UnknownAccount(stranger.id))
+        );
+        // i128 overflow is refused, not wrapped
+        assert_eq!(
+            deltas(
+                &entry(vec![
+                    posting(&hot, Side::Debit, i128::MAX),
+                    posting(&hot, Side::Debit, i128::MAX),
+                    posting(&m, Side::Credit, 1),
+                ]),
+                &accounts
+            ),
+            Err(LedgerError::Overflow)
+        );
+
+        // LED-6: a member account never goes below zero, a system account may
+        assert_eq!(apply(&m, 10, -10), Ok(0));
+        assert_eq!(
+            apply(&m, 10, -11),
+            Err(LedgerError::InsufficientFunds { account_id: m.id })
+        );
+        assert_eq!(apply(&hot, 0, -50), Ok(-50));
+        assert_eq!(apply(&m, i128::MAX, 1), Err(LedgerError::Overflow));
+
+        // normal sides (LED-12)
+        assert_eq!(normal_side(&Owner::Member(Uuid::now_v7())), Side::Credit);
+        assert_eq!(normal_side(&Owner::System("fees".into())), Side::Credit);
+        assert_eq!(
+            normal_side(&Owner::System("hot_wallet:USDT".into())),
+            Side::Debit
+        );
+        assert_eq!(
+            normal_side(&Owner::System("cold_wallet:ETH".into())),
+            Side::Debit
+        );
+
+        // one book per entry (LED-22)
+        let mut paper = account(usdt, true, Side::Credit);
+        paper.book = Book::Paper;
+        assert_eq!(entry_book(&map(&[&m, &hot])), Ok(Book::Real));
+        assert!(matches!(
+            entry_book(&map(&[&m, &paper])),
+            Err(LedgerError::Unbalanced(_))
+        ));
+
+        // the problem codes
+        let e: AppError = LedgerError::InsufficientFunds { account_id: m.id }.into();
+        assert_eq!((e.status(), e.code()), (422, codes::INSUFFICIENT_FUNDS));
+        let e: AppError = LedgerError::Unbalanced("x".into()).into();
+        assert_eq!((e.status(), e.code()), (422, codes::LEDGER_UNBALANCED));
+        let e: AppError = LedgerError::IdempotencyConflict.into();
+        assert_eq!((e.status(), e.code()), (409, codes::IDEMPOTENCY_CONFLICT));
+    }
+
+    #[test]
+    fn fingerprint_and_replay() {
+        let usdt = Uuid::now_v7();
+        let (a, b, c) = (
+            account(usdt, true, Side::Credit),
+            account(usdt, true, Side::Credit),
+            account(usdt, false, Side::Credit),
+        );
+        let e = entry(vec![
+            posting(&a, Side::Debit, 10),
+            posting(&b, Side::Credit, 7),
+            posting(&c, Side::Credit, 3),
+        ]);
+        let fp = fingerprint(&e);
+        assert_eq!(fp.len(), 64);
+        assert!(fp.bytes().all(|x| x.is_ascii_hexdigit()));
+        // posting order does not matter, the key does not count
+        let mut shuffled = e.clone();
+        shuffled.postings.reverse();
+        shuffled.idempotency_key = "other".into();
+        assert_eq!(fingerprint(&shuffled), fp);
+        // every part of the payload does
+        let mut x = e.clone();
+        x.kind = EntryKind::Fee;
+        assert_ne!(fingerprint(&x), fp);
+        let mut x = e.clone();
+        x.reference = Some("r".into());
+        assert_ne!(fingerprint(&x), fp);
+        let mut x = e.clone();
+        x.reverses_entry_id = Some(Uuid::now_v7());
+        assert_ne!(fingerprint(&x), fp);
+        let mut x = e.clone();
+        x.postings[1].amount = Amount::from_minor(8);
+        assert_ne!(fingerprint(&x), fp);
+        let mut x = e;
+        x.postings[0].side = Side::Credit;
+        assert_ne!(fingerprint(&x), fp);
+
+        assert_eq!(replay(&fp, &fp), Ok(()));
+        assert_eq!(replay(&fp, "other"), Err(LedgerError::IdempotencyConflict));
+    }
+
+    #[test]
+    fn sql_labels_round_trip() {
+        for b in [Book::Real, Book::Paper] {
+            assert_eq!(sql::parse_book(sql::book(b)), b);
+        }
+        for s in [Side::Debit, Side::Credit] {
+            assert_eq!(sql::parse_side(sql::side(s)), s);
+        }
+        for s in [HoldStatus::Open, HoldStatus::Released, HoldStatus::Captured] {
+            assert_eq!(sql::parse_hold_status(sql::hold_status(s)), s);
+        }
+    }
+
+    proptest! {
+        /// LED-3 / LED-51 at the rule level: a random entry whose postings balance per asset
+        /// is accepted and its signed deltas sum to zero per asset; changing one amount makes
+        /// it refused.
+        #[test]
+        fn balanced_entries_conserve(
+            legs in prop::collection::vec((0usize..6, 1i128..1_000_000_000_000), 1..8),
+            bump in 1i128..1000,
+        ) {
+            let assets = [Uuid::now_v7(), Uuid::now_v7()];
+            let accts: Vec<AccountInfo> = (0..6)
+                .map(|i| {
+                    let normal = if i % 3 == 0 { Side::Debit } else { Side::Credit };
+                    account(assets[i % 2], i % 3 != 2, normal)
+                })
+                .collect();
+            let accounts = map(&accts.iter().collect::<Vec<_>>());
+            // each leg moves `amount` from account i to the other account of the same asset
+            let mut postings = Vec::new();
+            for (i, amount) in &legs {
+                let from = &accts[*i];
+                let to = &accts[(*i + 2) % 6];
+                postings.push(posting(from, Side::Debit, *amount));
+                postings.push(posting(to, Side::Credit, *amount));
+            }
+            let e = entry(postings.clone());
+            let d = deltas(&e, &accounts).unwrap();
+            for asset in assets {
+                // Σ (credit − debit) over the asset = Σ (+delta for credit-normal, −delta for debit-normal) = 0
+                let net: i128 = d
+                    .iter()
+                    .filter(|(id, _)| accounts[id].asset_id == asset)
+                    .map(|(id, v)| if accounts[id].normal_side == Side::Credit { *v } else { -*v })
+                    .sum();
+                prop_assert_eq!(net, 0);
+            }
+            let mut broken = postings;
+            broken[0].amount = Amount::from_minor(broken[0].amount.minor() + bump);
+            prop_assert!(matches!(deltas(&entry(broken), &accounts), Err(LedgerError::Unbalanced(_))));
+        }
+    }
 }

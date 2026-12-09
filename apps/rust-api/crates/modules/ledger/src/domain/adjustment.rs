@@ -93,8 +93,64 @@ pub fn reason(text: &str) -> Option<String> {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
+    use super::*;
+
+    fn pending(requested_by: Uuid) -> Adjustment {
+        Adjustment {
+            id: Uuid::now_v7(),
+            member_id: Uuid::now_v7(),
+            asset_id: Uuid::now_v7(),
+            book: Book::Real,
+            wallet_type: WalletType::Spot,
+            side: Side::Credit,
+            amount: Amount::from_minor(5),
+            reason: "fix".into(),
+            status: AdjustmentStatus::Pending,
+            requested_by,
+            decided_by: None,
+            decision_note: None,
+            entry_id: None,
+            created_at: Utc::now(),
+            decided_at: None,
+        }
+    }
+
     #[test]
-    #[ignore = "test ticket OXB-3.11: decidable_by refuses a decided adjustment and its requester; reason trims and bounds"]
-    fn four_eyes_rules() {}
+    fn four_eyes_rules() {
+        let (alice, bob) = (Uuid::now_v7(), Uuid::now_v7());
+        let mut a = pending(alice);
+        assert!(a.decidable_by(bob).is_ok());
+        let e = a.decidable_by(alice).unwrap_err();
+        assert_eq!((e.status(), e.code()), (403, codes::FOUR_EYES_REQUIRED));
+        for s in [AdjustmentStatus::Approved, AdjustmentStatus::Rejected] {
+            a.status = s;
+            let e = a.decidable_by(bob).unwrap_err();
+            assert_eq!((e.status(), e.code()), (409, codes::ADJUSTMENT_DECIDED));
+            // a decided request answers decided even to its requester
+            assert_eq!(
+                a.decidable_by(alice).unwrap_err().code(),
+                codes::ADJUSTMENT_DECIDED
+            );
+        }
+        assert_eq!(a.idempotency_key(), format!("adjustment:{}", a.id));
+
+        assert_eq!(reason("  why  ").as_deref(), Some("why"));
+        assert_eq!(reason("   "), None);
+        assert_eq!(reason(""), None);
+        assert_eq!(
+            reason(&"é".repeat(REASON_MAX)).map(|r| r.chars().count()),
+            Some(REASON_MAX)
+        );
+        assert_eq!(reason(&"x".repeat(REASON_MAX + 1)), None);
+
+        for s in [
+            AdjustmentStatus::Pending,
+            AdjustmentStatus::Approved,
+            AdjustmentStatus::Rejected,
+        ] {
+            assert_eq!(AdjustmentStatus::parse(s.label()), s);
+        }
+    }
 }
