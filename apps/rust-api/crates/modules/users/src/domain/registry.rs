@@ -134,4 +134,11 @@ pub const REGISTRY: &[DataFate] = &[
             "Faucet cooldown counters only, no personal data; the paper ledger rows stay with the ledger (LED-42).",
         ),
     },
+    // binary
+    DataFate {
+        table: "binary_orders",
+        fate: Fate::Keep(
+            "Financial records: stakes and payouts match ledger entries and the pool, kept for reconciliation (BIN-13, LED-4).",
+        ),
+    },
 ];
