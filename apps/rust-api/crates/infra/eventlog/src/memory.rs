@@ -15,6 +15,15 @@ struct Log {
     ids: HashMap<String, u64>,
 }
 
+/// A clock stamping appended records, ms since the Unix epoch.
+pub type Clock = Arc<dyn Fn() -> i64 + Send + Sync>;
+
+fn wall_clock_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
+}
+
 struct Shared {
     log: Mutex<Log>,
     /// Last sequence, for readers waiting at the tail.
@@ -22,16 +31,31 @@ struct Shared {
 }
 
 /// In-process event log: one vector of records per subject.
-#[derive(Default)]
 pub struct MemoryEventLog {
     subjects: Mutex<HashMap<String, Arc<Shared>>>,
+    clock: Clock,
+}
+
+impl Default for MemoryEventLog {
+    fn default() -> Self {
+        Self::with_clock(Arc::new(wall_clock_ms))
+    }
 }
 
 impl MemoryEventLog {
-    /// An empty log.
+    /// An empty log stamping records with the wall clock.
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// An empty log stamping records with `clock` (ms since the epoch), for deterministic tests.
+    #[must_use]
+    pub fn with_clock(clock: Clock) -> Self {
+        Self {
+            subjects: Mutex::new(HashMap::new()),
+            clock,
+        }
     }
 
     fn shared(&self, subject: &Subject) -> Arc<Shared> {
@@ -79,6 +103,7 @@ impl EventLog for MemoryEventLog {
                 seq,
                 msg_id: msg_id.to_owned(),
                 payload: payload.to_vec(),
+                ts_ms: (self.clock)(),
             });
             log.ids.insert(msg_id.to_owned(), seq);
             seq
@@ -128,6 +153,34 @@ impl ReadSource for MemoryReader {
             }
             // The sender lives in `shared`, which this reader holds: `changed` cannot fail.
             self.rx.changed().await.ok()?;
+        }
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use std::sync::atomic::{AtomicI64, Ordering};
+
+    use super::*;
+
+    #[tokio::test]
+    async fn records_keep_the_time_of_their_append() {
+        let now = Arc::new(AtomicI64::new(1_000));
+        let clock = Arc::clone(&now);
+        let log = MemoryEventLog::with_clock(Arc::new(move || clock.load(Ordering::SeqCst)));
+        let s = Subject::evt("spot", 0).unwrap();
+        log.append(&s, "a", b"1", None).await.unwrap();
+        now.store(2_500, Ordering::SeqCst);
+        log.append(&s, "b", b"2", None).await.unwrap();
+        // A duplicate keeps the first record and its time.
+        now.store(9_000, Ordering::SeqCst);
+        log.append(&s, "a", b"1", None).await.unwrap();
+        for _ in 0..2 {
+            let mut r = log.read(&s, 1).await.unwrap();
+            let first = r.next().await.unwrap().unwrap();
+            let second = r.next().await.unwrap().unwrap();
+            assert_eq!((first.ts_ms, second.ts_ms), (1_000, 2_500));
         }
     }
 }
