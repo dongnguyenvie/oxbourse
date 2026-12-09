@@ -71,6 +71,7 @@ pub struct Reader<'a> {
 }
 
 impl<'a> Reader<'a> {
+    /// Creates a new instance.
     pub fn new(vars: &'a Vars) -> Self {
         Self {
             vars,
@@ -78,14 +79,17 @@ impl<'a> Reader<'a> {
         }
     }
 
+    /// Consumes the reader and returns the errors it collected.
     pub fn into_errors(self) -> Vec<ConfigError> {
         self.errors
     }
 
+    /// Records a configuration error.
     pub fn push(&mut self, e: ConfigError) {
         self.errors.push(e);
     }
 
+    /// Whether the variable is set and non-empty.
     pub fn is_set(&self, name: &str) -> bool {
         self.vars.is_set(name)
     }
@@ -108,6 +112,7 @@ impl<'a> Reader<'a> {
         Some(self.plain(name)).filter(|v| !v.is_empty())
     }
 
+    /// Reads an optional secret variable.
     pub fn secret(&self, name: &'static str) -> Option<Secret<String>> {
         self.opt(name).map(Secret::new)
     }
@@ -122,6 +127,7 @@ impl<'a> Reader<'a> {
             .collect()
     }
 
+    /// Parses a variable as `T`, recording an error and returning the default when it is invalid.
     pub fn parse<T: FromStr + Default>(&mut self, name: &'static str, default: &str) -> T {
         let raw = self.string(name, default);
         match raw.trim().parse::<T>() {
@@ -153,6 +159,7 @@ impl<'a> Reader<'a> {
         }
     }
 
+    /// Reads a boolean variable.
     pub fn bool(&mut self, name: &'static str, default: bool) -> bool {
         let raw = self.string(name, if default { "true" } else { "false" });
         match raw.trim().to_ascii_lowercase().as_str() {
@@ -169,14 +176,17 @@ impl<'a> Reader<'a> {
         }
     }
 
+    /// Reads a duration variable in milliseconds.
     pub fn millis(&mut self, name: &'static str, default_ms: u64) -> Duration {
         Duration::from_millis(self.parse::<u64>(name, &default_ms.to_string()))
     }
 
+    /// Reads a duration variable in seconds.
     pub fn seconds(&mut self, name: &'static str, default_s: u64) -> Duration {
         Duration::from_secs(self.parse::<u64>(name, &default_s.to_string()))
     }
 
+    /// Reads a duration variable in days.
     pub fn days(&mut self, name: &'static str, default_d: u64) -> Duration {
         Duration::from_secs(self.parse::<u64>(name, &default_d.to_string()) * 86_400)
     }

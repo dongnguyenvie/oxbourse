@@ -3,8 +3,7 @@ import { ErrorCode, OTP } from '@repo/core';
 import { useAuthFailureMessage } from '../composables/use-auth-failure-message';
 import { useMemberSignIn } from '../composables/use-member-sign-in';
 import { useOtpRequest } from '../composables/use-otp-request';
-import { useSmsDemoInbox } from '../composables/use-sms-demo-inbox';
-import type { CodeChallenge, PhoneChallenge } from '../auth-types';
+import type { CodeChallenge } from '../auth-types';
 import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue';
 import SharedFormError from '~/shared/components/form-error.vue';
 import { useCountdown } from '~/shared/composables/use-countdown';
@@ -21,15 +20,7 @@ const emit = defineEmits<{ back: []; resent: [challenge: CodeChallenge] }>();
 const digits = ref<number[]>([]);
 const { run, pending, failure } = useMemberSignIn();
 const message = useAuthFailureMessage(failure);
-const { pending: resending, requestEmail, requestPhone } = useOtpRequest();
-const phoneChallenge = computed<PhoneChallenge | null>(() =>
-  'phone' in props.challenge ? props.challenge : null,
-);
-const smsDemoInbox = useSmsDemoInbox();
-/** ACC-160: on a demo the SMS lands in the demo inbox (ACC-155); null elsewhere. */
-const demoInbox = computed(() =>
-  phoneChallenge.value && smsDemoInbox ? smsDemoInbox(phoneChallenge.value.e164) : null,
-);
+const { pending: resending, requestEmail } = useOtpRequest();
 const countdown = useCountdown(() => props.challenge.resendAvailableAt);
 const challengeDead = computed(() => !!failure.value && DEAD_CHALLENGE.includes(failure.value.code));
 const form = useTemplateRef<HTMLFormElement>('form');
@@ -43,7 +34,7 @@ onMounted(focusFirstSlot);
 async function submit(value: (number | undefined)[] = digits.value) {
   const code = value.join('');
   if (code.length !== CODE_LENGTH || pending.value || challengeDead.value) return;
-  const failed = await run(phoneChallenge.value ? 'phoneOtp' : 'emailOtp', {
+  const failed = await run('emailOtp', {
     challengeId: props.challenge.challengeId,
     code,
   });
@@ -54,9 +45,8 @@ async function submit(value: (number | undefined)[] = digits.value) {
 }
 
 async function requestNewCode() {
-  const sms = phoneChallenge.value;
   const email = 'email' in props.challenge ? props.challenge.email : '';
-  const sent = sms ? await requestPhone(sms.phone, sms.country) : await requestEmail(email);
+  const sent = await requestEmail(email);
   if (sent.failure) {
     failure.value = sent.failure;
     return;
@@ -71,28 +61,12 @@ async function requestNewCode() {
 <template>
   <form ref="form" class="flex flex-col items-center gap-4" @submit.prevent="submit()">
     <p class="-mt-3 text-center text-15 text-soft-foreground">
-      <i18n-t :keypath="phoneChallenge ? 'auth.code.sentToPhone' : 'auth.code.sentTo'" tag="span">
+      <i18n-t keypath="auth.code.sentTo" tag="span">
         <template #email>
           <span class="font-semibold text-foreground">{{ 'email' in challenge ? challenge.email : '' }}</span>
         </template>
-        <template #phone>
-          <span class="font-semibold text-foreground">{{ phoneChallenge?.phone }}</span>
-        </template>
       </i18n-t>
     </p>
-
-    <i18n-t
-      v-if="demoInbox"
-      keypath="auth.code.demoInbox"
-      tag="p"
-      class="-mt-2 text-center text-sm text-soft-foreground"
-    >
-      <template #address>
-        <a :href="demoInbox.url" target="_blank" rel="noopener" class="font-semibold text-brand underline">{{
-          demoInbox.address
-        }}</a>
-      </template>
-    </i18n-t>
 
     <PinInput
       id="sign-in-code"
@@ -128,7 +102,7 @@ async function requestNewCode() {
 
     <div class="flex w-full items-center justify-between text-sm">
       <Button type="button" variant="link" class="h-auto px-0 font-bold" @click="emit('back')">{{
-        phoneChallenge ? $t('auth.code.changePhone') : $t('auth.code.changeEmail')
+        $t('auth.code.changeEmail')
       }}</Button>
       <Button
         type="button"
