@@ -21,6 +21,7 @@ const KINDS = {
   bin: { group: 'bins', prefix: 'oxb_bin_' },
   kernel: { group: 'kernel', prefix: 'oxb_kernel_' },
   infra: { group: 'infra', prefix: 'oxb_infra_' },
+  engine: { group: 'engines', prefix: 'oxb_engine_' },
   module: { group: 'modules', prefix: 'oxb_mod_' },
   port: { group: 'modules', prefix: 'oxb_mod_' },
   app: { group: 'app', prefix: 'oxb_app', single: true },
@@ -29,11 +30,15 @@ const KINDS = {
 // from kind -> kinds it may depend on (ENG-581). Same rules for dev-dependencies, except that
 // kernel/testkit may be a dev-dependency of anyone. `own-port` / `other-port` are about ports.
 const EDGE_RULES = [
-  { from: 'bin', to: ['app', 'kernel', 'infra'], why: 'bins/* depend on app, kernel and infra only' },
+  {
+    from: 'bin',
+    to: ['app', 'kernel', 'infra', 'engine'],
+    why: 'bins/* depend on app, kernel, infra and engines only',
+  },
   {
     from: 'app',
-    to: ['module', 'port', 'kernel', 'infra'],
-    why: 'app wires modules, ports, infra and kernel',
+    to: ['module', 'port', 'kernel', 'infra', 'engine'],
+    why: 'app wires modules, ports, infra, engines and kernel',
   },
   {
     from: 'module',
@@ -51,6 +56,11 @@ const EDGE_RULES = [
     why: 'infra/* depends on kernel/* (and sibling infra components), never on modules/* or app',
   },
   { from: 'kernel', to: ['kernel'], why: 'kernel/* depends on kernel/* only' },
+  {
+    from: 'engine',
+    to: ['kernel', 'engine'],
+    why: 'engines/* are pure: kernel/* and sibling engines only (SPT-1)',
+  },
 ];
 // The testkit boots components for tests: kernel and infra, never modules/app (cycle).
 const TESTKIT = 'oxb_kernel_testkit';
@@ -121,7 +131,11 @@ for (const pkg of meta.packages) {
 for (const [name, c] of crates) {
   const where = rel(c.dir);
   if (!c.kind) {
-    fail(name, where, 'a crate lives in crates/{bins,kernel,infra,modules}/<name> or crates/app (ENG-580)');
+    fail(
+      name,
+      where,
+      'a crate lives in crates/{bins,kernel,infra,modules,engines}/<name> or crates/app (ENG-580)',
+    );
     continue;
   }
   if (c.kind !== 'app' && !SNAKE.test(c.folder)) fail(name, where, 'crate folders are snake_case (ENG-595)');

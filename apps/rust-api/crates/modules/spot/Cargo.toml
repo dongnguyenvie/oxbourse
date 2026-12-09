@@ -1,0 +1,33 @@
+[package]
+name = "oxb_mod_spot"
+version = "0.0.0"
+edition = "2024"
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+oxb_kernel_core = { path = "../../kernel/core" }
+oxb_kernel_db = { path = "../../kernel/db" }
+oxb_kernel_http = { path = "../../kernel/http" }
+oxb_kernel_platform = { path = "../../kernel/platform" }
+oxb_infra_events = { path = "../../infra/events", default-features = false }
+oxb_infra_queue = { path = "../../infra/queue", default-features = false }
+axum = { workspace = true, features = ["ws"] }
+serde.workspace = true
+serde_json.workspace = true
+utoipa.workspace = true
+oxb_mod_ledger_port = { path = "../ledger_port" }
+oxb_mod_admin_port = { path = "../admin_port" }
+oxb_mod_apikeys_port = { path = "../apikeys_port" }
+rand.workspace = true
+async-trait.workspace = true
+chrono.workspace = true
+rust_decimal.workspace = true
+sqlx.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+uuid.workspace = true

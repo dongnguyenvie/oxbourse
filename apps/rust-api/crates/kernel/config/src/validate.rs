@@ -108,6 +108,16 @@ impl Config {
             "DB_CONN_MAX_LIFETIME_S",
             !self.db.conn_max_lifetime.is_zero(),
         );
+        positive(errs, "SNAPSHOT_EVERY", self.engine.snapshot_every > 0);
+        positive(errs, "ENGINE_MAX_INFLIGHT", self.engine.max_inflight > 0);
+        if self.engine.eventlog_driver == crate::EventLogDriver::Jetstream
+            && self.engine.nats_url.is_none()
+        {
+            errs.push(ConfigError::Required {
+                var: "NATS_URL",
+                when: "when EVENTLOG_DRIVER is jetstream",
+            });
+        }
         positive(
             errs,
             "REALTIME_MAX_SOCKETS_PER_MEMBER",
