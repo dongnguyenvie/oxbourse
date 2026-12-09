@@ -15,6 +15,7 @@ const MEMBER_TAGS = [
   'assets',
   'ledger',
   'wallet',
+  'faucet',
 ];
 const ADMIN_TAGS = [
   'admin-accounts',
@@ -22,6 +23,7 @@ const ADMIN_TAGS = [
   'admin-assets',
   'admin-audit',
   'admin-auth',
+  'admin-faucet',
   'admin-ledger',
   'admin-metrics',
   'admin-support',

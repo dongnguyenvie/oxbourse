@@ -3,18 +3,21 @@ title: "OXB-11.2 Faucet web: top-up dialog, demo banner, admin page"
 id: OXB-11.2
 kind: phase
 plan: OXB-11
-status: todo
+status: done
 area: web
 model: sonnet
 brainstorm: no
 priority: P1
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-11-2
 blocked_by: [OXB-11.1]
 specs: [FCT-5, FCT-10, FCT-12, FCT-20, FCT-21, FCT-22]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-09"
 order: 2
+started: "2026-12-09"
+finished: "2026-12-09"
+minutes: 4
 ---
 
 # OXB-11.2 Faucet web: top-up dialog, demo banner, admin page
@@ -62,3 +65,6 @@ FCT-5, FCT-10, FCT-12, FCT-20..23 ([Demo faucet](/specs/oxbourse/faucet)). Contr
 ## Notes
 
 ## Log
+
+- 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 4m: Faucet web: top-up dialog, demo banner, withdraw disabled in demo, admin /admin/faucet page (stats, pause, grant), EN/VI copy for FAUCET_* codes, FCT-25
