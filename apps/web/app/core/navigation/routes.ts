@@ -72,6 +72,8 @@ export const ROUTES = {
     settings: page('/admin/settings'),
     /** Legal document versions (ADM-31). */
     legal: page('/admin/legal'),
+    /** Assets and networks (XAD-12). */
+    assets: page('/admin/assets'),
     admins: page('/admin/admins'),
   },
 } as const;
@@ -143,6 +145,12 @@ export const ADMIN_NAV = [
     to: ROUTES.admin.legal,
     icon: 'FileText',
     permission: PermissionKey.APP_CONFIG_WRITE,
+  },
+  {
+    labelKey: 'nav.admin.assets',
+    to: ROUTES.admin.assets,
+    icon: 'Coins',
+    permission: PermissionKey.EXCHANGE_ASSETS_WRITE,
   },
   {
     labelKey: 'nav.admin.admins',

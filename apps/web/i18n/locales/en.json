@@ -73,7 +73,8 @@
         "queues": "Queues",
         "manage": "Manage",
         "setup": "Setup"
-      }
+      },
+      "assets": "Assets and networks"
     }
   },
   "auth": {
@@ -339,7 +340,11 @@
         "campaign_create": "Campaign created",
         "campaign_update": "Campaign updated",
         "campaign_schedule": "Campaign scheduled",
-        "campaign_test_send": "Campaign test sent"
+        "campaign_test_send": "Campaign test sent",
+        "asset_create": "Asset added",
+        "asset_update": "Asset updated",
+        "asset_network_create": "Network added",
+        "asset_network_update": "Network updated"
       },
       "title": "Audit log"
     },
@@ -564,6 +569,65 @@
     },
     "actions": {
       "cancel": "Cancel"
+    },
+    "assets": {
+      "title": "Assets and networks",
+      "addAsset": "Add asset",
+      "addAssetHint": "The code and the decimals cannot be changed afterwards. The asset starts enabled, with no networks.",
+      "addNetwork": "Add network",
+      "addNetworkHint": "Deposits and withdrawals start off; switch them on when the chain watcher is ready.",
+      "editNetwork": "Edit network",
+      "editNetworkHint": "Chain, kind, contract and decimals are fixed. Amounts are in whole tokens.",
+      "edit": "Edit",
+      "save": "Save",
+      "empty": "No assets yet.",
+      "noNetworks": "No networks yet: members cannot deposit or withdraw this asset.",
+      "disabled": "Disabled",
+      "scale": "{n} decimals",
+      "switchedOn": "{what} switched on.",
+      "switchedOff": "{what} switched off.",
+      "kind": {
+        "native": "Native coin",
+        "erc20": "ERC-20 token"
+      },
+      "flag": {
+        "enabled": "Enabled",
+        "depositEnabled": "Deposits",
+        "withdrawEnabled": "Withdrawals"
+      },
+      "columns": {
+        "network": "Chain",
+        "contract": "Contract",
+        "decimals": "Decimals",
+        "minDeposit": "Min deposit",
+        "minWithdraw": "Min withdraw",
+        "maxWithdraw": "Max withdraw",
+        "fee": "Withdraw fee",
+        "confirmations": "Confs"
+      },
+      "fields": {
+        "code": "Code",
+        "name": "Display name",
+        "scale": "Ledger decimals",
+        "scaleHint": "Fixed for good; 0 to 36.",
+        "chainId": "Chain id",
+        "kind": "Kind",
+        "contract": "Contract address",
+        "contractHint": "Lower-case 0x address of the token on this chain.",
+        "decimals": "Token decimals",
+        "confirmations": "Confirmations",
+        "minDeposit": "Min deposit",
+        "minWithdraw": "Min withdraw",
+        "maxWithdraw": "Max withdraw",
+        "withdrawFee": "Withdraw fee",
+        "noCap": "No cap"
+      },
+      "confirm": {
+        "title": "Switch off?",
+        "assetBody": "{asset} will be hidden from members and no longer usable. Pending operations finish.",
+        "networkBody": "{flag} on {asset} (chain {chain}) will be refused for new requests. Pending ones finish.",
+        "action": "Switch off"
+      }
     }
   },
   "legal": {
