@@ -5,12 +5,13 @@ use std::sync::Arc;
 use oxb_kernel_platform::{Deps, Module};
 use oxb_mod_wallet::{Providers, WalletModule};
 
-use crate::adapters::{NoTrades, WalletAdmin, WalletAuth, WalletLedger, WalletUsers};
+use crate::adapters::{NoTrades, WalletAdmin, WalletAssets, WalletAuth, WalletLedger, WalletUsers};
 
 pub(super) fn module(deps: &Deps) -> Box<dyn Module> {
     Box::new(WalletModule::new(
         deps,
         Providers {
+            assets: Arc::new(WalletAssets::new(deps)),
             funds: Arc::new(WalletLedger::new(deps)),
             step_up: Arc::new(WalletAuth::new(deps)),
             members: Arc::new(WalletUsers::new(deps)),

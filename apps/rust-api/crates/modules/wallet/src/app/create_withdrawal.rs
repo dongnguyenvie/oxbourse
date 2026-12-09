@@ -43,9 +43,9 @@ impl UseCases {
         let member = member_uuid(user_id)?;
         let address = parse_address(input.address.trim()).ok_or_else(invalid_address)?;
         let net = self
-            .repo
-            .asset_network(self.db.conn(), input.asset.trim(), input.chain_id)
+            .registry()
             .await?
+            .asset_network(input.asset.trim(), input.chain_id)?
             .ok_or_else(asset_not_found)?;
         let amounts = amounts(&input.amount, &net)?;
         let same =

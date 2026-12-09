@@ -74,7 +74,7 @@ impl UseCases {
             .iter()
             .map(|(c, _)| c.clone())
             .collect();
-        for a in self.repo.assets(self.db.conn(), &codes).await? {
+        for a in self.assets.assets(&codes).await? {
             if by_code.contains_key(&a.code) {
                 continue;
             }

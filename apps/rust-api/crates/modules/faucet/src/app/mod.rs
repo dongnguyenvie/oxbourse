@@ -35,10 +35,6 @@ use crate::domain::{Asset, AssetStats, Caps, Grant, Settings};
 /// pool or the open transaction.
 #[async_trait]
 pub trait Repository: Send + Sync {
-    /// The registry asset of a code.
-    async fn asset(&self, conn: Conn<'_>, code: &str) -> Result<Option<Asset>, DbError>;
-    /// The registry assets of these codes, any state.
-    async fn assets(&self, conn: Conn<'_>, codes: &[String]) -> Result<Vec<Asset>, DbError>;
     /// The pause switch (FCT-4).
     async fn settings(&self, conn: Conn<'_>) -> Result<Settings, DbError>;
     /// The pause switch, locked `FOR UPDATE`.
@@ -100,8 +96,17 @@ pub trait Staff: Send + Sync {
     fn grants(&self, role: &str, permission: PermissionKey) -> bool;
 }
 
+/// What the module asks of the assets module: registry assets by code (WAL-2), in the faucet's
+/// words (ENG-567, ENG-583). The faucet never queries `assets`.
+#[async_trait]
+pub trait Assets: Send + Sync {
+    /// The registry assets of these codes, any state, ordered by code.
+    async fn assets(&self, codes: &[String]) -> Result<Vec<Asset>, AppError>;
+}
+
 /// The adapters of the other modules, built by `oxb_app` (ENG-583).
 pub struct Providers {
+    pub assets: Arc<dyn Assets>,
     pub funds: Arc<dyn Funds>,
     pub members: Arc<dyn Members>,
     pub staff: Arc<dyn Staff>,
@@ -147,6 +152,7 @@ pub struct UseCases {
     funds: Arc<dyn Funds>,
     members: Arc<dyn Members>,
     staff: Arc<dyn Staff>,
+    assets: Arc<dyn Assets>,
 }
 
 impl UseCases {
@@ -163,6 +169,7 @@ impl UseCases {
             funds: c.providers.funds,
             members: c.providers.members,
             staff: c.providers.staff,
+            assets: c.providers.assets,
         }
     }
 
@@ -187,10 +194,11 @@ impl UseCases {
             .caps(code)
             .ok_or_else(crate::domain::asset_unavailable)?;
         let asset = self
-            .repo
-            .asset(self.db.conn(), code)
+            .assets
+            .assets(&[code.to_owned()])
             .await?
-            .filter(|a| a.enabled)
+            .into_iter()
+            .find(|a| a.code == code && a.enabled)
             .ok_or_else(crate::domain::asset_unavailable)?;
         Ok((asset, caps))
     }

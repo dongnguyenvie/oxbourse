@@ -23,12 +23,6 @@ use crate::domain::{
 /// The tables the reconciliation reads and the alerts it keeps.
 #[async_trait]
 pub trait ReconStore: Send + Sync {
-    /// The networks of `chain_id`.
-    async fn recon_networks(
-        &self,
-        conn: Conn<'_>,
-        chain_id: i64,
-    ) -> Result<Vec<ReconNetwork>, DbError>;
     /// Σ ledger amount of the asset's `credited` deposits on `chain_id` not yet swept (WAL-33):
     /// the coins still on deposit addresses.
     async fn unswept_total(
@@ -91,9 +85,9 @@ impl UseCases {
             None => None,
         };
         let networks = self
-            .recon_store
-            .recon_networks(self.db.conn(), chain_id)
+            .registry()
             .await
+            .and_then(|r| Ok(r.recon_networks(chain_id)?))
             .map_err(|e| JobError::retry(e.to_string()))?;
         let (mut ok, mut drifted, mut errors) = (0u32, 0u32, 0u32);
         for n in &networks {

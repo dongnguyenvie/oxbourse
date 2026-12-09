@@ -111,6 +111,9 @@ mod tests {
                 name: code.into(),
                 scale: 6,
                 enabled,
+                withdraw_daily_limit: None,
+                withdraw_review_threshold: None,
+                withdraw_dual_threshold: None,
                 networks: vec![],
             };
             Ok(vec![asset("ETH", true), asset("OLD", false)])
