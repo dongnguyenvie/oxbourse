@@ -26,7 +26,8 @@ use oxb_kernel_core::{AppError, FixedClock};
 use oxb_kernel_db::Tx;
 use oxb_kernel_testkit::{email, seed_session, seed_user};
 use oxb_mod_copytrading::app::{
-    CopyOrder, CopyPlaced, MirrorEngine, MirrorVenue, UseCases, VenueFill, VenueMarket,
+    CopyOrder, CopyPlaced, Funding, MirrorEngine, MirrorVenue, MoneyQuery, Sweep, UseCases,
+    VenueFill, VenueMarket, WalletMoney,
 };
 use oxb_mod_copytrading::infra::mirrors::CursorRow;
 use oxb_mod_ledger::Ledger;
@@ -151,23 +152,27 @@ impl MirrorVenue for TestVenue {
             .unwrap_or(0))
     }
 
-    async fn position(&self, account: Uuid, symbol: &str) -> Result<Decimal, AppError> {
-        Ok(self.position(account, symbol))
-    }
-
-    async fn funds(&self, tx: &mut Tx<'_>, wallet: Uuid, asset: Uuid) -> Result<i128, AppError> {
-        self.real.funds(tx, wallet, asset).await
-    }
-
-    async fn fund(
+    async fn money(
         &self,
         tx: &mut Tx<'_>,
-        wallet: Uuid,
-        asset: Uuid,
-        amount: i128,
-        key: &str,
-    ) -> Result<(), AppError> {
-        if self.abort_fund.lock().unwrap().contains(&wallet) {
+        wallets: &[MoneyQuery<'_>],
+    ) -> Result<Vec<WalletMoney>, AppError> {
+        // the ledger is real, the positions are this venue's
+        let mut money = self.real.money(tx, wallets).await?;
+        for (m, q) in money.iter_mut().zip(wallets) {
+            m.position = q
+                .symbol
+                .map_or(Decimal::ZERO, |s| self.position(q.wallet, s));
+        }
+        Ok(money)
+    }
+
+    async fn fund(&self, tx: &mut Tx<'_>, moves: &[Funding]) -> Result<(), AppError> {
+        let aborts = {
+            let abort = self.abort_fund.lock().unwrap();
+            moves.iter().any(|m| abort.contains(&m.wallet))
+        };
+        if aborts {
             // a database error aborts the transaction, as a broken ledger account would
             let e = sqlx::query("SELECT 1 / 0")
                 .execute(tx.executor())
@@ -175,14 +180,17 @@ impl MirrorVenue for TestVenue {
                 .expect_err("division by zero");
             return Err(AppError::internal(e));
         }
-        self.real.fund(tx, wallet, asset, amount, key).await
+        self.real.fund(tx, moves).await
     }
 
-    async fn sweep(&self, wallet: Uuid, asset: Uuid, key: &str) -> Result<(), AppError> {
-        if self.holds(wallet) {
-            return Ok(());
-        }
-        self.real.sweep(wallet, asset, key).await
+    async fn sweep(&self, sweeps: &[Sweep]) -> Result<(), AppError> {
+        // the positions are this venue's: a wallet holding one is not swept
+        let flat: Vec<Sweep> = sweeps
+            .iter()
+            .filter(|s| !self.holds(s.wallet))
+            .cloned()
+            .collect();
+        self.real.sweep(&flat).await
     }
 
     async fn set_leverage(

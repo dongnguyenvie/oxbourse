@@ -76,3 +76,9 @@ tokio-tungstenite = "=0.29.0"
 futures-util.workspace = true
 jsonwebtoken.workspace = true
 base64.workspace = true
+
+# CPY-24 / EXC-27: `BENCH_DATABASE_URL=postgres://… cargo bench -p oxb_app --bench mirror_latency`;
+# a custom main, on the real ledger adapter.
+[[bench]]
+name = "mirror_latency"
+harness = false

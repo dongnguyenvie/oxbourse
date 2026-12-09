@@ -83,6 +83,71 @@ pub async fn find_or_open_account(
     Ok(id)
 }
 
+/// The account id and cached balance of each of `keys`, in order; `None` for an account not
+/// opened yet. One statement whatever the number of keys (a member key reads the member index, a
+/// system key the system one).
+pub async fn find_accounts(
+    conn: Conn<'_>,
+    keys: &[AccountKey],
+) -> Result<Vec<Option<(Uuid, Amount)>>, DbError> {
+    if keys.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut members = Vec::with_capacity(keys.len());
+    let mut systems = Vec::with_capacity(keys.len());
+    let mut assets = Vec::with_capacity(keys.len());
+    let mut books = Vec::with_capacity(keys.len());
+    let mut wallets = Vec::with_capacity(keys.len());
+    let mut subs = Vec::with_capacity(keys.len());
+    for key in keys {
+        match &key.owner {
+            Owner::Member(id) => {
+                members.push(Some(*id));
+                systems.push(None);
+            }
+            Owner::System(name) => {
+                members.push(None);
+                systems.push(Some(name.clone()));
+            }
+        }
+        assets.push(key.asset_id);
+        books.push(sql::book(key.book));
+        wallets.push(sql::wallet_type(key.wallet_type));
+        subs.push(sql::sub_balance(key.sub_balance));
+    }
+    let mut guard = conn.acquire().await?;
+    let rows: Vec<(i64, Option<Uuid>, Option<String>)> = sqlx::query_as(
+        "SELECT k.i, f.id, f.balance FROM unnest($1::uuid[], $2::text[], $3::uuid[], $4::text[], \
+         $5::text[], $6::text[]) WITH ORDINALITY AS k(member, system, asset, book, wallet_type, \
+         sub_balance, i) \
+         LEFT JOIN LATERAL (SELECT a.id, b.balance::text AS balance FROM ledger_accounts a \
+         JOIN ledger_balances b ON b.account_id = a.id \
+         WHERE a.owner_user_id = k.member AND a.asset_id = k.asset \
+         AND a.book = k.book::ledger_book AND a.wallet_type = k.wallet_type::ledger_wallet_type \
+         AND a.sub_balance = k.sub_balance::ledger_sub_balance \
+         UNION ALL SELECT a.id, b.balance::text FROM ledger_accounts a \
+         JOIN ledger_balances b ON b.account_id = a.id \
+         WHERE a.system_name = k.system AND a.asset_id = k.asset \
+         AND a.book = k.book::ledger_book AND a.wallet_type = k.wallet_type::ledger_wallet_type \
+         AND a.sub_balance = k.sub_balance::ledger_sub_balance LIMIT 1) f ON true ORDER BY k.i",
+    )
+    .bind(&members)
+    .bind(&systems)
+    .bind(&assets)
+    .bind(&books)
+    .bind(&wallets)
+    .bind(&subs)
+    .fetch_all(&mut *guard)
+    .await
+    .map_err(DbError::from_sqlx)?;
+    rows.into_iter()
+        .map(|(_, id, balance)| match (id, balance) {
+            (Some(id), Some(b)) => Ok(Some((id, amount(&b)?))),
+            _ => Ok(None),
+        })
+        .collect()
+}
+
 #[derive(sqlx::FromRow)]
 struct AccountRow {
     id: Uuid,
@@ -400,6 +465,141 @@ pub async fn set_hold_captured(
     .await
     .map_err(DbError::from_sqlx)?;
     Ok(())
+}
+
+/// The entries of [`insert_entries`], column by column.
+#[derive(Default)]
+pub struct EntryRows {
+    pub ids: Vec<Uuid>,
+    pub keys: Vec<String>,
+    pub kinds: Vec<&'static str>,
+    pub references: Vec<Option<String>>,
+    pub reverses: Vec<Option<Uuid>>,
+}
+
+/// Writes several entries and their postings in two statements (`p.entry_ids` gives each
+/// posting's entry), all at `created_at` (the deferred trigger checks LED-3 again at commit).
+pub async fn insert_entries(
+    tx: &mut Tx<'_>,
+    e: &EntryRows,
+    p: &PostingRows,
+    entry_ids: &[Uuid],
+    created_at: DateTime<Utc>,
+) -> Result<(), DbError> {
+    sqlx::query(
+        "INSERT INTO ledger_entries (id, idempotency_key, kind, reference, reverses_entry_id, created_at) \
+         SELECT u.id, u.key, u.kind::ledger_entry_kind, u.reference, u.reverses, $6 \
+         FROM UNNEST($1::uuid[], $2::text[], $3::text[], $4::text[], $5::uuid[]) \
+         AS u(id, key, kind, reference, reverses)",
+    )
+    .bind(&e.ids)
+    .bind(&e.keys)
+    .bind(&e.kinds)
+    .bind(&e.references)
+    .bind(&e.reverses)
+    .bind(created_at)
+    .execute(tx.executor())
+    .await
+    .map_err(DbError::from_sqlx)?;
+    sqlx::query(
+        "INSERT INTO ledger_postings (id, entry_id, account_id, asset_id, side, amount, created_at) \
+         SELECT u.id, u.entry_id, u.account_id, u.asset_id, u.side::ledger_side, u.amount::numeric, $7 \
+         FROM UNNEST($1::uuid[], $2::uuid[], $3::uuid[], $4::uuid[], $5::text[], $6::text[]) \
+         AS u(id, entry_id, account_id, asset_id, side, amount)",
+    )
+    .bind(&p.ids)
+    .bind(entry_ids)
+    .bind(&p.accounts)
+    .bind(&p.assets)
+    .bind(&p.sides)
+    .bind(&p.amounts)
+    .bind(created_at)
+    .execute(tx.executor())
+    .await
+    .map_err(DbError::from_sqlx)?;
+    Ok(())
+}
+
+/// Sets several cached balances, each under its version (LED-5) in one statement; returns how
+/// many rows moved (one per account when no version moved under its lock).
+pub async fn set_balances(
+    tx: &mut Tx<'_>,
+    rows: &[(Uuid, i128, i64)],
+    now: DateTime<Utc>,
+) -> Result<u64, DbError> {
+    let ids: Vec<Uuid> = rows.iter().map(|r| r.0).collect();
+    let balances: Vec<String> = rows.iter().map(|r| r.1.to_string()).collect();
+    let versions: Vec<i64> = rows.iter().map(|r| r.2).collect();
+    let done = sqlx::query(
+        "UPDATE ledger_balances b SET balance = u.balance::numeric, version = b.version + 1, \
+         updated_at = $4 FROM UNNEST($1::uuid[], $2::text[], $3::bigint[]) AS u(id, balance, version) \
+         WHERE b.account_id = u.id AND b.version = u.version",
+    )
+    .bind(&ids)
+    .bind(&balances)
+    .bind(&versions)
+    .bind(now)
+    .execute(tx.executor())
+    .await
+    .map_err(DbError::from_sqlx)?;
+    Ok(done.rows_affected())
+}
+
+/// The first uses of `keys` in `book` that exist, by key.
+pub async fn find_keys(
+    tx: &mut Tx<'_>,
+    book: Book,
+    keys: &[String],
+) -> Result<Vec<(String, KeyUse)>, DbError> {
+    let rows: Vec<(String, String, Uuid, DateTime<Utc>)> = sqlx::query_as(
+        "SELECT idempotency_key, fingerprint, entry_id, entry_created_at FROM ledger_idempotency_keys \
+         WHERE book = $1::ledger_book AND idempotency_key = ANY($2::text[])",
+    )
+    .bind(sql::book(book))
+    .bind(keys)
+    .fetch_all(tx.executor())
+    .await
+    .map_err(DbError::from_sqlx)?;
+    Ok(rows
+        .into_iter()
+        .map(|(key, fingerprint, entry_id, entry_created_at)| {
+            (
+                key,
+                KeyUse {
+                    fingerprint,
+                    entry_id,
+                    entry_created_at,
+                },
+            )
+        })
+        .collect())
+}
+
+/// Claims several keys of `book` in one statement; returns how many were claimed (fewer when
+/// another transaction claimed one first).
+pub async fn claim_keys(
+    tx: &mut Tx<'_>,
+    book: Book,
+    keys: &[String],
+    fingerprints: &[String],
+    entry_ids: &[Uuid],
+    entry_created_at: DateTime<Utc>,
+) -> Result<usize, DbError> {
+    let won: Vec<(Uuid,)> = sqlx::query_as(
+        "INSERT INTO ledger_idempotency_keys (book, idempotency_key, fingerprint, entry_id, entry_created_at) \
+         SELECT $1::ledger_book, u.key, u.fingerprint, u.entry_id, $5 \
+         FROM UNNEST($2::text[], $3::text[], $4::uuid[]) AS u(key, fingerprint, entry_id) \
+         ON CONFLICT (book, idempotency_key) DO NOTHING RETURNING entry_id",
+    )
+    .bind(sql::book(book))
+    .bind(keys)
+    .bind(fingerprints)
+    .bind(entry_ids)
+    .bind(entry_created_at)
+    .fetch_all(tx.executor())
+    .await
+    .map_err(DbError::from_sqlx)?;
+    Ok(won.len())
 }
 
 /// The first use of an idempotency key (LED-20).
