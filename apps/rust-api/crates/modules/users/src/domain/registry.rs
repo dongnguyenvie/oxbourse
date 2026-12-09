@@ -159,6 +159,12 @@ pub const REGISTRY: &[DataFate] = &[
     },
     // futures
     DataFate {
+        table: "futures_listen_keys",
+        fate: Fate::Keep(
+            "Short-lived stream credentials: expire 60 minutes after the last keepalive (XAP-31) and hold no personal data.",
+        ),
+    },
+    DataFate {
         table: "futures_orders",
         fate: Fate::Keep(
             "Trading records: the order behind each ledger trade entry, kept with the ledger (LED-4).",

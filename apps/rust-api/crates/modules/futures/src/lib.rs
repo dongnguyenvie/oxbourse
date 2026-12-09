@@ -24,7 +24,8 @@ use std::sync::Arc;
 use oxb_kernel_platform::{BackgroundTask, Deps, Module, ModuleRouter};
 use oxb_mod_realtime_port::{Event, Source};
 
-use crate::app::{Engine, Feeds, Funds, Matching, Risk, UseCases};
+use crate::app::{Engine, Feeds, Funds, Matching, Risk, Signer, UseCases};
+use crate::http::compat::Compat;
 
 /// What the module consumes of other modules, engines and services (ENG-583).
 pub struct Providers {
@@ -36,6 +37,8 @@ pub struct Providers {
     pub risk: Arc<dyn Risk>,
     /// The mark and funding logs of the risk service (RSK-8, RSK-32).
     pub feeds: Arc<dyn Feeds>,
+    /// The check of signed compat requests (XAP-7, XAP-30).
+    pub signer: Arc<dyn Signer>,
 }
 
 /// The module name: the tag of its operations and its job lane.
@@ -44,26 +47,33 @@ pub const NAME: &str = "futures";
 /// The futures module, built once at boot by `oxb_app::modules::futures`.
 pub struct FuturesModule {
     cases: Arc<UseCases>,
+    compat: Arc<Compat>,
 }
 
 impl FuturesModule {
     /// Wires the use cases on the shared components.
     pub fn new(deps: &Deps, providers: Providers) -> Self {
+        let signer = providers.signer;
+        let cases = Arc::new(UseCases::new(
+            deps.db.clone(),
+            deps.clock.clone(),
+            providers.funds,
+            Engine {
+                matching: providers.matching,
+                shards: deps.config.engine.shards.clone(),
+                max_inflight: deps.config.engine.max_inflight,
+            },
+            providers.risk,
+            providers.feeds,
+            deps.realtime.clone(),
+            deps.guards.clone(),
+        ));
         Self {
-            cases: Arc::new(UseCases::new(
-                deps.db.clone(),
-                deps.clock.clone(),
-                providers.funds,
-                Engine {
-                    matching: providers.matching,
-                    shards: deps.config.engine.shards.clone(),
-                    max_inflight: deps.config.engine.max_inflight,
-                },
-                providers.risk,
-                providers.feeds,
-                deps.realtime.clone(),
-                deps.guards.clone(),
-            )),
+            compat: Arc::new(Compat {
+                cases: cases.clone(),
+                signer,
+            }),
+            cases,
         }
     }
 }
@@ -75,6 +85,11 @@ impl Module for FuturesModule {
 
     fn router(&self) -> ModuleRouter {
         http::router(self.cases.clone())
+    }
+
+    /// The compat API: `/fapi/v1` and `/fapi/ws/<listenKey>` (XAP-30, XAP-31, XAP-36).
+    fn extra_router(&self) -> Option<axum::Router> {
+        Some(http::compat::router(self.compat.clone()))
     }
 
     /// One projector per perp shard (FUT-13).

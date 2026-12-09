@@ -5,6 +5,7 @@
 mod adjust_futures_margin;
 mod cancel_all_futures_orders;
 mod cancel_futures_order;
+pub mod compat;
 mod get_futures_order;
 mod list_futures_funding_rates;
 mod list_futures_markets;
