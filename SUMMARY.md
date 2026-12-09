@@ -1,6 +1,6 @@
 # Oxbourse
 
-An open-source (Apache-2.0), self-hostable crypto exchange in Rust + TypeScript: binary options
+An open-source (MIT), self-hostable crypto exchange in Rust + TypeScript: binary options
 (MVP), spot and USDT-M perpetual futures on one double-entry ledger, with copy trading, paper
 trading and a market-maker bot. Being stripped to the foundation by plan OXB-1, then built plan by
 plan (OXB-2..10).
@@ -56,19 +56,18 @@ only with an external signer; mainstream exchange conventions for behaviour and 
 
 ## Business-logic principles
 
-1. **Block beats everything.** Blocked members never see each other again in the member
-   directory or chat.
-2. **Negative actions are never revealed.** Nobody learns they were blocked or reported.
-3. **No conversation without the gate.** A conversation opens only when the
-   `ConversationGate` allows the pair.
-4. **The spec is the source of truth.** Behaviour the spec does not describe is written there
+1. **One ledger, nothing outside it.** Every balance change is a balanced double-entry
+   posting; amounts are integers in minor units and rounding is against the member (P8).
+2. **Engines are deterministic and replayable.** The same commands from the same snapshot give
+   the same events (P9).
+3. **The spec is the source of truth.** Behaviour the spec does not describe is written there
    first (ENG-531).
-5. **Staff actions are audited.** Every warn, suspend, ban, restore and role change leaves an
-   audit row.
-6. **A member owns their data.** Delete and export are in the app, and every table with a member
-   id is listed in `apps/rust-api/crates/modules/users/src/domain/registry.rs` (ENG-129).
-7. **Real money goes through the app stores.** Subscriptions use in-app purchase;
-   the server only verifies receipts and grants entitlements.
+4. **Staff actions are audited.** Every role change, status change, config change and manual
+   ledger or risk action leaves an audit row (P10).
+5. **A member owns their data.** Delete and export are in the app, and every table with a member
+   id is listed in `apps/rust-api/crates/modules/users/src/domain/registry.rs` (ENG-129, P11).
+6. **Testnet only, no custody.** On-chain money is EVM Sepolia only, real keys stay outside the
+   repo, and the product takes no app-store money (P12).
 
 The spec expands each principle into concrete rules.
 
@@ -86,7 +85,7 @@ contract. The spec lists every module and what it owns
 
 ### Web — Nuxt + shadcn-vue
 
-- The app in the browser: home, members, chat, photo gallery, profile. No in-app purchase on the web.
+- The member app in the browser: home, settings and the exchange screens.
 - Public pages: landing, Terms, Privacy, Community Guidelines, support.
 - Admin console under `/admin`.
 
