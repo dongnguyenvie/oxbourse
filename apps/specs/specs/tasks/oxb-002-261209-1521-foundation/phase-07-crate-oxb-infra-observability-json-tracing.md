@@ -3,7 +3,7 @@ title: "OXB-2.7 Crate oxb_infra_observability: JSON tracing, OTLP export, Promet
 id: OXB-2.7
 kind: phase
 plan: OXB-2
-status: in-progress
+status: done
 area: rust
 model: sonnet
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-09
 updated: "2026-12-09"
 order: 7
 started: "2026-12-09"
-started_at: "2026-12-09T09:04:17.001Z"
+finished: "2026-12-09"
+minutes: 5
 ---
 
 # OXB-2.7 Crate oxb_infra_observability: JSON tracing, OTLP export, Prometheus /metrics
@@ -57,3 +58,4 @@ OBS-1, OBS-2, OBS-3, OBS-5; rules not yet specified are written into the spec in
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 5m: oxb_infra_observability: LOG_FORMAT, OTLP traces + traceparent headers, Prometheus Metrics and /metrics router, log redaction; otel/prometheus deps pinned in workspace Cargo.toml. Not wired into app/observe.rs (outside owned files): switch init_logging to init_telemetry there.
