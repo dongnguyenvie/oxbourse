@@ -62,9 +62,8 @@ RSK-20..23, and RSK-24..27 written here; rules not yet specified are written int
 ## Notes
 
 - Base: `task/oxb-8-4` + `task/oxb-8-2` merged (lib.rs conflict resolved: margin, orders and mark
-  all exported). RSK-6 is used twice on the merged branch (8.2 mark mechanics, 8.3 brackets); not
-  renumbered here, the coordinator should pick one to move. RSK-24..27 were free on 8.2, 8.3, 8.4
-  and 8.6 (8.6 uses RSK-8).
+  all exported). The plan branch renumbered the mark
+  mechanics to RSK-8; RSK-24..27 were free on every branch (funding took RSK-33).
 - OXB-8.7 (risk service): feed mark ticks to `Liquidator::on_mark`, append `cancel` then `close` to
   `cmd.perp.<shard>`, call `on_order_ended` on the order's end event, map `LiqAccount` to ledger
   accounts (`insurance:USDT`, `fees`, the member's futures margin, the trade PnL settlement) and

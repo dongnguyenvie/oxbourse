@@ -27,6 +27,8 @@
 //!   (RSK-6), [`order_margin`] / [`check_order`] (FUT-5, RSK-7), [`Isolated::set_leverage`],
 //!   [`Isolated::add_margin`], [`Isolated::remove_margin`] (RSK-10, RSK-11), [`free_collateral`]
 //!   (RSK-12), the [`MarginRatio`] (RSK-3) and the liquidation and bankruptcy prices (RSK-13).
+//! - [`MarkPricer`]: the mark price of a symbol, index + EMA of the book basis capped to a band
+//!   around the index, one step per 250 ms grid time (RSK-1, RSK-8).
 //!
 //! - Perp orders on matching ([`admit_order`], FUT-3..5, FUT-8, FUT-9): reduce-only against the
 //!   position, margin by [`check_order`]; conditional orders (stop, TP/SL) wait in a
@@ -34,8 +36,8 @@
 //!   tick (FUT-6, FUT-7); [`reduce_only_excess`] cancels resting reduce-only orders a position
 //!   change left too large (FUT-10).
 //!
-//! - [`MarkPricer`]: the mark price of a symbol, index + EMA of the book basis capped to a band
-//!   around the index, one step per 250 ms grid time (RSK-1, RSK-6).
+//! - Funding ([`PremiumSampler`], RSK-30, RSK-31, RSK-33): the premium sampled each minute, the 8 h
+//!   rate with its interest and clamps, and [`funding_payments`] between longs and shorts.
 //!
 //! - Liquidation ([`Liquidator`], RSK-20..27): positions at margin ratio ≥ 1 on a mark tick,
 //!   largest ratio first, closed in stages (partial, full at the bankruptcy price, then market)
@@ -43,7 +45,6 @@
 //!   flows between the position margin, the counterparties, fees and the insurance fund, and
 //!   reports a fund shortfall (RSK-22; ADL is v2, RSK-52).
 //!
-//! Funding builds on these types in a later phase (RSK-30).
 //! Ideas from lfest-rs (MIT/Apache, OSS-3); no code copied.
 //!
 //! [`Trade`]: oxb_engine_matching::Trade
@@ -52,6 +53,7 @@
 #![deny(missing_docs)]
 
 mod book;
+mod funding;
 mod liquidation;
 mod margin;
 mod mark;
@@ -59,6 +61,11 @@ mod orders;
 mod position;
 
 pub use book::{PositionBook, PositionChange};
+pub use funding::{
+    FUNDING_INTEREST, FUNDING_INTEREST_CLAMP, FUNDING_INTERVAL_MS, FUNDING_RATE_CAP,
+    FUNDING_SAMPLE_MS, FundingConfig, FundingError, FundingPayment, FundingRate, IntervalRate,
+    PremiumSampler, RATE_SCALE, funding_payments, funding_residual, premium,
+};
 pub use liquidation::{
     DEFAULT_LIQUIDATION_FEE_BPS, DEFAULT_PARTIAL_LIQUIDATION_BPS, Episode, FillSettlement,
     LIQUIDATION_ORDER_BIT, LiqAccount, LiqFlow, LiqPosting, Liquidation, LiquidationConfig,

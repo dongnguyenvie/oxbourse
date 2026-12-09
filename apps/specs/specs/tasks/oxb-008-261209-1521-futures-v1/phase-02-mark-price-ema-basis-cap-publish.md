@@ -11,7 +11,7 @@ priority: P1
 owner: Dong Nguyen
 branch: task/oxb-8-2
 blocked_by: [OXB-8.1, OXB-4.5]
-specs: [RSK-1, RSK-6, MKD-23]
+specs: [RSK-1, RSK-8, MKD-23]
 created: 2026-12-09
 updated: "2026-12-09"
 order: 2
@@ -30,7 +30,7 @@ Mark ticks published every 250 ms.
 
 ## Spec
 
-RSK-1, RSK-6, MKD-23; rules not yet specified are written into the spec in the same commit (ENG-531).
+RSK-1, RSK-8, MKD-23; rules not yet specified are written into the spec in the same commit (ENG-531).
 
 ## Files owned
 
@@ -41,7 +41,7 @@ RSK-1, RSK-6, MKD-23; rules not yet specified are written into the spec in the s
 - Modify: `apps/rust-api/crates/engines/risk/src/lib.rs` (module and exports),
   `apps/rust-api/crates/app/src/lib.rs` (`pub mod mark`), `apps/rust-api/crates/app/Cargo.toml`
   (`oxb_engine_risk`, `oxb_infra_index`, `rust_decimal`, `serde`), `apps/rust-api/Cargo.lock`,
-  `apps/specs/specs/oxbourse/futures.md` (RSK-6), `apps/specs/specs/oxbourse/market-data.md` (MKD-23)
+  `apps/specs/specs/oxbourse/futures.md` (RSK-8), `apps/specs/specs/oxbourse/market-data.md` (MKD-23)
 
 ## Steps
 
@@ -51,12 +51,12 @@ RSK-1, RSK-6, MKD-23; rules not yet specified are written into the spec in the s
    else last, clamped to ± cap; EMA 2 / (N + 1); mark = index + capped EMA truncated toward index.
 3. `oxb_app::mark`: `MarkTick` (event and frame), `MarkLog` (`evt.mark_<symbol>.0`, restore),
    `MarkFeed::step` (pure per step), `run_mark` (live 250 ms grid driver).
-4. Spec: RSK-6 (mark mechanics), MKD-23 (mark tick and frame shape).
+4. Spec: RSK-8 (mark mechanics), MKD-23 (mark tick and frame shape).
 
 ## Acceptance
 
 - [x] Mark = index + EMA(basis, 60 s), basis from mid (else last), clamped to ± `MARK_BASIS_CAP_BPS`
-      of index; integer, deterministic; mark never leaves the band (RSK-1, RSK-6).
+      of index; integer, deterministic; mark never leaves the band (RSK-1, RSK-8).
 - [x] Each 250 ms step appends `evt.mark_<symbol>.0` (idempotent id) and publishes `mark.<symbol>`
       in the MKD-23 shape; a restart restores the EMA from the last tick.
 
@@ -77,4 +77,4 @@ RSK-1, RSK-6, MKD-23; rules not yet specified are written into the spec in the s
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
-- 2026-12-09 in-progress → done (Dong Nguyen) in 9m: oxb_engine_risk MarkPricer (integer EMA basis 60 s, mid else last, cap 50 bps band, truncated toward index); oxb_app::mark MarkTick, MarkLog evt.mark_<symbol>.0 with EMA restore, MarkFeed::step, run_mark 250 ms driver publishing mark.<symbol>; spec RSK-6, MKD-23
+- 2026-12-09 in-progress → done (Dong Nguyen) in 9m: oxb_engine_risk MarkPricer (integer EMA basis 60 s, mid else last, cap 50 bps band, truncated toward index); oxb_app::mark MarkTick, MarkLog evt.mark_<symbol>.0 with EMA restore, MarkFeed::step, run_mark 250 ms driver publishing mark.<symbol>; spec RSK-8, MKD-23
