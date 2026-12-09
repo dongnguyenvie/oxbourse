@@ -17,11 +17,13 @@
 
 use std::sync::Arc;
 
-use rb_infra_events::{RELAY_INTERVAL, Relay, register_sweep};
-use rb_infra_queue::{JobRegistry, WorkerConfig};
-use rb_kernel_config::Config;
-use rb_kernel_http::server::HTTP_SHARE;
-use rb_kernel_http::{HttpSettings, Readiness, ReadyCheck, ShutdownBudget, serve, shutdown_signal};
+use oxb_infra_events::{RELAY_INTERVAL, Relay, register_sweep};
+use oxb_infra_queue::{JobRegistry, WorkerConfig};
+use oxb_kernel_config::Config;
+use oxb_kernel_http::server::HTTP_SHARE;
+use oxb_kernel_http::{
+    HttpSettings, Readiness, ReadyCheck, ShutdownBudget, serve, shutdown_signal,
+};
 use tokio::sync::watch;
 use tokio::time::Instant;
 
@@ -126,7 +128,7 @@ pub async fn run(cfg: Config, role: Role) -> Result<(), AppRunError> {
         ];
         let readiness = Readiness::new(checks);
         let routers = mods.iter().map(|m| m.router()).collect();
-        let (app, _doc) = rb_kernel_http::build(&settings, routers, &readiness);
+        let (app, _doc) = oxb_kernel_http::build(&settings, routers, &readiness);
         tracing::info!(port, "listening");
         // The hub closes alongside HTTP once the drain ends, within the same share.
         let hub_rx = stop_rx.clone();

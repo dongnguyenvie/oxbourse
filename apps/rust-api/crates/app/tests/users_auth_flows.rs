@@ -1,5 +1,5 @@
 //! Auth flows on the booted app (RB-3.11): memory drivers, a migrated Postgres named by
-//! `TEST_DATABASE_URL` (the test is skipped without it). Mail and SMS are the log drivers, so the
+//! `TEST_DATABASE_URL` (the test is skipped without it). Mail is the log driver, so the
 //! code is read from the log; the outbox rows are read with `psql`.
 //!
 //! One test function: the log subscriber is process-wide.
@@ -12,8 +12,8 @@ use std::process::Command;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use rb_app::{Role, run};
-use rb_kernel_config::{Config, Vars};
+use oxb_app::{Role, run};
+use oxb_kernel_config::{Config, Vars};
 use serde_json::{Value, json};
 
 #[derive(Clone, Default)]
@@ -217,8 +217,8 @@ fn config(port: u16, db: &str) -> Config {
     config_with(port, db, false)
 }
 
-/// `idp`: the providers point at the fake IdP and Apple's grant is configured (the booted app of
-/// the OAuth flows); the job rigs leave Apple off.
+/// `idp`: Google points at the fake IdP (the booted app of the OAuth flows); the job rigs leave it
+/// off.
 fn config_with(port: u16, db: &str, idp: bool) -> Config {
     let (private, public) = keys();
     let port = port.to_string();
@@ -232,30 +232,20 @@ fn config_with(port: u16, db: &str, idp: bool) -> Config {
         ("AUTH_OTP_SECRET", "rb-3-11-otp-secret-0123456789abcdef"),
         ("SMTP_HOST", ""),
         ("TRUST_PROXY_HOPS", "1"),
-        ("S3_BUCKET", "rb-test"),
+        ("S3_BUCKET", "oxb-test"),
         ("S3_ACCESS_KEY_ID", "test"),
         ("S3_SECRET_ACCESS_KEY", "test-secret"),
         ("S3_ENDPOINT", fake_s3().url.as_str()),
     ];
     let certs = format!("{}/certs", fake_idp().url);
-    let apple_key = fake_idp().apple_key.clone();
     if idp {
         pairs.extend([
             ("GOOGLE_CLIENT_ID_WEB", "google-web"),
-            ("APPLE_BUNDLE_ID", "com.test.app"),
             (
                 "APP_ENCRYPTION_KEY",
                 "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
             ),
-            ("FACEBOOK_APP_ID", "fb-app"),
-            ("FACEBOOK_APP_SECRET", "fb-secret"),
-            ("APPLE_TEAM_ID", "TEAM1"),
-            ("APPLE_KEY_ID", "KEY1"),
-            ("APPLE_PRIVATE_KEY", apple_key.as_str()),
             ("IDP_GOOGLE_CERTS_URL", certs.as_str()),
-            ("IDP_APPLE_BASE_URL", fake_idp().url.as_str()),
-            ("IDP_FACEBOOK_BASE_URL", fake_idp().url.as_str()),
-            ("IDP_GRAPH_BASE_URL", fake_idp().url.as_str()),
         ]);
     }
     Config::from_vars(&Vars::from_pairs(pairs)).unwrap()
@@ -321,17 +311,14 @@ fn psql(db: &str, sql: &str) -> String {
     String::from_utf8(out.stdout).unwrap().trim().to_owned()
 }
 
-/// The six digits of the last mail or SMS to `to` in the log.
+/// The six digits of the last mail to `to` in the log.
 /// The code of the next message to `to` not read yet. A code mail goes out from the
 /// `auth.otp-mail` job (ACC-12), so it may land a moment after the response: wait for it.
 async fn code_for(logs: &Logs, to: &str) -> String {
     static READ: Mutex<Vec<(String, usize)>> = Mutex::new(Vec::new());
     let matches = |text: &str| -> Vec<String> {
         text.lines()
-            .filter(|l| {
-                l.contains(to)
-                    && (l.contains("mail (log driver)") || l.contains("sms (stub driver)"))
-            })
+            .filter(|l| l.contains(to) && l.contains("mail (log driver)"))
             .map(str::to_owned)
             .collect()
     };
@@ -349,11 +336,7 @@ async fn code_for(logs: &Logs, to: &str) -> String {
         }
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
-    assert!(
-        found.len() > read,
-        "no new mail or sms to {to}:\n{}",
-        logs.text()
-    );
+    assert!(found.len() > read, "no new mail to {to}:\n{}", logs.text());
     {
         let mut r = READ.lock().unwrap();
         r.retain(|(t, _)| t != to);
@@ -401,11 +384,10 @@ async fn auth_flows_on_the_booted_app() {
     }
 
     email_otp_sign_up_and_refresh(port, &db, &logs).await;
-    phone_otp_sign_up(port, &logs).await;
     rate_limit_and_cooldown(port, &logs).await;
     sign_out_flows(port, &db, &logs).await;
     lifecycle_events_and_jobs(port, &db, &logs, &config(free_port(), &db)).await;
-    identity_unlink_and_apple_revoke(port, &db, &logs).await;
+    identity_unlink_keeps_the_last(port, &logs).await;
     oauth_sign_in_and_link(port, &db, &logs).await;
 
     task.abort();
@@ -522,37 +504,6 @@ async fn email_otp_sign_up_and_refresh(port: u16, db: &str, logs: &Logs) {
     assert_eq!(gone.status, 401);
 }
 
-async fn phone_otp_sign_up(port: u16, logs: &Logs) {
-    let phone = format!("+8490{:07}", std::process::id() % 10_000_000);
-    let r = call(
-        port,
-        "POST",
-        "/v1/auth/phone-otp",
-        None,
-        Some(json!({ "phone": phone })),
-    )
-    .await;
-    assert_eq!(r.status, 200, "{:?}", r.body);
-    let challenge = r.body["challenge"]["challengeId"]
-        .as_str()
-        .unwrap()
-        .to_owned();
-    let code = code_for(logs, "84").await;
-    let r = call(
-        port,
-        "POST",
-        "/v1/auth/phone-otp/verify",
-        None,
-        Some(json!({
-            "challengeId": challenge, "code": code, "device": device(&uuid()),
-            "consent": { "termsVersion": "1", "privacyVersion": "1" }
-        })),
-    )
-    .await;
-    assert_eq!(r.status, 200, "{:?}", r.body);
-    assert_eq!(r.body["session"]["isNewUser"], true);
-}
-
 async fn rate_limit_and_cooldown(port: u16, logs: &Logs) {
     let email = format!("cool-{}@example.com", &uuid()[..8]);
     let first = call(
@@ -641,16 +592,16 @@ async fn sign_out_flows(port: u16, db: &str, logs: &Logs) {
 
 /// A second runtime on the same database, its own memory queue: jobs are enqueued without delay.
 struct JobRig {
-    queue: rb_infra_queue::QueueService,
-    _workers: rb_infra_queue::Workers,
-    relay: rb_infra_events::RelayHandle,
+    queue: oxb_infra_queue::QueueService,
+    _workers: oxb_infra_queue::Workers,
+    relay: oxb_infra_events::RelayHandle,
 }
 
 async fn job_rig(cfg: Config) -> JobRig {
     use std::sync::Arc;
-    let rt = rb_app::Runtime::build(cfg).await.unwrap();
-    let mods = rb_app::modules::build(&rt.deps).unwrap();
-    let mut registry = rb_infra_queue::JobRegistry::new();
+    let rt = oxb_app::Runtime::build(cfg).await.unwrap();
+    let mods = oxb_app::modules::build(&rt.deps).unwrap();
+    let mut registry = oxb_infra_queue::JobRegistry::new();
     for m in &mods {
         m.jobs(&mut registry, &*rt.outbox).unwrap();
     }
@@ -658,14 +609,14 @@ async fn job_rig(cfg: Config) -> JobRig {
         .queue
         .start(
             registry,
-            rb_infra_queue::WorkerConfig {
+            oxb_infra_queue::WorkerConfig {
                 concurrency: 2,
                 shutdown_timeout: Duration::from_secs(2),
             },
         )
         .unwrap();
     let relay =
-        rb_infra_events::Relay::new(Arc::clone(&rt.outbox), Duration::from_millis(200)).start();
+        oxb_infra_events::Relay::new(Arc::clone(&rt.outbox), Duration::from_millis(200)).start();
     std::mem::forget(mods);
     JobRig {
         queue: rt.queue.clone(),
@@ -696,7 +647,7 @@ fn outbox(db: &str, topic: &str, user_id: &str) -> Vec<Value> {
 }
 
 async fn lifecycle_events_and_jobs(port: u16, db: &str, logs: &Logs, cfg: &Config) {
-    use rb_infra_queue::{EnqueueOptions, QueueExt};
+    use oxb_infra_queue::{EnqueueOptions, QueueExt};
     let _ = cfg;
     let rig = job_rig(config(free_port(), db)).await;
     let email = format!("life-{}@example.com", &uuid()[..8]);
@@ -778,14 +729,7 @@ async fn lifecycle_events_and_jobs(port: u16, db: &str, logs: &Logs, cfg: &Confi
         .unwrap();
     std::fs::remove_file(&path).ok();
     let names = String::from_utf8(listing.stdout).unwrap();
-    for f in [
-        "README.txt",
-        "account.json",
-        "consents.json",
-        "messages.json",
-        "blocks_reports_made.json",
-        "subscriptions.json",
-    ] {
+    for f in ["README.txt", "account.json", "consents.json"] {
         assert!(names.lines().any(|n| n == f), "{f} in {names}");
     }
     until("data-export-ready mail", || {
@@ -1041,102 +985,15 @@ async fn lifecycle_events_and_jobs(port: u16, db: &str, logs: &Logs, cfg: &Confi
     rig.relay.shutdown(Duration::from_secs(1)).await;
 }
 
-/// Identity unlink rules (ACC-22, ACC-23, ACC-63): a phone identity added by a phone change goes
-/// without touching the email; the last identity stays (LAST_IDENTITY); an Apple identity holding
-/// a grant leaves and the `users.revoke-apple-grant` job (Apple is not configured: a no-op) ends.
-async fn identity_unlink_and_apple_revoke(port: u16, db: &str, logs: &Logs) {
-    use rb_infra_queue::{EnqueueOptions, QueueExt};
+/// Identity unlink rule (ACC-22): the last identity stays (`LAST_IDENTITY`).
+async fn identity_unlink_keeps_the_last(port: u16, logs: &Logs) {
     let email = format!("ids-{}@example.com", &uuid()[..8]);
     let s = sign_up(port, logs, &email, &uuid()).await;
-    let user_id = s["user"]["id"].as_str().unwrap().to_owned();
     let token = s["accessToken"].as_str().unwrap().to_owned();
-
-    // phone change adds a PHONE identity
-    let national = format!("98{:07}", std::process::id() % 10_000_000);
-    let r = call(
-        port,
-        "POST",
-        "/v1/me/phone-change",
-        Some(&token),
-        Some(json!({ "newPhone": national, "country": "VN" })),
-    )
-    .await;
-    assert_eq!(r.status, 200, "{:?}", r.body);
-    let r = call(
-        port,
-        "POST",
-        "/v1/me/phone-change/confirm",
-        Some(&token),
-        Some(json!({ "code": code_for(logs, &format!("+84{national}")).await })),
-    )
-    .await;
-    assert_eq!(r.status, 200, "{:?}", r.body);
     let list = call(port, "GET", "/v1/me/identities", Some(&token), None).await;
     let ids = list.body["identities"].as_array().unwrap().clone();
-    assert_eq!(ids.len(), 2, "{:?}", list.body);
-    let of = |provider: &str| {
-        ids.iter()
-            .find(|i| i["provider"] == provider)
-            .unwrap_or_else(|| panic!("{provider} in {ids:?}"))["id"]
-            .as_str()
-            .unwrap()
-            .to_owned()
-    };
-    let (email_id, phone_id) = (of("EMAIL"), of("PHONE"));
-
-    // an Apple identity with a stored grant
-    let apple_id = uuid();
-    psql(
-        db,
-        &format!(
-            "INSERT INTO identities (id, user_id, provider, provider_user_id, email, email_verified, refresh_token_enc, client_id, created_at, updated_at) \
-             VALUES ('{apple_id}', '{user_id}', 'APPLE', 'apple-{apple_id}', NULL, false, NULL, NULL, now(), now())"
-        ),
-    );
-    // someone else's identity is NOT_FOUND
-    let other = call(
-        port,
-        "DELETE",
-        &format!("/v1/me/identities/{}", uuid()),
-        Some(&token),
-        None,
-    )
-    .await;
-    assert_eq!(other.status, 404, "{:?}", other.body);
-
-    let r = call(
-        port,
-        "DELETE",
-        &format!("/v1/me/identities/{apple_id}"),
-        Some(&token),
-        None,
-    )
-    .await;
-    assert_eq!(r.status, 200, "{:?}", r.body);
-    assert_eq!(
-        psql(
-            db,
-            &format!("SELECT count(*) FROM identities WHERE id='{apple_id}'")
-        ),
-        "0"
-    );
-    let r = call(
-        port,
-        "DELETE",
-        &format!("/v1/me/identities/{phone_id}"),
-        Some(&token),
-        None,
-    )
-    .await;
-    assert_eq!(r.status, 200, "{:?}", r.body);
-    assert_eq!(
-        psql(
-            db,
-            &format!("SELECT coalesce(phone,'') || '|' || email FROM users WHERE id='{user_id}'")
-        ),
-        format!("|{email}"),
-        "phone cleared, email kept"
-    );
+    assert_eq!(ids.len(), 1, "{ids:?}");
+    let email_id = ids[0]["id"].as_str().unwrap().to_owned();
     let r = call(
         port,
         "DELETE",
@@ -1147,42 +1004,12 @@ async fn identity_unlink_and_apple_revoke(port: u16, db: &str, logs: &Logs) {
     .await;
     assert_eq!(r.status, 409, "{:?}", r.body);
     assert_eq!(r.body["code"], "LAST_IDENTITY");
-
-    // users.revoke-apple-grant runs to the end without retrying (Apple is off: a no-op)
-    let rig = job_rig(config(free_port(), db)).await;
-    rig.queue
-        .enqueue_json(
-            "users.revoke-apple-grant",
-            &json!({ "refreshTokenEnc": "enc", "clientId": "com.test" }),
-            EnqueueOptions::new(),
-        )
-        .await
-        .unwrap();
-    tokio::time::sleep(Duration::from_secs(1)).await;
-    assert!(
-        !logs.text().contains("revoke-apple-grant failed"),
-        "{}",
-        logs.text()
-    );
-    rig.relay.shutdown(Duration::from_secs(1)).await;
 }
 
-/// The fake identity provider of the OAuth flows: JWKS of the three providers, the Graph API
-/// (`/debug_token`, `/me`) and Apple's token and revoke endpoints, all on one local port.
+/// The fake identity provider of the OAuth flows: the JWKS of Google on a local port.
 struct FakeIdp {
     url: String,
-    apple_key: String,
     private_pem: String,
-    state: Arc<Mutex<IdpState>>,
-}
-
-#[derive(Default)]
-struct IdpState {
-    /// access token -> (`/debug_token` data, `/me` body)
-    graph: std::collections::HashMap<String, (Value, Value)>,
-    /// bodies of `POST /auth/token` and `POST /auth/revoke`
-    exchanges: Vec<String>,
-    revokes: Vec<String>,
 }
 
 fn fake_idp() -> &'static FakeIdp {
@@ -1190,9 +1017,8 @@ fn fake_idp() -> &'static FakeIdp {
     IDP.get_or_init(|| {
         let dir = std::env::temp_dir().join(format!("rb-3-11-idp-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let (rsa, ec) = (dir.join("rsa.pem"), dir.join("ec.pem"));
+        let rsa = dir.join("rsa.pem");
         openssl(&["genpkey", "-algorithm", "RSA", "-pkeyopt", "rsa_keygen_bits:2048", "-out", rsa.to_str().unwrap()]);
-        openssl(&["genpkey", "-algorithm", "EC", "-pkeyopt", "ec_paramgen_curve:P-256", "-out", ec.to_str().unwrap()]);
         let hex = openssl(&["rsa", "-in", rsa.to_str().unwrap(), "-noout", "-modulus"]);
         let hex = hex.trim().trim_start_matches("Modulus=").to_owned();
         let bytes: Vec<u8> = (0..hex.len())
@@ -1205,17 +1031,14 @@ fn fake_idp() -> &'static FakeIdp {
         };
         let jwks = json!({"keys": [{"kty": "RSA", "kid": "k1", "alg": "RS256", "use": "sig", "n": n, "e": "AQAB"}]}).to_string();
         let private_pem = std::fs::read_to_string(&rsa).unwrap();
-        let apple_key = std::fs::read_to_string(&ec).unwrap();
         std::fs::remove_dir_all(&dir).ok();
 
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
-        let state: Arc<Mutex<IdpState>> = Arc::default();
-        let st = state.clone();
         std::thread::spawn(move || {
             for stream in listener.incoming() {
                 let Ok(mut s) = stream else { continue };
-                let (jwks, st) = (jwks.clone(), st.clone());
+                let jwks = jwks.clone();
                 std::thread::spawn(move || {
                     let mut raw = Vec::new();
                     let mut buf = [0u8; 4096];
@@ -1242,39 +1065,12 @@ fn fake_idp() -> &'static FakeIdp {
                         }
                     }
                     let text = String::from_utf8_lossy(&raw).into_owned();
-                    let (head, body) = text.split_once("\r\n\r\n").unwrap_or((&text, ""));
+                    let (head, _) = text.split_once("\r\n\r\n").unwrap_or((&text, ""));
                     let mut first = head.lines().next().unwrap_or_default().split_whitespace();
                     let (method, target) = (first.next().unwrap_or_default(), first.next().unwrap_or_default());
-                    let (path, query) = target.split_once('?').unwrap_or((target, ""));
-                    let q = |k: &str| {
-                        query
-                            .split('&')
-                            .find_map(|p| p.strip_prefix(&format!("{k}=")))
-                            .unwrap_or_default()
-                            .to_owned()
-                    };
+                    let path = target.split_once('?').map_or(target, |(p, _)| p);
                     let (status, out) = match (method, path) {
                         ("GET", "/certs" | "/auth/keys" | "/.well-known/oauth/openid/jwks/") => (200, jwks),
-                        ("GET", "/debug_token") => match st.lock().unwrap().graph.get(&q("input_token")) {
-                            Some((d, _)) => (200, json!({ "data": d }).to_string()),
-                            None => (400, "{}".to_owned()),
-                        },
-                        ("GET", "/me") => match st.lock().unwrap().graph.get(&q("access_token")) {
-                            Some((_, me)) => (200, me.to_string()),
-                            None => (400, "{}".to_owned()),
-                        },
-                        ("POST", "/auth/token") => {
-                            st.lock().unwrap().exchanges.push(body.to_owned());
-                            let code = body
-                                .split('&')
-                                .find_map(|p| p.strip_prefix("code="))
-                                .unwrap_or_default();
-                            (200, json!({ "refresh_token": format!("rt-{code}") }).to_string())
-                        }
-                        ("POST", "/auth/revoke") => {
-                            st.lock().unwrap().revokes.push(body.to_owned());
-                            (200, "{}".to_owned())
-                        }
                         _ => (404, "{}".to_owned()),
                     };
                     let reply = format!(
@@ -1285,7 +1081,7 @@ fn fake_idp() -> &'static FakeIdp {
                 });
             }
         });
-        FakeIdp { url, apple_key, private_pem, state }
+        FakeIdp { url, private_pem }
     })
 }
 
@@ -1303,24 +1099,6 @@ impl FakeIdp {
     }
 }
 
-fn sha256_hex(s: &str) -> String {
-    use std::process::Stdio;
-    let mut c = Command::new("shasum")
-        .args(["-a", "256"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()
-        .unwrap();
-    c.stdin.take().unwrap().write_all(s.as_bytes()).unwrap();
-    let out = c.wait_with_output().unwrap();
-    String::from_utf8(out.stdout)
-        .unwrap()
-        .split_whitespace()
-        .next()
-        .unwrap()
-        .to_owned()
-}
-
 fn exp() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -1336,20 +1114,6 @@ fn google_token(sub: &str, email: &str, verified: bool, aud: &str) -> String {
     }))
 }
 
-fn apple_token(sub: &str, email: &str, raw_nonce: &str) -> String {
-    fake_idp().sign(&json!({
-        "iss": fake_idp().url, "aud": "com.test.app", "sub": sub, "exp": exp(),
-        "email": email, "email_verified": "true", "nonce": sha256_hex(raw_nonce)
-    }))
-}
-
-fn facebook_limited_token(sub: &str, email: &str, nonce: &str) -> String {
-    fake_idp().sign(&json!({
-        "iss": fake_idp().url, "aud": "fb-app", "sub": sub, "exp": exp(),
-        "email": email, "given_name": "Fay", "nonce": nonce
-    }))
-}
-
 fn sign_in_body(extra: Value) -> Value {
     let mut b = json!({
         "device": device(&uuid()),
@@ -1361,9 +1125,8 @@ fn sign_in_body(extra: Value) -> Value {
     b
 }
 
-/// Google, Apple and Facebook sign-in, identity link and unlink against the fake IdP (RB-3.16
-/// seam): ACC-10 sign up, ACC-15 link by verified email, ACC-17 Apple grant, ACC-174 Facebook
-/// never links by email.
+/// Google sign-in and identity link against the fake IdP (RB-3.16 seam): ACC-10 sign up, ACC-15
+/// link by verified email.
 async fn oauth_sign_in_and_link(port: u16, db: &str, logs: &Logs) {
     let tag = &uuid()[..8];
     let post =
@@ -1436,66 +1199,6 @@ async fn oauth_sign_in_and_link(port: u16, db: &str, logs: &Logs) {
     assert_eq!(r.status, 409, "{:?}", r.body);
     assert_eq!(r.body["code"], "IDENTITY_IN_USE");
 
-    // Facebook: Limited Login is a new member; its email is never linked (ACC-174)
-    let f_nonce = format!("nonce-{tag}");
-    let r = post("/v1/auth/facebook", json!({ "token": facebook_limited_token(&format!("f-{tag}"), &format!("f-{tag}@example.com"), &f_nonce), "kind": "LIMITED_LOGIN", "nonce": f_nonce })).await;
-    assert_eq!(r.status, 200, "{:?}", r.body);
-    assert_eq!(r.body["session"]["isNewUser"], true);
-    let r = post("/v1/auth/facebook", json!({ "token": facebook_limited_token(&format!("f2-{tag}"), &email, &f_nonce), "kind": "LIMITED_LOGIN", "nonce": f_nonce })).await;
-    assert_eq!(r.status, 409, "{:?}", r.body);
-    assert_eq!(r.body["code"], "IDENTITY_IN_USE");
-    let r = post("/v1/auth/facebook", json!({ "token": facebook_limited_token(&format!("f3-{tag}"), "x@example.com", "other"), "kind": "LIMITED_LOGIN", "nonce": f_nonce })).await;
-    assert_eq!(r.status, 401, "{:?}", r.body);
-    // Facebook access token (Graph debug_token + /me)
-    let at = format!("fbat-{tag}");
-    fake_idp().state.lock().unwrap().graph.insert(
-        at.clone(),
-        (
-            json!({"is_valid": true, "app_id": "fb-app", "user_id": format!("fu-{tag}"), "expires_at": 0}),
-            json!({"id": format!("fu-{tag}"), "email": format!("fat-{tag}@example.com"), "first_name": "Fat"}),
-        ),
-    );
-    let r = post(
-        "/v1/auth/facebook",
-        json!({ "token": at, "kind": "ACCESS_TOKEN" }),
-    )
-    .await;
-    assert_eq!(r.status, 200, "{:?}", r.body);
-    assert_eq!(r.body["session"]["isNewUser"], true);
-    let r = post(
-        "/v1/auth/facebook",
-        json!({ "token": "unknown-token", "kind": "ACCESS_TOKEN" }),
-    )
-    .await;
-    assert_eq!(r.status, 401, "{:?}", r.body);
-
-    // Apple: the nonce is checked, the authorization code is exchanged and the grant stored
-    let a_sub = format!("a-sub-{tag}");
-    let a_email = format!("a-{tag}@example.com");
-    let r = post(
-        "/v1/auth/apple",
-        json!({ "identityToken": apple_token(&a_sub, &a_email, "raw1"), "rawNonce": "wrong" }),
-    )
-    .await;
-    assert_eq!(r.status, 401, "{:?}", r.body);
-    let r = post("/v1/auth/apple", json!({ "identityToken": apple_token(&a_sub, &a_email, "raw1"), "rawNonce": "raw1", "authorizationCode": format!("code-{tag}") })).await;
-    assert_eq!(r.status, 200, "{:?}", r.body);
-    assert_eq!(r.body["session"]["isNewUser"], true);
-    let a_user = r.body["session"]["user"]["id"].as_str().unwrap().to_owned();
-    let grant = psql(
-        db,
-        &format!(
-            "SELECT client_id || '|' || (refresh_token_enc <> '')::text FROM identities WHERE user_id='{a_user}' AND provider='APPLE'"
-        ),
-    );
-    assert_eq!(grant, "com.test.app|true");
-    assert!(
-        fake_idp().state.lock().unwrap().exchanges.iter().any(|b| b
-            .contains(&format!("code=code-{tag}"))
-            && b.contains("client_id=com.test.app")),
-        "the code reached Apple's token endpoint"
-    );
-
     // link: the member already has a Google identity (ACC-15 above): a second one is refused
     let r = call(
         port,
@@ -1514,12 +1217,6 @@ async fn oauth_sign_in_and_link(port: u16, db: &str, logs: &Logs) {
         Some(json!({ "idToken": google_token(&format!("g2-{tag}"), &format!("other-{tag}@example.com"), true, "google-web") }))).await;
     assert_eq!(r.status, 409, "{:?}", r.body);
     assert_eq!(r.body["code"], "IDENTITY_IN_USE");
-    let r = call(port, "POST", "/v1/me/identities/facebook", Some(&token),
-        Some(json!({ "token": facebook_limited_token(&format!("lf-{tag}"), &email, &f_nonce), "kind": "LIMITED_LOGIN", "nonce": f_nonce }))).await;
-    assert_eq!(r.status, 200, "{:?}", r.body);
-    let r = call(port, "POST", "/v1/me/identities/apple", Some(&token),
-        Some(json!({ "identityToken": apple_token(&format!("la-{tag}"), &email, "raw2"), "rawNonce": "raw2", "authorizationCode": format!("link-{tag}") }))).await;
-    assert_eq!(r.status, 200, "{:?}", r.body);
 
     let list = call(port, "GET", "/v1/me/identities", Some(&token), None).await;
     let ids = list.body["identities"].as_array().unwrap().clone();
@@ -1527,45 +1224,7 @@ async fn oauth_sign_in_and_link(port: u16, db: &str, logs: &Logs) {
         .iter()
         .map(|i| i["provider"].as_str().unwrap())
         .collect();
-    for p in ["EMAIL", "GOOGLE", "FACEBOOK", "APPLE"] {
+    for p in ["EMAIL", "GOOGLE"] {
         assert!(providers.contains(&p), "{p} in {providers:?}");
     }
-
-    // unlinking the Apple identity gives the grant back to Apple (users.revoke-apple-grant)
-    let apple_id = ids.iter().find(|i| i["provider"] == "APPLE").unwrap()["id"]
-        .as_str()
-        .unwrap()
-        .to_owned();
-    let r = call(
-        port,
-        "DELETE",
-        &format!("/v1/me/identities/{apple_id}"),
-        Some(&token),
-        None,
-    )
-    .await;
-    assert_eq!(r.status, 200, "{:?}", r.body);
-    until("apple revoke", || {
-        fake_idp()
-            .state
-            .lock()
-            .unwrap()
-            .revokes
-            .iter()
-            .any(|b| b.contains(&format!("token=rt-link-{tag}")))
-    })
-    .await;
-    let revoked = fake_idp()
-        .state
-        .lock()
-        .unwrap()
-        .revokes
-        .last()
-        .unwrap()
-        .clone();
-    assert!(
-        revoked.contains("client_id=com.test.app")
-            && revoked.contains("token_type_hint=refresh_token"),
-        "{revoked}"
-    );
 }

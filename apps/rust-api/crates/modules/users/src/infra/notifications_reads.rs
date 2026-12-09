@@ -2,8 +2,8 @@
 //! address, and the MKT-9 audience. Runtime queries, `FromRow`.
 
 use chrono::{DateTime, Utc};
-use rb_kernel_db::{Conn, DbError};
-use rb_mod_users_port::notifications::{MailAudienceMember, MailAudienceQuery, MailMember};
+use oxb_kernel_db::{Conn, DbError};
+use oxb_mod_users_port::notifications::{MailAudienceMember, MailAudienceQuery, MailMember};
 
 /// The columns of [`MailMember`].
 #[derive(sqlx::FromRow)]
@@ -37,7 +37,7 @@ pub(super) async fn mail_members(
 ) -> Result<Vec<MailMember>, DbError> {
     let valid: Vec<String> = ids
         .iter()
-        .filter(|id| rb_kernel_core::ids::valid(id.as_str()))
+        .filter(|id| oxb_kernel_core::ids::valid(id.as_str()))
         .cloned()
         .collect();
     if valid.is_empty() {

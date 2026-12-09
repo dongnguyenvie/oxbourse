@@ -1,6 +1,6 @@
 //! Refusals of the auth module over the shared codes. Each phase adds its own functions here.
 
-use rb_kernel_core::{AppError, codes};
+use oxb_kernel_core::{AppError, codes};
 
 /// 401 `SESSION_REVOKED`.
 pub fn session_revoked() -> AppError {
@@ -30,19 +30,6 @@ pub fn session_ended() -> AppError {
 /// 400 `INVALID_EMAIL`.
 pub fn invalid_email() -> AppError {
     AppError::bad_request(codes::INVALID_EMAIL, "invalid email")
-}
-
-/// 400 `INVALID_PHONE`.
-pub fn invalid_phone() -> AppError {
-    AppError::bad_request(codes::INVALID_PHONE, "invalid phone number")
-}
-
-/// 400 `PHONE_COUNTRY_NOT_ALLOWED`.
-pub fn phone_country_not_allowed() -> AppError {
-    AppError::bad_request(
-        codes::PHONE_COUNTRY_NOT_ALLOWED,
-        "phone country not allowed",
-    )
 }
 
 /// 400 `OTP_EXPIRED`: unknown, expired, used or of the other kind.

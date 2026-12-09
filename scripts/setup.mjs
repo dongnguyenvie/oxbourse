@@ -27,7 +27,6 @@ if (wanted && !process.env.HF_SKIP_PM_CHECK) {
 const envFiles = [
   ['apps/rust-api/.env.example', 'apps/rust-api/.env'],
   ['apps/web/.env.example', 'apps/web/.env'],
-  ['apps/mobile/.env.example', 'apps/mobile/.env'],
 ];
 
 for (const [template, target] of envFiles) {
@@ -54,15 +53,13 @@ log('[+] Dependencies installed\n');
 
 // ── Generated code (ENG-545) ────────────────────────────────────
 // Needs the Rust toolchain for `pnpm --filter rust-api openapi`; no database.
-log(
-  '[*] Generating code (core + email dist, Rust mail templates, openapi.yaml, web + mobile Orval clients)...',
-);
+log('[*] Generating code (core + email dist, Rust mail templates, openapi.yaml, web Orval client)...');
 run('pnpm generate');
 log('[+] Generated code in place\n');
 
 // ── Sync the database schema ────────────────────────────────────
-// rb_bin_cli reads apps/rust-api/.env itself (sqlx migrations embedded in the binary, ENG-400).
-log('[*] Applying migrations (rb_bin_cli migrate up) and seeding (rb_bin_cli seed)...');
+// oxb_bin_cli reads apps/rust-api/.env itself (sqlx migrations embedded in the binary, ENG-400).
+log('[*] Applying migrations (oxb_bin_cli migrate up) and seeding (oxb_bin_cli seed)...');
 run('pnpm --filter rust-api db:migrate');
 run('pnpm --filter rust-api seed');
 log('[+] Database schema in sync\n');

@@ -27,7 +27,6 @@ mod metrics_backfill;
 mod metrics_daily;
 #[cfg(test)]
 mod metrics_tests;
-mod moderation_reads;
 mod notifications_reads;
 mod report_metrics;
 mod reset_totp;
@@ -51,7 +50,6 @@ pub use metrics::{
     MetricDay, MetricSource, MetricValue, Metrics, MetricsComponents, MetricsQuery, MetricsReport,
     MetricsRepository, StoredMetric,
 };
-pub use moderation_reads::{ModerationReadsProvider, StaffReads};
 pub use notifications_reads::NotificationsReadsProvider;
 pub use search_users::{Consumers, DetailSection, UserDirectory, UserListItem, UserSearch};
 pub use shared::RateKey;
@@ -61,13 +59,13 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use rb_infra_audit::AuditWriter;
-use rb_infra_mailer::TemplatedMailer;
-use rb_infra_ratelimit::Limiter;
-use rb_infra_security::{Cipher, PasswordHashing, TokenProvider};
-use rb_kernel_core::Clock;
-use rb_kernel_db::{Conn, Db, DbError};
-use rb_kernel_http::{GuardState, Guards};
+use oxb_infra_audit::AuditWriter;
+use oxb_infra_mailer::TemplatedMailer;
+use oxb_infra_ratelimit::Limiter;
+use oxb_infra_security::{Cipher, PasswordHashing, TokenProvider};
+use oxb_kernel_core::Clock;
+use oxb_kernel_db::{Conn, Db, DbError};
+use oxb_kernel_http::{GuardState, Guards};
 
 use crate::domain::{Account, NewSession, Session};
 
@@ -75,7 +73,7 @@ use crate::domain::{Account, NewSession, Session};
 /// finds nothing. The methods that write several rows run them on the one connection they are
 /// given, so the caller passes a transaction.
 #[async_trait]
-pub trait Repository: StaffReads + Send + Sync {
+pub trait Repository: Send + Sync {
     async fn account(&self, conn: Conn<'_>, id: &str) -> Result<Option<Account>, DbError>;
     async fn account_by_email(
         &self,

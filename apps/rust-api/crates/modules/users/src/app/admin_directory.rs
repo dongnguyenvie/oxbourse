@@ -1,13 +1,12 @@
 //! The provider the admin console reads members through (ADM-8..10, `adapters_admin.go`). It
-//! answers in its own types; `rb_app` adapts it to the traits `rb_mod_admin` declares.
+//! answers in its own types; `oxb_app` adapts it to the traits `oxb_mod_admin` declares.
 
-use std::collections::HashSet;
 use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
-use rb_kernel_core::enums::{MemberStatus, SubscriptionTier};
-use rb_kernel_core::paging::{self, Page, PageInput};
-use rb_kernel_core::{AppError, codes, ids};
+use oxb_kernel_core::enums::MemberStatus;
+use oxb_kernel_core::paging::{self, Page, PageInput};
+use oxb_kernel_core::{AppError, codes, ids};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -19,9 +18,6 @@ use crate::domain::User;
 pub struct AdminSearch {
     pub query: String,
     pub status: Option<MemberStatus>,
-    pub tier: Option<SubscriptionTier>,
-    pub flagged: Option<bool>,
-    pub has_open_report: Option<bool>,
     /// `user:read_private`: the email is shown whole and searchable.
     pub can_see_private: bool,
     pub page: PageInput,
@@ -36,8 +32,6 @@ pub struct AdminListItem {
     pub status: String,
     pub deleted: bool,
     pub created_at: DateTime<Utc>,
-    pub flagged: bool,
-    pub has_open_report: bool,
 }
 
 /// The keyset inside the cursor: `{"id": ...}`.
@@ -57,32 +51,6 @@ fn is_deleted(u: &User) -> bool {
     u.deleted_at.is_some() || u.status == MemberStatus::Deleted.as_str()
 }
 
-/// The owners' answers for one batch of members.
-struct Marks {
-    paid: HashSet<String>,
-    flagged: HashSet<String>,
-    reported: HashSet<String>,
-}
-
-impl Marks {
-    /// True when the member fails the tier, flagged or open-report filter.
-    fn rejects(&self, id: &str, f: &AdminSearch) -> bool {
-        let paid = self.paid.contains(id);
-        match f.tier {
-            Some(SubscriptionTier::Free) if paid => return true,
-            Some(SubscriptionTier::Premium) if !paid => return true,
-            _ => {}
-        }
-        if f.flagged
-            .is_some_and(|want| self.flagged.contains(id) != want)
-        {
-            return true;
-        }
-        f.has_open_report
-            .is_some_and(|want| self.reported.contains(id) != want)
-    }
-}
-
 /// Gives the admin module the member search and the users sections of the detail.
 pub struct AdminDirectoryProvider {
     cases: Arc<UseCases>,
@@ -93,7 +61,7 @@ impl AdminDirectoryProvider {
         Self { cases }
     }
 
-    /// The member search: member id, report id, first name prefix; email and provider subject need
+    /// The member search: member id, first name prefix; email and provider subject need
     /// `user:read_private`. Newest first, cursor paged (ADM-8..10).
     pub async fn search(&self, f: AdminSearch) -> Result<Page<AdminListItem>, AppError> {
         let c = &self.cases;
@@ -112,12 +80,7 @@ impl AdminDirectoryProvider {
                 }
                 q.email = Some(text.to_lowercase());
             } else if ids::valid(text) {
-                let id = text.to_lowercase();
-                let mut want = vec![id.clone()];
-                if let Some(reported) = c.consumers.admin_index.reported_user_of(&id).await? {
-                    want.push(reported);
-                }
-                q.ids = Some(want);
+                q.ids = Some(vec![text.to_lowercase()]);
             } else {
                 q.first_name_prefix = text.to_owned();
                 if f.can_see_private {
@@ -136,8 +99,7 @@ impl AdminDirectoryProvider {
         paging::build(items, &f.page, |r| Cursor { id: r.id.clone() })
     }
 
-    /// Reads members newest first in batches, keeps the ones the tier, flagged and open-report
-    /// filters accept and stops at one row past the page.
+    /// Reads members newest first in batches and stops at one row past the page.
     async fn scan(
         &self,
         mut q: AdminUserQuery,
@@ -153,16 +115,11 @@ impl AdminDirectoryProvider {
             if rows.is_empty() {
                 break;
             }
-            let batch_ids: Vec<String> = rows.iter().map(|u| u.id.clone()).collect();
-            let marks = self.marks(&batch_ids, f.tier).await?;
             for u in &rows {
                 if items.len() == want {
                     break;
                 }
-                if marks.rejects(&u.id, f) {
-                    continue;
-                }
-                items.push(item(u, f.can_see_private, &marks));
+                items.push(item(u, f.can_see_private));
             }
             if rows.len() < batch {
                 break;
@@ -170,25 +127,6 @@ impl AdminDirectoryProvider {
             q.after_id = rows.last().map(|u| u.id.clone());
         }
         Ok(items)
-    }
-
-    async fn marks(
-        &self,
-        batch_ids: &[String],
-        tier: Option<SubscriptionTier>,
-    ) -> Result<Marks, AppError> {
-        let index = &self.cases.consumers.admin_index;
-        let paid = match tier {
-            None => HashSet::new(),
-            // Free is every member without a paid entitlement of any tier.
-            Some(SubscriptionTier::Free) => index.paid_among(batch_ids, None).await?,
-            Some(t) => index.paid_among(batch_ids, Some(t.as_str())).await?,
-        };
-        Ok(Marks {
-            paid,
-            flagged: index.flagged_among(batch_ids).await?,
-            reported: index.open_reported_among(batch_ids).await?,
-        })
     }
 
     /// Whether the member exists.
@@ -295,7 +233,7 @@ impl AdminDirectoryProvider {
     }
 }
 
-fn item(u: &User, can_see_private: bool, marks: &Marks) -> AdminListItem {
+fn item(u: &User, can_see_private: bool) -> AdminListItem {
     let deleted = is_deleted(u);
     let mut row = AdminListItem {
         id: u.id.clone(),
@@ -304,10 +242,8 @@ fn item(u: &User, can_see_private: bool, marks: &Marks) -> AdminListItem {
         status: u.status.clone(),
         deleted,
         created_at: u.created_at,
-        flagged: marks.flagged.contains(&u.id),
-        has_open_report: marks.reported.contains(&u.id),
     };
-    // ADM-10: a deleted account shows no content, only its moderation history.
+    // ADM-10: a deleted account shows no content.
     if !deleted {
         row.first_name = u.first_name.clone();
         row.email = Some(if can_see_private {
@@ -325,22 +261,22 @@ mod tests {
     #[tokio::test]
     async fn admin_search_rules() {
         use super::{AdminDirectoryProvider, AdminSearch};
-        use rb_kernel_core::enums::{MemberStatus, SubscriptionTier};
-        use rb_kernel_core::paging::PageInput;
+        use oxb_kernel_core::enums::MemberStatus;
+        use oxb_kernel_core::paging::PageInput;
         let Some((h, db)) = Harness::pg() else { return };
         let p = AdminDirectoryProvider::new(h.cases.clone());
-        let tag = rb_kernel_core::ids::new_string()[24..].to_owned();
+        let tag = oxb_kernel_core::ids::new_string()[24..].to_owned();
         let name = |s: &str| format!("Qz{tag}{s}");
         let mk = |status: &'static str, n: String| {
             let db = db.clone();
             async move {
-                let id = rb_kernel_testkit::seed_user_with(
+                let id = oxb_kernel_testkit::seed_user_with(
                     &db,
-                    &rb_kernel_testkit::email("adm"),
+                    &oxb_kernel_testkit::email("adm"),
                     status,
                 )
                 .await;
-                rb_kernel_testkit::exec(
+                oxb_kernel_testkit::exec(
                     &db,
                     "UPDATE users SET first_name = $2 WHERE id = $1::uuid",
                     &[(&id).into(), (&n).into()],
@@ -365,7 +301,7 @@ mod tests {
             },
             ..Default::default()
         };
-        let ids_of = |page: &rb_kernel_core::paging::Page<super::AdminListItem>| {
+        let ids_of = |page: &oxb_kernel_core::paging::Page<super::AdminListItem>| {
             page.data.iter().map(|i| i.id.clone()).collect::<Vec<_>>()
         };
 
@@ -375,20 +311,10 @@ mod tests {
         want.sort();
         want.reverse();
         assert_eq!(ids_of(&by_name), want);
-        // Member id, and the member a report id points to.
+        // Member id.
         assert_eq!(
             ids_of(&p.search(search(&a)).await.unwrap()),
             vec![a.clone()]
-        );
-        let report = rb_kernel_core::ids::new_string();
-        h.admin_index
-            .reports
-            .lock()
-            .unwrap()
-            .insert(report.clone(), b.clone());
-        assert_eq!(
-            ids_of(&p.search(search(&report)).await.unwrap()),
-            vec![b.clone()]
         );
         // Email: whole for read_private, refused without.
         let mail = db_email(&db, &a).await;
@@ -416,23 +342,6 @@ mod tests {
         let second = p.search(s).await.unwrap();
         assert_eq!(ids_of(&second), want[2..].to_vec());
         assert!(!second.page_info.has_next_page);
-        // Marks: tier, flagged and open report.
-        h.admin_index.paid.lock().unwrap().insert(a.clone());
-        h.admin_index.flagged.lock().unwrap().insert(b.clone());
-        h.admin_index.reported.lock().unwrap().insert(b.clone());
-        let mut s = search(&format!("qz{tag}"));
-        s.tier = Some(SubscriptionTier::Premium);
-        assert_eq!(ids_of(&p.search(s.clone()).await.unwrap()), vec![a.clone()]);
-        s.tier = Some(SubscriptionTier::Free);
-        assert!(!ids_of(&p.search(s).await.unwrap()).contains(&a));
-        let mut s = search(&format!("qz{tag}"));
-        s.flagged = Some(true);
-        let flagged = p.search(s).await.unwrap();
-        assert_eq!(ids_of(&flagged), vec![b.clone()]);
-        assert!(flagged.data[0].flagged && flagged.data[0].has_open_report);
-        let mut s = search(&format!("qz{tag}"));
-        s.has_open_report = Some(false);
-        assert!(!ids_of(&p.search(s).await.unwrap()).contains(&b));
         // A deleted account shows no content.
         let row = by_name.data.iter().find(|i| i.id == gone).unwrap();
         assert!(row.deleted && row.email.is_none() && row.first_name.is_none());
@@ -440,8 +349,8 @@ mod tests {
         assert_eq!(live.first_name.as_deref(), Some(name("a").as_str()));
     }
 
-    async fn db_email(db: &rb_kernel_db::Db, id: &str) -> String {
-        rb_kernel_testkit::fetch_string(
+    async fn db_email(db: &oxb_kernel_db::Db, id: &str) -> String {
+        oxb_kernel_testkit::fetch_string(
             db,
             "SELECT email FROM users WHERE id = $1::uuid",
             &[id.into()],

@@ -1,4 +1,4 @@
-//! `rb_infra_observability`: logs, error tracking and product analytics (RB-1
+//! `oxb_infra_observability`: logs, error tracking and product analytics (RB-1
 //! Design, *Libraries*).
 //!
 //! - [`logging`]: `tracing-subscriber`, JSON in production and pretty elsewhere, level from
@@ -71,7 +71,7 @@ mod tests {
         })
         .unwrap();
         for i in 0..25 {
-            ph.capture("user-1", "photo_uploaded", props("n", i));
+            ph.capture("user-1", "file_uploaded", props("n", i));
         }
         // the 20-event batch goes out without waiting for the 1 s tick
         for _ in 0..50 {
@@ -89,7 +89,7 @@ mod tests {
         let all = events(&posts);
         assert_eq!(all.len(), 25);
         assert_eq!(posts.lock().unwrap()[0]["api_key"], "phc_test");
-        assert_eq!(all[0]["event"], "photo_uploaded");
+        assert_eq!(all[0]["event"], "file_uploaded");
         assert_eq!(all[0]["distinct_id"], "user-1");
         assert_eq!(all[0]["properties"]["n"], 0);
         assert!(all[0]["timestamp"].as_str().unwrap().contains('T'));

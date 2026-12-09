@@ -1,14 +1,12 @@
 use chrono::{DateTime, Utc};
-use rb_infra_queue::{EnqueueOptions, JobError, JobResult, QueueExt};
-use rb_infra_storage::StorageError;
-use rb_kernel_core::AppError;
-use rb_kernel_db::Tx;
-use rb_mod_users_port::Purged;
+use oxb_infra_queue::{EnqueueOptions, JobError, JobResult, QueueExt};
+use oxb_infra_storage::StorageError;
+use oxb_kernel_core::AppError;
+use oxb_kernel_db::Tx;
+use oxb_mod_users_port::Purged;
 
 use super::UseCases;
-use crate::domain::jobs::{
-    PURGE_ACCOUNT, PurgeAccountPayload, REVOKE_APPLE_GRANT, RevokeAppleGrantPayload, purge_job_id,
-};
+use crate::domain::jobs::{PURGE_ACCOUNT, PurgeAccountPayload, purge_job_id};
 
 /// A failed attempt is retried with the job's backoff.
 pub(super) fn retry(e: AppError) -> JobError {
@@ -40,34 +38,11 @@ impl UseCases {
             .map_err(AppError::internal)
     }
 
-    /// Queues the Apple revoke so a failing Apple call is retried and never blocks (ACC-63).
-    pub(super) async fn schedule_apple_revoke(&self, refresh_token_enc: &str, client_id: &str) {
-        let payload = RevokeAppleGrantPayload {
-            refresh_token_enc: refresh_token_enc.to_owned(),
-            client_id: client_id.to_owned(),
-        };
-        if let Err(e) = self
-            .jobs
-            .enqueue_json(REVOKE_APPLE_GRANT, &payload, EnqueueOptions::new())
-            .await
-        {
-            tracing::warn!(error = %e, "apple revoke enqueue failed");
-        }
-    }
-
-    /// Queues the purge and gives an Apple grant back. Failures are logged: the hourly sweep
+    /// Queues the purge. Failures are logged: the hourly sweep
     /// re-enqueues the purge (ACC-108).
     pub(super) async fn after_deletion(&self, user_id: &str, purge_at: DateTime<Utc>) {
         if let Err(e) = self.schedule_purge(user_id, purge_at).await {
             tracing::warn!(user_id, error = %e, "users: purge not scheduled");
-        }
-        match self.consumers.accounts.apple_grant_of(user_id).await {
-            Ok(Some(g)) => {
-                self.schedule_apple_revoke(&g.refresh_token_enc, &g.client_id)
-                    .await
-            }
-            Ok(None) => {}
-            Err(e) => tracing::warn!(error = %e, "users: apple grant lookup failed"),
         }
     }
 
@@ -152,15 +127,15 @@ mod tests {
         use crate::app::{DataExportRepository, Repository};
         use crate::domain::jobs::{PURGE_ACCOUNT, PurgeAccountPayload};
         use crate::infra::{PgDataExports, PgStore};
-        use rb_infra_storage::ObjectStore;
-        use rb_mod_users_port::PURGED;
+        use oxb_infra_storage::ObjectStore;
+        use oxb_mod_users_port::PURGED;
         let Some((h, db)) = Harness::pg() else { return };
         let job = |id: &str| PurgeAccountPayload {
             user_id: id.to_owned(),
         };
 
         let id = seed_member(&db, "ACTIVE").await;
-        let eid = rb_kernel_core::ids::new_string();
+        let eid = oxb_kernel_core::ids::new_string();
         let key = format!("exports/{id}/{eid}.zip");
         PgDataExports
             .create_export(db.conn(), &eid, &id, h.clock.now())
@@ -216,7 +191,7 @@ mod tests {
             (None, None, None)
         );
         assert_eq!(
-            rb_kernel_testkit::count_of(&db, "data_exports", "user_id", &id).await,
+            oxb_kernel_testkit::count_of(&db, "data_exports", "user_id", &id).await,
             0
         );
         assert!(!h.storage.contains(&key));
@@ -233,7 +208,7 @@ mod tests {
         // Restored before the job ran: a no-op.
         let back = seed_member(&db, "ACTIVE").await;
         h.cases.delete_account(&back, None).await.unwrap();
-        rb_kernel_testkit::exec(
+        oxb_kernel_testkit::exec(
             &db,
             "UPDATE users SET status = 'ACTIVE', deleted_at = NULL, purge_after = NULL WHERE id = $1::uuid",
             &[(&back).into()],
@@ -253,7 +228,7 @@ mod tests {
         // A retry after the files went but the rows stayed (NotFound is fine) finishes the purge.
         let half = seed_member(&db, "ACTIVE").await;
         let (heid, hkey) = (
-            rb_kernel_core::ids::new_string(),
+            oxb_kernel_core::ids::new_string(),
             "exports/gone.zip".to_owned(),
         );
         PgDataExports
@@ -291,7 +266,7 @@ mod tests {
     #[tokio::test]
     async fn schedule_purge_payload() {
         use chrono::TimeDelta;
-        use rb_kernel_core::Clock;
+        use oxb_kernel_core::Clock;
         let h = Harness::new();
         let at = h.clock.now() + TimeDelta::days(30);
         h.cases.schedule_purge("u1", at).await.unwrap();

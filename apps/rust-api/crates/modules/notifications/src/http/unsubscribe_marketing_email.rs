@@ -5,9 +5,9 @@ use std::sync::Arc;
 
 use axum::extract::State;
 use axum::response::{IntoResponse, Response};
-use rb_kernel_core::enums::MarketingConsentSource;
-use rb_kernel_core::{AppError, FieldError};
-use rb_kernel_http::{HttpError, Json, OkAckOutputBody, RequestContext};
+use oxb_kernel_core::enums::MarketingConsentSource;
+use oxb_kernel_core::{AppError, FieldError};
+use oxb_kernel_http::{HttpError, Json, OkAckOutputBody, RequestContext};
 use serde::Deserialize;
 use utoipa::ToSchema;
 

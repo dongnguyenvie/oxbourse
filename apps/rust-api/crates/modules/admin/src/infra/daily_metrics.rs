@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 
 use async_trait::async_trait;
 use chrono::{DateTime, NaiveDate, Utc};
-use rb_kernel_core::ids;
-use rb_kernel_db::{Conn, DbError, Tx};
+use oxb_kernel_core::ids;
+use oxb_kernel_db::{Conn, DbError, Tx};
 
 use crate::app::{MetricsRepository, StoredMetric};
 
@@ -116,13 +116,13 @@ impl MetricsRepository for PgDailyMetrics {
 
 /// Test helper: a database failure for fakes.
 #[cfg(test)]
-pub(crate) fn db_failure() -> rb_kernel_db::DbError {
-    rb_kernel_db::DbError::Other(sqlx::Error::PoolClosed)
+pub(crate) fn db_failure() -> oxb_kernel_db::DbError {
+    oxb_kernel_db::DbError::Other(sqlx::Error::PoolClosed)
 }
 
 /// Test helper: empties the rows of one calendar year so a rerun starts from nothing.
 #[cfg(test)]
-pub(crate) async fn clean_year(db: &rb_kernel_db::Db, year: i32) {
+pub(crate) async fn clean_year(db: &oxb_kernel_db::Db, year: i32) {
     sqlx::query("DELETE FROM daily_metrics WHERE date >= $1 AND date < $2")
         .bind(chrono::NaiveDate::from_ymd_opt(year, 1, 1).unwrap())
         .bind(chrono::NaiveDate::from_ymd_opt(year + 1, 1, 1).unwrap())
@@ -137,7 +137,7 @@ mod tests {
     use std::collections::BTreeMap;
 
     use chrono::Utc;
-    use rb_kernel_core::ids;
+    use oxb_kernel_core::ids;
 
     use super::*;
 
@@ -157,7 +157,7 @@ mod tests {
 
     #[tokio::test]
     async fn daily_metrics_repo() {
-        let Some(db) = rb_kernel_testkit::db() else {
+        let Some(db) = oxb_kernel_testkit::db() else {
             return;
         };
         // Unique metric names keep the suite independent of the other rows of the table.

@@ -1,9 +1,9 @@
-//! The member counts of the dashboard metrics (ADM-40..42). The platform split is auth's; `rb_app`
+//! The member counts of the dashboard metrics (ADM-40..42). The platform split is auth's; `oxb_app`
 //! composes both in the admin metric source.
 
 use chrono::{DateTime, Utc};
-use rb_kernel_core::AppError;
-use rb_kernel_db::Db;
+use oxb_kernel_core::AppError;
+use oxb_kernel_db::Db;
 
 use crate::infra::member_metrics as store;
 
@@ -53,19 +53,19 @@ mod tests {
         // A day start far from the real data: the counts are exact for the members seeded here.
         let start = chrono::Utc.with_ymd_and_hms(2031, 6, 15, 0, 0, 0).unwrap();
         // Rows an earlier run left in the window go out of it.
-        rb_kernel_testkit::exec(
+        oxb_kernel_testkit::exec(
             &db,
             "UPDATE users SET last_active_at = NULL WHERE last_active_at >= $1",
             &[(start - chrono::Duration::days(60)).into()],
         )
         .await;
-        rb_kernel_testkit::exec(
+        oxb_kernel_testkit::exec(
             &db,
             "UPDATE users SET created_at = now() WHERE created_at >= $1 AND created_at < $2",
             &[start.into(), (start + chrono::Duration::days(3)).into()],
         )
         .await;
-        rb_kernel_testkit::exec(
+        oxb_kernel_testkit::exec(
             &db,
             "UPDATE users SET onboarding_completed_at = NULL WHERE onboarding_completed_at >= $1 AND onboarding_completed_at < $2",
             &[start.into(), (start + chrono::Duration::days(3)).into()],
@@ -75,7 +75,7 @@ mod tests {
         assert_eq!(before, (0, 0, 0), "nothing is active that far out");
         for hours_ago in [-1, 24 * 3, 24 * 20, 24 * 40] {
             let id = seed_member(&db, "ACTIVE").await;
-            rb_kernel_testkit::exec(
+            oxb_kernel_testkit::exec(
                 &db,
                 "UPDATE users SET last_active_at = $2 WHERE id = $1::uuid",
                 &[
@@ -91,7 +91,7 @@ mod tests {
         // The sign-up and onboarding counts follow created_at / onboarding_completed_at.
         let id = seed_member(&db, "ACTIVE").await;
         let t0 = start + chrono::Duration::days(1);
-        rb_kernel_testkit::exec(
+        oxb_kernel_testkit::exec(
             &db,
             "UPDATE users SET created_at = $2, onboarding_completed_at = $2 WHERE id = $1::uuid",
             &[(&id).into(), t0.into()],

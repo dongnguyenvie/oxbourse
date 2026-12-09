@@ -1,13 +1,13 @@
-//! `rb_mod_notifications_port`: what other modules may use of the notifications module: the push
+//! `oxb_mod_notifications_port`: what other modules may use of the notifications module: the push
 //! request they send and its categories (NTF-1, ENG-583). A sender never depends on
-//! `rb_mod_notifications`; it declares the trait it needs in its own crate and `rb_app` adapts
-//! `rb_mod_notifications::NotificationsProvider` to it.
+//! `oxb_mod_notifications`; it declares the trait it needs in its own crate and `oxb_app` adapts
+//! `oxb_mod_notifications::NotificationsProvider` to it.
 
 use std::time::Duration;
 
 /// The category of a push (`NotificationType` of `packages/core`): it picks the preference that
 /// governs it, the quiet rules, the text and the deep link.
-pub use rb_kernel_core::enums::NotificationType;
+pub use oxb_kernel_core::enums::NotificationType;
 
 /// The safety cap of a message preview in a push.
 pub const PREVIEW_MAX: usize = 80;

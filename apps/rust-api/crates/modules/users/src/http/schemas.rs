@@ -5,9 +5,9 @@ use std::sync::Arc;
 use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
 use chrono::{DateTime, Utc};
-use rb_kernel_core::enums::Locale;
-use rb_kernel_core::{AppError, FieldError};
-use rb_kernel_http::{HttpError, MemberAuth};
+use oxb_kernel_core::enums::Locale;
+use oxb_kernel_core::{AppError, FieldError};
+use oxb_kernel_http::{HttpError, MemberAuth};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -104,8 +104,6 @@ impl From<Me> for MeOutputBody {
 pub struct MemberCard {
     id: String,
     name: String,
-    #[schema(required = true)]
-    photo_url: Option<String>,
 }
 
 impl From<MemberRow> for MemberCard {
@@ -113,7 +111,6 @@ impl From<MemberRow> for MemberCard {
         Self {
             id: m.id,
             name: m.name,
-            photo_url: m.photo_url,
         }
     }
 }
@@ -144,9 +141,6 @@ pub struct MemberIdentity {
     provider: String,
     #[schema(required = true)]
     email: Option<String>,
-    /// E.164, PHONE identity only
-    #[schema(required = true)]
-    phone: Option<String>,
     created_at: DateTime<Utc>,
 }
 
@@ -156,7 +150,6 @@ impl From<IdentityRow> for MemberIdentity {
             id: i.id,
             provider: i.provider,
             email: i.email,
-            phone: i.phone,
             created_at: i.created_at,
         }
     }

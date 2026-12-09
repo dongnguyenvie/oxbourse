@@ -2,8 +2,8 @@
 
 use std::collections::HashMap;
 
-use rb_infra_push::ERROR_DEVICE_NOT_REGISTERED;
-use rb_infra_queue::{JobError, JobResult};
+use oxb_infra_push::ERROR_DEVICE_NOT_REGISTERED;
+use oxb_infra_queue::{JobError, JobResult};
 
 use super::{UseCases, retry};
 use crate::domain::jobs::ReceiptsPayload;
@@ -55,7 +55,7 @@ mod tests {
     use crate::app::testing::{Harness, expo, tw};
     use crate::domain::jobs::TicketRef;
     use crate::infra::PgStore;
-    use rb_kernel_core::ids;
+    use oxb_kernel_core::ids;
     use std::sync::atomic::Ordering;
 
     #[tokio::test]

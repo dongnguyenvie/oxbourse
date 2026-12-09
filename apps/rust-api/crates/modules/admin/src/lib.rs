@@ -1,7 +1,7 @@
-//! `rb_mod_admin`: the staff accounts of the admin console and their sign-in (spec
+//! `oxb_mod_admin`: the staff accounts of the admin console and their sign-in (spec
 //! `admin-console.md` ACC-80..ACC-89): email and password, mandatory TOTP with recovery codes,
 //! lockout, staff sessions, and the `AdminValidator` the kernel `AdminAuth` guard calls. The role
-//! table and `require_permissions` live in `rb_mod_admin_port` for every staff operation.
+//! table and `require_permissions` live in `oxb_mod_admin_port` for every staff operation.
 //!
 //! Layout every module follows (RB-1 Design):
 //! - [`domain`]: entities and rules, no IO.
@@ -10,7 +10,7 @@
 //! - [`http`]: one file per operation (handler, query / path / body DTOs), plus the router.
 //!
 //! `AdminModule::with_sources` only wires structs: no query, no dial (the offline build of
-//! `rb_bin_cli openapi` calls it).
+//! `oxb_bin_cli openapi` calls it).
 
 pub mod app;
 pub mod domain;
@@ -18,17 +18,17 @@ pub mod http;
 pub mod infra;
 
 /// The role table, for the app crate to wire (it may not depend on a `*_port` crate, ENG-581).
-pub use rb_mod_admin_port::grants as role_grants;
+pub use oxb_mod_admin_port::grants as role_grants;
 
 use std::sync::Arc;
 
-use rb_infra_queue::HandlerOptions;
-use rb_kernel_http::AlreadyBound;
-use rb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
+use oxb_infra_queue::HandlerOptions;
+use oxb_kernel_http::AlreadyBound;
+use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
 
 use crate::app::{
     AdminTokenValidator, Components, Consumers, MetricSource, Metrics, MetricsComponents,
-    ModerationReadsProvider, NotificationsReadsProvider, UseCases,
+    NotificationsReadsProvider, UseCases,
 };
 use crate::domain::jobs::{
     METRICS_BACKFILL, METRICS_DAILY, METRICS_DAILY_CRON, METRICS_DAILY_SCHEDULE,
@@ -58,21 +58,16 @@ fn build_cases(deps: &Deps, consumers: Consumers) -> Arc<UseCases> {
     }))
 }
 
-/// The staff-account reads of the moderation module alone: its own build of the use cases (they
+/// The staff-account reads of the notifications module alone: its own build of the use cases (they
 /// only wire structs), and the staff validator is not bound (only [`AdminModule::with_sources`]
 /// binds it), so an adapter never builds a second admin module.
-pub fn moderation_reads(deps: &Deps, consumers: Consumers) -> Arc<ModerationReadsProvider> {
-    Arc::new(ModerationReadsProvider::new(build_cases(deps, consumers)))
-}
-
-/// The staff-account reads of the notifications module alone, like [`moderation_reads`].
 pub fn notifications_reads(deps: &Deps, consumers: Consumers) -> Arc<NotificationsReadsProvider> {
     Arc::new(NotificationsReadsProvider::new(build_cases(
         deps, consumers,
     )))
 }
 
-/// The admin module, built once at boot by `rb_app::modules::admin`.
+/// The admin module, built once at boot by `oxb_app::modules::admin`.
 pub struct AdminModule {
     cases: Arc<UseCases>,
     metrics: Arc<Metrics>,
@@ -80,7 +75,7 @@ pub struct AdminModule {
 
 impl AdminModule {
     /// Wires the repository, the use cases and the dashboard metrics on the sources of the modules
-    /// that own the counts (ENG-567; `rb_app::adapters` builds them), and binds the staff validator
+    /// that own the counts (ENG-567; `oxb_app::adapters` builds them), and binds the staff validator
     /// into the shared guards. Built once per process: a second build is a boot error (ENG-584).
     pub fn with_sources(
         deps: &Deps,
@@ -103,14 +98,9 @@ impl AdminModule {
 }
 
 impl AdminModule {
-    /// The provider other modules record their staff actions with (`rb_mod_admin_port`).
+    /// The provider other modules record their staff actions with (`oxb_mod_admin_port`).
     pub fn audit_provider(&self) -> Arc<dyn crate::app::AuditProvider> {
         self.cases.audit_provider()
-    }
-
-    /// The staff-account reads of the moderation module (RB-7.6 adapts it).
-    pub fn moderation_reads(&self) -> Arc<ModerationReadsProvider> {
-        Arc::new(ModerationReadsProvider::new(self.cases.clone()))
     }
 
     /// The staff-account reads of the notifications module (RB-5.5 adapts it).
@@ -162,7 +152,7 @@ impl Module for AdminModule {
             )?;
         }
         // ADM-42: an empty daily_metrics at start-up queues one backfill. `jobs` is called once at
-        // boot by `rb_app::run` (never by the offline OpenAPI export); the check runs beside it.
+        // boot by `oxb_app::run` (never by the offline OpenAPI export); the check runs beside it.
         if let Ok(rt) = tokio::runtime::Handle::try_current() {
             let metrics = self.metrics.clone();
             rt.spawn(async move { metrics.initial_backfill().await });

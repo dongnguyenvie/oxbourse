@@ -1,5 +1,5 @@
-use rb_kernel_core::AppError;
-use rb_mod_auth_port::SignedOut;
+use oxb_kernel_core::AppError;
+use oxb_mod_auth_port::SignedOut;
 
 use super::UseCases;
 use super::session_issuer::forget_after_commit;
@@ -48,7 +48,7 @@ impl UseCases {
 mod tests {
     use crate::app::testing::{Harness, session_row};
     use crate::domain::session_cache_key;
-    use rb_infra_cache::Cache;
+    use oxb_infra_cache::Cache;
     use std::time::Duration;
 
     async fn cached(h: &Harness, id: &str) {

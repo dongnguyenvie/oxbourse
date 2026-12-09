@@ -1,9 +1,9 @@
 use std::time::Duration;
 
-use rb_infra_ratelimit::Rule;
-use rb_infra_security::sha256_hex;
-use rb_kernel_core::AppError;
-use rb_mod_auth_port::{AuthPayload, ClientMeta};
+use oxb_infra_ratelimit::Rule;
+use oxb_infra_security::sha256_hex;
+use oxb_kernel_core::AppError;
+use oxb_mod_auth_port::{AuthPayload, ClientMeta};
 
 use super::UseCases;
 use crate::domain::{
@@ -99,7 +99,7 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     use crate::app::testing::{Harness, member, session_row};
-    use rb_mod_auth_port::ClientMeta;
+    use oxb_mod_auth_port::ClientMeta;
 
     fn meta() -> ClientMeta {
         ClientMeta {
@@ -116,7 +116,7 @@ mod tests {
         h
     }
 
-    fn revoked(e: rb_kernel_core::AppError) {
+    fn revoked(e: oxb_kernel_core::AppError) {
         assert_eq!((e.status(), e.code()), (401, "SESSION_REVOKED"));
     }
 

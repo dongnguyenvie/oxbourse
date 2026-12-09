@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
-use rb_kernel_db::Db;
-use rb_kernel_http::{CheckFuture, ReadyCheck};
+use oxb_kernel_db::Db;
+use oxb_kernel_http::{CheckFuture, ReadyCheck};
 
 /// Postgres hands out a connection.
 pub(crate) struct DbCheck(pub Db);
@@ -26,7 +26,7 @@ impl ReadyCheck for DbCheck {
 }
 
 /// The cache answers a read.
-pub(crate) struct CacheCheck(pub Arc<dyn rb_infra_cache::Cache>);
+pub(crate) struct CacheCheck(pub Arc<dyn oxb_infra_cache::Cache>);
 
 impl ReadyCheck for CacheCheck {
     fn name(&self) -> &'static str {
@@ -48,8 +48,8 @@ impl ReadyCheck for CacheCheck {
 mod tests {
     use std::sync::Arc;
 
-    use rb_kernel_db::{Db, DbOptions};
-    use rb_kernel_http::ReadyCheck;
+    use oxb_kernel_db::{Db, DbOptions};
+    use oxb_kernel_http::ReadyCheck;
 
     use super::{CacheCheck, DbCheck};
 
@@ -81,8 +81,8 @@ mod tests {
 
     #[tokio::test]
     async fn cache_check_reads() {
-        let cache: Arc<dyn rb_infra_cache::Cache> =
-            Arc::new(rb_infra_cache::memory::MemoryCache::new(10));
+        let cache: Arc<dyn oxb_infra_cache::Cache> =
+            Arc::new(oxb_infra_cache::memory::MemoryCache::new(10));
         let check = CacheCheck(cache.clone());
         assert_eq!(check.name(), "cache");
         check.ping().await.unwrap();

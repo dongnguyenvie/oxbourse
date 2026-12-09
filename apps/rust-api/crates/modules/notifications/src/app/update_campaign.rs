@@ -1,6 +1,6 @@
 //! `adminUpdateCampaign` (MKT-7): changes the content of a DRAFT; the whole content is sent again.
 
-use rb_kernel_core::AppError;
+use oxb_kernel_core::AppError;
 use serde_json::json;
 
 use super::UseCases;
@@ -43,8 +43,8 @@ impl UseCases {
 mod tests {
     use super::*;
     use crate::app::testing::Harness;
-    use rb_kernel_core::enums::{CampaignSegment, CampaignStatus};
-    use rb_kernel_core::{codes, ids};
+    use oxb_kernel_core::enums::{CampaignSegment, CampaignStatus};
+    use oxb_kernel_core::{codes, ids};
 
     pub fn content(name: &str) -> CampaignContent {
         CampaignContent {

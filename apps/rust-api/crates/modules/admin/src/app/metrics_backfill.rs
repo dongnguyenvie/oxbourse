@@ -1,6 +1,6 @@
 //! `admin.metrics-backfill` (ADM-42).
 
-use rb_infra_queue::{JobError, JobResult};
+use oxb_infra_queue::{JobError, JobResult};
 
 use super::metrics::{DATE_LAYOUT, METRICS_BACKFILL_DAYS, Metrics};
 use crate::domain::jobs::MetricsBackfillPayload;

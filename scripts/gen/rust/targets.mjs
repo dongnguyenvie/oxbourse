@@ -1,6 +1,6 @@
 /**
  * Rust API targets (apps/rust-api, RB-1 Design, ENG-580..598): a module in the shape of
- * `rb_mod_appconfig` (the reference, RB-1.16) registered in `rb_app` with one line, a use case +
+ * `oxb_mod_appconfig` (the reference, RB-1.16) registered in `oxb_app` with one line, a use case +
  * axum/utoipa operation pair, a queue job, a domain event (outbox, with its `_port` DTO), and an
  * infra component with a driver and the suite its drivers share. Every file passes `check:structure`,
  * clippy and `cargo fmt --check` as written (rustfmt runs on what a target touches).
@@ -83,7 +83,7 @@ function addDep(plan, rel, line, after = null) {
 
 /**
  * `rust:module <name>`: crates/modules/<name> in the layers of RB-1 Design (domain, app, infra, http),
- * its registration file in rb_app and the one line in the module list.
+ * its registration file in oxb_app and the one line in the module list.
  */
 export function rustModule(plan, [m]) {
   modName(m);
@@ -99,13 +99,13 @@ export function rustModule(plan, [m]) {
   plan.createNew(`${APP}/src/modules/${m}.rs`, templates.registration(m, P));
   plan.edit(`${APP}/src/modules/mod.rs`, (text) => {
     if (new RegExp(`\\b${m}::module\\(deps\\)`).test(text)) return text;
-    const withMod = addMod(text, `mod ${m};`, 'use rb_kernel_platform');
+    const withMod = addMod(text, `mod ${m};`, 'use oxb_kernel_platform');
     const list = withMod.match(/vec!\[([^\]]*)\]/);
     if (!list) throw new GenError(`no vec![…] module list in ${APP}/src/modules/mod.rs`);
     const items = list[1].trim().replace(/,$/, '');
     return withMod.replace(list[0], `vec![${items ? `${items}, ` : ''}${m}::module(deps)]`);
   });
-  addDep(plan, `${APP}/Cargo.toml`, `rb_mod_${m} = { path = "../modules/${m}" }`, /^rb_mod_\w+ =/);
+  addDep(plan, `${APP}/Cargo.toml`, `oxb_mod_${m} = { path = "../modules/${m}" }`, /^oxb_mod_\w+ =/);
   plan.next(
     'cargo check (updates Cargo.lock; commit it) and write the spec lines the module needs (ENG-531)',
   );
@@ -164,8 +164,8 @@ export function rustOperation(plan, [m, op, method, path]) {
   plan.edit(`${MODULES}/${m}/src/http/mod.rs`, (t) => {
     let out = addMod(t, `mod ${s};`, 'use std::sync::Arc;');
     out = out.replace(
-      'use rb_kernel_http::{ModuleRouter, OpenApiRouter};',
-      'use rb_kernel_http::{ModuleRouter, OpenApiRouter, routes};',
+      'use oxb_kernel_http::{ModuleRouter, OpenApiRouter};',
+      'use oxb_kernel_http::{ModuleRouter, OpenApiRouter, routes};',
     );
     const line = `        .routes(routes!(${s}::${s}))\n`;
     if (out.includes(line)) return out;
@@ -198,13 +198,13 @@ function ensureJobs(plan, m) {
   plan.edit(libOf(m), (text) => {
     if (text.includes('fn jobs(')) return text;
     let out = text.replace(
-      'use rb_kernel_platform::{Deps, Module, ModuleRouter};',
-      'use rb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};',
+      'use oxb_kernel_platform::{Deps, Module, ModuleRouter};',
+      'use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};',
     );
     const router = out.match(/    fn router\(&self\) -> ModuleRouter \{\n[^}]*\}\n/);
     if (out === text || !router)
       throw new GenError(
-        `${libOf(m)} does not have the generated shape (use rb_kernel_platform line, fn router)`,
+        `${libOf(m)} does not have the generated shape (use oxb_kernel_platform line, fn router)`,
       );
     return out.replace(router[0], () => `${router[0]}\n${templates.jobsFn}`);
   });
@@ -265,7 +265,7 @@ export function rustJob(plan, [m, job], flags) {
   plan.edit(`${MODULES}/${m}/src/domain/mod.rs`, (t) => addMod(t, 'pub mod jobs;', null));
   plan.edit(`${MODULES}/${m}/src/app/mod.rs`, (t) => addMod(t, `mod ${s}_job;`, 'use std::sync::Arc;'));
   const imports = [
-    'use rb_infra_queue::HandlerOptions;',
+    'use oxb_infra_queue::HandlerOptions;',
     `use crate::domain::jobs::${spec.cron ? spec.C : `{${spec.C}, ${spec.P}Payload}`};`,
   ];
   registerJob(plan, m, templates.jobRegistration(spec), imports, false);
@@ -277,7 +277,7 @@ export function rustJob(plan, [m, job], flags) {
 
 /**
  * `rust:event <module> <pastTenseCamel> [--listen <module>]`: a domain event (ENG-91): the topic
- * `<module>.<name>` and its payload in `rb_mod_<module>_port` (created with the first event),
+ * `<module>.<name>` and its payload in `oxb_mod_<module>_port` (created with the first event),
  * `publish_<name>` on the use cases (the outbox, in the caller's transaction, ENG-589). --listen
  * adds `on_<name>` to the listener module and registers it with `listen` at `// gen:jobs`.
  */
@@ -300,19 +300,19 @@ export function rustEvent(plan, [m, name], flags) {
   const file = `${MODULES}/${m}/src/app/publish_${s}.rs`;
   plan.createNew(file, templates.eventPublish(spec));
   plan.edit(`${MODULES}/${m}/src/app/mod.rs`, (t) => addMod(t, `mod publish_${s};`, 'use std::sync::Arc;'));
-  addDep(plan, `${MODULES}/${m}/Cargo.toml`, `rb_mod_${m}_port = { path = "../${m}_port" }`);
+  addDep(plan, `${MODULES}/${m}/Cargo.toml`, `oxb_mod_${m}_port = { path = "../${m}_port" }`);
   if (listener) {
     const lf = `${MODULES}/${listener}/src/app/on_${s}.rs`;
     plan.createNew(lf, templates.eventListen(spec));
     plan.edit(`${MODULES}/${listener}/src/app/mod.rs`, (t) =>
       addMod(t, `mod on_${s};`, 'use std::sync::Arc;'),
     );
-    addDep(plan, `${MODULES}/${listener}/Cargo.toml`, `rb_mod_${m}_port = { path = "../${m}_port" }`);
+    addDep(plan, `${MODULES}/${listener}/Cargo.toml`, `oxb_mod_${m}_port = { path = "../${m}_port" }`);
     registerJob(
       plan,
       listener,
       templates.eventRegistration(spec),
-      ['use rb_infra_events::listen;', `use rb_mod_${m}_port::{${spec.C}, ${spec.P}};`],
+      ['use oxb_infra_events::listen;', `use oxb_mod_${m}_port::{${spec.C}, ${spec.P}};`],
       true,
     );
   }
@@ -328,7 +328,7 @@ export function rustEvent(plan, [m, name], flags) {
 // --------------------------------------------------------------- component
 
 /**
- * `rust:component <name> <driver>`: crates/infra/<name> (rb_infra_<name>, ENG-587): the trait, its
+ * `rust:component <name> <driver>`: crates/infra/<name> (oxb_infra_<name>, ENG-587): the trait, its
  * error, the driver behind a cargo feature and the `contract` suite every driver passes. An existing
  * component gets only the new driver.
  */
@@ -368,7 +368,7 @@ export function rustComponent(plan, [name, driver]) {
     plan.createNew(`${dir}/src/contract.rs`, templates.componentContract(spec));
   }
   plan.next(
-    'a component the modules use is a field of Deps in kernel/platform and built in rb_app drivers (ENG-587): add it there',
+    'a component the modules use is a field of Deps in kernel/platform and built in oxb_app drivers (ENG-587): add it there',
   );
   plan.next(
     'cargo check (updates Cargo.lock; commit it); run the contract suite from the driver (RB-1.20 shape)',
@@ -396,7 +396,7 @@ function nextStamp(plan) {
 
 /**
  * `rust:migration <module> <what>`: `apps/rust-api/migrations/<YYYYMMDDHHMMSS>_<module>_<what>.sql`,
- * a forward-only sqlx migration (ENG-400, check:migrations) embedded by `rb_kernel_db::MIGRATOR`.
+ * a forward-only sqlx migration (ENG-400, check:migrations) embedded by `oxb_kernel_db::MIGRATOR`.
  */
 export function rustMigration(plan, [m, what]) {
   if (!m || !MOD_NAME.test(m))

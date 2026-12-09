@@ -1,6 +1,6 @@
 //! `adminCampaigns` (ADM-34): the keyset page for the console, newest first; ids are time-ordered.
 
-use rb_kernel_core::{AppError, Page, PageInput, paging};
+use oxb_kernel_core::{AppError, Page, PageInput, paging};
 use serde::{Deserialize, Serialize};
 
 use super::UseCases;
@@ -25,7 +25,7 @@ impl UseCases {
                 let cur: Cursor = paging::decode(c)?;
                 if cur.id.is_empty() {
                     return Err(AppError::bad_request(
-                        rb_kernel_core::codes::INVALID_CURSOR,
+                        oxb_kernel_core::codes::INVALID_CURSOR,
                         "",
                     ));
                 }
@@ -57,8 +57,8 @@ impl UseCases {
 mod tests {
     use super::*;
     use crate::app::testing::Harness;
-    use rb_kernel_core::codes;
-    use rb_kernel_core::enums::CampaignStatus;
+    use oxb_kernel_core::codes;
+    use oxb_kernel_core::enums::CampaignStatus;
 
     #[tokio::test]
     async fn list_campaigns_rules() {
@@ -94,7 +94,7 @@ mod tests {
         // a bad cursor is INVALID_CURSOR, an empty id inside a good one too
         for bad in [
             "not-a-cursor".to_owned(),
-            rb_kernel_core::paging::encode(&serde_json::json!({"id": ""})).unwrap(),
+            oxb_kernel_core::paging::encode(&serde_json::json!({"id": ""})).unwrap(),
         ] {
             let e = page(10, Some(bad)).await.unwrap_err();
             assert_eq!((e.status(), e.code()), (400, codes::INVALID_CURSOR));

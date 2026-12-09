@@ -1,8 +1,8 @@
 //! The step the daily job and the backfill share (ADM-40..43).
 
 use chrono::NaiveDate;
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::AdminMetric;
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::AdminMetric;
 
 use super::metrics::{DATE_LAYOUT, Metrics, StoredMetric, day_of, dimension_key, is_snapshot};
 

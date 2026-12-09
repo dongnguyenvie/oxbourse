@@ -24,9 +24,9 @@ file records how the shell implements them. Phase: 🟢 MVP.
 | Auth | `/sign-in/consent` | `auth` | session with `needsConsent` (ACC-27) |
 | Onboarding | `/onboarding` | `auth` | session in status `ONBOARDING` |
 | App | `/app` → redirects to `/app/home` | — | session |
-| App | `/app/home`, `/app/members`, `/app/chats`, `/app/chats/[id]` (conversation id), `/app/photos`, `/app/settings` | `app` | session |
+| App | `/app/home`, `/app/settings` | `app` | session |
 | Admin | `/admin/sign-in` | none (own card) | signed-out admin (a session is sent on to `/admin`) |
-| Admin | `/admin`, `/admin/reports`, `/admin/reports/[id]`, `/admin/photos`, `/admin/flags`, `/admin/users`, `/admin/users/[id]`, `/admin/ban-list`, `/admin/audit`, `/admin/support`, `/admin/config`, `/admin/admins`, `/admin/account` | `admin` | admin session with the screen's permission ([Admin](/specs/oxbourse/admin#screens)) |
+| Admin | `/admin`, `/admin/users`, `/admin/users/[id]`, `/admin/audit`, `/admin/support`, `/admin/config`, `/admin/admins`, `/admin/account` | `admin` | admin session with the screen's permission ([Admin](/specs/oxbourse/admin#screens)) |
 
 | ID | Rule |
 |---|---|
@@ -35,7 +35,7 @@ file records how the shell implements them. Phase: 🟢 MVP.
 ## Access rules
 
 Member routes: `middleware/member-auth.global.ts`, reading `useSession()` state
-after the API plugin restored the session. Same order as mobile (ACC-123).
+after the API plugin restored the session.
 
 | ID | Rule |
 |---|---|
@@ -66,7 +66,7 @@ A reload restores it through that cookie.
 |---|---|
 | WSH-30 | **default** — public header (logo, nav, language switcher, Sign in) and footer with the legal and support links. |
 | WSH-31 | **auth** — logo and language switcher over a centered card. |
-| WSH-32 | **app** — mobile-like: a bottom tab bar (Home, Members, Chats, Settings — same order as the mobile app) below `md`; from `md` up the tabs move to a left rail and content stays in a phone-width column. |
+| WSH-32 | **app** — a bottom tab bar (Home, Settings) below `md`; from `md` up the tabs move to a left rail and content stays in a phone-width column. |
 | WSH-33 | **admin** — collapsible sidebar with the screens the admin's permissions allow (from `adminMe`), and a header with language switcher, colour mode and the profile menu (email, role, Account, Sign out). |
 
 ## Language
@@ -100,7 +100,7 @@ A reload restores it through that cookie.
 | `success` / `danger` / `info` / `accent` / `warning` | `#10B981` / `#F43F5E` / `#3B82F6` / `#A855F7` / `#F5B83D` | same | status and action accents |
 | `plum-50 … plum-900` | `#F5F0FF … #26124F` | 50/100 darkened | chips, badges |
 | `spotify` / `facebook` | `#1DB954` / `#1877F2` | same | Spotify card button, Facebook sign-in |
-| `bg-photo-overlay` | transparent → `rgb(10 6 20 / 85%)` | same | scrim under text on photo cards and tiles |
+| `bg-image-scrim` | transparent → `rgb(10 6 20 / 85%)` | same | scrim under text on image cards and tiles |
 
 Font sizes are Tailwind's steps plus `text-4xs` 9px, `text-3xs` 10px,
 `text-2xs` 11px, `text-13`, `text-15` (member body copy and inputs), `text-26`

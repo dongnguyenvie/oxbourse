@@ -1,12 +1,14 @@
 //! The provider the notifications module reads members through (MKT-8..10, MKT-18, NTF-7). It
-//! answers in the DTOs of `rb_mod_users_port`; RB-5.3 adapts it to the trait notifications
+//! answers in the DTOs of `oxb_mod_users_port`; RB-5.3 adapts it to the trait notifications
 //! declares.
 
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use rb_kernel_core::AppError;
-use rb_mod_users_port::notifications::{MailAudienceMember, MailAudienceQuery, MailMember};
+use oxb_kernel_core::AppError;
+use oxb_mod_users_port::notifications::{
+    MailAudienceMember, MailAudienceQuery, MailMember, PushMember,
+};
 
 use super::UseCases;
 
@@ -18,6 +20,26 @@ pub struct NotificationsReadsProvider {
 impl NotificationsReadsProvider {
     pub(crate) fn new(cases: Arc<UseCases>) -> Self {
         Self { cases }
+    }
+
+    /// The member `id` when the push gate may address them: SUSPENDED, BANNED and DELETED members
+    /// are absent.
+    pub async fn push_member(&self, id: &str) -> Result<Option<PushMember>, AppError> {
+        let rows = self
+            .cases
+            .repo
+            .find_users(self.cases.db.conn(), &[id.to_owned()])
+            .await?;
+        Ok(rows
+            .into_iter()
+            .find(|u| !matches!(u.status.as_str(), "SUSPENDED" | "BANNED" | "DELETED"))
+            .map(|u| PushMember {
+                id: u.id,
+                status: u.status,
+                first_name: u.first_name,
+                locale: u.locale,
+                purged: u.purged_at.is_some(),
+            }))
     }
 
     /// The members among `ids`, keyed by id; an unknown id is missing. One query.
@@ -66,8 +88,8 @@ mod tests {
         use super::NotificationsReadsProvider;
         let Some((h, db)) = Harness::pg() else { return };
         let p = NotificationsReadsProvider::new(h.cases.clone());
-        let mail = format!("Mixed.{}@Example.test", rb_kernel_core::ids::new_string());
-        let id = rb_kernel_testkit::seed_user(&db, &mail.to_lowercase()).await;
+        let mail = format!("Mixed.{}@Example.test", oxb_kernel_core::ids::new_string());
+        let id = oxb_kernel_testkit::seed_user(&db, &mail.to_lowercase()).await;
         let other = seed_member(&db, "ACTIVE").await;
         let got = p.mail_members(&[id.clone(), other.clone()]).await.unwrap();
         assert_eq!(got.len(), 2);

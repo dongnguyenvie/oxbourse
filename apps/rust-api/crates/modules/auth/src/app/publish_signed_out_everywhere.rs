@@ -1,7 +1,7 @@
-use rb_infra_events::PublisherExt;
-use rb_kernel_core::AppError;
-use rb_kernel_db::Tx;
-use rb_mod_auth_port::{SIGNED_OUT_EVERYWHERE, SignedOutEverywhere};
+use oxb_infra_events::PublisherExt;
+use oxb_kernel_core::AppError;
+use oxb_kernel_db::Tx;
+use oxb_mod_auth_port::{SIGNED_OUT_EVERYWHERE, SignedOutEverywhere};
 
 use super::UseCases;
 
@@ -23,7 +23,7 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     use crate::app::testing::Harness;
-    use rb_mod_auth_port::SignedOutEverywhere;
+    use oxb_mod_auth_port::SignedOutEverywhere;
     use std::time::Duration;
 
     #[tokio::test]

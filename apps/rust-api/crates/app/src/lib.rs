@@ -1,9 +1,9 @@
-//! `rb_app`: the wiring of the Rust API (ENG-584).
+//! `oxb_app`: the wiring of the Rust API (ENG-584).
 //!
-//! - [`drivers`]: [`Runtime`], the [`Deps`](rb_kernel_platform::Deps) built from config with the
-//!   driver of each component (`CACHE_DRIVER`, `PUBSUB_DRIVER`, `QUEUE_DRIVER`, `SMS_PROVIDER`,
+//! - [`drivers`]: [`Runtime`], the [`Deps`](oxb_kernel_platform::Deps) built from config with the
+//!   driver of each component (`CACHE_DRIVER`, `PUBSUB_DRIVER`, `QUEUE_DRIVER`,
 //!   ENG-587), plus what the process owns and closes; [`Runtime::offline`] is the build of
-//!   `rb_bin_cli openapi`: memory and log drivers, a lazy pool, nothing dialled.
+//!   `oxb_bin_cli openapi`: memory and log drivers, a lazy pool, nothing dialled.
 //! - [`modules`]: the module list in dependency order, one registration file per module
 //!   (`modules/<m>.rs`) and one line per module in the list (ENG-537).
 //! - [`adapters`]: the adapters from a provider module's port to a consumer's trait (ENG-583).
@@ -30,11 +30,11 @@ pub use error::AppRunError;
 pub use observe::{ObservabilityGuard, init_observability};
 pub use run::{BLOCKING_GRACE, block_on, run};
 
-/// The staff password floor, for the first admin `rb_bin_cli seed` writes (a bin depends on no
+/// The staff password floor, for the first admin `oxb_bin_cli seed` writes (a bin depends on no
 /// module, ENG-581).
-pub use rb_mod_admin::domain::PASSWORD_MIN_LENGTH as ADMIN_PASSWORD_MIN_LENGTH;
+pub use oxb_mod_admin::domain::PASSWORD_MIN_LENGTH as ADMIN_PASSWORD_MIN_LENGTH;
 
-use rb_kernel_config::{Config, Vars};
+use oxb_kernel_config::{Config, Vars};
 
 /// The config of the offline commands: the defaults of `.env.example`, whatever the environment
 /// says, so the contract never depends on the machine that prints it.
@@ -44,17 +44,17 @@ pub fn offline_config() -> Result<Config, AppRunError> {
 }
 
 /// The OpenAPI document of every module, built on the offline runtime: no database, no network
-/// (`rb_bin_cli openapi`).
+/// (`oxb_bin_cli openapi`).
 pub fn document() -> Result<utoipa::openapi::OpenApi, AppRunError> {
     let rt = Runtime::offline(offline_config()?)?;
     let routers = modules::build(&rt.deps)?
         .iter()
         .map(|m| m.router())
         .collect();
-    Ok(rb_kernel_http::router::document(routers))
+    Ok(oxb_kernel_http::router::document(routers))
 }
 
-/// Runs the seeder of every module in module order (`rb_bin_cli seed`). Needs the database.
+/// Runs the seeder of every module in module order (`oxb_bin_cli seed`). Needs the database.
 pub async fn seed(cfg: Config) -> Result<(), AppRunError> {
     let rt = Runtime::build(cfg).await?;
     let mods = modules::build(&rt.deps)?;

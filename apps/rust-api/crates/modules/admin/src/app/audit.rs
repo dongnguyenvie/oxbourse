@@ -4,12 +4,12 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use rb_infra_audit::{AuditEvent, AuditWriter};
-use rb_kernel_core::enums::PermissionKey;
-use rb_kernel_core::{AppError, Clock, ids};
-use rb_kernel_db::Tx;
-use rb_kernel_http::AdminPrincipal;
-use rb_mod_admin_port::{ACTION_PERMISSION_DENIED, StaffAction, require_permissions};
+use oxb_infra_audit::{AuditEvent, AuditWriter};
+use oxb_kernel_core::enums::PermissionKey;
+use oxb_kernel_core::{AppError, Clock, ids};
+use oxb_kernel_db::Tx;
+use oxb_kernel_http::AdminPrincipal;
+use oxb_mod_admin_port::{ACTION_PERMISSION_DENIED, StaffAction, require_permissions};
 use serde_json::Value;
 
 use super::UseCases;
@@ -25,7 +25,7 @@ pub const ACTION_TOTP_RESET: &str = "admin.totp_reset";
 /// Records staff actions in `admin_audit_events` inside the caller's transaction, so the change and
 /// its row commit together and a failed write fails the change (ADM-3). A port crate holds DTOs
 /// only (ENG-583), so the trait lives here; another module declares the part it needs in its own
-/// `app` and an adapter in `rb_app` forwards to this one.
+/// `app` and an adapter in `oxb_app` forwards to this one.
 #[async_trait]
 pub trait AuditProvider: Send + Sync {
     async fn record(&self, tx: &mut Tx<'_>, action: StaffAction) -> Result<(), AppError>;

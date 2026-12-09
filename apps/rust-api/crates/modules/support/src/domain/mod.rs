@@ -5,8 +5,8 @@ pub mod jobs;
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
-use rb_kernel_core::enums::{SupportCategory, SupportRequestStatus};
-use rb_kernel_core::{AppError, codes};
+use oxb_kernel_core::enums::{SupportCategory, SupportRequestStatus};
+use oxb_kernel_core::{AppError, codes};
 
 /// Message length bounds (APP-15, APP-18), in characters after trimming.
 pub const MESSAGE_MIN: usize = 10;

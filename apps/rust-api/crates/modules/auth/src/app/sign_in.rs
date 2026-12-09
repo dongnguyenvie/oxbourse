@@ -1,20 +1,22 @@
 //! The sign-in flow the verify and provider use cases share: the ban list (ACC-70), finding,
-//! linking (ACC-15) or creating (ACC-10) the member, the session and the consent standing. RB-3.5
-//! signs provider identities through [`UseCases::sign_in`] too.
+//! linking (ACC-15) or creating (ACC-10) the member, the session and the consent standing. The
+//! Google sign-in goes through [`UseCases::sign_in`] too (EXC-2).
 
 use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
-use rb_infra_observability::analytics::Props;
-use rb_kernel_core::enums::{AuthProvider, ConsentDocument, MemberStatus};
-use rb_kernel_core::{AppError, codes, ids};
-use rb_kernel_db::ConstraintKind;
-use rb_mod_auth_port::{AppealOffer, AuthPayload, BanListQuery, ClientMeta, DeviceInput, SignedUp};
-use rb_mod_users_port::{AuthMember, CreateAuthMemberError};
+use oxb_infra_observability::analytics::Props;
+use oxb_kernel_core::enums::{AuthProvider, ConsentDocument, MemberStatus};
+use oxb_kernel_core::{AppError, codes, ids};
+use oxb_kernel_db::ConstraintKind;
+use oxb_mod_auth_port::{
+    AppealOffer, AuthPayload, BanListQuery, ClientMeta, DeviceInput, SignedUp,
+};
+use oxb_mod_users_port::{AuthMember, CreateAuthMemberError};
 
 use super::{LegalVersions, UseCases};
 use crate::domain::{
     Consent, DELETION_GRACE_DAYS, Identity, RESTORE_TOKEN_TTL, account_banned,
     account_pending_deletion, assert_sign_in_allowed, canonical_email, identity_in_use,
-    invalid_id_token, new_opaque_token, non_empty, phone_user_email, restore_key, to_auth_user,
+    invalid_id_token, new_opaque_token, non_empty, restore_key, to_auth_user,
 };
 
 /// The consent, device and client of a sign-in.
@@ -39,7 +41,7 @@ impl VerifiedSignIn {
     /// A checked provider token to sign in.
     pub(crate) fn from_identity(
         provider: AuthProvider,
-        v: rb_mod_auth_port::VerifiedIdentity,
+        v: oxb_mod_auth_port::VerifiedIdentity,
     ) -> Self {
         Self {
             provider,
@@ -63,8 +65,8 @@ impl From<AppError> for Resolve {
     }
 }
 
-impl From<rb_kernel_db::DbError> for Resolve {
-    fn from(e: rb_kernel_db::DbError) -> Self {
+impl From<oxb_kernel_db::DbError> for Resolve {
+    fn from(e: oxb_kernel_db::DbError) -> Self {
         if e.constraint_kind() == Some(ConstraintKind::Unique) {
             Self::Conflict
         } else {
@@ -82,7 +84,7 @@ impl From<CreateAuthMemberError> for Resolve {
     }
 }
 
-/// `google:<sub>` / `apple:<sub>` / `facebook:<id>` (ACC-70).
+/// `google:<sub>` (ACC-70).
 fn provider_subject(p: AuthProvider, subject: &str) -> String {
     format!("{}:{subject}", p.as_str().to_lowercase())
 }
@@ -105,7 +107,6 @@ impl UseCases {
             q.email = canonical_email(email);
         }
         match v.provider {
-            AuthProvider::Phone => q.phone = v.subject.clone(),
             AuthProvider::Email => {}
             p => q.subject = provider_subject(p, &v.subject),
         }
@@ -153,8 +154,6 @@ impl UseCases {
     }
 
     /// Finds the member of the identity, links by verified email (ACC-15) or creates one (ACC-10).
-    /// A Facebook email never links (ACC-174): an unknown Facebook identity whose email belongs to
-    /// a member is `IDENTITY_IN_USE`.
     async fn resolve_member(
         &self,
         v: &VerifiedSignIn,
@@ -169,17 +168,8 @@ impl UseCases {
             Some(i) => self.members.find(self.db.conn(), &i.user_id).await?,
             None => None,
         };
-        let facebook = v.provider == AuthProvider::Facebook;
-        if member.is_none()
-            && facebook
-            && let Some(email) = &v.email
-            && self.member_by_verified_email(email).await?.is_some()
-        {
-            return Err(identity_in_use().into());
-        }
         if member.is_none()
             && v.email_verified
-            && !facebook
             && let Some(email) = &v.email
         {
             member = self.member_by_verified_email(email).await?;
@@ -238,17 +228,14 @@ impl UseCases {
         let Some(versions) = sc.consent.as_ref() else {
             return Err(invalid_id_token().into());
         };
-        let is_phone = v.provider == AuthProvider::Phone;
-        if v.email.is_none() && !is_phone {
+        let Some(email) = v.email.clone() else {
             return Err(invalid_id_token().into());
-        }
+        };
         let id = ids::new_string();
-        // ACC-152: a phone-only member has no email; users.email is required and unique.
-        let email = v.email.clone().unwrap_or_else(|| phone_user_email(&id));
         let m = AuthMember {
             id: id.clone(),
             email,
-            phone: is_phone.then(|| v.subject.clone()),
+            phone: None,
             name: v.name.clone(),
             status: MemberStatus::Onboarding.as_str().to_owned(),
             suspended_until: None,
@@ -295,7 +282,7 @@ impl UseCases {
 
     async fn publish_in_savepoint(
         &self,
-        tx: &mut rb_kernel_db::Tx<'_>,
+        tx: &mut oxb_kernel_db::Tx<'_>,
         event: &SignedUp,
     ) -> Result<(), AppError> {
         let mut sp = tx.nested().await?;
@@ -330,7 +317,7 @@ impl UseCases {
     }
 }
 
-/// Adds the appeal offer to a refusal (MOD-81); a failed lookup leaves the bare refusal.
+/// Adds the appeal offer to a refusal; a failed lookup leaves the bare refusal.
 fn with_appeal(refusal: AppError, offer: Result<AppealOffer, AppError>) -> AppError {
     match offer {
         Ok(o) => refusal
@@ -363,8 +350,8 @@ fn new_identity(user_id: &str, v: &VerifiedSignIn, now: DateTime<Utc>) -> Identi
 mod tests {
     use super::*;
     use crate::app::testing::{Harness, member, sign_in_ctx};
-    use rb_kernel_core::Clock;
-    use rb_mod_auth_port::SIGNED_UP;
+    use oxb_kernel_core::Clock;
+    use oxb_mod_auth_port::SIGNED_UP;
     use std::sync::atomic::Ordering;
 
     fn email(addr: &str) -> VerifiedSignIn {
@@ -398,13 +385,6 @@ mod tests {
         let h = Harness::new();
         h.bans.banned.store(true, Ordering::SeqCst);
         let ctx = sign_in_ctx("d1");
-        let phone = VerifiedSignIn {
-            provider: AuthProvider::Phone,
-            subject: "+84900000001".into(),
-            email: None,
-            email_verified: false,
-            name: None,
-        };
         let google = VerifiedSignIn {
             provider: AuthProvider::Google,
             subject: "g1".into(),
@@ -412,7 +392,7 @@ mod tests {
             email_verified: true,
             name: None,
         };
-        for v in [email("a@x.io"), phone, google] {
+        for v in [email("a@x.io"), google] {
             let e = h.cases.sign_in(&v, &ctx).await.unwrap_err();
             assert_eq!((e.status(), e.code()), (403, "ACCOUNT_BANNED"));
             let extra = format!("{:?}", e.extra());
@@ -422,9 +402,8 @@ mod tests {
         }
         let asked = h.bans.asked.lock().unwrap().clone();
         assert_eq!(asked[0].email, "a@x.io");
-        assert_eq!(asked[1].phone, "+84900000001");
-        assert_eq!(asked[2].subject, "google:g1");
-        assert_eq!(asked[2].email, canonical_email("A.B+x@Gmail.com"));
+        assert_eq!(asked[1].subject, "google:g1");
+        assert_eq!(asked[1].email, canonical_email("A.B+x@Gmail.com"));
         // nothing was created
         assert!(h.members.rows.lock().unwrap().is_empty());
     }
@@ -509,17 +488,6 @@ mod tests {
             h.members.rows.lock().unwrap()[0].name.as_deref(),
             Some("Ada")
         );
-        // Facebook never links by email (ACC-174)
-        let fb = VerifiedSignIn {
-            provider: AuthProvider::Facebook,
-            subject: "f1".into(),
-            email: Some("a@x.io".into()),
-            email_verified: true,
-            name: None,
-        };
-        let e = h.cases.sign_in(&fb, &ctx).await.unwrap_err();
-        assert_eq!((e.status(), e.code()), (409, "IDENTITY_IN_USE"));
-        assert_eq!(h.repo.identities.lock().unwrap().len(), 2);
     }
 
     #[tokio::test]

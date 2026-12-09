@@ -1,6 +1,6 @@
 //! What the use cases need from storage and from other modules. The repository speaks
-//! `rb_kernel_db::Conn` and `DbError`, never a sqlx type. The consumer traits are what auth needs
-//! from users, appconfig and moderation; `rb_app` adapts the providers in
+//! `oxb_kernel_db::Conn` and `DbError`, never a sqlx type. The consumer traits are what auth needs
+//! from users, appconfig and moderation; `oxb_app` adapts the providers in
 //! `adapters/auth_<provider>.rs` (ENG-583, ENG-570).
 
 use std::sync::Arc;
@@ -8,10 +8,10 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use rb_kernel_core::AppError;
-use rb_kernel_db::{Conn, DbError};
-use rb_mod_auth_port::{AppealOffer, BanListQuery};
-use rb_mod_users_port::{AuthMember, CreateAuthMemberError};
+use oxb_kernel_core::AppError;
+use oxb_kernel_db::{Conn, DbError};
+use oxb_mod_auth_port::{AppealOffer, BanListQuery};
+use oxb_mod_users_port::{AuthMember, CreateAuthMemberError};
 
 use crate::domain::{Consent, Identity, Session};
 
@@ -89,8 +89,6 @@ pub trait Repository: Send + Sync {
     ) -> Result<bool, DbError>;
     /// Inserts consent rows.
     async fn create_consents(&self, conn: Conn<'_>, rows: &[Consent]) -> Result<(), DbError>;
-    /// Whether the two members were ever signed in on the same device id (SUB-35).
-    async fn shares_device(&self, conn: Conn<'_>, a: &str, b: &str) -> Result<bool, DbError>;
     /// The member ids of the identities whose provider subject is `subject`.
     async fn user_ids_by_subject(
         &self,
@@ -136,15 +134,6 @@ pub trait Repository: Send + Sync {
         now: DateTime<Utc>,
     ) -> Result<String, DbError>;
 
-    /// Upserts the PHONE identity; the previous number, empty when none.
-    async fn set_phone_identity(
-        &self,
-        conn: Conn<'_>,
-        user_id: &str,
-        phone: &str,
-        now: DateTime<Utc>,
-    ) -> Result<String, DbError>;
-
     /// Another member's identity holds the address.
     async fn email_taken(
         &self,
@@ -153,32 +142,17 @@ pub trait Repository: Send + Sync {
         email: &str,
     ) -> Result<bool, DbError>;
 
-    /// Another member's identity holds the number.
-    async fn phone_taken(
-        &self,
-        conn: Conn<'_>,
-        user_id: &str,
-        phone: &str,
-    ) -> Result<bool, DbError>;
-
-    /// The stored Apple refresh token and client id of a member.
-    async fn apple_grant_of(
-        &self,
-        conn: Conn<'_>,
-        user_id: &str,
-    ) -> Result<Option<(String, String)>, DbError>;
-
     /// Deletes the sessions, identities and consents rows of a member.
     async fn purge_member(&self, conn: Conn<'_>, user_id: &str) -> Result<(), DbError>;
 }
 
-/// The members table as sign-in needs it; adapted from `rb_mod_users::AuthMembersProvider` in
+/// The members table as sign-in needs it; adapted from `oxb_mod_users::AuthMembersProvider` in
 /// `adapters/auth_users.rs`.
 #[async_trait]
 pub trait Members: Send + Sync {
     /// The member, or `None`.
     async fn find(&self, conn: Conn<'_>, id: &str) -> Result<Option<AuthMember>, AppError>;
-    /// Inserts the member (sign-up); a taken email or phone is
+    /// Inserts the member (sign-up); a taken email is
     /// [`CreateAuthMemberError::Conflict`].
     async fn create(&self, conn: Conn<'_>, m: &AuthMember) -> Result<(), CreateAuthMemberError>;
     /// Sets the display name.
@@ -199,27 +173,27 @@ pub struct LegalVersions {
     pub privacy: String,
 }
 
-/// The current legal versions; adapted from `rb_mod_appconfig::LegalProvider` in
+/// The current legal versions; adapted from `oxb_mod_appconfig::LegalProvider` in
 /// `adapters/auth_appconfig.rs`.
 #[async_trait]
 pub trait Legal: Send + Sync {
     async fn consent_versions(&self) -> Result<LegalVersions, AppError>;
 }
 
-/// Whether any identity value is on the ban list (ACC-70); moderation provides it (RB-7.6).
+/// Whether any identity value is on the ban list (ACC-70).
 #[async_trait]
 pub trait BanListChecker: Send + Sync {
     async fn is_banned(&self, q: &BanListQuery) -> Result<bool, AppError>;
 }
 
-/// The appeal fields of a ban or suspension refusal (MOD-81); moderation provides it (RB-7.6).
+/// The appeal fields of a ban or suspension refusal.
 #[async_trait]
 pub trait SanctionAppeals: Send + Sync {
     async fn for_user(&self, user_id: &str) -> Result<AppealOffer, AppError>;
     async fn for_ban_list(&self, q: &BanListQuery) -> Result<AppealOffer, AppError>;
 }
 
-/// The providers of other modules the auth module consumes, adapted by `rb_app`.
+/// The providers of other modules the auth module consumes, adapted by `oxb_app`.
 pub struct Consumers {
     pub members: Arc<dyn Members>,
     pub legal: Arc<dyn Legal>,

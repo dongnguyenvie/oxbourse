@@ -1,15 +1,15 @@
 //! Response shapes shared by several operations, and the wire enums.
 //!
-//! The enums of `rb_kernel_core` carry no OpenAPI schema (kernel/core has no utoipa), so each wire
+//! The enums of `oxb_kernel_core` carry no OpenAPI schema (kernel/core has no utoipa), so each wire
 //! enum is mirrored here with its schema and converted at the edge; the values are the same
 //! strings.
 
 use chrono::{DateTime, Utc};
-use rb_kernel_core::enums::{DevicePlatform, LegalDocumentType, Locale};
+use oxb_kernel_core::enums::{DevicePlatform, LegalDocumentType, Locale};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use rb_kernel_core::{AppError, FieldError};
+use oxb_kernel_core::{AppError, FieldError};
 
 use crate::domain::{self, Maintenance as DomainMaintenance};
 
@@ -210,7 +210,7 @@ pub struct AdminAppConfigOutputBody {
 }
 
 /// The `Meta` of a staff request, for the audit log.
-pub fn meta(ctx: rb_kernel_http::RequestContext) -> crate::app::Meta {
+pub fn meta(ctx: oxb_kernel_http::RequestContext) -> crate::app::Meta {
     crate::app::Meta {
         ip: ctx.client.ip,
         user_agent: ctx.client.user_agent,

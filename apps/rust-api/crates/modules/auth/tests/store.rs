@@ -1,15 +1,15 @@
-//! `PgStore` (sessions, consents, identities) on a Postgres migrated by `rb_bin_cli migrate`
+//! `PgStore` (sessions, consents, identities) on a Postgres migrated by `oxb_bin_cli migrate`
 //! (RB-3.10, ENG-593): `TEST_DATABASE_URL`; skipped when it is not set.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use chrono::{DateTime, Duration, Utc};
-use rb_kernel_core::ids;
-use rb_kernel_db::{ConstraintKind, Db};
-use rb_kernel_testkit::{count_of, db, email, seed_session, seed_user};
-use rb_mod_auth::app::Repository;
-use rb_mod_auth::domain::{Consent, Identity, Session};
-use rb_mod_auth::infra::PgStore;
+use oxb_kernel_core::ids;
+use oxb_kernel_db::{ConstraintKind, Db};
+use oxb_kernel_testkit::{count_of, db, email, seed_session, seed_user};
+use oxb_mod_auth::app::Repository;
+use oxb_mod_auth::domain::{Consent, Identity, Session};
+use oxb_mod_auth::infra::PgStore;
 
 fn session(user_id: &str, device: &str, hash: &str, used: DateTime<Utc>) -> Session {
     Session {
@@ -245,12 +245,6 @@ async fn consents_and_devices() {
         !s.has_consent(db.conn(), &b, "TERMS", "v1").await.unwrap(),
         "per member"
     );
-    // The same device id across two members (SUB-35).
-    assert!(!s.shares_device(db.conn(), &a, &b).await.unwrap());
-    let dev = h();
-    seed_session(&db, &a, &dev, &h(), Utc::now()).await;
-    seed_session(&db, &b, &dev, &h(), Utc::now()).await;
-    assert!(s.shares_device(db.conn(), &a, &b).await.unwrap());
 }
 
 #[tokio::test]
@@ -267,7 +261,7 @@ async fn identities() {
         .unwrap();
     assert_eq!(found.id, g.id);
     assert!(
-        s.find_identity(db.conn(), "APPLE", &subject)
+        s.find_identity(db.conn(), "EMAIL", &subject)
             .await
             .unwrap()
             .is_none()
@@ -284,13 +278,13 @@ async fn identities() {
     let (verified, unverified) = (email("v"), email("u"));
     s.create_identity(
         db.conn(),
-        &identity(&a, "APPLE", &h(), Some(&verified), true),
+        &identity(&a, "EMAIL", &h(), Some(&verified), true),
     )
     .await
     .unwrap();
     s.create_identity(
         db.conn(),
-        &identity(&b, "FACEBOOK", &h(), Some(&unverified), false),
+        &identity(&b, "EMAIL", &h(), Some(&unverified), false),
     )
     .await
     .unwrap();
@@ -333,16 +327,6 @@ async fn contact_identities() {
         !s.email_taken(db.conn(), &a, &e2).await.unwrap(),
         "own address is not taken"
     );
-    let phone = format!("+84{}", ids::new().as_u128() % 1_000_000_000_000);
-    assert_eq!(
-        s.set_phone_identity(db.conn(), &a, &phone, now)
-            .await
-            .unwrap(),
-        ""
-    );
-    assert!(s.phone_taken(db.conn(), &b, &phone).await.unwrap());
-    assert!(!s.phone_taken(db.conn(), &a, &phone).await.unwrap());
-    assert!(s.apple_grant_of(db.conn(), &a).await.unwrap().is_none());
 }
 
 #[tokio::test]
@@ -408,7 +392,7 @@ async fn first_platforms_is_the_oldest_session() {
     }
     let ids = vec![a.clone(), b.clone(), none.clone(), "not-a-uuid".to_owned()];
     let got: std::collections::HashMap<String, String> =
-        rb_mod_auth::infra::platforms::first_platforms(db.conn(), &ids)
+        oxb_mod_auth::infra::platforms::first_platforms(db.conn(), &ids)
             .await
             .unwrap()
             .into_iter()
@@ -418,7 +402,7 @@ async fn first_platforms_is_the_oldest_session() {
     // a member without a session and an invalid id are missing
     assert_eq!(got.len(), 2);
     assert!(
-        rb_mod_auth::infra::platforms::first_platforms(db.conn(), &[])
+        oxb_mod_auth::infra::platforms::first_platforms(db.conn(), &[])
             .await
             .unwrap()
             .is_empty()

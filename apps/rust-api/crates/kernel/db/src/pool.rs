@@ -10,7 +10,7 @@ use crate::conn::Conn;
 use crate::error::DbError;
 use crate::tx::Tx;
 
-/// Pool settings. `rb_app` fills them from `rb_kernel_config::Config` (ENG-599); this crate reads
+/// Pool settings. `oxb_app` fills them from `oxb_kernel_config::Config` (ENG-599); this crate reads
 /// no env.
 #[derive(Clone, Debug)]
 pub struct DbOptions {

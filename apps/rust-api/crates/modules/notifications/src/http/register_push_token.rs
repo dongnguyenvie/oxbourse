@@ -3,9 +3,9 @@
 use std::sync::Arc;
 
 use axum::extract::State;
-use rb_kernel_core::{AppError, FieldError};
-use rb_kernel_http::{HttpResult, Json, MemberAuth};
-use rb_mod_auth_port::schemas::DevicePlatformInput;
+use oxb_kernel_core::{AppError, FieldError};
+use oxb_kernel_http::{HttpResult, Json, MemberAuth};
+use oxb_mod_auth_port::schemas::DevicePlatformInput;
 use serde::Deserialize;
 use utoipa::ToSchema;
 

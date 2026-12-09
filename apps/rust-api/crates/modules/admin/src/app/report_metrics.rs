@@ -4,9 +4,9 @@
 use std::collections::{BTreeMap, HashMap};
 
 use chrono::NaiveDate;
-use rb_kernel_core::enums::{AdminMetric, DevicePlatform, MetricAggregation, PermissionKey};
-use rb_kernel_core::{AppError, codes};
-use rb_mod_admin_port::grants;
+use oxb_kernel_core::enums::{AdminMetric, DevicePlatform, MetricAggregation, PermissionKey};
+use oxb_kernel_core::{AppError, codes};
+use oxb_mod_admin_port::grants;
 
 use super::metrics::{
     DATE_LAYOUT, METRICS_MAX_RANGE_DAYS, METRICS_TIME_ZONE, MetricPoint, MetricResult,
@@ -167,7 +167,7 @@ fn aggregate(agg: MetricAggregation, days: &[String], values: &HashMap<&str, f64
 mod tests {
     use std::collections::{BTreeMap, HashMap};
 
-    use rb_kernel_core::enums::{AdminMetric, DevicePlatform, MetricAggregation};
+    use oxb_kernel_core::enums::{AdminMetric, DevicePlatform, MetricAggregation};
 
     use super::{StoredMetric, aggregate, metric_result};
 
@@ -242,7 +242,7 @@ mod tests {
         assert_eq!(r.aggregation, MetricAggregation::Last);
         assert_eq!(r.series[0].value, 4.0);
         // no rows: an empty total series, all zeros
-        let r = metric_result(AdminMetric::Messages, vec![], &d, &p, None);
+        let r = metric_result(AdminMetric::Bans, vec![], &d, &p, None);
         assert_eq!(r.series.len(), 1);
         assert!(r.series[0].dimension_key.is_empty());
         assert_eq!(r.series[0].value, 0.0);
@@ -291,16 +291,10 @@ mod tests {
         // a metric without the platform dimension ignores the filter: every series, the total
         // primary
         let rows = vec![
-            row("2026-01-03", AdminMetric::Messages, "", 4.0),
-            row("2026-01-03", AdminMetric::Messages, "kind:x", 1.0),
+            row("2026-01-03", AdminMetric::Bans, "", 4.0),
+            row("2026-01-03", AdminMetric::Bans, "kind:x", 1.0),
         ];
-        let r = metric_result(
-            AdminMetric::Messages,
-            rows,
-            &d,
-            &p,
-            Some(DevicePlatform::Ios),
-        );
+        let r = metric_result(AdminMetric::Bans, rows, &d, &p, Some(DevicePlatform::Ios));
         assert!(!r.platform_applied);
         assert_eq!(r.series.len(), 2);
         assert!(

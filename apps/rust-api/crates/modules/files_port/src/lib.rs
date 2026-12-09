@@ -1,12 +1,12 @@
-//! `rb_mod_files_port`: what other modules may use of the files module: DTOs only (ENG-583). A
-//! consumer (support, chats, photos, users export) never depends on `rb_mod_files`; it declares the
-//! trait it needs in its own crate, and `rb_app` adapts `rb_mod_files::FilesProvider` to it in
+//! `oxb_mod_files_port`: what other modules may use of the files module: DTOs only (ENG-583). A
+//! consumer (support, users export) never depends on `oxb_mod_files`; it declares the
+//! trait it needs in its own crate, and `oxb_app` adapts `oxb_mod_files::FilesProvider` to it in
 //! `adapters/<consumer>_files.rs`.
 
 use std::collections::BTreeMap;
 
 use chrono::{DateTime, Utc};
-use rb_kernel_core::enums::{FileFeatureType, FileStatus};
+use oxb_kernel_core::enums::{FileFeatureType, FileStatus};
 
 /// A file as other modules see it.
 #[derive(Debug, Clone, PartialEq, Eq)]

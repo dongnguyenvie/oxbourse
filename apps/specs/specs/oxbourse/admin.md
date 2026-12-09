@@ -1,10 +1,9 @@
 ---
 title: Admin
-description: Admin console sign-in, role-based permissions, report / flag / appeal queues, user search and detail with moderation history, support, app config and the metrics dashboard.
+description: Admin console sign-in, role-based permissions, user search and detail with status history, support, app config and the metrics dashboard.
 order: 26
-depends_on: ['boilerplate/moderation']
 prefixes: [ADM]
-covers: 'Admin console sign-in, staff accounts, RBAC, screens, queues (reports, flags, appeals), ban list, user search and detail, audit log, support inbox, app config, legal, admin API, metrics dashboard'
+covers: 'Admin console sign-in, staff accounts, RBAC, screens, ban list, user search and detail, audit log, support inbox, app config, legal, admin API, metrics dashboard'
 ---
 
 # Admin
@@ -42,7 +41,6 @@ Permissions are `resource:action`. An admin has exactly one role.
 | `ban_list:read` | ✅ | ✅ |
 | `ban_list:write` | – | ✅ |
 | `support:read` / `support:reply` | ✅ | ✅ |
-| `subscription:read` | ✅ | ✅ |
 | `audit:read` | – | ✅ |
 | `metrics:read` (metrics dashboard) | ✅ | ✅ |
 | `revenue:read` (revenue estimate on the dashboard and in its CSV) | – | ✅ |
@@ -52,11 +50,11 @@ Permissions are `resource:action`. An admin has exactly one role.
 
 | Rule | Value |
 |---|---|
-| ADM-4 | A moderator can **suspend** but not **ban**: proposing a ban marks the case `escalated`, and it appears in the Admin queue. |
+| ADM-4 | (withdrawn) |
 | ADM-5 | An admin cannot change their own role or be the target of a moderation action. |
 | ADM-6 | A denied attempt returns `FORBIDDEN` (`originalError.code` `PERMISSION_REQUIRED`, ENG-55) and is written to the audit log as `permission_denied`. |
 | ADM-7 | The UI hides what a role can't do; the server check is authoritative. |
-| ADM-7a | Sidebar: Dashboard on top, then three groups, **Queues** (reports, appeals, flags), **Manage** (users, ban list, support, campaigns, metrics, audit log) and **Setup** (app config, legal, admins); a group with no screen the role can open is hidden. Each queue shows its open count (`adminModerationQueueCounts`) as a pill, refreshed on every navigation and hidden at 0; the pill is rose when urgent: reports while auto-hidden members wait, flags whenever any is open. Collapsed, the pill becomes a dot. |
+| ADM-7a | Sidebar: Dashboard on top, then two groups, **Manage** (users, support, campaigns, metrics, audit log) and **Setup** (app config, legal, admins); a group with no screen the role can open is hidden. |
 | ADM-7b | Below `md` (768px) the sidebar is off-canvas: closed on every page so the content gets the full width, opened over it by the header toggle, closed by the backdrop, Escape or a navigation. From `md` up it sits beside the content and the toggle collapses it to a 60px rail. Admin pages share one layout: full width, title at the left gutter (no centred narrow containers); forms keep a readable max width but stay left-aligned. |
 
 ## Screens
@@ -64,13 +62,8 @@ Permissions are `resource:action`. An admin has exactly one role.
 | Route | Screen | Permission |
 |---|---|---|
 | `/admin` | Home: counts of open items per queue, oldest item age, my claimed items | any admin |
-| `/admin/reports` | Report queue: filter by reason, priority, status; claim, open | `report:read` |
-| `/admin/reports/:id` | Report case: reporter, target, reasons, notes, evidence, target account and history, actions | `report:read` |
-| `/admin/flags` | Flags (rate limited, auto-hidden) | `flag:review` |
-| `/admin/appeals` | Ban and suspension appeals with the original action and reports; uphold / overturn with a note ([MOD-84..86](/specs/oxbourse/moderation#appeals)) | `report:read` |
 | `/admin/users` | Search | `user:read` |
 | `/admin/users/:id` | User detail | `user:read` |
-| `/admin/ban-list` | List, add, remove entries | `ban_list:read` |
 | `/admin/audit` | Audit log with filters (actor, action, target, date) | `audit:read` |
 | `/admin/metrics` | [Metrics dashboard](#metrics-dashboard): KPI tiles, charts, date range, platform, CSV | `metrics:read` |
 | `/admin/support` | Support inbox: status / category filters, ticket detail, close with a note, optionally emailed | `support:read` |
@@ -85,7 +78,7 @@ Permissions are `resource:action`. An admin has exactly one role.
 | Rule | Value |
 |---|---|
 | ADM-8 | Search by exact: member id, email, first name (prefix), Google/Apple subject, report id. Email and subject search need `user:read_private`. |
-| ADM-9 | Filters: status (`onboarding`, `active`, `paused`, `hidden`, `suspended`, `banned`, `deleted`), plan (`free`, `premium`, SUB-48), has open report, flagged. |
+| ADM-9 | Filters: status (`onboarding`, `active`, `paused`, `hidden`, `suspended`, `banned`, `deleted`). |
 | ADM-10 | Results are paged (25), sorted by newest. Deleted accounts appear with a "deleted" mark and no content, only their moderation history. |
 
 ## User detail
@@ -95,17 +88,15 @@ Sections:
 1. **Member**: name, language, joined date, last active (`users.last_active_at`).
 2. **Status**: current state and when it ends; active sanctions.
 3. **Account** (`user:read_private`): email, linked Google/Apple identities, devices and sessions, sign-up IP.
-4. **Subscription**: `PREMIUM` or not, store, renewal, status ([Subscriptions](/specs/oxbourse/subscriptions)).
-5. **Activity counters**: conversations, messages sent, gallery photos, reports made/received, blocks made/received.
-6. **Moderation history**: a chronological list of reports received (reason, outcome), reports made, warnings, suspensions, bans, restores, and who did it. Built from the [audit log](/specs/oxbourse/moderation#audit-log) and reports.
+4. **Status history**: a chronological list of status changes (suspend, ban, restore) and who did them, built from the audit log.
 7. **Actions** (by permission): warn, suspend N days, ban, restore, add to ban list.
 
 | Rule | Value |
 |---|---|
-| ADM-11 | Opening the evidence of a report or a chat snapshot is an explicit click and is logged (`evidence_viewed`, [Moderation](/specs/oxbourse/moderation) MOD-27). |
-| ADM-12 | Admins have no way to read a conversation that has no report attached; there is no "browse all chats" screen. |
-| ADM-13 | Action forms require the reason and note from [Moderation](/specs/oxbourse/moderation#actions) MOD-16 and show a confirm step stating the effect ("This ends sessions and hides the member"). |
-| ADM-14 | Optimistic locking: if the case changed since it was opened (another moderator acted), the action fails with `CONFLICT` and reloads. |
+| ADM-11 | (withdrawn) |
+| ADM-12 | (withdrawn) |
+| ADM-13 | (withdrawn) |
+| ADM-14 | (withdrawn) |
 
 ## API
 
@@ -130,9 +121,9 @@ for the UI (ADM-7).
 |---|---|
 | ADM-15 | Failures are counted per account across password and TOTP steps: 5 in 15 min lock it for 15 min (`ADMIN_LOCKED`, with `until`). The count is atomic: one `UPDATE … SET failed_attempts = failed_attempts + 1 … RETURNING` both counts and reads it, so concurrent wrong attempts can never all see a count below the limit. Sign-in, failed sign-in, lock, TOTP enrolment / reset, password change, admin create / role / disable / enable and `permission_denied` are all audited. |
 | ADM-16 | An admin cannot change their own role or disable themselves (ADM-5), and the last active `admin` cannot be demoted or disabled (`LAST_ADMIN`). Disabling an admin or resetting their TOTP ends their sessions. |
-| ADM-17 | The moderation history in user detail is the audit events whose `targetUserId` is the member (written by moderation actions), shown with the acting admin, plus the reports received and made. |
+| ADM-17 | (withdrawn) |
 | ADM-18 | The first admin is created by `pnpm --filter api seed` (`cmd/seed`) from `ADMIN_EMAIL` and `ADMIN_PASSWORD` (≥ 12 characters); it is a no-op when the email exists. |
-| ADM-19 | `adminUser` also returns the member's sanctions (warn / suspend / ban / restore with reason, note, expiry) and whether they are on the ban list. |
+| ADM-19 | (withdrawn) |
 | ADM-20 | An admin with `mustChangePassword` signs in and passes TOTP as usual, but the sign-in result and `adminMe` carry `mustChangePassword: true` and every operation except `adminChangePassword`, `adminMe` and `adminSignOut` returns `PASSWORD_CHANGE_REQUIRED` (403) until the password is changed. |
 | ADM-21 | `createAdminAccount` queues an `admin-invite` mail (EN, temporary password and a link to `/admin`) to the new admin through the mail queue. A queueing failure does not undo the account: `inviteEmailQueued` is false and the inviting admin hands the password over. |
 | ADM-22 | The only staff authentication is the admin one. The old staff `signIn` / `verifyTwoFactor` / `resendTwoFactorEmail`, `me` / `myAccess`, `admin*` user and role operations and `twoFactor*` mutations no longer exist. |
@@ -145,10 +136,10 @@ Routing and the admin session cookie: [Web shell](/specs/oxbourse/web-shell#acce
 |---|---|
 | ADM-23 | Sign-in is email + password, then the authenticator code (a recovery code is accepted in the same field). On first sign-in (`totpSetupRequired`) the console shows the QR of the `otpauthUri` and the secret in groups of four, asks for a code, then shows the 10 recovery codes once with Copy and an "I have saved my recovery codes" check before entering. `CHALLENGE_EXPIRED` starts again at email + password. |
 | ADM-24 | An admin with `mustChangePassword` (ADM-20) is held on `/admin/account` with "Change your password to continue" until `adminChangePassword` succeeds (new password ≥ 12 characters, typed twice, different from the current one); then the console opens. A `PASSWORD_CHANGE_REQUIRED` answer to any console call sends the admin there too. |
-| ADM-25 | User detail action buttons follow the member's status and the admin's permissions: Warn, Suspend, Ban on a live account; Restore on suspended, hidden or banned; none on deleted. The form asks for a reason key (`fake_profile`, `harassment`, `inappropriate_messages`, `inappropriate_photos`, `offline_behavior`, `spam_scam`, `underage`, `other`), the days for a suspension (1–90, default 7) and the note (ADM-13), then a confirm step stating the effect. The page reloads after the action. |
+| ADM-25 | User detail action buttons follow the member's status and the admin's permissions: Suspend, Ban on a live account; Restore on suspended, hidden or banned; none on deleted. The form asks for the days for a suspension (1–90, default 7) and a note, then a confirm step stating the effect. The page reloads after the action. |
 | ADM-26 | The audit log is a table (date, action, actor, entity, target member) filtered by actor id, target member id, action and a date range (whole local days). A row opens its before / after as a field-by-field diff with changed fields highlighted. |
 | ADM-27 | Admin accounts lists every admin with role, status, lock, TOTP state and last sign-in. Inviting shows the temporary password once with Copy, and says whether the invite email was queued (ADM-21). Role change is inline; disable and TOTP reset ask for confirmation. The signed-in admin's own row has no controls (ADM-16). |
-| ADM-28 | The console home shows tiles for open reports, auto-hidden members, pending appeals and the admin's own claims (MOD-92), each with the age of its oldest item; a tile links to its queue only with the queue's permission. The report queue keeps the API order (auto-hidden targets first, MOD-31), filters by status tab (open / actioned / dismissed, with counts) and reason, and opens a report with its reason filter kept. Opening an open report with `report:resolve` claims it (MOD-12; refreshed while the tab is visible, released on leave); a report claimed by someone else is read-only with "Being reviewed by …". Detail shows reporter and reported member (linked to user detail), reason, details, context, the other reports against the member, sanctions and the evidence snapshot (member, chat transcript with both sides and times, photos). Dismiss asks for the outcome and a note; Take action opens the ADM-25 dialog with the reason prefilled from the report and resolves the report with that action, stating that every open report against the member closes. After a decision, or on Next, the console moves to the first open report in queue order that no other moderator holds, with the same reason filter. |
+| ADM-28 | (withdrawn) |
 | ADM-29 | (withdrawn) |
 | ADM-30 | App config (`/admin/settings`) edits, per platform (iOS, Android), the minimum and latest version (`major.minor.patch`, latest not below minimum) and the store URL (http(s)), plus maintenance: switch, EN and VI message, optional end time in the admin's local time (shown to members, it does not end maintenance by itself). An empty field clears the value. Saving asks for confirmation, naming each effect, when it turns maintenance on or raises a minimum version (set from nothing or higher). |
 | ADM-31 | Legal documents (`/admin/legal`) shows the current version and date per type (Terms, Privacy, Community Guidelines) and locale (EN, VI); a locale with no document of its own reads "Not published". The editor picks type, locale and version (default today, `YYYY-MM-DD`; it suggests the other locale's version so both go out together, APP-8), starts empty or from the current text, and has Write / Preview tabs with the same Markdown renderer as the public pages. Publishing asks for confirmation; for Terms and Privacy the editor and the confirm step warn that members must accept again (APP-11). `VERSION_EXISTS` is shown as an error. |
@@ -186,22 +177,16 @@ next to the total, which has an empty dimension key):
 | `WAU` / `MAU` | snapshot | Members with `lastActiveAt` in the 7 / 30 days ending that day. | – | last day |
 | `SIGN_UPS` | event | Members created that day. | `platform` of their first session. | sum |
 | `ONBOARDING_COMPLETIONS` | event | `onboardingCompletedAt` in the day. | – | sum |
-| `FIRST_MESSAGES` | event | Conversations whose first message was sent that day. | – | sum |
-| `MESSAGES` | event | Messages sent that day. | – | sum |
-| `REPORTS` | event | Reports filed that day. | – | sum |
-| `BANS` | event | `BAN` moderation actions that day. | – | sum |
-| `ACTIVE_SUBSCRIPTIONS` | event | Members holding `PREMIUM` (SUB-48) at the end of the day, counted once. | `store`: APP_STORE / GOOGLE_PLAY. | last day |
-| `REVENUE` | event | Gross revenue estimate: PRODUCTION store transactions (first purchase or renewal) whose `purchasedAt` is in the day and that are not revoked, at the price the store reported (App Store `price` / `currency`; Google Play line item `recurringPrice`). Before store commission and tax, refunds after the day not subtracted. A transaction without a price is skipped and logged. | `store` × `currency` (one row per pair; no total row, currencies are never added together). | sum |
 
 | Rule | Value |
 |---|---|
-| ADM-44 | `REVENUE` needs `revenue:read` (the `admin` role). Without it the console hides the revenue tile, chart and CSV columns, and asking the API for it returns `FORBIDDEN` + `permission_denied` (ADM-6). |
+| ADM-44 | (withdrawn) |
 
 ### API
 
 | Operation | Needs | Notes |
 |---|---|---|
-| `adminMetrics(input: { from, to, metrics, platform })` | `metrics:read` (+ `revenue:read` for `REVENUE`) | `from` / `to` are business days (`YYYY-MM-DD`), inclusive, `from ≤ to`, at most 366 days, `to` not after today (otherwise `INVALID_RANGE`). Returns `timeZone`, the range, the previous period (same length, ending the day before `from`), and per metric and dimension a `series` of `{ date, value }` (every day of the range, 0 where no row), its period value and the previous period's. |
+| `adminMetrics(input: { from, to, metrics, platform })` | `metrics:read` | `from` / `to` are business days (`YYYY-MM-DD`), inclusive, `from ≤ to`, at most 366 days, `to` not after today (otherwise `INVALID_RANGE`). Returns `timeZone`, the range, the previous period (same length, ending the day before `from`), and per metric and dimension a `series` of `{ date, value }` (every day of the range, 0 where no row), its period value and the previous period's. |
 
 | Rule | Value |
 |---|---|
@@ -212,8 +197,8 @@ next to the total, which has an empty dimension key):
 
 | Rule | Value |
 |---|---|
-| ADM-47 | `/admin/metrics` has a date range (presets Last 7 / 30 / 90 days ending yesterday, default 30, or custom from / to), a platform filter (All, iOS, Android, Web), a KPI tile per metric (period value, change vs previous period, green up / red down, red up for reports and bans) and a line chart per metric over the range, one line per dimension where it has them (sign-ups by platform, subscriptions by store, revenue by store and currency). A day with no aggregate yet reads 0; the page notes that the latest day appears after 00:30. |
-| ADM-48 | Export CSV downloads what is on screen: one row per day and metric dimension (`date,metric,dimension,value`), file name `go-ts-boilerplate-metrics-<from>-<to>.csv`. Revenue rows are only there with `revenue:read`. |
+| ADM-47 | `/admin/metrics` has a date range (presets Last 7 / 30 / 90 days ending yesterday, default 30, or custom from / to), a platform filter (All, iOS, Android, Web), a KPI tile per metric (period value, change vs previous period, green up / red down) and a line chart per metric over the range, one line per dimension where it has them (sign-ups by platform). A day with no aggregate yet reads 0; the page notes that the latest day appears after 00:30. |
+| ADM-48 | Export CSV downloads what is on screen: one row per day and metric dimension (`date,metric,dimension,value`), file name `oxbourse-metrics-<from>-<to>.csv`. Revenue rows are only there with `revenue:read`. |
 
 ## Acceptance
 
@@ -222,4 +207,4 @@ next to the total, which has an empty dimension key):
 3. Sign-in to `/admin` requires TOTP; a member JWT cannot call any `admin_*` operation.
 4. User detail shows every report, sanction and the acting admin for the member.
 5. A moderator searching by email returns `FORBIDDEN`.
-6. After the nightly job, `/admin/metrics` shows yesterday's sign-ups, conversations started and messages equal to a direct count in the database for that business day; a moderator sees no revenue and `adminMetrics(metrics: [REVENUE])` as a moderator returns `FORBIDDEN`.
+6. After the nightly job, `/admin/metrics` shows yesterday's sign-ups equal to a direct count in the database for that business day.

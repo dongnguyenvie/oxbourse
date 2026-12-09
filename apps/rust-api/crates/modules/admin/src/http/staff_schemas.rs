@@ -2,8 +2,8 @@
 //! uuid checks and `pageInfo`.
 
 use chrono::{DateTime, Utc};
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::RoleName;
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::RoleName;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 

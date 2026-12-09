@@ -1,7 +1,6 @@
 use chrono::{DateTime, Utc};
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::AuthProvider;
-use rb_mod_auth_port::UserIdentity;
+use oxb_kernel_core::AppError;
+use oxb_mod_auth_port::UserIdentity;
 
 use super::UseCases;
 
@@ -11,20 +10,15 @@ pub struct MemberIdentity {
     pub id: String,
     pub provider: String,
     pub email: Option<String>,
-    /// E.164, the PHONE identity only.
-    pub phone: Option<String>,
     pub created_at: DateTime<Utc>,
 }
 
 impl From<UserIdentity> for MemberIdentity {
     fn from(r: UserIdentity) -> Self {
-        let phone =
-            (r.provider == AuthProvider::Phone.as_str()).then(|| r.provider_user_id.clone());
         Self {
             id: r.id,
             provider: r.provider,
             email: r.email,
-            phone,
             created_at: r.created_at,
         }
     }
@@ -52,7 +46,7 @@ mod tests {
         let at = h.clock.now();
         let identity =
             |id: &str, user: &str, provider: &str, subject: &str, email: Option<&str>, age: i64| {
-                rb_mod_auth_port::UserIdentity {
+                oxb_mod_auth_port::UserIdentity {
                     id: id.into(),
                     user_id: user.into(),
                     provider: provider.into(),
@@ -67,7 +61,7 @@ mod tests {
             };
         {
             let mut all = h.accounts.identities.lock().unwrap();
-            all.push(identity("i-phone", "u1", "PHONE", "+84912345678", None, 1));
+            all.push(identity("i-email", "u1", "EMAIL", "a@x.test", None, 1));
             all.push(identity(
                 "i-google",
                 "u1",
@@ -89,14 +83,9 @@ mod tests {
         let order: Vec<&str> = got.iter().map(|i| i.id.as_str()).collect();
         assert_eq!(
             order,
-            ["i-google", "i-phone"],
+            ["i-google", "i-email"],
             "oldest first, own identities only"
         );
-        assert_eq!(
-            got[0].phone, None,
-            "a subject is not a number off the PHONE identity"
-        );
         assert_eq!(got[0].email.as_deref(), Some("a@x.test"));
-        assert_eq!(got[1].phone.as_deref(), Some("+84912345678"));
     }
 }

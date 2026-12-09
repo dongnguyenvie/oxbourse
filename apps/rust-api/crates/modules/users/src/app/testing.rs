@@ -10,27 +10,27 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use chrono::{DateTime, TimeZone, Utc};
-use rb_infra_cache::Cache;
-use rb_infra_cache::memory::MemoryCache;
-use rb_infra_mailer::{Renderer, TemplatedMailer};
-use rb_infra_observability::NoopAnalytics;
-use rb_infra_queue::{BoxFuture, EnqueueOptions, Queue, QueueError};
-use rb_infra_ratelimit::FixedWindow;
-use rb_kernel_core::AppError;
-pub use rb_kernel_core::Clock;
-use rb_kernel_core::enums::{FacebookTokenKind, Locale};
-use rb_kernel_db::{Conn, Db, DbError, DbOptions};
-use rb_kernel_http::Guards;
-use rb_kernel_testkit::{CaptureMailer, MemoryStore};
-use rb_mod_auth_port::{
-    AuthPayload, BanListQuery, ClientMeta, DeviceInput, OtpChallenge, ParsedPhone, UserIdentity,
-    UserSession, VerifiedIdentity,
+use oxb_infra_cache::Cache;
+use oxb_infra_cache::memory::MemoryCache;
+use oxb_infra_mailer::{Renderer, TemplatedMailer};
+use oxb_infra_observability::NoopAnalytics;
+use oxb_infra_queue::{BoxFuture, EnqueueOptions, Queue, QueueError};
+use oxb_infra_ratelimit::FixedWindow;
+use oxb_kernel_core::AppError;
+pub use oxb_kernel_core::Clock;
+use oxb_kernel_core::enums::Locale;
+use oxb_kernel_db::{Conn, Db, DbError, DbOptions};
+use oxb_kernel_http::Guards;
+use oxb_kernel_testkit::{CaptureMailer, MemoryStore};
+use oxb_mod_auth_port::{
+    AuthPayload, BanListQuery, ClientMeta, DeviceInput, OtpChallenge, UserIdentity, UserSession,
+    VerifiedIdentity,
 };
-use rb_mod_users_port::AuthMember;
-use rb_mod_users_port::notifications::{MailAudienceMember, MailAudienceQuery, MailMember};
+use oxb_mod_users_port::AuthMember;
+use oxb_mod_users_port::notifications::{MailAudienceMember, MailAudienceQuery, MailMember};
 use serde_json::Value;
 
-use super::exports::{ExportConsent, ExportIdentity, ExportRecord, PhotosExport, SafetyExport};
+use super::exports::{ExportConsent, ExportIdentity};
 use super::*;
 use crate::domain::User;
 
@@ -164,21 +164,11 @@ impl Repository for FakeRepo {
     ) -> Result<(), DbError> {
         unimplemented!("set_email")
     }
-    async fn set_phone(
-        &self,
-        _: Conn<'_>,
-        _: &str,
-        _: &str,
-        _: DateTime<Utc>,
-    ) -> Result<(), DbError> {
-        unimplemented!("set_phone")
-    }
     async fn set_contact_after_unlink(
         &self,
         _: Conn<'_>,
         _: &str,
         _: Option<&str>,
-        _: bool,
         _: DateTime<Utc>,
     ) -> Result<(), DbError> {
         unimplemented!("set_contact_after_unlink")
@@ -211,7 +201,7 @@ impl Repository for FakeRepo {
             .lock()
             .unwrap()
             .iter()
-            .filter(|u| u.status == "ACTIVE" && u.id != q.viewer_id && !q.exclude.contains(&u.id))
+            .filter(|u| u.status == "ACTIVE" && u.id != q.viewer_id)
             .filter(|u| match &q.after {
                 Some((at, id)) => (u.created_at, &u.id) < (*at, id),
                 None => true,
@@ -440,13 +430,13 @@ impl Queue for RecordingQueue {
 }
 
 struct NoEvents;
-impl rb_infra_events::Publisher for NoEvents {
+impl oxb_infra_events::Publisher for NoEvents {
     fn publish<'a, 'c>(
         &'a self,
-        _: &'a mut rb_kernel_db::Tx<'c>,
+        _: &'a mut oxb_kernel_db::Tx<'c>,
         _: &'a str,
         _: Value,
-    ) -> BoxFuture<'a, Result<(), rb_infra_events::EventsError>> {
+    ) -> BoxFuture<'a, Result<(), oxb_infra_events::EventsError>> {
         Box::pin(std::future::ready(Ok(())))
     }
 }
@@ -455,36 +445,25 @@ impl rb_infra_events::Publisher for NoEvents {
 #[derive(Default)]
 pub struct FakeAccounts {
     pub banned_emails: Mutex<HashSet<String>>,
-    pub banned_phones: Mutex<HashSet<String>>,
     pub banned_subjects: Mutex<HashSet<String>>,
-    /// Addresses and numbers held by another member's identity.
+    /// Addresses held by another member's identity.
     pub taken_emails: Mutex<HashSet<String>>,
-    pub taken_phones: Mutex<HashSet<String>>,
     pub identities: Mutex<Vec<UserIdentity>>,
     pub verified: Mutex<Option<VerifiedIdentity>>,
     pub otp_requests: Mutex<Vec<(String, Locale)>>,
-    pub parsed: Mutex<Vec<(String, String)>>,
-    pub apple_grants_stored: Mutex<Vec<(String, String, String)>>,
-    pub revoked_grants: Mutex<Vec<(String, String)>>,
-    pub fail_revoke: AtomicBool,
     pub resend_at: Mutex<Option<DateTime<Utc>>>,
     /// Postgres suites: restore token -> member id, redeemed once.
     pub restore_tokens: Mutex<HashMap<String, String>>,
     pub revoked_sessions: Mutex<Vec<String>>,
     pub started_sessions: Mutex<Vec<String>>,
-    pub apple_grant: Mutex<Option<AppleGrant>>,
     pub purged_members: Mutex<Vec<String>>,
-    /// What `verify_email_otp` / `verify_phone_otp` answer.
+    /// What `verify_email_otp` answers.
     pub otp_email: Mutex<Option<String>>,
-    pub otp_phone: Mutex<Option<String>>,
-    /// The identity address / number the upsert replaced.
+    /// The identity address the upsert replaced.
     pub previous_email: Mutex<String>,
-    pub previous_phone: Mutex<String>,
     pub email_identity_calls: Mutex<Vec<(String, String)>>,
-    pub phone_identity_calls: Mutex<Vec<(String, String)>>,
     pub identity_locks: Mutex<Vec<String>>,
     pub deleted_identities: Mutex<Vec<String>>,
-    pub phone_notices: Mutex<Vec<(String, String)>>,
 }
 
 #[async_trait]
@@ -513,7 +492,7 @@ impl Accounts for FakeAccounts {
             access_token: "access".into(),
             refresh_token: "refresh".into(),
             access_token_expires_at: Utc.with_ymd_and_hms(2026, 11, 8, 12, 15, 0).unwrap(),
-            user: rb_mod_auth_port::AuthUser {
+            user: oxb_mod_auth_port::AuthUser {
                 id: user_id.to_owned(),
                 email: None,
                 name: None,
@@ -523,43 +502,12 @@ impl Accounts for FakeAccounts {
             needs_consent: false,
         })
     }
-    async fn apple_grant_of(&self, _: &str) -> Result<Option<AppleGrant>, AppError> {
-        Ok(self.apple_grant.lock().unwrap().clone())
-    }
-    async fn revoke_apple_grant(&self, enc: &str, client_id: &str) -> Result<(), AppError> {
-        self.revoked_grants
-            .lock()
-            .unwrap()
-            .push((enc.to_owned(), client_id.to_owned()));
-        if self.fail_revoke.load(Ordering::SeqCst) {
-            return Err(AppError::internal("apple down"));
-        }
-        Ok(())
-    }
     async fn purge_member(&self, _: Conn<'_>, id: &str) -> Result<(), AppError> {
         self.purged_members.lock().unwrap().push(id.to_owned());
         Ok(())
     }
     async fn verify_google(&self, _: &str) -> Result<VerifiedIdentity, AppError> {
         Ok(self.verified.lock().unwrap().clone().unwrap())
-    }
-    async fn verify_apple(&self, _: &str, _: &str) -> Result<VerifiedIdentity, AppError> {
-        Ok(self.verified.lock().unwrap().clone().unwrap())
-    }
-    async fn verify_facebook(
-        &self,
-        _: &str,
-        _: FacebookTokenKind,
-        _: &str,
-    ) -> Result<VerifiedIdentity, AppError> {
-        Ok(self.verified.lock().unwrap().clone().unwrap())
-    }
-    async fn store_apple_grant(&self, subject: &str, code: &str, client_id: &str) {
-        self.apple_grants_stored.lock().unwrap().push((
-            subject.to_owned(),
-            code.to_owned(),
-            client_id.to_owned(),
-        ));
     }
     async fn request_email_otp(
         &self,
@@ -579,45 +527,9 @@ impl Accounts for FakeAccounts {
     async fn verify_email_otp(&self, _: &str, _: &str) -> Result<String, AppError> {
         Ok(self.otp_email.lock().unwrap().clone().unwrap())
     }
-    fn parse_phone(&self, raw: &str, country: &str) -> Result<ParsedPhone, AppError> {
-        self.parsed
-            .lock()
-            .unwrap()
-            .push((raw.to_owned(), country.to_owned()));
-        Ok(ParsedPhone {
-            e164: "+84912345678".into(),
-            country: country.to_owned(),
-            prefix: "849123".into(),
-        })
-    }
-    async fn request_phone_otp(
-        &self,
-        phone: &ParsedPhone,
-        locale: Locale,
-        _: &str,
-    ) -> Result<OtpChallenge, AppError> {
-        self.otp_requests
-            .lock()
-            .unwrap()
-            .push((phone.e164.clone(), locale));
-        Ok(OtpChallenge {
-            challenge_id: "chal-2".into(),
-            resend_available_at: self.resend_at.lock().unwrap().unwrap(),
-        })
-    }
-    async fn verify_phone_otp(&self, _: &str, _: &str) -> Result<String, AppError> {
-        Ok(self.otp_phone.lock().unwrap().clone().unwrap())
-    }
-    async fn send_phone_changed_notice(&self, previous: &str, new: &str, _: Locale) {
-        self.phone_notices
-            .lock()
-            .unwrap()
-            .push((previous.to_owned(), new.to_owned()));
-    }
     async fn is_banned(&self, q: &BanListQuery) -> Result<bool, AppError> {
         Ok(
             (!q.email.is_empty() && self.banned_emails.lock().unwrap().contains(&q.email))
-                || (!q.phone.is_empty() && self.banned_phones.lock().unwrap().contains(&q.phone))
                 || (!q.subject.is_empty()
                     && self.banned_subjects.lock().unwrap().contains(&q.subject)),
         )
@@ -680,24 +592,8 @@ impl Accounts for FakeAccounts {
             .push((user_id.to_owned(), email.to_owned()));
         Ok(self.previous_email.lock().unwrap().clone())
     }
-    async fn set_phone_identity(
-        &self,
-        _: Conn<'_>,
-        user_id: &str,
-        phone: &str,
-        _: DateTime<Utc>,
-    ) -> Result<String, AppError> {
-        self.phone_identity_calls
-            .lock()
-            .unwrap()
-            .push((user_id.to_owned(), phone.to_owned()));
-        Ok(self.previous_phone.lock().unwrap().clone())
-    }
     async fn email_taken(&self, _: Conn<'_>, _: &str, email: &str) -> Result<bool, AppError> {
         Ok(self.taken_emails.lock().unwrap().contains(email))
-    }
-    async fn phone_taken(&self, _: Conn<'_>, _: &str, phone: &str) -> Result<bool, AppError> {
-        Ok(self.taken_phones.lock().unwrap().contains(phone))
     }
 }
 
@@ -711,121 +607,6 @@ impl ConsentCheck for FakeConsent {
     }
 }
 
-/// The blocked ids the test sets, for every viewer.
-#[derive(Default)]
-pub struct FakeBlocks(pub Mutex<Vec<String>>);
-
-#[async_trait]
-impl Blocks for FakeBlocks {
-    async fn blocked_ids(&self, _: &str) -> Result<Vec<String>, AppError> {
-        Ok(self.0.lock().unwrap().clone())
-    }
-}
-
-/// The first photo URLs the test sets.
-#[derive(Default)]
-pub struct FakePhotos(pub Mutex<HashMap<String, String>>);
-
-#[async_trait]
-impl Photos for FakePhotos {
-    async fn first_photo_urls(&self, ids: &[String]) -> Result<HashMap<String, String>, AppError> {
-        let all = self.0.lock().unwrap();
-        Ok(ids
-            .iter()
-            .filter_map(|i| all.get(i).map(|u| (i.clone(), u.clone())))
-            .collect())
-    }
-}
-
-/// The other modules' export files: one photo, one message, one block of `blocked` and one
-/// subscriptions document (empty photo / safety parts when `blocked` is unset).
-#[derive(Default)]
-pub struct FakeModuleExports {
-    pub blocked: Mutex<Option<String>>,
-    /// `messages` fails, so the build fails with a retryable error.
-    pub fail: AtomicBool,
-}
-
-#[async_trait]
-impl Exports for FakeModuleExports {
-    async fn photos(&self, _: &str) -> Result<PhotosExport, AppError> {
-        Ok(PhotosExport {
-            photos: serde_json::json!([{"id": "p1"}]),
-            bodies: vec![super::exports::ExportFile::body(
-                "photos/p1.jpg",
-                b"jpeg".to_vec(),
-            )],
-        })
-    }
-    async fn messages(&self, _: &str) -> Result<Vec<ExportRecord>, AppError> {
-        if self.fail.load(Ordering::SeqCst) {
-            return Err(AppError::internal("messages down"));
-        }
-        Ok(vec![ExportRecord {
-            row: serde_json::json!({"text": "hi"}),
-            key: "m1".into(),
-            ref_id: "c1".into(),
-        }])
-    }
-    async fn safety(&self, _: &str) -> Result<SafetyExport, AppError> {
-        let blocks = self
-            .blocked
-            .lock()
-            .unwrap()
-            .clone()
-            .map(|id| {
-                vec![ExportRecord {
-                    row: serde_json::json!({"blockedAt": "2026-11-01T00:00:00Z"}),
-                    key: "b1".into(),
-                    ref_id: id,
-                }]
-            })
-            .unwrap_or_default();
-        Ok(SafetyExport {
-            blocks,
-            reports: vec![],
-        })
-    }
-    async fn subscriptions(&self, _: &str) -> Result<Value, AppError> {
-        Ok(serde_json::json!({"entitlements": []}))
-    }
-}
-
-/// The admin console's marks, set by the test; nothing is paid, flagged or reported by default.
-#[derive(Default)]
-pub struct FakeAdminIndex {
-    pub paid: Mutex<HashSet<String>>,
-    pub flagged: Mutex<HashSet<String>>,
-    pub reported: Mutex<HashSet<String>>,
-    /// Report id -> the member it is about.
-    pub reports: Mutex<HashMap<String, String>>,
-}
-
-fn among(set: &Mutex<HashSet<String>>, ids: &[String]) -> HashSet<String> {
-    let all = set.lock().unwrap();
-    ids.iter().filter(|i| all.contains(*i)).cloned().collect()
-}
-
-#[async_trait]
-impl AdminIndex for FakeAdminIndex {
-    async fn reported_user_of(&self, id: &str) -> Result<Option<String>, AppError> {
-        Ok(self.reports.lock().unwrap().get(id).cloned())
-    }
-    async fn paid_among(
-        &self,
-        ids: &[String],
-        _: Option<&str>,
-    ) -> Result<HashSet<String>, AppError> {
-        Ok(among(&self.paid, ids))
-    }
-    async fn flagged_among(&self, ids: &[String]) -> Result<HashSet<String>, AppError> {
-        Ok(among(&self.flagged, ids))
-    }
-    async fn open_reported_among(&self, ids: &[String]) -> Result<HashSet<String>, AppError> {
-        Ok(among(&self.reported, ids))
-    }
-}
-
 /// A folder with a manifest of the two templates the suites mail, so `CaptureMailer` sees them.
 fn mail_fixture() -> std::path::PathBuf {
     // Written once: parallel tests rewriting the files would let one read a half-written file.
@@ -834,7 +615,7 @@ fn mail_fixture() -> std::path::PathBuf {
 }
 
 fn write_mail_fixture() -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("rb-users-mail-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("oxb-users-mail-{}", std::process::id()));
     let t = dir.join("t");
     std::fs::create_dir_all(&t).unwrap();
     std::fs::write(
@@ -853,7 +634,7 @@ fn write_mail_fixture() -> std::path::PathBuf {
 
 /// The `users.*` outbox rows of `user_id` on `topic`.
 pub async fn outbox_count(db: &Db, topic: &str, user_id: &str) -> i64 {
-    rb_kernel_testkit::fetch_i64(
+    oxb_kernel_testkit::fetch_i64(
         db,
         "SELECT count(*) FROM outbox_events WHERE topic = $1 AND payload->>'userId' = $2",
         &[topic.into(), user_id.into()],
@@ -863,8 +644,8 @@ pub async fn outbox_count(db: &Db, topic: &str, user_id: &str) -> i64 {
 
 /// A member row in `status` that finished onboarding, named, so restores come back ACTIVE.
 pub async fn seed_member(db: &Db, status: &str) -> String {
-    let id = rb_kernel_testkit::seed_user_with(db, &rb_kernel_testkit::email("pg"), status).await;
-    rb_kernel_testkit::exec(
+    let id = oxb_kernel_testkit::seed_user_with(db, &oxb_kernel_testkit::email("pg"), status).await;
+    oxb_kernel_testkit::exec(
         db,
         "UPDATE users SET first_name = 'Lan', onboarding_completed_at = now() WHERE id = $1::uuid",
         &[(&id).into()],
@@ -880,15 +661,11 @@ pub struct Harness {
     pub exports: Arc<FakeExports>,
     pub accounts: Arc<FakeAccounts>,
     pub consent: Arc<FakeConsent>,
-    pub blocks: Arc<FakeBlocks>,
-    pub photos: Arc<FakePhotos>,
     pub clock: Arc<FixedClock>,
     pub cache: Arc<MemoryCache>,
     pub queue: Arc<RecordingQueue>,
     pub storage: Arc<MemoryStore>,
     pub mail: Arc<CaptureMailer>,
-    pub module_exports: Arc<FakeModuleExports>,
-    pub admin_index: Arc<FakeAdminIndex>,
 }
 
 impl Harness {
@@ -901,7 +678,7 @@ impl Harness {
     /// Postgres outbox); the auth module, queue, storage and mail stay fakes. `None` when the
     /// variable is not set (the test returns, as the testkit suites do).
     pub fn pg() -> Option<(Self, Db)> {
-        let db = rb_kernel_testkit::db()?;
+        let db = oxb_kernel_testkit::db()?;
         Some((Self::build(db.clone(), Some(db.clone())), db))
     }
 
@@ -912,25 +689,21 @@ impl Harness {
         *accounts.resend_at.lock().unwrap() =
             Some(Utc.with_ymd_and_hms(2026, 11, 8, 12, 1, 0).unwrap());
         let consent = Arc::new(FakeConsent(AtomicBool::new(true)));
-        let blocks = Arc::new(FakeBlocks::default());
-        let photos = Arc::new(FakePhotos::default());
         let clock = FixedClock::at_noon();
         let cache = Arc::new(MemoryCache::new(1000));
         let queue = Arc::new(RecordingQueue::default());
         let storage = Arc::new(MemoryStore::new());
         let mail = Arc::new(CaptureMailer::new());
-        let module_exports = Arc::new(FakeModuleExports::default());
-        let admin_index = Arc::new(FakeAdminIndex::default());
         let cache_dyn: Arc<dyn Cache> = cache.clone();
         let (repo_dyn, exports_dyn, events): (
             Arc<dyn Repository>,
             Arc<dyn DataExportRepository>,
-            Arc<dyn rb_infra_events::Publisher>,
+            Arc<dyn oxb_infra_events::Publisher>,
         ) = match &pg {
             Some(db) => (
                 Arc::new(crate::infra::PgStore),
                 Arc::new(crate::infra::PgDataExports),
-                Arc::new(rb_infra_events::PostgresOutbox::new(
+                Arc::new(oxb_infra_events::PostgresOutbox::new(
                     db.clone(),
                     queue.clone(),
                 )),
@@ -950,10 +723,6 @@ impl Harness {
             consumers: Consumers {
                 accounts: accounts.clone(),
                 consent: consent.clone(),
-                blocks: blocks.clone(),
-                photos: photos.clone(),
-                exports: module_exports.clone(),
-                admin_index: admin_index.clone(),
             },
             exports_repo: exports_dyn,
             mail: Arc::new(TemplatedMailer::new(
@@ -973,15 +742,11 @@ impl Harness {
             exports,
             accounts,
             consent,
-            blocks,
-            photos,
             clock,
             cache,
             queue,
             storage,
             mail,
-            module_exports,
-            admin_index,
         }
     }
 

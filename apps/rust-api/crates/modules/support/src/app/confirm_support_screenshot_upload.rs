@@ -1,6 +1,6 @@
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::FileFeatureType;
-use rb_mod_files_port::FileRef;
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::FileFeatureType;
+use oxb_mod_files_port::FileRef;
 
 use super::UseCases;
 use crate::domain::invalid_attachment;
@@ -23,18 +23,18 @@ impl UseCases {
 
 #[cfg(test)]
 mod tests {
-    use rb_kernel_core::codes;
-    use rb_kernel_core::enums::FileFeatureType;
+    use oxb_kernel_core::codes;
+    use oxb_kernel_core::enums::FileFeatureType;
 
     use crate::app::testing::Harness;
 
     #[tokio::test]
     async fn confirm_support_screenshot_upload_rules() {
         let h = Harness::new();
-        let chat = h.files.add(FileFeatureType::ChatPhoto);
+        let wrong = h.files.add(FileFeatureType::ProfilePhoto);
         let e = h
             .cases
-            .confirm_support_screenshot_upload("u", &chat)
+            .confirm_support_screenshot_upload("u", &wrong)
             .await
             .unwrap_err();
         assert_eq!((e.status(), e.code()), (400, codes::INVALID_ATTACHMENT));

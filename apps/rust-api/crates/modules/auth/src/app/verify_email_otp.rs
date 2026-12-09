@@ -1,13 +1,13 @@
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::AuthProvider;
-use rb_mod_auth_port::AuthPayload;
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::AuthProvider;
+use oxb_mod_auth_port::AuthPayload;
 
 use super::UseCases;
 use super::otp::OtpKind;
 use super::sign_in::{SignInContext, VerifiedSignIn};
 
 impl UseCases {
-    /// The verified email of an email challenge, burning it (ACC-152); the users module's contact
+    /// The verified email of an email challenge, burning it; the users module's contact
     /// change calls it through the accounts provider.
     pub async fn verify_email_code(
         &self,
@@ -39,8 +39,7 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     use crate::app::testing::{Harness, sign_in_ctx};
-    use rb_kernel_core::enums::Locale;
-    use rb_mod_auth_port::ParsedPhone;
+    use oxb_kernel_core::enums::Locale;
 
     #[tokio::test]
     async fn verify_email_otp_rules() {
@@ -48,26 +47,6 @@ mod tests {
             return;
         };
         let ctx = sign_in_ctx("d1");
-        // a phone challenge is OTP_EXPIRED for the email verify
-        let phone = ParsedPhone {
-            e164: "+84900000001".into(),
-            country: "VN".into(),
-            prefix: "8490".into(),
-        };
-        let ch = h
-            .cases
-            .request_phone_otp(&phone, Locale::En, "1.1.1.1")
-            .await
-            .unwrap();
-        let sms = h.sms.sent.lock().unwrap()[0].1.clone();
-        let code = sms.split(' ').next().unwrap().to_owned();
-        let e = h
-            .cases
-            .verify_email_otp(&ch.challenge_id, &code, &ctx)
-            .await
-            .unwrap_err();
-        assert_eq!(e.code(), "OTP_EXPIRED");
-
         let ch = h
             .cases
             .request_email_otp("a@x.io", Locale::En, "1.1.1.1")

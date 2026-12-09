@@ -1,7 +1,7 @@
-use rb_infra_events::PublisherExt;
-use rb_kernel_core::AppError;
-use rb_kernel_db::Tx;
-use rb_mod_users_port::{ONBOARDED, Onboarded};
+use oxb_infra_events::PublisherExt;
+use oxb_kernel_core::AppError;
+use oxb_kernel_db::Tx;
+use oxb_mod_users_port::{ONBOARDED, Onboarded};
 
 use super::UseCases;
 
@@ -25,8 +25,8 @@ mod tests {
     #[tokio::test]
     async fn publish_onboarded_outbox() {
         use crate::app::testing::outbox_count;
-        use rb_kernel_core::ids;
-        use rb_mod_users_port::{ONBOARDED, Onboarded};
+        use oxb_kernel_core::ids;
+        use oxb_mod_users_port::{ONBOARDED, Onboarded};
         let Some((h, db)) = crate::app::testing::Harness::pg() else {
             return;
         };

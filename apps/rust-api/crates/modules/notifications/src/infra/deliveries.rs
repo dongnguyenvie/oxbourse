@@ -5,7 +5,7 @@ use std::collections::HashSet;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use rb_kernel_db::{Conn, DbError, first};
+use oxb_kernel_db::{Conn, DbError, first};
 
 use super::PgStore;
 use crate::app::DeliveryRepository;
@@ -77,7 +77,7 @@ impl DeliveryRepository for PgStore {
     }
 
     async fn find_delivery(&self, conn: Conn<'_>, id: &str) -> Result<Option<Delivery>, DbError> {
-        if !rb_kernel_core::ids::valid(id) {
+        if !oxb_kernel_core::ids::valid(id) {
             return Ok(None);
         }
         let row: Option<DeliveryRow> = first(

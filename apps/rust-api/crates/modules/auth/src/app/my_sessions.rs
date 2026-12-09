@@ -1,5 +1,5 @@
 use chrono::{DateTime, Utc};
-use rb_kernel_core::AppError;
+use oxb_kernel_core::AppError;
 
 use super::UseCases;
 

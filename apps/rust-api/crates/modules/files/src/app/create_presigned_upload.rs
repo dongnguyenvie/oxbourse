@@ -2,16 +2,16 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
-use rb_infra_ratelimit::Rule;
-use rb_kernel_core::AppError;
-use rb_kernel_core::enums::{FileFeatureType, FileStatus};
+use oxb_infra_ratelimit::Rule;
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::{FileFeatureType, FileStatus};
 
 use super::UseCases;
 use crate::domain::File;
 use crate::domain::errors::{file_invalid, rate_limited};
 use crate::domain::file::{
-    DEFAULT_TTL_SECS, PHOTO_TYPES, UPLOAD_MAX_BYTES, UPLOADS_PER_HOUR, can_be_public,
-    is_accepted_type, is_photo_feature, key_folder, max_bytes, safe_ext,
+    DEFAULT_TTL_SECS, IMAGE_TYPES, UPLOAD_MAX_BYTES, UPLOADS_PER_HOUR, can_be_public,
+    is_accepted_type, key_folder, max_bytes, safe_ext,
 };
 
 const HOUR: Duration = Duration::from_secs(60 * 60);
@@ -55,10 +55,10 @@ impl UseCases {
             return Err(file_invalid());
         }
         let feature = input.feature_type;
-        if is_photo_feature(feature) && input.file_size > max_bytes(feature) {
+        if input.file_size > max_bytes(feature) {
             return Err(file_invalid());
         }
-        if is_photo_feature(feature) && !PHOTO_TYPES.contains(&input.content_type.as_str()) {
+        if !IMAGE_TYPES.contains(&input.content_type.as_str()) {
             return Err(file_invalid());
         }
         self.consume_upload(user_id).await?;
@@ -72,7 +72,7 @@ impl UseCases {
         if input.expires_in > 0 {
             ttl = Duration::from_secs(input.expires_in as u64);
         }
-        let id = rb_kernel_core::ids::new_string();
+        let id = oxb_kernel_core::ids::new_string();
         let key = format!(
             "{}/{id}{}",
             key_folder(user_id, feature, &input.folder),
@@ -136,16 +136,16 @@ impl UseCases {
 
 #[cfg(test)]
 mod tests {
-    use rb_kernel_core::codes;
-    use rb_kernel_core::enums::{FileFeatureType, FileStatus};
+    use oxb_kernel_core::codes;
+    use oxb_kernel_core::enums::{FileFeatureType, FileStatus};
 
     use super::PresignInput;
     use crate::app::testing::Harness;
-    use crate::domain::file::{PHOTO_MAX_BYTES, SUPPORT_SCREENSHOT_MAX_BYTES};
+    use crate::domain::file::{IMAGE_MAX_BYTES, SUPPORT_SCREENSHOT_MAX_BYTES};
 
     fn input(feature: FileFeatureType, content_type: &str, size: i64) -> PresignInput {
         PresignInput {
-            filename: "My Photo.JPG".into(),
+            filename: "My Image.JPG".into(),
             folder: String::new(),
             content_type: content_type.into(),
             file_size: size,
@@ -160,32 +160,36 @@ mod tests {
         let Some(h) = Harness::with_db() else { return };
         let u = h.owner().await;
         let c = &h.cases;
-        let invalid = |e: rb_kernel_core::AppError| {
+        let invalid = |e: oxb_kernel_core::AppError| {
             assert_eq!((e.status(), e.code()), (400, codes::FILE_INVALID));
         };
 
         // content types and sizes
         invalid(
-            c.create_presigned_upload(&u, input(FileFeatureType::ChatPhoto, "text/plain", 10))
+            c.create_presigned_upload(&u, input(FileFeatureType::ProfilePhoto, "text/plain", 10))
                 .await
                 .unwrap_err(),
         );
         invalid(
-            c.create_presigned_upload(&u, input(FileFeatureType::ChatPhoto, "image/png", 0))
+            c.create_presigned_upload(&u, input(FileFeatureType::ProfilePhoto, "image/png", 0))
                 .await
                 .unwrap_err(),
         );
-        // caps by feature: 10 MiB for photos, 5 MiB for a support screenshot
+        // caps by feature: 10 MiB for images, 5 MiB for a support screenshot
         c.create_presigned_upload(
             &u,
-            input(FileFeatureType::ChatPhoto, "image/png", PHOTO_MAX_BYTES),
+            input(FileFeatureType::ProfilePhoto, "image/png", IMAGE_MAX_BYTES),
         )
         .await
         .unwrap();
         invalid(
             c.create_presigned_upload(
                 &u,
-                input(FileFeatureType::ChatPhoto, "image/png", PHOTO_MAX_BYTES + 1),
+                input(
+                    FileFeatureType::ProfilePhoto,
+                    "image/png",
+                    IMAGE_MAX_BYTES + 1,
+                ),
             )
             .await
             .unwrap_err(),
@@ -230,12 +234,15 @@ mod tests {
         assert_eq!(stored.size, 1000);
         assert_eq!(stored.folder.as_deref(), Some("avatars"));
 
-        let chat = c
-            .create_presigned_upload(&u, input(FileFeatureType::ChatPhoto, "image/jpeg", 1000))
+        let shot = c
+            .create_presigned_upload(
+                &u,
+                input(FileFeatureType::SupportScreenshot, "image/jpeg", 1000),
+            )
             .await
             .unwrap();
-        assert!(!chat.file.is_public, "only profile photos can be public");
-        let mut i = input(FileFeatureType::ChatPhoto, "image/jpeg", 1000);
+        assert!(!shot.file.is_public, "only profile photos can be public");
+        let mut i = input(FileFeatureType::ProfilePhoto, "image/jpeg", 1000);
         i.expires_in = 60;
         assert_eq!(
             c.create_presigned_upload(&u, i).await.unwrap().expires_in,
@@ -259,11 +266,11 @@ mod tests {
         };
         let start = hour();
         // a refused input does not count
-        c.create_presigned_upload(&me, input(FileFeatureType::ChatPhoto, "text/plain", 10))
+        c.create_presigned_upload(&me, input(FileFeatureType::ProfilePhoto, "text/plain", 10))
             .await
             .unwrap_err();
         for _ in 0..crate::domain::file::UPLOADS_PER_HOUR {
-            c.create_presigned_upload(&me, input(FileFeatureType::ChatPhoto, "image/png", 10))
+            c.create_presigned_upload(&me, input(FileFeatureType::ProfilePhoto, "image/png", 10))
                 .await
                 .unwrap();
         }
@@ -279,8 +286,11 @@ mod tests {
         let wait = e.extra()["retryAfterSeconds"].as_i64().unwrap();
         assert!((1..=3600).contains(&wait), "{wait}");
         // another member has their own count
-        c.create_presigned_upload(&other, input(FileFeatureType::ChatPhoto, "image/png", 10))
-            .await
-            .unwrap();
+        c.create_presigned_upload(
+            &other,
+            input(FileFeatureType::ProfilePhoto, "image/png", 10),
+        )
+        .await
+        .unwrap();
     }
 }

@@ -1,12 +1,12 @@
-//! Registration of `rb_mod_auth` (ENG-584).
+//! Registration of `oxb_mod_auth` (ENG-584).
 
 use std::sync::Arc;
 
-use rb_kernel_platform::{Deps, Module};
-use rb_mod_auth::{AuthModule, Consumers};
+use oxb_kernel_platform::{Deps, Module};
+use oxb_mod_auth::{AuthModule, Consumers};
 
 use crate::AppRunError;
-use crate::adapters::{AuthAppConfig, AuthModeration, AuthUsers};
+use crate::adapters::{AuthAppConfig, AuthUsers, NoSanctions};
 
 /// The one build of the auth module: it binds the member validator, so a second build is a boot
 /// error (ENG-584).
@@ -16,8 +16,8 @@ pub(super) fn module(deps: &Deps) -> Result<Box<dyn Module>, AppRunError> {
         Consumers {
             members: Arc::new(AuthUsers::new(deps)),
             legal: Arc::new(AuthAppConfig::new(deps)),
-            ban_list: Arc::new(AuthModeration::new(deps)),
-            appeals: Arc::new(AuthModeration::new(deps)),
+            ban_list: Arc::new(NoSanctions),
+            appeals: Arc::new(NoSanctions),
         },
     )?))
 }
