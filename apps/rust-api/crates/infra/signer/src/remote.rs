@@ -182,7 +182,9 @@ impl Signer for RemoteSigner {
                 },
             )
             .await?;
-        a.address.parse()
+        a.address
+            .parse()
+            .map_err(|e| SignerError::Backend(format!("address: {e}")))
     }
 
     async fn sign(&self, req: &SignRequest) -> Result<SignedTx> {

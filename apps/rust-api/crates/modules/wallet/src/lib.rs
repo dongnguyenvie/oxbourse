@@ -1,7 +1,8 @@
 //! `oxb_mod_wallet`: the on-chain wallet (wallet.md): withdrawal requests, their checks, holds and
 //! approval states (WAL-20, WAL-21, WAL-26, WAL-28, WAL-29, XAD-30), HD deposit addresses from
-//! an xpub (WAL-10), and the chain watcher that records and credits deposits (WAL-11..13), on the
-//! asset registry (WAL-2).
+//! an xpub (WAL-10), the chain watcher that records and credits deposits (WAL-11..13), and the
+//! signing path that signs, broadcasts and confirms withdrawals through the signer (WAL-22, WAL-25,
+//! WAL-32), on the asset registry (WAL-2).
 //!
 //! Layout every module follows (RB-1 Design):
 //! - [`domain`]: entities and rules, no IO.
@@ -23,9 +24,14 @@ use std::time::Duration;
 use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
 
 use crate::app::{Components, UseCases, WatchSettings};
-pub use crate::app::{DepositCredit, Funds, Members, Providers, Staff, StepUp, Trades};
+pub use crate::app::{
+    DepositCredit, Funds, Members, Providers, Staff, StepUp, Trades, WithdrawalCapture,
+};
 use crate::domain::DepositKeys;
-use crate::domain::jobs::{CHAIN_WATCH, CHAIN_WATCH_CRON, CHAIN_WATCH_SCHEDULE};
+use crate::domain::jobs::{
+    CHAIN_WATCH, CHAIN_WATCH_CRON, CHAIN_WATCH_SCHEDULE, WITHDRAWAL_SEND, WITHDRAWAL_SEND_CRON,
+    WITHDRAWAL_SEND_SCHEDULE,
+};
 use oxb_infra_queue::HandlerOptions;
 /// The ledger DTOs of [`Funds`], for the `oxb_app` adapter.
 pub use oxb_mod_ledger_port as ledger_port;
@@ -41,17 +47,22 @@ pub struct WalletModule {
 impl WalletModule {
     /// Wires the use cases on the shared components and the adapters of the other modules.
     pub fn new(deps: &Deps, providers: Providers) -> Self {
+        // One client for the watcher and the signing path: it connects on first use.
+        let chain = Arc::new(infra::EvmChain::new(&deps.config.chain));
         Self {
             cases: Arc::new(UseCases::new(Components {
                 repo: Arc::new(infra::PgStore),
                 deposits: Arc::new(infra::PgStore),
                 deposit_keys: deposit_keys(deps.config.signer.deposit_xpub.as_deref()),
                 watch_store: Arc::new(infra::PgStore),
-                chain: Arc::new(infra::EvmChain::new(&deps.config.chain)),
+                chain: chain.clone(),
                 watch: WatchSettings {
                     batch_blocks: deps.config.chain.watch_batch_blocks.max(1),
                     start_block: deps.config.chain.watch_start_block,
                 },
+                writer: chain.clone(),
+                send_store: Arc::new(infra::PgStore),
+                signer: deps.signer.clone(),
                 db: deps.db.clone(),
                 clock: deps.clock.clone(),
                 jobs: deps.jobs.clone(),
@@ -104,6 +115,27 @@ impl Module for WalletModule {
                 CHAIN_WATCH_SCHEDULE,
                 CHAIN_WATCH_CRON,
                 CHAIN_WATCH,
+                &serde_json::json!({}),
+            )?;
+        }
+        {
+            let cases = self.cases.clone();
+            jobs.register_typed(
+                WITHDRAWAL_SEND,
+                // A failed pass is not retried: the next one takes the same withdrawals.
+                HandlerOptions::default()
+                    .attempts(1)
+                    .timeout(Duration::from_secs(120)),
+                move |_payload: serde_json::Value, _job| {
+                    let cases = cases.clone();
+                    async move { cases.run_withdrawal_send().await }
+                },
+            )?;
+            // WAL-22: every 15 s; the row locks keep two passes from signing one withdrawal.
+            jobs.schedule(
+                WITHDRAWAL_SEND_SCHEDULE,
+                WITHDRAWAL_SEND_CRON,
+                WITHDRAWAL_SEND,
                 &serde_json::json!({}),
             )?;
         }

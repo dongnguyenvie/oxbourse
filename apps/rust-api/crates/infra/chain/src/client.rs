@@ -3,7 +3,9 @@
 use serde_json::{Value, json};
 
 use crate::transport::{HttpTransport, RpcTransport};
-use crate::types::{Address, Block, Hash, LogFilter, NativeTransfer, TransferLog};
+use crate::types::{
+    Address, Block, FeeQuote, Hash, LogFilter, NativeTransfer, Receipt, TransferLog,
+};
 use crate::{ChainError, hex};
 
 /// Sepolia chain id (WAL-1).
@@ -166,6 +168,95 @@ impl<T: RpcTransport> ChainClient<T> {
             return Ok(None);
         }
         Ok(Some(hex::quantity(field(&v, "status")?)? == 1))
+    }
+
+    /// The receipt of a mined transaction (block and status); `None` while it is not mined.
+    pub async fn receipt(&self, tx_hash: &Hash) -> Result<Option<Receipt>, ChainError> {
+        let v = self
+            .transport
+            .call("eth_getTransactionReceipt", json!([tx_hash.to_hex()]))
+            .await?;
+        if v.is_null() {
+            return Ok(None);
+        }
+        Ok(Some(Receipt {
+            tx_hash: *tx_hash,
+            block_number: hex::quantity(field(&v, "blockNumber")?)?,
+            block_hash: Hash::parse(field(&v, "blockHash")?)?,
+            success: hex::quantity(field(&v, "status")?)? == 1,
+            gas_used: hex::quantity(field(&v, "gasUsed")?)?,
+        }))
+    }
+
+    /// The nonce of the next transaction of `address`: mined transactions only, or with the ones
+    /// the node holds in its pool when `pending`.
+    pub async fn transaction_count(
+        &self,
+        address: &Address,
+        pending: bool,
+    ) -> Result<u64, ChainError> {
+        let tag = if pending { "pending" } else { "latest" };
+        let v = self
+            .transport
+            .call("eth_getTransactionCount", json!([address.to_hex(), tag]))
+            .await?;
+        hex::quantity(str_of(&v)?)
+    }
+
+    /// What an EIP-1559 transaction pays now: the head's base fee and the node's suggested tip,
+    /// wei per gas.
+    pub async fn fees(&self) -> Result<FeeQuote, ChainError> {
+        let head = self
+            .transport
+            .call("eth_getBlockByNumber", json!(["latest", false]))
+            .await?;
+        if head.is_null() {
+            return Err(ChainError::Malformed("no latest block".into()));
+        }
+        let base_fee = hex::amount(&hex::decode(&even(field(&head, "baseFeePerGas")?))?)?;
+        let tip = self
+            .transport
+            .call("eth_maxPriorityFeePerGas", json!([]))
+            .await?;
+        Ok(FeeQuote {
+            base_fee_per_gas: base_fee,
+            max_priority_fee_per_gas: hex::amount(&hex::decode(&even(str_of(&tip)?))?)?,
+        })
+    }
+
+    /// The gas a call from `from` would use at the head (`eth_estimateGas`).
+    pub async fn estimate_gas(
+        &self,
+        from: &Address,
+        to: &Address,
+        value: u128,
+        data: &[u8],
+    ) -> Result<u64, ChainError> {
+        let v = self
+            .transport
+            .call(
+                "eth_estimateGas",
+                json!([{
+                    "from": from.to_hex(),
+                    "to": to.to_hex(),
+                    "value": format!("0x{value:x}"),
+                    "data": hex::encode(data),
+                }]),
+            )
+            .await?;
+        hex::quantity(str_of(&v)?)
+    }
+
+    /// Sends a transaction signed elsewhere (`eth_sendRawTransaction`, the signer of WAL-30) and
+    /// returns its hash. A node that already holds it answers with an error
+    /// [`ChainError::is_known_transaction`] recognises: the same bytes sent twice are one
+    /// transaction (WAL-25).
+    pub async fn send_raw_transaction(&self, raw: &[u8]) -> Result<Hash, ChainError> {
+        let v = self
+            .transport
+            .call("eth_sendRawTransaction", json!([hex::encode(raw)]))
+            .await?;
+        Hash::parse(str_of(&v)?)
     }
 
     /// Native balance in wei at the chain head.

@@ -4,6 +4,7 @@
 mod chain_reader;
 mod chain_watch;
 mod deposits;
+mod withdrawal_send;
 
 pub use chain_reader::EvmChain;
 
@@ -147,6 +148,7 @@ struct WithdrawalRow {
     rejected_by: Option<String>,
     reject_reason: Option<String>,
     failure_reason: Option<String>,
+    tx_hash: Option<String>,
     closed_at: Option<DateTime<Utc>>,
     created_at: DateTime<Utc>,
     updated_at: DateTime<Utc>,
@@ -183,6 +185,7 @@ impl TryFrom<WithdrawalRow> for Withdrawal {
             rejected_by: r.rejected_by,
             reject_reason: r.reject_reason,
             failure_reason: r.failure_reason,
+            tx_hash: r.tx_hash,
             closed_at: r.closed_at,
             created_at: r.created_at,
             updated_at: r.updated_at,
@@ -195,7 +198,7 @@ const WITHDRAWAL_COLUMNS: &str = "w.id, w.user_id, w.asset_id, a.code AS asset_c
      w.fee::text AS fee, w.chain_amount::text AS chain_amount, w.hold_id, w.idempotency_key, \
      w.status::text AS status, w.review_required, w.dual_required, w.risk_flags, \
      w.first_approver_id, w.first_approved_at, w.approved_by, w.approved_at, w.rejected_by, \
-     w.reject_reason, w.failure_reason, w.closed_at, w.created_at, w.updated_at";
+     w.reject_reason, w.failure_reason, w.tx_hash, w.closed_at, w.created_at, w.updated_at";
 
 fn rows(rows: Vec<WithdrawalRow>) -> Result<Vec<Withdrawal>, DbError> {
     rows.into_iter().map(Withdrawal::try_from).collect()
