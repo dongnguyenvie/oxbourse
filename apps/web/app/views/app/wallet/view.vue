@@ -71,9 +71,9 @@ useRealtimeEvent(
 </script>
 
 <template>
-  <section class="flex flex-col gap-6 px-4 py-6 md:px-8">
-    <header class="flex flex-col gap-4">
-      <h1 class="text-2xl font-extrabold">{{ $t('app.wallet.title') }}</h1>
+  <section class="flex flex-col gap-6">
+    <header class="grid gap-4 lg:grid-cols-2">
+      <h1 class="text-2xl font-extrabold lg:col-span-2">{{ $t('app.wallet.title') }}</h1>
       <div class="rounded-xl border border-border bg-card p-4" data-testid="wallet-estimate">
         <p class="text-xs text-muted-foreground">{{ $t('wallet.estimate.label') }}</p>
         <Skeleton v-if="!estimate" class="mt-1 h-8 w-40" />
@@ -86,7 +86,7 @@ useRealtimeEvent(
         </p>
       </div>
       <!-- XUI-30: the actions are one row of equal cells, icon over label, so they never wrap beside the title. -->
-      <div class="grid auto-cols-fr grid-flow-col gap-2" data-testid="wallet-actions">
+      <div class="grid auto-cols-fr grid-flow-col gap-2 lg:*:h-full" data-testid="wallet-actions">
         <Button
           v-if="faucet.enabled"
           type="button"
@@ -142,22 +142,24 @@ useRealtimeEvent(
       :message="walletError(wallet.failure.value)"
       @retry="wallet.refresh"
     />
-    <div v-else-if="!wallet.loaded.value" class="grid gap-4 md:grid-cols-2">
+    <div v-else-if="!wallet.loaded.value" class="grid gap-4 md:grid-cols-2 2xl:grid-cols-4">
       <Skeleton v-for="n in 4" :key="n" class="h-32 rounded-xl" />
     </div>
     <WalletBalances v-else :groups="wallet.byWallet.value" />
 
-    <WalletAddressBook :chain-ids="chainIds" />
+    <div class="grid grid-cols-1 items-start gap-6 *:min-w-0 2xl:grid-cols-2">
+      <WalletAddressBook :chain-ids="chainIds" />
 
-    <WalletWithdrawals
-      :items="withdrawals.items.value"
-      :has-more="withdrawals.hasMore.value"
-      :loading="withdrawals.loading.value"
-      :loaded="withdrawals.loaded.value"
-      :failure="withdrawals.loadFailure.value"
-      @more="withdrawals.loadMore"
-      @retry="withdrawals.refresh"
-    />
+      <WalletWithdrawals
+        :items="withdrawals.items.value"
+        :has-more="withdrawals.hasMore.value"
+        :loading="withdrawals.loading.value"
+        :loaded="withdrawals.loaded.value"
+        :failure="withdrawals.loadFailure.value"
+        @more="withdrawals.loadMore"
+        @retry="withdrawals.refresh"
+      />
+    </div>
 
     <FaucetTopupDialog v-model:open="topupOpen" :scale-of="scaleOf" @done="wallet.refresh" />
     <WalletTransferDialog v-model:open="transferOpen" :wallet="wallet" />

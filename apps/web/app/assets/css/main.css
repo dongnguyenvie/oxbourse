@@ -127,6 +127,17 @@
   background-image: var(--overlay-scrim);
 }
 
+/* WSH-34: the one page container, the same width and gutters on every page. */
+@utility page-container {
+  width: 100%;
+  max-width: 100rem;
+  margin-inline: auto;
+  padding-inline: calc(var(--spacing) * 4);
+  @variant md {
+    padding-inline: calc(var(--spacing) * 8);
+  }
+}
+
 /* Prices, sizes and balances: tabular figures so columns line up. */
 @utility num {
   font-variant-numeric: tabular-nums;
@@ -314,35 +325,6 @@
 .theme-app {
   scrollbar-width: thin;
   scrollbar-color: color-mix(in oklab, var(--foreground) 25%, transparent) transparent;
-}
-
-/* --------------------------------------------------------------------------
-   Member-facing page motion. Scoped to .theme-app so the admin console keeps
-   its instant feel: the `hf-page` transition name is configured app-wide, but
-   without matching CSS Vue resolves it immediately.
-   -------------------------------------------------------------------------- */
-.theme-app .hf-page-enter-active,
-.theme-app .hf-page-leave-active {
-  transition:
-    opacity 0.18s ease,
-    transform 0.18s ease;
-}
-
-.theme-app .hf-page-enter-from {
-  opacity: 0;
-  transform: translateY(6px);
-}
-
-.theme-app .hf-page-leave-to {
-  opacity: 0;
-  transform: translateY(-4px);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .theme-app .hf-page-enter-active,
-  .theme-app .hf-page-leave-active {
-    transition: none;
-  }
 }
 
 /* --------------------------------------------------------------------------

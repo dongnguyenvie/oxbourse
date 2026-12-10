@@ -3,7 +3,7 @@ import { definePageMeta, useRoute } from '#imports';
 import View from '~/views/app/trade/futures/[symbol]/view.vue';
 
 /** Futures trading (XUI-5, XUI-15). */
-definePageMeta({ layout: 'app', fill: true });
+definePageMeta({ layout: 'app' });
 const route = useRoute();
 </script>
 

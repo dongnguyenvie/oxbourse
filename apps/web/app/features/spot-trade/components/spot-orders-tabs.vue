@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Skeleton } from '~/shared/ui/skeleton';
 import { computed, ref } from 'vue';
 import { useI18n } from '#imports';
 import { useErrorMessage } from '~/core/api/composables/use-error-message';
@@ -77,6 +78,7 @@ async function cancelAll() {
       <p v-if="!signedIn" class="py-6 text-center text-sm text-muted-foreground">
         {{ $t('spotTrade.orders.signIn') }}
       </p>
+      <Skeleton v-else-if="!orders.loaded.value && !loadError" class="h-40 w-full" />
       <template v-else>
         <SharedFormError :message="cancelError ?? loadError" />
 

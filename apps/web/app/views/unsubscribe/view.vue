@@ -36,7 +36,7 @@ async function confirm() {
 </script>
 
 <template>
-  <div class="mx-auto w-full max-w-xl px-4 py-10 sm:px-6 sm:py-14">
+  <div class="page-container py-10 *:max-w-xl sm:py-14">
     <h1 class="text-3xl font-bold text-foreground">{{ $t('marketing.unsubscribe.title') }}</h1>
     <Card class="mt-8">
       <CardContent class="space-y-4">

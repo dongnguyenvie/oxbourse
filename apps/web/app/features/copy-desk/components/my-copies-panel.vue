@@ -63,7 +63,7 @@ const toggleMirrors = (w: CopyWalletView) =>
     :title="$t('copyDesk.mine.empty')"
     :description="$t('copyDesk.mine.emptyHint')"
   />
-  <div v-else class="flex flex-col gap-4">
+  <div v-else class="grid items-start gap-4 xl:grid-cols-2">
     <Card v-for="w in state.wallets.value" :key="w.id" class="flex flex-col gap-4 p-4">
       <div class="flex flex-wrap items-center gap-3">
         <h2 class="text-lg font-bold">{{ w.portfolioNickname }}</h2>

@@ -40,7 +40,7 @@ async function submit() {
 </script>
 
 <template>
-  <Card class="flex max-w-lg flex-col gap-4 p-4">
+  <Card class="flex flex-col gap-4 p-4">
     <div class="flex flex-col gap-1">
       <h2 class="text-lg font-bold">{{ $t('copyDesk.apply.title') }}</h2>
       <p class="text-sm text-muted-foreground">

@@ -58,12 +58,15 @@ const sorts = Object.values(LeaderboardSort);
       :message="leaderboardError(props.state.failure.value)"
       @retry="props.state.refresh"
     />
-    <div v-else-if="!props.state.loaded.value" class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+    <div
+      v-else-if="!props.state.loaded.value"
+      class="grid gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
+    >
       <Skeleton v-for="n in 6" :key="n" class="h-44 rounded-xl" />
     </div>
     <EmptyState v-else-if="!props.state.entries.value.length" :title="$t('copyLeaderboard.empty')" />
     <template v-else>
-      <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
         <LeadTraderCard
           v-for="e in props.state.entries.value"
           :key="e.portfolioId"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SharedSpinner from '~/shared/components/spinner.vue';
 import { PermissionKey } from '@repo/core';
 import { groupDigits, useReconciliationRuns, type AdminReconciliationRun } from '~/features/admin-ledger';
 import { useAdminErrorMessage, useAdminFormat, useAdminPermissions } from '~/features/admin';
@@ -56,6 +57,7 @@ onMounted(runs.refresh);
     </div>
     <p v-if="runFailure" class="text-sm text-destructive">{{ errorMessage(runFailure) }}</p>
     <p v-if="failure" class="text-sm text-destructive">{{ errorMessage(failure) }}</p>
+    <SharedSpinner v-else-if="loading && rows.length === 0" pane />
     <p v-else-if="!loading && rows.length === 0" class="text-sm text-muted-foreground">
       {{ $t('admin.ledger.reconciliation.empty') }}
     </p>
