@@ -145,9 +145,9 @@ pub struct BetRound {
     pub min_stake: i128,
     pub max_stake: i128,
     pub max_exposure: i128,
-    /// Σ potential payouts of the UP orders (BIN-15).
+    /// Σ potential payouts of the UP orders of the book asked for (BIN-15, PAP-7).
     pub up_potential: i128,
-    /// Σ potential payouts of the DOWN orders (BIN-15).
+    /// Σ potential payouts of the DOWN orders of the book asked for (BIN-15, PAP-7).
     pub down_potential: i128,
 }
 
@@ -184,12 +184,14 @@ pub struct NewOrder {
 /// The tables `binary_rounds` and `binary_orders` as an order uses them (BIN-10, BIN-15).
 #[async_trait]
 pub trait OrderRepository: Send + Sync {
-    /// The round with its symbol, locked until the transaction ends so that two orders on one round
-    /// check the exposure one after the other (BIN-15); `None` when the round does not exist.
+    /// The round with its symbol and the totals of `book`, locked until the transaction ends so
+    /// that two orders on one round check the exposure one after the other (BIN-15); `None` when
+    /// the round does not exist.
     async fn lock_round(
         &self,
         tx: &mut Tx<'_>,
         round_id: Uuid,
+        book: Book,
     ) -> Result<Option<BetRound>, DbError>;
 
     /// The order of the member with that idempotency key, if any (LED-20).
@@ -203,15 +205,13 @@ pub trait OrderRepository: Send + Sync {
     /// Stores the order as `open`; false when the member already has an order with the key.
     async fn insert_order(&self, tx: &mut Tx<'_>, order: &NewOrder) -> Result<bool, DbError>;
 
-    /// Adds an accepted order to the round's totals: `stake` and `potential` payout of `side`.
+    /// Adds an accepted order to the round's totals of its book: its stake and `potential` payout
+    /// on its side (BIN-15, PAP-7).
     async fn add_exposure(
         &self,
         tx: &mut Tx<'_>,
-        round_id: Uuid,
-        side: Side,
-        stake: i128,
+        order: &NewOrder,
         potential: i128,
-        now: DateTime<Utc>,
     ) -> Result<(), DbError>;
 }
 
@@ -254,7 +254,8 @@ pub trait BinaryLedger: Send + Sync {
     /// → `INSUFFICIENT_FUNDS` (LED-6).
     async fn post_stake(&self, tx: &mut Tx<'_>, entry: &StakeEntry) -> Result<(), AppError>;
 
-    /// The id of the enabled asset with `code` (WAL-2), `None` when the registry has none.
+    /// The id of the asset with `code`, enabled or not: settlement of orders already staked
+    /// ignores `enabled` (BIN-13, BIN-14, WAL-2); `None` when the registry has none.
     async fn asset_id(&self, conn: Conn<'_>, code: &str) -> Result<Option<Uuid>, AppError>;
 
     /// Posts the payout as one `binary_payout` entry on the caller's transaction; a key posted
