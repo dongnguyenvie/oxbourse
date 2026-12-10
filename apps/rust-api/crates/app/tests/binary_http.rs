@@ -1,6 +1,6 @@
 //! HTTP matrix of OXB-5 (BIN-16, BIN-21, BIN-24, XAD-20..24) on the booted app (memory drivers, a
 //! Postgres migrated by `oxb_bin_cli migrate` through `TEST_DATABASE_URL`, skipped when unset):
-//! `binaryRounds`, `placeBinaryOrder`, `myBinaryOrders` and the staff operations, their success
+//! `listBinaryRounds`, `placeBinaryOrder`, `listMyBinaryOrders` and the staff operations, their success
 //! shapes and problem codes. Rounds are seeded straight in Postgres on a symbol of each test, so the
 //! scheduler is not involved; settlement is covered by `binary_flows.rs`.
 
@@ -647,6 +647,22 @@ async fn admin_binary_rounds_http() {
         .call("GET", "/v1/admin/binary/rounds?status=bogus", t, None)
         .await;
     assert_eq!((r.status, r.code()), (422, "VALIDATION_FAILED"));
+    // a page size outside 1..=100 is refused, never clamped (ENG-61)
+    for first in [0, -1, 101] {
+        let r = a
+            .call(
+                "GET",
+                &format!("/v1/admin/binary/rounds?first={first}"),
+                t,
+                None,
+            )
+            .await;
+        assert_eq!(
+            (r.status, r.code()),
+            (422, "VALIDATION_FAILED"),
+            "first={first}"
+        );
+    }
     done(&a, sym).await;
 }
 
@@ -768,8 +784,8 @@ async fn router_operations() {
     };
     let mut want = vec![
         op("post", "/v1/binary/orders", "placeBinaryOrder", "binary"),
-        op("get", "/v1/binary/orders", "myBinaryOrders", "binary"),
-        op("get", "/v1/binary/rounds", "binaryRounds", "binary"),
+        op("get", "/v1/binary/orders", "listMyBinaryOrders", "binary"),
+        op("get", "/v1/binary/rounds", "listBinaryRounds", "binary"),
         op(
             "get",
             "/v1/admin/binary/symbols",
@@ -785,7 +801,7 @@ async fn router_operations() {
         op(
             "get",
             "/v1/admin/binary/rounds",
-            "adminBinaryRounds",
+            "adminListBinaryRounds",
             "admin-binary",
         ),
         op(

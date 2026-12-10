@@ -8,7 +8,13 @@
     "loading": "Loading",
     "searchPlaceholder": "Search…",
     "dismiss": "Dismiss",
-    "urlPlaceholder": "https://"
+    "urlPlaceholder": "https://",
+    "stats24h": {
+      "change": "24h change",
+      "high": "24h high",
+      "low": "24h low",
+      "volume": "24h volume"
+    }
   },
   "errors": {
     "NETWORK": "No connection. Check your internet and try again.",
@@ -60,7 +66,10 @@
       "settings": "Settings",
       "wallet": "Wallet",
       "copy": "Copy trading",
-      "binary": "Binary"
+      "binary": "Binary",
+      "futures": "Futures",
+      "more": "More",
+      "moreDescription": "Other screens, support, language and colour mode."
     },
     "admin": {
       "label": "Admin",
@@ -112,7 +121,8 @@
       "changeEmail": "Use another email",
       "resend": "Send a new code",
       "resendIn": "New code in {time}",
-      "demoInbox": "Demo: the SMS is not sent; read the code in the demo inbox under {address}."
+      "demoInbox": "Demo: the SMS is not sent; read the code in the demo inbox under {address}.",
+      "pasteHint": "Paste the code from your email: it signs you in as soon as all six digits are in."
     },
     "consent": {
       "title": "Updated terms",
@@ -136,7 +146,12 @@
       "ACCOUNT_BANNED": "This account has been banned for breaking our Community Guidelines.",
       "ACCOUNT_PENDING_DELETION": "This account is scheduled for deletion on {purgeAt}.",
       "PROVIDER_UNAVAILABLE": "This sign-in option is unavailable right now. Try email instead.",
-      "RESTORE_UNAVAILABLE": "This account can no longer be restored. Sign in again to get a new link."
+      "RESTORE_UNAVAILABLE": "This account can no longer be restored. Sign in again to get a new link.",
+      "INVALID_CREDENTIALS": "That email and password don't match an account.",
+      "EMAIL_IN_USE": "This email already has an account. Sign in instead.",
+      "WEAK_PASSWORD": "Use 8 to 128 characters for your password.",
+      "AUTH_METHOD_DISABLED": "This sign-in option is turned off. Use another one.",
+      "PASSWORD_NOT_SET": "Set a password in Settings first."
     },
     "restore": {
       "title": "Restore your account?",
@@ -150,7 +165,32 @@
       "title": "Confirm it's you",
       "description": "We sent a 6-digit code to your email. Enter it to continue.",
       "confirm": "Confirm",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "passwordDescription": "Enter your password to continue."
+    },
+    "aside": {
+      "title": "One sign-in for spot, futures, binary options and copy trading",
+      "body": "No password to remember: we email you a 6-digit code each time you sign in.",
+      "points": {
+        "spot": "Spot order book with live depth",
+        "futures": "USDT-margined perpetual futures",
+        "binary": "Binary options with a known payout",
+        "copy": "Copy trading from lead traders"
+      },
+      "bodyPassword": "Create an account with your email and a password, then trade every product from one balance."
+    },
+    "password": {
+      "signInTab": "Sign in",
+      "signUpTab": "Create account",
+      "label": "Password",
+      "show": "Show password",
+      "hide": "Hide password",
+      "hint": "At least {min} characters.",
+      "signIn": "Sign in",
+      "signUp": "Create account",
+      "working": "Please wait…",
+      "useCode": "Email me a code instead",
+      "usePassword": "Use my password instead"
     }
   },
   "footer": {
@@ -225,7 +265,9 @@
       "FAUCET_PAUSED": "The faucet is paused.",
       "FAUCET_ASSET_UNAVAILABLE": "This asset is not available for the faucet.",
       "FAUCET_LIMIT_EXCEEDED": "Over the per-top-up maximum ({limit}, smallest units).",
-      "IDEMPOTENCY_CONFLICT": "This key was already used for a different grant. Change a field and try again."
+      "IDEMPOTENCY_CONFLICT": "This key was already used for a different grant. Change a field and try again.",
+      "VALIDATION_FAILED": "The server refused these values. Check that amounts are in range (a maximum is not below its minimum) and that the code, chain or contract is not already registered.",
+      "INVALID_REQUEST": "Check the form: a value is missing or not valid."
     },
     "roles": {
       "admin": "Admin",
@@ -834,6 +876,28 @@
       "resume": {
         "button": "Resume",
         "done": "{symbol} resumed."
+      },
+      "mmBot": {
+        "title": "Market-maker bot",
+        "running": "Quoting",
+        "stopped": "Stopped",
+        "disabled": "Not enabled",
+        "disabledNote": "The bot is off on this deploy (MM_ENABLED).",
+        "member": "Member",
+        "symbols": "Markets",
+        "inventory": "Net inventory",
+        "noInventory": "No fills yet.",
+        "stop": {
+          "button": "Stop bot",
+          "title": "Stop the market-maker bot?",
+          "body": "The bot cancels all its orders and stays out until you start it again.",
+          "confirm": "Stop bot",
+          "done": "The bot is stopped."
+        },
+        "start": {
+          "button": "Start bot",
+          "done": "The kill switch is off."
+        }
       }
     },
     "binary": {
@@ -905,6 +969,12 @@
       "reject": "Reject",
       "approveTitle": "Approve withdrawal",
       "rejectTitle": "Reject withdrawal",
+      "replace": "Replace fee",
+      "fail": "Mark failed",
+      "replaceTitle": "Replace the transaction",
+      "failTitle": "Fail the withdrawal",
+      "replaceHint": "The same transaction is signed again with a higher fee and sent on the next pass.",
+      "failHint": "The held amount returns to the member. A signed withdrawal can be failed only once another transaction has used its nonce.",
       "reason": "Reason (shown to the member)",
       "dualHint": "a second approver is still needed",
       "columns": {
@@ -943,7 +1013,6 @@
       "pausedBy": "Paused by {by} at {at}",
       "disabledNote": "The faucet is off on this deploy (the flag changes with a restart). Totals stay readable; grants are refused.",
       "empty": "No grants yet.",
-      "loading": "Loading…",
       "granted": "Granted. The audit entry faucet.grant was written.",
       "columns": {
         "asset": "Asset",
@@ -961,6 +1030,11 @@
         "amount": "Amount",
         "hint": "A grant is capped by the per-top-up maximum and not by the daily cap.",
         "submit": "Grant"
+      },
+      "pauseConfirm": {
+        "title": "Pause member top-ups?",
+        "body": "No member can top up until you resume. Staff grants still work.",
+        "confirm": "Pause top-ups"
       }
     },
     "futuresRisk": {
@@ -998,7 +1072,8 @@
         "maxLeverage": "Max leverage",
         "mmr": "Maintenance margin",
         "fees": "Maker / taker fee",
-        "last": "Last price"
+        "last": "Last price",
+        "marginType": "Margin type"
       },
       "positions": {
         "hint": "Open positions, the highest margin ratio first. A ratio of 1 or more is liquidated.",
@@ -1044,6 +1119,10 @@
           "TRADING": "Trading",
           "REDUCE_ONLY": "Reduce only",
           "HALTED": "Halted"
+        },
+        "marginType": {
+          "ISOLATED": "Isolated",
+          "CROSS": "Cross"
         }
       }
     },
@@ -1333,7 +1412,12 @@
       "EXPORT_RATE_LIMITED": "You can request your data once every 24 hours. Try again later.",
       "EXPORT_EXPIRED": "This download has expired. Request a new one.",
       "EXPORT_NOT_READY": "Your file is not ready yet.",
-      "STEP_UP_REQUIRED": "Confirm with the code from your email first."
+      "STEP_UP_REQUIRED": "Confirm with the code from your email first.",
+      "INVALID_CREDENTIALS": "That password isn't right.",
+      "WEAK_PASSWORD": "Use 8 to 128 characters for your password.",
+      "PASSWORD_ALREADY_SET": "You already have a password. Change it instead.",
+      "PASSWORD_NOT_SET": "Set a password first.",
+      "AUTH_METHOD_DISABLED": "This option is turned off on this server."
     },
     "analytics": {
       "title": "Privacy",
@@ -1355,14 +1439,29 @@
       "title": "Email",
       "label": "Tips, news and offers by email",
       "consent": "Get occasional emails from Oxbourse with tips, news and offers. At most one a week; unsubscribe at any time. Account and safety emails are always sent."
+    },
+    "password": {
+      "title": "Password",
+      "isSet": "Set",
+      "notSet": "Not set",
+      "set": "Set password",
+      "change": "Change password",
+      "setTitle": "Set a password",
+      "setBody": "Sign in with your email and this password from now on.",
+      "changeTitle": "Change password",
+      "changeBody": "Enter your current password, then the new one. Your other devices are signed out.",
+      "current": "Current password",
+      "new": "New password",
+      "save": "Save",
+      "cancel": "Cancel",
+      "saved": "Password saved."
     }
   },
   "marketing": {
     "tagline": "Open-source crypto exchange",
-    "title": "An open-source crypto exchange you can host yourself",
-    "subtitle": "Binary options, spot and perpetuals on one ledger. EVM Sepolia testnet only.",
+    "title": "Trade crypto on an exchange you can run yourself",
+    "subtitle": "Spot, perpetual futures, binary options and copy trading on one double-entry ledger. Open source, on the Sepolia testnet with demo USDT.",
     "description": "Oxbourse is an open-source, self-hostable crypto exchange: binary options, spot, perpetuals and copy trading on one double-entry ledger.",
-    "signIn": "Sign in",
     "unsubscribe": {
       "intro": "Stop getting tips, news and offers from Oxbourse by email. Account and safety emails are not affected.",
       "confirm": "Unsubscribe",
@@ -1371,12 +1470,74 @@
       "invalid": "This unsubscribe link is not valid. Open the latest email again, or turn emails off in the app under Settings.",
       "home": "Go to Oxbourse",
       "title": "Unsubscribe"
+    },
+    "getStarted": "Get started",
+    "tradeNow": "Trade now",
+    "points": {
+      "openSource": "Open source, MIT",
+      "selfHosted": "Self-hostable",
+      "demo": "Demo USDT, no real money"
+    },
+    "products": {
+      "title": "Every product on one ledger",
+      "subtitle": "One account and one balance sheet; every trade is double-entry.",
+      "spot": {
+        "title": "Spot",
+        "body": "An order book with limit and market orders, live depth and trades."
+      },
+      "futures": {
+        "title": "USDT-M futures",
+        "body": "Perpetuals with cross or isolated margin, funding and liquidation."
+      },
+      "binary": {
+        "title": "Binary options",
+        "body": "Call or put on a short round; you know the payout before you buy."
+      },
+      "copy": {
+        "title": "Copy trading",
+        "body": "Follow a lead trader and mirror their positions in your own copy wallet."
+      },
+      "faucet": {
+        "title": "Demo faucet",
+        "body": "Top up test USDT whenever your demo balance runs low."
+      }
+    },
+    "cta": {
+      "title": "Get demo USDT and place your first trade",
+      "body": "Sign in with your email, top up from the faucet and trade with nothing at stake.",
+      "action": "Start trading"
     }
   },
   "app": {
     "home": {
       "title": "Home",
-      "welcome": "Welcome to Oxbourse. Pick up where you left off."
+      "welcome": "Welcome to Oxbourse. Pick up where you left off.",
+      "links": {
+        "spot": {
+          "title": "Spot trading",
+          "body": "Buy and sell BTC on the order book."
+        },
+        "futures": {
+          "title": "Futures",
+          "body": "Trade USDT perpetuals with leverage."
+        },
+        "binary": {
+          "title": "Binary options",
+          "body": "Call Up or Down on 1 and 5 minute rounds."
+        },
+        "copy": {
+          "title": "Copy trading",
+          "body": "Follow a lead trader automatically."
+        },
+        "wallet": {
+          "title": "Wallet",
+          "body": "Balances, transfers, deposits and withdrawals."
+        },
+        "faucet": {
+          "title": "Demo faucet",
+          "body": "Top up your wallet with free demo funds."
+        }
+      }
     },
     "wallet": {
       "title": "Wallet"
@@ -1443,7 +1604,10 @@
       "ADDRESS_NOT_WHITELISTED": "This address is not on your whitelist, or it is not usable yet (24 hours after adding).",
       "DEPOSIT_DISABLED": "Deposits of this asset are off right now.",
       "DEPOSIT_UNAVAILABLE": "Deposit addresses are unavailable right now. Try again later.",
-      "WITHDRAWALS_DISABLED_DEMO": "Withdrawals are disabled while demo mode is on."
+      "WITHDRAWALS_DISABLED_DEMO": "Withdrawals are disabled on this demo deployment.",
+      "ADDRESS_EXISTS": "This address is already in your list.",
+      "WHITELIST_FULL": "Your list is full. Remove an address first.",
+      "ASSET_NOT_FOUND": "This network is not available."
     },
     "deposit": {
       "open": "Deposit",
@@ -1487,12 +1651,41 @@
         "REJECTED": "Rejected",
         "FAILED": "Failed"
       }
+    },
+    "addresses": {
+      "title": "Withdraw address book",
+      "description": "Save the addresses you withdraw to. A new address can be used 24 hours after you add it, and every change is confirmed with an email code.",
+      "descriptionPassword": "Save the addresses you withdraw to. A new address can be used 24 hours after you add it, and every change is confirmed with your password.",
+      "onlyListed": "Withdraw only to addresses in this list",
+      "empty": "No saved addresses yet.",
+      "label": "Label (optional)",
+      "add": "Add address",
+      "remove": "Remove",
+      "removeLabel": "Remove address {address}",
+      "usable": "Usable",
+      "usableFrom": "Usable from {time}",
+      "confirmTitle": "Confirm the change",
+      "codeSent": "We emailed you a 6-digit code to confirm this change.",
+      "confirm": "Confirm",
+      "added": "Address added.",
+      "removed": "Address removed.",
+      "turnedOn": "Withdrawals now go only to listed addresses.",
+      "turnedOff": "Withdrawals can go to any address."
+    },
+    "estimate": {
+      "label": "Estimated total value",
+      "partial": "Assets without a market price are not counted."
+    },
+    "stepUp": {
+      "passwordLabel": "Password",
+      "passwordPrompt": "Enter your password to confirm."
     }
   },
   "chart": {
     "interval": "Interval",
     "label": "{symbol} candlestick chart",
     "retry": "Retry",
+    "indexUntilFirstTrade": "No trades yet. The chart shows the index price.",
     "intervals": {
       "1m": "1m",
       "5m": "5m",
@@ -1500,7 +1693,9 @@
       "1h": "1h",
       "4h": "4h",
       "1d": "1D"
-    }
+    },
+    "empty": "No trades yet",
+    "emptyHint": "Candles appear here as soon as this market trades."
   },
   "spotMarket": {
     "colorBlind": "Colour-blind colours",
@@ -1515,7 +1710,8 @@
       "asks": "Asks (sell orders)",
       "bids": "Bids (buy orders)",
       "loading": "Loading the order book…",
-      "failed": "The order book could not load."
+      "failed": "The order book could not load.",
+      "empty": "No orders on the book yet."
     },
     "trades": {
       "title": "Recent trades",
@@ -1526,6 +1722,7 @@
     "title": "{symbol} spot trading",
     "market": "Market",
     "lastPrice": "Last price",
+    "indexPrice": "Index price",
     "halted": "Halted",
     "unknown": "This market doesn't exist",
     "unknownHint": "There is no spot market called {symbol}. Pick one from the list above.",
@@ -1565,6 +1762,21 @@
       },
       "signIn": "Sign in to trade.",
       "placed": "Order sent.",
+      "rejected": "The order was rejected: {reason}",
+      "rejectReasons": {
+        "duplicate_order": "An order with this client id is already open.",
+        "zero_size": "The quantity is too small.",
+        "zero_price": "The price must be above zero.",
+        "overflow": "The order is too large to place.",
+        "post_only_would_take": "A post-only order would take liquidity at this price.",
+        "fok_unfillable": "A fill-or-kill order could not be filled in full.",
+        "no_liquidity": "There is no liquidity for a market order.",
+        "deadline_passed": "The order arrived after its deadline.",
+        "unknown_symbol": "This market is not available.",
+        "malformed": "The order could not be read.",
+        "engine_unavailable": "The market is unavailable right now. Try again.",
+        "unknown": "The order was rejected."
+      },
       "issues": {
         "PRICE_REQUIRED": "Enter a price.",
         "QUANTITY_REQUIRED": "Enter a quantity.",
@@ -1629,6 +1841,27 @@
       "ENGINE_BUSY": "The market is busy. Try again in a moment.",
       "ENGINE_UNAVAILABLE": "The market is not reachable. Try again in a moment.",
       "IDEMPOTENCY_CONFLICT": "This order key was already used for a different order. Try again."
+    },
+    "overview": {
+      "title": "Markets",
+      "tape": "Market prices",
+      "tabs": {
+        "hot": "Hot",
+        "gainers": "Gainers",
+        "losers": "Losers",
+        "new": "New"
+      },
+      "pair": "Pair",
+      "last": "Last price",
+      "change": "24h change",
+      "empty": "No markets yet",
+      "emptyHint": "Markets show here once an operator lists them."
+    },
+    "panels": {
+      "label": "Market panels",
+      "chart": "Chart",
+      "book": "Order book",
+      "trades": "Trades"
     }
   },
   "binary": {
@@ -1644,7 +1877,11 @@
     "mode": {
       "label": "Trading mode",
       "paper": "Paper",
-      "real": "Live"
+      "real": "Live",
+      "switchTo": {
+        "paper": "Switch to Paper",
+        "real": "Switch to Live"
+      }
     },
     "balance": {
       "binary": "Binary wallet",
@@ -1695,7 +1932,9 @@
         "lost": "Lost",
         "tie": "Tie",
         "void": "Refunded"
-      }
+      },
+      "awaitingOpen": "Waiting for the round to lock",
+      "awaitingClose": "at close"
     },
     "history": {
       "title": "Round history",
@@ -1738,7 +1977,7 @@
       "FAUCET_DISABLED": "The demo faucet is not available on this deploy.",
       "FAUCET_PAUSED": "The faucet is paused by staff. Try again later.",
       "FAUCET_ASSET_UNAVAILABLE": "This asset cannot be topped up right now.",
-      "FAUCET_LIMIT_EXCEEDED": "Over the limit. The limit is {limit} and {remaining} is left today (smallest units).",
+      "FAUCET_LIMIT_EXCEEDED": "Over the limit. The limit is {limit} and you can add {remaining} now.",
       "RATE_LIMITED": "Too many top-ups. Try again in {seconds} seconds.",
       "IDEMPOTENCY_CONFLICT": "This request was already used with a different amount. Close the dialog and try again.",
       "INVALID_REQUEST": "Enter an amount above zero, within the asset's decimals."
@@ -1834,6 +2073,21 @@
           "LONG": "Close long {asset}",
           "SHORT": "Close short {asset}"
         }
+      },
+      "rejected": "Order rejected: {reason}",
+      "rejectReasons": {
+        "duplicate_order": "An order with this client id is already open.",
+        "zero_size": "The quantity is too small.",
+        "zero_price": "The price must be above zero.",
+        "overflow": "The order is too large to place.",
+        "post_only_would_take": "A post-only order would take liquidity at this price.",
+        "fok_unfillable": "A fill-or-kill order could not be filled in full.",
+        "no_liquidity": "There is no liquidity for a market order.",
+        "deadline_passed": "The order arrived after its deadline.",
+        "unknown_symbol": "This market is not available.",
+        "malformed": "The order could not be read.",
+        "engine_unavailable": "The market is unavailable right now. Try again.",
+        "unknown": "The order was rejected."
       }
     },
     "errors": {
@@ -1848,7 +2102,16 @@
       "ENGINE_UNAVAILABLE": "The market is not reachable. Try again in a moment.",
       "IDEMPOTENCY_CONFLICT": "This order key was already used for a different order. Try again.",
       "REDUCE_ONLY_REJECTED": "There is no position on this side to close or reduce.",
-      "MARGIN_TYPE_LOCKED": "Close your position and cancel your open orders on this market before changing the margin type."
+      "MARGIN_TYPE_LOCKED": "Close your position and cancel your open orders on this market before changing the margin type.",
+      "INSUFFICIENT_MARGIN": "Not enough margin for this order or change.",
+      "LEVERAGE_TOO_HIGH": "This leverage is above what a position of this size allows. Lower the leverage or the size.",
+      "NO_MARK_PRICE": "There is no mark price for this market right now. Try again in a moment.",
+      "WOULD_IMMEDIATELY_TRIGGER": "The stop price is already reached, so the order would trigger at once. Move the stop price.",
+      "MARKET_REDUCE_ONLY": "This market only accepts orders that reduce a position right now.",
+      "MARGIN_TYPE_CROSS": "A cross position has no margin of its own to add or remove.",
+      "NO_POSITION": "You have no position on this market.",
+      "ORDER_NOT_OPEN": "This order is already filled or cancelled.",
+      "VALIDATION_FAILED": "The order was refused. Check its type, prices and quantity."
     },
     "modes": {
       "title": "Margin and position mode",
@@ -1879,6 +2142,47 @@
       },
       "range": "{floor} – {cap}",
       "above": "Above {floor}"
+    },
+    "orders": {
+      "title": "Open orders",
+      "empty": "No open orders",
+      "time": "Time",
+      "side": "Side",
+      "type": "Type",
+      "price": "Price",
+      "stopPrice": "Stop price",
+      "quantity": "Quantity",
+      "filled": "Filled",
+      "status": "Status",
+      "wholePosition": "Whole position",
+      "cancel": "Cancel",
+      "cancelAll": "Cancel all",
+      "cancelOrder": "Cancel {side} order of {quantity} on {symbol}",
+      "cancelled": "Order cancelled.",
+      "cancelledAll": "All orders cancelled.",
+      "more": "Load more",
+      "types": {
+        "LIMIT": "Limit",
+        "MARKET": "Market",
+        "STOP_MARKET": "Stop market",
+        "STOP_LIMIT": "Stop limit",
+        "TAKE_PROFIT": "Take profit",
+        "STOP_LOSS": "Stop loss"
+      },
+      "statuses": {
+        "UNTRIGGERED": "Waiting for trigger",
+        "PENDING": "Pending",
+        "NEW": "Open",
+        "PARTIALLY_FILLED": "Partly filled",
+        "FILLED": "Filled",
+        "CANCELED": "Cancelled",
+        "EXPIRED": "Expired",
+        "REJECTED": "Rejected"
+      }
+    },
+    "picker": {
+      "contract": "Contract",
+      "empty": "No markets yet"
     }
   },
   "futuresPositions": {
@@ -2105,8 +2409,10 @@
       "noShares": "No profit share earned yet.",
       "applied": "Applied on {date}",
       "reason": "Staff note:",
-      "none": "You are not a lead trader.",
-      "noneHint": "Apply to become a lead trader to open a portfolio."
+      "sideType": "Side and type",
+      "filled": "Filled / quantity",
+      "entry": "Entry price",
+      "actions": "Actions"
     },
     "errors": {
       "LEAD_NOT_ELIGIBLE": "Your account does not meet the lead trader requirements yet.",
@@ -2128,6 +2434,32 @@
       "VALIDATION_FAILED": "Check the values: amounts, percents and the risk notice.",
       "IDEMPOTENCY_CONFLICT": "This request was already sent with other values. Reload and try again.",
       "NOT_FOUND": "Nothing to show here."
+    },
+    "apply": {
+      "title": "Apply to become a lead trader",
+      "requirements": "You need an account at least {days} days old, at least {balance} USDT in your futures wallet and {trades} closed futures trades. Staff review each application.",
+      "nickname": "Nickname",
+      "nicknameHint": "{min} to {max} characters. Other members see it.",
+      "bio": "About you (optional)",
+      "submit": "Send application",
+      "done": "Your application was sent."
+    },
+    "orderType": {
+      "LIMIT": "Limit",
+      "MARKET": "Market",
+      "STOP_MARKET": "Stop market",
+      "STOP_LIMIT": "Stop limit",
+      "TAKE_PROFIT": "Take profit",
+      "STOP_LOSS": "Stop loss"
+    },
+    "positionDirection": {
+      "LONG": "Long",
+      "SHORT": "Short",
+      "FLAT": "Flat"
+    },
+    "stopReason": {
+      "max_loss": "Max loss stop reached",
+      "unknown": "Copying was stopped"
     }
   },
   "copyLeaderboard": {

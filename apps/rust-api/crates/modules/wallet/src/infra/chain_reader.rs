@@ -93,6 +93,7 @@ impl ChainReader for EvmChain {
                 block_hash: t.block_hash.to_hex(),
                 tx_hash: t.tx_hash.to_hex(),
                 log_index: None,
+                position: None,
             })
             .collect();
         Ok(Some((header(&b), txs)))
@@ -128,6 +129,7 @@ impl ChainReader for EvmChain {
                 block_hash: l.block_hash.to_hex(),
                 tx_hash: l.tx_hash.to_hex(),
                 log_index: Some(l.log_index),
+                position: None,
             })
             .collect())
     }

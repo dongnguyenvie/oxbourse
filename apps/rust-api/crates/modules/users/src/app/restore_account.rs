@@ -86,9 +86,9 @@ impl UseCases {
         self.restore_in(&mut tx, &user_id, status, now).await?;
         tx.commit().await?;
         if let Err(e) = self.jobs.cancel(&purge_job_id(&user_id, purge_after)).await {
-            tracing::warn!(member_id = %user_id, error = %e, "purge job cancel failed");
+            tracing::warn!(member_id = %user_id, error = %e, "users: purge job cancel failed");
         }
-        tracing::info!(member_id = %user_id, "account_restored");
+        tracing::info!(member_id = %user_id, "users: account restored");
         if status == MemberStatus::Suspended.as_str() && m.suspended_until.is_none_or(|u| u > now) {
             return Err(account_suspended(m.suspended_until));
         }

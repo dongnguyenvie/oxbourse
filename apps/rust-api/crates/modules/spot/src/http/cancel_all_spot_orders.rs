@@ -41,6 +41,7 @@ pub struct CancelAllSpotOrdersResponse {
     responses(
         (status = 200, description = "Every market answered", body = CancelAllSpotOrdersResponse),
         (status = 202, description = "Durable on the log, a market not answered yet: list the open orders (XAP-5)", body = CancelAllSpotOrdersResponse),
+        (status = 404, description = "No such spot market, or one on no engine shard: UNKNOWN_SYMBOL", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
         oxb_kernel_http::openapi::Unauthorized,
         oxb_kernel_http::openapi::ValidationFailed
     )
@@ -67,9 +68,4 @@ pub(super) async fn cancel_all_spot_orders(
     ))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: POST /v1/spot/orders/cancel-all answers its contract and the problem codes"]
-    fn cancel_all_spot_orders_http() {}
-}
+// Tested through the router in `crates/app/tests/operations_http.rs` (OXB-15.32, ENG-444).

@@ -36,13 +36,13 @@ async function confirm() {
 </script>
 
 <template>
-  <div class="mx-auto w-full max-w-xl px-4 py-10 sm:px-6 sm:py-14">
-    <h1 class="font-display text-3xl font-bold text-foreground">{{ $t('marketing.unsubscribe.title') }}</h1>
+  <div class="page-container py-10 *:max-w-xl sm:py-14">
+    <h1 class="text-3xl font-bold text-foreground">{{ $t('marketing.unsubscribe.title') }}</h1>
     <Card class="mt-8">
       <CardContent class="space-y-4">
         <template v-if="state === 'done'">
           <div class="flex items-start gap-3">
-            <CheckCircle2 class="mt-0.5 size-5 shrink-0 text-primary" />
+            <CheckCircle2 class="mt-0.5 size-5 shrink-0 text-link" />
             <p>{{ $t('marketing.unsubscribe.done') }}</p>
           </div>
           <p class="text-sm text-muted-foreground">{{ $t('marketing.unsubscribe.doneHint') }}</p>

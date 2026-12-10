@@ -38,7 +38,12 @@ pub struct ListFuturesOrderHistoryQuery {
     summary = "Every futures order of the member, newest first",
     security(("memberBearer" = [])),
     params(ListFuturesOrderHistoryQuery),
-    responses((status = 200, description = "OK", body = PageFuturesOrderBody), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
+    responses(
+        (status = 200, description = "OK", body = PageFuturesOrderBody),
+        (status = 400, description = "A malformed `after`: INVALID_CURSOR", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::Unauthorized,
+        oxb_kernel_http::openapi::ValidationFailed
+    )
 )]
 pub(super) async fn list_futures_order_history(
     State(cases): State<Arc<UseCases>>,
@@ -62,9 +67,4 @@ pub(super) async fn list_futures_order_history(
     }))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: GET /v1/futures/orders answers its contract and the problem codes"]
-    fn list_futures_order_history_http() {}
-}
+// Tested through the router in `crates/app/tests/operations_http.rs` (OXB-15.32, ENG-444).

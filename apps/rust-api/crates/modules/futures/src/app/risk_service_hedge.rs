@@ -5,8 +5,9 @@
 //! `LIQUIDATION_ORDER_BIT`): one-way ids from the start sequence (ms × 2¹⁶, below 2⁵⁷), the long
 //! side's with bit 61 set and the short side's with bit 62 set, so the three never meet. A
 //! liquidation order on `sell` closes a long and on `buy` a short, which is how the futures
-//! projector finds the side its fills settle (RSK-25). Hedge positions hold no conditional order
-//! (not available in hedge mode yet), so their liquidations cancel no trigger.
+//! projector finds the side its fills settle (RSK-25). Conditional orders carry a position side
+//! (FUT-7): there is one trigger book per side ([`SideBooks`]), and a side's liquidation expires
+//! that side's untriggered orders.
 
 use std::collections::BTreeMap;
 
@@ -87,13 +88,22 @@ impl HedgeLiquidators {
             .collect())
     }
 
-    /// A liquidation order of `side` ended or was never sent (RSK-24, RSK-52).
-    pub(super) fn end(&mut self, side: PositionSide, id: OrderId) {
+    /// The liquidator of `side`; `None` for the one-way side, which is not a hedge side.
+    pub(super) fn side(&self, side: PositionSide) -> Option<&Liquidator> {
         match side {
-            PositionSide::Long => self.long.on_order_ended(id),
-            PositionSide::Short => self.short.on_order_ended(id),
-            PositionSide::Both => false,
-        };
+            PositionSide::Long => Some(&self.long),
+            PositionSide::Short => Some(&self.short),
+            PositionSide::Both => None,
+        }
+    }
+
+    /// [`HedgeLiquidators::side`], mutable.
+    pub(super) fn side_mut(&mut self, side: PositionSide) -> Option<&mut Liquidator> {
+        match side {
+            PositionSide::Long => Some(&mut self.long),
+            PositionSide::Short => Some(&mut self.short),
+            PositionSide::Both => None,
+        }
     }
 
     /// A liquidation order ended (RSK-24); false when neither side holds it.

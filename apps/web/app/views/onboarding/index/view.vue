@@ -102,9 +102,7 @@ async function leave() {
             <div class="bg-brand h-full rounded-full transition-all" :style="{ width: `${progress}%` }" />
           </div>
         </div>
-        <CardTitle class="font-display text-26 leading-tight font-bold">{{
-          $t(`onboarding.${stepKey}.title`)
-        }}</CardTitle>
+        <CardTitle class="text-26 leading-tight font-bold">{{ $t(`onboarding.${stepKey}.title`) }}</CardTitle>
         <CardDescription>{{ $t(`onboarding.${stepKey}.subtitle`) }}</CardDescription>
       </CardHeader>
       <CardContent class="flex flex-col gap-4">

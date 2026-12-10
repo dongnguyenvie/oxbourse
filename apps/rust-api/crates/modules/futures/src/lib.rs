@@ -21,10 +21,16 @@ pub mod infra;
 
 use std::sync::Arc;
 
-use oxb_kernel_platform::{BackgroundTask, Deps, Module, ModuleRouter};
+use oxb_infra_queue::HandlerOptions;
+use oxb_kernel_platform::{
+    BackgroundTask, Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError,
+};
 use oxb_mod_realtime_port::{Event, Source};
 
-use crate::app::{Audit, Book, Depth, Engine, Feeds, Funds, Matching, Risk, Signer, UseCases};
+use crate::app::{Book, Depth, Engine, Feeds, Funds, Matching, Risk, Signer, UseCases};
+use crate::domain::jobs::{
+    SWEEP_PENDING_ORDERS, SWEEP_PENDING_ORDERS_CRON, SWEEP_PENDING_ORDERS_SCHEDULE,
+};
 use crate::http::compat::Compat;
 
 /// What the module consumes of other modules, engines and services (ENG-583).
@@ -37,8 +43,6 @@ pub struct Providers {
     pub risk: Arc<dyn Risk>,
     /// The mark and funding logs of the risk service (RSK-8, RSK-32).
     pub feeds: Arc<dyn Feeds>,
-    /// The audit log of staff actions (XAD-32).
-    pub audit: Arc<dyn Audit>,
     /// The ledger's insurance fund, read-only (XAD-32).
     pub book: Arc<dyn Book>,
     /// The check of signed compat requests (XAP-7, XAP-30).
@@ -69,10 +73,10 @@ impl FuturesModule {
                 shards: deps.config.engine.shards.clone(),
                 max_inflight: deps.config.engine.max_inflight,
                 liq_fee_bps: deps.config.engine.liq_fee_bps,
+                place_ttl: deps.config.engine.futures_place_ttl,
             },
             providers.risk,
             providers.feeds,
-            providers.audit,
             providers.book,
             providers.depth,
             deps.realtime.clone(),
@@ -89,6 +93,11 @@ impl FuturesModule {
 }
 
 impl FuturesModule {
+    /// The module's use cases, for an adapter that forwards to them (ENG-583).
+    pub fn use_cases(&self) -> Arc<UseCases> {
+        Arc::clone(&self.cases)
+    }
+
     /// The `risk` service of the perp markets (RSK-28) on this module's use cases until `stop`
     /// resolves: mark, funding, liquidation and triggers ([`app::run_risk`]); the role that starts
     /// it hands over the perp books of the market-data module (`board`).
@@ -130,6 +139,29 @@ impl Module for FuturesModule {
         Some(http::compat::router(self.compat.clone()))
     }
 
+    /// `futures.sweep-pending-orders`, every minute (FUT-12).
+    fn jobs(&self, jobs: &mut JobRegistry, _outbox: &dyn EventRouter) -> Result<(), QueueError> {
+        {
+            let cases = self.cases.clone();
+            jobs.register_typed(
+                SWEEP_PENDING_ORDERS,
+                HandlerOptions::default(),
+                move |_payload: serde_json::Value, _job| {
+                    let cases = cases.clone();
+                    async move { cases.run_sweep_pending_orders().await }
+                },
+            )?;
+            jobs.schedule(
+                SWEEP_PENDING_ORDERS_SCHEDULE,
+                SWEEP_PENDING_ORDERS_CRON,
+                SWEEP_PENDING_ORDERS,
+                &serde_json::json!({}),
+            )?;
+        }
+        // gen:jobs
+        Ok(())
+    }
+
     /// One projector per perp shard (FUT-13).
     fn background(&self) -> Vec<BackgroundTask> {
         self.cases
@@ -149,9 +181,5 @@ impl Source for FuturesEvents {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: router exposes the operations of the module under tag futures"]
-    fn router_operations() {}
-}
+// The operations and their tags are checked in `crates/app/tests/module_router_tags.rs`
+// (OXB-15.37, ENG-585).

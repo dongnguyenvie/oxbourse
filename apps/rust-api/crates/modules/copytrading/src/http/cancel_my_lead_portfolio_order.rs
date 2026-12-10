@@ -1,14 +1,14 @@
-//! `cancelMyLeadPortfolioOrder`: `DELETE /v1/copy/lead-portfolio/me/orders/{orderId}`.
+//! `cancelMyLeadPortfolioOrder`: `DELETE /v1/copy/lead-portfolios/me/orders/{orderId}`.
 
 use std::sync::Arc;
 
 use axum::extract::State;
 use axum::http::StatusCode;
-use oxb_kernel_http::{HttpResult, Json, MemberAuth, Path};
+use oxb_kernel_http::{HttpResult, Json, OrderMemberAuth, Path};
 use serde::Deserialize;
 use utoipa::IntoParams;
 
-use super::lead_desk_schemas::{OrderBody, answered_status};
+use super::lead_desk_schemas::{LeadPortfolioOrderResponse, answered_status};
 use super::schemas::{invalid, member_id};
 use crate::app::UseCases;
 
@@ -24,22 +24,28 @@ pub struct CancelMyLeadPortfolioOrderPath {
 
 #[utoipa::path(
     delete,
-    path = "/copy/lead-portfolio/me/orders/{orderId}",
+    path = "/copy/lead-portfolios/me/orders/{orderId}",
     operation_id = "cancelMyLeadPortfolioOrder",
     tag = "copytrading",
     summary = "Cancel an open order of my lead portfolio; 202 when the engine has not answered within 1 s",
     security(("memberBearer" = [])),
     params(CancelMyLeadPortfolioOrderPath),
     responses(
-        (status = 200, description = "The order as it stands", body = OrderBody),
-        (status = 202, description = "The cancel is on the log, not answered yet (XAP-5)", body = OrderBody)
+        (status = 200, description = "The order as it stands", body = LeadPortfolioOrderResponse),
+        (status = 202, description = "The cancel is on the log, not answered yet (XAP-5)", body = LeadPortfolioOrderResponse),
+        oxb_kernel_http::openapi::Unauthorized,
+        (status = 404, description = "I have no lead portfolio: NOT_FOUND", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        (status = 409, description = "ORDER_NOT_OPEN (an unknown order id too)", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::ValidationFailed,
+        oxb_kernel_http::openapi::RateLimited,
+        (status = 503, description = "The engine's or the risk service's logs cannot be reached: ENGINE_UNAVAILABLE", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema)
     )
 )]
 pub(super) async fn cancel_my_lead_portfolio_order(
     State(cases): State<Arc<UseCases>>,
-    auth: MemberAuth,
+    OrderMemberAuth(auth): OrderMemberAuth,
     Path(path): Path<CancelMyLeadPortfolioOrderPath>,
-) -> HttpResult<(StatusCode, Json<OrderBody>)> {
+) -> HttpResult<(StatusCode, Json<LeadPortfolioOrderResponse>)> {
     let order_id = path
         .order_id
         .parse::<i64>()

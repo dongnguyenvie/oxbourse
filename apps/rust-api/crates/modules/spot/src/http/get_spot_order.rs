@@ -39,9 +39,4 @@ pub(super) async fn get_spot_order(
     Ok(Json(out.into()))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: GET /v1/spot/orders/{orderId} answers its contract and the problem codes"]
-    fn get_spot_order_http() {}
-}
+// Tested through the router in `crates/app/tests/operations_http.rs` (OXB-15.32, ENG-444).

@@ -25,8 +25,6 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use oxb_infra_audit::AuditWriter;
-use oxb_infra_events::Publisher;
-use oxb_infra_queue::Queue;
 use oxb_infra_realtime::{Sender, StreamSender};
 use oxb_kernel_core::{AppError, Clock};
 use oxb_kernel_db::{Conn, Db, DbError, Tx};
@@ -37,7 +35,7 @@ use uuid::Uuid;
 
 use crate::domain::orders::Side;
 use crate::domain::rounds::{IndexTick, RoundTimes};
-use crate::domain::settlement::{OrderSide, OrderStatus};
+use crate::domain::settlement::OrderStatus;
 
 /// What the module needs of market data: the index ticks of a symbol (MKD-2, MKD-4).
 #[async_trait]
@@ -145,9 +143,9 @@ pub struct BetRound {
     pub min_stake: i128,
     pub max_stake: i128,
     pub max_exposure: i128,
-    /// Σ potential payouts of the UP orders (BIN-15).
+    /// Σ potential payouts of the UP orders of the book asked for (BIN-15, PAP-7).
     pub up_potential: i128,
-    /// Σ potential payouts of the DOWN orders (BIN-15).
+    /// Σ potential payouts of the DOWN orders of the book asked for (BIN-15, PAP-7).
     pub down_potential: i128,
 }
 
@@ -184,12 +182,14 @@ pub struct NewOrder {
 /// The tables `binary_rounds` and `binary_orders` as an order uses them (BIN-10, BIN-15).
 #[async_trait]
 pub trait OrderRepository: Send + Sync {
-    /// The round with its symbol, locked until the transaction ends so that two orders on one round
-    /// check the exposure one after the other (BIN-15); `None` when the round does not exist.
+    /// The round with its symbol and the totals of `book`, locked until the transaction ends so
+    /// that two orders on one round check the exposure one after the other (BIN-15); `None` when
+    /// the round does not exist.
     async fn lock_round(
         &self,
         tx: &mut Tx<'_>,
         round_id: Uuid,
+        book: Book,
     ) -> Result<Option<BetRound>, DbError>;
 
     /// The order of the member with that idempotency key, if any (LED-20).
@@ -203,15 +203,13 @@ pub trait OrderRepository: Send + Sync {
     /// Stores the order as `open`; false when the member already has an order with the key.
     async fn insert_order(&self, tx: &mut Tx<'_>, order: &NewOrder) -> Result<bool, DbError>;
 
-    /// Adds an accepted order to the round's totals: `stake` and `potential` payout of `side`.
+    /// Adds an accepted order to the round's totals of its book: its stake and `potential` payout
+    /// on its side (BIN-15, PAP-7).
     async fn add_exposure(
         &self,
         tx: &mut Tx<'_>,
-        round_id: Uuid,
-        side: Side,
-        stake: i128,
+        order: &NewOrder,
         potential: i128,
-        now: DateTime<Utc>,
     ) -> Result<(), DbError>;
 }
 
@@ -254,7 +252,8 @@ pub trait BinaryLedger: Send + Sync {
     /// → `INSUFFICIENT_FUNDS` (LED-6).
     async fn post_stake(&self, tx: &mut Tx<'_>, entry: &StakeEntry) -> Result<(), AppError>;
 
-    /// The id of the enabled asset with `code` (WAL-2), `None` when the registry has none.
+    /// The id of the asset with `code`, enabled or not: settlement of orders already staked
+    /// ignores `enabled` (BIN-13, BIN-14, WAL-2); `None` when the registry has none.
     async fn asset_id(&self, conn: Conn<'_>, code: &str) -> Result<Option<Uuid>, AppError>;
 
     /// Posts the payout as one `binary_payout` entry on the caller's transaction; a key posted
@@ -278,7 +277,7 @@ pub struct OpenOrder {
     pub id: Uuid,
     pub user_id: Uuid,
     pub book: Book,
-    pub side: OrderSide,
+    pub side: Side,
     pub stake: Amount,
     pub payout_rate: Decimal,
 }
@@ -325,7 +324,7 @@ pub trait SettlementRepository: Send + Sync {
     ) -> Result<bool, DbError>;
 }
 
-/// A round as `binaryRounds` and the `binary.round` stream show it (BIN-16). Money is in minor units
+/// A round as `listBinaryRounds` and the `binary.round` stream show it (BIN-16). Money is in minor units
 /// and prices are decimal strings without trailing zeros.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RoundView {
@@ -346,7 +345,7 @@ pub struct RoundView {
     pub down_stake: String,
 }
 
-/// An order of a member as `myBinaryOrders` and the `binary.order` event show it (BIN-16), with the
+/// An order of a member as `listMyBinaryOrders` and the `binary.order` event show it (BIN-16), with the
 /// boundaries and prices of its round.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OrderView {
@@ -373,14 +372,14 @@ pub struct OrderView {
     pub close_price: Option<String>,
 }
 
-/// What narrows `binaryRounds`; `None` is no filter.
+/// What narrows `listBinaryRounds`; `None` is no filter.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RoundQuery {
     pub symbol: Option<String>,
     pub status: Option<String>,
 }
 
-/// What narrows `myBinaryOrders`.
+/// What narrows `listMyBinaryOrders`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OrderQuery {
     /// `real` or `paper`.
@@ -420,16 +419,26 @@ pub trait ViewRepository: Send + Sync {
     /// The next `binary.order` sequence of the member, taken on the transaction that changes the
     /// order so that the numbers follow the commits (XAP-21).
     async fn next_event_seq(&self, tx: &mut Tx<'_>, user_id: Uuid) -> Result<i64, DbError>;
+
+    /// Whether the member has a real-book order placed at or after `since` that settlement
+    /// decided (`won`, `lost` or `tie`; a `void` or `open` one is not): the binary half of the
+    /// trade that clears `UNTRADED_DEPOSIT` (WAL-26).
+    async fn settled_real_stake_since(
+        &self,
+        conn: Conn<'_>,
+        user_id: Uuid,
+        since: DateTime<Utc>,
+    ) -> Result<bool, DbError>;
+
+    /// Whether the member has an `open` order on the paper book (PAP-6), read on `conn` (the
+    /// caller's transaction, so the paper reset sees what it commits with).
+    async fn open_paper_stake(&self, conn: Conn<'_>, user_id: Uuid) -> Result<bool, DbError>;
 }
 
 /// The use cases of the module on their shared components.
-// `jobs` and `events` are read by the use cases later phases add.
-#[allow(dead_code)]
 pub struct UseCases {
     pub(crate) db: Db,
     pub(crate) clock: Arc<dyn Clock>,
-    jobs: Arc<dyn Queue>,
-    events: Arc<dyn Publisher>,
     guards: Arc<Guards>,
     rounds: Arc<dyn RoundRepository>,
     pub(crate) orders: Arc<dyn OrderRepository>,
@@ -447,12 +456,13 @@ pub struct UseCases {
 
 impl UseCases {
     /// Binds the use cases to their components.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "a constructor takes each shared component and port by name"
+    )]
     pub fn new(
         db: Db,
         clock: Arc<dyn Clock>,
-        jobs: Arc<dyn Queue>,
-        events: Arc<dyn Publisher>,
         guards: Arc<Guards>,
         rounds: Arc<dyn RoundRepository>,
         orders: Arc<dyn OrderRepository>,
@@ -468,8 +478,6 @@ impl UseCases {
         Self {
             db,
             clock,
-            jobs,
-            events,
             guards,
             rounds,
             orders,

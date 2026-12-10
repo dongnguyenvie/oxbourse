@@ -1681,9 +1681,9 @@ dependencies = [
 
 [[package]]
 name = "email-encoding"
-version = "0.4.3"
+version = "0.4.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9f690ae2169f2ceb3f45b28b6fcd8fa16839f2f5c8818546774b9425f5f71004"
+checksum = "3a39e1f97267413d1585683852a5abb1dd99046e53ad175512f193565a1edc2b"
 dependencies = [
  "base64 0.23.1",
  "memchr",
@@ -2599,9 +2599,9 @@ dependencies = [
 
 [[package]]
 name = "lettre"
-version = "0.11.25"
+version = "0.11.26"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "15000d8223b52e56d577590183331413c0ef732ebdd9c9b6aebce15824aba899"
+checksum = "35263186e88019728d6587ceb8f70b0ce8fd1b9eb53de5b0707fbf9aecff237e"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -3257,6 +3257,7 @@ dependencies = [
  "oxb_kernel_testkit",
  "oxb_mod_admin",
  "oxb_mod_apikeys",
+ "oxb_mod_apikeys_port",
  "oxb_mod_appconfig",
  "oxb_mod_assets",
  "oxb_mod_assets_port",
@@ -3277,6 +3278,7 @@ dependencies = [
  "oxb_mod_support",
  "oxb_mod_users",
  "oxb_mod_wallet",
+ "oxb_mod_wallet_port",
  "prometheus",
  "rust_decimal",
  "rustls",
@@ -3602,6 +3604,7 @@ dependencies = [
  "apalis-sql",
  "chrono",
  "oxb_kernel_core",
+ "oxb_kernel_testkit",
  "redis",
  "serde",
  "serde_json",
@@ -3744,6 +3747,7 @@ dependencies = [
  "tracing-subscriber",
  "utoipa",
  "utoipa-axum",
+ "uuid",
 ]
 
 [[package]]
@@ -3823,6 +3827,7 @@ dependencies = [
  "oxb_kernel_testkit",
  "oxb_mod_admin_port",
  "oxb_mod_ledger_port",
+ "oxb_mod_wallet_port",
  "rand 0.10.3",
  "serde",
  "serde_json",
@@ -3838,7 +3843,6 @@ dependencies = [
 name = "oxb_mod_admin_port"
 version = "0.0.0"
 dependencies = [
- "oxb_kernel_core",
  "serde_json",
 ]
 
@@ -4109,7 +4113,6 @@ dependencies = [
  "oxb_kernel_db",
  "oxb_kernel_http",
  "oxb_kernel_platform",
- "oxb_mod_admin_port",
  "oxb_mod_apikeys_port",
  "oxb_mod_ledger_port",
  "oxb_mod_marketdata_port",
@@ -4418,6 +4421,7 @@ dependencies = [
  "oxb_kernel_http",
  "oxb_kernel_money",
  "oxb_kernel_platform",
+ "oxb_mod_auth_port",
  "oxb_mod_ledger_port",
  "oxb_mod_wallet_port",
  "serde",
@@ -6982,7 +6986,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.48.0",
 ]
 
 [[package]]

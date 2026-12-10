@@ -2,7 +2,7 @@
 //! transfer bodies, the order choices on the wire (as in the futures operations) and the request
 //! helpers (the `Idempotency-Key` header, decimals, symbols).
 
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::StatusCode;
 use chrono::{DateTime, Utc};
 use oxb_kernel_core::AppError;
 use rust_decimal::Decimal;
@@ -355,6 +355,45 @@ impl From<LeadTransfer> for TransferBody {
     }
 }
 
+// A single order answer (ENG-60, CPY-77): `{ order }`.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct LeadPortfolioOrderResponse {
+    pub order: OrderBody,
+}
+
+impl From<DeskOrder> for LeadPortfolioOrderResponse {
+    fn from(v: DeskOrder) -> Self {
+        Self { order: v.into() }
+    }
+}
+
+// A single position answer (ENG-60, CPY-77): `{ position }`.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct LeadPortfolioPositionResponse {
+    pub position: PositionBody,
+}
+
+impl From<DeskPosition> for LeadPortfolioPositionResponse {
+    fn from(v: DeskPosition) -> Self {
+        Self { position: v.into() }
+    }
+}
+
+// A single transfer answer (ENG-60, CPY-77): `{ transfer }`.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct LeadPortfolioTransferResponse {
+    pub transfer: TransferBody,
+}
+
+impl From<LeadTransfer> for LeadPortfolioTransferResponse {
+    fn from(v: LeadTransfer) -> Self {
+        Self { transfer: v.into() }
+    }
+}
+
 /// 200 when the engine answered, else 202 with the order to poll (XAP-5).
 pub fn answered_status(answered: bool) -> StatusCode {
     if answered {
@@ -364,22 +403,8 @@ pub fn answered_status(answered: bool) -> StatusCode {
     }
 }
 
-/// The `Idempotency-Key` header: required, 1 to 128 printable ASCII characters (XAP-2).
-pub fn idempotency_key(headers: &HeaderMap) -> Result<String, AppError> {
-    let location = "header.Idempotency-Key";
-    let value = headers
-        .get("idempotency-key")
-        .ok_or_else(|| invalid(location, "required"))?
-        .to_str()
-        .map_err(|_| invalid(location, "expected printable ASCII"))?;
-    if !(1..=128).contains(&value.len()) || !value.bytes().all(|b| b.is_ascii_graphic()) {
-        return Err(invalid(
-            location,
-            "expected 1 to 128 printable ASCII characters",
-        ));
-    }
-    Ok(value.to_owned())
-}
+/// The `Idempotency-Key` header (XAP-2).
+pub use oxb_kernel_http::idempotency_key;
 
 /// A decimal above zero.
 pub fn positive(location: &str, raw: &str) -> Result<Decimal, AppError> {

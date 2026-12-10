@@ -36,7 +36,7 @@ Plan: [OXB-7](./plan) · found by [OXB-7.14](./phase-14-test-book-property-tests
 - Modify: `apps/rust-api/crates/modules/apikeys_port/src/lib.rs` (`KeyRequest`),
   `apps/rust-api/crates/modules/apikeys/src/app/verify.rs` (`verify_key`), `apikeys/src/lib.rs`,
   `spot/src/app/mod.rs` (`Signer::verify_key`), `spot/src/http/compat/{mod,stream}.rs`
-  (`Compat::keyed`), `app/src/adapters/spot_signer.rs`, `trading-api.md` XAP-35
+  (`Compat::keyed`), `app/src/adapters/spot_apikeys.rs`, `trading-api.md` XAP-35
 
 ## Steps
 

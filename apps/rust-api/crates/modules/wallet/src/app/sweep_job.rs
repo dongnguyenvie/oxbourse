@@ -41,11 +41,12 @@ use crate::domain::{
 /// Open sweep-path transactions one pass follows at most.
 const OPEN_BATCH: i64 = 100;
 
-/// The gas a mined sweep-path transaction paid, in ledger minor units of the chain's coin
-/// (WAL-33).
+/// The gas a mined transaction of the exchange paid, in ledger minor units of the chain's coin:
+/// a sweep-path one (WAL-33) or a withdrawal (WAL-22). Posted under key `<reference>:gas`.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SweepGas {
-    pub sweep_id: Uuid,
+pub struct ChainGas {
+    /// `sweep:<id>` or `withdrawal:<id>`.
+    pub reference: String,
     pub asset_id: Uuid,
     pub asset_code: String,
     pub amount: Amount,
@@ -75,6 +76,8 @@ pub trait SweepStore: Send + Sync {
         chain_id: i64,
         limit: i64,
     ) -> Result<Vec<Sweep>, DbError>;
+    /// A sweep-path transaction, read without a lock.
+    async fn sweep(&self, conn: Conn<'_>, id: Uuid) -> Result<Option<Sweep>, DbError>;
     /// A sweep-path transaction locked `FOR UPDATE`.
     async fn lock_sweep(&self, conn: Conn<'_>, id: Uuid) -> Result<Option<Sweep>, DbError>;
     /// Whether the deposit address has a `signed` or `broadcast` transaction.
@@ -239,7 +242,7 @@ impl UseCases {
             };
             if let Err(e) = step {
                 t.errors += 1;
-                tracing::error!(sweep_id = %s.id, error = %e, "wallet_sweep_step_failed");
+                tracing::error!(sweep_id = %s.id, error = %e, "wallet: sweep step failed");
             }
         }
 
@@ -247,7 +250,7 @@ impl UseCases {
             Ok(n) => t.alerts += n,
             Err(e) => {
                 t.errors += 1;
-                tracing::error!(chain_id, error = %e, "wallet_hot_limit_check_failed");
+                tracing::error!(chain_id, error = %e, "wallet: hot wallet limit check failed");
             }
         }
 
@@ -284,7 +287,7 @@ impl UseCases {
                             Ok(sent) => t.sent += u32::from(sent),
                             Err(e) => {
                                 t.errors += 1;
-                                tracing::error!(sweep_id = %id, error = %e, "wallet_sweep_step_failed");
+                                tracing::error!(sweep_id = %id, error = %e, "wallet: sweep step failed");
                             }
                         }
                     }
@@ -294,7 +297,7 @@ impl UseCases {
                             Ok(sent) => t.sent += u32::from(sent),
                             Err(e) => {
                                 t.errors += 1;
-                                tracing::error!(sweep_id = %id, error = %e, "wallet_sweep_step_failed");
+                                tracing::error!(sweep_id = %id, error = %e, "wallet: sweep step failed");
                             }
                         }
                     }
@@ -305,7 +308,7 @@ impl UseCases {
                             address = %c.deposit_address,
                             network_id = %c.network_id,
                             error = %e,
-                            "wallet_sweep_sign_failed"
+                            "wallet: sweep signing failed"
                         );
                     }
                 }
@@ -320,7 +323,7 @@ impl UseCases {
             failed = t.failed,
             alerts = t.alerts,
             errors = t.errors,
-            "wallet_sweep_ok"
+            "wallet: sweep ok"
         );
         Ok(())
     }
@@ -377,7 +380,7 @@ impl UseCases {
                 network_id = %c.network_id,
                 balance = %balance,
                 marked,
-                "wallet_sweep_balance_short"
+                "wallet: sweep balance short"
             );
             return Ok(Signed::Skipped);
         }
@@ -424,7 +427,7 @@ impl UseCases {
                     tracing::warn!(
                         chain_id,
                         network_id = %c.network_id,
-                        "wallet_sweep_no_gas_asset: the chain has no native network to pay gas"
+                        "wallet: sweep has no gas asset; the chain has no native network to pay gas"
                     );
                     return Ok(Signed::Skipped);
                 };
@@ -437,7 +440,7 @@ impl UseCases {
                     .estimate_gas(&c.deposit_address, contract, 0, &call.data)
                     .await?
                 else {
-                    tracing::warn!(chain_id, network_id = %c.network_id, "wallet_sweep_reverts: the token sweep reverts on estimate");
+                    tracing::warn!(chain_id, network_id = %c.network_id, "wallet: token sweep reverts on estimate");
                     return Ok(Signed::Skipped);
                 };
                 let gas = gas_limit(estimate).ok_or_else(|| {
@@ -601,7 +604,7 @@ impl UseCases {
     async fn broadcast_sweep(&self, id: Uuid) -> Result<bool, AppError> {
         let s = self
             .sweep_store
-            .lock_sweep(self.db.conn(), id)
+            .sweep(self.db.conn(), id)
             .await?
             .ok_or_else(|| AppError::internal("sweep not found"))?;
         let outcome = match self.writer.send_raw(&s.signed_tx).await? {
@@ -642,7 +645,7 @@ impl UseCases {
         }
         tx.commit().await?;
         if let Some(e) = error {
-            tracing::warn!(sweep_id = %id, error = %e, "wallet_sweep_broadcast_refused");
+            tracing::warn!(sweep_id = %id, error = %e, "wallet: sweep broadcast refused");
         }
         Ok(outcome == SendOutcome::Sent)
     }
@@ -651,7 +654,7 @@ impl UseCases {
     async fn track_sweep(&self, id: Uuid) -> Result<Tracked, AppError> {
         let s = self
             .sweep_store
-            .lock_sweep(self.db.conn(), id)
+            .sweep(self.db.conn(), id)
             .await?
             .ok_or_else(|| AppError::internal("sweep not found"))?;
         let Some(receipt) = self.writer.receipt(&s.tx_hash).await? else {
@@ -695,10 +698,10 @@ impl UseCases {
         let entry = if gas.minor() > 0 {
             Some(
                 self.funds
-                    .post_sweep_gas(
+                    .post_gas(
                         &mut tx,
-                        &SweepGas {
-                            sweep_id: id,
+                        &ChainGas {
+                            reference: format!("sweep:{id}"),
                             asset_id: coin.asset_id,
                             asset_code: coin.asset_code.clone(),
                             amount: gas,
@@ -734,7 +737,7 @@ impl UseCases {
             .await?;
         tx.commit().await?;
         if status == SweepStatus::Failed {
-            tracing::error!(sweep_id = %id, tx_hash = %s.tx_hash, "wallet_sweep_reverted");
+            tracing::error!(sweep_id = %id, tx_hash = %s.tx_hash, "wallet: sweep reverted");
             return Ok(Tracked::Failed);
         }
         Ok(Tracked::Confirmed)
@@ -791,9 +794,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: a native sweep keeps its gas, an ERC-20 sweep waits for its confirmed top-up, gas is posted once, one open transaction per address, one hot limit alert per excursion"]
-    fn sweep_path_rules() {}
-}
+// Tested in `crates/app/tests/wallet_ops_flows.rs` (OXB-15.37, ENG-442, ENG-444).

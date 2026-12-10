@@ -10,7 +10,13 @@
 export { default as SpotOrderForm } from './components/spot-order-form.vue';
 export { default as SpotOrdersTabs } from './components/spot-orders-tabs.vue';
 export { useSpotMarkets } from './composables/use-spot-markets';
+export type { SpotMarketsState } from './composables/use-spot-markets';
 export { useSpotOrders } from './composables/use-spot-orders';
 export { fetchDepthSnapshot } from './spot-trade-api';
 export type { AssetFunds, OrderSide, TradeBalanceRow, TradeMarket } from './spot-trade-types';
 export { decimalsOf, floorToStep, formatScaled, notionalOf, parseScaled, pow10 } from './decimal';
+export { default as MarketOverview } from './components/market-overview.vue';
+export { default as MarketPicker } from './components/market-picker.vue';
+export { default as MarketRow } from './components/market-row.vue';
+export { default as MarketTape } from './components/market-tape.vue';
+export { splitSymbol } from './market-display';

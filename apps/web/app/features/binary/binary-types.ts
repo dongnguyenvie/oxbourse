@@ -5,7 +5,6 @@ export type BinaryOrderRow = BinaryOrder;
 
 /** The book of the active mode (LED-1, PAP-3): real money or paper. */
 export type BinaryBook = 'real' | 'paper';
-export const BINARY_BOOKS: readonly BinaryBook[] = ['real', 'paper'];
 
 /** Round lengths in minutes the screen offers (BIN-1). */
 export const ROUND_LENGTHS = [1, 5] as const;

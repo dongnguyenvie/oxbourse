@@ -47,8 +47,10 @@ pub type Result<T> = std::result::Result<T, SignerError>;
 
 /// Holds (or reaches) the wallet keys and signs transactions with them. The wallet never sees key
 /// material: it asks for the address of a [`KeyRef`] and for the signature of a transaction.
-// async_trait on a `Result`-returning trait trips this lint (false positive).
-#[allow(clippy::double_must_use)]
+#[allow(
+    clippy::double_must_use,
+    reason = "false positive of async_trait on a method that returns a Result"
+)]
 #[async_trait]
 pub trait Signer: Send + Sync {
     /// The driver name (`mock`, `remote`), for logs and the production check.

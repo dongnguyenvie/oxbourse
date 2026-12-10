@@ -2,7 +2,7 @@
 //! `wallet_chain_cursors`, `wallet_chain_blocks`, and the deposit addresses it reads (the
 //! registry networks come from `AssetRegistry`). Block numbers are `bigint` (heights stay far below 2^63).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -228,6 +228,21 @@ impl ChainWatchStore for PgStore {
         Ok(rows.into_iter().collect())
     }
 
+    async fn exchange_txs(
+        &self,
+        conn: Conn<'_>,
+        tx_hashes: &[String],
+    ) -> Result<HashSet<String>, DbError> {
+        let mut c = conn.acquire().await?;
+        let rows: Vec<(String,)> =
+            sqlx::query_as("SELECT tx_hash FROM wallet_sweeps WHERE tx_hash = ANY($1)")
+                .bind(tx_hashes)
+                .fetch_all(&mut *c)
+                .await
+                .map_err(DbError::from_sqlx)?;
+        Ok(rows.into_iter().map(|(h,)| h).collect())
+    }
+
     async fn record_deposit(&self, conn: Conn<'_>, d: &Deposit) -> Result<(), DbError> {
         let mut c = conn.acquire().await?;
         sqlx::query(
@@ -235,7 +250,7 @@ impl ChainWatchStore for PgStore {
              token_address, from_address, to_address, tx_hash, log_index, block_number, block_hash, \
              chain_amount, amount, status, seen_at, updated_at) \
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::numeric, $14::numeric, \
-             $15::wallet_deposit_status, $16, $16) \
+             $15, $16, $16) \
              ON CONFLICT (idempotency_key) DO UPDATE SET block_number = EXCLUDED.block_number, \
              block_hash = EXCLUDED.block_hash, chain_amount = EXCLUDED.chain_amount, \
              amount = EXCLUDED.amount, status = EXCLUDED.status, updated_at = EXCLUDED.updated_at \

@@ -3,8 +3,8 @@
 //! under `/v1`.
 
 mod admin_approve_lead_application;
-mod admin_lead_applications;
 mod admin_lead_portfolios;
+mod admin_list_lead_applications;
 mod admin_reject_lead_application;
 mod admin_restore_lead_portfolio;
 mod admin_schemas;
@@ -92,7 +92,9 @@ pub fn router(cases: Arc<UseCases>) -> ModuleRouter {
         ))
         .routes(routes!(list_leaderboard::list_leaderboard))
         .routes(routes!(get_lead_trader::get_lead_trader))
-        .routes(routes!(admin_lead_applications::admin_lead_applications))
+        .routes(routes!(
+            admin_list_lead_applications::admin_list_lead_applications
+        ))
         .routes(routes!(
             admin_approve_lead_application::admin_approve_lead_application
         ))

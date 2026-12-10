@@ -1,5 +1,6 @@
-//! `listMyLeadPortfolioTransfers`: `GET /v1/copy/lead-portfolio/me/transfers`.
+//! `listMyLeadPortfolioTransfers`: `GET /v1/copy/lead-portfolios/me/transfers`.
 
+use oxb_kernel_core::paging::first;
 use std::sync::Arc;
 
 use axum::extract::State;
@@ -9,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 
 use super::lead_desk_schemas::TransferBody;
-use super::schemas::{invalid, member_id};
+use super::schemas::member_id;
 use crate::app::UseCases;
 
 // The query of `listMyLeadPortfolioTransfers`.
@@ -25,9 +26,7 @@ pub struct ListMyLeadPortfolioTransfersQuery {
     after: Option<String>,
 }
 
-fn default_first() -> i64 {
-    20
-}
+use oxb_kernel_core::paging::default_first;
 
 // The response of `listMyLeadPortfolioTransfers`: a page (ENG-61).
 #[derive(Debug, Serialize, ToSchema)]
@@ -41,22 +40,26 @@ pub struct PageTransferBody {
 
 #[utoipa::path(
     get,
-    path = "/copy/lead-portfolio/me/transfers",
+    path = "/copy/lead-portfolios/me/transfers",
     operation_id = "listMyLeadPortfolioTransfers",
     tag = "copytrading",
     summary = "My transfers into and out of my lead portfolio, newest first",
     security(("memberBearer" = [])),
     params(ListMyLeadPortfolioTransfersQuery),
-    responses((status = 200, description = "OK", body = PageTransferBody))
+    responses(
+        (status = 200, description = "OK", body = PageTransferBody),
+        (status = 400, description = "The cursor is malformed: INVALID_CURSOR", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::Unauthorized,
+        (status = 404, description = "I have no lead portfolio: NOT_FOUND", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::ValidationFailed
+    )
 )]
 pub(super) async fn list_my_lead_portfolio_transfers(
     State(cases): State<Arc<UseCases>>,
     auth: MemberAuth,
     Query(q): Query<ListMyLeadPortfolioTransfersQuery>,
 ) -> HttpResult<Json<PageTransferBody>> {
-    if !(1..=100).contains(&q.first) {
-        return Err(invalid("query.first", "expected number between 1 and 100").into());
-    }
+    first(q.first)?;
     let page = cases
         .list_my_lead_portfolio_transfers(
             member_id(&auth)?,

@@ -1,15 +1,10 @@
 //! What the ledger operations share: the enums on the wire, the caller's member id, the
 //! `Idempotency-Key` header (XAP-2) and the amount text.
 
-use axum::http::HeaderMap;
 use oxb_kernel_core::AppError;
-use oxb_kernel_http::MemberAuth;
 use oxb_mod_ledger_port::{Amount, Book, EntryKind, Uuid, WalletType};
 use serde::Deserialize;
 use utoipa::ToSchema;
-
-/// The `Idempotency-Key` header name (XAP-2).
-pub const IDEMPOTENCY_KEY: &str = "Idempotency-Key";
 
 // The book of an account (LED-1).
 #[derive(Debug, Clone, Copy, Deserialize, ToSchema)]
@@ -93,12 +88,7 @@ impl From<KindChoice> for EntryKind {
 pub use oxb_kernel_core::validate::invalid;
 
 /// The caller's member id.
-pub fn member_id(auth: &MemberAuth) -> Result<Uuid, AppError> {
-    auth.0
-        .user_id
-        .parse()
-        .map_err(|_| AppError::internal("member id is not a uuid"))
-}
+pub use oxb_kernel_http::member_id;
 
 /// A uuid query value, or a 422 at `location`.
 pub fn uuid(location: &str, value: &str) -> Result<Uuid, AppError> {
@@ -112,23 +102,8 @@ pub fn given(v: Option<String>) -> Option<String> {
     v.filter(|s| !s.is_empty())
 }
 
-/// The `Idempotency-Key` header: present, 1..=128 printable ASCII characters (XAP-2).
-pub fn idempotency_key(headers: &HeaderMap) -> Result<String, AppError> {
-    let location = "header.Idempotency-Key";
-    let value = headers
-        .get(IDEMPOTENCY_KEY)
-        .ok_or_else(|| invalid(location, "required"))?
-        .to_str()
-        .map_err(|_| invalid(location, "expected printable ASCII"))?;
-    let ok = (1..=128).contains(&value.len()) && value.bytes().all(|b| b.is_ascii_graphic());
-    if !ok {
-        return Err(invalid(
-            location,
-            "expected 1 to 128 printable ASCII characters",
-        ));
-    }
-    Ok(value.to_owned())
-}
+/// The `Idempotency-Key` header (XAP-2).
+pub use oxb_kernel_http::idempotency_key;
 
 /// A minor-unit amount in text: digits only, so JSON never rounds it (LED-2).
 pub fn amount(location: &str, text: &str) -> Result<Amount, AppError> {

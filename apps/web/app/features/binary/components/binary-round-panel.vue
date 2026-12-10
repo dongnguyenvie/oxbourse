@@ -16,7 +16,10 @@ const toSettle = computed(() => (props.live ? Date.parse(props.live.settlesAt) -
 
 <template>
   <div class="grid gap-3 sm:grid-cols-2">
-    <section class="flex flex-col gap-2 rounded-xl border border-border bg-card p-4" data-testid="open-round">
+    <section
+      class="flex min-h-40 flex-col gap-2 rounded-xl border border-border bg-card p-4"
+      data-testid="open-round"
+    >
       <header class="flex items-center justify-between gap-2">
         <h2 class="text-sm font-semibold">{{ $t('binary.round.open') }}</h2>
         <Badge v-if="open" variant="soft" tone="success">
@@ -31,21 +34,24 @@ const toSettle = computed(() => (props.live ? Date.parse(props.live.settlesAt) -
         <dl class="mt-1 grid grid-cols-2 gap-2 text-xs">
           <div>
             <dt class="text-success">▲ {{ $t('binary.side.up') }}</dt>
-            <dd class="font-mono tabular-nums">{{ formatStake(open.upStake) }}</dd>
+            <dd class="num">{{ formatStake(open.upStake) }}</dd>
           </div>
           <div>
             <dt class="text-destructive">▼ {{ $t('binary.side.down') }}</dt>
-            <dd class="font-mono tabular-nums">{{ formatStake(open.downStake) }}</dd>
+            <dd class="num">{{ formatStake(open.downStake) }}</dd>
           </div>
         </dl>
       </template>
       <p v-else class="text-sm text-muted-foreground">{{ $t('binary.round.none') }}</p>
     </section>
 
-    <section class="flex flex-col gap-2 rounded-xl border border-border bg-card p-4" data-testid="live-round">
+    <section
+      class="flex min-h-40 flex-col gap-2 rounded-xl border border-border bg-card p-4"
+      data-testid="live-round"
+    >
       <header class="flex items-center justify-between gap-2">
         <h2 class="text-sm font-semibold">{{ $t('binary.round.live') }}</h2>
-        <Badge v-if="live" variant="soft" tone="plum">{{ $t(`binary.round.status.${live.status}`) }}</Badge>
+        <Badge v-if="live" variant="soft" tone="accent">{{ $t(`binary.round.status.${live.status}`) }}</Badge>
       </header>
       <template v-if="live">
         <p class="font-mono text-3xl font-bold tabular-nums" data-testid="settle-countdown">

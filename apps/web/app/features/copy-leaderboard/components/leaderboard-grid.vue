@@ -1,17 +1,13 @@
 <script setup lang="ts">
+import { LeaderboardPeriod, LeaderboardSort } from '@repo/core';
 import { useErrorMessage } from '~/core/api/composables/use-error-message';
 import { ROUTES } from '~/core/navigation/routes';
 import EmptyState from '~/shared/components/empty-state.vue';
+import SharedFormError from '~/shared/components/form-error.vue';
 import LoadError from '~/shared/components/load-error.vue';
 import { Button } from '~/shared/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~/shared/ui/select';
 import { Skeleton } from '~/shared/ui/skeleton';
-import {
-  LEADERBOARD_PERIODS,
-  LEADERBOARD_SORTS,
-  type LeaderboardPeriod,
-  type LeaderboardSort,
-} from '../copy-format';
 import type { LeaderboardState } from '../composables/use-leaderboard';
 import LeadTraderCard from './lead-trader-card.vue';
 
@@ -21,6 +17,8 @@ import LeadTraderCard from './lead-trader-card.vue';
  */
 const props = defineProps<{ state: LeaderboardState }>();
 const leaderboardError = useErrorMessage('copyLeaderboard');
+const periods = Object.values(LeaderboardPeriod);
+const sorts = Object.values(LeaderboardSort);
 </script>
 
 <template>
@@ -28,13 +26,13 @@ const leaderboardError = useErrorMessage('copyLeaderboard');
     <div class="flex flex-wrap items-center gap-3">
       <div class="flex gap-1" role="group" :aria-label="$t('copyLeaderboard.periodLabel')">
         <Button
-          v-for="p in LEADERBOARD_PERIODS"
+          v-for="p in periods"
           :key="p"
           type="button"
           size="sm"
           :variant="props.state.period.value === p ? 'default' : 'outline'"
           :aria-pressed="props.state.period.value === p"
-          @click="props.state.period.value = p as LeaderboardPeriod"
+          @click="props.state.period.value = p"
         >
           {{ $t(`copyLeaderboard.period.${p}`) }}
         </Button>
@@ -47,7 +45,7 @@ const leaderboardError = useErrorMessage('copyLeaderboard');
         >
           <SelectTrigger class="w-40"><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem v-for="s in LEADERBOARD_SORTS" :key="s" :value="s">
+            <SelectItem v-for="s in sorts" :key="s" :value="s">
               {{ $t(`copyLeaderboard.sort.${s}`) }}
             </SelectItem>
           </SelectContent>
@@ -60,12 +58,15 @@ const leaderboardError = useErrorMessage('copyLeaderboard');
       :message="leaderboardError(props.state.failure.value)"
       @retry="props.state.refresh"
     />
-    <div v-else-if="!props.state.loaded.value" class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+    <div
+      v-else-if="!props.state.loaded.value"
+      class="grid gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
+    >
       <Skeleton v-for="n in 6" :key="n" class="h-44 rounded-xl" />
     </div>
     <EmptyState v-else-if="!props.state.entries.value.length" :title="$t('copyLeaderboard.empty')" />
     <template v-else>
-      <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
         <LeadTraderCard
           v-for="e in props.state.entries.value"
           :key="e.portfolioId"
@@ -74,6 +75,7 @@ const leaderboardError = useErrorMessage('copyLeaderboard');
           :to="ROUTES.app.copyLeadTraderDetail(e.portfolioId)"
         />
       </div>
+      <SharedFormError :message="leaderboardError(props.state.loadMoreError.value)" />
       <div v-if="props.state.hasMore.value" class="flex justify-center">
         <Button
           type="button"

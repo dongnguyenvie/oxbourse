@@ -1,5 +1,6 @@
 //! `listMyCopyMirrors`: `GET /v1/copy/follows/me/mirrors`.
 
+use oxb_kernel_core::paging::first;
 use std::sync::Arc;
 
 use axum::extract::State;
@@ -10,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
 
-use super::schemas::{invalid, member_id};
+use super::schemas::member_id;
 use crate::app::ListMyCopyMirrors;
 use crate::app::UseCases;
 
@@ -31,9 +32,7 @@ pub struct ListMyCopyMirrorsQuery {
     portfolio_id: Option<Uuid>,
 }
 
-fn default_first() -> i64 {
-    20
-}
+use oxb_kernel_core::paging::default_first;
 
 // One lead fill as mirrored into a copy wallet (CPY-23).
 #[derive(Debug, Serialize, ToSchema)]
@@ -93,16 +92,19 @@ pub struct PageCopyMirrorBody {
     summary = "My mirrored copies, newest first",
     security(("memberBearer" = [])),
     params(ListMyCopyMirrorsQuery),
-    responses((status = 200, description = "OK", body = PageCopyMirrorBody))
+    responses(
+        (status = 200, description = "OK", body = PageCopyMirrorBody),
+        (status = 400, description = "The cursor is malformed: INVALID_CURSOR", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::Unauthorized,
+        oxb_kernel_http::openapi::ValidationFailed
+    )
 )]
 pub(super) async fn list_my_copy_mirrors(
     State(cases): State<Arc<UseCases>>,
     auth: MemberAuth,
     Query(q): Query<ListMyCopyMirrorsQuery>,
 ) -> HttpResult<Json<PageCopyMirrorBody>> {
-    if !(1..=100).contains(&q.first) {
-        return Err(invalid("query.first", "expected number between 1 and 100").into());
-    }
+    first(q.first)?;
     let page = cases
         .list_my_copy_mirrors(
             member_id(&auth)?,

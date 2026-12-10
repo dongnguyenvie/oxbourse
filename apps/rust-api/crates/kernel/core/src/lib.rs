@@ -18,10 +18,11 @@ pub mod error;
 pub mod ids;
 pub mod paging;
 pub mod problem;
+pub mod signing;
 pub mod span;
 pub mod validate;
 
-pub use clock::{Clock, FixedClock, SystemClock};
+pub use clock::{Clock, FixedClock, SystemClock, day_start};
 pub use error::{AppError, FieldError};
 pub use paging::{Page, PageInfo, PageInput};
 pub use problem::Problem;

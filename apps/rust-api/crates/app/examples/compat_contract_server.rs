@@ -68,6 +68,9 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         ("EVENTLOG_DRIVER", "memory"),
         ("ENGINE_SHARDS", "BTCUSDT=0,ETHUSDT=0"),
         ("PORT", port_s.as_str()),
+        // the suite calls faster than the XAP-4 defaults allow
+        ("API_RATE_ORDER_LIMIT", "10000"),
+        ("API_RATE_OTHER_LIMIT", "10000"),
         ("LOG_LEVEL", "warn"),
     ];
     let cfg = Config::from_vars(&Vars::from_pairs(pairs))?;
@@ -106,6 +109,8 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let mut accounts = Vec::new();
     for _ in 0..2 {
         let member = oxb_kernel_testkit::seed_user(&db, &oxb_kernel_testkit::email("compat")).await;
+        // a key works only for a member holding the current consent (ACC-27)
+        oxb_kernel_testkit::seed_consent(&db, &member).await;
         let member = Uuid::parse_str(&member)?;
         fund(&db, &ledger, member).await?;
         let key = |scopes: Vec<ApiKeyScope>| oxb_mod_apikeys::app::CreateApiKeyInput {

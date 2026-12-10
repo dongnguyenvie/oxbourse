@@ -13,6 +13,9 @@
 //! - [`MemberAuth`] then checks the consent (ACC-27): 403 `CONSENT_REQUIRED`, 500 `INTERNAL` with no
 //!   checker bound; [`MemberAuthSkipConsent`] is the ACC-27 exception.
 //!
+//! An order operation takes [`OrderMemberAuth`] instead: [`MemberAuth`], then the call is counted
+//! by the bound [`OrderLimiter`] (XAP-4).
+//!
 //! The router state gives the extractor the `Guards` through [`GuardState`]: a module implements it
 //! on its own state (its use cases keep the `Arc<Guards>` of `Deps`). The realtime upgrade reads
 //! its token from the subprotocol and stays in `oxb_infra_realtime`.
@@ -37,8 +40,11 @@ use axum::extract::FromRequestParts;
 use axum::http::header::AUTHORIZATION;
 use axum::http::request::Parts;
 use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::PermissionKey;
 use oxb_kernel_core::span::record_member;
+use uuid::Uuid;
 
+use crate::context::RequestContext;
 use crate::error::HttpError;
 
 /// What a validator returns.
@@ -53,6 +59,21 @@ pub struct MemberPrincipal {
     pub session_id: String,
     /// The account status (`ACTIVE`, `PENDING_DELETION`, ...).
     pub status: String,
+}
+
+impl MemberPrincipal {
+    /// The user id as the uuid the modules key their rows on; a token whose id is not one is a
+    /// server fault (500).
+    pub fn member_id(&self) -> Result<Uuid, AppError> {
+        self.user_id
+            .parse()
+            .map_err(|_| AppError::internal("member id is not a uuid"))
+    }
+}
+
+/// The caller's member id ([`MemberPrincipal::member_id`]).
+pub fn member_id(auth: &MemberAuth) -> Result<Uuid, AppError> {
+    auth.0.member_id()
 }
 
 /// The signed-in staff account of a request.
@@ -93,6 +114,43 @@ pub trait ConsentChecker: Send + Sync {
     fn require_consent<'a>(&'a self, member: &'a MemberPrincipal) -> ValidateFuture<'a, ()>;
 }
 
+/// Counts one order call of a bearer-session member against the member's and the IP's order-class
+/// limits (XAP-4; implemented by the apikeys module, whose signed requests share the counters).
+pub trait OrderLimiter: Send + Sync {
+    /// `Ok(())` when the call is within both limits, else 429 `RATE_LIMITED` with `Retry-After`.
+    fn count_order<'a>(
+        &'a self,
+        member: &'a MemberPrincipal,
+        client_ip: &'a str,
+    ) -> ValidateFuture<'a, ()>;
+}
+
+/// One staff call to check (ENG-71): who, which operation, the permission it needs, and the
+/// client of the request for the audit row of a refusal.
+#[derive(Debug, Clone, Copy)]
+pub struct StaffCall<'a> {
+    /// The signed-in staff account.
+    pub admin: &'a AdminPrincipal,
+    /// The `operationId` being called.
+    pub operation: &'a str,
+    /// The permission the call needs.
+    pub permission: PermissionKey,
+    /// Client IP.
+    pub ip: &'a str,
+    /// Client user agent.
+    pub user_agent: &'a str,
+    /// Request id.
+    pub request_id: &'a str,
+}
+
+/// The one staff permission check (ADM-6, ENG-71; implemented by the admin module, which binds it
+/// with the staff validator).
+pub trait StaffAccessChecker: Send + Sync {
+    /// `Ok(())` when the role grants the permission, else the `permission_denied` audit row and
+    /// 403 `PERMISSION_REQUIRED`.
+    fn require_permission<'a>(&'a self, call: StaffCall<'a>) -> ValidateFuture<'a, ()>;
+}
+
 /// A second bind of the same validator: a boot error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AlreadyBound(pub &'static str);
@@ -113,6 +171,8 @@ pub struct Guards {
     admin: OnceLock<Arc<dyn AdminValidator>>,
     step_up: OnceLock<Arc<dyn StepUpChecker>>,
     consent: OnceLock<Arc<dyn ConsentChecker>>,
+    order_limiter: OnceLock<Arc<dyn OrderLimiter>>,
+    staff_access: OnceLock<Arc<dyn StaffAccessChecker>>,
 }
 
 impl fmt::Debug for Guards {
@@ -122,6 +182,8 @@ impl fmt::Debug for Guards {
             .field("admin", &self.admin.get().is_some())
             .field("step_up", &self.step_up.get().is_some())
             .field("consent", &self.consent.get().is_some())
+            .field("order_limiter", &self.order_limiter.get().is_some())
+            .field("staff_access", &self.staff_access.get().is_some())
             .finish()
     }
 }
@@ -150,6 +212,38 @@ impl Guards {
     /// Binds the consent checker (ACC-27, ACC-92); a second bind fails.
     pub fn bind_consent(&self, c: Arc<dyn ConsentChecker>) -> Result<(), AlreadyBound> {
         self.consent.set(c).map_err(|_| AlreadyBound("consent"))
+    }
+
+    /// Binds the order-class rate limiter (XAP-4); a second bind fails.
+    pub fn bind_order_limiter(&self, l: Arc<dyn OrderLimiter>) -> Result<(), AlreadyBound> {
+        self.order_limiter
+            .set(l)
+            .map_err(|_| AlreadyBound("order limiter"))
+    }
+
+    /// XAP-4: counts one order call of `member` from `client_ip`; no limiter bound is a 500
+    /// (never an unlimited door).
+    pub async fn count_order(
+        &self,
+        member: &MemberPrincipal,
+        client_ip: &str,
+    ) -> Result<(), AppError> {
+        let l = self.order_limiter.get().ok_or_else(unbound)?;
+        l.count_order(member, client_ip).await
+    }
+
+    /// Binds the staff permission check (ENG-71); a second bind fails.
+    pub fn bind_staff_access(&self, c: Arc<dyn StaffAccessChecker>) -> Result<(), AlreadyBound> {
+        self.staff_access
+            .set(c)
+            .map_err(|_| AlreadyBound("staff access"))
+    }
+
+    /// ADM-6: refuses with 403 `PERMISSION_REQUIRED`, audited, unless the staff role of the call
+    /// grants its permission; no checker bound is a 500 (never an open door).
+    pub async fn require_permission(&self, call: StaffCall<'_>) -> Result<(), AppError> {
+        let c = self.staff_access.get().ok_or_else(unbound)?;
+        c.require_permission(call).await
     }
 
     /// ACC-27: refuses with 403 `CONSENT_REQUIRED` unless `member` holds the current consent; no
@@ -246,6 +340,28 @@ where
         let m = g.member(authorization(parts)).await?;
         g.require_consent(&m).await?;
         Ok(Self(m))
+    }
+}
+
+/// The [`MemberAuth`] of an order operation (place, cancel, cancel-all), counted in the order
+/// class per member and per IP as the request arrives, before its body is read (XAP-4).
+#[derive(Debug, Clone)]
+pub struct OrderMemberAuth(pub MemberAuth);
+
+impl<S> FromRequestParts<S> for OrderMemberAuth
+where
+    S: GuardState + Send + Sync,
+{
+    type Rejection = HttpError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
+        let auth = MemberAuth::from_request_parts(parts, state).await?;
+        let ip = parts
+            .extensions
+            .get::<RequestContext>()
+            .map_or("", |c| c.client.ip.as_str());
+        state.guards().count_order(&auth.0, ip).await?;
+        Ok(Self(auth))
     }
 }
 

@@ -56,7 +56,7 @@ impl UseCases {
         let drifts = match self.checks().await {
             Ok(d) => d,
             Err(e) => {
-                tracing::warn!(run_id = %id, error = %e, "ledger reconciliation failed");
+                tracing::warn!(run_id = %id, error = %e, "ledger: reconciliation failed");
                 metrics::failed();
                 store::fail_run(self.db.conn(), id, &e.to_string(), self.clock.now())
                     .await
@@ -79,13 +79,13 @@ impl UseCases {
         tx.commit().await.map_err(|e| retry(&e))?;
         metrics::completed(&drifts, now.timestamp());
         if drifts.is_empty() {
-            tracing::info!(run_id = %id, "ledger reconciliation ok");
+            tracing::info!(run_id = %id, "ledger: reconciliation ok");
         } else {
             tracing::error!(
                 run_id = %id,
                 drift_count = drifts.len(),
                 alert = "ledger_reconciliation_drift",
-                "ledger reconciliation drift"
+                "ledger: reconciliation drift"
             );
         }
         Ok(())

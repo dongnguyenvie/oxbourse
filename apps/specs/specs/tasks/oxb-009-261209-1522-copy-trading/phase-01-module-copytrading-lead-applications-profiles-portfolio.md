@@ -37,7 +37,7 @@ CPY-1, CPY-2, CPY-3; rules not yet specified are written into the spec in the sa
 <!-- Only these change. Shared wiring: per-owner files (one registration file per module) rather than
      one list two phases append to; a shared root file (package.json scripts, lockfile) names its owner. -->
 
-- Create: `apps/rust-api/crates/modules/copytrading/` (domain, app, infra, http), `apps/rust-api/crates/app/src/adapters/copytrading_eligibility.rs`, `apps/rust-api/crates/app/src/modules/copytrading.rs`, migration `20261210180000_copytrading_lead_applications_and_portfolios.sql`
+- Create: `apps/rust-api/crates/modules/copytrading/` (domain, app, infra, http), `apps/rust-api/crates/app/src/adapters/copytrading_users_eligibility.rs`, `apps/rust-api/crates/app/src/modules/copytrading.rs`, migration `20261210180000_copytrading_lead_applications_and_portfolios.sql`
 - Modify: `apps/rust-api/crates/app/{Cargo.toml,src/adapters/mod.rs,src/modules/mod.rs}`, `crates/kernel/core/src/codes.rs` and `packages/core/src/constants/error-code.constant.ts` (4 `LEAD_*` codes), `crates/modules/users/src/domain/registry.rs` (2 tables, Keep), `apps/specs/specs/oxbourse/copy-trading.md` (CPY-5..7), `Cargo.lock`
 
 ## Steps

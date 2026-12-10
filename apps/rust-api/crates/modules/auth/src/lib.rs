@@ -29,20 +29,14 @@ use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, 
 pub use crate::app::{
     AccountsProvider, BanListChecker, ConsentGate, ConsentProvider, Consumers, Legal,
     LegalVersions, MemberTokenValidator, Members, PlatformReadsProvider, SanctionAppeals,
-    StepUpGate, StepUpProvider,
+    StepUpGate,
 };
 use crate::app::{Components, Settings, UseCases};
 use crate::domain::jobs::{OTP_MAIL, OtpMailPayload};
 /// The session platform reads alone, without the members or the guards: what the admin dashboard
-/// consumes (`adapters/admin_metrics.rs`).
+/// consumes (`adapters/admin_users_metrics.rs`).
 pub fn platform_reads(deps: &Deps) -> Arc<PlatformReadsProvider> {
     Arc::new(PlatformReadsProvider::new(deps.db.clone()))
-}
-
-/// The step-up reads alone (SEC-9), without the members or the guards: what money-moving modules
-/// consume (`adapters/wallet_auth.rs`).
-pub fn step_up_provider(deps: &Deps) -> Arc<StepUpProvider> {
-    Arc::new(StepUpProvider::new(deps.cache.clone(), deps.clock.clone()))
 }
 
 /// The DTOs and topics of the module, for `oxb_app` adapters.
@@ -101,6 +95,7 @@ fn build_cases(deps: &Deps, consumers: Consumers) -> Arc<UseCases> {
         mail: deps.mail.clone(),
         jobs: deps.jobs.clone(),
         analytics: deps.analytics.clone(),
+        hasher: deps.hasher.clone(),
         settings: Settings {
             access_ttl: auth.access_ttl,
             refresh_ttl: auth.refresh_ttl,
@@ -110,6 +105,8 @@ fn build_cases(deps: &Deps, consumers: Consumers) -> Arc<UseCases> {
                 .as_ref()
                 .map(|s| s.expose().clone())
                 .unwrap_or_default(),
+            password_enabled: auth.password_enabled,
+            email_code_enabled: auth.email_code_enabled,
         },
         consents: consent_provider(deps, consumers.legal.clone()),
         consumers,
@@ -206,16 +203,23 @@ mod tests {
         ops.sort();
         let want = [
             "acceptConsent",
+            "authMethods",
+            "changePassword",
+            "myPassword",
             "mySessions",
             "refreshSession",
             "requestEmailOtp",
             "requestStepUpOtp",
             "revokeSession",
+            "setPassword",
             "signInWithGoogle",
+            "signInWithPassword",
             "signOut",
             "signOutEverywhere",
+            "signUpWithPassword",
             "verifyEmailOtp",
             "verifyStepUpOtp",
+            "verifyStepUpPassword",
         ];
         assert_eq!(ops.len(), want.len(), "{ops:?}");
         for w in want {

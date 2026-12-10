@@ -227,8 +227,4 @@ mod tests {
         assert!(!symbol_ok("btc"));
         assert!(!symbol_ok("BTC/USDT"));
     }
-
-    #[test]
-    #[ignore = "test ticket: unit: adminCreateSpotMarket rules (XAD-21)"]
-    fn admin_create_spot_market_rules() {}
 }

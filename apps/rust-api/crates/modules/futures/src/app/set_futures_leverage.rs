@@ -1,3 +1,4 @@
+use crate::domain::errors;
 use oxb_kernel_core::{AppError, codes};
 use uuid::Uuid;
 
@@ -28,7 +29,8 @@ impl UseCases {
     /// margin up to ⌈entry value / leverage⌉ from free collateral, in the same transaction as the
     /// position. A repeated key returns the position as it is now. The member's open orders on the
     /// symbol are re-held at the new leverage in the same transaction (RSK-10). In hedge mode both
-    /// sides take the leverage, and the long side is returned (RSK-53).
+    /// sides take the leverage, and the long side is returned (RSK-53). Locks in the order of
+    /// FUT-21: the position rows by side, then the member's orders on the symbol by id.
     ///
     /// # Errors
     /// `UNKNOWN_SYMBOL`, `VALIDATION_FAILED`, `LEVERAGE_TOO_HIGH`, `INSUFFICIENT_MARGIN`,
@@ -77,14 +79,19 @@ impl UseCases {
             added_total += added;
             changed.push((side, position, added));
         }
+        // FUT-21: the position rows above, then the orders re-held below, before any money moves
+        infra::lock_orders(&mut tx, &[], (&[input.member_id], &market.symbol)).await?;
         if !infra::insert_change(
             &mut tx,
             input.member_id,
-            &market.symbol,
-            &input.idempotency_key,
-            "leverage",
-            &added_total.to_string(),
-            Some(leverage),
+            &infra::NewChange {
+                symbol: &market.symbol,
+                key: &input.idempotency_key,
+                kind: "leverage",
+                amount: &added_total.to_string(),
+                leverage: Some(leverage),
+                position_side: PositionSide::Both.as_str(),
+            },
             now,
         )
         .await?
@@ -133,10 +140,7 @@ impl UseCases {
                     .await
                     .map_err(|e| {
                         if e.code() == codes::INSUFFICIENT_FUNDS {
-                            AppError::bad_request(
-                                codes::INSUFFICIENT_MARGIN,
-                                "free collateral does not cover the margin top-up",
-                            )
+                            errors::top_up_not_covered()
                         } else {
                             e
                         }
@@ -191,10 +195,7 @@ impl UseCases {
             && change.symbol == input.symbol
             && change.leverage == i32::try_from(input.leverage).ok();
         if !same {
-            return Err(AppError::conflict(
-                codes::IDEMPOTENCY_CONFLICT,
-                "this Idempotency-Key was used for another change",
-            ));
+            return Err(errors::change_key_reused());
         }
         self.current_position(input.member_id, &input.symbol)
             .await
@@ -240,9 +241,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: setFuturesLeverage rules (RSK-10, FUT-15, FUT-16)"]
-    fn set_futures_leverage_rules() {}
-}
+// Tested through the router in `crates/app/tests/futures_flows.rs` (OXB-15.32, ENG-444).

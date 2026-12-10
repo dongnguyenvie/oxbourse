@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SharedSpinner from '~/shared/components/spinner.vue';
 import { groupDigits, useRiskInsuranceFund } from '~/features/admin-futures-risk';
 import { useAdminErrorMessage, useAdminFormat } from '~/features/admin';
 import { onMounted } from 'vue';
@@ -50,6 +51,7 @@ onMounted(insurance.refresh);
     <p v-if="fundFailure" class="text-sm text-destructive">{{ errorMessage(fundFailure) }}</p>
     <h2 class="text-lg font-bold">{{ $t('admin.futuresRisk.insurance.flows') }}</h2>
     <p v-if="failure" class="text-sm text-destructive">{{ errorMessage(failure) }}</p>
+    <SharedSpinner v-else-if="loading && rows.length === 0" pane />
     <p v-else-if="!loading && rows.length === 0" class="text-sm text-muted-foreground">
       {{ $t('admin.futuresRisk.insurance.empty') }}
     </p>
@@ -67,7 +69,7 @@ onMounted(insurance.refresh);
           <TableCell class="whitespace-nowrap">{{ formatDateTime(r.createdAt) }}</TableCell>
           <TableCell>{{ formatEnum('admin.futuresRisk.enums.kind', r.kind) }}</TableCell>
           <TableCell class="font-mono text-xs">{{ r.reference ?? r.entryId }}</TableCell>
-          <TableCell class="text-right font-mono tabular-nums">{{ groupDigits(r.fundDelta) }}</TableCell>
+          <TableCell class="text-right num">{{ groupDigits(r.fundDelta) }}</TableCell>
         </TableRow>
       </TableBody>
     </Table>

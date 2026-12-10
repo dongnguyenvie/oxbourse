@@ -55,9 +55,9 @@ usePublicSeo(() => ({
 </script>
 
 <template>
-  <article class="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6 sm:py-14">
+  <article class="page-container py-10 *:max-w-3xl sm:py-14">
     <header class="border-b border-border pb-6">
-      <h1 class="font-display text-3xl font-bold text-foreground sm:text-4xl">
+      <h1 class="text-3xl font-bold text-foreground sm:text-4xl">
         {{ $t(`legal.${pageKey}.title`) }}
       </h1>
       <p v-if="data" class="mt-3 text-sm text-muted-foreground">
@@ -70,7 +70,7 @@ usePublicSeo(() => ({
     <!-- eslint-disable-next-line vue/no-v-html -- renderMarkdown escapes the source; only whitelisted tags come out -->
     <div
       v-if="data"
-      class="mt-8 text-base leading-7 text-foreground [&_a]:font-semibold [&_a]:text-primary [&_a]:underline [&_blockquote]:border-l-4 [&_blockquote]:border-border [&_blockquote]:pl-4 [&_blockquote]:text-muted-foreground [&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_h1]:mt-10 [&_h1]:text-2xl [&_h1]:font-bold [&_h2]:mt-10 [&_h2]:text-xl [&_h2]:font-bold [&_h3]:mt-8 [&_h3]:text-lg [&_h3]:font-semibold [&_h4]:mt-6 [&_h4]:font-semibold [&_hr]:my-8 [&_hr]:border-border [&_li]:mt-1.5 [&_ol]:mt-4 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:mt-4 [&_ul]:mt-4 [&_ul]:list-disc [&_ul]:pl-6"
+      class="mt-8 text-base leading-7 text-foreground [&_a]:font-semibold [&_a]:text-link [&_a]:underline [&_blockquote]:border-l-4 [&_blockquote]:border-border [&_blockquote]:pl-4 [&_blockquote]:text-muted-foreground [&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_h1]:mt-10 [&_h1]:text-2xl [&_h1]:font-bold [&_h2]:mt-10 [&_h2]:text-xl [&_h2]:font-bold [&_h3]:mt-8 [&_h3]:text-lg [&_h3]:font-semibold [&_h4]:mt-6 [&_h4]:font-semibold [&_hr]:my-8 [&_hr]:border-border [&_li]:mt-1.5 [&_ol]:mt-4 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:mt-4 [&_ul]:mt-4 [&_ul]:list-disc [&_ul]:pl-6"
       v-html="html"
     />
 

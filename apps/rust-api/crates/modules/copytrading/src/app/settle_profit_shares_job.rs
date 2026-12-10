@@ -6,7 +6,7 @@ use oxb_infra_queue::{JobError, JobResult};
 use super::{UseCases, member_lock};
 use crate::domain::copy_wallet::WalletStatus;
 use crate::domain::profit_share;
-use crate::infra::profit_shares;
+use crate::infra::{mirrors, profit_shares};
 
 /// Wallets read per page.
 const PAGE: i64 = 500;
@@ -32,7 +32,7 @@ impl UseCases {
             for (wallet, copier) in page {
                 if let Err(e) = self.settle_daily(wallet, copier, &period).await {
                     failed += 1;
-                    tracing::warn!(%wallet, error = %e, "profit share settlement failed");
+                    tracing::warn!(member_id = %wallet, error = %e, "copytrading: profit share settlement failed");
                 }
             }
             after = Some(last);
@@ -63,6 +63,14 @@ impl UseCases {
             status,
             Some(WalletStatus::Active | WalletStatus::Stopped | WalletStatus::Unfollowing)
         ) {
+            // The share's transfer sweeps the wallet's free futures funds: while a copy is in
+            // flight they hold its margin, so the wallet settles on the retry (CPY-27, CPY-33).
+            if mirrors::copy_in_flight(tx.conn(), wallet).await? {
+                tx.rollback().await?;
+                return Err(oxb_kernel_core::AppError::internal(
+                    "a copy of the wallet is in flight",
+                ));
+            }
             self.settle_profit_share(&mut tx, wallet, period, self.clock.now())
                 .await?;
         }

@@ -360,42 +360,43 @@ mod tests {
 
     use super::*;
 
-    static PG_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
-
     const POLL: Duration = Duration::from_millis(100);
 
-    /// A queue on the named driver, or `None` when the environment lacks it. The guard keeps the
-    /// shared Postgres table to one test.
+    /// A queue on the named driver, or `None` when the environment lacks it. A Postgres rig has a
+    /// database of its own (ENG-610), so no other test or process claims its jobs.
     struct Rig {
         driver: &'static str,
         redis_prefix: String,
-        _guard: Option<tokio::sync::MutexGuard<'static, ()>>,
+        pg_url: String,
     }
 
     impl Rig {
         async fn new(driver: &'static str) -> Option<Self> {
-            let mut rig = Self {
+            let rig = Self {
                 driver,
                 redis_prefix: format!("rbtest:{}:", uuid::Uuid::now_v7()),
-                _guard: None,
+                pg_url: String::new(),
             };
             match driver {
                 "memory" => {}
                 "redis" => {
                     std::env::var("REDIS_URL").ok()?;
                 }
-                "postgres" => {
-                    let url = std::env::var("DATABASE_URL").ok()?;
-                    rig._guard = Some(PG_LOCK.lock().await);
-                    let pool = sqlx::PgPool::connect(&url).await.expect("connect postgres");
-                    sqlx::query("DELETE FROM apalis.jobs WHERE job_type = 'rb.jobs'")
-                        .execute(&pool)
-                        .await
-                        .expect("apalis.jobs exists: run `oxb_bin_cli migrate`");
-                }
+                "postgres" => unreachable!("a Postgres rig is made by `Rig::postgres`"),
                 _ => unreachable!(),
             }
             Some(rig)
+        }
+
+        /// A Postgres rig on a new database of its own, with the database to drop after the case.
+        async fn postgres() -> Option<(Self, oxb_kernel_testkit::IsolatedDb)> {
+            let own = oxb_kernel_testkit::isolated_db().await?;
+            let rig = Self {
+                driver: "postgres",
+                redis_prefix: String::new(),
+                pg_url: own.url().to_owned(),
+            };
+            Some((rig, own))
         }
 
         /// A new "process": its own connections to the same storage.
@@ -411,7 +412,7 @@ mod tests {
                     QueueDriver::Redis(o)
                 }
                 _ => {
-                    let mut o = PostgresOptions::new(std::env::var("DATABASE_URL").unwrap());
+                    let mut o = PostgresOptions::new(self.pg_url.clone());
                     o.poll_interval = POLL;
                     QueueDriver::Postgres(o)
                 }
@@ -470,7 +471,10 @@ mod tests {
             mod postgres { $(
                 #[tokio::test]
                 async fn $case() {
-                    if let Some(rig) = super::Rig::new("postgres").await { super::$case(rig).await }
+                    if let Some((rig, own)) = super::Rig::postgres().await {
+                        super::$case(rig).await;
+                        own.drop_database().await;
+                    }
                 }
             )+ }
         };

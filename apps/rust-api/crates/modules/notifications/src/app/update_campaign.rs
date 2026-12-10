@@ -34,7 +34,7 @@ impl UseCases {
             json!({ "name": c.name, "segment": c.segment.as_str() }),
             &meta,
         )
-        .await;
+        .await?;
         self.campaign_view(id).await
     }
 }

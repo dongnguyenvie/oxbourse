@@ -10,6 +10,7 @@ use oxb_kernel_db::Tx;
 use oxb_kernel_platform::Deps;
 use oxb_mod_admin::app::{AuditProvider, AuditRecorder};
 use oxb_mod_assets::{AssetsModule, AssetsReader};
+use oxb_mod_futures::app::UseCases as FuturesCases;
 use oxb_mod_spot::app::{AssetRef, Assets, Audit, MmControl, MmSettings, StaffAction};
 use uuid::Uuid;
 
@@ -75,6 +76,8 @@ pub struct SpotMmControl {
     member_id: Option<Uuid>,
     symbols: Vec<String>,
     kill_file: std::path::PathBuf,
+    /// Where the bot's perp positions are read (PAP-12).
+    perps: Option<Arc<FuturesCases>>,
 }
 
 impl SpotMmControl {
@@ -96,7 +99,15 @@ impl SpotMmControl {
                 || std::path::PathBuf::from(oxb_mod_paper::mm_bot::DEFAULT_KILL_FILE),
                 |c| c.kill_file,
             ),
+            perps: None,
         }
+    }
+
+    /// With the futures use cases, so the bot's status shows its perp positions too.
+    #[must_use]
+    pub fn with_perps(mut self, cases: Arc<FuturesCases>) -> Self {
+        self.perps = Some(cases);
+        self
     }
 }
 
@@ -121,5 +132,20 @@ impl MmControl for SpotMmControl {
             }
         };
         res.map_err(AppError::internal)
+    }
+
+    async fn perp_inventory(&self, member: Uuid) -> Result<Vec<(String, String)>, AppError> {
+        let Some(perps) = &self.perps else {
+            return Ok(Vec::new());
+        };
+        Ok(perps
+            .list_futures_positions(member, None)
+            .await?
+            .into_iter()
+            .map(|p| {
+                let sign = if p.direction == "short" { "-" } else { "" };
+                (p.symbol, format!("{sign}{}", p.quantity))
+            })
+            .collect())
     }
 }

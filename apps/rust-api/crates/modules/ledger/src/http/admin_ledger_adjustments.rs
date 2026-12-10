@@ -1,5 +1,6 @@
 //! `adminLedgerAdjustments`: `GET /v1/admin/ledger/adjustments` (XAD-31).
 
+use oxb_kernel_core::paging::first;
 use std::sync::Arc;
 
 use axum::extract::State;
@@ -10,7 +11,7 @@ use serde::Deserialize;
 use utoipa::IntoParams;
 
 use super::admin_schemas::{PageAdjustmentBody, StatusChoice, meta};
-use super::schemas::{given, invalid, uuid};
+use super::schemas::{given, uuid};
 use crate::app::{AdjustmentsFilter, UseCases};
 
 // The query of `adminLedgerAdjustments`; an empty string is no filter.
@@ -58,9 +59,7 @@ pub(super) async fn admin_ledger_adjustments(
             PermissionKey::ExchangeLedgerRead,
         )
         .await?;
-    if !(1..=100).contains(&q.first) {
-        return Err(invalid("query.first", "expected number between 1 and 100").into());
-    }
+    first(q.first)?;
     let filter = AdjustmentsFilter {
         status: q.status.map(Into::into),
         member_id: given(q.member_id)

@@ -1,3 +1,4 @@
+use crate::domain::errors;
 use oxb_kernel_core::AppError;
 use uuid::Uuid;
 
@@ -21,13 +22,8 @@ impl UseCases {
         infra::order(self.db.conn(), member_id, order_id)
             .await?
             .map(FuturesOrder::from)
-            .ok_or_else(|| AppError::not_found("no such order"))
+            .ok_or_else(errors::order_not_found)
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: getFuturesOrder rules (SPT-12)"]
-    fn get_futures_order_rules() {}
-}
+// Tested through the router in `crates/app/tests/operations_http.rs` (OXB-15.32, ENG-444).

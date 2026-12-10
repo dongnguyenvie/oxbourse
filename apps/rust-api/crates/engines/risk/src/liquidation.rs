@@ -195,6 +195,22 @@ impl Liquidator {
         false
     }
 
+    /// Undoes the start of liquidation order `id` of `member` whose commands were never appended
+    /// (RSK-28): the member's episode goes back to `previous`, the one it had before the tick
+    /// (`None`: no episode), so the next mark tick decides it again. The order sequence is not
+    /// taken back (ids stay unique). Returns false, changing nothing, when the member's episode
+    /// does not hold `id` in flight.
+    pub fn revert(&mut self, member: MemberId, id: OrderId, previous: Option<Episode>) -> bool {
+        if self.episodes.get(&member).and_then(|e| e.in_flight) != Some(id) {
+            return false;
+        }
+        match previous {
+            Some(e) => self.episodes.insert(member, e),
+            None => self.episodes.remove(&member),
+        };
+        true
+    }
+
     /// Evaluates every position at a mark tick (RSK-20, RSK-23, RSK-24). A member with an order
     /// in flight waits; a member whose position is flat or no longer liquidatable ends its
     /// episode; every other liquidatable position is liquidated, largest margin ratio first (an
@@ -463,8 +479,8 @@ pub struct FillSettlement {
 }
 
 impl FillSettlement {
-    /// True when the fund could not cover the fill (RSK-22): under [`ShortfallPolicy::PauseReduceOnly`]
-    /// the symbol turns reduce-only for all and staff are alerted.
+    /// True when the fund could not cover the fill (RSK-22): it ends below zero and staff are
+    /// alerted ([`ShortfallPolicy::Adl`], RSK-52).
     pub fn is_shortfall(&self) -> bool {
         self.shortfall.minor() > 0
     }

@@ -108,8 +108,8 @@ pub(crate) async fn engine(
     Ok(())
 }
 
-/// The market-maker bot of `oxb_mod_paper` (EXC-20, PAP-10, PAP-11) on spot's use cases and the
-/// index log. Disabled, it only waits, like the other skeleton services.
+/// The market-maker bot of `oxb_mod_paper` (EXC-20, PAP-10, PAP-11) on spot's and futures' use
+/// cases and the index log. Disabled, it only waits, like the other skeleton services.
 async fn mm_bot(
     cfg: &Config,
     stop: impl std::future::Future<Output = ()>,
@@ -121,7 +121,7 @@ async fn mm_bot(
         return Ok(());
     }
     let rt = Runtime::build(cfg.clone()).await?;
-    let orders = Arc::new(crate::adapters::PaperSpotOrders::new(&rt.deps, cfg));
+    let orders = Arc::new(crate::adapters::PaperOrders::new(&rt.deps, cfg));
     let index = Arc::new(crate::adapters::PaperIndex::new(&rt.deps));
     oxb_mod_paper::mm_bot::run(mm, orders, index, stop).await;
     Ok(())
@@ -161,6 +161,35 @@ async fn engine_on_config(
     Ok(())
 }
 
+/// With JetStream the engine snapshots live in object storage (EXC-24): a missing `S3_*` variable
+/// stops the start with its name, not with the store's first failed request.
+fn check_snapshot_storage(cfg: &Config) -> Result<(), AppRunError> {
+    let s = &cfg.storage;
+    let missing: Vec<&str> = [
+        ("S3_BUCKET", s.bucket.is_none()),
+        ("S3_ACCESS_KEY_ID", s.access_key_id.is_none()),
+        (
+            "S3_SECRET_ACCESS_KEY",
+            s.secret_access_key
+                .as_ref()
+                .is_none_or(|k| k.expose().is_empty()),
+        ),
+    ]
+    .into_iter()
+    .filter_map(|(name, unset)| unset.then_some(name))
+    .collect();
+    if missing.is_empty() {
+        return Ok(());
+    }
+    Err(AppRunError::component(
+        "matching",
+        format!(
+            "EVENTLOG_DRIVER=jetstream keeps engine snapshots in object storage: set {} (or use EVENTLOG_DRIVER=memory)",
+            missing.join(", ")
+        ),
+    ))
+}
+
 /// The matching service (EXC-23, SPT-23..26, FUT-6): a spot and a perp [`run_shard`] per shard
 /// `ENGINE_SHARDS` names, on the event log of `EVENTLOG_DRIVER`. Snapshots go to object storage with JetStream
 /// and stay in memory with the memory log (which a restart loses too). The first shard that
@@ -174,9 +203,12 @@ async fn matching(
     let log = crate::drivers::eventlog(cfg).await?;
     let store: Arc<dyn SnapshotStore> = match cfg.engine.eventlog_driver {
         EventLogDriver::Memory => Arc::new(MemorySnapshotStore::new()),
-        EventLogDriver::Jetstream => Arc::new(ObjectSnapshotStore::new(Arc::new(
-            crate::drivers::object_store(cfg)?,
-        ))),
+        EventLogDriver::Jetstream => {
+            check_snapshot_storage(cfg)?;
+            Arc::new(ObjectSnapshotStore::new(Arc::new(
+                crate::drivers::object_store(cfg)?,
+            )))
+        }
     };
     let (stop_tx, stop_rx) = watch::channel(false);
     let mut tasks = tokio::task::JoinSet::new();
@@ -392,6 +424,16 @@ mod tests {
         .unwrap();
         let rt = Runtime::build(cfg.clone()).await.unwrap();
         let from = now_ms() - 60_000;
+        // the public streams as an `api` replica hears them (MKD-20)
+        let heard = async |stream: &str| {
+            rt.deps
+                .pubsub
+                .subscribe(&format!("realtime:stream:{stream}"))
+                .await
+                .unwrap()
+        };
+        let mut index_frames = heard("candles.index.BTCUSDT.1m").await;
+        let mut trade_frames = heard("candles.BTCUSDT.1m").await;
         let metrics = oxb_infra_observability::Metrics::new("marketdata").unwrap();
         engine(
             Service::Marketdata,
@@ -414,5 +456,11 @@ mod tests {
             .await
             .unwrap();
         assert!(!out.candles.is_empty(), "the replayed index made candles");
+        // MKD-25: index candles go out on their own stream, never on the one of trade candles
+        let soon = Duration::from_millis(500);
+        let frame = tokio::time::timeout(soon, index_frames.recv()).await;
+        assert!(matches!(frame, Ok(Some(_))), "an index candle frame");
+        let none = tokio::time::timeout(soon, trade_frames.recv()).await;
+        assert!(none.is_err(), "no index candle on the trade stream");
     }
 }

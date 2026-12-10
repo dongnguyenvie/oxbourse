@@ -9,8 +9,7 @@ use oxb_infra_audit::AuditEvent;
 use oxb_kernel_core::enums::{CampaignStatus, PermissionKey};
 use oxb_kernel_core::{AppError, ids};
 use oxb_kernel_db::{Conn, DbError};
-use oxb_kernel_http::AdminPrincipal;
-use oxb_mod_admin_port::{ACTION_PERMISSION_DENIED, ENTITY_ADMIN_ACCOUNT, require_permissions};
+use oxb_kernel_http::{AdminPrincipal, GuardState, StaffCall};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -155,8 +154,11 @@ pub trait DeliveryRepository: Send + Sync {
 }
 
 impl UseCases {
-    /// Refuses with 403 `PERMISSION_REQUIRED` unless the staff role grants `perm`, and audits the
-    /// refusal as `permission_denied`.
+    /// Refuses with 403 `PERMISSION_REQUIRED`, audited, unless the staff role grants `perm`
+    /// (the one staff check, ADM-6, ENG-71).
+    ///
+    /// # Errors
+    /// `PERMISSION_REQUIRED`.
     pub async fn permit(
         &self,
         admin: &AdminPrincipal,
@@ -164,19 +166,16 @@ impl UseCases {
         perm: PermissionKey,
         meta: &AdminMeta,
     ) -> Result<(), AppError> {
-        let Err(denied) = require_permissions(&admin.role, operation, &[perm]) else {
-            return Ok(());
-        };
-        self.write_audit(AuditEvent {
-            actor_id: Uuid::parse_str(&admin.admin_id).ok(),
-            action: ACTION_PERMISSION_DENIED.to_owned(),
-            entity_type: ENTITY_ADMIN_ACCOUNT.to_owned(),
-            entity_id: Some(admin.admin_id.clone()),
-            after_state: Some(denied.after_state()),
-            ..self.audit_client(meta)
-        })
-        .await;
-        Err(denied.error())
+        self.guards()
+            .require_permission(StaffCall {
+                admin,
+                operation,
+                permission: perm,
+                ip: &meta.ip,
+                user_agent: &meta.user_agent,
+                request_id: &meta.request_id,
+            })
+            .await
     }
 
     /// The campaign, or 400 `CAMPAIGN_NOT_FOUND` (a malformed id is not found too).
@@ -214,7 +213,11 @@ impl UseCases {
         }
     }
 
-    /// Writes the audit event of a campaign action; a failure is logged, never fails the action.
+    /// Writes the audit event of a campaign action; a failed write is logged, never fails the
+    /// action, but a row always names its actor (ENG-608): a staff id that is not a uuid fails.
+    ///
+    /// # Errors
+    /// `INTERNAL` when `actor_id` is not a uuid.
     pub(super) async fn audit_campaign(
         &self,
         actor_id: &str,
@@ -223,9 +226,11 @@ impl UseCases {
         before: Option<Value>,
         after: Value,
         meta: &AdminMeta,
-    ) {
+    ) -> Result<(), AppError> {
+        let actor = Uuid::parse_str(actor_id)
+            .map_err(|e| AppError::internal(format!("staff id is not a uuid: {e}")))?;
         self.write_audit(AuditEvent {
-            actor_id: Uuid::parse_str(actor_id).ok(),
+            actor_id: Some(actor),
             action: action.to_owned(),
             entity_type: AUDIT_ENTITY_CAMPAIGN.to_owned(),
             entity_id: Some(id.to_owned()),
@@ -234,6 +239,7 @@ impl UseCases {
             ..self.audit_client(meta)
         })
         .await;
+        Ok(())
     }
 
     async fn write_audit(&self, event: AuditEvent) {

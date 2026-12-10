@@ -21,11 +21,12 @@ use oxb_app::adapters::{BinaryLedgerAdapter, IndexLogTicks, LedgerAdmin};
 use oxb_infra_eventlog::memory::MemoryEventLog;
 use oxb_infra_index::eventlog::EventLogIndex;
 use oxb_infra_index::{IndexLog, IndexTick as LogTick, normalize_symbol};
+use oxb_infra_realtime::StreamSender;
 use oxb_kernel_config::{Config, Vars};
 use oxb_kernel_core::{AppError, FixedClock, codes};
 use oxb_kernel_db::{Conn, Tx};
 use oxb_kernel_platform::Deps;
-use oxb_mod_binary::app::{PlaceBinaryOrder, UseCases};
+use oxb_mod_binary::app::{AdminMeta, PlaceBinaryOrder, SymbolEdit, UseCases};
 use oxb_mod_binary::domain::orders::Side;
 use oxb_mod_binary::infra::{
     PgAdminRepository, PgOrderRepository, PgRoundRepository, PgSettlementRepository,
@@ -81,6 +82,25 @@ impl BinaryLedger for FaultyLedger {
     }
 }
 
+/// Keeps every public stream frame, as `(stream, data)`.
+#[derive(Default)]
+struct Frames(Mutex<Vec<(String, serde_json::Value)>>);
+
+#[async_trait]
+impl StreamSender for Frames {
+    async fn send_to_stream(
+        &self,
+        stream: &str,
+        data: &serde_json::Value,
+    ) -> oxb_infra_realtime::Result<()> {
+        self.0
+            .lock()
+            .unwrap()
+            .push((stream.to_owned(), data.clone()));
+        Ok(())
+    }
+}
+
 struct H {
     deps: Deps,
     clock: Arc<FixedClock>,
@@ -102,6 +122,7 @@ async fn harness() -> Option<H> {
     let cfg = Config::from_vars(&Vars::from_pairs([
         ("DATABASE_URL", url.as_str()),
         ("AUTH_OTP_SECRET", "otp-secret-otp-secret-otp-secret"),
+        ("AUTH_EMAIL_CODE_ENABLED", "true"),
         ("SMTP_HOST", ""),
         (
             "APP_ENCRYPTION_KEY",
@@ -193,12 +214,14 @@ async fn index_from(
 impl H {
     /// The use cases on the real repositories, `index` and the (fault-injecting) real ledger.
     fn cases(&self, index: Arc<EventLogIndex>) -> UseCases {
+        self.cases_on(index, self.deps.hub.clone())
+    }
+
+    fn cases_on(&self, index: Arc<EventLogIndex>, streams: Arc<dyn StreamSender>) -> UseCases {
         let d = &self.deps;
         UseCases::new(
             d.db.clone(),
             self.clock.clone(),
-            d.jobs.clone(),
-            d.events.clone(),
             d.guards.clone(),
             Arc::new(PgRoundRepository),
             Arc::new(PgOrderRepository),
@@ -207,7 +230,7 @@ impl H {
             Arc::new(PgSettlementRepository),
             Arc::new(PgViewRepository),
             d.realtime.clone(),
-            d.hub.clone(),
+            streams,
             Arc::new(PgAdminRepository),
             d.audit.clone(),
         )
@@ -711,17 +734,18 @@ async fn recorded_index_settles_win_lose_tie_void() {
         h.pool_delta_of(&out.order_ids).await,
         pool_gain(Book::Real) + pool_gain(Book::Paper)
     );
-    // the round totals are the stakes and potential payouts of its orders (BIN-15, BIN-22)
+    // the round totals are the stakes and potential payouts of its real orders (BIN-15, BIN-22):
+    // the paper UP of 2 000 000 counts in the paper totals only (PAP-7)
     let r0 = &out.rounds[0];
     assert_eq!(
         (r0.5.as_str(), r0.6.as_str()),
-        ("3000003", "2000000"),
-        "R0 stakes, paper included"
+        ("1000003", "2000000"),
+        "R0 stakes, real book only"
     );
     assert_eq!(
         (r0.7.clone(), r0.8.clone()),
         (
-            (won(1_000_000) + won(3) + won(2_000_000)).to_string(),
+            (won(1_000_000) + won(3)).to_string(),
             won(2_000_000).to_string()
         )
     );
@@ -1232,4 +1256,302 @@ async fn place_binary_order_rules() {
     assert_eq!(h.round_row(round).await.0, "void");
     assert_eq!(h.balance(m, Book::Real).await, before);
     assert_eq!(h.balance(m, Book::Paper).await, paper + 50);
+}
+
+/// BIN-15, PAP-7, EXC-5: the exposure and the stake totals are per round and book. A free paper
+/// DOWN stake does not rebalance the real book (so the real UP cap still holds), paper alone
+/// filling its own cap does not block a real stake, and the real totals hold real orders only.
+#[tokio::test]
+async fn paper_stakes_never_touch_the_real_exposure() {
+    let _serial = SERIAL.lock().await;
+    let h = harness!();
+    // potential payout of 1 000 000 is 1 833 300; exposure 2 000 000 takes one, not two
+    let (sym, code) = h.symbol(10, 1_000_000, 2_000_000, true).await;
+    let cases = h.cases(index_from(&h.index_symbol, h.t0, &[]).await);
+    let m = h.member().await;
+    h.run_at(&cases, 0).await;
+    let round = h.round(sym, 0).await;
+    h.clock.set(h.at(10));
+    let code_of = |r: Result<Uuid, AppError>| r.map(|_| "").unwrap_or_else(|e| e.code());
+
+    // paper alone fills the paper cap…
+    h.place(&cases, m, &code, round, Side::Up, 1_000_000, Book::Paper)
+        .await
+        .unwrap();
+    assert_eq!(
+        code_of(
+            h.place(&cases, m, &code, round, Side::Up, 1_000_000, Book::Paper)
+                .await
+        ),
+        codes::BINARY_EXPOSURE_LIMIT
+    );
+    // …and the real book still takes its own
+    h.place(&cases, m, &code, round, Side::Up, 1_000_000, Book::Real)
+        .await
+        .unwrap();
+    // paper DOWN rebalances the paper book only: a 2nd real UP stays refused
+    h.place(&cases, m, &code, round, Side::Down, 1_000_000, Book::Paper)
+        .await
+        .unwrap();
+    assert_eq!(
+        code_of(
+            h.place(&cases, m, &code, round, Side::Up, 1_000_000, Book::Real)
+                .await
+        ),
+        codes::BINARY_EXPOSURE_LIMIT
+    );
+    // while the paper book now takes a 2nd paper UP
+    h.place(&cases, m, &code, round, Side::Up, 1_000_000, Book::Paper)
+        .await
+        .unwrap();
+
+    // the real totals (and the public upStake / downStake) hold the real order only
+    let r = h.round_row(round).await;
+    assert_eq!((r.5.as_str(), r.6.as_str()), ("1000000", "0"));
+    assert_eq!((r.7.as_str(), r.8.as_str()), ("1833300", "0"));
+    let paper: (String, String, String, String) = sqlx::query_as(
+        "SELECT paper_up_stake::text, paper_down_stake::text, paper_up_potential::text, \
+         paper_down_potential::text FROM binary_rounds WHERE id = $1",
+    )
+    .bind(round)
+    .fetch_one(h.deps.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(
+        paper,
+        (
+            "2000000".to_owned(),
+            "1000000".to_owned(),
+            "3666600".to_owned(),
+            "1833300".to_owned()
+        )
+    );
+
+    // leave nothing open: void the rounds and refund
+    h.set_enabled(sym, false).await;
+    h.run_at(&cases, 600).await;
+    assert_eq!(h.round_row(round).await.0, "void");
+}
+
+/// The index of [`H::index_symbol`], failing for every other index symbol in `fail`.
+struct FailingIndex {
+    inner: IndexLogTicks,
+    fail: String,
+}
+
+#[async_trait]
+impl oxb_mod_binary::IndexTicks for FailingIndex {
+    async fn first_at_or_after(
+        &self,
+        index_symbol: &str,
+        at: DateTime<Utc>,
+    ) -> Result<Option<oxb_mod_binary::IndexTick>, AppError> {
+        if index_symbol == self.fail {
+            return Err(AppError::internal("injected index read failure"));
+        }
+        oxb_mod_binary::IndexTicks::first_at_or_after(&self.inner, index_symbol, at).await
+    }
+}
+
+/// BIN-13, BIN-19: one round whose index read fails (sorted first among the due rounds) is logged
+/// and skipped; the other rounds of the run still lock and settle, and the run ends with a retry.
+#[tokio::test]
+async fn a_failing_round_does_not_stop_the_run() {
+    let _serial = SERIAL.lock().await;
+    let h = harness!();
+    let (good, good_code) = h.symbol(1, 1_000_000, 100_000_000, true).await;
+    let bad_index = format!("F{}", &h.index_symbol[1..]);
+    let (bad, _) = h.symbol(1, 1_000_000, 100_000_000, true).await;
+    sqlx::query("UPDATE binary_symbols SET index_symbol = $2 WHERE id = $1")
+        .bind(bad)
+        .bind(&bad_index)
+        .execute(h.deps.db.pool())
+        .await
+        .unwrap();
+    let ticks = vec![(60_000, "100".to_owned()), (120_000, "110".to_owned())];
+    let failing = UseCases::new(
+        h.deps.db.clone(),
+        h.clock.clone(),
+        h.deps.guards.clone(),
+        Arc::new(PgRoundRepository),
+        Arc::new(PgOrderRepository),
+        h.faults.clone(),
+        Arc::new(FailingIndex {
+            inner: IndexLogTicks::new(index_from(&h.index_symbol, h.t0, &ticks).await),
+            fail: bad_index.clone(),
+        }),
+        Arc::new(PgSettlementRepository),
+        Arc::new(PgViewRepository),
+        h.deps.realtime.clone(),
+        h.deps.hub.clone(),
+        Arc::new(PgAdminRepository),
+        h.deps.audit.clone(),
+    );
+    h.run_at(&failing, 0).await;
+    let (good_r, bad_r) = (h.round(good, 0).await, h.round(bad, 0).await);
+    // the failing round comes first among the due ones (ORDER BY locks_at, id)
+    sqlx::query("UPDATE binary_rounds SET locks_at = locks_at - interval '1 second' WHERE id = $1")
+        .bind(bad_r)
+        .execute(h.deps.db.pool())
+        .await
+        .unwrap();
+    h.clock.set(h.at(10));
+    let m = h.member().await;
+    let before = h.balance(m, Book::Real).await;
+    let order = h
+        .place(&failing, m, &good_code, good_r, Side::Up, 1_000, Book::Real)
+        .await
+        .unwrap();
+
+    h.clock.set(h.at(60));
+    assert!(failing.run_advance_rounds().await.is_err(), "a retry");
+    assert_eq!(h.round_row(good_r).await.0, "locked");
+    assert_eq!(h.round_row(bad_r).await.0, "open");
+    h.clock.set(h.at(120));
+    assert!(failing.run_advance_rounds().await.is_err(), "a retry");
+    assert_eq!(h.round_row(good_r).await.0, "settled");
+    assert_eq!(h.order_row(order).await.0, "won");
+    assert_eq!(h.balance(m, Book::Real).await, before + won(1_000) - 1_000);
+
+    // leave nothing open: with the index back (no tick for the failing one), it is void
+    h.set_enabled(good, false).await;
+    h.set_enabled(bad, false).await;
+    let healthy = h.cases(index_from(&h.index_symbol, h.t0, &ticks).await);
+    h.run_at(&healthy, 600).await;
+    assert_eq!(h.round_row(bad_r).await.0, "void");
+}
+
+/// BIN-13, BIN-14, BIN-23: disabling the quote asset stops new stakes, never the settlement of
+/// accepted ones: the open orders of a settling round are still paid.
+#[tokio::test]
+async fn a_disabled_asset_still_settles_open_orders() {
+    let _serial = SERIAL.lock().await;
+    let h = harness!();
+    let (sym, code) = h.symbol(1, 1_000_000, 100_000_000, true).await;
+    let ticks = vec![(60_000, "100".to_owned()), (120_000, "110".to_owned())];
+    let cases = h.cases(index_from(&h.index_symbol, h.t0, &ticks).await);
+    h.run_at(&cases, 0).await;
+    let round = h.round(sym, 0).await;
+    h.clock.set(h.at(10));
+    let m = h.member().await;
+    let before = h.balance(m, Book::Real).await;
+    let order = h
+        .place(&cases, m, &code, round, Side::Up, 1_000, Book::Real)
+        .await
+        .unwrap();
+    h.run_at(&cases, 60).await;
+    h.set_enabled(sym, false).await;
+
+    let set_usdt = |enabled: bool| {
+        let pool = h.deps.db.pool().clone();
+        let cache = h.deps.cache.clone();
+        async move {
+            sqlx::query("UPDATE assets SET enabled = $1 WHERE code = 'USDT'")
+                .bind(enabled)
+                .execute(&pool)
+                .await
+                .unwrap();
+            cache.delete(&["assets:registry:all"]).await.unwrap();
+        }
+    };
+    set_usdt(false).await;
+    h.clock.set(h.at(120));
+    let run = cases.run_advance_rounds().await;
+    let (status, round_status) = (h.order_row(order).await.0, h.round_row(round).await.0);
+    let paid = h.balance(m, Book::Real).await;
+    set_usdt(true).await;
+
+    assert!(run.is_ok(), "{run:?}");
+    assert_eq!(status, "won");
+    assert_eq!(round_status, "settled");
+    assert_eq!(paid, before + won(1_000) - 1_000);
+}
+
+/// BIN-25, XUI-8 (OXB-15.22): every accepted stake sends its round, so the totals are live while
+/// the round takes bets; a replayed stake sends nothing.
+#[tokio::test]
+async fn a_stake_publishes_the_round_totals() {
+    let _serial = SERIAL.lock().await;
+    let h = harness!();
+    let (sym, code) = h.symbol(10, 1_000_000, 2_000_000, true).await;
+    let frames = Arc::new(Frames::default());
+    let cases = h.cases_on(index_from(&h.index_symbol, h.t0, &[]).await, frames.clone());
+    let m = h.member().await;
+    h.run_at(&cases, 0).await;
+    let round = h.round(sym, 0).await;
+    h.clock.set(h.at(10));
+    let stream = format!("binary.round.{}", code.replace('-', ""));
+    let sent = || -> Vec<(String, String)> {
+        frames
+            .0
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(s, d)| *s == stream && d["id"] == round.to_string().as_str())
+            .map(|(_, d)| {
+                (
+                    d["upStake"].as_str().unwrap().to_owned(),
+                    d["downStake"].as_str().unwrap().to_owned(),
+                )
+            })
+            .collect()
+    };
+    let before = sent().len();
+
+    let stake = PlaceBinaryOrder {
+        member_id: m,
+        symbol: code.clone(),
+        round_id: round,
+        side: Side::Up,
+        stake: 100,
+        book: Book::Real,
+        idempotency_key: format!("k-{}", Uuid::now_v7()),
+    };
+    cases.place_binary_order(stake.clone()).await.unwrap();
+    assert_eq!(sent()[before..], [("100".to_owned(), "0".to_owned())]);
+
+    assert!(cases.place_binary_order(stake).await.unwrap().replayed);
+    assert_eq!(sent().len(), before + 1);
+
+    h.place(&cases, m, &code, round, Side::Down, 40, Book::Real)
+        .await
+        .unwrap();
+    assert_eq!(sent().last(), Some(&("100".to_owned(), "40".to_owned())));
+}
+
+/// ENG-608: a staff change whose actor id is no id writes nothing, never an audit row without one.
+#[tokio::test]
+async fn a_symbol_edit_without_an_actor_is_refused() {
+    let _serial = SERIAL.lock().await;
+    let h = harness!();
+    let cases = h.cases(index_log(&h.index_symbol, h.t0).await);
+    let (symbol, _) = h.symbol(1, 1_000_000, 1_000_000, true).await;
+
+    let edit = SymbolEdit {
+        payout_rate: None,
+        min_stake: None,
+        max_stake: None,
+        max_exposure: None,
+        enabled: Some(false),
+    };
+    let meta = AdminMeta {
+        ip: String::new(),
+        user_agent: String::new(),
+        request_id: String::new(),
+    };
+    let result = cases
+        .admin_update_binary_symbol("not-an-id", symbol, edit, meta)
+        .await;
+    assert!(result.is_err(), "the edit went through with no actor");
+
+    let (enabled, audited): (bool, i64) = sqlx::query_as(
+        "SELECT enabled, (SELECT count(*) FROM admin_audit_events WHERE entity_id = $1::text) \
+         FROM binary_symbols WHERE id = $1",
+    )
+    .bind(symbol)
+    .fetch_one(h.deps.db.pool())
+    .await
+    .unwrap();
+    assert!(enabled, "the symbol is unchanged");
+    assert_eq!(audited, 0);
 }

@@ -339,7 +339,7 @@ async function api(method, path, { token, body } = {}) {
 
 /** Email OTP through Mailpit, consent, then ACTIVE in SQL (what onboarding sets). Returns { token, id, email }. */
 async function apiMember(label, { name }) {
-  const email = `smoke-${label}+${Date.now()}@boilerplate.test`;
+  const email = `smoke-${label}+${Date.now()}@oxbourse.test`;
   const since = Date.now() - 1000;
   const { challenge } = await api('POST', '/v1/auth/email-otp', { body: { email, locale: 'en' } });
   const { code } = await mailpitCode(email, since);
@@ -482,7 +482,7 @@ async function smoke(all, adminEmail, adminPassword) {
     // Member: email OTP, then ACTIVE in SQL.
     const member = await (await browser.newContext()).newPage();
     const memberWatch = watch(member);
-    const email = `smoke-member+${Date.now()}@boilerplate.test`;
+    const email = `smoke-member+${Date.now()}@oxbourse.test`;
     const signedIn = await signInMember(member, email);
     steps.push(
       `member OTP mail delivered: "${signedIn.mail.subject}" from ${signedIn.mail.from} to ${email}`,

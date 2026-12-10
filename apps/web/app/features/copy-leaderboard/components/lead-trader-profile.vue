@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { LeaderboardPeriod } from '@repo/core';
 import type { LeadTrader } from '~/core/api/__generated__/member/models';
 import { useFormat } from '~/shared/composables/use-format';
 import { Card } from '~/shared/ui/card';
-import { LEADERBOARD_PERIODS, percent, trend, usdt } from '../copy-format';
+import { percent, trend, usdt } from '../copy-format';
 
 /**
  * XUI-18 (CPY-43): profile, stats per computed period, trading days, copiers, AUM and the
@@ -13,9 +14,9 @@ const props = defineProps<{ trader: LeadTrader }>();
 const fmt = useFormat();
 
 const stats = computed(() =>
-  LEADERBOARD_PERIODS.map((p) => props.trader.stats.find((s) => s.period === p)).filter(
-    (s): s is NonNullable<typeof s> => !!s,
-  ),
+  Object.values(LeaderboardPeriod)
+    .map((p) => props.trader.stats.find((s) => s.period === p))
+    .filter((s): s is NonNullable<typeof s> => !!s),
 );
 
 const W = 600;
@@ -102,14 +103,14 @@ const toneClass = (t: 'up' | 'down' | 'flat') =>
           <tbody>
             <tr v-for="s in stats" :key="s.period">
               <td class="py-1 pr-3">{{ $t(`copyLeaderboard.period.${s.period}`) }}</td>
-              <td class="py-1 pr-3 text-right font-mono tabular-nums" :class="toneClass(trend(s.roiBps))">
+              <td class="py-1 pr-3 text-right num" :class="toneClass(trend(s.roiBps))">
                 {{ trend(s.roiBps) === 'up' ? '+' : '' }}{{ percent(s.roiBps) }}%
               </td>
-              <td class="py-1 pr-3 text-right font-mono tabular-nums" :class="toneClass(trend(s.pnl))">
+              <td class="py-1 pr-3 text-right num" :class="toneClass(trend(s.pnl))">
                 {{ trend(s.pnl) === 'up' ? '+' : '' }}{{ usdt(s.pnl) }}
               </td>
-              <td class="py-1 pr-3 text-right font-mono tabular-nums">{{ percent(s.mddBps) }}%</td>
-              <td class="py-1 text-right font-mono tabular-nums">{{ percent(s.winRateBps) }}%</td>
+              <td class="py-1 pr-3 text-right num">{{ percent(s.mddBps) }}%</td>
+              <td class="py-1 text-right num">{{ percent(s.winRateBps) }}%</td>
             </tr>
           </tbody>
         </table>
@@ -122,7 +123,7 @@ const toneClass = (t: 'up' | 'down' | 'flat') =>
       <template v-else>
         <svg
           :viewBox="`0 0 ${W} ${H}`"
-          class="h-40 w-full text-primary"
+          class="h-40 w-full text-link"
           preserveAspectRatio="none"
           role="img"
           :aria-label="$t('copyLeaderboard.equityTitle')"

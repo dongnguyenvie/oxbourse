@@ -3,11 +3,11 @@
 use async_trait::async_trait;
 use oxb_kernel_core::AppError;
 use oxb_kernel_core::enums::PermissionKey;
+use oxb_kernel_core::validate::invalid;
+use oxb_kernel_core::validate::non_empty;
 use oxb_kernel_db::Tx;
-use oxb_kernel_http::AdminPrincipal;
-use oxb_mod_admin_port::{
-    ACTION_PERMISSION_DENIED, ENTITY_ADMIN_ACCOUNT, StaffAction, require_permissions,
-};
+use oxb_kernel_http::{AdminPrincipal, GuardState, StaffCall};
+use oxb_mod_admin_port::StaffAction;
 use uuid::Uuid;
 
 use super::UseCases;
@@ -32,10 +32,6 @@ pub(crate) const ENTITY_APPLICATION: &str = "CopyLeadApplication";
 /// The audit `entity_type` of a lead portfolio.
 pub(crate) const ENTITY_PORTFOLIO: &str = "CopyLeadPortfolio";
 
-fn non_empty(s: &str) -> Option<String> {
-    (!s.is_empty()).then(|| s.to_owned())
-}
-
 /// The staff account id as a uuid.
 pub(crate) fn staff_id(admin: &AdminPrincipal) -> Result<Uuid, AppError> {
     admin
@@ -57,8 +53,8 @@ pub(crate) struct Audited<'a> {
 }
 
 impl UseCases {
-    /// Refuses with 403 `PERMISSION_REQUIRED` unless the role of `admin` grants `perm`, writing
-    /// the `permission_denied` row first; a failed write never changes the answer.
+    /// Refuses with 403 `PERMISSION_REQUIRED`, audited, unless the role of `admin` grants `perm`
+    /// (the one staff check, ADM-6, ENG-71).
     pub async fn require(
         &self,
         admin: &AdminPrincipal,
@@ -66,40 +62,16 @@ impl UseCases {
         operation: &str,
         perm: PermissionKey,
     ) -> Result<(), AppError> {
-        let Err(denied) = require_permissions(&admin.role, operation, &[perm]) else {
-            return Ok(());
-        };
-        let write = async {
-            let mut tx = self.db.begin().await?;
-            let r = self
-                .audit
-                .record(
-                    &mut tx,
-                    StaffAction {
-                        actor_id: admin.admin_id.clone(),
-                        action: ACTION_PERMISSION_DENIED.to_owned(),
-                        entity_type: ENTITY_ADMIN_ACCOUNT.to_owned(),
-                        entity_id: Some(admin.admin_id.clone()),
-                        after: Some(denied.after_state()),
-                        request_id: non_empty(&meta.request_id),
-                        ip: non_empty(&meta.ip),
-                        user_agent: non_empty(&meta.user_agent),
-                        ..StaffAction::default()
-                    },
-                )
-                .await;
-            match r {
-                Ok(()) => tx.commit().await.map_err(AppError::from),
-                Err(e) => {
-                    let _ = tx.rollback().await;
-                    Err(e)
-                }
-            }
-        };
-        if let Err(e) = write.await {
-            tracing::warn!(error = %e, "copytrading: permission_denied audit not written");
-        }
-        Err(denied.error())
+        self.guards()
+            .require_permission(StaffCall {
+                admin,
+                operation,
+                permission: perm,
+                ip: &meta.ip,
+                user_agent: &meta.user_agent,
+                request_id: &meta.request_id,
+            })
+            .await
     }
 
     /// Writes the audit row of a staff action in the caller's transaction (CPY-50): the reason
@@ -132,10 +104,7 @@ pub const REASON_MAX: usize = 500;
 pub(crate) fn reason(raw: &str) -> Result<String, AppError> {
     let t = raw.trim();
     if t.is_empty() || t.chars().count() > REASON_MAX {
-        return Err(AppError::validation([oxb_kernel_core::FieldError::new(
-            "body.reason",
-            "expected 1 to 500 characters",
-        )]));
+        return Err(invalid("body.reason", "expected 1 to 500 characters"));
     }
     Ok(t.to_owned())
 }

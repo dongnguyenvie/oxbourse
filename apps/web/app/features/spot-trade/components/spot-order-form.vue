@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from '#imports';
-import { toDisplay } from '@repo/core';
+import { formatAssetAmount } from '~/shared/utils/format-amount';
 import { useErrorMessage } from '~/core/api/composables/use-error-message';
 import { pushAlert } from '~/core/shell/alerts-store';
 import SharedFormError from '~/shared/components/form-error.vue';
@@ -58,7 +58,7 @@ const byQuote = computed(() => draft.kind === 'MARKET' && draft.side === 'BUY');
 const spendAsset = computed(() => (draft.side === 'BUY' ? props.quote : props.base));
 const available = computed(() => {
   const a = spendAsset.value;
-  return a ? `${toDisplay(a.availableMinor, a.scale)} ${a.code}` : '—';
+  return a ? `${formatAssetAmount(a.availableMinor, a.scale, a.code)} ${a.code}` : '—';
 });
 const total = computed(() => (isLimit.value ? notionalOf(draft.price, draft.quantity) : null));
 const message = computed(() => spotError(place.failure.value));
@@ -71,6 +71,25 @@ const issueText = computed(() =>
       })
     : null,
 );
+
+// SPT-12 reject reasons; an unknown or missing reason shows the generic text.
+const REJECT_REASONS = [
+  'duplicate_order',
+  'zero_size',
+  'zero_price',
+  'overflow',
+  'post_only_would_take',
+  'fok_unfillable',
+  'no_liquidity',
+  'deadline_passed',
+  'unknown_symbol',
+  'malformed',
+  'engine_unavailable',
+] as const;
+function rejectText(reason: string | null | undefined): string {
+  const known = REJECT_REASONS.find((r) => r === reason);
+  return t(`spotTrade.form.rejectReasons.${known ?? 'unknown'}`);
+}
 
 watch(side, (value) => {
   draft.side = value;
@@ -118,7 +137,12 @@ async function submit() {
   draft.quantity = '';
   draft.quoteQuantity = '';
   percent.value = [0];
-  pushAlert(t('spotTrade.form.placed'), { status: 'success' });
+  // SPT-12: the engine answers 200 with `REJECTED` and a reason; that is not a sent order (XUI-10).
+  if (order.status === 'REJECTED') {
+    pushAlert(t('spotTrade.form.rejected', { reason: rejectText(order.rejectReason) }), { status: 'error' });
+  } else {
+    pushAlert(t('spotTrade.form.placed'), { status: 'success' });
+  }
   emit('placed');
 }
 </script>
@@ -147,11 +171,12 @@ async function submit() {
     </div>
 
     <form class="flex flex-col gap-3" novalidate @submit.prevent="submit">
-      <div class="grid grid-cols-2 gap-2">
+      <!-- XUI-30: side by side only while each select still fits its longest label. -->
+      <div class="grid grid-cols-[repeat(auto-fit,minmax(12rem,1fr))] gap-2">
         <div class="flex flex-col gap-1">
           <Label for="spot-kind">{{ $t('spotTrade.form.type') }}</Label>
           <Select :model-value="draft.kind" @update:model-value="onKind">
-            <SelectTrigger id="spot-kind" class="h-8">
+            <SelectTrigger id="spot-kind" size="sm" class="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -163,7 +188,7 @@ async function submit() {
         <div v-if="isLimit" class="flex flex-col gap-1">
           <Label for="spot-tif">{{ $t('spotTrade.form.tif') }}</Label>
           <Select :model-value="draft.tif" @update:model-value="draft.tif = $event as OrderTif">
-            <SelectTrigger id="spot-tif" class="h-8">
+            <SelectTrigger id="spot-tif" size="sm" class="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -179,7 +204,7 @@ async function submit() {
       <div class="flex flex-col gap-1">
         <div class="flex justify-between text-xs text-muted-foreground">
           <span>{{ $t('spotTrade.form.available') }}</span>
-          <span class="font-mono tabular-nums">{{ available }}</span>
+          <span class="num">{{ available }}</span>
         </div>
       </div>
 
@@ -190,7 +215,7 @@ async function submit() {
           v-model="draft.price"
           inputmode="decimal"
           autocomplete="off"
-          class="h-9 font-mono tabular-nums"
+          class="h-9 num"
           :placeholder="market.tickSize"
         />
       </div>
@@ -202,7 +227,7 @@ async function submit() {
           v-model="draft.quoteQuantity"
           inputmode="decimal"
           autocomplete="off"
-          class="h-9 font-mono tabular-nums"
+          class="h-9 num"
           :placeholder="market.minNotional"
         />
       </div>
@@ -213,7 +238,7 @@ async function submit() {
           v-model="draft.quantity"
           inputmode="decimal"
           autocomplete="off"
-          class="h-9 font-mono tabular-nums"
+          class="h-9 num"
           :placeholder="market.stepSize"
         />
       </div>
@@ -236,15 +261,15 @@ async function submit() {
       <dl class="flex flex-col gap-1 text-xs text-muted-foreground">
         <div v-if="isLimit" class="flex justify-between">
           <dt>{{ $t('spotTrade.form.total') }}</dt>
-          <dd class="font-mono tabular-nums">{{ total ?? '—' }} {{ quote?.code }}</dd>
+          <dd class="num">{{ total ?? '—' }} {{ quote?.code }}</dd>
         </div>
         <div class="flex justify-between">
           <dt>{{ $t('spotTrade.form.minNotional') }}</dt>
-          <dd class="font-mono tabular-nums">{{ market.minNotional }} {{ quote?.code }}</dd>
+          <dd class="num">{{ market.minNotional }} {{ quote?.code }}</dd>
         </div>
         <div class="flex justify-between">
           <dt>{{ $t('spotTrade.form.fees') }}</dt>
-          <dd class="font-mono tabular-nums">
+          <dd class="num">
             {{
               $t('spotTrade.form.feesValue', {
                 maker: market.makerFeeBps / 100,

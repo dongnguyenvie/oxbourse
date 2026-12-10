@@ -1,6 +1,7 @@
 //! `claimPaperFunds` (PAP-1): credits 10 000 USDT (paper) to the funding wallet, at most once per
 //! 24 h.
 
+use crate::domain::errors;
 use oxb_kernel_core::AppError;
 use oxb_kernel_db::in_tx;
 use oxb_mod_ledger_port::{EntryKind, SubBalance, Uuid};
@@ -23,7 +24,7 @@ impl UseCases {
             Box::pin(async move {
                 let row = repo.lock(tx, member_id, now).await?;
                 if let Some(next) = domain::next_claim_at(row.last_claimed_at, now) {
-                    return Err(AppError::rate_limited_for(
+                    return Err(errors::claim_too_soon(
                         (next - now).to_std().unwrap_or_default(),
                     ));
                 }

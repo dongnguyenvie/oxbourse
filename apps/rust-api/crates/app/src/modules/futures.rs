@@ -8,9 +8,7 @@ use oxb_mod_marketdata_port::DepthReader;
 
 use oxb_mod_futures::app::{EngineRisk, LogFeeds};
 
-use crate::adapters::{
-    FuturesAudit, FuturesBook, FuturesDepth, FuturesLedger, FuturesMatching, FuturesSigner,
-};
+use crate::adapters::{FuturesBook, FuturesDepth, FuturesLedger, FuturesMatching, FuturesSigner};
 
 pub(super) fn module(deps: &Deps, depth: Arc<dyn DepthReader>) -> Box<dyn Module> {
     Box::new(build(deps, depth))
@@ -25,7 +23,6 @@ pub(crate) fn build(deps: &Deps, depth: Arc<dyn DepthReader>) -> FuturesModule {
             matching: Arc::new(FuturesMatching::new(deps)),
             risk: Arc::new(EngineRisk),
             feeds: Arc::new(LogFeeds::new(&deps.eventlog)),
-            audit: Arc::new(FuturesAudit::new(deps)),
             book: Arc::new(FuturesBook::new(deps)),
             signer: Arc::new(FuturesSigner::new(deps)),
             depth: Arc::new(FuturesDepth::new(depth)),

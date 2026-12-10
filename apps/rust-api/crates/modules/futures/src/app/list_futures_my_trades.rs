@@ -60,9 +60,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: listFuturesMyTrades rules (FUT-13, FUT-14)"]
-    fn list_futures_my_trades_rules() {}
-}
+// Tested through the router in `crates/app/tests/futures_flows.rs` (OXB-15.32, ENG-444).

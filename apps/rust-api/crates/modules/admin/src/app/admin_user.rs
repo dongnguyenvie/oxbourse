@@ -15,7 +15,7 @@ impl UseCases {
         admin: &AdminPrincipal,
         id: &str,
     ) -> Result<UserDetail, AppError> {
-        self.permit(caller, admin, "adminUser", PermissionKey::UserRead)
+        self.require(admin, caller, "adminUser", PermissionKey::UserRead)
             .await?;
         if !self.consumers.users.exists(id).await? {
             return Err(admin_not_found());

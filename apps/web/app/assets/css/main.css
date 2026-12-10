@@ -1,38 +1,33 @@
 /* ==========================================================================
-   Boilerplate — design tokens: "Ember & Plum" (single source of truth)
+   Oxbourse — design tokens: "the oxbourse palette" (single source of truth)
 
-   Reference: mockups/boilerplate-redesign.html (sections 01 and 07). Bright
-   plum for navigation, links and selected state; a warm rose → coral → amber
-   gradient for the ONE primary action of a screen; warm canvas instead of cold
-   grey; deep plum ink instead of pure black. Semantic hues only for the
-   like / pass action accents.
+   Dark first: near-black canvas and surfaces, one bright gold accent with
+   dark text on it, green for buy / up and red for sell / down, high-contrast
+   white and grey text. The light theme keeps the same accent and hues on
+   white. Reference: the OXB-15.40 mockup canvas (web-shell.md *Design tokens*).
 
    Three tiers:
-     TIER 1  Primitives   — raw hex ramps (plum / ember / warm neutral / action /
-                            status). Only this file may reference them, except
-                            the plum ramp, exposed as bg-plum-50 … for chips.
-     TIER 2  Semantic     — the shadcn token set (+ success/warning/info, the
-                            action accents like/pass and
-                            soft-foreground for secondary body copy). The ONLY
-                            tier components may use, via Tailwind utilities
-                            (bg-primary, text-muted-foreground, text-like, …),
-                            plus the gradient utilities bg-brand, bg-plum,
-                            bg-image-scrim and text-brand, and the named
-                            font sizes (text-2xs, text-13, … — ENG-141).
+     TIER 1  Primitives   — raw hex values (gold, grey, up / down, status).
+                            Only this file may reference them.
+     TIER 2  Semantic     — the shadcn token set (+ success/warning/info,
+                            up/down for market direction, link for text in the
+                            accent hue, primary-hover, soft-foreground). The
+                            ONLY tier components may use, via Tailwind
+                            utilities (bg-primary, text-link, text-up, …),
+                            plus bg-brand / bg-image-scrim and the named font
+                            sizes (text-2xs, text-13, … — ENG-141).
      TIER 3  Scopes       — .theme-app (public pages + member app) and
-                            .theme-admin (admin console, denser radius and
-                            controls). Both use Plus Jakarta Sans (UI) with
-                            Fraunces for display headings (font-display);
+                            .theme-admin (admin console, denser controls).
+                            Both use Inter with tabular figures for numbers;
                             `.dark` on <html> flips both.
 
-   Contrast: text pairings pass WCAG AA (4.5:1); muted-foreground #64748B is
-   AA on the canvas. The action accents are icon / fill colours, never
-   text colours — use success/destructive/info for text that carries meaning.
-   Do not hardcode hex or Tailwind palette classes (bg-gray-*) in .vue files.
+   Contrast: text pairings pass WCAG AA (4.5:1) on their surface; gold is a
+   fill (dark text on it) and the dark theme's link colour; in light, text in
+   the accent hue is --link (dark gold). Do not hardcode hex or Tailwind
+   palette classes (bg-gray-*) in .vue files.
    ========================================================================== */
 
-@import '@fontsource-variable/plus-jakarta-sans';
-@import '@fontsource-variable/fraunces';
+@import '@fontsource-variable/inter';
 
 @import 'tailwindcss';
 @import 'tw-animate-css';
@@ -46,14 +41,14 @@
 @theme inline {
   --spacing: 0.25rem;
 
-  --radius-sm: calc(var(--radius) - 6px);
-  --radius-md: calc(var(--radius) - 4px);
+  /* Sharp, dense surfaces: 4 / 6 / 8 / 12 / 16px in the member scope. */
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 8px);
-  --radius-2xl: calc(var(--radius) + 16px);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
 
   --font-sans: var(--font-family-app);
-  --font-display: var(--font-family-display);
 
   /* Font sizes between and below Tailwind's steps (xs 12px, sm 14px, base
      16px, 2xl 24px, 3xl 30px). Use these instead of text-[..px] / text-[..rem];
@@ -66,13 +61,10 @@
   --text-26: 1.625rem; /* 26px: card and page titles, KPI values */
   --text-28: 1.75rem; /* 28px: profile name, large counters */
 
-  /* Plum-tinted elevation instead of pure black */
   --shadow-xs: var(--elevation-xs);
   --shadow-sm: var(--elevation-sm);
   --shadow-md: var(--elevation-md);
   --shadow-lg: var(--elevation-lg);
-  --shadow-brand: var(--elevation-brand);
-  --shadow-plum: var(--elevation-plum);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -82,7 +74,11 @@
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
+  --color-link: var(--link);
+  --color-logo-tile: var(--logo-tile);
+  --color-logo-mark: var(--logo-mark);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -97,19 +93,12 @@
   --color-warning-foreground: var(--warning-foreground);
   --color-info: var(--info);
   --color-info-foreground: var(--info-foreground);
-  --color-like: var(--like);
-  --color-pass: var(--pass);
+  --color-up: var(--up);
+  --color-down: var(--down);
   --color-spotify: var(--brand-spotify);
   --color-facebook: var(--brand-facebook);
   --color-ink: var(--ink);
   --color-ink-foreground: var(--ink-foreground);
-  --color-plum-50: var(--plum-50);
-  --color-plum-100: var(--plum-100);
-  --color-plum-300: var(--plum-300);
-  --color-plum-500: var(--plum-500);
-  --color-plum-600: var(--plum-600);
-  --color-plum-700: var(--plum-700);
-  --color-plum-900: var(--plum-900);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -128,14 +117,9 @@
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
-/* Gradients: brand = the one primary action per screen; plum = secondary
-   emphasis (own chat bubbles, "plum" buttons). */
+/* The brand fill: the gold accent (the one primary action). */
 @utility bg-brand {
-  background-image: var(--brand-gradient);
-}
-
-@utility bg-plum {
-  background-image: var(--plum-gradient);
+  background-color: var(--primary);
 }
 
 /* Bottom scrim on image tiles and cards so white text over an image reads. */
@@ -143,100 +127,82 @@
   background-image: var(--overlay-scrim);
 }
 
-@utility text-brand {
-  background-image: var(--brand-gradient);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+/* WSH-34: the one page container, the same width and gutters on every page. */
+@utility page-container {
+  width: 100%;
+  max-width: 100rem;
+  margin-inline: auto;
+  padding-inline: calc(var(--spacing) * 4);
+  @variant md {
+    padding-inline: calc(var(--spacing) * 8);
+  }
+}
+
+/* Prices, sizes and balances: tabular figures so columns line up. */
+@utility num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 :root {
   /* ------------------------------------------------------------------------
      TIER 1 — primitives
      ------------------------------------------------------------------------ */
-  --plum-50: #eef2ff;
-  --plum-100: #e0e7ff;
-  --plum-300: #a5b4fc;
-  --plum-500: #6366f1;
-  --plum-600: #4f46e5; /* brand primary */
-  --plum-700: #4338ca;
-  --plum-900: #312e81;
-  --plum-950: #1e1b4b;
+  --gold-300: #fcd535; /* hover */
+  --gold-500: #f0b90b; /* the accent */
+  --gold-800: #8c6500; /* accent text on white (AA) */
 
-  --ember-400: #94a3b8;
-  --ember-500: #64748b;
-  --rose-500: #475569;
-  --orange-400: #334155;
+  --grey-0: #ffffff;
+  --grey-50: #fafafa;
+  --grey-100: #f5f5f5;
+  --grey-200: #eaecef;
+  --grey-500: #848e9c; /* muted on dark */
+  --grey-600: #5e6673; /* muted on light (AA) */
+  --grey-700: #474d57;
+  --grey-900: #1e2329; /* text on light */
 
-  --warm-0: #ffffff;
-  --warm-50: #f8fafc; /* canvas */
-  --warm-100: #f1f5f9; /* surface 2 */
-  --warm-200: #e2e8f0; /* line */
-  --warm-300: #cbd5e1;
+  --night-950: #0b0e11; /* dark canvas */
+  --night-900: #181a20; /* dark surface (header, rail, popovers) */
+  --night-800: #1e2329; /* dark card */
+  --night-700: #2b3139; /* dark line, surface 2 */
+  --night-600: #363c45;
+  --night-300: #b7bdc6;
+  --night-50: #eaecef; /* text on dark */
 
-  --ink-900: #0f172a; /* text */
-  --ink-700: #334155; /* secondary copy */
-  --ink-500: #64748b; /* muted, AA on canvas */
-
-  --night-950: #020617;
-  --night-900: #0b1120; /* dark canvas */
-  --night-800: #0f172a; /* dark surface */
-  --night-700: #1e293b; /* dark surface 2 */
-  --night-600: #334155; /* dark line */
-  --night-500: #475569;
-  --night-300: #94a3b8;
-  --night-200: #cbd5e1;
-  --night-50: #f1f5f9;
-
-  /* Action accents — icon / fill colours, same in every scope and mode */
-  --action-like: #10b981;
-  --action-pass: #f43f5e;
+  /* Market direction */
+  --green-500: #0ecb81;
+  --green-700: #02865a; /* up on white (AA) */
+  --red-500: #f6465d;
+  --red-700: #cf304a; /* down on white (AA) */
+  --blue-300: #6ea8fe;
+  --blue-700: #1d5fd1;
+  --orange-300: #ffb547;
+  --orange-700: #a35a00;
 
   /* Third-party brand fills (provider buttons, connected services), same in
      every scope and mode. Exposed as bg-spotify / bg-facebook. */
   --brand-spotify: #1db954;
   --brand-facebook: #1877f2;
 
-  /* Status — text-safe shades of the action hues */
-  --green-300: #86efac;
-  --green-700: #15803d;
-  --red-300: #fda4b8;
-  --red-700: #c81e4b;
-  --blue-300: #93c5fd;
-  --blue-700: #1d4ed8;
-  --amber-300: #fcd57a;
-  --amber-700: #a16207;
-
-  /* Gradients (135°): brand #475569 → #64748B → #334155, plum #4F46E5 → #818CF8 */
-  --brand-from: var(--rose-500);
-  --brand-via: var(--ember-500);
-  --brand-to: var(--orange-400);
-  --brand-gradient: linear-gradient(135deg, var(--brand-from) 0%, var(--brand-via) 45%, var(--brand-to) 100%);
-  --plum-gradient: linear-gradient(135deg, #4f46e5 0%, #818cf8 100%);
-  /* Image scrim: transparent → plum-black at 85%, same in both modes */
-  --overlay-scrim: linear-gradient(transparent, rgb(10 6 20 / 85%));
+  --overlay-scrim: linear-gradient(transparent, rgb(11 14 17 / 85%));
 
   /* ------------------------------------------------------------------------
      Non-color foundations
      ------------------------------------------------------------------------ */
-  --radius: 1rem;
-  --font-family-app:
-    'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-family-display: 'Fraunces Variable', 'Fraunces', 'Plus Jakarta Sans Variable', Georgia, serif;
+  --radius: 0.5rem;
+  --font-family-app: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
-  /* Control sizes (buttons, inputs). Member-facing: 48–52px touch targets;
+  /* Control sizes (buttons, inputs): 44px touch targets in the member scope;
      .theme-admin overrides them denser. Used as h-(--control-h). */
-  --control-h-sm: 2.375rem; /* 38px */
-  --control-h: 3rem; /* 48px */
-  --control-h-lg: 3.25rem; /* 52px */
-  --control-icon: 2.5rem; /* 40px round icon buttons */
+  --control-h-sm: 2.25rem; /* 36px */
+  --control-h: 2.75rem; /* 44px */
+  --control-h-lg: 3rem; /* 48px */
+  --control-icon: 2.75rem; /* 44px icon buttons */
 
-  --elevation-xs: 0 1px 2px rgb(27 21 48 / 5%);
-  --elevation-sm: 0 1px 2px rgb(27 21 48 / 6%), 0 1px 1px rgb(27 21 48 / 4%);
-  --elevation-md: 0 10px 30px -12px rgb(27 21 48 / 18%), 0 2px 6px rgb(27 21 48 / 6%);
-  --elevation-lg: 0 30px 60px -20px rgb(85 36 201 / 35%), 0 8px 20px rgb(27 21 48 / 8%);
-  --elevation-brand: 0 10px 24px -10px rgb(244 63 115 / 70%);
-  --elevation-plum: 0 10px 24px -10px rgb(106 53 240 / 60%);
+  --elevation-xs: 0 1px 2px rgb(0 0 0 / 4%);
+  --elevation-sm: 0 1px 2px rgb(0 0 0 / 6%);
+  --elevation-md: 0 4px 16px -4px rgb(0 0 0 / 12%);
+  --elevation-lg: 0 12px 32px -8px rgb(0 0 0 / 18%);
 
   /* Stacking scale — use via z-(--z-modal) (Tailwind v4 has no z namespace) */
   --z-sticky: 30;
@@ -249,93 +215,97 @@
   /* ------------------------------------------------------------------------
      TIER 2 — semantic defaults = light
      ------------------------------------------------------------------------ */
-  --background: var(--warm-50);
-  --foreground: var(--ink-900);
-  --soft-foreground: var(--ink-700);
-  --card: var(--warm-0);
-  --card-foreground: var(--ink-900);
-  --popover: var(--warm-0);
-  --popover-foreground: var(--ink-900);
-  --primary: var(--plum-600);
-  --primary-foreground: var(--warm-0);
-  --secondary: var(--warm-100);
-  --secondary-foreground: var(--ink-900);
-  --muted: var(--warm-100);
-  --muted-foreground: var(--ink-500);
-  --accent: var(--plum-50);
-  --accent-foreground: var(--plum-700);
+  --background: var(--grey-0);
+  --foreground: var(--grey-900);
+  --soft-foreground: var(--grey-700);
+  --card: var(--grey-0);
+  --card-foreground: var(--grey-900);
+  --popover: var(--grey-0);
+  --popover-foreground: var(--grey-900);
+  --primary: var(--gold-500);
+  --primary-hover: var(--gold-300);
+  --primary-foreground: var(--night-900);
+  --link: var(--gold-800);
+  /* The logo tile (WSH-50): near-black on gold in light, gold on near-black in dark. */
+  --logo-tile: var(--gold-500);
+  --logo-mark: var(--night-950);
+  --secondary: var(--grey-100);
+  --secondary-foreground: var(--grey-900);
+  --muted: var(--grey-100);
+  --muted-foreground: var(--grey-600);
+  --accent: var(--grey-100);
+  --accent-foreground: var(--grey-900);
   --destructive: var(--red-700);
-  --destructive-foreground: var(--warm-0);
+  --destructive-foreground: var(--grey-0);
   --success: var(--green-700);
-  --success-foreground: var(--warm-0);
-  --warning: var(--amber-700);
-  --warning-foreground: var(--warm-0);
+  --success-foreground: var(--grey-0);
+  --warning: var(--orange-700);
+  --warning-foreground: var(--grey-0);
   --info: var(--blue-700);
-  --info-foreground: var(--warm-0);
-  --like: var(--action-like);
-  --pass: var(--action-pass);
+  --info-foreground: var(--grey-0);
+  --up: var(--green-700);
+  --down: var(--red-700);
   /* Ink surface: store buttons, Apple sign-in. Flips to white in dark. */
-  --ink: var(--ink-900);
-  --ink-foreground: var(--warm-50);
-  --border: var(--warm-200);
-  --input: var(--warm-200);
-  --ring: var(--plum-500);
-  --chart-1: var(--plum-600);
-  --chart-2: var(--action-like);
-  --chart-3: var(--action-pass);
+  --ink: var(--night-900);
+  --ink-foreground: var(--grey-0);
+  --border: var(--grey-200);
+  --input: var(--grey-200);
+  --ring: var(--gold-500);
+  --chart-1: var(--gold-500);
+  --chart-2: var(--up);
+  --chart-3: var(--down);
   --chart-4: var(--info);
   --chart-5: var(--warning);
-  /* Admin sidebar rail: deep plum in both modes — the console's brand anchor */
-  --sidebar: var(--plum-950);
-  --sidebar-foreground: #eef2ff; /* literal: .dark re-points --plum-50 */
-  --sidebar-primary: var(--plum-300);
-  --sidebar-primary-foreground: var(--plum-950);
-  --sidebar-accent: var(--plum-900);
-  --sidebar-accent-foreground: var(--warm-0);
-  --sidebar-border: var(--plum-900);
-  --sidebar-ring: var(--plum-500);
+  /* Admin sidebar rail: near-black in both modes, gold selection. */
+  --sidebar: var(--night-900);
+  --sidebar-foreground: #eaecef; /* literal: .dark re-points the greys */
+  --sidebar-primary: var(--gold-500);
+  --sidebar-primary-foreground: var(--night-900);
+  --sidebar-accent: var(--night-700);
+  --sidebar-accent-foreground: #eaecef;
+  --sidebar-border: var(--night-700);
+  --sidebar-ring: var(--gold-500);
 }
 
 /* --------------------------------------------------------------------------
    TIER 2 — dark (both scopes)
    -------------------------------------------------------------------------- */
 .dark {
-  --plum-50: #1e1b4b;
-  --plum-100: #312e81;
-
-  --background: var(--night-900);
+  --logo-tile: var(--night-950);
+  --logo-mark: var(--gold-500);
+  --background: var(--night-950);
   --foreground: var(--night-50);
-  --soft-foreground: var(--night-200);
+  --soft-foreground: var(--night-300);
   --card: var(--night-800);
   --card-foreground: var(--night-50);
-  --popover: var(--night-800);
+  --popover: var(--night-900);
   --popover-foreground: var(--night-50);
-  --primary: var(--plum-300);
-  --primary-foreground: var(--night-900);
+  --link: var(--gold-500);
   --secondary: var(--night-700);
   --secondary-foreground: var(--night-50);
   --muted: var(--night-700);
-  --muted-foreground: var(--night-300);
-  --accent: var(--plum-50);
-  --accent-foreground: var(--plum-300);
-  --destructive: var(--red-300);
-  --destructive-foreground: var(--night-900);
-  --success: var(--green-300);
-  --success-foreground: var(--night-900);
-  --warning: var(--amber-300);
-  --warning-foreground: var(--night-900);
+  --muted-foreground: var(--grey-500);
+  --accent: var(--night-700);
+  --accent-foreground: var(--night-50);
+  --destructive: var(--red-500);
+  --destructive-foreground: var(--grey-0);
+  --success: var(--green-500);
+  --success-foreground: var(--night-950);
+  --warning: var(--orange-300);
+  --warning-foreground: var(--night-950);
   --info: var(--blue-300);
-  --info-foreground: var(--night-900);
-  --ink: var(--warm-0);
-  --ink-foreground: #0f172a;
-  --border: var(--night-600);
-  --input: var(--night-600);
-  --ring: var(--plum-300);
-  --chart-1: var(--plum-300);
+  --info-foreground: var(--night-950);
+  --up: var(--green-500);
+  --down: var(--red-500);
+  --ink: var(--grey-0);
+  --ink-foreground: var(--night-950);
+  --border: var(--night-700);
+  --input: var(--night-700);
 
+  --elevation-xs: 0 1px 2px rgb(0 0 0 / 30%);
   --elevation-sm: 0 1px 2px rgb(0 0 0 / 30%);
-  --elevation-md: 0 10px 30px -12px rgb(0 0 0 / 60%);
-  --elevation-lg: 0 30px 60px -20px rgb(0 0 0 / 70%);
+  --elevation-md: 0 8px 24px -8px rgb(0 0 0 / 60%);
+  --elevation-lg: 0 16px 40px -12px rgb(0 0 0 / 70%);
 }
 
 /* --------------------------------------------------------------------------
@@ -358,40 +328,11 @@
 }
 
 /* --------------------------------------------------------------------------
-   Member-facing page motion. Scoped to .theme-app so the admin console keeps
-   its instant feel: the `hf-page` transition name is configured app-wide, but
-   without matching CSS Vue resolves it immediately.
-   -------------------------------------------------------------------------- */
-.theme-app .hf-page-enter-active,
-.theme-app .hf-page-leave-active {
-  transition:
-    opacity 0.18s ease,
-    transform 0.18s ease;
-}
-
-.theme-app .hf-page-enter-from {
-  opacity: 0;
-  transform: translateY(6px);
-}
-
-.theme-app .hf-page-leave-to {
-  opacity: 0;
-  transform: translateY(-4px);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .theme-app .hf-page-enter-active,
-  .theme-app .hf-page-leave-active {
-    transition: none;
-  }
-}
-
-/* --------------------------------------------------------------------------
    TIER 3 — .theme-admin (admin console: colours and fonts inherit :root /
    .dark; only radius and control density differ)
    -------------------------------------------------------------------------- */
 .theme-admin {
-  --radius: 0.625rem;
+  --radius: 0.375rem;
   --control-h-sm: 2rem;
   --control-h: 2.25rem;
   --control-h-lg: 2.5rem;
@@ -412,6 +353,9 @@
   h2,
   h3 {
     letter-spacing: -0.02em;
+  }
+  :focus-visible {
+    outline-color: var(--ring);
   }
 }
 
@@ -446,20 +390,4 @@
 .ag-layout-auto-height .ag-center-cols-container,
 .ag-layout-auto-height .ag-center-cols-viewport {
   min-height: 0 !important;
-}
-
-/* --------------------------------------------------------------------------
-   Landing hero wash (mockup section 02): ember + plum glow behind the
-   product visual. Decorative only.
-   -------------------------------------------------------------------------- */
-.hf-hero-glow {
-  background:
-    radial-gradient(circle at 30% 30%, rgb(255 90 95 / 35%), transparent 60%),
-    radial-gradient(circle at 70% 70%, rgb(124 77 255 / 35%), transparent 60%);
-  filter: blur(10px);
-}
-
-/* Steps: the third "chat" tile is green, like the like action. */
-@utility bg-like-gradient {
-  background-image: linear-gradient(135deg, var(--action-like) 0%, #34d399 100%);
 }

@@ -82,6 +82,7 @@ pub struct UseCases {
     limiter: Arc<dyn Limiter>,
     guards: Arc<Guards>,
     members: Arc<dyn Members>,
+    rate_limits: verify::RateLimits,
 }
 
 impl UseCases {
@@ -103,7 +104,15 @@ impl UseCases {
             limiter,
             guards,
             members,
+            rate_limits: verify::RateLimits::default(),
         }
+    }
+
+    /// Replaces the default rate limits (XAP-4) with the configured ones.
+    #[must_use]
+    pub fn with_rate_limits(mut self, rate_limits: verify::RateLimits) -> Self {
+        self.rate_limits = rate_limits;
+        self
     }
 }
 

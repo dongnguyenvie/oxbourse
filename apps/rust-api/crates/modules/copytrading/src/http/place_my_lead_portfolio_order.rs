@@ -1,16 +1,16 @@
-//! `placeMyLeadPortfolioOrder`: `POST /v1/copy/lead-portfolio/me/orders`.
+//! `placeMyLeadPortfolioOrder`: `POST /v1/copy/lead-portfolios/me/orders`.
 
 use std::sync::Arc;
 
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
-use oxb_kernel_http::{HttpResult, Json, MemberAuth};
+use oxb_kernel_http::{HttpResult, Json, OrderMemberAuth};
 use serde::Deserialize;
 use utoipa::ToSchema;
 
 use super::lead_desk_schemas::{
-    OrderBody, SideChoice, TifChoice, TypeChoice, WorkingTypeChoice, answered_status,
-    idempotency_key, positive, symbol,
+    LeadPortfolioOrderResponse, SideChoice, TifChoice, TypeChoice, WorkingTypeChoice,
+    answered_status, idempotency_key, positive, symbol,
 };
 use super::schemas::{invalid, member_id};
 use crate::app::{DeskOrderRequest, PlaceMyLeadPortfolioOrderInput, UseCases};
@@ -77,7 +77,7 @@ fn decimal(
 
 #[utoipa::path(
     post,
-    path = "/copy/lead-portfolio/me/orders",
+    path = "/copy/lead-portfolios/me/orders",
     operation_id = "placeMyLeadPortfolioOrder",
     tag = "copytrading",
     summary = "Place an order on my lead portfolio's futures account; its fills are mirrored to copiers. 202 when the engine has not answered within 1 s",
@@ -85,16 +85,23 @@ fn decimal(
     params(("Idempotency-Key" = String, Header, description = "1 to 128 printable ASCII characters; a repeat returns the order of the first request (XAP-2)")),
     request_body = PlaceMyLeadPortfolioOrderRequest,
     responses(
-        (status = 200, description = "The engine answered: the order as it stands", body = OrderBody),
-        (status = 202, description = "Durable on the log, not answered yet: poll listMyLeadPortfolioOpenOrders (XAP-5)", body = OrderBody)
+        (status = 200, description = "The engine answered: the order as it stands", body = LeadPortfolioOrderResponse),
+        (status = 202, description = "Durable on the log, not answered yet: poll listMyLeadPortfolioOpenOrders (XAP-5)", body = LeadPortfolioOrderResponse),
+        (status = 400, description = "Refused by a market filter or the margin check: INVALID_TICK, INVALID_LOT, MIN_NOTIONAL, PRICE_BAND, REDUCE_ONLY_REJECTED, WOULD_IMMEDIATELY_TRIGGER, LEVERAGE_TOO_HIGH, INSUFFICIENT_MARGIN", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::Unauthorized,
+        (status = 404, description = "I have no lead portfolio: NOT_FOUND; no such perp market: UNKNOWN_SYMBOL", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        (status = 409, description = "COPY_PORTFOLIO_SUSPENDED (an order that may open or add, CPY-75), MARKET_HALTED, MARKET_REDUCE_ONLY, NO_MARK_PRICE, IDEMPOTENCY_CONFLICT (a repeated Idempotency-Key with another body)", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::ValidationFailed,
+        oxb_kernel_http::openapi::RateLimited,
+        (status = 503, description = "Nothing was written: ENGINE_BUSY (the engine queue is full), ENGINE_UNAVAILABLE", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema)
     )
 )]
 pub(super) async fn place_my_lead_portfolio_order(
     State(cases): State<Arc<UseCases>>,
-    auth: MemberAuth,
+    OrderMemberAuth(auth): OrderMemberAuth,
     headers: HeaderMap,
     Json(body): Json<PlaceMyLeadPortfolioOrderRequest>,
-) -> HttpResult<(StatusCode, Json<OrderBody>)> {
+) -> HttpResult<(StatusCode, Json<LeadPortfolioOrderResponse>)> {
     let key = idempotency_key(&headers)?;
     let symbol = symbol("body.symbol", body.symbol)?;
     if let Some(id) = &body.client_order_id {

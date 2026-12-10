@@ -10,10 +10,10 @@ brainstorm: no
 priority: P2
 owner:
 branch:
-blocked_by: [OXB-5.10, OXB-6.11, OXB-7.14, OXB-8.12, OXB-9.11, OXB-10.6, OXB-12.7]
+blocked_by: [OXB-5.10, OXB-6.11, OXB-7.14, OXB-8.12, OXB-9.11, OXB-10.6, OXB-15.32]
 specs: [ENG-532, ENG-536]
 created: 2026-12-09
-updated: 2026-12-09
+updated: "2026-12-10"
 order: 1
 ---
 

@@ -51,6 +51,7 @@ pub async fn app() -> Option<App> {
     let pairs = [
         ("DATABASE_URL", url.as_str()),
         ("AUTH_OTP_SECRET", "otp-secret-otp-secret-otp-secret"),
+        ("AUTH_EMAIL_CODE_ENABLED", "true"),
         ("SMTP_HOST", ""),
         (
             "APP_ENCRYPTION_KEY",
@@ -62,6 +63,16 @@ pub async fn app() -> Option<App> {
 
 /// The app on explicit config pairs (additive: RB-7.9).
 pub async fn app_with(pairs: &[(&str, &str)]) -> Option<App> {
+    Some(app_with_background(pairs, &[]).await?.0)
+}
+
+/// [`app_with`] that also spawns the background tasks of the modules named in `spawn`, from the
+/// build the router serves (the guards bind once); the handles are the caller's to abort
+/// (OXB-15.37).
+pub async fn app_with_background(
+    pairs: &[(&str, &str)],
+    spawn: &[&str],
+) -> Option<(App, Vec<tokio::task::JoinHandle<()>>)> {
     let _ = tracing_subscriber::fmt()
         .with_test_writer()
         .with_env_filter("warn")
@@ -76,9 +87,18 @@ pub async fn app_with(pairs: &[(&str, &str)]) -> Option<App> {
     let mods = modules::build(&rt.deps).unwrap();
     let settings = HttpSettings::from_config(&rt.deps.config);
     let routers = mods.iter().map(|m| m.router()).collect();
-    let (router, _) = oxb_kernel_http::build(&settings, routers, &Readiness::new(vec![]));
+    // the routes outside the contract too (the compat API, XAP-30), as the server mounts them
+    let extra = mods.iter().filter_map(|m| m.extra_router()).collect();
+    let (router, _) =
+        oxb_kernel_http::build_with(&settings, routers, extra, &Readiness::new(vec![]));
+    let tasks = mods
+        .iter()
+        .filter(|m| spawn.contains(&m.name()))
+        .flat_map(|m| m.background())
+        .map(tokio::spawn)
+        .collect();
     std::mem::forget(mods);
-    Some(App { router, rt })
+    Some((App { router, rt }, tasks))
 }
 
 /// The app on `pairs` with the mailer replaced by a [`CaptureMailer`] (templates rendered), and

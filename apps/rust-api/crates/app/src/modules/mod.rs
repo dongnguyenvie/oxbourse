@@ -57,7 +57,7 @@ pub fn build(deps: &Deps) -> Result<Vec<Box<dyn Module>>, AppRunError> {
         binary::module(deps),
         marketdata,
         spot::module(deps, depth.clone()),
-        apikeys::module(deps),
+        apikeys::module(deps)?,
         futures::module(deps, depth),
         copytrading::module(deps),
     ])

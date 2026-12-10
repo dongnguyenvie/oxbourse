@@ -1,12 +1,18 @@
 import { ref } from 'vue';
-import { requestStepUpOtp, verifyStepUpOtp } from '~/core/api/__generated__/member/auth/auth';
+import {
+  requestStepUpOtp,
+  verifyStepUpOtp,
+  verifyStepUpPassword,
+} from '~/core/api/__generated__/member/auth/auth';
 import type { RequestStepUpOtpRequestLocale } from '~/core/api/__generated__/member/models';
 import { errorFailure, type ApiFailure } from '~/core/api/api-errors';
 
 /**
- * SEC-9 / XUI-6: the email one-time code a money-moving action needs. `request()` emails a code
- * and keeps its challenge id; `verify()` opens a five-minute window (`expiresAt`), after which
- * the withdrawal can be sent. Both return the failure instead of throwing (ENG-300).
+ * SEC-9 / XUI-6: the step-up a money-moving action needs: the emailed one-time code while the
+ * deployment has codes on, else the member's password (`verifyStepUpPassword`). `request()`
+ * emails a code and keeps its challenge id; `verify()` and `verifyPassword()` open a five-minute
+ * window (`expiresAt`), after which the action can be sent. They return the failure instead of
+ * throwing (ENG-300).
  */
 export function useStepUp() {
   const challengeId = ref<string | null>(null);
@@ -43,6 +49,21 @@ export function useStepUp() {
     }
   }
 
+  async function verifyPassword(password: string): Promise<boolean> {
+    pending.value = true;
+    failure.value = null;
+    try {
+      const out = await verifyStepUpPassword({ password });
+      expiresAt.value = out.stepUpExpiresAt;
+      return true;
+    } catch (e) {
+      failure.value = errorFailure(e);
+      return false;
+    } finally {
+      pending.value = false;
+    }
+  }
+
   async function verify(code: string): Promise<boolean> {
     if (!challengeId.value) return false;
     pending.value = true;
@@ -59,5 +80,16 @@ export function useStepUp() {
     }
   }
 
-  return { challengeId, resendAt, expiresAt, pending, failure, reset, fresh, request, verify };
+  return {
+    challengeId,
+    resendAt,
+    expiresAt,
+    pending,
+    failure,
+    reset,
+    fresh,
+    request,
+    verify,
+    verifyPassword,
+  };
 }

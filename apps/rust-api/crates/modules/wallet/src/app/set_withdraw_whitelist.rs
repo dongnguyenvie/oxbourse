@@ -1,4 +1,5 @@
 use oxb_kernel_core::AppError;
+use oxb_kernel_http::MemberPrincipal;
 
 use super::{UseCases, member_uuid};
 use crate::domain::WithdrawSettings;
@@ -9,12 +10,12 @@ impl UseCases {
     /// value changes nothing.
     pub async fn set_withdraw_whitelist(
         &self,
-        user_id: &str,
-        session_id: &str,
+        principal: &MemberPrincipal,
         enabled: bool,
     ) -> Result<WithdrawSettings, AppError> {
+        let user_id = principal.user_id.as_str();
         let member = member_uuid(user_id)?;
-        self.require_step_up(user_id, session_id).await?;
+        self.guards.require_step_up(principal).await?;
         let now = self.clock.now();
         let mut tx = self.db.begin().await?;
         let current = self.repo.lock_settings(tx.conn(), member, now).await?;
@@ -29,13 +30,9 @@ impl UseCases {
         Ok(WithdrawSettings {
             whitelist_enabled: enabled,
             whitelist_changed_at: Some(now),
+            ..current
         })
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: setWithdrawWhitelist step-up, no-op on the same value, change time"]
-    fn set_withdraw_whitelist_rules() {}
-}
+// Tested in `crates/app/tests/wallet_ops_flows.rs` (OXB-15.37, ENG-442, ENG-444).

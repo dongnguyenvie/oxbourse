@@ -10,6 +10,7 @@ use uuid::Uuid;
 use super::{NewOrder, OrderRow, StakeEntry, UseCases};
 use crate::domain::errors;
 use crate::domain::orders::{self, Side};
+use crate::domain::rounds::RoundStatus;
 
 /// What `placeBinaryOrder` takes.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -87,11 +88,14 @@ impl UseCases {
                     return replay(row);
                 }
                 let round = orders
-                    .lock_round(tx, input.round_id)
+                    .lock_round(tx, input.round_id, input.book)
                     .await?
                     .filter(|r| r.symbol_code == input.symbol)
                     .ok_or_else(|| AppError::not_found("round not found"))?;
-                if round.status != "open" || !round.symbol_enabled || now >= round.locks_at {
+                if round.status != RoundStatus::Open.as_str()
+                    || !round.symbol_enabled
+                    || now >= round.locks_at
+                {
                     return Err(errors::round_not_open());
                 }
                 orders::check_stake(input.stake, round.min_stake, round.max_stake)?;
@@ -99,6 +103,8 @@ impl UseCases {
                     .ok_or_else(|| AppError::internal("the round has an invalid payout rate"))?;
                 let potential = orders::potential_payout(input.stake, rate)
                     .ok_or_else(errors::exposure_limit)?;
+                // The totals of the order's book only: paper never offsets nor fills the real
+                // book's exposure (BIN-15, PAP-7, EXC-5).
                 orders::check_exposure(
                     round.up_potential,
                     round.down_potential,
@@ -139,9 +145,7 @@ impl UseCases {
                         },
                     )
                     .await?;
-                orders
-                    .add_exposure(tx, round.id, input.side, input.stake, potential, now)
-                    .await?;
+                orders.add_exposure(tx, &order, potential).await?;
                 let seq = views.next_event_seq(tx, input.member_id).await?;
                 Ok::<_, AppError>(PlacedBinaryOrder {
                     order: OrderRow {
@@ -162,6 +166,8 @@ impl UseCases {
         })
         .await?;
         if let Some(seq) = placed.seq {
+            // the round's totals changed with the stake (BIN-25)
+            self.publish_round(placed.order.round_id).await;
             self.publish_order(placed.order.id, seq).await;
         }
         Ok(placed)

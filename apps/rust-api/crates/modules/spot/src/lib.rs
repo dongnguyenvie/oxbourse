@@ -71,8 +71,6 @@ impl SpotModule {
             UseCases::new(
                 deps.db.clone(),
                 deps.clock.clone(),
-                deps.jobs.clone(),
-                deps.events.clone(),
                 providers.funds,
                 providers.notify,
                 Engine {
@@ -146,9 +144,5 @@ impl Module for SpotModule {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: router exposes the operations of the module under tag spot"]
-    fn router_operations() {}
-}
+// The operations and their tags are checked in `crates/app/tests/module_router_tags.rs`
+// (OXB-15.37, ENG-585).

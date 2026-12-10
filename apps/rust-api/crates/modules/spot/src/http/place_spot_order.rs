@@ -63,10 +63,14 @@ pub struct PlaceSpotOrderRequest {
     responses(
         (status = 200, description = "The engine answered: the order as it stands (status rejected for an engine reject)", body = SpotOrderResponse),
         (status = 202, description = "Durable on the log, not answered yet: poll getSpotOrder (XAP-5)", body = SpotOrderResponse),
-        (status = 409, description = "Refused by the market or the account: MARKET_HALTED, INSUFFICIENT_FUNDS, IDEMPOTENCY_CONFLICT (a repeated Idempotency-Key with another body), UNKNOWN_SYMBOL", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
-        (status = 503, description = "The engine queue is full: ENGINE_BUSY, ENGINE_UNAVAILABLE", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
-        oxb_kernel_http::openapi::Unauthorized,
-        oxb_kernel_http::openapi::ValidationFailed
+        (status = 400, description = "Refused by a market filter or a malformed signed request: INVALID_TICK, INVALID_LOT, MIN_NOTIONAL, PRICE_BAND, BAD_REQUEST", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        (status = 401, description = "UNAUTHENTICATED, SESSION_REVOKED; a signed request: API_KEY_INVALID, TIMESTAMP_OUT_OF_WINDOW, SIGNATURE_INVALID, SIGNATURE_REPLAY", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        (status = 403, description = "CONSENT_REQUIRED; a signed request: IP_NOT_ALLOWED, SCOPE_REQUIRED", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        (status = 404, description = "No such spot market: UNKNOWN_SYMBOL", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        (status = 409, description = "MARKET_HALTED, IDEMPOTENCY_CONFLICT (a repeated Idempotency-Key with another body)", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        (status = 422, description = "VALIDATION_FAILED, INSUFFICIENT_FUNDS", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::RateLimited,
+        (status = 503, description = "The engine queue is full or the engine cannot be reached: ENGINE_BUSY, ENGINE_UNAVAILABLE", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema)
     )
 )]
 pub(super) async fn place_spot_order(
@@ -114,9 +118,4 @@ pub(super) async fn place_spot_order(
     Ok((answered_status(out.answered), Json(out.order.into())))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: POST /v1/spot/orders answers its contract and the problem codes"]
-    fn place_spot_order_http() {}
-}
+// Tested through the router in `crates/app/tests/spot_http.rs` (OXB-15.32, ENG-444).

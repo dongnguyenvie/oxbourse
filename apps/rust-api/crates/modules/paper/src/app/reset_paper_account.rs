@@ -1,6 +1,7 @@
 //! `resetPaperAccount` (PAP-1, PAP-6): paper USDT returns to the faucet amount.
 
-use oxb_kernel_core::{AppError, codes};
+use crate::domain::errors;
+use oxb_kernel_core::AppError;
 use oxb_kernel_db::in_tx;
 use oxb_mod_ledger_port::{EntryKind, Uuid};
 
@@ -28,10 +29,7 @@ impl UseCases {
                 // PAP-6: a paper stake is in `binary_pool`, not locked; the balance rows are
                 // locked above, so a stake placed meanwhile waits and a placed one is seen.
                 if stakes.has_open_stake(tx, member_id).await? {
-                    return Err(AppError::conflict(
-                        codes::OPERATION_IN_PROGRESS,
-                        "a paper binary stake is open",
-                    ));
+                    return Err(errors::stake_open());
                 }
                 let moves = domain::reset_moves(&current, faucet)?;
                 if !moves.is_empty() {

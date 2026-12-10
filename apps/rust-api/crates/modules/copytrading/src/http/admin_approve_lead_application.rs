@@ -9,7 +9,7 @@ use serde::Deserialize;
 use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
 
-use super::admin_schemas::{AdminLeadPortfolioBody, meta};
+use super::admin_schemas::{AdminLeadPortfolioResponse, meta};
 use crate::app::{AdminApproveLeadApplicationInput, UseCases};
 
 // The path of `adminApproveLeadApplication`.
@@ -38,7 +38,14 @@ pub struct AdminApproveLeadApplicationRequest {
     security(("adminBearer" = [])),
     params(AdminApproveLeadApplicationPath),
     request_body = AdminApproveLeadApplicationRequest,
-    responses((status = 200, description = "OK", body = AdminLeadPortfolioBody))
+    responses(
+        (status = 200, description = "OK", body = AdminLeadPortfolioResponse),
+        oxb_kernel_http::openapi::Unauthorized,
+        oxb_kernel_http::openapi::PermissionRequired,
+        (status = 404, description = "No such application: NOT_FOUND", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        (status = 409, description = "LEAD_APPLICATION_DECIDED, LEAD_ALREADY, LEAD_NICKNAME_TAKEN", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::ValidationFailed
+    )
 )]
 pub(super) async fn admin_approve_lead_application(
     State(cases): State<Arc<UseCases>>,
@@ -46,7 +53,7 @@ pub(super) async fn admin_approve_lead_application(
     ctx: RequestContext,
     Path(path): Path<AdminApproveLeadApplicationPath>,
     Json(body): Json<AdminApproveLeadApplicationRequest>,
-) -> HttpResult<Json<AdminLeadPortfolioBody>> {
+) -> HttpResult<Json<AdminLeadPortfolioResponse>> {
     let out = cases
         .admin_approve_lead_application(
             &admin,

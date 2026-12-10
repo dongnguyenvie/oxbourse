@@ -5,6 +5,7 @@ use chrono::{DateTime, Utc};
 use oxb_kernel_db::{Conn, DbError, Tx};
 use uuid::Uuid;
 
+pub mod accounts;
 pub mod compat;
 pub mod hedge;
 pub mod margin_type;
@@ -49,6 +50,35 @@ const MARKET_COLUMNS: &str = "symbol, base_code, settle_asset_id, settle_code, s
      (SELECT COALESCE(json_agg(json_build_object('cap', b.notional_cap::text, \
      'maxLeverage', b.max_leverage, 'mmrBps', b.mmr_bps) ORDER BY b.bracket), '[]'::json)::text \
      FROM futures_market_brackets b WHERE b.symbol = futures_markets.symbol) AS brackets";
+
+/// One symbol's last 24 hours.
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct Stats24hRow {
+    pub symbol: String,
+    pub price_change_pct: String,
+    pub high: String,
+    pub low: String,
+    pub volume: String,
+    pub quote_volume: String,
+}
+
+/// The last 24 hours of each symbol that traded in them, as of `now`.
+pub async fn stats_24h(conn: Conn<'_>, now: DateTime<Utc>) -> Result<Vec<Stats24hRow>, DbError> {
+    let mut guard = conn.acquire().await?;
+    sqlx::query_as(
+        "SELECT symbol, \
+         round(((array_agg(price ORDER BY id DESC))[1] / (array_agg(price ORDER BY id))[1] - 1) \
+             * 100, 2)::text AS price_change_pct, \
+         trim_scale(MAX(price))::text AS high, trim_scale(MIN(price))::text AS low, \
+         trim_scale(SUM(quantity))::text AS volume, \
+         trim_scale(SUM(quote_quantity))::text AS quote_volume \
+         FROM futures_trades WHERE created_at > $1 - interval '24 hours' AND adl_key IS NULL GROUP BY symbol",
+    )
+    .bind(now)
+    .fetch_all(&mut *guard)
+    .await
+    .map_err(DbError::from_sqlx)
+}
 
 /// Every market, by symbol.
 pub async fn markets(conn: Conn<'_>) -> Result<Vec<MarketRow>, DbError> {
@@ -151,6 +181,9 @@ pub struct NewOrderRow<'a> {
     /// `both`, `long` or `short` (RSK-53).
     pub position_side: &'a str,
     pub now: DateTime<Utc>,
+    /// The deadline a gateway order's place command carries (FUT-12); `None` for an order stored
+    /// `untriggered` (FUT-18).
+    pub place_deadline: Option<DateTime<Utc>>,
 }
 
 /// The next engine order id.
@@ -167,9 +200,9 @@ pub async fn insert_order(tx: &mut Tx<'_>, o: &NewOrderRow<'_>) -> Result<(), Db
         "INSERT INTO futures_orders (id, member_id, symbol, side, type, time_in_force, price, \
          quantity, reduce_only, leverage, margin_price_ticks, client_order_id, idempotency_key, \
          hold_amount, shard, created_at, updated_at, status, stop_price, working_type, \
-         close_position, parent_order_id, position_side) \
+         close_position, parent_order_id, position_side, place_deadline) \
          VALUES ($1, $2, $3, $4, $5, $6, $7::numeric, $8::numeric, $9, $10, $11, $12, $13, \
-         $14::numeric, $15, $16, $16, $17, $18::numeric, $19, $20, $21, $22)",
+         $14::numeric, $15, $16, $16, $17, $18::numeric, $19, $20, $21, $22, $23)",
     )
     .bind(o.id)
     .bind(o.member_id)
@@ -193,6 +226,7 @@ pub async fn insert_order(tx: &mut Tx<'_>, o: &NewOrderRow<'_>) -> Result<(), Db
     .bind(o.close_position)
     .bind(o.parent_order_id)
     .bind(o.position_side)
+    .bind(o.place_deadline)
     .execute(tx.executor())
     .await
     .map(|_| ())
@@ -311,6 +345,28 @@ pub async fn pending_by_command(
     .map_err(DbError::from_sqlx)
 }
 
+/// The `pending` gateway orders of `shard` whose place deadline is before `before`, oldest first,
+/// at most `limit`: id and the stored place command sequence (FUT-12, the sweep). A fired
+/// conditional order has no deadline: it is sent again until it is on the log (FUT-19).
+pub async fn stale_pending(
+    conn: Conn<'_>,
+    shard: i32,
+    before: DateTime<Utc>,
+    limit: i64,
+) -> Result<Vec<(i64, Option<i64>)>, DbError> {
+    let mut guard = conn.acquire().await?;
+    sqlx::query_as(
+        "SELECT id, command_seq FROM futures_orders \
+         WHERE shard = $1 AND status = 'pending' AND place_deadline < $2 ORDER BY id LIMIT $3",
+    )
+    .bind(shard)
+    .bind(before)
+    .bind(limit)
+    .fetch_all(&mut *guard)
+    .await
+    .map_err(DbError::from_sqlx)
+}
+
 /// Which orders a page lists.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OrderScope {
@@ -367,6 +423,78 @@ pub async fn accept(
     .bind(seq)
     .bind(now)
     .execute(tx.executor())
+    .await
+    .map(|_| ())
+    .map_err(DbError::from_sqlx)
+}
+
+/// Records the record `seq` of `shard` as the one that first carried the place of order `id`
+/// (`place_seq`, FUT-22): `Some(true)` for the first record (or that record again), `Some(false)`
+/// when an earlier record carried it (this one is a replay), `None` for an id the module has no
+/// row of on the shard.
+pub async fn record_place(
+    tx: &mut Tx<'_>,
+    id: i64,
+    shard: i32,
+    seq: i64,
+) -> Result<Option<bool>, DbError> {
+    let stored: Option<Option<i64>> = sqlx::query_scalar(
+        "SELECT place_seq FROM futures_orders WHERE id = $1 AND shard = $2 FOR UPDATE",
+    )
+    .bind(id)
+    .bind(shard)
+    .fetch_optional(tx.executor())
+    .await
+    .map_err(DbError::from_sqlx)?;
+    match stored {
+        None => Ok(None),
+        Some(Some(at)) => Ok(Some(at == seq)),
+        Some(None) => {
+            sqlx::query("UPDATE futures_orders SET place_seq = $2 WHERE id = $1")
+                .bind(id)
+                .bind(seq)
+                .execute(tx.executor())
+                .await
+                .map_err(DbError::from_sqlx)?;
+            Ok(Some(true))
+        }
+    }
+}
+
+/// The orders of `ids` the module has rows of, not locked: what a transaction reads of them to
+/// know the position rows it locks first (FUT-21); a member, symbol and position side never
+/// change.
+pub async fn orders_by_ids(tx: &mut Tx<'_>, ids: &[i64]) -> Result<Vec<OrderRow>, DbError> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    sqlx::query_as(&format!(
+        "SELECT {ORDER_COLUMNS} FROM futures_orders WHERE id = ANY($1) ORDER BY id"
+    ))
+    .bind(ids)
+    .fetch_all(tx.executor())
+    .await
+    .map_err(DbError::from_sqlx)
+}
+
+/// Locks, in id order (FUT-21), the order rows of `ids` and the open orders of `members` on
+/// `symbol`, for the rest of the transaction.
+pub async fn lock_orders(
+    tx: &mut Tx<'_>,
+    ids: &[i64],
+    (members, symbol): (&[Uuid], &str),
+) -> Result<(), DbError> {
+    if ids.is_empty() && members.is_empty() {
+        return Ok(());
+    }
+    sqlx::query(&format!(
+        "SELECT id FROM futures_orders WHERE id = ANY($1) \
+         OR (member_id = ANY($2) AND symbol = $3 AND status IN {OPEN}) ORDER BY id FOR UPDATE"
+    ))
+    .bind(ids)
+    .bind(members)
+    .bind(symbol)
+    .fetch_all(tx.executor())
     .await
     .map(|_| ())
     .map_err(DbError::from_sqlx)
@@ -720,7 +848,10 @@ pub async fn lock_position_side(
 }
 
 /// Writes a locked one-way position (side `both`) back.
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "the key and the new values of one position row"
+)]
 pub async fn set_position(
     tx: &mut Tx<'_>,
     member: Uuid,
@@ -747,7 +878,10 @@ pub async fn set_position(
 }
 
 /// Writes a locked position of `(symbol, side)` back (RSK-53).
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "the key and the new values of one position row"
+)]
 pub async fn set_position_side(
     tx: &mut Tx<'_>,
     member: Uuid,
@@ -825,6 +959,8 @@ pub struct ChangeRow {
     pub kind: String,
     pub amount: String,
     pub leverage: Option<i32>,
+    /// `both`, `long` or `short` (RSK-53); `both` for a leverage change.
+    pub position_side: String,
 }
 
 /// The member's change of an idempotency key.
@@ -835,7 +971,7 @@ pub async fn change_by_key(
 ) -> Result<Option<ChangeRow>, DbError> {
     let mut guard = conn.acquire().await?;
     sqlx::query_as(
-        "SELECT symbol, kind, amount::text AS amount, leverage FROM futures_margin_changes \
+        "SELECT symbol, kind, amount::text AS amount, leverage, position_side FROM futures_margin_changes \
          WHERE member_id = $1 AND idempotency_key = $2",
     )
     .bind(member)
@@ -845,29 +981,77 @@ pub async fn change_by_key(
     .map_err(DbError::from_sqlx)
 }
 
+/// A change to record (XAP-2): its kind, amount, leverage and position side.
+pub struct NewChange<'a> {
+    pub symbol: &'a str,
+    pub key: &'a str,
+    pub kind: &'a str,
+    pub amount: &'a str,
+    pub leverage: Option<i32>,
+    pub position_side: &'a str,
+}
+
+/// Records the liquidation order `order_id` (its stored two's complement) of `symbol` as applied at
+/// record
+/// `seq` of `evt.perp.<shard>` (RSK-28); false when it was applied at an earlier record.
+pub async fn record_liquidation_order(
+    tx: &mut Tx<'_>,
+    order_id: i64,
+    symbol: &str,
+    shard: i32,
+    seq: i64,
+) -> Result<bool, DbError> {
+    sqlx::query(
+        "INSERT INTO futures_liquidation_orders (order_id, symbol, shard, seq) \
+         VALUES ($1, $2, $3, $4) ON CONFLICT (symbol, order_id) DO NOTHING",
+    )
+    .bind(order_id)
+    .bind(symbol)
+    .bind(shard)
+    .bind(seq)
+    .execute(tx.executor())
+    .await
+    .map(|r| r.rows_affected() == 1)
+    .map_err(DbError::from_sqlx)
+}
+
+/// The liquidation orders of `symbol` among `order_ids` (stored two's complements) the projector
+/// applied (RSK-28).
+pub async fn applied_liquidation_orders(
+    conn: Conn<'_>,
+    symbol: &str,
+    order_ids: &[i64],
+) -> Result<Vec<i64>, DbError> {
+    let mut guard = conn.acquire().await?;
+    sqlx::query_scalar(
+        "SELECT order_id FROM futures_liquidation_orders WHERE symbol = $1 AND order_id = ANY($2)",
+    )
+    .bind(symbol)
+    .bind(order_ids)
+    .fetch_all(&mut *guard)
+    .await
+    .map_err(DbError::from_sqlx)
+}
+
 /// Records a change; false when the key was used before (a concurrent repeat).
-#[allow(clippy::too_many_arguments)]
 pub async fn insert_change(
     tx: &mut Tx<'_>,
     member: Uuid,
-    symbol: &str,
-    key: &str,
-    kind: &str,
-    amount: &str,
-    leverage: Option<i32>,
+    c: &NewChange<'_>,
     now: DateTime<Utc>,
 ) -> Result<bool, DbError> {
     sqlx::query(
         "INSERT INTO futures_margin_changes (member_id, symbol, idempotency_key, kind, amount, \
-         leverage, created_at) VALUES ($1, $2, $3, $4, $5::numeric, $6, $7) \
+         leverage, position_side, created_at) VALUES ($1, $2, $3, $4, $5::numeric, $6, $7, $8) \
          ON CONFLICT (member_id, idempotency_key) DO NOTHING",
     )
     .bind(member)
-    .bind(symbol)
-    .bind(key)
-    .bind(kind)
-    .bind(amount)
-    .bind(leverage)
+    .bind(c.symbol)
+    .bind(c.key)
+    .bind(c.kind)
+    .bind(c.amount)
+    .bind(c.leverage)
+    .bind(c.position_side)
     .bind(now)
     .execute(tx.executor())
     .await

@@ -8,14 +8,21 @@ export default defineNuxtConfig({
   devtools: { enabled: true },
 
   app: {
-    // Named rather than the default `page`: only the member-facing scopes
-    // (.theme-public, .theme-app) define the matching CSS, so admin routes
-    // carry the name but no transition and the console swaps pages instantly.
-    pageTransition: { name: 'hf-page', mode: 'out-in' },
-
+    // No page transition: the old page stays until the next one renders, never a blank (WSH-35).
     head: {
       title: 'Oxbourse',
-      link: [{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
+      // The Oxbourse icons (WSH-51), made by mockups/oxbourse/logo-oxb-15-46/build.mjs.
+      link: [
+        { rel: 'icon', href: '/favicon.ico', sizes: '48x48' },
+        { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
+        { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
+        { rel: 'manifest', href: '/site.webmanifest' },
+      ],
+      meta: [
+        // `cover` makes env(safe-area-inset-*) non-zero on iOS (WSH-32).
+        { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
+        { name: 'theme-color', content: '#0B0E11' },
+      ],
     },
   },
 
@@ -84,8 +91,8 @@ export default defineNuxtConfig({
   // localStorage ('nuxt-color-mode'). Tokens in app/assets/css/main.css react to it.
   colorMode: {
     classSuffix: '',
-    preference: 'light',
-    fallback: 'light',
+    preference: 'dark',
+    fallback: 'dark',
   },
 
   // EN and VI from day one, EN by default. Public pages use `/` for English
@@ -132,6 +139,10 @@ export default defineNuxtConfig({
       'admin/copy-trading': false,
       'app/copy/index': false,
       'app/copy/[portfolioId]': false,
+      'app/copy/me': false,
+      'app/copy/lead': false,
+      'admin/binary': false,
+      'admin/assets': false,
     },
     langDir: 'locales',
     locales: [

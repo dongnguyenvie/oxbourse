@@ -43,7 +43,7 @@ const signed = (value: string, t: 'up' | 'down' | 'flat') => (t === 'up' ? `+${v
         </div>
         <div class="text-right">
           <p class="text-xs text-muted-foreground">{{ $t('copyLeaderboard.pnl') }}</p>
-          <p class="font-mono tabular-nums" :class="toneClass(trend(entry.pnl))">
+          <p class="num" :class="toneClass(trend(entry.pnl))">
             {{ signed(usdt(entry.pnl), trend(entry.pnl)) }}
           </p>
         </div>
@@ -51,15 +51,15 @@ const signed = (value: string, t: 'up' | 'down' | 'flat') => (t === 'up' ? `+${v
       <dl class="grid grid-cols-3 gap-2 text-xs">
         <div>
           <dt class="text-muted-foreground">{{ $t('copyLeaderboard.mdd') }}</dt>
-          <dd class="font-mono tabular-nums">{{ percent(entry.mddBps) }}%</dd>
+          <dd class="num">{{ percent(entry.mddBps) }}%</dd>
         </div>
         <div>
           <dt class="text-muted-foreground">{{ $t('copyLeaderboard.winRate') }}</dt>
-          <dd class="font-mono tabular-nums">{{ percent(entry.winRateBps) }}%</dd>
+          <dd class="num">{{ percent(entry.winRateBps) }}%</dd>
         </div>
         <div>
           <dt class="text-muted-foreground">{{ $t('copyLeaderboard.aum') }}</dt>
-          <dd class="font-mono tabular-nums">{{ usdt(entry.aum) }}</dd>
+          <dd class="num">{{ usdt(entry.aum) }}</dd>
         </div>
       </dl>
     </NuxtLink>

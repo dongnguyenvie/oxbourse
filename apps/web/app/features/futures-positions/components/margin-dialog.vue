@@ -78,14 +78,12 @@ async function confirm() {
       </Tabs>
       <dl class="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
         <dt class="text-muted-foreground">{{ $t('futuresPositions.col.margin') }}</dt>
-        <dd class="text-right font-mono tabular-nums">{{ position.margin }} {{ settleCode }}</dd>
+        <dd class="text-right num">{{ position.margin }} {{ settleCode }}</dd>
         <dt class="text-muted-foreground">{{ $t('futuresPositions.col.liquidation') }}</dt>
-        <dd class="text-right font-mono tabular-nums">{{ position.liquidationPrice ?? '—' }}</dd>
+        <dd class="text-right num">{{ position.liquidationPrice ?? '—' }}</dd>
         <template v-if="type === 'ADD'">
           <dt class="text-muted-foreground">{{ $t('futuresPositions.margin.available') }}</dt>
-          <dd class="text-right font-mono tabular-nums">
-            {{ formatScaled(availableMinor, settleScale) }} {{ settleCode }}
-          </dd>
+          <dd class="text-right num">{{ formatScaled(availableMinor, settleScale) }} {{ settleCode }}</dd>
         </template>
       </dl>
       <div class="grid gap-1">

@@ -17,6 +17,7 @@ impl UseCases {
         challenge_id: &str,
         code: &str,
     ) -> Result<DateTime<Utc>, AppError> {
+        self.require_email_codes()?;
         let email = self.step_up_email(user_id).await?;
         let subject = self.verify_otp(OtpKind::StepUp, challenge_id, code).await?;
         if subject != email {
@@ -32,9 +33,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: verifyStepUpOtp marks the calling session for 5 minutes, refuses another member's code"]
-    fn verify_step_up_otp_rules() {}
-}
+// Tested through the router in `crates/app/tests/users_auth_http.rs` (OXB-15.32, ENG-444).

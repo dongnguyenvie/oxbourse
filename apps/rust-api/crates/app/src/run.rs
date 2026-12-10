@@ -98,6 +98,11 @@ pub(crate) async fn run_on(
         worker = role.worker,
         "boot"
     );
+    if role.http {
+        // Spawned: a database that does not answer must not delay the boot (ENG-599).
+        let deps = rt.deps.clone();
+        tokio::spawn(async move { crate::adapters::warn_withdrawals_stay_off(&deps).await });
+    }
 
     // Every process routes the listeners on the outbox; only the worker role runs them.
     let mut registry = JobRegistry::new();

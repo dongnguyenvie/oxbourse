@@ -14,11 +14,6 @@ export async function fetchCandleHistory(
   return out.candles;
 }
 
-/** The `candles.<symbol>.<interval>` stream of MKD-20. */
-export function candleStreamName(symbol: string, interval: CandleInterval): string {
-  return `candles.${symbol}.${interval}`;
-}
-
 /** A stream frame's `data` as a candle, or `null` when it is not one (the shape is that of REST). */
 export function toChartCandle(data: unknown): ChartCandle | null {
   const c = data as Partial<ChartCandle> | null;

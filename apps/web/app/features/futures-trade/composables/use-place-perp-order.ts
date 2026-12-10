@@ -1,12 +1,15 @@
 import { ref } from 'vue';
+import { ErrorCode } from '@repo/core';
 import { placeFuturesOrder, setFuturesLeverage } from '~/core/api/__generated__/member/futures/futures';
 import type {
   FuturesOrder,
+  PlaceFuturesOrderRequest,
   PlaceFuturesOrderRequestPositionSide,
   PlaceFuturesOrderRequestTimeInForce,
   PlaceFuturesOrderRequestWorkingType,
 } from '~/core/api/__generated__/member/models';
 import { errorFailure, type ApiFailure } from '~/core/api/api-errors';
+import { createAttemptKey } from '../futures-rules';
 import { draftIssue, hasLimitPrice, isStop, positionSideOf } from '../order-validation';
 import type { PerpDraft, PerpIssue, PerpMarket, SettleFunds } from '../futures-trade-types';
 
@@ -15,19 +18,24 @@ import type { PerpDraft, PerpIssue, PerpMarket, SettleFunds } from '../futures-t
  * stop-limit, with an optional attached take-profit and stop-loss; in hedge mode with the
  * `positionSide` it opens or closes and no `reduceOnly` (RSK-53). The form's checks run first (`draftIssue`); a refused
  * draft never reaches the API. When the typed leverage differs from the member's current one on the
- * symbol it is set first (`setFuturesLeverage`, RSK-10). One `Idempotency-Key` per attempt, kept
- * across retries so a repeat returns the first result (XAP-2); `reset()` makes a new one.
+ * symbol it is set first (`setFuturesLeverage`, RSK-10). One `Idempotency-Key` per body for each
+ * of the two calls, kept across retries of that body so a repeat returns the first result (XAP-2);
+ * an edited body, a success, an `IDEMPOTENCY_CONFLICT` or `reset()` makes a new one (XUI-23).
  */
 export function usePlacePerpOrder() {
   const submitting = ref(false);
   const failure = ref<ApiFailure | null>(null);
   const issue = ref<PerpIssue | null>(null);
-  let key = crypto.randomUUID();
-  let leverageKey = crypto.randomUUID();
+  const orderKey = createAttemptKey();
+  const leverageKey = createAttemptKey();
+
+  function renewKeys() {
+    orderKey.renew();
+    leverageKey.renew();
+  }
 
   function reset() {
-    key = crypto.randomUUID();
-    leverageKey = crypto.randomUUID();
+    renewKeys();
     failure.value = null;
     issue.value = null;
   }
@@ -54,42 +62,43 @@ export function usePlacePerpOrder() {
     submitting.value = true;
     try {
       if (draft.leverage !== currentLeverage) {
-        await setFuturesLeverage(
-          { symbol, leverage: draft.leverage },
-          { headers: { 'Idempotency-Key': leverageKey } },
-        );
-        leverageKey = crypto.randomUUID();
+        const leverage = { symbol, leverage: draft.leverage };
+        await setFuturesLeverage(leverage, {
+          headers: { 'Idempotency-Key': leverageKey.keyFor(leverage) },
+        });
+        leverageKey.renew();
       }
-      const order = await placeFuturesOrder(
-        {
-          symbol,
-          side: draft.side,
-          type: draft.kind,
-          quantity: draft.quantity.trim(),
-          ...(hedge
-            ? { positionSide: positionSideOf(draft, true) as PlaceFuturesOrderRequestPositionSide }
-            : { reduceOnly: draft.reduceOnly }),
-          ...(limit
-            ? {
-                timeInForce: draft.tif as PlaceFuturesOrderRequestTimeInForce,
-                price: draft.price.trim(),
-              }
-            : {}),
-          ...(stop
-            ? {
-                stopPrice: draft.stopPrice.trim(),
-                workingType: draft.workingType as PlaceFuturesOrderRequestWorkingType,
-              }
-            : {}),
-          ...(tp !== '' ? { takeProfitPrice: tp } : {}),
-          ...(sl !== '' ? { stopLossPrice: sl } : {}),
-        },
-        { headers: { 'Idempotency-Key': key } },
-      );
-      key = crypto.randomUUID();
+      const body: PlaceFuturesOrderRequest = {
+        symbol,
+        side: draft.side,
+        type: draft.kind,
+        quantity: draft.quantity.trim(),
+        ...(hedge
+          ? { positionSide: positionSideOf(draft, true) as PlaceFuturesOrderRequestPositionSide }
+          : { reduceOnly: draft.reduceOnly }),
+        ...(limit
+          ? {
+              timeInForce: draft.tif as PlaceFuturesOrderRequestTimeInForce,
+              price: draft.price.trim(),
+            }
+          : {}),
+        ...(stop
+          ? {
+              stopPrice: draft.stopPrice.trim(),
+              workingType: draft.workingType as PlaceFuturesOrderRequestWorkingType,
+            }
+          : {}),
+        ...(tp !== '' ? { takeProfitPrice: tp } : {}),
+        ...(sl !== '' ? { stopLossPrice: sl } : {}),
+      };
+      const { order } = await placeFuturesOrder(body, {
+        headers: { 'Idempotency-Key': orderKey.keyFor(body) },
+      });
+      orderKey.renew();
       return order;
     } catch (e) {
       failure.value = errorFailure(e);
+      if (failure.value.code === ErrorCode.IDEMPOTENCY_CONFLICT) renewKeys();
       return null;
     } finally {
       submitting.value = false;

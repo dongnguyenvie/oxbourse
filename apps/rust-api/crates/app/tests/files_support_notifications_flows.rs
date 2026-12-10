@@ -54,6 +54,7 @@ async fn rig() -> Option<Rig> {
     let pairs = [
         ("DATABASE_URL", own_db.url()),
         ("AUTH_OTP_SECRET", "otp-secret-otp-secret-otp-secret"),
+        ("AUTH_EMAIL_CODE_ENABLED", "true"),
         ("SMTP_HOST", ""),
         ("S3_BUCKET", "test-bucket"),
         ("S3_ACCESS_KEY_ID", "test"),

@@ -1,5 +1,6 @@
-//! `listMyLeadPortfolioOrderHistory`: `GET /v1/copy/lead-portfolio/me/orders`.
+//! `listMyLeadPortfolioOrderHistory`: `GET /v1/copy/lead-portfolios/me/orders`.
 
+use oxb_kernel_core::paging::first;
 use std::sync::Arc;
 
 use axum::extract::State;
@@ -9,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 
 use super::lead_desk_schemas::{OrderBody, symbol};
-use super::schemas::{invalid, member_id};
+use super::schemas::member_id;
 use crate::app::UseCases;
 
 // The query of `listMyLeadPortfolioOrderHistory`.
@@ -28,9 +29,7 @@ pub struct ListMyLeadPortfolioOrderHistoryQuery {
     after: Option<String>,
 }
 
-fn default_first() -> i64 {
-    20
-}
+use oxb_kernel_core::paging::default_first;
 
 // The response of `listMyLeadPortfolioOrderHistory`: a page (ENG-61).
 #[derive(Debug, Serialize, ToSchema)]
@@ -44,22 +43,26 @@ pub struct PageOrderHistoryBody {
 
 #[utoipa::path(
     get,
-    path = "/copy/lead-portfolio/me/orders",
+    path = "/copy/lead-portfolios/me/orders",
     operation_id = "listMyLeadPortfolioOrderHistory",
     tag = "copytrading",
     summary = "My lead portfolio's orders, open and ended, newest first",
     security(("memberBearer" = [])),
     params(ListMyLeadPortfolioOrderHistoryQuery),
-    responses((status = 200, description = "OK", body = PageOrderHistoryBody))
+    responses(
+        (status = 200, description = "OK", body = PageOrderHistoryBody),
+        (status = 400, description = "The cursor is malformed: INVALID_CURSOR", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::Unauthorized,
+        (status = 404, description = "I have no lead portfolio: NOT_FOUND", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::ValidationFailed
+    )
 )]
 pub(super) async fn list_my_lead_portfolio_order_history(
     State(cases): State<Arc<UseCases>>,
     auth: MemberAuth,
     Query(q): Query<ListMyLeadPortfolioOrderHistoryQuery>,
 ) -> HttpResult<Json<PageOrderHistoryBody>> {
-    if !(1..=100).contains(&q.first) {
-        return Err(invalid("query.first", "expected number between 1 and 100").into());
-    }
+    first(q.first)?;
     let symbol = q.symbol.map(|s| symbol("query.symbol", s)).transpose()?;
     let page = cases
         .list_my_lead_portfolio_order_history(

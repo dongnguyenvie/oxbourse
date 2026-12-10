@@ -3,6 +3,16 @@
 
 use oxb_kernel_core::FieldError;
 
+/// The ledger system account that holds a copy wallet's funds no position holds (CPY-16):
+/// `copy:<walletId>` of the futures wallet; the wallet's futures account is keyed by its id.
+pub fn funds_account(wallet: uuid::Uuid) -> String {
+    format!("copy:{wallet}")
+}
+
+/// The idempotency-key prefix of the market closes of a copy wallet's positions (CPY-14,
+/// CPY-28): `copy-close:<walletId>:<symbol>:<size>:<attempt>`.
+pub const CLOSE_KEY_PREFIX: &str = "copy-close";
+
 /// A copier follows at most this many portfolios at once (CPY-10).
 pub const MAX_FOLLOWS: i64 = 10;
 /// The largest leverage override (CPY-12); the symbol tier caps it again at mirroring (RSK-50).

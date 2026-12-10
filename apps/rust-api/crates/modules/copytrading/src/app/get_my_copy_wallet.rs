@@ -1,3 +1,4 @@
+use crate::domain::errors;
 use oxb_kernel_core::AppError;
 use uuid::Uuid;
 
@@ -20,7 +21,7 @@ impl UseCases {
     ) -> Result<GetMyCopyWallet, AppError> {
         let found = copy_wallets::wallet_of_portfolio(self.db.conn(), copier_id, portfolio_id)
             .await?
-            .ok_or_else(|| AppError::not_found("no copy wallet on the portfolio"))?;
+            .ok_or_else(errors::no_copy_wallet)?;
         let mut tx = self.db.begin().await?;
         let view = self
             .wallet_view(&mut tx, found.wallet, found.portfolio_nickname)

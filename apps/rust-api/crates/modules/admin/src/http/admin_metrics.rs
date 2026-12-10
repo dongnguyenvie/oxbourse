@@ -6,11 +6,11 @@ use std::sync::Arc;
 use axum::extract::{RawQuery, State};
 use oxb_kernel_core::AppError;
 use oxb_kernel_core::enums::{AdminMetric, DevicePlatform, PermissionKey};
-use oxb_kernel_http::{AdminAuth, HttpResult, Json};
-use oxb_mod_admin_port::require_permissions;
+use oxb_kernel_http::{AdminAuth, HttpResult, Json, RequestContext};
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 
+use super::schemas::caller;
 use crate::app::{Metrics, MetricsQuery, MetricsReport};
 
 // `AdminMetric` on the wire.
@@ -47,19 +47,22 @@ pub enum MetricsPlatformChoice {
 // read), so the handler reads the raw query string; this type is the contract.
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
-#[allow(dead_code)]
 pub struct AdminMetricsQuery {
     /// First business day, inclusive (ADM-40)
     #[param(format = Date, explode = false)]
+    #[allow(dead_code, reason = "the field only types the query parameters")]
     from: Option<String>,
     /// Last business day, inclusive; not after today
     #[param(format = Date, explode = false)]
+    #[allow(dead_code, reason = "the field only types the query parameters")]
     to: Option<String>,
     /// Comma separated list of metrics
     #[param(inline, min_items = 1, explode = false, nullable = true)]
+    #[allow(dead_code, reason = "the field only types the query parameters")]
     metrics: Option<Vec<MetricChoice>>,
     /// Applies to DAU and sign-ups only (ADM-45)
     #[param(inline, explode = false)]
+    #[allow(dead_code, reason = "the field only types the query parameters")]
     platform: Option<MetricsPlatformChoice>,
 }
 
@@ -250,11 +253,14 @@ fn parse_query(raw: Option<&str>) -> Result<MetricsQuery, AppError> {
 pub(super) async fn admin_metrics(
     State(cases): State<Arc<Metrics>>,
     AdminAuth(admin): AdminAuth,
+    ctx: RequestContext,
     RawQuery(raw): RawQuery,
 ) -> HttpResult<Json<MetricsReportBody>> {
-    require_permissions(&admin.role, "adminMetrics", &[PermissionKey::MetricsRead])
-        .map_err(|d| d.error())?;
+    let caller = caller(&ctx);
+    cases
+        .require(&admin, &caller, "adminMetrics", PermissionKey::MetricsRead)
+        .await?;
     let q = parse_query(raw.as_deref())?;
-    let report = cases.report_metrics(&admin.role, q).await?;
+    let report = cases.report_metrics(&admin, &caller, q).await?;
     Ok(Json(report.into()))
 }

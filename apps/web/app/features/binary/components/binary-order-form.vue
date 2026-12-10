@@ -68,17 +68,18 @@ async function submit(side: 'UP' | 'DOWN') {
       v-model="stake"
       inputmode="decimal"
       autocomplete="off"
-      class="font-mono tabular-nums"
+      class="num"
       :aria-invalid="stake !== '' && stakeMinor === null"
       data-testid="stake-input"
     />
-    <div class="flex flex-wrap gap-1.5" role="group" :aria-label="$t('binary.form.presets')">
+    <div class="grid grid-cols-5 gap-1.5" role="group" :aria-label="$t('binary.form.presets')">
       <Button
         v-for="preset in STAKE_PRESETS"
         :key="preset"
         type="button"
-        size="sm"
         variant="outline"
+        class="num px-0"
+        :aria-pressed="stake === preset"
         @click="stake = preset"
       >
         {{ preset }}
@@ -98,6 +99,7 @@ async function submit(side: 'UP' | 'DOWN') {
     <div class="grid grid-cols-2 gap-2">
       <Button
         type="button"
+        size="lg"
         class="bg-success text-success-foreground hover:bg-success/90"
         :disabled="closed || placing.submitting.value"
         data-testid="bet-up"
@@ -107,6 +109,7 @@ async function submit(side: 'UP' | 'DOWN') {
       </Button>
       <Button
         type="button"
+        size="lg"
         class="bg-destructive text-destructive-foreground hover:bg-destructive/90"
         :disabled="closed || placing.submitting.value"
         data-testid="bet-down"

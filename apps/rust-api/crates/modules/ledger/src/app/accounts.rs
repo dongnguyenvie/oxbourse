@@ -43,4 +43,10 @@ impl AccountReader for Accounts {
             Ok(accounts_read::flows(&self.db, account, filter, after, limit).await?)
         })
     }
+
+    fn traded_since(&self, member: Uuid, asset_id: Uuid, since: DateTime<Utc>) -> Read<'_, bool> {
+        Box::pin(async move {
+            Ok(accounts_read::traded_since(&self.db, member, asset_id, since).await?)
+        })
+    }
 }

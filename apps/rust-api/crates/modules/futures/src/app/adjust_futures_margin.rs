@@ -1,3 +1,5 @@
+use crate::domain::errors;
+use oxb_kernel_core::validate::invalid;
 use oxb_kernel_core::{AppError, codes};
 use rust_decimal::Decimal;
 use uuid::Uuid;
@@ -59,12 +61,9 @@ impl UseCases {
         input: AdjustFuturesMarginInput,
     ) -> Result<AdjustFuturesMargin, AppError> {
         let market = self.market(&input.symbol).await?;
-        let amount = market.minor(input.amount).ok_or_else(|| {
-            AppError::validation([oxb_kernel_core::FieldError::new(
-                "body.amount",
-                "more decimals than the settle asset",
-            )])
-        })?;
+        let amount = market
+            .minor(input.amount)
+            .ok_or_else(|| invalid("body.amount", "more decimals than the settle asset"))?;
         if let Some(found) = self.repeated_margin(&input, amount).await? {
             return Ok(found);
         }
@@ -74,38 +73,27 @@ impl UseCases {
             i32::try_from(market.default_leverage()).map_err(AppError::internal)?;
         let dual_side = infra::hedge::share_dual_side(&mut tx, input.member_id).await?;
         let side = order_side_for_mode(dual_side, input.position_side).ok_or_else(|| {
-            AppError::validation([oxb_kernel_core::FieldError::new(
+            invalid(
                 "body.positionSide",
                 if dual_side {
                     "hedge mode: LONG or SHORT (RSK-53)"
                 } else {
                     "one-way mode: absent or BOTH (RSK-53)"
                 },
-            )])
+            )
         })?;
         let row =
             super::hedge::lock_side(&mut tx, input.member_id, &market, side, default_leverage)
                 .await?;
         let mut position = position_of(&row)?;
         if position.size == 0 {
-            return Err(AppError::conflict(
-                codes::NO_POSITION,
-                "no open position on this market",
-            ));
+            return Err(errors::no_position());
         }
         // a cross position's margin is the account's (RSK-51)
         if infra::margin_type::is_cross(&mut tx, input.member_id, &market.symbol).await? {
-            return Err(AppError::conflict(
-                codes::MARGIN_TYPE_CROSS,
-                "margin is added to or removed from isolated positions only",
-            ));
+            return Err(errors::cross_margin());
         }
-        let short = || {
-            AppError::bad_request(
-                codes::INSUFFICIENT_MARGIN,
-                "the amount is above what the position allows",
-            )
-        };
+        let short = || errors::margin_amount_too_high();
         let (from, to) = match input.change {
             MarginChange::Add => {
                 let free = self
@@ -137,11 +125,14 @@ impl UseCases {
         if !infra::insert_change(
             &mut tx,
             input.member_id,
-            &market.symbol,
-            &input.idempotency_key,
-            input.change.as_str(),
-            &amount.to_string(),
-            None,
+            &infra::NewChange {
+                symbol: &market.symbol,
+                key: &input.idempotency_key,
+                kind: input.change.as_str(),
+                amount: &amount.to_string(),
+                leverage: None,
+                position_side: side.as_str(),
+            },
             now,
         )
         .await?
@@ -197,7 +188,8 @@ impl UseCases {
         Ok(view)
     }
 
-    /// The position after a change made under this key before, or `IDEMPOTENCY_CONFLICT`.
+    /// The position after a change made under this key before, or `IDEMPOTENCY_CONFLICT` when the
+    /// kind, symbol, amount or position side differs (XAP-2, RSK-53).
     async fn repeated_margin(
         &self,
         input: &AdjustFuturesMarginInput,
@@ -210,12 +202,10 @@ impl UseCases {
         };
         let same = change.kind == input.change.as_str()
             && change.symbol == input.symbol
-            && super::gateway::minor(&change.amount, "amount").ok() == Some(amount);
+            && super::gateway::minor(&change.amount, "amount").ok() == Some(amount)
+            && change.position_side == input.position_side.unwrap_or(PositionSide::Both).as_str();
         if !same {
-            return Err(AppError::conflict(
-                codes::IDEMPOTENCY_CONFLICT,
-                "this Idempotency-Key was used for another change",
-            ));
+            return Err(errors::change_key_reused());
         }
         self.current_position_on(input.member_id, &input.symbol, input.position_side)
             .await
@@ -223,9 +213,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: adjustFuturesMargin rules (RSK-10, RSK-11, FUT-16)"]
-    fn adjust_futures_margin_rules() {}
-}
+// Tested through the router in `crates/app/tests/futures_flows.rs` (OXB-15.32, ENG-444).

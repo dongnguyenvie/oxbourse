@@ -34,7 +34,7 @@ XAP-30, XAP-31; rules not yet specified are written into the spec in the same co
 
 ## Files owned
 
-- Create: `crates/modules/spot/src/http/compat/` (`mod`, `error`, `params`, `shape`, `public`, `trade`, `stream`), `crates/modules/spot/src/app/data.rs`, `crates/modules/spot/src/infra/compat.rs`, `crates/app/src/adapters/spot_signer.rs`, `crates/app/src/adapters/spot_wallet.rs`, `migrations/20261209170605_spot_listen_keys.sql`.
+- Create: `crates/modules/spot/src/http/compat/` (`mod`, `error`, `params`, `shape`, `public`, `trade`, `stream`), `crates/modules/spot/src/app/data.rs`, `crates/modules/spot/src/infra/compat.rs`, `crates/app/src/adapters/spot_apikeys.rs`, `crates/app/src/adapters/spot_wallet.rs`, `migrations/20261209170605_spot_listen_keys.sql`.
 - Modify: `crates/modules/spot` (`lib.rs`, `Cargo.toml`, `app/mod.rs`, `infra/mod.rs`, `http/mod.rs`), `crates/app` (`adapters/mod.rs`, `modules/spot.rs`, `run.rs`), `crates/kernel/http` and `crates/kernel/platform` (`extra_router`, `build_with`), `users/src/domain/registry.rs`, `oxbourse/trading-api.md` (XAP-33..35).
 
 ## Steps

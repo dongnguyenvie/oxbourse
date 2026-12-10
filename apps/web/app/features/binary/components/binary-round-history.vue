@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BinaryRoundStatus } from '@repo/core';
 import { useFormat } from '~/shared/composables/use-format';
 import { Badge } from '~/shared/ui/badge';
 import { formatPrice } from '../binary-format';
@@ -10,7 +11,7 @@ const fmt = useFormat();
 
 /** `up`, `down`, `tie` or `void`, from the two prices as decimal strings (BIN-12). */
 function result(round: BinaryRoundRow): 'up' | 'down' | 'tie' | 'void' {
-  if (round.status === 'void' || !round.openPrice || !round.closePrice) return 'void';
+  if (round.status === BinaryRoundStatus.VOID || !round.openPrice || !round.closePrice) return 'void';
   const [a = '0', b = '0'] = [round.openPrice, round.closePrice];
   const scale = Math.max(a.split('.')[1]?.length ?? 0, b.split('.')[1]?.length ?? 0);
   const digits = (p: string) =>
@@ -31,11 +32,12 @@ function result(round: BinaryRoundRow): 'up' | 'down' | 'tie' | 'void' {
         :key="round.id"
         class="flex items-center justify-between gap-2 py-1.5"
       >
-        <span class="font-mono tabular-nums text-muted-foreground">{{ fmt.time(round.locksAt) }}</span>
-        <span class="font-mono tabular-nums"
+        <span class="num w-16 shrink-0 text-muted-foreground">{{ fmt.time(round.locksAt) }}</span>
+        <span class="num min-w-0 flex-1 text-right"
           >{{ formatPrice(round.openPrice) }} → {{ formatPrice(round.closePrice) }}</span
         >
         <Badge
+          class="w-20 shrink-0 justify-center"
           variant="soft"
           :tone="result(round) === 'up' ? 'success' : result(round) === 'down' ? 'danger' : 'muted'"
         >

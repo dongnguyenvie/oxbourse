@@ -9,8 +9,11 @@
 //! 2. **Scan**: up to `CHAIN_WATCH_BATCH_BLOCKS` blocks from the cursor: headers (with their
 //!    native transfers when a native network takes deposits), ERC-20 `Transfer` logs of each token
 //!    that takes deposits, kept only when their block hash is the header's. A transfer to a
-//!    member's deposit address (looked up by `lower(address)`) is recorded once by its key, `seen`
-//!    or `below_minimum` (WAL-13); a native transfer only when its transaction succeeded.
+//!    member's deposit address (looked up by `lower(address)`) is recorded once by its key (the
+//!    log's position in its transaction, never the block-wide log index), `seen` or
+//!    `below_minimum` (WAL-13); a native transfer only when its transaction succeeded. A transfer
+//!    the exchange sent (from the hot wallet or a deposit address, or a stored sweep or gas
+//!    top-up transaction, WAL-33) is not a deposit and is skipped.
 //! 3. **Credit**: each `seen` deposit with its network's confirmations is credited to the member's
 //!    real `funding` wallet in one ledger `deposit` entry (from `hot_wallet:<asset>`, LED-1),
 //!    idempotent on `deposit:<key>` (LED-20), and becomes `credited`.
@@ -20,6 +23,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use oxb_infra_queue::{JobError, JobResult};
+use oxb_infra_signer::KeyRef;
 use oxb_kernel_core::{AppError, ids};
 use oxb_kernel_db::{Conn, DbError, Tx};
 use oxb_kernel_money::Amount;
@@ -28,8 +32,8 @@ use uuid::Uuid;
 
 use super::UseCases;
 use crate::domain::{
-    ChainBlock, ChainTransfer, Deposit, WatchNetwork, deposit_key, initial_status, is_confirmed,
-    ledger_amount, scan_range, window_floor,
+    ChainBlock, ChainTransfer, Deposit, WatchNetwork, deposit_key, exchange_sent, initial_status,
+    is_confirmed, ledger_amount, scan_range, set_tx_positions, window_floor,
 };
 
 /// The node the watcher reads (WAL-1, WAL-11), adapted in `infra` over `oxb_infra_chain`.
@@ -105,6 +109,13 @@ pub trait ChainWatchStore: Send + Sync {
         conn: Conn<'_>,
         addresses: &[String],
     ) -> Result<HashMap<String, Uuid>, DbError>;
+    /// The hashes among `tx_hashes` of transactions the exchange stored (sweeps and gas top-ups,
+    /// `wallet_sweeps`, WAL-33).
+    async fn exchange_txs(
+        &self,
+        conn: Conn<'_>,
+        tx_hashes: &[String],
+    ) -> Result<HashSet<String>, DbError>;
     /// Records a deposit; a key already recorded is left as it is unless it was `dropped`, which
     /// takes the new block, amount and status (the transfer came back in another block).
     async fn record_deposit(&self, conn: Conn<'_>, d: &Deposit) -> Result<(), DbError>;
@@ -192,13 +203,13 @@ impl UseCases {
                     credited = t.credited,
                     dropped = t.dropped,
                     reorged = t.reorged,
-                    "wallet_chain_watch_ok"
+                    "wallet: chain watch ok"
                 );
                 Ok(())
             }
             Ok(None) => Ok(()),
             Err(e) => {
-                tracing::warn!(chain_id, error = %e, "wallet_chain_watch_failed");
+                tracing::warn!(chain_id, error = %e, "wallet: chain watch failed");
                 Err(retry(&e))
             }
         }
@@ -326,14 +337,17 @@ impl UseCases {
         self.watch_store
             .delete_blocks_above(tx.conn(), chain, fork)
             .await?;
-        tracing::warn!(chain_id = chain, fork, "wallet_chain_reorg");
+        tracing::warn!(chain_id = chain, fork, "wallet: chain reorg");
         Ok(())
     }
 
     /// Scans blocks `from..=to` after the newest stored block `prev`: returns the blocks scanned
     /// in order (stopping where the node lacks a block or the chain no longer links to `prev`,
     /// which the next tick's reorg check unwinds) and how many deposits it recorded.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "the transaction, the chain and the range of one scan"
+    )]
     async fn scan(
         &self,
         tx: &mut Tx<'_>,
@@ -366,7 +380,10 @@ impl UseCases {
         };
         for n in watched.iter().filter(|n| n.token.is_some()) {
             if let Some(token) = &n.token {
-                transfers.extend(self.chain.token_transfers(token, from, last).await?);
+                // WAL-11: the key numbers a log within its transaction, not the block.
+                let mut logs = self.chain.token_transfers(token, from, last).await?;
+                set_tx_positions(&mut logs);
+                transfers.extend(logs);
             }
         }
         // A log from a block the headers do not have: the chain moved while scanning. Keep the
@@ -383,9 +400,10 @@ impl UseCases {
             transfers.retain(|t| t.block_number < stale);
         }
 
+        // Senders are looked up with recipients: a deposit address sending is a sweep (WAL-33).
         let addresses: Vec<String> = transfers
             .iter()
-            .map(|t| t.to.clone())
+            .flat_map(|t| [t.to.clone(), t.from.clone()])
             .collect::<HashSet<_>>()
             .into_iter()
             .collect();
@@ -394,11 +412,33 @@ impl UseCases {
         } else {
             self.watch_store.owners(tx.conn(), &addresses).await?
         };
+        transfers.retain(|t| owners.contains_key(&t.to));
+        if transfers.is_empty() {
+            return Ok((blocks, 0));
+        }
+        let hot = self
+            .signer
+            .address(KeyRef::Hot)
+            .await
+            .map_err(|e| AppError::internal(format!("hot wallet address: {e}")))?
+            .to_hex();
+        let hashes: Vec<String> = transfers
+            .iter()
+            .map(|t| t.tx_hash.clone())
+            .collect::<HashSet<_>>()
+            .into_iter()
+            .collect();
+        let ours = self.watch_store.exchange_txs(tx.conn(), &hashes).await?;
         let mut recorded = 0;
         for t in &transfers {
             let Some(&user_id) = owners.get(&t.to) else {
                 continue;
             };
+            // WAL-11: what the exchange sent itself (a gas top-up, a sweep) is not a deposit.
+            if exchange_sent(t, &hot, |a| owners.contains_key(a), |h| ours.contains(h)) {
+                tracing::debug!(tx_hash = %t.tx_hash, "sent by the exchange: not a deposit");
+                continue;
+            }
             let Some(net) = watched.iter().find(|n| n.token == t.token) else {
                 continue;
             };
@@ -491,7 +531,7 @@ fn new_deposit(
     let amount = ledger_amount(t.value, net.scale, net.decimals)?;
     Some(Deposit {
         id: ids::new(),
-        idempotency_key: deposit_key(chain_id, &t.tx_hash, t.log_index),
+        idempotency_key: deposit_key(chain_id, &t.tx_hash, t.token.as_deref().zip(t.position)),
         user_id,
         asset_id: net.asset_id,
         chain_id: i64::try_from(chain_id).ok()?,

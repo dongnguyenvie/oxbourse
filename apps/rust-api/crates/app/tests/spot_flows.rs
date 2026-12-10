@@ -9,7 +9,10 @@
 //! - when the command was stored (a lost ack), the engine books it and the order keeps its hold:
 //!   the sweep leaves it alone;
 //! - a place command delivered after the sweep released its order (past its deadline) is rejected
-//!   by the engine (`deadline_passed`) and never rests on the released hold.
+//!   by the engine (`deadline_passed`) and never rests on the released hold;
+//! - the market-maker bot (PAP-13) on these use cases quotes again after a restart, and once its
+//!   bids are filled up to the inventory limit it bids no more;
+//! - `adminGetMmBot` (XAD-22) sums the bot's fills per market, as maker and as taker.
 //!
 //! The memory event log stamps records with the test's clock, so a late delivery is a clock step.
 //!
@@ -27,10 +30,12 @@ use async_trait::async_trait;
 use chrono::Utc;
 use oxb_app::Runtime;
 use oxb_app::adapters::{
-    LedgerAdmin, SpotAssets, SpotAudit, SpotDepth, SpotLedger, SpotMatching, SpotNotify,
+    LedgerAdmin, PaperSpotOrders, SpotAssets, SpotAudit, SpotDepth, SpotLedger, SpotMatching,
+    SpotNotify,
 };
 use oxb_infra_eventlog::memory::MemoryEventLog;
 use oxb_kernel_config::{Config, Vars};
+use oxb_kernel_core::paging::PageInput;
 use oxb_kernel_core::{AppError, Clock, FixedClock};
 use oxb_kernel_platform::Deps;
 use oxb_mod_ledger::port::{
@@ -39,8 +44,11 @@ use oxb_mod_ledger::port::{
 };
 use oxb_mod_ledger::{Ledger, LedgerModule};
 use oxb_mod_marketdata::MarketdataModule;
+use oxb_mod_paper::mm_bot::{self, MmConfig, MmIndex, MmTick};
 use oxb_mod_spot::app::matching_service::{MemorySnapshotStore, ShardSettings, run_shard};
-use oxb_mod_spot::app::{Answers, Engine, Matching, PlaceSpotOrderInput, UseCases};
+use oxb_mod_spot::app::{
+    Answers, Engine, Matching, MmControl, MmSettings, PlaceSpotOrderInput, UseCases,
+};
 use oxb_mod_spot::domain::{
     Answer, EngineEvent, EngineOrder, MarketSpec, OrderRequest, OrderStatus, OrderType, Outcome,
     PLACE_CLOCK_SKEW, Side, TimeInForce,
@@ -59,6 +67,8 @@ const FUNDS: i128 = 1_000_000_000_000;
 /// What the place append does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Mode {
+    /// Appends normally.
+    Healthy,
     /// Fails before anything is stored.
     FailUnsent,
     /// Stores the command, then fails (the ack is lost).
@@ -97,6 +107,7 @@ impl Matching for Faulty {
     async fn place(&self, shard: u32, symbol: &str, order: &EngineOrder) -> Result<u64, AppError> {
         let mode = *self.mode.lock().unwrap();
         match mode {
+            Mode::Healthy => return self.inner.place(shard, symbol, order).await,
             Mode::FailUnsent => {}
             Mode::LoseAck => {
                 self.inner.place(shard, symbol, order).await?;
@@ -170,6 +181,7 @@ async fn harness(mode: Mode) -> Option<H> {
     let cfg = Config::from_vars(&Vars::from_pairs([
         ("DATABASE_URL", url.as_str()),
         ("AUTH_OTP_SECRET", "otp-secret-otp-secret-otp-secret"),
+        ("AUTH_EMAIL_CODE_ENABLED", "true"),
         ("SMTP_HOST", ""),
         (
             "APP_ENCRYPTION_KEY",
@@ -228,8 +240,6 @@ async fn harness(mode: Mode) -> Option<H> {
     let cases = Arc::new(UseCases::new(
         deps.db.clone(),
         deps.clock.clone(),
-        deps.jobs.clone(),
-        deps.events.clone(),
         Arc::new(SpotLedger::new(&deps)),
         Arc::new(SpotNotify::new(&deps)),
         Engine {
@@ -300,22 +310,32 @@ impl H {
     /// A new member with [`FUNDS`] USDT in the real spot wallet.
     async fn member(&self) -> Uuid {
         let m = Uuid::now_v7();
+        self.fund(m, self.usdt).await;
+        m
+    }
+
+    /// Credits [`FUNDS`] minor units of `asset_id` to the member's real spot wallet.
+    async fn fund(&self, m: Uuid, asset_id: Uuid) {
+        let key = |owner| AccountKey {
+            asset_id,
+            ..self.key(owner)
+        };
         let mut tx = self.deps.db.begin().await.unwrap();
         let from = self
             .ledger
-            .account(&mut tx, &self.key(Owner::System("test_funding".into())))
+            .account(&mut tx, &key(Owner::System("test_funding".into())))
             .await
             .unwrap();
         let to = self
             .ledger
-            .account(&mut tx, &self.key(Owner::Member(m)))
+            .account(&mut tx, &key(Owner::Member(m)))
             .await
             .unwrap();
         self.ledger
             .post(
                 &mut tx,
                 &NewEntry {
-                    idempotency_key: format!("test:fund:{m}"),
+                    idempotency_key: format!("test:fund:{m}:{asset_id}"),
                     kind: EntryKind::Deposit,
                     reference: None,
                     reverses_entry_id: None,
@@ -336,7 +356,69 @@ impl H {
             .await
             .unwrap();
         tx.commit().await.unwrap();
-        m
+    }
+
+    /// The member's open orders on the market as `(id, side, quantity)`.
+    async fn open_orders(&self, member: Uuid) -> Vec<(i64, String, Decimal)> {
+        let page = PageInput {
+            first: 50,
+            after: None,
+        };
+        self.cases
+            .list_spot_open_orders(member, Some(&self.symbol), &page)
+            .await
+            .unwrap()
+            .data
+            .into_iter()
+            .map(|o| {
+                let quantity = o.quantity.as_deref().unwrap().parse().unwrap();
+                (o.id, o.side.to_string(), quantity)
+            })
+            .collect()
+    }
+
+    /// Waits until the member has `count` resting bids, none of them in `old`; their ids.
+    async fn bids(&self, member: Uuid, count: usize, old: &[i64]) -> Vec<(i64, Decimal)> {
+        let mut seen = Vec::new();
+        for _ in 0..100 {
+            seen = self.open_orders(member).await;
+            let fresh: Vec<_> = seen
+                .iter()
+                .filter(|(id, side, _)| side == "buy" && !old.contains(id))
+                .map(|(id, _, q)| (*id, *q))
+                .collect();
+            if fresh.len() == count {
+                return fresh;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        panic!("no {count} new bids; open orders: {seen:?}");
+    }
+
+    /// The bot of `member` on this market, quoting around 100 USDT until it is aborted.
+    fn mm_bot(&self, member: Uuid) -> tokio::task::JoinHandle<()> {
+        let vars = BTreeMap::from([
+            ("MM_ENABLED", "true".to_owned()),
+            ("MM_MEMBER_ID", member.to_string()),
+            ("MM_SYMBOLS", self.symbol.clone()),
+            ("MM_LEVELS", "2".to_owned()),
+            ("MM_SIZE", "0.1".to_owned()),
+            ("MM_MAX_INVENTORY", "0.15".to_owned()),
+            ("MM_SKEW_BPS", "0".to_owned()),
+            ("MM_REFRESH_MS", "100".to_owned()),
+            // longer than `bids` waits: a restarted bot must quote with its first ladder
+            ("MM_MAX_AGE_MS", "8000".to_owned()),
+            ("MM_MAX_ORDERS_PER_SEC", "1000".to_owned()),
+            ("MM_KILL_FILE", "/nonexistent/mm.kill".to_owned()),
+        ]);
+        let config = MmConfig::from_lookup(|k| vars.get(k).cloned(), "test").unwrap();
+        let orders = Arc::new(PaperSpotOrders::on(self.cases.clone()));
+        tokio::spawn(mm_bot::run(
+            config,
+            orders,
+            Arc::new(SteadyIndex),
+            std::future::pending(),
+        ))
     }
 
     /// The member's real spot USDT `(available, locked)`.
@@ -532,4 +614,179 @@ async fn a_place_delivered_after_the_sweep_released_it_is_rejected_never_rested(
         .await
         .unwrap();
     assert_eq!(swept.released, 0);
+}
+
+/// An index fixed at 100 USDT, always fresh.
+struct SteadyIndex;
+
+#[async_trait]
+impl MmIndex for SteadyIndex {
+    async fn latest(&self, _: &str) -> Result<Option<MmTick>, AppError> {
+        Ok(Some(MmTick {
+            price: Decimal::ONE_HUNDRED,
+            at_ms: Utc::now().timestamp_millis(),
+            degraded: false,
+        }))
+    }
+}
+
+#[tokio::test]
+async fn the_bot_quotes_after_a_restart_and_stops_bidding_at_its_limit() {
+    let h = harness!(Mode::Healthy);
+    let maker = h.member().await;
+    let d = |s: &str| Decimal::from_str(s).unwrap();
+
+    let first_run = h.mm_bot(maker);
+    let before = h.bids(maker, 2, &[]).await;
+    // the process dies with its ladder resting
+    first_run.abort();
+    let _ = first_run.await;
+    let old: Vec<i64> = before.iter().map(|(id, _)| *id).collect();
+
+    let second_run = h.mm_bot(maker);
+    let after = h.bids(maker, 2, &old).await;
+    let mut sizes: Vec<Decimal> = after.iter().map(|(_, q)| *q).collect();
+    sizes.sort();
+    assert_eq!(sizes, [d("0.05"), d("0.1")], "bids add up to the limit");
+
+    // a taker sells into both bids
+    let taker = h.member().await;
+    let base = h
+        .cases
+        .list_spot_markets()
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|(m, _)| m.symbol == h.symbol)
+        .expect("the market of the harness")
+        .0
+        .base_asset_id;
+    h.fund(taker, base).await;
+    h.cases
+        .place_spot_order(PlaceSpotOrderInput {
+            member_id: taker,
+            symbol: h.symbol.clone(),
+            request: OrderRequest {
+                side: Side::Sell,
+                order_type: OrderType::Limit,
+                time_in_force: Some(TimeInForce::Ioc),
+                price: Some(d("95")),
+                quantity: Some(d("0.15")),
+                quote_quantity: None,
+            },
+            client_order_id: None,
+            idempotency_key: Uuid::now_v7().to_string(),
+        })
+        .await
+        .unwrap();
+    h.settled().await;
+    // past MM_MAX_AGE_MS the ladder is replaced from the new position
+    tokio::time::sleep(Duration::from_millis(9_500)).await;
+    let open = h.open_orders(maker).await;
+    assert!(
+        open.iter().all(|(_, side, _)| side != "buy"),
+        "the bot is at its limit and still bids: {open:?}"
+    );
+    second_run.abort();
+}
+
+/// A switch that reports `member` quoting `symbols`.
+struct Switch {
+    member: Uuid,
+    symbols: Vec<String>,
+}
+
+#[async_trait]
+impl MmControl for Switch {
+    fn settings(&self) -> MmSettings {
+        MmSettings {
+            enabled: true,
+            killed: false,
+            member_id: Some(self.member),
+            symbols: self.symbols.clone(),
+        }
+    }
+
+    async fn set_killed(&self, _: bool) -> Result<(), AppError> {
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn the_bot_inventory_sums_its_fills_as_maker_and_taker() {
+    let h = harness!(Mode::Healthy);
+    let (bot, other) = (Uuid::now_v7(), Uuid::now_v7());
+    // (maker, taker, taker side, quantity): the bot buys 1.5 and 0.25, sells 0.5 and 0.125
+    let fills = [
+        (other, bot, "buy", "1.5"),
+        (bot, other, "sell", "0.25"),
+        (other, bot, "sell", "0.5"),
+        (bot, other, "buy", "0.125"),
+    ];
+    let mut tx = h.deps.db.begin().await.unwrap();
+    for (i, (maker, taker, side, quantity)) in fills.into_iter().enumerate() {
+        let n = i32::try_from(i).unwrap();
+        let recorded = spot_infra::trade(
+            &mut tx,
+            &spot_infra::NewTrade {
+                shard: i32::try_from(h.shard).unwrap(),
+                seq: 1_000_000,
+                event_index: n,
+                symbol: &h.symbol,
+                maker_order_id: -1,
+                taker_order_id: -2,
+                maker_member_id: maker,
+                taker_member_id: taker,
+                taker_side: side,
+                price: "100".into(),
+                quantity: quantity.into(),
+                quote_quantity: "1".into(),
+                maker_fee: "0".into(),
+                maker_fee_asset_id: h.usdt,
+                taker_fee: "0".into(),
+                taker_fee_asset_id: h.usdt,
+                now: h.clock.now(),
+            },
+        )
+        .await
+        .unwrap();
+        assert!(recorded);
+    }
+    tx.commit().await.unwrap();
+
+    let cases = UseCases::new(
+        h.deps.db.clone(),
+        h.deps.clock.clone(),
+        Arc::new(SpotLedger::new(&h.deps)),
+        Arc::new(SpotNotify::new(&h.deps)),
+        Engine {
+            matching: h.matching.clone(),
+            depth: Arc::new(SpotDepth::new(MarketdataModule::new(&h.deps).depth())),
+            shards: BTreeMap::from([(h.symbol.clone(), h.shard)]),
+            max_inflight: 1_000,
+            place_ttl: TTL,
+        },
+        h.deps.guards.clone(),
+        Arc::new(SpotAssets::new(&h.deps)),
+        Arc::new(SpotAudit::new(&h.deps)),
+    )
+    .with_mm_control(Arc::new(Switch {
+        member: bot,
+        symbols: vec!["NOFILLUSDT".into(), h.symbol.clone()],
+    }));
+    let inventory: Vec<(String, String)> = cases
+        .admin_get_mm_bot()
+        .await
+        .unwrap()
+        .inventory
+        .into_iter()
+        .map(|i| (i.symbol, i.net_base))
+        .collect();
+    assert_eq!(
+        inventory,
+        [
+            ("NOFILLUSDT".to_owned(), "0".to_owned()),
+            (h.symbol.clone(), "1.125".to_owned()),
+        ]
+    );
 }

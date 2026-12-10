@@ -86,6 +86,7 @@ fn config(port: u16, db: &str, redis: &str, prefix: &str, jwt: &(String, String)
         ("JWT_PRIVATE_KEY", jwt.0.as_str()),
         ("JWT_PUBLIC_KEY", jwt.1.as_str()),
         ("AUTH_OTP_SECRET", "rb-6-2-otp-secret-0123456789abcdef0"),
+        ("AUTH_EMAIL_CODE_ENABLED", "true"),
         ("SMTP_HOST", ""),
         ("TRUST_PROXY_HOPS", "1"),
         ("CACHE_DRIVER", "redis"),

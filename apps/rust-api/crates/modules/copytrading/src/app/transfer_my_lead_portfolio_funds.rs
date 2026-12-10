@@ -1,5 +1,7 @@
+use crate::domain::errors;
 use chrono::{DateTime, Utc};
-use oxb_kernel_core::{AppError, FieldError, codes};
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::validate::invalid;
 use uuid::Uuid;
 
 use super::UseCases;
@@ -59,10 +61,7 @@ impl UseCases {
         input: TransferMyLeadPortfolioFundsInput,
     ) -> Result<TransferMyLeadPortfolioFunds, AppError> {
         if input.amount <= 0 {
-            return Err(AppError::validation([FieldError::new(
-                "body.amount",
-                "expected an amount above 0",
-            )]));
+            return Err(invalid("body.amount", "expected an amount above 0"));
         }
         let portfolio = self.my_portfolio(input.member_id).await?;
         let (asset, scale) = self.desk.settlement().await?;
@@ -73,10 +72,7 @@ impl UseCases {
         {
             tx.rollback().await?;
             if first.direction != input.direction.as_str() || first.amount != input.amount {
-                return Err(AppError::conflict(
-                    codes::IDEMPOTENCY_CONFLICT,
-                    "the idempotency key was used for another transfer",
-                ));
+                return Err(errors::transfer_key_reused());
             }
             return Ok(first.into());
         }
@@ -91,11 +87,7 @@ impl UseCases {
             );
             if i128::from(input.amount) > free {
                 tx.rollback().await?;
-                return Err(AppError::new(
-                    422,
-                    codes::COPY_WITHDRAW_LIMIT,
-                    format!("at most {free} can leave the lead portfolio now"),
-                ));
+                return Err(errors::withdraw_limit(free));
             }
         }
         let row = TransferRow {

@@ -1,4 +1,5 @@
-use oxb_kernel_core::{AppError, codes};
+use crate::domain::errors;
+use oxb_kernel_core::AppError;
 use uuid::Uuid;
 
 use super::{CopyWallet, UseCases, member_lock};
@@ -67,50 +68,28 @@ impl UseCases {
             copy_wallets::portfolio_by_id_for_update(tx.conn(), input.portfolio_id).await?
         else {
             tx.rollback().await?;
-            return Err(AppError::not_found("no such lead portfolio"));
+            return Err(errors::portfolio_not_found());
         };
         let refuse = if portfolio.member_id == input.copier_id {
-            Some(AppError::forbidden(
-                codes::COPY_OWN_PORTFOLIO,
-                "a lead trader cannot copy their own portfolio",
-            ))
+            Some(errors::own_portfolio())
         } else if portfolio.status != "active" {
-            Some(AppError::conflict(
-                codes::COPY_PORTFOLIO_SUSPENDED,
-                "the lead trader is suspended",
-            ))
+            Some(errors::lead_suspended())
         } else if Visibility::parse(&portfolio.visibility) == Some(Visibility::Private)
             && portfolio.invite_code.as_deref() != input.invite_code.as_deref()
         {
-            Some(AppError::forbidden(
-                codes::COPY_INVITE_REQUIRED,
-                "the portfolio is private: the invite code is missing or wrong",
-            ))
+            Some(errors::invite_required())
         } else if copy_wallets::has_open(tx.conn(), input.copier_id, input.portfolio_id).await? {
-            Some(AppError::conflict(
-                codes::COPY_ALREADY_FOLLOWING,
-                "the member already follows this portfolio",
-            ))
+            Some(errors::already_following())
         } else if copy_wallets::count_open_of_copier(tx.conn(), input.copier_id).await?
             >= MAX_FOLLOWS
         {
-            Some(AppError::conflict(
-                codes::COPY_FOLLOW_LIMIT,
-                "a member follows at most 10 portfolios",
-            ))
+            Some(errors::follow_limit())
         } else if copy_wallets::count_open_of_portfolio(tx.conn(), input.portfolio_id).await?
             >= i64::from(portfolio.max_copiers)
         {
-            Some(AppError::conflict(
-                codes::COPY_PORTFOLIO_FULL,
-                "the portfolio has all the copiers it takes",
-            ))
+            Some(errors::portfolio_full())
         } else if input.amount < portfolio.min_copy_amount {
-            Some(AppError::new(
-                422,
-                codes::COPY_AMOUNT_TOO_LOW,
-                "the amount is below the portfolio's minimum copy amount",
-            ))
+            Some(errors::amount_too_low())
         } else {
             None
         };

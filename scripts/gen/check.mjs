@@ -27,6 +27,8 @@ const keep = process.argv.includes('--keep');
 /** One sample per target, in dependency order (the Rust operations exist before the client hooks). */
 const SAMPLES = [
   ['core:enum', 'SampleKind', '--values', 'ALPHA,BETA', '--area', 'sample'],
+  // wire values that are not identifiers: a leading digit, camelCase, snake_case
+  ['core:enum', 'SampleWindow', '--values', '7d,30d,all,winRate,fixed_amount,2fa', '--area', 'sample'],
   ['web:feature', 'samples'],
   ['web:page', 'app/samples', '--layout', 'app', '--feature', 'samples'],
   ['web:admin-page', 'samples', '--permission', 'SUPPORT_READ', '--icon', 'FileText'],

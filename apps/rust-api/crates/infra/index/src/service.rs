@@ -128,6 +128,7 @@ pub async fn run(
     stop: impl Future<Output = ()>,
 ) {
     let tick_ms = cfg.tick_ms;
+    let max_skew_ms = cfg.max_skew_ms;
     let mut agg = Aggregator::new(cfg);
     let mut breaker = Breaker::new();
     let mut next = grid_ceil(now_ms().saturating_add(1), tick_ms);
@@ -147,10 +148,14 @@ pub async fn run(
             }
             t = ticks.recv(), if open => match t {
                 Some(t) => {
-                    if ts_in_range(t.ts_ms) {
-                        agg.apply(&t);
+                    let ahead_ms = t.ts_ms.saturating_sub(now_ms());
+                    if !ts_in_range(t.ts_ms) {
+                        tracing::warn!(source = %t.source, ts_ms = t.ts_ms, "index: tick timestamp out of range, dropped");
+                    } else if ahead_ms > max_skew_ms {
+                        // Held, it would stay fresh and shut out every real tick (MKD-5).
+                        tracing::warn!(source = %t.source, symbol = %t.symbol, ahead_ms, "index: tick ahead of the clock, dropped");
                     } else {
-                        tracing::warn!(ts_ms = t.ts_ms, "index: tick timestamp out of range, dropped");
+                        agg.apply(&t);
                     }
                 }
                 None => {
@@ -423,6 +428,40 @@ mod tests {
             .unwrap();
         assert_eq!(first.symbol, "BTCUSDT");
         flood.abort();
+        index.abort();
+    }
+
+    /// MKD-5: a tick stamped far ahead of the clock is dropped, so it neither prices the index
+    /// nor shuts out the real ticks of its source.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_future_dated_tick_does_not_pin_its_source() {
+        let (tx, rx) = mpsc::channel::<Tick>(16);
+        let (fan_tx, mut fan_rx) = broadcast::channel(64);
+        let log: Arc<dyn IndexLog> = Arc::new(EventLogIndex::new(Arc::new(MemoryEventLog::new())));
+        let tick = |price: i64, ts_ms: i64| Tick {
+            source: "alpha".into(),
+            symbol: "BTCUSDT".into(),
+            price: Decimal::from(price),
+            ts_ms,
+        };
+        // Both are queued before the service starts, so the first step sees them.
+        tx.send(tick(1_000, now_ms() + 3_600_000)).await.unwrap();
+        tx.send(tick(100, now_ms())).await.unwrap();
+        let index = tokio::spawn(run(
+            rx,
+            IndexConfig::default(),
+            Outputs {
+                log,
+                metrics: None,
+                fanout: Some(fan_tx),
+            },
+            std::future::pending(),
+        ));
+        let first = tokio::time::timeout(Duration::from_secs(3), fan_rx.recv())
+            .await
+            .expect("the real tick is published")
+            .unwrap();
+        assert_eq!(first.price, Decimal::from(100));
         index.abort();
     }
 

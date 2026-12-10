@@ -1,7 +1,8 @@
 //! `oxb_mod_admin`: the staff accounts of the admin console and their sign-in (spec
 //! `accounts.md` ACC-80..ACC-86): email and password, mandatory TOTP with recovery codes,
-//! lockout, staff sessions, and the `AdminValidator` the kernel `AdminAuth` guard calls. The role
-//! table and `require_permissions` live in `oxb_mod_admin_port` for every staff operation.
+//! lockout, staff sessions, and the `AdminValidator` the kernel `AdminAuth` guard calls. It holds
+//! the role table and implements the one staff permission check every module calls through the
+//! guards (ENG-71, ADM-6).
 //!
 //! Layout every module follows (RB-1 Design):
 //! - [`domain`]: entities and rules, no IO.
@@ -17,9 +18,6 @@ pub mod domain;
 pub mod http;
 pub mod infra;
 
-/// The role table, for the app crate to wire (it may not depend on a `*_port` crate, ENG-581).
-pub use oxb_mod_admin_port::grants as role_grants;
-
 use std::sync::Arc;
 
 use oxb_infra_events::{Delivery, listen};
@@ -27,10 +25,14 @@ use oxb_infra_queue::HandlerOptions;
 use oxb_kernel_http::AlreadyBound;
 use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
 use oxb_mod_ledger_port::{RECONCILIATION_DRIFTED, ReconciliationDrifted};
+use oxb_mod_wallet_port::{
+    CHAIN_DRIFTED, ChainDrifted, DEPOSIT_REORGED, DepositReorged, HOT_WALLET_OVER_LIMIT,
+    HotWalletOverLimit,
+};
 
 use crate::app::{
     AdminTokenValidator, Components, Consumers, MetricSource, Metrics, MetricsComponents,
-    NotificationsReadsProvider, UseCases,
+    NotificationsReadsProvider, StaffAccess, UseCases, WalletAlert,
 };
 use crate::domain::jobs::{
     METRICS_BACKFILL, METRICS_DAILY, METRICS_DAILY_CRON, METRICS_DAILY_SCHEDULE,
@@ -78,7 +80,7 @@ pub struct AdminModule {
 impl AdminModule {
     /// Wires the repository, the use cases and the dashboard metrics on the sources of the modules
     /// that own the counts (ENG-567; `oxb_app::adapters` builds them), and binds the staff validator
-    /// into the shared guards. Built once per process: a second build is a boot error (ENG-584).
+    /// and the staff permission check into the shared guards. Built once per process: a second build is a boot error (ENG-584).
     pub fn with_sources(
         deps: &Deps,
         consumers: Consumers,
@@ -87,6 +89,8 @@ impl AdminModule {
         let cases = build_cases(deps, consumers);
         deps.guards
             .bind_admin(Arc::new(AdminTokenValidator::new(cases.clone())))?;
+        deps.guards
+            .bind_staff_access(Arc::new(StaffAccess::new(cases.clone())))?;
         let metrics = Arc::new(Metrics::new(MetricsComponents {
             repo: Arc::new(infra::PgDailyMetrics),
             sources,
@@ -117,7 +121,7 @@ impl Module for AdminModule {
     }
 
     fn mail_templates(&self) -> &'static [&'static str] {
-        &["admin-invite", "ledger-drift-alert"]
+        &["admin-invite", "ledger-drift-alert", "wallet-alert"]
     }
 
     fn router(&self) -> ModuleRouter {
@@ -169,6 +173,52 @@ impl Module for AdminModule {
             move |e: ReconciliationDrifted, _: Delivery| {
                 let cases = cases.clone();
                 async move { cases.on_reconciliation_drifted(&e.run_id.to_string()).await }
+            },
+        )?;
+        // WAL-36: the staff alerts of the wallet (WAL-12, WAL-34, WAL-35).
+        let cases = self.cases.clone();
+        listen(
+            jobs,
+            outbox,
+            NAME,
+            DEPOSIT_REORGED,
+            move |e: DepositReorged, _: Delivery| {
+                let cases = cases.clone();
+                async move {
+                    cases
+                        .on_wallet_alert(WalletAlert::DepositReorged, &e.deposit_id.to_string())
+                        .await
+                }
+            },
+        )?;
+        let cases = self.cases.clone();
+        listen(
+            jobs,
+            outbox,
+            NAME,
+            HOT_WALLET_OVER_LIMIT,
+            move |e: HotWalletOverLimit, _: Delivery| {
+                let cases = cases.clone();
+                async move {
+                    cases
+                        .on_wallet_alert(WalletAlert::HotWalletOverLimit, &e.network_id.to_string())
+                        .await
+                }
+            },
+        )?;
+        let cases = self.cases.clone();
+        listen(
+            jobs,
+            outbox,
+            NAME,
+            CHAIN_DRIFTED,
+            move |e: ChainDrifted, _: Delivery| {
+                let cases = cases.clone();
+                async move {
+                    cases
+                        .on_wallet_alert(WalletAlert::ChainDrifted, &e.network_id.to_string())
+                        .await
+                }
             },
         )?;
         // gen:jobs

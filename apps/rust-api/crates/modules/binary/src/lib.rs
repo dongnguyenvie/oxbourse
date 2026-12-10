@@ -32,6 +32,60 @@ use crate::infra::{
 /// The ledger DTOs of the `BinaryLedger` trait, for the adapter that implements it.
 pub use oxb_mod_ledger_port as ledger_port;
 
+/// Reads whether settlement decided one of a member's real-book stakes (WAL-26), for the wallet's
+/// `UNTRADED_DEPOSIT` flag.
+pub struct SettledStakes {
+    db: oxb_kernel_db::Db,
+}
+
+impl SettledStakes {
+    /// Wires the reader: no query.
+    #[must_use]
+    pub fn new(deps: &Deps) -> Self {
+        Self {
+            db: deps.db.clone(),
+        }
+    }
+
+    /// Whether the member has a real-book order placed at or after `since` that settled `won`,
+    /// `lost` or `tie` (a `void` round refunds and is not a trade; the paper book never counts).
+    ///
+    /// # Errors
+    /// A database error.
+    pub async fn since(
+        &self,
+        member_id: uuid::Uuid,
+        since: chrono::DateTime<chrono::Utc>,
+    ) -> Result<bool, oxb_kernel_core::AppError> {
+        use crate::app::ViewRepository as _;
+        Ok(PgViewRepository
+            .settled_real_stake_since(self.db.conn(), member_id, since)
+            .await?)
+    }
+}
+
+/// Reads whether a member holds an open paper-book stake (PAP-6), for the paper reset; `oxb_app`
+/// forwards the paper module's `PaperStakes` here, so `binary_orders` is read only by this module
+/// (ENG-567).
+pub struct OpenPaperStakes;
+
+impl OpenPaperStakes {
+    /// Whether `member_id` has an `open` paper order, on the caller's transaction.
+    ///
+    /// # Errors
+    /// A database error.
+    pub async fn any(
+        &self,
+        tx: &mut oxb_kernel_db::Tx<'_>,
+        member_id: uuid::Uuid,
+    ) -> Result<bool, oxb_kernel_core::AppError> {
+        use crate::app::ViewRepository as _;
+        Ok(PgViewRepository
+            .open_paper_stake(tx.conn(), member_id)
+            .await?)
+    }
+}
+
 /// The module name: the tag of its operations and its job lane.
 pub const NAME: &str = "binary";
 
@@ -48,8 +102,6 @@ impl BinaryModule {
             cases: Arc::new(UseCases::new(
                 deps.db.clone(),
                 deps.clock.clone(),
-                deps.jobs.clone(),
-                deps.events.clone(),
                 deps.guards.clone(),
                 Arc::new(PgRoundRepository),
                 Arc::new(PgOrderRepository),

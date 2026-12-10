@@ -1,4 +1,5 @@
-use oxb_kernel_core::{AppError, FieldError, codes};
+use crate::domain::errors;
+use oxb_kernel_core::{AppError, FieldError};
 use uuid::Uuid;
 
 use super::{Portfolio, UseCases, member_lock};
@@ -44,7 +45,7 @@ impl UseCases {
         tx.advisory_lock(member_lock(input.member_id)).await?;
         let Some(current) = infra::portfolio_for_update(tx.conn(), input.member_id).await? else {
             tx.rollback().await?;
-            return Err(AppError::not_found("no lead portfolio"));
+            return Err(errors::no_lead_portfolio());
         };
 
         let mut bad = Vec::new();
@@ -140,10 +141,7 @@ impl UseCases {
             && infra::nickname_taken(tx.conn(), &nickname, input.member_id).await?
         {
             tx.rollback().await?;
-            return Err(AppError::conflict(
-                codes::LEAD_NICKNAME_TAKEN,
-                "the nickname is taken",
-            ));
+            return Err(errors::nickname_taken());
         }
 
         let visibility = input

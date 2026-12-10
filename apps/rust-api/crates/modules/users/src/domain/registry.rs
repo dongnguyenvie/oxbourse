@@ -43,6 +43,10 @@ pub const REGISTRY: &[DataFate] = &[
         fate: Fate::Purge("users"),
     },
     DataFate {
+        table: "member_passwords",
+        fate: Fate::Purge("users"),
+    },
+    DataFate {
         table: "data_exports",
         fate: Fate::Purge("users"),
     },

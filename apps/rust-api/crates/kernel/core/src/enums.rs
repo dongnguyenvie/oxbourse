@@ -999,3 +999,182 @@ impl FaucetGrantSource {
         }
     }
 }
+
+/// `LeaderboardPeriod` (`packages/core` `copy.enum.ts`).
+/// CPY-42: the period of the leaderboard and of a lead trader's stats.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum LeaderboardPeriod {
+    #[serde(rename = "7d")]
+    D7,
+    #[serde(rename = "30d")]
+    D30,
+    #[serde(rename = "90d")]
+    D90,
+    #[serde(rename = "all")]
+    All,
+}
+
+impl LeaderboardPeriod {
+    /// Every value, in declaration order.
+    pub const ALL: &'static [LeaderboardPeriod] = &[
+        LeaderboardPeriod::D7,
+        LeaderboardPeriod::D30,
+        LeaderboardPeriod::D90,
+        LeaderboardPeriod::All,
+    ];
+
+    /// The persisted string.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            LeaderboardPeriod::D7 => "7d",
+            LeaderboardPeriod::D30 => "30d",
+            LeaderboardPeriod::D90 => "90d",
+            LeaderboardPeriod::All => "all",
+        }
+    }
+}
+
+/// `LeaderboardSort` (`packages/core` `copy.enum.ts`).
+/// CPY-42: what the leaderboard ranks by.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum LeaderboardSort {
+    #[serde(rename = "roi")]
+    Roi,
+    #[serde(rename = "pnl")]
+    Pnl,
+    #[serde(rename = "mdd")]
+    Mdd,
+    #[serde(rename = "winRate")]
+    WinRate,
+    #[serde(rename = "aum")]
+    Aum,
+    #[serde(rename = "copiers")]
+    Copiers,
+}
+
+impl LeaderboardSort {
+    /// Every value, in declaration order.
+    pub const ALL: &'static [LeaderboardSort] = &[
+        LeaderboardSort::Roi,
+        LeaderboardSort::Pnl,
+        LeaderboardSort::Mdd,
+        LeaderboardSort::WinRate,
+        LeaderboardSort::Aum,
+        LeaderboardSort::Copiers,
+    ];
+
+    /// The persisted string.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            LeaderboardSort::Roi => "roi",
+            LeaderboardSort::Pnl => "pnl",
+            LeaderboardSort::Mdd => "mdd",
+            LeaderboardSort::WinRate => "winRate",
+            LeaderboardSort::Aum => "aum",
+            LeaderboardSort::Copiers => "copiers",
+        }
+    }
+}
+
+/// `CopyMode` (`packages/core` `copy.enum.ts`).
+/// CPY-11: how mirrored orders are sized.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum CopyMode {
+    #[serde(rename = "fixed_amount")]
+    FixedAmount,
+    #[serde(rename = "fixed_ratio")]
+    FixedRatio,
+}
+
+impl CopyMode {
+    /// Every value, in declaration order.
+    pub const ALL: &'static [CopyMode] = &[CopyMode::FixedAmount, CopyMode::FixedRatio];
+
+    /// The persisted string.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            CopyMode::FixedAmount => "fixed_amount",
+            CopyMode::FixedRatio => "fixed_ratio",
+        }
+    }
+}
+
+/// `BinaryRoundStatus` (`packages/core` `binary.enum.ts`).
+/// BIN-18: where a binary round is in its life.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum BinaryRoundStatus {
+    #[serde(rename = "scheduled")]
+    Scheduled,
+    #[serde(rename = "open")]
+    Open,
+    #[serde(rename = "locked")]
+    Locked,
+    #[serde(rename = "settling")]
+    Settling,
+    #[serde(rename = "settled")]
+    Settled,
+    #[serde(rename = "void")]
+    Void,
+}
+
+impl BinaryRoundStatus {
+    /// Every value, in declaration order.
+    pub const ALL: &'static [BinaryRoundStatus] = &[
+        BinaryRoundStatus::Scheduled,
+        BinaryRoundStatus::Open,
+        BinaryRoundStatus::Locked,
+        BinaryRoundStatus::Settling,
+        BinaryRoundStatus::Settled,
+        BinaryRoundStatus::Void,
+    ];
+
+    /// The persisted string.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            BinaryRoundStatus::Scheduled => "scheduled",
+            BinaryRoundStatus::Open => "open",
+            BinaryRoundStatus::Locked => "locked",
+            BinaryRoundStatus::Settling => "settling",
+            BinaryRoundStatus::Settled => "settled",
+            BinaryRoundStatus::Void => "void",
+        }
+    }
+}
+
+/// `BinaryOrderStatus` (`packages/core` `binary.enum.ts`).
+/// BIN-18: a stake's state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum BinaryOrderStatus {
+    #[serde(rename = "open")]
+    Open,
+    #[serde(rename = "won")]
+    Won,
+    #[serde(rename = "lost")]
+    Lost,
+    #[serde(rename = "tie")]
+    Tie,
+    #[serde(rename = "void")]
+    Void,
+}
+
+impl BinaryOrderStatus {
+    /// Every value, in declaration order.
+    pub const ALL: &'static [BinaryOrderStatus] = &[
+        BinaryOrderStatus::Open,
+        BinaryOrderStatus::Won,
+        BinaryOrderStatus::Lost,
+        BinaryOrderStatus::Tie,
+        BinaryOrderStatus::Void,
+    ];
+
+    /// The persisted string.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            BinaryOrderStatus::Open => "open",
+            BinaryOrderStatus::Won => "won",
+            BinaryOrderStatus::Lost => "lost",
+            BinaryOrderStatus::Tie => "tie",
+            BinaryOrderStatus::Void => "void",
+        }
+    }
+}

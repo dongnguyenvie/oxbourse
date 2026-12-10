@@ -29,6 +29,34 @@ pub async fn mirrored_portfolios(conn: Conn<'_>) -> Result<Vec<MirroredPortfolio
     .map_err(DbError::from_sqlx)
 }
 
+/// Whether staff suspended the portfolio (CPY-50), read under its fan-out lock: a suspended
+/// portfolio's fills are copied only for the part that reduces the lead position.
+pub async fn portfolio_suspended(conn: Conn<'_>, portfolio_id: Uuid) -> Result<bool, DbError> {
+    let mut guard = conn.acquire().await?;
+    let status: Option<String> =
+        sqlx::query_scalar("SELECT status FROM copy_lead_portfolios WHERE id = $1")
+            .bind(portfolio_id)
+            .fetch_optional(&mut *guard)
+            .await
+            .map_err(DbError::from_sqlx)?;
+    Ok(status.as_deref() == Some("suspended"))
+}
+
+/// Whether a copy of the wallet is in flight (CPY-27): a `pending` copy whose plan is written,
+/// so its margin has moved to the wallet's futures account and its orders may not be placed yet.
+/// No sweep may take that margin back (CPY-28, CPY-33).
+pub async fn copy_in_flight(conn: Conn<'_>, wallet_id: Uuid) -> Result<bool, DbError> {
+    let mut guard = conn.acquire().await?;
+    sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM copy_mirrors WHERE wallet_id = $1 \
+         AND status = 'pending' AND plan IS NOT NULL)",
+    )
+    .bind(wallet_id)
+    .fetch_one(&mut *guard)
+    .await
+    .map_err(DbError::from_sqlx)
+}
+
 /// Takes the portfolio's fan-out lock for the transaction, or `false` when another process holds
 /// it: one process fans out a portfolio at a time (CPY-25).
 pub async fn try_lock_portfolio(conn: Conn<'_>, key: i64) -> Result<bool, DbError> {
@@ -84,6 +112,50 @@ pub async fn set_cursor(
     .await
     .map_err(DbError::from_sqlx)?;
     Ok(())
+}
+
+/// Marks an ADL reduction of the portfolio's account applied (CPY-26, RSK-52), in the fan-out
+/// transaction that moves the lead position: it is never applied twice.
+pub async fn mark_adl_fill(
+    conn: Conn<'_>,
+    portfolio_id: Uuid,
+    adl_key: &str,
+    now: DateTime<Utc>,
+) -> Result<(), DbError> {
+    let mut guard = conn.acquire().await?;
+    sqlx::query(
+        "INSERT INTO copy_mirror_adl_fills (portfolio_id, adl_key, created_at) \
+         VALUES ($1, $2, $3) ON CONFLICT (portfolio_id, adl_key) DO NOTHING",
+    )
+    .bind(portfolio_id)
+    .bind(adl_key)
+    .bind(now)
+    .execute(&mut *guard)
+    .await
+    .map_err(DbError::from_sqlx)?;
+    Ok(())
+}
+
+/// The keys of `adl_keys` already applied to the portfolio's lead position (CPY-26).
+pub async fn applied_adl_fills(
+    conn: Conn<'_>,
+    portfolio_id: Uuid,
+    adl_keys: &[String],
+) -> Result<std::collections::HashSet<String>, DbError> {
+    if adl_keys.is_empty() {
+        return Ok(std::collections::HashSet::new());
+    }
+    let mut guard = conn.acquire().await?;
+    let found: Vec<String> = sqlx::query_scalar(
+        "SELECT adl_key FROM copy_mirror_adl_fills \
+         WHERE portfolio_id = $1 AND adl_key = ANY($2::text[])",
+    )
+    .bind(portfolio_id)
+    .bind(adl_keys)
+    .fetch_all(&mut *guard)
+    .await
+    .map_err(DbError::from_sqlx)?;
+    Ok(found.into_iter().collect())
 }
 
 /// The lead position the stream built on `symbol`, as text; `"0"` before its first fill.
@@ -239,21 +311,24 @@ pub async fn lock_wallets(conn: Conn<'_>, ids: &[Uuid]) -> Result<Vec<WalletStat
     .map_err(DbError::from_sqlx)
 }
 
-/// Wallets in `status`, oldest first, at most `limit`; with `max_loss` only the ones with a max
-/// loss stop set.
+/// Wallets in `status` by id after `after` (from the first when `None`), at most `limit`; with
+/// `max_loss` only the ones with a max loss stop set. A pass pages on with the last id it read
+/// (CPY-28): an order the pass does not change, so every wallet is reached.
 pub async fn wallets_in(
     conn: Conn<'_>,
     status: &str,
     max_loss: bool,
+    after: Option<Uuid>,
     limit: i64,
 ) -> Result<Vec<WalletState>, DbError> {
     let mut guard = conn.acquire().await?;
     sqlx::query_as(&format!(
         "SELECT {STATE_COLUMNS} FROM copy_wallets WHERE status = $1 \
-         AND (NOT $2 OR max_loss_bps > 0) ORDER BY updated_at, id LIMIT $3"
+         AND (NOT $2 OR max_loss_bps > 0) AND ($3::uuid IS NULL OR id > $3) ORDER BY id LIMIT $4"
     ))
     .bind(status)
     .bind(max_loss)
+    .bind(after)
     .bind(limit)
     .fetch_all(&mut *guard)
     .await

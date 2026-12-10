@@ -34,7 +34,14 @@ pub struct AdminApproveWithdrawalResponse {
     summary = "Approve a withdrawal waiting for review; above the dual threshold a second staff member approves",
     security(("adminBearer" = [])),
     params(AdminApproveWithdrawalPath),
-    responses((status = 200, description = "OK", body = AdminApproveWithdrawalResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
+    responses(
+        (status = 200, description = "OK", body = AdminApproveWithdrawalResponse),
+        oxb_kernel_http::openapi::Unauthorized,
+        oxb_kernel_http::openapi::PermissionRequired,
+        oxb_kernel_http::openapi::NotFound,
+        (status = 409, description = "WITHDRAWAL_NOT_PENDING, SECOND_APPROVER_REQUIRED (the first approver cannot approve again, XAD-30)", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::ValidationFailed
+    )
 )]
 pub(super) async fn admin_approve_withdrawal(
     State(cases): State<Arc<UseCases>>,
@@ -42,7 +49,9 @@ pub(super) async fn admin_approve_withdrawal(
     ctx: RequestContext,
     Path(path): Path<AdminApproveWithdrawalPath>,
 ) -> HttpResult<Json<AdminApproveWithdrawalResponse>> {
-    cases.require(&admin, WITHDRAW_APPROVE)?;
+    cases
+        .require(&admin, &ctx, "adminApproveWithdrawal", WITHDRAW_APPROVE)
+        .await?;
     let w = cases
         .admin_approve_withdrawal(
             &admin.admin_id,
@@ -59,9 +68,4 @@ pub(super) async fn admin_approve_withdrawal(
     }))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: POST /v1/admin/wallet/withdrawals/{id}/approve answers its contract and the problem codes"]
-    fn admin_approve_withdrawal_http() {}
-}
+// Tested in `crates/app/tests/wallet_ops_flows.rs` (OXB-15.37, ENG-442, ENG-444).

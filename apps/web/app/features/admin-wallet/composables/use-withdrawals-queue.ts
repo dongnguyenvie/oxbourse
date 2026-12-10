@@ -1,7 +1,9 @@
 import {
   adminApproveWithdrawal,
+  adminFailWithdrawal,
   adminRejectWithdrawal,
-  adminWithdrawals,
+  adminListWithdrawals,
+  adminReplaceWithdrawal,
 } from '~/core/api/__generated__/admin/admin-wallet/admin-wallet';
 import type { ApiFailure } from '~/core/api/api-errors';
 import { adminCall, useCursorPages } from '~/features/admin';
@@ -11,8 +13,8 @@ import type { AdminWithdrawalRow, AdminWithdrawalStatus } from '../admin-wallet-
 const PAGE_SIZE = 20;
 
 /**
- * The withdrawals queue (XAD-30, WAL-21): rows by state, oldest first, and the approve / reject of
- * a request waiting for review. Above the dual threshold the first approval only records the
+ * The withdrawals queue (XAD-30, WAL-21): rows by state, oldest first, the approve / reject of
+ * a request waiting for review, and the replace / fail of a stuck one (WAL-25). Above the dual threshold the first approval only records the
  * approver; the API refuses the same approver again (`SECOND_APPROVER_REQUIRED`) and a request
  * that left `REQUESTED` (`WITHDRAWAL_NOT_PENDING`).
  */
@@ -27,7 +29,7 @@ export function useWithdrawalsQueue() {
   async function load() {
     busy.value = true;
     const result = await adminCall(() =>
-      adminWithdrawals({
+      adminListWithdrawals({
         first: PAGE_SIZE,
         after: pages.after.value ?? undefined,
         status: status.value ?? undefined,
@@ -68,5 +70,19 @@ export function useWithdrawalsQueue() {
     return null;
   }
 
-  return { status, rows, loading, busy, failure, pages, refresh, goTo, approve, reject };
+  async function replace(id: string): Promise<ApiFailure | null> {
+    const result = await adminCall(() => adminReplaceWithdrawal(id));
+    if (result.failure) return result.failure;
+    await load();
+    return null;
+  }
+
+  async function fail(id: string, reason: string): Promise<ApiFailure | null> {
+    const result = await adminCall(() => adminFailWithdrawal(id, { reason: reason.trim() }));
+    if (result.failure) return result.failure;
+    await load();
+    return null;
+  }
+
+  return { status, rows, loading, busy, failure, pages, refresh, goTo, approve, reject, replace, fail };
 }

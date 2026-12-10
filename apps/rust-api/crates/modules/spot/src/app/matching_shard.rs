@@ -146,7 +146,7 @@ pub async fn run_shard(
         snapshot = restored_from,
         published,
         books = books.len(),
-        "matching shard recovering"
+        "matching: shard recovering"
     );
 
     let (tx, rx) = mpsc::channel(settings.max_inflight.max(1));
@@ -182,7 +182,7 @@ pub async fn run_shard(
         shard = settings.shard,
         last_seq,
         last_snapshot,
-        "matching shard stopped"
+        "matching: shard stopped"
     );
     Ok(ShardReport {
         restored_from,
@@ -442,7 +442,7 @@ impl Publisher<'_> {
                         .put(&self.settings.engine, self.settings.shard, seq, bytes)
                         .await?;
                     self.last_snapshot = seq;
-                    tracing::debug!(shard = self.settings.shard, seq, "matching snapshot");
+                    tracing::debug!(shard = self.settings.shard, seq, "matching: snapshot");
                 }
             }
         }
@@ -465,7 +465,7 @@ impl Publisher<'_> {
             }
             if seq == self.published {
                 self.verify = None;
-                tracing::info!(shard = self.settings.shard, seq, "matching shard ready");
+                tracing::info!(shard = self.settings.shard, seq, "matching: shard ready");
             }
         } else {
             let msg_id = format!("{}:{seq}", self.subject);

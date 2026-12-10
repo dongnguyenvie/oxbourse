@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from '#imports';
-import { toDisplay } from '@repo/core';
+import { formatAssetAmount } from '~/shared/utils/format-amount';
 import { useErrorMessage } from '~/core/api/composables/use-error-message';
 import { pushAlert } from '~/core/shell/alerts-store';
 import SharedFormError from '~/shared/components/form-error.vue';
@@ -12,6 +12,7 @@ import { Label } from '~/shared/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~/shared/ui/select';
 import { Slider } from '~/shared/ui/slider';
 import { usePlacePerpOrder } from '../composables/use-place-perp-order';
+import { rejectReasonKey } from '../futures-rules';
 import {
   hasLimitPrice,
   isStop,
@@ -77,14 +78,16 @@ const halted = computed(() => props.market.status === 'HALTED');
 const isLimit = computed(() => hasLimitPrice(draft));
 const isStopKind = computed(() => isStop(draft));
 const available = computed(() =>
-  props.funds ? `${toDisplay(props.funds.availableMinor, props.funds.scale)} ${props.funds.code}` : '—',
+  props.funds
+    ? `${formatAssetAmount(props.funds.availableMinor, props.funds.scale, props.funds.code)} ${props.funds.code}`
+    : '—',
 );
 const needMinor = computed(() => marginNeeded(draft, props.market, props.funds));
 const closing = computed(() => reducesOnly(draft, props.hedge ?? false));
 const sideLabel = computed(() => positionSideOf(draft, true));
 const needText = computed(() =>
   needMinor.value !== null && props.funds
-    ? `${toDisplay(needMinor.value, props.funds.scale)} ${props.funds.code}`
+    ? `${formatAssetAmount(needMinor.value, props.funds.scale, props.funds.code)} ${props.funds.code}`
     : '—',
 );
 const message = computed(() => futuresError(place.failure.value));
@@ -166,7 +169,13 @@ async function submit() {
   draft.takeProfit = '';
   draft.stopLoss = '';
   percent.value = [0];
-  pushAlert(t('futuresTrade.form.placed'), { status: 'success' });
+  // SPT-12: the engine answers 200 with `REJECTED` and a reason; that is not a sent order (XUI-23).
+  if (order.status === 'REJECTED') {
+    const reason = t(`futuresTrade.form.rejectReasons.${rejectReasonKey(order.rejectReason)}`);
+    pushAlert(t('futuresTrade.form.rejected', { reason }), { status: 'error' });
+  } else {
+    pushAlert(t('futuresTrade.form.placed'), { status: 'success' });
+  }
   emit('placed');
 }
 </script>
@@ -188,8 +197,8 @@ async function submit() {
         :class="
           side === s
             ? s === 'BUY'
-              ? 'bg-success text-white'
-              : 'bg-destructive text-white'
+              ? 'bg-success text-success-foreground'
+              : 'bg-destructive text-destructive-foreground'
             : 'text-muted-foreground'
         "
         @click="side = s"
@@ -203,7 +212,7 @@ async function submit() {
         <div class="flex flex-col gap-1">
           <Label for="perp-kind">{{ $t('futuresTrade.form.type') }}</Label>
           <Select :model-value="draft.kind" @update:model-value="onKind">
-            <SelectTrigger id="perp-kind" class="h-8"><SelectValue /></SelectTrigger>
+            <SelectTrigger id="perp-kind" size="sm" class="w-full"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="LIMIT">{{ $t('futuresTrade.form.kind.LIMIT') }}</SelectItem>
               <SelectItem value="MARKET">{{ $t('futuresTrade.form.kind.MARKET') }}</SelectItem>
@@ -215,7 +224,7 @@ async function submit() {
         <div v-if="isLimit" class="flex flex-col gap-1">
           <Label for="perp-tif">{{ $t('futuresTrade.form.tif') }}</Label>
           <Select :model-value="draft.tif" @update:model-value="draft.tif = $event as PerpTif">
-            <SelectTrigger id="perp-tif" class="h-8"><SelectValue /></SelectTrigger>
+            <SelectTrigger id="perp-tif" size="sm" class="w-full"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem v-for="tif in ['GTC', 'IOC', 'FOK', 'POST_ONLY']" :key="tif" :value="tif">
                 {{ $t(`futuresTrade.form.tifs.${tif}`) }}
@@ -247,7 +256,7 @@ async function submit() {
 
       <div class="flex justify-between text-xs text-muted-foreground">
         <span>{{ $t('futuresTrade.form.available') }}</span>
-        <span class="font-mono tabular-nums">{{ available }}</span>
+        <span class="num">{{ available }}</span>
       </div>
 
       <div v-if="isStopKind" class="grid grid-cols-2 gap-2">
@@ -258,7 +267,7 @@ async function submit() {
             v-model="draft.stopPrice"
             inputmode="decimal"
             autocomplete="off"
-            class="h-9 font-mono tabular-nums"
+            class="h-9 num"
             :placeholder="market.tickSize"
           />
         </div>
@@ -268,7 +277,7 @@ async function submit() {
             :model-value="draft.workingType"
             @update:model-value="draft.workingType = $event as PerpWorking"
           >
-            <SelectTrigger id="perp-working" class="h-9"><SelectValue /></SelectTrigger>
+            <SelectTrigger id="perp-working" size="sm" class="w-full"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem v-for="w in ['MARK', 'LAST']" :key="w" :value="w">
                 {{ $t(`futuresTrade.form.workings.${w}`) }}
@@ -285,7 +294,7 @@ async function submit() {
           v-model="draft.price"
           inputmode="decimal"
           autocomplete="off"
-          class="h-9 font-mono tabular-nums"
+          class="h-9 num"
           :placeholder="market.tickSize"
         />
       </div>
@@ -297,7 +306,7 @@ async function submit() {
           v-model="draft.quantity"
           inputmode="decimal"
           autocomplete="off"
-          class="h-9 font-mono tabular-nums"
+          class="h-9 num"
           :placeholder="market.stepSize"
         />
       </div>
@@ -353,7 +362,7 @@ async function submit() {
             v-model="draft.takeProfit"
             inputmode="decimal"
             autocomplete="off"
-            class="h-8 font-mono tabular-nums"
+            class="h-8 num"
             :placeholder="market.tickSize"
           />
         </div>
@@ -364,7 +373,7 @@ async function submit() {
             v-model="draft.stopLoss"
             inputmode="decimal"
             autocomplete="off"
-            class="h-8 font-mono tabular-nums"
+            class="h-8 num"
             :placeholder="market.tickSize"
           />
         </div>
@@ -374,15 +383,15 @@ async function submit() {
       <dl class="flex flex-col gap-1 text-xs text-muted-foreground">
         <div class="flex justify-between">
           <dt>{{ $t('futuresTrade.form.marginNeeded') }}</dt>
-          <dd class="font-mono tabular-nums">{{ closing ? '0' : needText }}</dd>
+          <dd class="num">{{ closing ? '0' : needText }}</dd>
         </div>
         <div class="flex justify-between">
           <dt>{{ $t('futuresTrade.form.minNotional') }}</dt>
-          <dd class="font-mono tabular-nums">{{ market.minNotional }} {{ funds?.code }}</dd>
+          <dd class="num">{{ market.minNotional }} {{ funds?.code }}</dd>
         </div>
         <div class="flex justify-between">
           <dt>{{ $t('futuresTrade.form.fees') }}</dt>
-          <dd class="font-mono tabular-nums">
+          <dd class="num">
             {{
               $t('futuresTrade.form.feesValue', {
                 maker: market.makerFeeBps / 100,
@@ -399,8 +408,12 @@ async function submit() {
       <Button
         v-if="signedIn"
         type="submit"
-        class="h-10 text-white"
-        :class="side === 'BUY' ? 'bg-success hover:bg-success/90' : 'bg-destructive hover:bg-destructive/90'"
+        class="h-10"
+        :class="
+          side === 'BUY'
+            ? 'bg-success text-success-foreground hover:bg-success/90'
+            : 'bg-destructive text-destructive-foreground hover:bg-destructive/90'
+        "
         :disabled="place.submitting.value || halted"
       >
         {{

@@ -31,12 +31,10 @@ MKD-1..5; the feed-adapter table in the same page documents every source (the on
 
 - One module per source under `crates/infra/feeds/src/`, behind its own feature, same shape as the
   existing drivers (`PriceFeed`, `decode`, fixture of recorded messages); no keys.
-- Chosen (USDT-native books, JSON, keyless): Kraken (regulated, WS v2), Gate (simple JSON),
-  KuCoin (deep USDT; REST token step), Crypto.com (large USDT volume; heartbeat reply), HTX (deep
-  USDT; gzip frames). Not chosen, documented in the table: Bitfinex (thin USDt books), Coinbase
-  and Bitstamp and Gemini (USD books; Coinbase market-data terms restrict index building), MEXC
-  (Protocol Buffers only), CoinGecko / CoinPaprika (not real time, free plans not licensed for
-  commercial use).
+- Chosen (USDT-native books, JSON, keyless): five more exchanges, sources 4 to 8 below and in the
+  phase titles (a simple-JSON one, one with a REST token step, one with a heartbeat reply, one with
+  gzip frames among them). The sources chosen and the ones not chosen, each with its reason, are in
+  the feed-adapter table of `market-data.md`, the one place that names them (MKD-1).
 - Quote rule (MKD-7): an index takes only its own quote; USD sources stay out of USDT indexes until
   a basis rule is decided.
 - `oxb_infra_index` gains weights, quorum and a breaker state machine on the same 250 ms grid,
@@ -61,11 +59,11 @@ parallel; wave 2: OXB-12.7. The drivers share only one line each in `feeds/src/l
 
 | Phase | Title | Area | Model | Brainstorm | Blocked by |
 |---|---|---|---|---|---|
-| [OXB-12.1](./phase-01-feed-driver-kraken-public-trades) | Feed driver: Kraken public trades | rust | sonnet | no | — |
-| [OXB-12.2](./phase-02-feed-driver-gate-public-trades) | Feed driver: Gate public trades | rust | sonnet | no | — |
-| [OXB-12.3](./phase-03-feed-driver-kucoin-public-trades) | Feed driver: KuCoin public trades | rust | sonnet | no | — |
-| [OXB-12.4](./phase-04-feed-driver-crypto-com-public-trades) | Feed driver: Crypto.com public trades | rust | sonnet | no | — |
-| [OXB-12.5](./phase-05-feed-driver-htx-public-trades) | Feed driver: HTX public trades | rust | sonnet | no | — |
+| [OXB-12.1](./phase-01-feed-driver-fourth-public-exchange-stream) | Feed driver: fourth public exchange stream | rust | sonnet | no | — |
+| [OXB-12.2](./phase-02-feed-driver-fifth-public-exchange-stream) | Feed driver: fifth public exchange stream | rust | sonnet | no | — |
+| [OXB-12.3](./phase-03-feed-driver-sixth-public-exchange-stream) | Feed driver: sixth public exchange stream | rust | sonnet | no | — |
+| [OXB-12.4](./phase-04-feed-driver-seventh-public-exchange-stream) | Feed driver: seventh public exchange stream | rust | sonnet | no | — |
+| [OXB-12.5](./phase-05-feed-driver-eighth-public-exchange-stream) | Feed driver: eighth public exchange stream | rust | sonnet | no | — |
 | [OXB-12.6](./phase-06-index-quorum-weights-and-circuit-breaker) | Index quorum, weights and circuit breaker | rust | opus | no | — |
 | [OXB-12.7](./phase-07-test-feed-contract-suites-for-new) | Test: feed contract suites for new drivers, quorum and breaker | test | opus | no | OXB-12.1, OXB-12.2, OXB-12.3, OXB-12.4, OXB-12.5, OXB-12.6, OXB-12.8 |
 | [OXB-12.8](./phase-08-fix-feeds-skip-an-unquotable-symbol) | Fix: Feeds skip an unquotable symbol instead of stopping (MKD-7) | rust | sonnet | no | — |

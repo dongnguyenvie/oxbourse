@@ -2,6 +2,7 @@
 //! wallet, on the caller's transaction. The daily job (`settle_profit_shares_job.rs`) and the
 //! close of a wallet (`unfollow_lead_trader.rs`) call it.
 
+use crate::domain::errors;
 use chrono::{DateTime, Utc};
 use oxb_kernel_core::{AppError, ids};
 use oxb_kernel_db::Tx;
@@ -30,7 +31,7 @@ impl UseCases {
         now: DateTime<Utc>,
     ) -> Result<i64, AppError> {
         let Some(target) = profit_shares::target_for_update(tx.conn(), wallet_id).await? else {
-            return Err(AppError::not_found("no such copy wallet"));
+            return Err(errors::copy_wallet_not_found());
         };
         if profit_shares::settled(tx.conn(), target.portfolio_id, target.copier_id, period).await? {
             return Ok(0);
@@ -52,16 +53,15 @@ impl UseCases {
         if share > 0 {
             // `refund` moves funds out of the copy wallet to a member's futures wallet: here the
             // lead trader's.
-            self.accounts
-                .refund(
-                    tx,
-                    target.lead_id,
-                    target.wallet_id,
-                    target.asset_id,
-                    share,
-                    &profit_share::entry_key(target.portfolio_id, target.copier_id, period),
-                )
-                .await?;
+            self.pay_out(
+                tx,
+                target.lead_id,
+                target.wallet_id,
+                target.asset_id,
+                share,
+                &profit_share::entry_key(target.portfolio_id, target.copier_id, period),
+            )
+            .await?;
         }
         profit_shares::insert(
             tx.conn(),

@@ -2,6 +2,8 @@
 //! no row = isolated), the cross members of a symbol and their open cross positions on every
 //! symbol, for the account ratio of the risk service.
 
+use std::collections::BTreeSet;
+
 use chrono::{DateTime, Utc};
 use oxb_kernel_db::{Conn, DbError, Tx};
 use uuid::Uuid;
@@ -21,23 +23,23 @@ pub async fn is_cross(tx: &mut Tx<'_>, member: Uuid, symbol: &str) -> Result<boo
     Ok(row.is_some_and(|r| r.0 == "cross"))
 }
 
-/// True when the member holds an open position on `symbol` on any side (RSK-53), the open rows
-/// locked for the rest of the transaction.
+/// True when the member holds an open position on `symbol` on any side (RSK-53); every side row
+/// of the member on `symbol` is locked for the rest of the transaction, by side (FUT-21).
 pub async fn lock_open_positions(
     tx: &mut Tx<'_>,
     member: Uuid,
     symbol: &str,
 ) -> Result<bool, DbError> {
-    let rows: Vec<(String,)> = sqlx::query_as(
-        "SELECT position_side FROM futures_positions WHERE member_id = $1 AND symbol = $2 \
-         AND size_lots <> 0 FOR UPDATE",
+    let rows: Vec<(i64,)> = sqlx::query_as(
+        "SELECT size_lots FROM futures_positions WHERE member_id = $1 AND symbol = $2 \
+         ORDER BY position_side FOR UPDATE",
     )
     .bind(member)
     .bind(symbol)
     .fetch_all(tx.executor())
     .await
     .map_err(DbError::from_sqlx)?;
-    Ok(!rows.is_empty())
+    Ok(rows.iter().any(|r| r.0 != 0))
 }
 
 /// The symbols on which the member is cross.
@@ -52,6 +54,23 @@ pub async fn cross_symbols(conn: Conn<'_>, member: Uuid) -> Result<Vec<String>, 
     .await
     .map_err(DbError::from_sqlx)?;
     Ok(rows.into_iter().map(|r| r.0).collect())
+}
+
+/// Every `(member, symbol)` on cross, optionally of one symbol, for the staff list (XAD-32).
+pub async fn cross_holders(
+    conn: Conn<'_>,
+    symbol: Option<&str>,
+) -> Result<BTreeSet<(Uuid, String)>, DbError> {
+    let mut guard = conn.acquire().await?;
+    let rows: Vec<(Uuid, String)> = sqlx::query_as(
+        "SELECT member_id, symbol FROM futures_margin_types WHERE margin_type = 'cross' \
+         AND ($1::text IS NULL OR symbol = $1)",
+    )
+    .bind(symbol)
+    .fetch_all(&mut *guard)
+    .await
+    .map_err(DbError::from_sqlx)?;
+    Ok(rows.into_iter().collect())
 }
 
 /// Sets the member's margin type on `symbol` (`isolated` or `cross`).

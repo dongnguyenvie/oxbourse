@@ -333,7 +333,8 @@ fn now_ms() -> i64 {
 /// time of the wall clock steps each symbol on the newest index tick and the board's ticker,
 /// appends the mark tick and publishes `mark.<symbol>`. A symbol whose step fails is logged and
 /// skipped for that step; grid times missed while busy are skipped (the next step is the latest
-/// grid time passed), as the index service does (MKD-5).
+/// grid time passed), as the index service does (MKD-5). A funding time is never lost to a late
+/// or failed step: funding closes its interval on the first mark tick after it (RSK-33).
 ///
 /// # Errors
 /// [`MarkFeedError`] when the restore fails.

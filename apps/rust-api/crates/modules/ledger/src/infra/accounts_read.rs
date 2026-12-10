@@ -46,6 +46,27 @@ pub async fn balance(db: &Db, account: Uuid) -> Result<i128, DbError> {
     row.map_or(Ok(0), |r| minor(&r.0))
 }
 
+/// Whether a `trade` entry other than a hold placement (LED-10) posts to a real account of the
+/// member in the asset at or after `since` (WAL-26).
+pub async fn traded_since(
+    db: &Db,
+    member: Uuid,
+    asset_id: Uuid,
+    since: DateTime<Utc>,
+) -> Result<bool, DbError> {
+    let mut conn = db.conn().acquire().await?;
+    let (traded,): (bool,) = sqlx::query_as(
+        "SELECT EXISTS (SELECT 1 FROM ledger_accounts a          JOIN ledger_postings p ON p.account_id = a.id AND p.created_at >= $3          JOIN ledger_entries e ON e.id = p.entry_id AND e.created_at = p.created_at          WHERE a.owner_user_id = $1 AND a.asset_id = $2 AND a.book = 'real'          AND e.kind = 'trade'          AND NOT EXISTS (SELECT 1 FROM ledger_holds h WHERE h.place_entry_id = e.id))",
+    )
+    .bind(member)
+    .bind(asset_id)
+    .bind(since)
+    .fetch_one(&mut *conn)
+    .await
+    .map_err(DbError::from_sqlx)?;
+    Ok(traded)
+}
+
 #[derive(sqlx::FromRow)]
 struct FlowRow {
     id: Uuid,

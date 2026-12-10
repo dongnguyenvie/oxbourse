@@ -1,3 +1,4 @@
+use crate::domain::errors;
 use oxb_kernel_core::AppError;
 use uuid::Uuid;
 
@@ -18,7 +19,7 @@ impl UseCases {
     ) -> Result<GetMyLeadPortfolio, AppError> {
         let row = infra::portfolio_of(self.db.conn(), member_id)
             .await?
-            .ok_or_else(|| AppError::not_found("no lead portfolio"))?;
+            .ok_or_else(errors::no_lead_portfolio)?;
         let mut out = Portfolio::from(row);
         out.moderation_reason =
             infra::moderation::moderation_reason_of(self.db.conn(), member_id).await?;

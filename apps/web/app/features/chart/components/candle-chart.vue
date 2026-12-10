@@ -2,8 +2,9 @@
 // XUI-2: a candlestick chart on lightweight-charts (Apache-2.0, its TradingView attribution link
 // stays on, see THIRD_PARTY.md). History from `candles`, live candles from the realtime stream
 // (XUI-8); the library is loaded in the browser only.
-import { onBeforeUnmount, onMounted, shallowRef, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { useColorMode } from '#imports';
+import { CandlestickChart } from 'lucide-vue-next';
 import type {
   CandlestickData,
   HistogramData,
@@ -46,7 +47,14 @@ let volumeSeries: ISeriesApi<'Histogram'> | null = null;
 let colors: ChartColors | null = null;
 let strikeLine: IPriceLine | null = null;
 /** Held until the library is loaded, so history that arrives first is not lost. */
-let pending: ChartCandle[] | null = null;
+let pending: { candles: ChartCandle[]; kind: CandleKind; newView: boolean } | null = null;
+/** No candle yet on this symbol and interval: the chart shows its empty state, never a blank pane. */
+const empty = ref(false);
+/** XUI-31: the symbol, interval and kind of the history on screen; `''` before the first one. */
+const drawnView = ref('');
+const view = computed(() => `${props.symbol}/${interval.value}/${props.kind}`);
+/** Nothing of the asked view is on screen yet: only then may loading or a failure cover the chart. */
+const stale = computed(() => drawnView.value !== view.value);
 
 const toCandle = (c: ChartCandle): CandlestickData => ({
   time: c.time as UTCTimestamp,
@@ -62,35 +70,44 @@ const toVolume = (c: ChartCandle): HistogramData => ({
   color: `${c.close >= c.open ? colors?.up : colors?.down}`,
 });
 
-function showHistory(candles: ChartCandle[]) {
+function showHistory(candles: ChartCandle[], kind: CandleKind, newView = stale.value) {
+  drawnView.value = view.value;
+  empty.value = candles.length === 0;
   if (!candleSeries || !volumeSeries) {
-    pending = candles;
+    pending = { candles, kind, newView };
     return;
   }
   candleSeries.setData(candles.map(toCandle));
   // Index candles carry no volume (MKD-11): the volume bars show for market candles only.
-  volumeSeries.setData(props.kind === 'market' ? candles.map(toVolume) : []);
-  chart?.timeScale().fitContent();
+  volumeSeries.setData(kind === 'market' ? candles.map(toVolume) : []);
+  // A refetch of the same view (a reconnect) keeps the member's zoom and scroll.
+  if (newView) chart?.timeScale().fitContent();
 }
 
-function showCandle(candle: ChartCandle) {
+function showCandle(candle: ChartCandle, kind: CandleKind) {
+  empty.value = false;
   candleSeries?.update(toCandle(candle));
-  if (props.kind === 'market') volumeSeries?.update(toVolume(candle));
+  if (kind === 'market') volumeSeries?.update(toVolume(candle));
 }
 
-const { loading, failure, refresh } = useCandleFeed(
+const { loading, failure, refresh, shownKind } = useCandleFeed(
   { symbol: () => props.symbol, interval: () => interval.value, kind: () => props.kind },
   { onHistory: showHistory, onCandle: showCandle },
 );
 
 function applyStrike() {
   if (!candleSeries) return;
+  if (strikeLine && props.strike !== null) {
+    strikeLine.applyOptions({ price: props.strike, title: props.strikeTitle });
+    return;
+  }
   if (strikeLine) candleSeries.removePriceLine(strikeLine);
   strikeLine = null;
   if (props.strike === null) return;
   strikeLine = candleSeries.createPriceLine({
     price: props.strike,
-    color: colors?.text ?? '#8f74ff',
+    // the library's own colour until the theme tokens are read (ENG-140)
+    ...(colors && { color: colors.text }),
     lineWidth: 1,
     lineStyle: 2,
     axisLabelVisible: true,
@@ -131,12 +148,15 @@ onMounted(async () => {
   volumeSeries = chart.addSeries(HistogramSeries, {
     priceFormat: { type: 'volume' },
     priceScaleId: 'volume',
+    // An overlay scale's axis tag is not moved out of the way of the price tags, so it has none.
+    lastValueVisible: false,
+    priceLineVisible: false,
   });
   chart.priceScale('volume').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
   applyColors();
   applyStrike();
   if (pending) {
-    showHistory(pending);
+    showHistory(pending.candles, pending.kind, pending.newView);
     pending = null;
   }
 });
@@ -157,30 +177,46 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="flex flex-col gap-2">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <span class="font-mono text-13 font-semibold">{{ symbol }}</span>
-      <div class="flex gap-1" role="group" :aria-label="$t('chart.interval')">
-        <Button
+  <div class="flex flex-col overflow-hidden rounded-lg border border-border bg-card">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-1.5">
+      <span class="text-13 font-semibold">{{ symbol }}</span>
+      <div class="flex gap-0.5" role="group" :aria-label="$t('chart.interval')">
+        <button
           v-for="item in intervals"
           :key="item"
           type="button"
-          size="sm"
-          :variant="item === interval ? 'default' : 'ghost'"
+          class="num h-8 min-w-9 rounded-sm px-2 text-13 font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          :class="
+            item === interval ? 'bg-secondary text-link' : 'text-muted-foreground hover:text-foreground'
+          "
           :aria-pressed="item === interval"
           @click="interval = item"
         >
           {{ $t(`chart.intervals.${item}`) }}
-        </Button>
+        </button>
       </div>
     </div>
-    <div class="relative h-80 w-full overflow-hidden rounded-lg border border-border bg-card">
+    <div class="relative h-80 w-full overflow-hidden lg:h-96">
       <div ref="host" class="size-full" role="img" :aria-label="$t('chart.label', { symbol })" />
-      <Skeleton v-if="loading" class="absolute inset-0" />
+      <Skeleton v-if="loading && stale" class="absolute inset-0 z-10 rounded-none" />
+      <div
+        v-else-if="failure && stale"
+        class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-card p-4 text-center"
+      >
+        <SharedFormError center :message="errorMessage(failure)" />
+        <Button type="button" size="sm" variant="outline" @click="refresh()">{{ $t('chart.retry') }}</Button>
+      </div>
+      <div
+        v-else-if="empty && !stale"
+        class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-1 bg-card p-4 text-center"
+      >
+        <CandlestickChart class="size-8 text-muted-foreground" aria-hidden="true" />
+        <p class="font-semibold">{{ $t('chart.empty') }}</p>
+        <p class="text-13 text-muted-foreground">{{ $t('chart.emptyHint') }}</p>
+      </div>
     </div>
-    <div v-if="failure" class="flex items-center justify-between gap-2">
-      <SharedFormError :message="errorMessage(failure)" />
-      <Button type="button" size="sm" variant="outline" @click="refresh()">{{ $t('chart.retry') }}</Button>
-    </div>
+    <p v-if="!stale && shownKind !== kind" class="text-xs text-muted-foreground">
+      {{ $t('chart.indexUntilFirstTrade') }}
+    </p>
   </div>
 </template>

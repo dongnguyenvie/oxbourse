@@ -20,7 +20,6 @@ oxb_infra_queue = { path = "../../infra/queue", default-features = false }
 oxb_infra_realtime = { path = "../../infra/realtime" }
 oxb_engine_matching = { path = "../../engines/matching" }
 oxb_engine_risk = { path = "../../engines/risk" }
-oxb_mod_admin_port = { path = "../admin_port" }
 oxb_mod_apikeys_port = { path = "../apikeys_port" }
 oxb_mod_ledger_port = { path = "../ledger_port" }
 oxb_mod_marketdata_port = { path = "../marketdata_port" }
@@ -38,3 +37,6 @@ tokio.workspace = true
 tracing.workspace = true
 utoipa.workspace = true
 uuid.workspace = true
+
+[dev-dependencies]
+oxb_infra_eventlog = { path = "../../infra/eventlog", features = ["memory"] }

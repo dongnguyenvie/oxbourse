@@ -57,9 +57,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: faucetStatus lists enabled capped assets only when the flag is on"]
-    fn faucet_status_rules() {}
-}
+// Tested in `crates/app/tests/faucet_ops_http.rs` (OXB-15.37, ENG-442, ENG-444).

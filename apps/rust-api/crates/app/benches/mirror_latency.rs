@@ -43,11 +43,10 @@ use oxb_kernel_config::{Config, Vars};
 use oxb_kernel_core::{AppError, ids};
 use oxb_kernel_db::{Db, Tx};
 use oxb_mod_copytrading::app::{
-    BATCH, CopyOrder, CopyPlaced, Funding, MAX_BATCHES, MirrorEngine, MirrorVenue, MoneyQuery,
-    Sweep, UseCases, VenueFill, VenueMarket, WalletMoney,
+    BATCH, CopyOrder, CopyPlaced, FillSource, Funding, MAX_BATCHES, MirrorEngine, MirrorVenue,
+    MoneyQuery, StreamCursor, UseCases, VenueFill, VenueMarket, WalletMoney,
 };
 use oxb_mod_copytrading::domain::mirror::{MarketRules, Side};
-use oxb_mod_copytrading::infra::mirrors::CursorRow;
 use oxb_mod_ledger::Ledger;
 use oxb_mod_ledger_port::{
     AccountKey, Amount, Book, EntryKind, NewEntry, NewPosting, Owner, Side as LedgerSide,
@@ -99,16 +98,18 @@ impl MirrorVenue for BenchVenue {
     async fn lead_fills(
         &self,
         _account: Uuid,
-        cursors: &[CursorRow],
+        cursors: &[StreamCursor],
         _limit: i64,
     ) -> Result<Vec<VenueFill>, AppError> {
         let last = cursors.first().map_or(0, |c| c.last_seq);
         let head = self.head.load(Ordering::SeqCst);
         Ok(((last + 1)..=head)
             .map(|seq| VenueFill {
-                shard: 0,
-                seq,
-                event_index: 0,
+                source: FillSource::Stream {
+                    shard: 0,
+                    seq,
+                    event_index: 0,
+                },
                 maker: false,
                 symbol: SYMBOL.to_owned(),
                 side: if seq % 2 == 1 { Side::Buy } else { Side::Sell },
@@ -117,6 +118,15 @@ impl MirrorVenue for BenchVenue {
                 at: chrono::Utc::now(),
             })
             .collect())
+    }
+
+    async fn lead_adl_fills(
+        &self,
+        _account: Uuid,
+        _after: Option<(chrono::DateTime<chrono::Utc>, String)>,
+        _limit: i64,
+    ) -> Result<Vec<VenueFill>, AppError> {
+        Ok(Vec::new())
     }
 
     async fn market(&self, _symbol: &str) -> Result<Option<VenueMarket>, AppError> {
@@ -130,6 +140,7 @@ impl MirrorVenue for BenchVenue {
                 settle_scale: 6,
             },
             settle_asset_id: self.asset,
+            tiers: Vec::new(),
         }))
     }
 
@@ -175,14 +186,18 @@ impl MirrorVenue for BenchVenue {
         self.real.fund(tx, moves).await
     }
 
-    async fn sweep(&self, sweeps: &[Sweep]) -> Result<(), AppError> {
+    async fn flat(&self, tx: &mut Tx<'_>, wallets: &[Uuid]) -> Result<Vec<Uuid>, AppError> {
         // a wallet holding a simulated position is not flat
-        let flat: Vec<Sweep> = sweeps
+        let free: Vec<Uuid> = wallets
             .iter()
-            .filter(|s| self.position(s.wallet).is_zero())
-            .cloned()
+            .copied()
+            .filter(|w| self.position(*w).is_zero())
             .collect();
-        self.real.sweep(&flat).await
+        self.real.flat(tx, &free).await
+    }
+
+    async fn unfund(&self, tx: &mut Tx<'_>, moves: &[Funding]) -> Result<(), AppError> {
+        self.real.unfund(tx, moves).await
     }
 
     async fn set_leverage(
@@ -341,6 +356,7 @@ async fn main() {
         ("DATABASE_URL", url.as_str()),
         ("DB_MAX_OPEN_CONNS", pool_text.as_str()),
         ("AUTH_OTP_SECRET", "otp-secret-otp-secret-otp-secret"),
+        ("AUTH_EMAIL_CODE_ENABLED", "true"),
         ("SMTP_HOST", ""),
         (
             "APP_ENCRYPTION_KEY",

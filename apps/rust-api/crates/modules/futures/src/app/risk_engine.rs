@@ -3,6 +3,7 @@
 //! to its API code.
 
 use super::Risk;
+use crate::domain::errors;
 use crate::domain::{
     Admission, Figures, FillEffect, LiqAccount, LiqMove, LiquidationFill, LiquidationSettled,
     MarginOrder, PositionState, RestingReduceOnly, RiskSpec, Side,
@@ -14,7 +15,8 @@ use oxb_engine_risk::{
     Side as EngineSide, Ticks, adl_quintile, adl_ranking, check_order, order_margin,
     reduce_only_excess, settle_cross_liquidation_fill, settle_liquidation_fill,
 };
-use oxb_kernel_core::{AppError, FieldError, codes};
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::validate::invalid;
 
 /// The risk engine as the module's [`Risk`].
 #[derive(Debug, Clone, Copy, Default)]
@@ -23,24 +25,11 @@ pub struct EngineRisk;
 /// A refusal of the engine as its API error (FUT-9, RSK-7, RSK-10, RSK-11).
 fn refused(e: RiskError) -> AppError {
     match e {
-        RiskError::InsufficientMargin => AppError::bad_request(
-            codes::INSUFFICIENT_MARGIN,
-            "free collateral or margin does not cover the request",
-        ),
-        RiskError::LeverageTooHigh => AppError::bad_request(
-            codes::LEVERAGE_TOO_HIGH,
-            "leverage above the max of the position's bracket",
-        ),
-        RiskError::ReduceOnlyRejected => AppError::bad_request(
-            codes::REDUCE_ONLY_REJECTED,
-            "a reduce-only order must reduce the open position",
-        ),
-        RiskError::NoPosition => {
-            AppError::conflict(codes::NO_POSITION, "no open position on this market")
-        }
-        RiskError::InvalidLeverage => {
-            AppError::validation([FieldError::new("body.leverage", "at least 1")])
-        }
+        RiskError::InsufficientMargin => errors::insufficient_margin(),
+        RiskError::LeverageTooHigh => errors::leverage_too_high(),
+        RiskError::ReduceOnlyRejected => errors::reduce_only_rejected(),
+        RiskError::NoPosition => errors::no_position(),
+        RiskError::InvalidLeverage => invalid("body.leverage", "at least 1"),
         other => AppError::internal(format!("risk: {other}")),
     }
 }

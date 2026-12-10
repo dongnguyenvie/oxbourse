@@ -32,14 +32,16 @@ mod reset_totp;
 mod search_users;
 mod set_account_role;
 mod shared;
+mod staff_alert;
 mod validator;
+mod wallet_alert;
 
 pub use admin_change_password::AdminChangePasswordInput;
 pub use admin_confirm_totp::AdminConfirmTotpInput;
 pub use admin_verify_totp::AdminVerifyTotpInput;
 pub use audit::{
     ACTION_CREATE, ACTION_DISABLE, ACTION_ENABLE, ACTION_ROLE_SET, ACTION_TOTP_RESET,
-    AuditProvider, AuditRecorder,
+    AuditProvider, AuditRecorder, StaffAccess,
 };
 pub use create_account::Invitation;
 pub use get_user_detail::UserDetail;
@@ -53,6 +55,7 @@ pub use notifications_reads::NotificationsReadsProvider;
 pub use search_users::{Consumers, DetailSection, UserDirectory, UserListItem, UserSearch};
 pub use shared::RateKey;
 pub use validator::AdminTokenValidator;
+pub use wallet_alert::WalletAlert;
 
 use std::sync::Arc;
 
@@ -130,7 +133,10 @@ pub trait Repository: Send + Sync {
         hash: &str,
     ) -> Result<Option<Session>, DbError>;
     /// Swaps `old_hash` for `new_hash` while the session is unrevoked; false if it moved.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "the columns the update compares and writes"
+    )]
     async fn rotate_session(
         &self,
         conn: Conn<'_>,

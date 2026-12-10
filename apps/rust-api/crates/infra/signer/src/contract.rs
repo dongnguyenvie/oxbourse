@@ -32,7 +32,11 @@ fn request(chain_id: u64, nonce: u64) -> SignRequest {
 ///
 /// # Panics
 /// When the driver breaks the contract.
-#[allow(clippy::expect_used, clippy::panic)]
+#[allow(
+    clippy::expect_used,
+    clippy::panic,
+    reason = "a test suite: a failed expectation panics"
+)]
 pub async fn suite(signer: &dyn Signer) {
     let hot = signer.address(KeyRef::Hot).await.expect("hot address");
     assert_eq!(

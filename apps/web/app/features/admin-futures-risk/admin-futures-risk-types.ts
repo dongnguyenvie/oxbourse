@@ -3,9 +3,9 @@ import type {
   AdminFuturesInsuranceFundResponse,
   AdminFuturesPosition,
   FuturesFundingRate,
+  FuturesMarket,
   ListFuturesFundingRatesResponse,
 } from '~/core/api/__generated__/admin/models';
-import type { FuturesMarket } from '~/core/api/__generated__/member/models';
 
 /** Staff risk rows (XAD-32), as the admin-futures operations return them. */
 export type RiskPosition = AdminFuturesPosition;

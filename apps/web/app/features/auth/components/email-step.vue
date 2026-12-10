@@ -4,7 +4,7 @@ import { apiFailure, type ApiFailure } from '~/core/api/api-errors';
 import type { EmailChallenge } from '../auth-types';
 import { useAuthFailureMessage } from '../composables/use-auth-failure-message';
 import { useOtpRequest } from '../composables/use-otp-request';
-import { ref } from 'vue';
+import { onMounted, ref, useTemplateRef } from 'vue';
 import SharedFormError from '~/shared/components/form-error.vue';
 import { Button } from '~/shared/ui/button';
 import { Input } from '~/shared/ui/input';
@@ -20,6 +20,10 @@ const email = ref(props.initialEmail ?? '');
 const failure = ref<ApiFailure | null>(null);
 const message = useAuthFailureMessage(failure);
 const { pending, requestEmail } = useOtpRequest();
+
+/** The email field takes focus on arrival, so the member can type at once. */
+const field = useTemplateRef<HTMLFormElement>('form');
+onMounted(() => field.value?.querySelector<HTMLInputElement>('input')?.focus());
 
 async function submit() {
   const value = email.value.trim().toLowerCase();
@@ -38,8 +42,8 @@ async function submit() {
 </script>
 
 <template>
-  <form class="flex flex-col" novalidate @submit.prevent="submit">
-    <Label for="sign-in-email" class="mb-2 text-13 font-bold">{{ $t('auth.email.label') }}</Label>
+  <form ref="form" class="flex flex-col" novalidate @submit.prevent="submit">
+    <Label for="sign-in-email" class="mb-2 text-13 font-semibold">{{ $t('auth.email.label') }}</Label>
     <Input
       id="sign-in-email"
       v-model="email"

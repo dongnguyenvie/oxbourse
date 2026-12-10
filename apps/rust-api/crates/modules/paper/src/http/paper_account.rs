@@ -5,9 +5,8 @@ use std::sync::Arc;
 
 use axum::extract::State;
 use chrono::{DateTime, Utc};
-use oxb_kernel_core::AppError;
 use oxb_kernel_http::{HttpResult, Json, MemberAuth};
-use oxb_mod_ledger_port::{Uuid, WalletType};
+use oxb_mod_ledger_port::WalletType;
 use serde::Serialize;
 use utoipa::ToSchema;
 
@@ -67,11 +66,6 @@ impl From<PaperAccount> for PaperAccountResponse {
     }
 }
 
-/// The member id of a request.
-pub(super) fn member_id(user_id: &str) -> Result<Uuid, AppError> {
-    Uuid::parse_str(user_id).map_err(AppError::internal)
-}
-
 #[utoipa::path(
     get,
     path = "/paper/account",
@@ -85,7 +79,7 @@ pub(super) async fn paper_account(
     State(cases): State<Arc<UseCases>>,
     MemberAuth(m): MemberAuth,
 ) -> HttpResult<Json<PaperAccountResponse>> {
-    let out = cases.paper_account(member_id(&m.user_id)?).await?;
+    let out = cases.paper_account(m.member_id()?).await?;
     Ok(Json(out.into()))
 }
 

@@ -5,8 +5,8 @@ import { useAdminErrorMessage, useAdminFormat, useAdminPermissions } from '~/fea
 import {
   AdminBinarySymbolDialog,
   ROUND_STATUSES,
+  formatDecimal,
   formatMinor,
-  formatRate,
   useBinaryAdmin,
   type BinarySymbolRow,
 } from '~/features/admin-binary';
@@ -29,7 +29,10 @@ const { formatDateTime } = useAdminFormat();
 const { can } = useAdminPermissions();
 const admin = useBinaryAdmin();
 const {
-  failure,
+  symbolsFailure,
+  roundsFailure,
+  poolFailure,
+  saveFailure,
   symbols,
   symbolsLoading,
   saving,
@@ -80,7 +83,15 @@ onMounted(() => {
   void admin.loadPool();
 });
 
+const loadFailures = computed(() =>
+  [symbolsFailure.value, roundsFailure.value, poolFailure.value].filter((f) => f !== null),
+);
+
 const editingId = ref<string | null>(null);
+function edit(id: string) {
+  saveFailure.value = null;
+  editingId.value = id;
+}
 const editing = computed<BinarySymbolRow | null>(
   () => symbols.value.find((row) => row.id === editingId.value) ?? null,
 );
@@ -96,15 +107,15 @@ const signed = (minor: string) => (/^[1-9]/.test(minor) ? `+${formatMinor(minor)
 const pnlClass = (minor: string) =>
   minor.startsWith('-') ? 'text-destructive' : /^[1-9]/.test(minor) ? 'text-success' : '';
 const statusTone = (status: string) =>
-  status === 'open' ? 'plum' : status === 'settled' ? 'success' : status === 'void' ? 'danger' : 'muted';
+  status === 'open' ? 'accent' : status === 'settled' ? 'success' : status === 'void' ? 'danger' : 'muted';
 </script>
 
 <template>
   <section class="w-full space-y-4">
     <h1 class="text-2xl font-extrabold">{{ $t('admin.binary.title') }}</h1>
 
-    <Alert v-if="failure && !dialogOpen" variant="destructive">
-      <AlertDescription>{{ errorMessage(failure) }}</AlertDescription>
+    <Alert v-for="(failed, index) in loadFailures" :key="index" variant="destructive">
+      <AlertDescription>{{ errorMessage(failed) }}</AlertDescription>
     </Alert>
 
     <Tabs default-value="symbols">
@@ -145,7 +156,7 @@ const statusTone = (status: string) =>
                 <TableCell class="font-mono font-semibold">{{ row.code }}</TableCell>
                 <TableCell class="font-mono">{{ row.indexSymbol }}</TableCell>
                 <TableCell>{{ $t('admin.binary.seconds', { count: row.roundSeconds }) }}</TableCell>
-                <TableCell class="text-right font-mono">{{ formatRate(row.payoutRate) }}</TableCell>
+                <TableCell class="text-right font-mono">{{ formatDecimal(row.payoutRate) }}</TableCell>
                 <TableCell class="text-right font-mono">{{ formatMinor(row.minStake) }}</TableCell>
                 <TableCell class="text-right font-mono">{{ formatMinor(row.maxStake) }}</TableCell>
                 <TableCell class="text-right font-mono">{{ formatMinor(row.maxExposure) }}</TableCell>
@@ -155,7 +166,7 @@ const statusTone = (status: string) =>
                   }}</Badge>
                 </TableCell>
                 <TableCell v-if="canWrite" class="text-right">
-                  <Button size="sm" variant="outline" @click="editingId = row.id">{{
+                  <Button size="sm" variant="outline" @click="edit(row.id)">{{
                     $t('admin.binary.edit')
                   }}</Button>
                 </TableCell>
@@ -220,14 +231,14 @@ const statusTone = (status: string) =>
                   }}</Badge>
                 </TableCell>
                 <TableCell class="text-right font-mono">{{
-                  row.openPrice ? Number(row.openPrice) : '—'
+                  row.openPrice ? formatDecimal(row.openPrice) : '—'
                 }}</TableCell>
                 <TableCell class="text-right font-mono">{{
-                  row.closePrice ? Number(row.closePrice) : '—'
+                  row.closePrice ? formatDecimal(row.closePrice) : '—'
                 }}</TableCell>
                 <TableCell class="text-right font-mono">{{ formatMinor(row.upStake) }}</TableCell>
                 <TableCell class="text-right font-mono">{{ formatMinor(row.downStake) }}</TableCell>
-                <TableCell class="text-right font-mono">{{ formatRate(row.payoutRate) }}</TableCell>
+                <TableCell class="text-right font-mono">{{ formatDecimal(row.payoutRate) }}</TableCell>
               </TableRow>
             </TableBody>
           </Table>
@@ -304,7 +315,7 @@ const statusTone = (status: string) =>
       v-model:open="dialogOpen"
       :symbol="editing"
       :saving="saving"
-      :error="errorMessage(failure)"
+      :error="errorMessage(saveFailure)"
       :save="admin.saveSymbol"
     />
   </section>

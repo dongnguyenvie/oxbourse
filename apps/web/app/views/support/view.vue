@@ -11,8 +11,8 @@ const faq = ['account', 'safety', 'delete', 'report'] as const;
 </script>
 
 <template>
-  <div class="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6 sm:py-14 lg:max-w-6xl">
-    <h1 class="font-display text-3xl font-bold text-foreground sm:text-4xl">{{ $t('support.title') }}</h1>
+  <div class="page-container py-10 sm:py-14">
+    <h1 class="text-3xl font-bold text-foreground sm:text-4xl">{{ $t('support.title') }}</h1>
     <p class="mt-3 max-w-2xl text-muted-foreground">{{ $t('support.intro') }}</p>
 
     <!-- QA-20: form and FAQ side by side on desktop so the page does not leave its right half empty -->
@@ -24,7 +24,7 @@ const faq = ['account', 'safety', 'delete', 'report'] as const;
       </Card>
 
       <section :aria-labelledby="'faq-title'" class="lg:sticky lg:top-24">
-        <h2 id="faq-title" class="font-display text-2xl font-bold text-foreground">
+        <h2 id="faq-title" class="text-2xl font-bold text-foreground">
           {{ $t('support.faq.title') }}
         </h2>
         <p class="mt-1 text-sm text-muted-foreground">{{ $t('support.faq.placeholder') }}</p>

@@ -34,25 +34,23 @@ pub struct SetWithdrawWhitelistResponse {
     summary = "Turn the withdrawal whitelist on or off (needs a fresh step-up)",
     security(("memberBearer" = [])),
     request_body = SetWithdrawWhitelistRequest,
-    responses((status = 200, description = "OK", body = SetWithdrawWhitelistResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
+    responses(
+        (status = 200, description = "OK", body = SetWithdrawWhitelistResponse),
+        oxb_kernel_http::openapi::Unauthorized,
+        (status = 403, description = "STEP_UP_REQUIRED (no email step-up of the session in the last 5 minutes, SEC-9), CONSENT_REQUIRED", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::ValidationFailed
+    )
 )]
 pub(super) async fn set_withdraw_whitelist(
     State(cases): State<Arc<UseCases>>,
     MemberAuth(member): MemberAuth,
     Json(body): Json<SetWithdrawWhitelistRequest>,
 ) -> HttpResult<Json<SetWithdrawWhitelistResponse>> {
-    let s = cases
-        .set_withdraw_whitelist(&member.user_id, &member.session_id, body.enabled)
-        .await?;
+    let s = cases.set_withdraw_whitelist(&member, body.enabled).await?;
     Ok(Json(SetWithdrawWhitelistResponse {
         whitelist_enabled: s.whitelist_enabled,
         whitelist_changed_at: s.whitelist_changed_at,
     }))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: PUT /v1/wallet/withdraw-whitelist answers its contract and the problem codes"]
-    fn set_withdraw_whitelist_http() {}
-}
+// Tested through the router in `crates/app/tests/operations_http.rs` (OXB-15.32, ENG-444).

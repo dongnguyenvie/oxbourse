@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SharedSpinner from '~/shared/components/spinner.vue';
 import { PermissionKey } from '@repo/core';
 import { groupDigits, useReconciliationRuns, type AdminReconciliationRun } from '~/features/admin-ledger';
 import { useAdminErrorMessage, useAdminFormat, useAdminPermissions } from '~/features/admin';
@@ -56,6 +57,7 @@ onMounted(runs.refresh);
     </div>
     <p v-if="runFailure" class="text-sm text-destructive">{{ errorMessage(runFailure) }}</p>
     <p v-if="failure" class="text-sm text-destructive">{{ errorMessage(failure) }}</p>
+    <SharedSpinner v-else-if="loading && rows.length === 0" pane />
     <p v-else-if="!loading && rows.length === 0" class="text-sm text-muted-foreground">
       {{ $t('admin.ledger.reconciliation.empty') }}
     </p>
@@ -87,7 +89,7 @@ onMounted(runs.refresh);
               formatEnum('admin.ledger.enums.runStatus', r.status)
             }}</Badge>
           </TableCell>
-          <TableCell class="text-right font-mono tabular-nums">{{ r.driftCount }}</TableCell>
+          <TableCell class="text-right num">{{ r.driftCount }}</TableCell>
           <TableCell class="whitespace-nowrap">{{ formatDateTime(r.finishedAt) }}</TableCell>
         </TableRow>
       </TableBody>
@@ -137,11 +139,9 @@ onMounted(runs.refresh);
                   >{{ d.assetId }} · {{ formatEnum('admin.ledger.enums.book', d.book) }}</TableCell
                 >
                 <TableCell class="font-mono text-xs">{{ d.accountId ?? '—' }}</TableCell>
-                <TableCell class="text-right font-mono tabular-nums">{{ groupDigits(d.expected) }}</TableCell>
-                <TableCell class="text-right font-mono tabular-nums">{{ groupDigits(d.actual) }}</TableCell>
-                <TableCell class="text-right font-mono tabular-nums text-destructive">{{
-                  groupDigits(d.drift)
-                }}</TableCell>
+                <TableCell class="text-right num">{{ groupDigits(d.expected) }}</TableCell>
+                <TableCell class="text-right num">{{ groupDigits(d.actual) }}</TableCell>
+                <TableCell class="text-right num text-destructive">{{ groupDigits(d.drift) }}</TableCell>
               </TableRow>
             </TableBody>
           </Table>

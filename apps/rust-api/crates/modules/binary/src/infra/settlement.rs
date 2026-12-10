@@ -11,7 +11,8 @@ use oxb_mod_ledger_port::Book;
 use uuid::Uuid;
 
 use crate::app::{OpenOrder, RoundToSettle, SettlementRepository};
-use crate::domain::settlement::{OrderSide, OrderStatus};
+use crate::domain::orders::Side;
+use crate::domain::settlement::OrderStatus;
 
 #[derive(sqlx::FromRow)]
 struct RoundRow {
@@ -71,7 +72,7 @@ impl TryFrom<OrderRow> for OpenOrder {
             id: r.id,
             user_id: r.user_id,
             book,
-            side: OrderSide::parse(&r.side).ok_or_else(|| corrupt("side", r.id, &r.side))?,
+            side: Side::parse(&r.side).ok_or_else(|| corrupt("side", r.id, &r.side))?,
             stake: Amount::from_str(&r.stake).map_err(|_| corrupt("stake", r.id, &r.stake))?,
             payout_rate: Decimal::from_str(&r.payout_rate)
                 .map_err(|_| corrupt("payout rate", r.id, &r.payout_rate))?,

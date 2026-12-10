@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import { COPY_MAX_LOSS_BPS } from '@repo/core';
 import { navigateTo, useI18n } from '#imports';
 import { useErrorMessage } from '~/core/api/composables/use-error-message';
 import type { CopyMode, LeadTrader } from '~/core/api/__generated__/member/models';
@@ -18,7 +19,7 @@ import {
 } from '~/shared/ui/dialog';
 import { Input } from '~/shared/ui/input';
 import { Label } from '~/shared/ui/label';
-import { COPY_MODES, parsePercent, percent, usdt, MAX_LOSS_BPS } from '../copy-desk-format';
+import { COPY_MODES, parsePercent, percent, usdt } from '../copy-desk-format';
 import { useFollow, type FollowForm } from '../composables/use-follow';
 
 /**
@@ -52,7 +53,7 @@ watch(open, (isOpen) => {
 });
 
 const message = computed(() => followError(follow.failure.value, { min: usdt(props.trader.minCopyAmount) }));
-const maxLossBps = computed(() => parsePercent(form.value.maxLoss, MAX_LOSS_BPS));
+const maxLossBps = computed(() => parsePercent(form.value.maxLoss, COPY_MAX_LOSS_BPS));
 const stopHint = computed(() => {
   const amount = form.value.amount.trim();
   if (!maxLossBps.value || !/^\d+(\.\d{1,2})?$/.test(amount)) return '';
@@ -66,12 +67,12 @@ const stopHint = computed(() => {
 });
 
 async function submit() {
-  const ok = await follow.submit({
+  const refused = await follow.submit({
     ...form.value,
     mode: form.value.mode as CopyMode,
     portfolioId: props.trader.portfolioId,
   });
-  if (!ok) return;
+  if (refused) return;
   open.value = false;
   pushAlert(t('copyDesk.follow.done', { nickname: props.trader.nickname }), { status: 'success' });
   await navigateTo(ROUTES.app.copyMine);
@@ -114,7 +115,7 @@ async function submit() {
               inputmode="decimal"
               autocomplete="off"
               placeholder="0.00"
-              class="font-mono tabular-nums"
+              class="num"
             />
           </div>
           <div v-if="form.mode === 'fixed_amount'" class="flex flex-col gap-2">
@@ -125,7 +126,7 @@ async function submit() {
               inputmode="decimal"
               autocomplete="off"
               placeholder="0.00"
-              class="font-mono tabular-nums"
+              class="num"
             />
           </div>
           <div class="flex flex-col gap-2">
@@ -136,7 +137,7 @@ async function submit() {
               inputmode="numeric"
               autocomplete="off"
               :placeholder="$t('copyDesk.follow.leverageLead')"
-              class="font-mono tabular-nums"
+              class="num"
             />
           </div>
           <div class="flex flex-col gap-2">
@@ -147,7 +148,7 @@ async function submit() {
               inputmode="decimal"
               autocomplete="off"
               :placeholder="$t('copyDesk.follow.off')"
-              class="font-mono tabular-nums"
+              class="num"
             />
           </div>
           <div class="flex flex-col gap-2">
@@ -158,7 +159,7 @@ async function submit() {
               inputmode="decimal"
               autocomplete="off"
               :placeholder="$t('copyDesk.follow.off')"
-              class="font-mono tabular-nums"
+              class="num"
             />
           </div>
           <div class="flex flex-col gap-2">
@@ -169,7 +170,7 @@ async function submit() {
               inputmode="decimal"
               autocomplete="off"
               :placeholder="$t('copyDesk.follow.off')"
-              class="font-mono tabular-nums"
+              class="num"
             />
           </div>
         </div>

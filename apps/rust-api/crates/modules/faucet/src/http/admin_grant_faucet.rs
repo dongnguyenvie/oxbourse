@@ -5,12 +5,12 @@ use std::sync::Arc;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use oxb_kernel_http::{AdminAuth, HttpResult, Json, RequestContext};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 use super::FAUCET_GRANT;
-use super::schemas::{FaucetGrantOutput, asset_code, idempotency_key, invalid, positive_amount};
-use crate::app::{AdminGrantFaucetInput, Meta, UseCases};
+use super::schemas::{FaucetGrant, asset_code, idempotency_key, invalid, positive_amount};
+use crate::app::{AdminGrantFaucetInput, Issued, Meta, UseCases};
 
 // The body of `adminGrantFaucet`.
 #[derive(Debug, Deserialize, ToSchema)]
@@ -27,6 +27,25 @@ pub struct AdminGrantFaucetRequest {
     amount: String,
 }
 
+// The response of `adminGrantFaucet`: the grant and whether the `Idempotency-Key` was used before
+// (LED-20).
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AdminGrantFaucetResponse {
+    grant: FaucetGrant,
+    /// True when the key was used before: this is the first result
+    replayed: bool,
+}
+
+impl From<Issued> for AdminGrantFaucetResponse {
+    fn from(i: Issued) -> Self {
+        Self {
+            grant: i.grant.into(),
+            replayed: i.replayed,
+        }
+    }
+}
+
 #[utoipa::path(
     post,
     path = "/admin/faucet/grants",
@@ -36,7 +55,14 @@ pub struct AdminGrantFaucetRequest {
     security(("adminBearer" = [])),
     params(("Idempotency-Key" = String, Header, description = "1 to 128 printable ASCII characters; a repeat by the same staff member returns the first grant")),
     request_body = AdminGrantFaucetRequest,
-    responses((status = 201, description = "Created", body = FaucetGrantOutput), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed)
+    responses(
+        (status = 201, description = "Created", body = AdminGrantFaucetResponse),
+        oxb_kernel_http::openapi::Unauthorized,
+        (status = 403, description = "PERMISSION_REQUIRED, FAUCET_DISABLED", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        (status = 404, description = "No such member: NOT_FOUND", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        (status = 409, description = "IDEMPOTENCY_CONFLICT (the key was used for another grant)", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        (status = 422, description = "VALIDATION_FAILED, FAUCET_ASSET_UNAVAILABLE, FAUCET_LIMIT_EXCEEDED", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema)
+    )
 )]
 pub(super) async fn admin_grant_faucet(
     State(cases): State<Arc<UseCases>>,
@@ -44,8 +70,10 @@ pub(super) async fn admin_grant_faucet(
     ctx: RequestContext,
     headers: HeaderMap,
     Json(body): Json<AdminGrantFaucetRequest>,
-) -> HttpResult<(StatusCode, Json<FaucetGrantOutput>)> {
-    cases.require(&admin, FAUCET_GRANT)?;
+) -> HttpResult<(StatusCode, Json<AdminGrantFaucetResponse>)> {
+    cases
+        .require(&admin, &ctx, "adminGrantFaucet", FAUCET_GRANT)
+        .await?;
     let key = idempotency_key(&headers)?;
     let member_id = body
         .member_id
@@ -72,9 +100,4 @@ pub(super) async fn admin_grant_faucet(
     Ok((StatusCode::CREATED, Json(out.into())))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: POST /v1/admin/faucet/grants answers its contract and the problem codes"]
-    fn admin_grant_faucet_http() {}
-}
+// Tested in `crates/app/tests/faucet_ops_http.rs` (OXB-15.37, ENG-442, ENG-444).

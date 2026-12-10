@@ -7,8 +7,8 @@ use oxb_kernel_money::Amount;
 use uuid::Uuid;
 
 use super::{
-    AssetNetwork, DEFAULT_CONFIRMATIONS, DepositAsset, DepositNetwork, GasAsset, HotLimit,
-    NetworkKind, ReconNetwork, SendNetwork, WatchNetwork,
+    AssetNetwork, DepositAsset, DepositNetwork, GasAsset, HotLimit, NetworkKind, ReconNetwork,
+    SendNetwork, WatchNetwork, network_confirmations,
 };
 
 /// One asset of the registry, values as the registry publishes them (amounts are decimal strings
@@ -212,10 +212,7 @@ impl Registry {
                     decimals: small(n.decimals)?,
                     token: n.contract_address.as_deref().map(str::to_lowercase),
                     min_deposit: amount(&n.min_deposit)?,
-                    confirmations: u64::try_from(n.confirmations)
-                        .ok()
-                        .filter(|c| *c > 0)
-                        .unwrap_or(DEFAULT_CONFIRMATIONS),
+                    confirmations: network_confirmations(n.confirmations),
                     watched: a.enabled && n.deposit_enabled,
                 })
             })

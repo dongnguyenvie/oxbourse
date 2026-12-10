@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SharedSpinner from '~/shared/components/spinner.vue';
 import { LEDGER_BOOKS, groupDigits, useLedgerMember } from '~/features/admin-ledger';
 import { useAdminErrorMessage, useAdminFormat } from '~/features/admin';
 import { onMounted } from 'vue';
@@ -58,7 +59,8 @@ onMounted(() => {
 
     <template v-if="searched && !failure">
       <h2 class="text-lg font-bold">{{ $t('admin.ledger.balances') }}</h2>
-      <p v-if="!loading && balances.length === 0" class="text-sm text-muted-foreground">
+      <SharedSpinner v-if="loading && balances.length === 0" pane />
+      <p v-else-if="!loading && balances.length === 0" class="text-sm text-muted-foreground">
         {{ $t('admin.ledger.noBalances') }}
       </p>
       <Table v-else>
@@ -74,15 +76,16 @@ onMounted(() => {
           <TableRow v-for="b in balances" :key="`${b.assetId}-${b.walletType}`">
             <TableCell class="font-mono text-xs">{{ b.assetId }}</TableCell>
             <TableCell>{{ formatEnum('admin.ledger.enums.wallet', b.walletType) }}</TableCell>
-            <TableCell class="text-right font-mono tabular-nums">{{ groupDigits(b.available) }}</TableCell>
-            <TableCell class="text-right font-mono tabular-nums">{{ groupDigits(b.locked) }}</TableCell>
+            <TableCell class="text-right num">{{ groupDigits(b.available) }}</TableCell>
+            <TableCell class="text-right num">{{ groupDigits(b.locked) }}</TableCell>
           </TableRow>
         </TableBody>
       </Table>
 
       <h2 class="text-lg font-bold">{{ $t('admin.ledger.entries') }}</h2>
       <p class="text-xs text-muted-foreground">{{ $t('admin.ledger.minorUnits') }}</p>
-      <p v-if="!loading && entries.length === 0" class="text-sm text-muted-foreground">
+      <SharedSpinner v-if="loading && entries.length === 0" pane />
+      <p v-else-if="!loading && entries.length === 0" class="text-sm text-muted-foreground">
         {{ $t('admin.ledger.noEntries') }}
       </p>
       <Table v-else :class="busy ? 'opacity-60' : undefined">
@@ -107,7 +110,7 @@ onMounted(() => {
               {{ formatEnum('admin.ledger.enums.subBalance', e.subBalance) }}</TableCell
             >
             <TableCell>{{ formatEnum('admin.ledger.enums.side', e.side) }}</TableCell>
-            <TableCell class="text-right font-mono tabular-nums">{{ groupDigits(e.amount) }}</TableCell>
+            <TableCell class="text-right num">{{ groupDigits(e.amount) }}</TableCell>
             <TableCell class="font-mono text-xs text-muted-foreground">{{ e.entryId }}</TableCell>
           </TableRow>
         </TableBody>

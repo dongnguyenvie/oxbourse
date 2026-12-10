@@ -33,8 +33,10 @@ pub struct Outcome {
 }
 
 /// Counts hits per key.
-// async_trait on a `Result`-returning trait trips this lint (false positive).
-#[allow(clippy::double_must_use)]
+#[allow(
+    clippy::double_must_use,
+    reason = "false positive of async_trait on a method that returns a Result"
+)]
 #[async_trait]
 pub trait Limiter: Send + Sync {
     /// Counts one hit on the key and says whether the rule still allows it.

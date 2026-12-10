@@ -203,8 +203,8 @@ mod tests {
         // pquerna Key.URL(): the path escaped like url.URL.EscapedPath (space as %20, `+` and `@`
         // kept), the query keys sorted, the values QueryEscape'd
         assert_eq!(
-            otpauth_uri("Boilerplate Admin", "a+b@x.test", "JBSWY3DPEHPK3PXP"),
-            "otpauth://totp/Boilerplate%20Admin:a+b@x.test?algorithm=SHA1&digits=6&issuer=Boilerplate+Admin&period=30&secret=JBSWY3DPEHPK3PXP"
+            otpauth_uri("Oxbourse Admin", "a+b@x.test", "JBSWY3DPEHPK3PXP"),
+            "otpauth://totp/Oxbourse%20Admin:a+b@x.test?algorithm=SHA1&digits=6&issuer=Oxbourse+Admin&period=30&secret=JBSWY3DPEHPK3PXP"
         );
     }
 }

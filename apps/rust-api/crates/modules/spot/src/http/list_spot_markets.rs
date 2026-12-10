@@ -8,8 +8,37 @@ use serde::Serialize;
 use utoipa::ToSchema;
 
 use super::schemas::MarketStatusBody;
-use crate::app::UseCases;
+use crate::app::{Stats24h, UseCases};
 use crate::domain::Market;
+
+// The last 24 hours of one spot market (SPT-31). Decimals are strings.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[schema(as = Spot24hStats)]
+pub struct Spot24hStatsBody {
+    /// From the window's first trade price to its last, percent with 2 decimals (`-3.08`)
+    price_change_pct: String,
+    /// Highest trade price
+    high: String,
+    /// Lowest trade price
+    low: String,
+    /// Base quantity traded
+    volume: String,
+    /// Quote value traded
+    quote_volume: String,
+}
+
+impl From<Stats24h> for Spot24hStatsBody {
+    fn from(s: Stats24h) -> Self {
+        Self {
+            price_change_pct: s.price_change_pct,
+            high: s.high,
+            low: s.low,
+            volume: s.volume,
+            quote_volume: s.quote_volume,
+        }
+    }
+}
 
 // One spot market and its filters (SPT-10). Decimals are strings.
 #[derive(Debug, Serialize, ToSchema)]
@@ -38,6 +67,11 @@ pub(super) struct SpotMarketBody {
     last_price: Option<String>,
     /// True when an engine shard serves the market (ENGINE_SHARDS)
     served: bool,
+    /// The last 24 hours (SPT-31); `null` when the market did not trade in them, and in the
+    /// staff answers
+    #[serde(rename = "stats24h")]
+    #[schema(required = true)]
+    stats_24h: Option<Spot24hStatsBody>,
 }
 
 impl SpotMarketBody {
@@ -55,6 +89,7 @@ impl SpotMarketBody {
             status: m.status.into(),
             last_price: m.last_price.map(|p| p.normalize().to_string()),
             served,
+            stats_24h: None,
         }
     }
 }
@@ -88,24 +123,26 @@ impl SpotMarketResponse {
     path = "/spot/markets",
     operation_id = "listSpotMarkets",
     tag = "spot",
-    summary = "Every spot market with its filters",
+    summary = "Every spot market with its filters, last price and last 24 hours",
     responses((status = 200, description = "OK", body = ListSpotMarketsResponse))
 )]
 pub(super) async fn list_spot_markets(
     State(cases): State<Arc<UseCases>>,
 ) -> HttpResult<Json<ListSpotMarketsResponse>> {
     let markets = cases.list_spot_markets().await?;
+    let mut stats = cases.spot_stats_24h().await?;
     Ok(Json(ListSpotMarketsResponse {
         markets: markets
             .into_iter()
-            .map(|(m, served)| SpotMarketBody::of(m, served))
+            .map(|(m, served)| {
+                let stats_24h = stats.remove(&m.symbol).map(Into::into);
+                SpotMarketBody {
+                    stats_24h,
+                    ..SpotMarketBody::of(m, served)
+                }
+            })
             .collect(),
     }))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: GET /v1/spot/markets answers its contract and the problem codes"]
-    fn list_spot_markets_http() {}
-}
+// Tested through the router in `crates/app/tests/operations_http.rs` (OXB-15.32, ENG-444).

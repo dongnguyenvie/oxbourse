@@ -1,5 +1,6 @@
+use crate::domain::errors;
+use oxb_kernel_core::AppError;
 use oxb_kernel_core::enums::PermissionKey;
-use oxb_kernel_core::{AppError, codes};
 use oxb_kernel_http::AdminPrincipal;
 use uuid::Uuid;
 
@@ -48,39 +49,27 @@ impl UseCases {
         let mut tx = self.db.begin().await?;
         let Some(app) = moderation::application_for_update(tx.conn(), input.id).await? else {
             tx.rollback().await?;
-            return Err(AppError::not_found("no such application"));
+            return Err(errors::application_not_found());
         };
         let member = app.application.member_id;
         if app.application.status != "pending" {
             tx.rollback().await?;
-            return Err(AppError::conflict(
-                codes::LEAD_APPLICATION_DECIDED,
-                "the application is already decided",
-            ));
+            return Err(errors::application_decided());
         }
         tx.advisory_lock(member_lock(member)).await?;
         if infra::portfolio_of(tx.conn(), member).await?.is_some() {
             tx.rollback().await?;
-            return Err(AppError::conflict(
-                codes::LEAD_ALREADY,
-                "the member already is a lead trader",
-            ));
+            return Err(errors::already_lead());
         }
         if infra::nickname_taken(tx.conn(), &app.application.nickname, member).await? {
             tx.rollback().await?;
-            return Err(AppError::conflict(
-                codes::LEAD_NICKNAME_TAKEN,
-                "the nickname is taken",
-            ));
+            return Err(errors::nickname_taken());
         }
         let Some(portfolio) =
             infra::approve_application(tx.conn(), input.id, Uuid::now_v7(), staff, now).await?
         else {
             tx.rollback().await?;
-            return Err(AppError::conflict(
-                codes::LEAD_APPLICATION_DECIDED,
-                "the application is already decided",
-            ));
+            return Err(errors::application_decided());
         };
         if let Some(note) = &note {
             moderation::set_application_reason(tx.conn(), input.id, note).await?;

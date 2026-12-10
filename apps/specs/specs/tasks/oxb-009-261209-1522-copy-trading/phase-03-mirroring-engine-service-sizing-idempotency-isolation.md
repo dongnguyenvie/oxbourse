@@ -45,7 +45,7 @@ CPY-20, CPY-21, CPY-22, CPY-23, CPY-25; rules not yet specified are written into
 - Modify (added lines only): copytrading `Cargo.toml`, `lib.rs` (`CopytradingModule::new` takes the
   venue, `background`), `app/mod.rs`, `domain/mod.rs`, `infra/mod.rs`; `crates/app/src/adapters/mod.rs`,
   `crates/app/src/modules/copytrading.rs`, `users/src/domain/registry.rs` (`copy_mirrors`);
-  `crates/app/src/adapters/copytrading_accounts.rs` (the 9.2 stubs: `available`, `refund`,
+  `crates/app/src/adapters/copytrading_ledger_accounts.rs` (the 9.2 stubs: `available`, `refund`,
   `open_positions`, `close_positions`); `copy-trading.md` (CPY-20 line, CPY-26..CPY-28); `Cargo.lock`.
 
 ## Steps

@@ -9,7 +9,8 @@ use serde::Deserialize;
 use utoipa::{IntoParams, ToSchema};
 
 use super::schemas::{
-    FuturesPositionBody, PositionSideChoice, idempotency_key, member_id, positive, required_symbol,
+    FuturesPositionResponse, PositionSideChoice, idempotency_key, member_id, positive,
+    required_symbol,
 };
 use crate::app::{AdjustFuturesMarginInput, MarginChange, UseCases};
 
@@ -57,7 +58,15 @@ pub struct AdjustFuturesMarginRequest {
         ("Idempotency-Key" = String, Header, description = "1 to 128 printable ASCII characters; a repeat returns the position as it is now (XAP-2)")
     ),
     request_body = AdjustFuturesMarginRequest,
-    responses((status = 200, description = "The position with its new margin", body = FuturesPositionBody), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
+    responses(
+        (status = 200, description = "The position with its new margin", body = FuturesPositionResponse),
+        (status = 400, description = "The amount is above what the position or the free collateral allows: INSUFFICIENT_MARGIN", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::Unauthorized,
+        (status = 404, description = "No such perp market: UNKNOWN_SYMBOL", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        (status = 409, description = "NO_POSITION, MARGIN_TYPE_CROSS, NO_MARK_PRICE, IDEMPOTENCY_CONFLICT (a repeated Idempotency-Key with another change)", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::ValidationFailed,
+        (status = 503, description = "The engine's or the risk service's logs are not reachable: ENGINE_UNAVAILABLE", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema)
+    )
 )]
 pub(super) async fn adjust_futures_margin(
     State(cases): State<Arc<UseCases>>,
@@ -65,7 +74,7 @@ pub(super) async fn adjust_futures_margin(
     headers: HeaderMap,
     Path(path): Path<AdjustFuturesMarginPath>,
     Json(body): Json<AdjustFuturesMarginRequest>,
-) -> HttpResult<Json<FuturesPositionBody>> {
+) -> HttpResult<Json<FuturesPositionResponse>> {
     let key = idempotency_key(&headers)?;
     let out = cases
         .adjust_futures_margin(AdjustFuturesMarginInput {
@@ -83,9 +92,6 @@ pub(super) async fn adjust_futures_margin(
     Ok(Json(out.into()))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: POST /v1/futures/positions/{symbol}/margin answers its contract and the problem codes"]
-    fn adjust_futures_margin_http() {}
-}
+// Tested through the router with a running matching shard in
+// `crates/app/tests/engine_ops_http.rs`
+// (`futures_orders_are_placed_cancelled_and_their_margin_adjusted`, OXB-15.37, ENG-444).

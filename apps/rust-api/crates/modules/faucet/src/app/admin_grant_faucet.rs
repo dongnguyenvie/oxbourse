@@ -93,9 +93,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: adminGrantFaucet flag, replay per staff key, unknown member, per-request cap, audit row"]
-    fn admin_grant_faucet_rules() {}
-}
+// Tested in `crates/app/tests/faucet_ops_http.rs` (OXB-15.37, ENG-442, ENG-444).

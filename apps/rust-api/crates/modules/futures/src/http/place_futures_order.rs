@@ -4,12 +4,12 @@ use std::sync::Arc;
 
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
-use oxb_kernel_http::{HttpResult, Json, MemberAuth};
+use oxb_kernel_http::{HttpResult, Json, OrderMemberAuth};
 use serde::Deserialize;
 use utoipa::ToSchema;
 
 use super::schemas::{
-    FuturesOrderBody, PositionSideChoice, SideChoice, TifChoice, TypeChoice, WorkingTypeChoice,
+    FuturesOrderResponse, PositionSideChoice, SideChoice, TifChoice, TypeChoice, WorkingTypeChoice,
     answered_status, idempotency_key, invalid, member_id, positive, required_symbol,
 };
 use crate::app::{PlaceFuturesOrderInput, UseCases};
@@ -85,18 +85,23 @@ pub struct PlaceFuturesOrderRequest {
     params(("Idempotency-Key" = String, Header, description = "1 to 128 printable ASCII characters; a repeat returns the order of the first request (XAP-2)")),
     request_body = PlaceFuturesOrderRequest,
     responses(
-        (status = 200, description = "The engine answered: the order as it stands (status rejected for an engine reject)", body = FuturesOrderBody),
-        (status = 202, description = "Durable on the log, not answered yet: poll getFuturesOrder (XAP-5)", body = FuturesOrderBody),
+        (status = 200, description = "The engine answered: the order as it stands (status rejected for an engine reject)", body = FuturesOrderResponse),
+        (status = 202, description = "Durable on the log, not answered yet: poll getFuturesOrder (XAP-5)", body = FuturesOrderResponse),
+        (status = 400, description = "Refused by a market filter or the margin check: INVALID_TICK, INVALID_LOT, MIN_NOTIONAL, PRICE_BAND, REDUCE_ONLY_REJECTED, WOULD_IMMEDIATELY_TRIGGER, LEVERAGE_TOO_HIGH, INSUFFICIENT_MARGIN", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
         oxb_kernel_http::openapi::Unauthorized,
-        oxb_kernel_http::openapi::ValidationFailed
+        (status = 404, description = "No such perp market: UNKNOWN_SYMBOL", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        (status = 409, description = "Refused by the market or the account: MARKET_HALTED, MARKET_REDUCE_ONLY, NO_MARK_PRICE, IDEMPOTENCY_CONFLICT (a repeated Idempotency-Key with another body)", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::ValidationFailed,
+        oxb_kernel_http::openapi::RateLimited,
+        (status = 503, description = "Nothing was written: ENGINE_BUSY (the engine queue is full), ENGINE_UNAVAILABLE", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema)
     )
 )]
 pub(super) async fn place_futures_order(
     State(cases): State<Arc<UseCases>>,
-    auth: MemberAuth,
+    OrderMemberAuth(auth): OrderMemberAuth,
     headers: HeaderMap,
     Json(body): Json<PlaceFuturesOrderRequest>,
-) -> HttpResult<(StatusCode, Json<FuturesOrderBody>)> {
+) -> HttpResult<(StatusCode, Json<FuturesOrderResponse>)> {
     let key = idempotency_key(&headers)?;
     let symbol = required_symbol("body.symbol", body.symbol)?;
     if let Some(id) = &body.client_order_id {
@@ -152,9 +157,6 @@ pub(super) async fn place_futures_order(
     Ok((answered_status(out.answered), Json(out.order.into())))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: POST /v1/futures/orders answers its contract and the problem codes"]
-    fn place_futures_order_http() {}
-}
+// Tested through the router with a running matching shard in
+// `crates/app/tests/engine_ops_http.rs`
+// (`futures_orders_are_placed_cancelled_and_their_margin_adjusted`, OXB-15.37, ENG-444).

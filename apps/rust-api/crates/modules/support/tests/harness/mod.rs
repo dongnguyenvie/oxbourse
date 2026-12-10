@@ -15,7 +15,7 @@ use oxb_infra_audit::MemoryAuditWriter;
 use oxb_infra_cache::CacheError;
 use oxb_infra_mailer::{Renderer, TemplatedMailer};
 use oxb_infra_ratelimit::{Limiter, Outcome, Rule};
-use oxb_kernel_core::enums::{FileFeatureType, FileStatus, PermissionKey, SupportCategory};
+use oxb_kernel_core::enums::{FileFeatureType, FileStatus, SupportCategory};
 use oxb_kernel_core::{AppError, Clock, ids};
 use oxb_kernel_db::{Conn, Db, DbError, DbOptions};
 use oxb_kernel_http::Guards;
@@ -215,15 +215,6 @@ impl Members for FakeMembers {
     }
 }
 
-/// `admin` and `moderator` roles grant everything of support.
-pub struct FakeStaff;
-
-impl Staff for FakeStaff {
-    fn grants(&self, role: &str, _: PermissionKey) -> bool {
-        role == "admin"
-    }
-}
-
 /// Counts hits per key and refuses past the rule.
 #[derive(Default)]
 pub struct CountLimiter(pub Mutex<HashMap<String, u32>>);
@@ -289,7 +280,6 @@ impl Harness {
             jobs: queue.clone(),
             files: files.clone(),
             members: members.clone(),
-            staff: Arc::new(FakeStaff),
             audit: audit.clone(),
             mail: Arc::new(TemplatedMailer::new(Renderer::embedded(), mailer.clone())),
             limiter: limiter.clone(),

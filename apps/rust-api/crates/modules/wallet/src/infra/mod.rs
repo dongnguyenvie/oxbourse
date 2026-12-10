@@ -19,8 +19,8 @@ use uuid::Uuid;
 
 use crate::app::Repository;
 use crate::domain::{
-    AssetNetwork, WhitelistAddress, WithdrawSettings, Withdrawal, flag_label, parse_flag,
-    parse_status, status_label,
+    WhitelistAddress, WithdrawSettings, Withdrawal, flag_label, parse_flag, parse_status,
+    status_label,
 };
 
 /// The Postgres repository of the wallet module.
@@ -36,58 +36,11 @@ fn amount(text: &str) -> Result<Amount, DbError> {
         .map_err(|_| decode(&format!("bad amount {text}")))
 }
 
-fn opt_amount(text: Option<&str>) -> Result<Option<Amount>, DbError> {
-    text.map(amount).transpose()
-}
-
-fn small(v: i16) -> Result<u8, DbError> {
-    u8::try_from(v).map_err(|_| decode("scale or decimals out of range"))
-}
-
-#[derive(sqlx::FromRow)]
-struct AssetNetworkRow {
-    asset_id: Uuid,
-    network_id: Uuid,
-    code: String,
-    scale: i16,
-    asset_enabled: bool,
-    chain_id: i64,
-    decimals: i16,
-    min_withdraw: String,
-    max_withdraw: Option<String>,
-    withdraw_fee: String,
-    withdraw_enabled: bool,
-    daily_limit: Option<String>,
-    review_threshold: Option<String>,
-    dual_threshold: Option<String>,
-}
-
-impl TryFrom<AssetNetworkRow> for AssetNetwork {
-    type Error = DbError;
-    fn try_from(r: AssetNetworkRow) -> Result<Self, DbError> {
-        Ok(Self {
-            asset_id: r.asset_id,
-            network_id: r.network_id,
-            code: r.code,
-            scale: small(r.scale)?,
-            asset_enabled: r.asset_enabled,
-            chain_id: r.chain_id,
-            decimals: small(r.decimals)?,
-            min_withdraw: amount(&r.min_withdraw)?,
-            max_withdraw: opt_amount(r.max_withdraw.as_deref())?,
-            withdraw_fee: amount(&r.withdraw_fee)?,
-            withdraw_enabled: r.withdraw_enabled,
-            daily_limit: opt_amount(r.daily_limit.as_deref())?,
-            review_threshold: opt_amount(r.review_threshold.as_deref())?,
-            dual_threshold: opt_amount(r.dual_threshold.as_deref())?,
-        })
-    }
-}
-
 #[derive(sqlx::FromRow)]
 struct SettingsRow {
     whitelist_enabled: bool,
     whitelist_changed_at: Option<DateTime<Utc>>,
+    password_changed_at: Option<DateTime<Utc>>,
 }
 
 impl From<SettingsRow> for WithdrawSettings {
@@ -95,6 +48,7 @@ impl From<SettingsRow> for WithdrawSettings {
         Self {
             whitelist_enabled: r.whitelist_enabled,
             whitelist_changed_at: r.whitelist_changed_at,
+            password_changed_at: r.password_changed_at,
         }
     }
 }
@@ -164,7 +118,7 @@ impl TryFrom<WithdrawalRow> for Withdrawal {
             user_id: r.user_id,
             asset_id: r.asset_id,
             asset_code: r.asset_code,
-            asset_scale: small(r.asset_scale)?,
+            asset_scale: u8::try_from(r.asset_scale).map_err(|_| decode("scale out of range"))?,
             network_id: r.network_id,
             chain_id: r.chain_id,
             address: r.address,
@@ -211,7 +165,8 @@ impl Repository for PgStore {
     async fn settings(&self, conn: Conn<'_>, user_id: Uuid) -> Result<WithdrawSettings, DbError> {
         let mut c = conn.acquire().await?;
         let row: Option<SettingsRow> = sqlx::query_as(
-            "SELECT whitelist_enabled, whitelist_changed_at FROM wallet_withdraw_settings \
+            "SELECT whitelist_enabled, whitelist_changed_at, password_changed_at \
+             FROM wallet_withdraw_settings \
              WHERE user_id = $1",
         )
         .bind(user_id)
@@ -238,7 +193,8 @@ impl Repository for PgStore {
         .await
         .map_err(DbError::from_sqlx)?;
         let row: SettingsRow = sqlx::query_as(
-            "SELECT whitelist_enabled, whitelist_changed_at FROM wallet_withdraw_settings \
+            "SELECT whitelist_enabled, whitelist_changed_at, password_changed_at \
+             FROM wallet_withdraw_settings \
              WHERE user_id = $1 FOR UPDATE",
         )
         .bind(user_id)
@@ -246,6 +202,27 @@ impl Repository for PgStore {
         .await
         .map_err(DbError::from_sqlx)?;
         Ok(row.into())
+    }
+
+    async fn record_password_change(
+        &self,
+        conn: Conn<'_>,
+        user_id: Uuid,
+        at: DateTime<Utc>,
+    ) -> Result<(), DbError> {
+        let mut c = conn.acquire().await?;
+        sqlx::query(
+            "INSERT INTO wallet_withdraw_settings (user_id, password_changed_at, updated_at) \
+             VALUES ($1, $2, $2) ON CONFLICT (user_id) DO UPDATE SET \
+             password_changed_at = GREATEST(wallet_withdraw_settings.password_changed_at, $2), \
+             updated_at = GREATEST(wallet_withdraw_settings.updated_at, $2)",
+        )
+        .bind(user_id)
+        .bind(at)
+        .execute(&mut *c)
+        .await
+        .map_err(DbError::from_sqlx)?;
+        Ok(())
     }
 
     async fn set_whitelist(
@@ -426,7 +403,7 @@ impl Repository for PgStore {
              dual_required, risk_flags, approved_at, created_at, updated_at, asset_code, \
              asset_scale) \
              VALUES ($1, $2, $3, $4, $5, $6, $7::numeric, $8::numeric, $9::numeric, $10, $11, \
-             $12::wallet_withdrawal_status, $13, $14, $15, $16, $17, $18, $19, $20)",
+             $12, $13, $14, $15, $16, $17, $18, $19, $20)",
         )
         .bind(w.id)
         .bind(w.user_id)
@@ -474,7 +451,7 @@ impl Repository for PgStore {
     async fn update_withdrawal(&self, conn: Conn<'_>, w: &Withdrawal) -> Result<(), DbError> {
         let mut c = conn.acquire().await?;
         sqlx::query(
-            "UPDATE wallet_withdrawals SET status = $2::wallet_withdrawal_status, \
+            "UPDATE wallet_withdrawals SET status = $2, \
              first_approver_id = $3, first_approved_at = $4, approved_by = $5, approved_at = $6, \
              rejected_by = $7, reject_reason = $8, failure_reason = $9, closed_at = $10, \
              updated_at = $11 WHERE id = $1",

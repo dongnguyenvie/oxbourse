@@ -43,7 +43,7 @@ MKD-30 (new), MKD-10, MKD-11, MKD-25.
      one list two phases append to; a shared root file (package.json scripts, lockfile) names its owner. -->
 
 - Create: `crates/app/src/marketdata/candles.rs`, `crates/app/tests/spot_candles.rs`
-- Modify: `infra/eventlog` (`Record.ts_ms`), `modules/marketdata` (`record_trade` returns candles, `Candle::to_json`), `app/src/marketdata/mod.rs`, `adapters/spot_depth.rs`, `index_service.rs`, `market-data.md`
+- Modify: `infra/eventlog` (`Record.ts_ms`), `modules/marketdata` (`record_trade` returns candles, `Candle::to_json`), `app/src/marketdata/mod.rs`, `adapters/spot_marketdata_depth.rs`, `index_service.rs`, `market-data.md`
 
 ## Steps
 

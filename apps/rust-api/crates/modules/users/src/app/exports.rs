@@ -77,7 +77,7 @@ pub trait DataExportRepository: Send + Sync {
     /// The row, or `None` (a malformed id is no row).
     async fn find_export(&self, conn: Conn<'_>, id: &str) -> Result<Option<DataExport>, DbError>;
 
-    #[allow(clippy::too_many_arguments)]
+    #[allow(clippy::too_many_arguments, reason = "the columns the update writes")]
     async fn mark_export_ready(
         &self,
         conn: Conn<'_>,

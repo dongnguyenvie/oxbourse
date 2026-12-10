@@ -30,15 +30,15 @@ const percent = (bps: number) => `${bps / 100}%`;
       <TableBody>
         <TableRow v-for="b in market.brackets" :key="b.bracket">
           <TableCell>{{ b.bracket }}</TableCell>
-          <TableCell class="text-right font-mono tabular-nums">
+          <TableCell class="text-right num">
             {{
               b.notionalCap === null || b.notionalCap === undefined
                 ? $t('futuresTrade.brackets.above', { floor: b.notionalFloor })
                 : $t('futuresTrade.brackets.range', { floor: b.notionalFloor, cap: b.notionalCap })
             }}
           </TableCell>
-          <TableCell class="text-right font-mono tabular-nums">{{ b.maxLeverage }}×</TableCell>
-          <TableCell class="text-right font-mono tabular-nums">{{ percent(b.mmrBps) }}</TableCell>
+          <TableCell class="text-right num">{{ b.maxLeverage }}×</TableCell>
+          <TableCell class="text-right num">{{ percent(b.mmrBps) }}</TableCell>
         </TableRow>
       </TableBody>
     </Table>

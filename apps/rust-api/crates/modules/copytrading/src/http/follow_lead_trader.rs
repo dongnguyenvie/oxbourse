@@ -9,7 +9,7 @@ use serde::Deserialize;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use super::copy_wallet_schemas::{CopyModeChoice, CopyWalletBody, minor};
+use super::copy_wallet_schemas::{CopyModeChoice, CopyWalletResponse, minor};
 use super::schemas::member_id;
 use crate::app::{FollowLeadTraderInput, UseCases};
 
@@ -57,13 +57,21 @@ pub struct FollowLeadTraderRequest {
     summary = "Follow a lead trader with a funded copy wallet",
     security(("memberBearer" = [])),
     request_body = FollowLeadTraderRequest,
-    responses((status = 201, description = "Created", body = CopyWalletBody))
+    responses(
+        (status = 201, description = "Created", body = CopyWalletResponse),
+        oxb_kernel_http::openapi::Unauthorized,
+        (status = 403, description = "COPY_OWN_PORTFOLIO, COPY_INVITE_REQUIRED (private portfolio, invite code missing or wrong)", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        (status = 404, description = "No such lead portfolio: NOT_FOUND", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        (status = 409, description = "COPY_PORTFOLIO_SUSPENDED, COPY_ALREADY_FOLLOWING, COPY_FOLLOW_LIMIT, COPY_PORTFOLIO_FULL", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        (status = 422, description = "VALIDATION_FAILED, COPY_AMOUNT_TOO_LOW, INSUFFICIENT_FUNDS", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        (status = 503, description = "The engine's or the risk service's logs cannot be reached: ENGINE_UNAVAILABLE", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema)
+    )
 )]
 pub(super) async fn follow_lead_trader(
     State(cases): State<Arc<UseCases>>,
     auth: MemberAuth,
     Json(body): Json<FollowLeadTraderRequest>,
-) -> HttpResult<(StatusCode, Json<CopyWalletBody>)> {
+) -> HttpResult<(StatusCode, Json<CopyWalletResponse>)> {
     let fixed_margin = body
         .fixed_margin
         .as_deref()

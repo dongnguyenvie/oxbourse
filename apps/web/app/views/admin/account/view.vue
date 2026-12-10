@@ -58,7 +58,7 @@ async function submit() {
 </script>
 
 <template>
-  <section class="w-full max-w-xl space-y-6">
+  <section class="w-full space-y-6">
     <h1 class="text-2xl font-extrabold">{{ $t('admin.account.title') }}</h1>
 
     <Alert v-if="forced" class="border-warning/50">

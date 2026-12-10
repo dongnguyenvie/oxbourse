@@ -13,7 +13,8 @@ use axum::extract::{Path, Request, State};
 use axum::http::Method;
 use axum::response::Response;
 use chrono::{DateTime, Utc};
-use oxb_kernel_http::RequestContext;
+use oxb_kernel_core::{AppError, codes};
+use oxb_kernel_http::{GuardState, MemberPrincipal, RequestContext};
 use oxb_mod_apikeys_port::{ApiKeyScope, RateClass};
 use rust_decimal::Decimal;
 use serde_json::{Value, json};
@@ -85,6 +86,22 @@ pub async fn listen_key(State(c): State<Arc<Compat>>, ctx: RequestContext, req: 
     }
 }
 
+/// The close reason of a socket whose member no longer holds the current consent (XAP-33).
+const CONSENT_REASON: &str =
+    "Consent required: accept the current Terms and Privacy to use this API key.";
+
+/// The consent guard for the member of a listen key (ACC-27); the guard reads the member id only.
+async fn require_consent(c: &Compat, member: Uuid) -> Result<(), AppError> {
+    c.cases
+        .guards()
+        .require_consent(&MemberPrincipal {
+            user_id: member.to_string(),
+            session_id: String::new(),
+            status: String::new(),
+        })
+        .await
+}
+
 /// `GET /ws/<listenKey>`: the stream of the key's member.
 pub async fn socket(
     State(c): State<Arc<Compat>>,
@@ -94,6 +111,7 @@ pub async fn socket(
     let (member, _) = q::listen_key_member(&c.cases, &key, c.cases.clock().now())
         .await?
         .ok_or_else(bad_key)?;
+    require_consent(&c, member).await?;
     Ok(upgrade.on_upgrade(move |ws| run(c, key, member, ws)))
 }
 
@@ -125,12 +143,12 @@ async fn run(c: Arc<Compat>, key: String, member: Uuid, mut ws: WebSocket) {
             _ = interval.tick() => {
                 state.tick = state.tick.wrapping_add(1);
                 match step(&c, &key, member, &mut state, &mut ws).await {
-                    Ok(true) => {}
-                    Ok(false) => {
+                    Ok(None) => {}
+                    Ok(Some(reason)) => {
                         let _ = ws
                             .send(Message::Close(Some(CloseFrame {
                                 code: CLOSE_POLICY,
-                                reason: "listenKey expired".into(),
+                                reason: reason.into(),
                             })))
                             .await;
                         return;
@@ -162,17 +180,22 @@ async fn send(ws: &mut WebSocket, frame: Value) -> Result<(), Closed> {
     Ok(())
 }
 
-/// One poll: false when the key ended.
+/// One poll: the close reason once the key ended or the consent went stale.
 async fn step(
     c: &Compat,
     key: &str,
     member: Uuid,
     st: &mut Socket,
     ws: &mut WebSocket,
-) -> Result<bool, Closed> {
+) -> Result<Option<&'static str>, Closed> {
     let now = c.cases.clock().now();
     if q::listen_key_member(&c.cases, key, now).await?.is_none() {
-        return Ok(false);
+        return Ok(Some("listenKey expired"));
+    }
+    match require_consent(c, member).await {
+        Ok(()) => {}
+        Err(e) if e.code() == codes::CONSENT_REQUIRED => return Ok(Some(CONSENT_REASON)),
+        Err(e) => return Err(e.into()),
     }
     let rows = q::orders_changed(&c.cases, member, st.orders_at).await?;
     for order in rows {
@@ -206,7 +229,7 @@ async fn step(
             send(ws, margin_call(&fresh, &settle, now)).await?;
         }
     }
-    Ok(true)
+    Ok(None)
 }
 
 /// The settle asset code of each position's market.
@@ -364,9 +387,6 @@ fn margin_call(
     })
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: listenKey lifecycle and stream events (XAP-31)"]
-    fn user_data_stream() {}
-}
+// Tested through the router with a running matching shard in
+// `crates/app/tests/engine_ops_http.rs`
+// (`the_futures_compat_signed_endpoints_and_user_stream`, OXB-15.37, XAP-31).

@@ -10,8 +10,10 @@
 //!
 //! and at the end that replaying every entry and hold with the same key changes nothing (LED-20).
 //!
-//! `TEST_DATABASE_URL` (a migrated Postgres); skipped when it is not set. Each case uses two fresh
-//! assets and fresh members, so cases never see each other's accounts (the ledger is append-only).
+//! `TEST_DATABASE_URL`; skipped when it is not set. The suite has a database of its own
+//! (`isolated_db`), because its checks filter postings by asset and would slow down as a shared
+//! append-only ledger grows (ENG-610). Each case uses two fresh assets and fresh members, so cases
+//! never see each other's accounts.
 
 #![allow(
     clippy::unwrap_used,
@@ -888,9 +890,10 @@ fn cases() -> u32 {
 #[test]
 fn random_sequences_conserve_and_replay_changes_nothing() {
     let rt = runtime();
-    let Some(db) = rt.block_on(oxb_kernel_testkit::migrated_db()) else {
+    let Some(own) = rt.block_on(oxb_kernel_testkit::isolated_db()) else {
         return;
     };
+    let db: Db = (*own).clone();
     let mut runner = TestRunner::new(Config {
         cases: cases(),
         failure_persistence: None,
@@ -900,16 +903,16 @@ fn random_sequences_conserve_and_replay_changes_nothing() {
         prop::collection::vec(op(), 1..40),
         prop_oneof![Just(Book::Real), Just(Book::Paper)],
     );
-    runner
-        .run(&strategy, |(ops, book)| {
-            rt.block_on(async {
-                let mut w = World::new(db.clone(), book);
-                for op in &ops {
-                    w.step(op).await;
-                    w.check().await?;
-                }
-                w.replay_all().await
-            })
+    let outcome = runner.run(&strategy, |(ops, book)| {
+        rt.block_on(async {
+            let mut w = World::new(db.clone(), book);
+            for op in &ops {
+                w.step(op).await;
+                w.check().await?;
+            }
+            w.replay_all().await
         })
-        .unwrap();
+    });
+    rt.block_on(own.drop_database());
+    outcome.unwrap();
 }

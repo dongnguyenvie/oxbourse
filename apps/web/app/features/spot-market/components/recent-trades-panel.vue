@@ -15,18 +15,21 @@ const sellClass = computed(() => (store.colorBlind ? 'text-warning' : 'text-dest
 </script>
 
 <template>
-  <Card class="flex w-full flex-col gap-2 p-3 lg:w-72" :aria-label="$t('spotMarket.trades.title')">
+  <Card class="flex w-full flex-col gap-2 p-3" :aria-label="$t('spotMarket.trades.title')">
     <h2 class="text-sm font-semibold">{{ $t('spotMarket.trades.title') }}</h2>
     <div class="grid grid-cols-2 text-xs text-muted-foreground">
       <span>{{ $t('spotMarket.book.price') }}</span>
       <span class="text-right">{{ $t('spotMarket.book.size') }}</span>
     </div>
-    <p v-if="!trades.length" class="text-xs text-muted-foreground">{{ $t('spotMarket.trades.empty') }}</p>
-    <ol v-else class="flex max-h-96 flex-col overflow-y-auto">
+    <!-- XUI-31: one height from the first trade to the fiftieth. -->
+    <p v-if="!trades.length" class="h-96 py-6 text-center text-13 text-muted-foreground">
+      {{ $t('spotMarket.trades.empty') }}
+    </p>
+    <ol v-else class="flex h-96 flex-col overflow-y-auto">
       <li
         v-for="trade in trades"
         :key="trade.id"
-        class="grid h-5 grid-cols-2 items-center font-mono text-xs tabular-nums"
+        class="grid h-5 shrink-0 grid-cols-2 items-center num text-xs"
       >
         <span :class="trade.takerSide === 'buy' ? buyClass : sellClass">
           {{ trade.takerSide === 'buy' ? '▲' : '▼' }} {{ trade.price }}

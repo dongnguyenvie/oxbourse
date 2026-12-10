@@ -2,17 +2,13 @@
 //! and the page size.
 
 use chrono::{DateTime, Utc};
-use oxb_kernel_core::AppError;
 use oxb_kernel_core::enums::ApiKeyScope;
-use oxb_kernel_http::{MemberAuth, PageInfoBody};
+use oxb_kernel_http::PageInfoBody;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::app::ApiKey;
-
-/// Largest page size.
-pub const FIRST_MAX: i64 = 100;
 
 /// Default page size.
 pub use oxb_kernel_core::paging::default_first;
@@ -90,17 +86,7 @@ pub struct PageApiKeyBody {
 pub use oxb_kernel_core::validate::invalid;
 
 /// The caller's member id.
-pub fn member_id(auth: &MemberAuth) -> Result<Uuid, AppError> {
-    auth.0
-        .user_id
-        .parse()
-        .map_err(|_| AppError::internal("member id is not a uuid"))
-}
+pub use oxb_kernel_http::member_id;
 
-/// A page size in 1..=100.
-pub fn first(value: i64) -> Result<i64, AppError> {
-    if !(1..=FIRST_MAX).contains(&value) {
-        return Err(invalid("query.first", "expected number between 1 and 100"));
-    }
-    Ok(value)
-}
+/// The page size within 1..=100 (ENG-61).
+pub use oxb_kernel_core::paging::first;
