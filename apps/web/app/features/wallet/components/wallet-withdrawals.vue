@@ -10,6 +10,7 @@ import { Button } from '~/shared/ui/button';
 import { Card } from '~/shared/ui/card';
 import { useFormat } from '~/shared/composables/use-format';
 import { formatAssetAmount } from '~/shared/utils/format-amount';
+import MobileCardList from '~/shared/components/mobile-card-list.vue';
 
 /**
  * XUI-6: the member's withdrawals, newest first; amounts from minor-unit strings at the asset
@@ -37,12 +38,8 @@ const short = (hash: string) => `${hash.slice(0, 8)}…${hash.slice(-6)}`;
     <LoadError v-if="!loaded && failure" :message="walletError(failure)" @retry="$emit('retry')" />
     <Skeleton v-else-if="!loaded" class="h-24 rounded-xl" />
     <p v-else-if="!items.length" class="text-sm text-muted-foreground">{{ $t('wallet.history.empty') }}</p>
-    <ul v-else class="flex flex-col sm:hidden" data-testid="withdrawal-cards">
-      <li
-        v-for="w in items"
-        :key="w.id"
-        class="flex flex-col gap-1 border-t border-border py-2 first:border-t-0"
-      >
+    <MobileCardList v-else :items="items" :item-key="(w) => w.id" data-testid="withdrawal-cards">
+      <template #default="{ item: w }">
         <div class="flex items-baseline justify-between gap-3">
           <span class="font-semibold">
             <span class="num">{{ amountOf(w) }}</span> {{ w.asset }}
@@ -57,8 +54,8 @@ const short = (hash: string) => `${hash.slice(0, 8)}…${hash.slice(-6)}`;
           {{ $t('wallet.history.inReview') }}
         </p>
         <p v-if="w.txHash" class="font-mono text-xs text-muted-foreground">{{ short(w.txHash) }}</p>
-      </li>
-    </ul>
+      </template>
+    </MobileCardList>
     <div v-if="loaded && items.length" class="hidden overflow-x-auto sm:block">
       <table class="w-full text-sm" data-testid="withdrawal-table">
         <thead>
