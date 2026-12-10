@@ -49,7 +49,13 @@ pub struct PageCopyWalletBody {
     summary = "My copy wallets, newest first",
     security(("memberBearer" = [])),
     params(ListMyCopyWalletsQuery),
-    responses((status = 200, description = "OK", body = PageCopyWalletBody))
+    responses(
+        (status = 200, description = "OK", body = PageCopyWalletBody),
+        (status = 400, description = "The cursor is malformed: INVALID_CURSOR", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::Unauthorized,
+        oxb_kernel_http::openapi::ValidationFailed,
+        (status = 503, description = "The engine's or the risk service's logs cannot be reached: ENGINE_UNAVAILABLE", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema)
+    )
 )]
 pub(super) async fn list_my_copy_wallets(
     State(cases): State<Arc<UseCases>>,

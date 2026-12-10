@@ -8,7 +8,7 @@ use serde::Deserialize;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use super::copy_wallet_schemas::CopyWalletBody;
+use super::copy_wallet_schemas::CopyWalletResponse;
 use super::schemas::member_id;
 use crate::app::{UnfollowLeadTraderInput, UseCases};
 
@@ -29,14 +29,20 @@ pub struct UnfollowLeadTraderRequest {
     security(("memberBearer" = [])),
     params(("portfolioId" = Uuid, Path, description = "The lead portfolio")),
     request_body = UnfollowLeadTraderRequest,
-    responses((status = 200, description = "OK", body = CopyWalletBody))
+    responses(
+        (status = 200, description = "OK", body = CopyWalletResponse),
+        oxb_kernel_http::openapi::Unauthorized,
+        (status = 404, description = "I have no open copy wallet on the portfolio: NOT_FOUND", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::ValidationFailed,
+        (status = 503, description = "The engine's or the risk service's logs cannot be reached: ENGINE_UNAVAILABLE", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema)
+    )
 )]
 pub(super) async fn unfollow_lead_trader(
     State(cases): State<Arc<UseCases>>,
     auth: MemberAuth,
     Path(portfolio_id): Path<Uuid>,
     Json(body): Json<UnfollowLeadTraderRequest>,
-) -> HttpResult<Json<CopyWalletBody>> {
+) -> HttpResult<Json<CopyWalletResponse>> {
     let out = cases
         .unfollow_lead_trader(UnfollowLeadTraderInput {
             copier_id: member_id(&auth)?,

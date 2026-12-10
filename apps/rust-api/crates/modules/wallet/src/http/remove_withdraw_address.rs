@@ -33,9 +33,7 @@ pub(super) async fn remove_withdraw_address(
     MemberAuth(member): MemberAuth,
     Path(path): Path<RemoveWithdrawAddressPath>,
 ) -> HttpResult<StatusCode> {
-    cases
-        .remove_withdraw_address(&member.user_id, &member.session_id, &path.id)
-        .await?;
+    cases.remove_withdraw_address(&member, &path.id).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 

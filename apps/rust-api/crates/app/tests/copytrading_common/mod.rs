@@ -597,10 +597,10 @@ impl H {
             .call("POST", "/v1/copy/follows", &copier.token, Some(b))
             .await;
         assert_eq!(r.status, 201, "{:?}", r.body);
-        let id = Uuid::parse_str(r.body["id"].as_str().unwrap()).unwrap();
+        let id = Uuid::parse_str(r.body["wallet"]["id"].as_str().unwrap()).unwrap();
         self.wallets.lock().unwrap().push(id);
         self.owners.lock().unwrap().push(id);
-        r.body
+        r.body["wallet"].clone()
     }
 
     /// A fixed-ratio follow of `usdt`; the wallet id.

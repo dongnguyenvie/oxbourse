@@ -1,4 +1,4 @@
-//! `updateMyLeadPortfolio`: `PATCH /v1/copy/lead-portfolio/me`.
+//! `updateMyLeadPortfolio`: `PATCH /v1/copy/lead-portfolios/me`.
 
 use std::sync::Arc;
 
@@ -8,7 +8,7 @@ use serde::Deserialize;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use super::schemas::{PortfolioBody, VisibilityChoice, invalid, member_id};
+use super::schemas::{LeadPortfolioResponse, VisibilityChoice, invalid, member_id};
 use crate::app::{UpdateMyLeadPortfolioInput, UseCases};
 
 // The body of `updateMyLeadPortfolio` (CPY-3): a field left out stays as it is.
@@ -56,19 +56,25 @@ pub struct UpdateMyLeadPortfolioRequest {
 
 #[utoipa::path(
     patch,
-    path = "/copy/lead-portfolio/me",
+    path = "/copy/lead-portfolios/me",
     operation_id = "updateMyLeadPortfolio",
     tag = "copytrading",
     summary = "Change my lead portfolio's profile and settings",
     security(("memberBearer" = [])),
     request_body = UpdateMyLeadPortfolioRequest,
-    responses((status = 200, description = "OK", body = PortfolioBody))
+    responses(
+        (status = 200, description = "OK", body = LeadPortfolioResponse),
+        oxb_kernel_http::openapi::Unauthorized,
+        (status = 404, description = "I have no lead portfolio: NOT_FOUND", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        (status = 409, description = "LEAD_NICKNAME_TAKEN", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::ValidationFailed
+    )
 )]
 pub(super) async fn update_my_lead_portfolio(
     State(cases): State<Arc<UseCases>>,
     auth: MemberAuth,
     Json(body): Json<UpdateMyLeadPortfolioRequest>,
-) -> HttpResult<Json<PortfolioBody>> {
+) -> HttpResult<Json<LeadPortfolioResponse>> {
     let min_copy_amount = body
         .min_copy_amount
         .map(|s| {

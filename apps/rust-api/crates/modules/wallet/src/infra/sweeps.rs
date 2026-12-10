@@ -119,6 +119,18 @@ impl SweepStore for PgStore {
         rows.into_iter().map(Sweep::try_from).collect()
     }
 
+    async fn sweep(&self, conn: Conn<'_>, id: Uuid) -> Result<Option<Sweep>, DbError> {
+        let mut c = conn.acquire().await?;
+        let row: Option<SweepRow> = sqlx::query_as(&format!(
+            "SELECT {SWEEP_COLUMNS} FROM wallet_sweeps WHERE id = $1"
+        ))
+        .bind(id)
+        .fetch_optional(&mut *c)
+        .await
+        .map_err(DbError::from_sqlx)?;
+        row.map(Sweep::try_from).transpose()
+    }
+
     async fn lock_sweep(&self, conn: Conn<'_>, id: Uuid) -> Result<Option<Sweep>, DbError> {
         let mut c = conn.acquire().await?;
         let row: Option<SweepRow> = sqlx::query_as(&format!(

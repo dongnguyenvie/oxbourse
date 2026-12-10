@@ -1,41 +1,17 @@
-//! `oxb_mod_futures` records its staff reads and reads the insurance fund from the ledger
-//! (XAD-32, ENG-583).
+//! `oxb_mod_futures` reads the insurance fund from the ledger (XAD-32, ENG-583).
 
 use std::sync::Arc;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use oxb_kernel_core::AppError;
-use oxb_kernel_db::Tx;
 use oxb_kernel_platform::Deps;
-use oxb_mod_admin::app::{AuditProvider, AuditRecorder};
-use oxb_mod_futures::app::{Audit, Book, FundAsset, FundFlow, StaffAction};
+use oxb_mod_futures::app::{Book, FundAsset, FundFlow};
 use oxb_mod_ledger::Accounts;
 use oxb_mod_ledger_port::{
     AccountKey, AccountReader, Book as LedgerBook, FlowFilter, Owner, SubBalance, WalletType,
 };
 use uuid::Uuid;
-
-/// The admin `AuditProvider` as the futures module's [`Audit`].
-pub struct FuturesAudit {
-    audit: Arc<dyn AuditProvider>,
-}
-
-impl FuturesAudit {
-    /// Wires the shared components.
-    pub fn new(deps: &Deps) -> Self {
-        Self {
-            audit: Arc::new(AuditRecorder::new(deps.audit.clone(), deps.clock.clone())),
-        }
-    }
-}
-
-#[async_trait]
-impl Audit for FuturesAudit {
-    async fn record(&self, tx: &mut Tx<'_>, action: StaffAction) -> Result<(), AppError> {
-        self.audit.record(tx, action).await
-    }
-}
 
 /// The ledger's `insurance:<ASSET>` account of the futures wallet, read-only (RSK-21).
 pub struct FuturesBook {

@@ -57,8 +57,3 @@ pub fn note_too_long() -> AppError {
 pub fn invalid_cursor() -> AppError {
     AppError::bad_request(codes::INVALID_CURSOR, "invalid cursor")
 }
-
-/// 403 `PERMISSION_REQUIRED`.
-pub fn permission_required() -> AppError {
-    AppError::forbidden(codes::PERMISSION_REQUIRED, "permission required")
-}

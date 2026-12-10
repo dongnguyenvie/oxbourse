@@ -4,10 +4,9 @@
 use oxb_infra_mailer::Data;
 use oxb_infra_queue::{JobError, JobResult};
 use oxb_kernel_core::enums::PermissionKey;
-use oxb_mod_admin_port::grants;
 
 use super::UseCases;
-use crate::domain::Account;
+use crate::domain::{Account, grants};
 
 /// The addresses to alert: active accounts whose role grants `permission`, in account order.
 pub(super) fn alert_recipients(accounts: &[Account], permission: PermissionKey) -> Vec<String> {

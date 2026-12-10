@@ -151,9 +151,9 @@ async fn lead_applications_and_their_review() {
         )
         .await;
     assert_eq!(r.status, 201, "{:?}", r.body);
-    assert_eq!(r.body["status"], "pending");
-    assert_eq!(r.body["nickname"], name, "trimmed");
-    let app_id = r.body["id"].as_str().unwrap().to_owned();
+    assert_eq!(r.body["application"]["status"], "pending");
+    assert_eq!(r.body["application"]["nickname"], name, "trimmed");
+    let app_id = r.body["application"]["id"].as_str().unwrap().to_owned();
     let r = h
         .call(
             "POST",
@@ -178,7 +178,7 @@ async fn lead_applications_and_their_review() {
         "case-insensitive"
     );
     let r = h
-        .call("GET", "/v1/copy/lead-portfolio/me", &m.token, None)
+        .call("GET", "/v1/copy/lead-portfolios/me", &m.token, None)
         .await;
     assert_eq!(r.status, 404, "not a lead trader yet");
 
@@ -253,8 +253,8 @@ async fn lead_applications_and_their_review() {
         )
         .await;
     assert_eq!(r.status, 200, "{:?}", r.body);
-    assert_eq!(r.body["nickname"], name);
-    assert_eq!(r.body["status"], "active");
+    assert_eq!(r.body["portfolio"]["nickname"], name);
+    assert_eq!(r.body["portfolio"]["status"], "active");
     let r = h
         .app
         .call(
@@ -266,29 +266,32 @@ async fn lead_applications_and_their_review() {
         .await;
     assert_eq!((r.status, r.code()), (409, "LEAD_APPLICATION_DECIDED"));
     let r = h
-        .call("GET", "/v1/copy/lead-portfolio/me", &m.token, None)
+        .call("GET", "/v1/copy/lead-portfolios/me", &m.token, None)
         .await;
     assert_eq!(r.status, 200, "{:?}", r.body);
-    assert_eq!(r.body["visibility"], "public");
+    assert_eq!(r.body["portfolio"]["visibility"], "public");
     assert_eq!(
         (
-            r.body["maxCopiers"].as_i64(),
-            r.body["staffMaxCopiers"].as_i64()
+            r.body["portfolio"]["maxCopiers"].as_i64(),
+            r.body["portfolio"]["staffMaxCopiers"].as_i64()
         ),
         (Some(100), Some(1_000))
     );
     assert_eq!(
         (
-            r.body["minCopyAmount"].as_str(),
-            r.body["profitShareBps"].as_i64()
+            r.body["portfolio"]["minCopyAmount"].as_str(),
+            r.body["portfolio"]["profitShareBps"].as_i64()
         ),
         (Some("0"), Some(1_000))
     );
-    assert!(r.body["inviteCode"].is_null() && r.body["maxSlippageBps"].is_null());
+    assert!(
+        r.body["portfolio"]["inviteCode"].is_null()
+            && r.body["portfolio"]["maxSlippageBps"].is_null()
+    );
     let r = h
         .call("GET", "/v1/copy/lead-applications/me", &m.token, None)
         .await;
-    assert_eq!(r.body["status"], "approved");
+    assert_eq!(r.body["application"]["status"], "approved");
     let r = h
         .call(
             "POST",
@@ -309,7 +312,7 @@ async fn lead_applications_and_their_review() {
         )
         .await;
     assert_eq!(r.status, 201, "{:?}", r.body);
-    let other_app = r.body["id"].as_str().unwrap().to_owned();
+    let other_app = r.body["application"]["id"].as_str().unwrap().to_owned();
     for reason in ["   ", &"r".repeat(501)] {
         let r = h
             .app
@@ -335,8 +338,8 @@ async fn lead_applications_and_their_review() {
     let r = h
         .call("GET", "/v1/copy/lead-applications/me", &other.token, None)
         .await;
-    assert_eq!(r.body["status"], "rejected");
-    assert_eq!(r.body["reason"], "too few trades");
+    assert_eq!(r.body["application"]["status"], "rejected");
+    assert_eq!(r.body["application"]["reason"], "too few trades");
     let r = h
         .app
         .call(
@@ -419,7 +422,7 @@ async fn portfolio_moderation() {
         )
         .await;
     assert_eq!(r.status, 200, "{:?}", r.body);
-    assert_eq!(r.body["status"], "suspended");
+    assert_eq!(r.body["portfolio"]["status"], "suspended");
     let r = h
         .app
         .call(
@@ -440,12 +443,12 @@ async fn portfolio_moderation() {
     let r = h
         .call(
             "GET",
-            "/v1/copy/lead-portfolio/me",
+            "/v1/copy/lead-portfolios/me",
             &lead.member.token,
             None,
         )
         .await;
-    assert_eq!(r.body["status"], "suspended");
+    assert_eq!(r.body["portfolio"]["status"], "suspended");
     let d = h.member(500).await;
     let r = h
         .call(
@@ -467,7 +470,10 @@ async fn portfolio_moderation() {
             Some(json!({"reason": "cleared"})),
         )
         .await;
-    assert_eq!((r.status, r.body["status"].as_str()), (200, Some("active")));
+    assert_eq!(
+        (r.status, r.body["portfolio"]["status"].as_str()),
+        (200, Some("active"))
+    );
     // hidden: off the leaderboard and the public page, copiers untouched
     let r = h
         .app
@@ -533,8 +539,8 @@ async fn portfolio_moderation() {
     assert_eq!(r.status, 200, "{:?}", r.body);
     assert_eq!(
         (
-            r.body["staffMaxCopiers"].as_i64(),
-            r.body["maxCopiers"].as_i64()
+            r.body["portfolio"]["staffMaxCopiers"].as_i64(),
+            r.body["portfolio"]["maxCopiers"].as_i64()
         ),
         (Some(5), Some(5))
     );
@@ -578,34 +584,50 @@ async fn portfolio_settings() {
     let h = harness!();
     let lead = h.lead(0).await;
     let t = &lead.member.token;
-    let r = h.call("PATCH", "/v1/copy/lead-portfolio/me", t,
+    let r = h.call("PATCH", "/v1/copy/lead-portfolios/me", t,
         Some(json!({"visibility": "private", "maxSlippageBps": 120, "allowedSymbols": ["btcusdt", "ETHUSDT"]}))).await;
     assert_eq!(r.status, 200, "{:?}", r.body);
-    let code = r.body["inviteCode"].as_str().unwrap().to_owned();
+    let code = r.body["portfolio"]["inviteCode"]
+        .as_str()
+        .unwrap()
+        .to_owned();
     assert_eq!(code.len(), 16);
     assert!(code.chars().all(|c| c.is_ascii_hexdigit()));
-    assert_eq!(r.body["maxSlippageBps"], 120);
-    assert_eq!(r.body["allowedSymbols"], json!(["BTCUSDT", "ETHUSDT"]));
+    assert_eq!(r.body["portfolio"]["maxSlippageBps"], 120);
+    assert_eq!(
+        r.body["portfolio"]["allowedSymbols"],
+        json!(["BTCUSDT", "ETHUSDT"])
+    );
     let r = h
         .call(
             "PATCH",
-            "/v1/copy/lead-portfolio/me",
+            "/v1/copy/lead-portfolios/me",
             t,
             Some(json!({"bio": "hi"})),
         )
         .await;
-    assert_eq!(r.body["inviteCode"], code.as_str(), "kept while private");
-    assert_eq!(r.body["maxSlippageBps"], 120, "a field left out stays");
+    assert_eq!(
+        r.body["portfolio"]["inviteCode"],
+        code.as_str(),
+        "kept while private"
+    );
+    assert_eq!(
+        r.body["portfolio"]["maxSlippageBps"], 120,
+        "a field left out stays"
+    );
     let r = h
         .call(
             "PATCH",
-            "/v1/copy/lead-portfolio/me",
+            "/v1/copy/lead-portfolios/me",
             t,
             Some(json!({"visibility": "public", "maxSlippageBps": 0})),
         )
         .await;
-    assert!(r.body["inviteCode"].is_null());
-    assert!(r.body["maxSlippageBps"].is_null(), "0 follows the config");
+    assert!(r.body["portfolio"]["inviteCode"].is_null());
+    assert!(
+        r.body["portfolio"]["maxSlippageBps"].is_null(),
+        "0 follows the config"
+    );
     for bad in [
         json!({"maxCopiers": 0}),
         json!({"maxCopiers": 1_001}),
@@ -617,7 +639,7 @@ async fn portfolio_settings() {
         json!({"visibility": "secret"}),
     ] {
         let r = h
-            .call("PATCH", "/v1/copy/lead-portfolio/me", t, Some(bad.clone()))
+            .call("PATCH", "/v1/copy/lead-portfolios/me", t, Some(bad.clone()))
             .await;
         assert_eq!(r.status, 422, "{bad}: {:?}", r.body);
     }
@@ -625,7 +647,7 @@ async fn portfolio_settings() {
     let r = h
         .call(
             "PATCH",
-            "/v1/copy/lead-portfolio/me",
+            "/v1/copy/lead-portfolios/me",
             &stranger.token,
             Some(json!({"bio": "x"})),
         )
@@ -738,12 +760,15 @@ async fn copy_wallet_lifecycle() {
     let r = h
         .call(
             "PATCH",
-            "/v1/copy/lead-portfolio/me",
+            "/v1/copy/lead-portfolios/me",
             &lead.member.token,
             Some(json!({"visibility": "private"})),
         )
         .await;
-    let code = r.body["inviteCode"].as_str().unwrap().to_owned();
+    let code = r.body["portfolio"]["inviteCode"]
+        .as_str()
+        .unwrap()
+        .to_owned();
     let r = h.call("POST", "/v1/copy/follows", &c.token,
         Some(follow(json!({"amount": (400 * USDT).to_string(), "mode": "fixed_ratio", "inviteCode": "0000000000000000"})))).await;
     assert_eq!((r.status, r.code()), (403, "COPY_INVITE_REQUIRED"));
@@ -808,9 +833,9 @@ async fn copy_wallet_lifecycle() {
         .call("GET", &format!("/v1/copy/follows/{p}"), &c.token, None)
         .await;
     assert_eq!(r.status, 200, "{:?}", r.body);
-    assert_eq!(r.body["equity"], "450000000");
-    assert_eq!(r.body["realizedPnl"], "50000000");
-    assert_eq!(r.body["roiBps"], 1_250);
+    assert_eq!(r.body["wallet"]["equity"], "450000000");
+    assert_eq!(r.body["wallet"]["realizedPnl"], "50000000");
+    assert_eq!(r.body["wallet"]["roiBps"], 1_250);
     let r = h.call("GET", "/v1/copy/follows/me", &c.token, None).await;
     assert_eq!(r.status, 200);
     assert_eq!(r.body["data"][0]["id"], wid.to_string());
@@ -832,12 +857,12 @@ async fn copy_wallet_lifecycle() {
         )
         .await;
     assert_eq!(r.status, 200, "{:?}", r.body);
-    assert!(r.body["fixedMargin"].is_null());
+    assert!(r.body["wallet"]["fixedMargin"].is_null());
     assert_eq!(
         (
-            r.body["takeProfitBps"].as_i64(),
-            r.body["leverage"].as_i64(),
-            r.body["maxLossBps"].as_i64()
+            r.body["wallet"]["takeProfitBps"].as_i64(),
+            r.body["wallet"]["leverage"].as_i64(),
+            r.body["wallet"]["maxLossBps"].as_i64()
         ),
         (Some(500), Some(5), Some(3_000))
     );
@@ -870,8 +895,8 @@ async fn copy_wallet_lifecycle() {
         )
         .await;
     assert_eq!(r.status, 200, "{:?}", r.body);
-    assert_eq!(r.body["status"], "closed");
-    assert_eq!(r.body["profitSharesPaid"], "5000000");
+    assert_eq!(r.body["wallet"]["status"], "closed");
+    assert_eq!(r.body["wallet"]["profitSharesPaid"], "5000000");
     assert_eq!(h.available(&Owner::Member(c.id)).await, (600 + 445) * USDT);
     assert_eq!(h.available(&Owner::Member(lead.member.id)).await, 5 * USDT);
     let refunds: i64 =
@@ -894,10 +919,13 @@ async fn copy_wallet_lifecycle() {
         .call("GET", &format!("/v1/copy/follows/{p}"), &c.token, None)
         .await;
     assert_eq!(
-        (r.body["status"].as_str(), r.body["equity"].as_str()),
+        (
+            r.body["wallet"]["status"].as_str(),
+            r.body["wallet"]["equity"].as_str()
+        ),
         (Some("closed"), Some("0"))
     );
-    assert!(r.body["realizedPnl"].is_null());
+    assert!(r.body["wallet"]["realizedPnl"].is_null());
     let r = h
         .call("GET", "/v1/copy/follows/me?first=0", &c.token, None)
         .await;
@@ -932,7 +960,7 @@ async fn lead_desk_transfers_and_withdrawal_limit() {
     let lead = h.lead(0).await;
     let t = lead.member.token.clone();
     h.deposit(Owner::Member(lead.member.id), 500 * USDT).await;
-    let path = "/v1/copy/lead-portfolio/me/transfers";
+    let path = "/v1/copy/lead-portfolios/me/transfers";
     let (s, b) = post_keyed(
         &h,
         path,
@@ -943,7 +971,10 @@ async fn lead_desk_transfers_and_withdrawal_limit() {
     .await;
     assert_eq!(s, 200, "{b:?}");
     assert_eq!(
-        (b["direction"].as_str(), b["amount"].as_str()),
+        (
+            b["transfer"]["direction"].as_str(),
+            b["transfer"]["amount"].as_str()
+        ),
         (Some("in"), Some("300000000"))
     );
     let (s2, b2) = post_keyed(
@@ -956,7 +987,7 @@ async fn lead_desk_transfers_and_withdrawal_limit() {
     .await;
     assert_eq!(s2, 200, "{b2:?}");
     assert_eq!(
-        b2["id"], b["id"],
+        b2["transfer"]["id"], b["transfer"]["id"],
         "a repeated key returns the first transfer"
     );
     let (s, b) = post_keyed(
@@ -996,15 +1027,18 @@ async fn lead_desk_transfers_and_withdrawal_limit() {
     let c = h.member(500).await;
     h.follow_ratio(&c, lead.portfolio, 100).await;
     let r = h
-        .call("GET", "/v1/copy/lead-portfolio/me/balance", &t, None)
+        .call("GET", "/v1/copy/lead-portfolios/me/balance", &t, None)
         .await;
     assert_eq!(r.status, 200, "{:?}", r.body);
     assert_eq!(
-        (r.body["available"].as_str(), r.body["equity"].as_str()),
+        (
+            r.body["balance"]["available"].as_str(),
+            r.body["balance"]["equity"].as_str()
+        ),
         (Some("300000000"), Some("300000000"))
     );
-    assert_eq!(r.body["withdrawable"], "200000000");
-    assert_eq!(r.body["openCopyWallets"], 1);
+    assert_eq!(r.body["balance"]["withdrawable"], "200000000");
+    assert_eq!(r.body["balance"]["openCopyWallets"], 1);
     let (s, b) = post_keyed(
         &h,
         path,
@@ -1030,7 +1064,7 @@ async fn lead_desk_transfers_and_withdrawal_limit() {
     let r = h
         .call(
             "GET",
-            "/v1/copy/lead-portfolio/me/transfers?first=1",
+            "/v1/copy/lead-portfolios/me/transfers?first=1",
             &t,
             None,
         )
@@ -1060,28 +1094,28 @@ async fn lead_desk_operations() {
     let stranger = h.member(0).await;
     let s = &stranger.token;
     for (method, path) in [
-        ("GET", "/v1/copy/lead-portfolio/me/balance".to_owned()),
-        ("GET", "/v1/copy/lead-portfolio/me/positions".to_owned()),
-        ("GET", "/v1/copy/lead-portfolio/me/orders/open".to_owned()),
-        ("GET", "/v1/copy/lead-portfolio/me/orders".to_owned()),
-        ("GET", "/v1/copy/lead-portfolio/me/transfers".to_owned()),
-        ("DELETE", "/v1/copy/lead-portfolio/me/orders".to_owned()),
-        ("DELETE", "/v1/copy/lead-portfolio/me/orders/1".to_owned()),
+        ("GET", "/v1/copy/lead-portfolios/me/balance".to_owned()),
+        ("GET", "/v1/copy/lead-portfolios/me/positions".to_owned()),
+        ("GET", "/v1/copy/lead-portfolios/me/orders/open".to_owned()),
+        ("GET", "/v1/copy/lead-portfolios/me/orders".to_owned()),
+        ("GET", "/v1/copy/lead-portfolios/me/transfers".to_owned()),
+        ("DELETE", "/v1/copy/lead-portfolios/me/orders".to_owned()),
+        ("DELETE", "/v1/copy/lead-portfolios/me/orders/1".to_owned()),
     ] {
         let r = h.call(method, &path, s, None).await;
         assert_eq!(r.status, 404, "{method} {path}: {:?}", r.body);
     }
     for (path, body) in [
         (
-            "/v1/copy/lead-portfolio/me/transfers",
+            "/v1/copy/lead-portfolios/me/transfers",
             json!({"direction": "in", "amount": "1"}),
         ),
         (
-            "/v1/copy/lead-portfolio/me/leverage",
+            "/v1/copy/lead-portfolios/me/leverage",
             json!({"symbol": h.symbol, "leverage": 5}),
         ),
         (
-            "/v1/copy/lead-portfolio/me/orders",
+            "/v1/copy/lead-portfolios/me/orders",
             json!({"symbol": h.symbol, "side": "BUY", "type": "MARKET", "quantity": "0.001"}),
         ),
     ] {
@@ -1090,7 +1124,7 @@ async fn lead_desk_operations() {
     }
     let (st, _) = post_keyed(
         &h,
-        &format!("/v1/copy/lead-portfolio/me/positions/{}/close", h.symbol),
+        &format!("/v1/copy/lead-portfolios/me/positions/{}/close", h.symbol),
         s,
         "k",
         json!({}),
@@ -1101,15 +1135,15 @@ async fn lead_desk_operations() {
     let lead = h.lead(100).await;
     let t = &lead.member.token;
     let r = h
-        .call("GET", "/v1/copy/lead-portfolio/me/positions", t, None)
+        .call("GET", "/v1/copy/lead-portfolios/me/positions", t, None)
         .await;
     assert_eq!(
-        (r.status, r.body["data"].as_array().map(Vec::len)),
+        (r.status, r.body["positions"].as_array().map(Vec::len)),
         (200, Some(0))
     );
     for path in [
-        "/v1/copy/lead-portfolio/me/orders/open",
-        "/v1/copy/lead-portfolio/me/orders",
+        "/v1/copy/lead-portfolios/me/orders/open",
+        "/v1/copy/lead-portfolios/me/orders",
     ] {
         let r = h.call("GET", path, t, None).await;
         assert_eq!(r.status, 200, "{path}: {:?}", r.body);
@@ -1117,17 +1151,20 @@ async fn lead_desk_operations() {
         assert_eq!(r.body["pageInfo"]["hasNextPage"], false);
     }
     let r = h
-        .call("GET", "/v1/copy/lead-portfolio/me/balance", t, None)
+        .call("GET", "/v1/copy/lead-portfolios/me/balance", t, None)
         .await;
     assert_eq!(r.status, 200, "{:?}", r.body);
     assert_eq!(
-        (r.body["equity"].as_str(), r.body["withdrawable"].as_str()),
+        (
+            r.body["balance"]["equity"].as_str(),
+            r.body["balance"]["withdrawable"].as_str()
+        ),
         (Some("100000000"), Some("100000000"))
     );
-    assert_eq!(r.body["openCopyWallets"], 0);
+    assert_eq!(r.body["balance"]["openCopyWallets"], 0);
     let (st, b) = post_keyed(
         &h,
-        &format!("/v1/copy/lead-portfolio/me/positions/{}/close", h.symbol),
+        &format!("/v1/copy/lead-portfolios/me/positions/{}/close", h.symbol),
         t,
         "c1",
         json!({}),
@@ -1138,7 +1175,7 @@ async fn lead_desk_operations() {
     // leverage is set on the portfolio's account, never the lead's own (CPY-72)
     let (st, b) = post_keyed(
         &h,
-        "/v1/copy/lead-portfolio/me/leverage",
+        "/v1/copy/lead-portfolios/me/leverage",
         t,
         "l1",
         json!({"symbol": h.symbol, "leverage": 7}),
@@ -1146,7 +1183,10 @@ async fn lead_desk_operations() {
     .await;
     assert_eq!(st, 200, "{b:?}");
     assert_eq!(
-        (b["leverage"].as_i64(), b["direction"].as_str()),
+        (
+            b["position"]["leverage"].as_i64(),
+            b["position"]["direction"].as_str()
+        ),
         (Some(7), Some("FLAT"))
     );
     let on: Vec<Uuid> =
@@ -1158,7 +1198,7 @@ async fn lead_desk_operations() {
     assert_eq!(on, vec![lead.portfolio]);
     let (st, _) = post_keyed(
         &h,
-        "/v1/copy/lead-portfolio/me/leverage",
+        "/v1/copy/lead-portfolios/me/leverage",
         t,
         "l2",
         json!({"symbol": h.symbol, "leverage": 0}),
@@ -1168,7 +1208,7 @@ async fn lead_desk_operations() {
     let r = h
         .call(
             "DELETE",
-            "/v1/copy/lead-portfolio/me/orders/999999999",
+            "/v1/copy/lead-portfolios/me/orders/999999999",
             t,
             None,
         )
@@ -1186,7 +1226,7 @@ async fn lead_desk_operations() {
         .execute(h.pool())
         .await
         .unwrap();
-    let (st, b) = post_keyed(&h, "/v1/copy/lead-portfolio/me/orders", t, "o1",
+    let (st, b) = post_keyed(&h, "/v1/copy/lead-portfolios/me/orders", t, "o1",
         json!({"symbol": h.symbol, "side": "BUY", "type": "LIMIT", "timeInForce": "GTC", "price": "50000", "quantity": "0.001"})).await;
     assert_eq!(
         (st, b["code"].as_str()),
@@ -1195,7 +1235,7 @@ async fn lead_desk_operations() {
     );
     let (st, b) = post_keyed(
         &h,
-        "/v1/copy/lead-portfolio/me/transfers",
+        "/v1/copy/lead-portfolios/me/transfers",
         t,
         "t1",
         json!({"direction": "out", "amount": (10 * USDT).to_string()}),
@@ -1351,9 +1391,9 @@ async fn leaderboard_and_lead_trader_page() {
         )
         .await;
     assert_eq!(r.status, 200, "{:?}", r.body);
-    assert_eq!(r.body["nickname"], a.nickname);
-    assert_eq!(r.body["stats"].as_array().unwrap().len(), 2);
-    let eq = r.body["equity"].as_array().unwrap();
+    assert_eq!(r.body["leadTrader"]["nickname"], a.nickname);
+    assert_eq!(r.body["leadTrader"]["stats"].as_array().unwrap().len(), 2);
+    let eq = r.body["leadTrader"]["equity"].as_array().unwrap();
     assert_eq!(eq.len(), 2, "{eq:?}");
     assert!(
         eq[0]["day"].as_str() < eq[1]["day"].as_str(),
@@ -1401,5 +1441,5 @@ async fn leaderboard_and_lead_trader_page() {
             None,
         )
         .await;
-    assert!(r.body["computedAt"].is_string());
+    assert!(r.body["leadTrader"]["computedAt"].is_string());
 }

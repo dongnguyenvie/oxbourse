@@ -1,7 +1,8 @@
 //! `oxb_mod_admin`: the staff accounts of the admin console and their sign-in (spec
 //! `accounts.md` ACC-80..ACC-86): email and password, mandatory TOTP with recovery codes,
-//! lockout, staff sessions, and the `AdminValidator` the kernel `AdminAuth` guard calls. The role
-//! table and `require_permissions` live in `oxb_mod_admin_port` for every staff operation.
+//! lockout, staff sessions, and the `AdminValidator` the kernel `AdminAuth` guard calls. It holds
+//! the role table and implements the one staff permission check every module calls through the
+//! guards (ENG-71, ADM-6).
 //!
 //! Layout every module follows (RB-1 Design):
 //! - [`domain`]: entities and rules, no IO.
@@ -17,9 +18,6 @@ pub mod domain;
 pub mod http;
 pub mod infra;
 
-/// The role table, for the app crate to wire (it may not depend on a `*_port` crate, ENG-581).
-pub use oxb_mod_admin_port::grants as role_grants;
-
 use std::sync::Arc;
 
 use oxb_infra_events::{Delivery, listen};
@@ -34,7 +32,7 @@ use oxb_mod_wallet_port::{
 
 use crate::app::{
     AdminTokenValidator, Components, Consumers, MetricSource, Metrics, MetricsComponents,
-    NotificationsReadsProvider, UseCases, WalletAlert,
+    NotificationsReadsProvider, StaffAccess, UseCases, WalletAlert,
 };
 use crate::domain::jobs::{
     METRICS_BACKFILL, METRICS_DAILY, METRICS_DAILY_CRON, METRICS_DAILY_SCHEDULE,
@@ -82,7 +80,7 @@ pub struct AdminModule {
 impl AdminModule {
     /// Wires the repository, the use cases and the dashboard metrics on the sources of the modules
     /// that own the counts (ENG-567; `oxb_app::adapters` builds them), and binds the staff validator
-    /// into the shared guards. Built once per process: a second build is a boot error (ENG-584).
+    /// and the staff permission check into the shared guards. Built once per process: a second build is a boot error (ENG-584).
     pub fn with_sources(
         deps: &Deps,
         consumers: Consumers,
@@ -91,6 +89,8 @@ impl AdminModule {
         let cases = build_cases(deps, consumers);
         deps.guards
             .bind_admin(Arc::new(AdminTokenValidator::new(cases.clone())))?;
+        deps.guards
+            .bind_staff_access(Arc::new(StaffAccess::new(cases.clone())))?;
         let metrics = Arc::new(Metrics::new(MetricsComponents {
             repo: Arc::new(infra::PgDailyMetrics),
             sources,

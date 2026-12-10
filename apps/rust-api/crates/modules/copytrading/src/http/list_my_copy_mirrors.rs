@@ -93,7 +93,12 @@ pub struct PageCopyMirrorBody {
     summary = "My mirrored copies, newest first",
     security(("memberBearer" = [])),
     params(ListMyCopyMirrorsQuery),
-    responses((status = 200, description = "OK", body = PageCopyMirrorBody))
+    responses(
+        (status = 200, description = "OK", body = PageCopyMirrorBody),
+        (status = 400, description = "The cursor is malformed: INVALID_CURSOR", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::Unauthorized,
+        oxb_kernel_http::openapi::ValidationFailed
+    )
 )]
 pub(super) async fn list_my_copy_mirrors(
     State(cases): State<Arc<UseCases>>,

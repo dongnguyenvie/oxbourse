@@ -127,6 +127,21 @@ impl From<GetLeadTrader> for LeadTraderBody {
     }
 }
 
+// The answer of `getLeadTrader` (ENG-60, CPY-77).
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct LeadTraderResponse {
+    pub lead_trader: LeadTraderBody,
+}
+
+impl From<GetLeadTrader> for LeadTraderResponse {
+    fn from(v: GetLeadTrader) -> Self {
+        Self {
+            lead_trader: v.into(),
+        }
+    }
+}
+
 #[utoipa::path(
     get,
     path = "/copy/lead-traders/{portfolioId}",
@@ -135,13 +150,18 @@ impl From<GetLeadTrader> for LeadTraderBody {
     summary = "Public stats and profile of a lead trader",
     security(("memberBearer" = [])),
     params(GetLeadTraderPath),
-    responses((status = 200, description = "OK", body = LeadTraderBody))
+    responses(
+        (status = 200, description = "OK", body = LeadTraderResponse),
+        oxb_kernel_http::openapi::Unauthorized,
+        (status = 404, description = "No such portfolio, or a private or hidden one of another member (CPY-43): NOT_FOUND", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::ValidationFailed
+    )
 )]
 pub(super) async fn get_lead_trader(
     State(cases): State<Arc<UseCases>>,
     auth: MemberAuth,
     Path(p): Path<GetLeadTraderPath>,
-) -> HttpResult<Json<LeadTraderBody>> {
+) -> HttpResult<Json<LeadTraderResponse>> {
     let out = cases
         .get_lead_trader(member_id(&auth)?, p.portfolio_id)
         .await?;

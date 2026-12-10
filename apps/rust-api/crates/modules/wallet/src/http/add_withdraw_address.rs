@@ -54,8 +54,7 @@ pub(super) async fn add_withdraw_address(
     }
     let row = cases
         .add_withdraw_address(
-            &member.user_id,
-            &member.session_id,
+            &member,
             AddWithdrawAddressInput {
                 chain_id: body.chain_id,
                 address: body.address,

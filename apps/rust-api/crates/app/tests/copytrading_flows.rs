@@ -596,8 +596,8 @@ async fn controls_and_the_max_loss_stop() {
     assert_eq!(r.status, 200, "{:?}", r.body);
     assert_eq!(
         (
-            r.body["leverage"].as_i64(),
-            r.body["takeProfitBps"].as_i64()
+            r.body["wallet"]["leverage"].as_i64(),
+            r.body["wallet"]["takeProfitBps"].as_i64()
         ),
         (Some(20), Some(1_000))
     );
@@ -630,8 +630,8 @@ async fn controls_and_the_max_loss_stop() {
             None,
         )
         .await;
-    assert_eq!(r.body["status"], "stopped");
-    assert_eq!(r.body["stopReason"], "max_loss");
+    assert_eq!(r.body["wallet"]["status"], "stopped");
+    assert_eq!(r.body["wallet"]["stopReason"], "max_loss");
     h.work(&[w]).await;
     let last = h.copies(w).await.pop().unwrap();
     assert_eq!(last.status, "failed");
@@ -661,7 +661,7 @@ async fn controls_and_the_max_loss_stop() {
         )
         .await;
     assert_eq!(r.status, 200, "{:?}", r.body);
-    assert_eq!(r.body["status"], "closed");
+    assert_eq!(r.body["wallet"]["status"], "closed");
     assert_eq!(
         h.available(&Owner::Member(c.id)).await,
         750 * USDT,
@@ -700,7 +700,7 @@ async fn profit_share_with_a_high_water_mark() {
     let r = h
         .call(
             "PATCH",
-            "/v1/copy/lead-portfolio/me",
+            "/v1/copy/lead-portfolios/me",
             &lead.member.token,
             Some(json!({"profitShareBps": 2_000})),
         )
@@ -796,10 +796,10 @@ async fn profit_share_with_a_high_water_mark() {
         )
         .await;
     assert_eq!(r.status, 200, "{:?}", r.body);
-    assert_eq!(r.body["profitSharesPaid"], "32000000");
-    assert_eq!(r.body["equity"], "1288000000");
-    assert_eq!(r.body["realizedPnl"], "288000000");
-    assert_eq!(r.body["roiBps"], 2_880);
+    assert_eq!(r.body["wallet"]["profitSharesPaid"], "32000000");
+    assert_eq!(r.body["wallet"]["equity"], "1288000000");
+    assert_eq!(r.body["wallet"]["realizedPnl"], "288000000");
+    assert_eq!(r.body["wallet"]["roiBps"], 2_880);
     // the lead's side: both copiers' settlements, no copier identity (CPY-4)
     let r = h
         .call(
@@ -833,10 +833,10 @@ async fn profit_share_with_a_high_water_mark() {
         )
         .await;
     assert_eq!(r.status, 200, "{:?}", r.body);
-    assert_eq!(r.body["status"], "closed");
-    assert_eq!(r.body["equity"], "0");
-    assert!(r.body["realizedPnl"].is_null() && r.body["roiBps"].is_null());
-    assert_eq!(r.body["profitSharesPaid"], "32000000");
+    assert_eq!(r.body["wallet"]["status"], "closed");
+    assert_eq!(r.body["wallet"]["equity"], "0");
+    assert!(r.body["wallet"]["realizedPnl"].is_null() && r.body["wallet"]["roiBps"].is_null());
+    assert_eq!(r.body["wallet"]["profitSharesPaid"], "32000000");
     assert_eq!(
         h.available(&Owner::Member(c.id)).await,
         (1_000 + 1_288) * USDT
@@ -898,7 +898,7 @@ async fn detach_takes_the_last_share() {
         )
         .await;
     assert_eq!(r.status, 200, "{:?}", r.body);
-    assert_eq!(r.body["status"], "detached");
+    assert_eq!(r.body["wallet"]["status"], "detached");
     assert_eq!(h.available(&Owner::Member(lead.member.id)).await, 10 * USDT);
     // detached is not mirrored, and the daily job leaves it alone
     h.lead_fill(lead.portfolio, "buy", "1", "50000").await;
@@ -949,13 +949,13 @@ async fn a_detached_wallet_unfollowed_again_pays_no_share() {
         )
     };
     let r = unfollow(false).await;
-    assert_eq!(r.body["status"], "detached", "{:?}", r.body);
+    assert_eq!(r.body["wallet"]["status"], "detached", "{:?}", r.body);
     assert_eq!(h.available(&Owner::Member(lead.member.id)).await, 10 * USDT);
     h.pnl(w, 50 * USDT).await;
     // the position does not close at once: the wallet waits, still detached
     let r = unfollow(true).await;
     assert_eq!(r.status, 200, "{:?}", r.body);
-    assert_eq!(r.body["status"], "detached", "{:?}", r.body);
+    assert_eq!(r.body["wallet"]["status"], "detached", "{:?}", r.body);
     h.clock.set(Utc::now() + Duration::days(1));
     h.cases.run_settle_profit_shares().await.unwrap();
     assert_eq!(
@@ -1075,7 +1075,7 @@ async fn no_sweep_takes_the_margin_of_a_copy_in_flight() {
         )
         .await;
     assert_eq!(r.status, 200, "{:?}", r.body);
-    assert_eq!(r.body["status"], "unfollowing", "{:?}", r.body);
+    assert_eq!(r.body["wallet"]["status"], "unfollowing", "{:?}", r.body);
     assert_eq!(h.available(&Owner::Member(w)).await, margin, "not swept");
 
     // the copy lands; the settlement and the unfollow go on
