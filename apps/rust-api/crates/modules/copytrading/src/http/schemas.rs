@@ -181,6 +181,36 @@ impl From<Portfolio> for PortfolioBody {
     }
 }
 
+// A single application answer (ENG-60, CPY-77): `{ application }`.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct LeadApplicationResponse {
+    pub application: ApplicationBody,
+}
+
+impl From<Application> for LeadApplicationResponse {
+    fn from(v: Application) -> Self {
+        Self {
+            application: v.into(),
+        }
+    }
+}
+
+// A single portfolio answer (ENG-60, CPY-77): `{ portfolio }`.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct LeadPortfolioResponse {
+    pub portfolio: PortfolioBody,
+}
+
+impl From<Portfolio> for LeadPortfolioResponse {
+    fn from(v: Portfolio) -> Self {
+        Self {
+            portfolio: v.into(),
+        }
+    }
+}
+
 /// A 422 on one field.
 pub fn invalid(location: &str, message: &str) -> AppError {
     AppError::validation([FieldError::new(location, message)])

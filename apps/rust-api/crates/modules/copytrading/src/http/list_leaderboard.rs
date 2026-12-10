@@ -114,7 +114,12 @@ fn sort_of(s: Option<&str>) -> Option<SortColumn> {
     summary = "Leaderboard of public lead portfolios",
     security(("memberBearer" = [])),
     params(ListLeaderboardQuery),
-    responses((status = 200, description = "OK", body = PageLeaderboardEntryBody))
+    responses(
+        (status = 200, description = "OK", body = PageLeaderboardEntryBody),
+        (status = 400, description = "The cursor is malformed: INVALID_CURSOR", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::Unauthorized,
+        oxb_kernel_http::openapi::ValidationFailed
+    )
 )]
 pub(super) async fn list_leaderboard(
     State(cases): State<Arc<UseCases>>,

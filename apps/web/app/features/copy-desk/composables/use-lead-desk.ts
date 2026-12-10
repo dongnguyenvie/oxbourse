@@ -78,16 +78,18 @@ export function useLeadDesk() {
       listMyLeadPortfolioOpenOrders({ first: 50 }),
       listMyLeadPortfolioTransfers({ first: 20 }),
     ]);
-    balance.value = b;
-    positions.value = p.data;
+    balance.value = b.balance;
+    positions.value = p.positions;
     orders.value = o.data ?? [];
     transfers.value = t.data ?? [];
   }
 
   async function refresh() {
     try {
-      portfolio.value = await orNull(getMyLeadPortfolio());
-      application.value = portfolio.value ? null : await orNull(getMyLeadApplication());
+      portfolio.value = (await orNull(getMyLeadPortfolio()))?.portfolio ?? null;
+      application.value = portfolio.value
+        ? null
+        : ((await orNull(getMyLeadApplication()))?.application ?? null);
       if (portfolio.value) {
         await refreshAccount();
         // Every page: the earned total sums all of them (XUI-21).

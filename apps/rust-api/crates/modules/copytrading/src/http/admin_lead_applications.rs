@@ -38,7 +38,13 @@ pub struct AdminLeadApplicationsQuery {
     summary = "Lead trader applications, newest first",
     security(("adminBearer" = [])),
     params(AdminLeadApplicationsQuery),
-    responses((status = 200, description = "OK", body = PageAdminLeadApplicationBody))
+    responses(
+        (status = 200, description = "OK", body = PageAdminLeadApplicationBody),
+        (status = 400, description = "The cursor is malformed: INVALID_CURSOR", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::Unauthorized,
+        oxb_kernel_http::openapi::PermissionRequired,
+        oxb_kernel_http::openapi::ValidationFailed
+    )
 )]
 pub(super) async fn admin_lead_applications(
     State(cases): State<Arc<UseCases>>,

@@ -38,7 +38,13 @@ pub struct AdminLeadPortfoliosQuery {
     summary = "Lead portfolios with their moderation state, newest first",
     security(("adminBearer" = [])),
     params(AdminLeadPortfoliosQuery),
-    responses((status = 200, description = "OK", body = PageAdminLeadPortfolioBody))
+    responses(
+        (status = 200, description = "OK", body = PageAdminLeadPortfolioBody),
+        (status = 400, description = "The cursor is malformed: INVALID_CURSOR", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::Unauthorized,
+        oxb_kernel_http::openapi::PermissionRequired,
+        oxb_kernel_http::openapi::ValidationFailed
+    )
 )]
 pub(super) async fn admin_lead_portfolios(
     State(cases): State<Arc<UseCases>>,

@@ -9,7 +9,7 @@ use serde::Deserialize;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use super::schemas::{ApplicationBody, member_id};
+use super::schemas::{LeadApplicationResponse, member_id};
 use crate::app::{ApplyLeadTraderInput, UseCases};
 
 // The body of `applyLeadTrader` (CPY-1).
@@ -37,13 +37,19 @@ pub struct ApplyLeadTraderRequest {
     summary = "Apply to become a lead trader",
     security(("memberBearer" = [])),
     request_body = ApplyLeadTraderRequest,
-    responses((status = 201, description = "Created", body = ApplicationBody))
+    responses(
+        (status = 201, description = "Created", body = LeadApplicationResponse),
+        oxb_kernel_http::openapi::Unauthorized,
+        (status = 403, description = "The requirements of CPY-1 are not met, one detail per unmet one: LEAD_NOT_ELIGIBLE", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        (status = 409, description = "LEAD_ALREADY (I have a portfolio), LEAD_APPLICATION_PENDING, LEAD_NICKNAME_TAKEN", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::ValidationFailed
+    )
 )]
 pub(super) async fn apply_lead_trader(
     State(cases): State<Arc<UseCases>>,
     auth: MemberAuth,
     Json(body): Json<ApplyLeadTraderRequest>,
-) -> HttpResult<(StatusCode, Json<ApplicationBody>)> {
+) -> HttpResult<(StatusCode, Json<LeadApplicationResponse>)> {
     let out = cases
         .apply_lead_trader(ApplyLeadTraderInput {
             member_id: member_id(&auth)?,
