@@ -3823,6 +3823,7 @@ dependencies = [
  "oxb_kernel_testkit",
  "oxb_mod_admin_port",
  "oxb_mod_ledger_port",
+ "oxb_mod_wallet_port",
  "rand 0.10.3",
  "serde",
  "serde_json",

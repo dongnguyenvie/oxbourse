@@ -27,10 +27,14 @@ use oxb_infra_queue::HandlerOptions;
 use oxb_kernel_http::AlreadyBound;
 use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
 use oxb_mod_ledger_port::{RECONCILIATION_DRIFTED, ReconciliationDrifted};
+use oxb_mod_wallet_port::{
+    CHAIN_DRIFTED, ChainDrifted, DEPOSIT_REORGED, DepositReorged, HOT_WALLET_OVER_LIMIT,
+    HotWalletOverLimit,
+};
 
 use crate::app::{
     AdminTokenValidator, Components, Consumers, MetricSource, Metrics, MetricsComponents,
-    NotificationsReadsProvider, UseCases,
+    NotificationsReadsProvider, UseCases, WalletAlert,
 };
 use crate::domain::jobs::{
     METRICS_BACKFILL, METRICS_DAILY, METRICS_DAILY_CRON, METRICS_DAILY_SCHEDULE,
@@ -117,7 +121,7 @@ impl Module for AdminModule {
     }
 
     fn mail_templates(&self) -> &'static [&'static str] {
-        &["admin-invite", "ledger-drift-alert"]
+        &["admin-invite", "ledger-drift-alert", "wallet-alert"]
     }
 
     fn router(&self) -> ModuleRouter {
@@ -169,6 +173,52 @@ impl Module for AdminModule {
             move |e: ReconciliationDrifted, _: Delivery| {
                 let cases = cases.clone();
                 async move { cases.on_reconciliation_drifted(&e.run_id.to_string()).await }
+            },
+        )?;
+        // WAL-36: the staff alerts of the wallet (WAL-12, WAL-34, WAL-35).
+        let cases = self.cases.clone();
+        listen(
+            jobs,
+            outbox,
+            NAME,
+            DEPOSIT_REORGED,
+            move |e: DepositReorged, _: Delivery| {
+                let cases = cases.clone();
+                async move {
+                    cases
+                        .on_wallet_alert(WalletAlert::DepositReorged, &e.deposit_id.to_string())
+                        .await
+                }
+            },
+        )?;
+        let cases = self.cases.clone();
+        listen(
+            jobs,
+            outbox,
+            NAME,
+            HOT_WALLET_OVER_LIMIT,
+            move |e: HotWalletOverLimit, _: Delivery| {
+                let cases = cases.clone();
+                async move {
+                    cases
+                        .on_wallet_alert(WalletAlert::HotWalletOverLimit, &e.network_id.to_string())
+                        .await
+                }
+            },
+        )?;
+        let cases = self.cases.clone();
+        listen(
+            jobs,
+            outbox,
+            NAME,
+            CHAIN_DRIFTED,
+            move |e: ChainDrifted, _: Delivery| {
+                let cases = cases.clone();
+                async move {
+                    cases
+                        .on_wallet_alert(WalletAlert::ChainDrifted, &e.network_id.to_string())
+                        .await
+                }
             },
         )?;
         // gen:jobs
