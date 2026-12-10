@@ -16,16 +16,16 @@ interface NoticeCopy {
 
 export const emailChangedNoticeCopy: Record<EmailLocale, NoticeCopy> = {
   en: {
-    subject: 'Your Boilerplate email was changed',
+    subject: 'Your Oxbourse email was changed',
     heading: 'Your email was changed',
-    body: "Your Boilerplate email was changed. If this wasn't you, contact support.",
-    footerReason: 'You are receiving this because this address was the email on a Boilerplate account.',
+    body: "Your Oxbourse email was changed. If this wasn't you, contact support.",
+    footerReason: 'You are receiving this because this address was the email on an Oxbourse account.',
   },
   vi: {
-    subject: 'Email Boilerplate của bạn đã được thay đổi',
+    subject: 'Email Oxbourse của bạn đã được thay đổi',
     heading: 'Email của bạn đã được thay đổi',
-    body: 'Email Boilerplate của bạn đã được thay đổi. Nếu không phải bạn, hãy liên hệ bộ phận hỗ trợ.',
-    footerReason: 'Bạn nhận được email này vì địa chỉ này từng là email của một tài khoản Boilerplate.',
+    body: 'Email Oxbourse của bạn đã được thay đổi. Nếu không phải bạn, hãy liên hệ bộ phận hỗ trợ.',
+    footerReason: 'Bạn nhận được email này vì địa chỉ này từng là email của một tài khoản Oxbourse.',
   },
 };
 

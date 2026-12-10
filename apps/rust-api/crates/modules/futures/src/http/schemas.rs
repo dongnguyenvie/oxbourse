@@ -12,7 +12,9 @@ use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use crate::app::{FuturesBracket, FuturesMarket, FuturesOrder, FuturesPosition, FuturesTrade};
+use crate::app::{
+    FuturesBracket, FuturesMarket, FuturesOrder, FuturesPosition, FuturesTrade, Stats24h,
+};
 use crate::domain::{
     MarginType, MarketStatus, OrderStatus, OrderType, PositionSide, Side, TimeInForce, WorkingType,
 };
@@ -254,6 +256,35 @@ pub enum DirectionBody {
     Flat,
 }
 
+// The last 24 hours of one perp market (FUT-24). Decimals are strings.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[schema(as = Futures24hStats)]
+pub struct Futures24hStatsBody {
+    /// From the window's first trade price to its last, percent with 2 decimals (`-3.08`)
+    price_change_pct: String,
+    /// Highest trade price
+    high: String,
+    /// Lowest trade price
+    low: String,
+    /// Base quantity traded
+    volume: String,
+    /// Quote value traded
+    quote_volume: String,
+}
+
+impl From<Stats24h> for Futures24hStatsBody {
+    fn from(s: Stats24h) -> Self {
+        Self {
+            price_change_pct: s.price_change_pct,
+            high: s.high,
+            low: s.low,
+            volume: s.volume,
+            quote_volume: s.quote_volume,
+        }
+    }
+}
+
 // A perp market (FUT-1, FUT-11). Decimals are strings.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -281,6 +312,11 @@ pub struct FuturesMarketBody {
     last_price: Option<String>,
     #[schema(required = true)]
     mark_price: Option<String>,
+    /// The last 24 hours (FUT-24); `null` when the market did not trade in them, and in the
+    /// staff answer
+    #[serde(rename = "stats24h")]
+    #[schema(required = true)]
+    stats_24h: Option<Futures24hStatsBody>,
 }
 
 impl From<FuturesMarket> for FuturesMarketBody {
@@ -300,6 +336,7 @@ impl From<FuturesMarket> for FuturesMarketBody {
             status: m.status.into(),
             last_price: m.last_price,
             mark_price: m.mark_price,
+            stats_24h: m.stats_24h.map(Into::into),
         }
     }
 }

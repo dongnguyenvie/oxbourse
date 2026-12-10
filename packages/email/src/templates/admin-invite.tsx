@@ -32,34 +32,32 @@ interface InviteCopy {
 
 export const adminInviteCopy: Record<EmailLocale, InviteCopy> = {
   en: {
-    subject: 'You have been invited to the Boilerplate admin console',
-    preview: 'Your temporary password for the Boilerplate admin console',
+    subject: 'You have been invited to the Oxbourse admin console',
+    preview: 'Your temporary password for the Oxbourse admin console',
     heading: 'Welcome to the admin console',
     body: (role) =>
-      `You have been given the ${role} role in the Boilerplate admin console. Sign in with this email address and the temporary password below.`,
+      `You have been given the ${role} role in the Oxbourse admin console. Sign in with this email address and the temporary password below.`,
     passwordLabel: 'Temporary password',
     steps:
       'You will be asked to set up an authenticator app and to choose a new password before you can do anything else.',
     cta: 'Open the admin console',
     ignore:
       "If you didn't expect this invitation, ignore this email and tell an admin: the password is useless without the authenticator you would set up.",
-    footerReason:
-      'You are receiving this because an admin of Boilerplate created an account for this address.',
+    footerReason: 'You are receiving this because an admin of Oxbourse created an account for this address.',
   },
   vi: {
-    subject: 'Bạn được mời vào trang quản trị Boilerplate',
-    preview: 'Mật khẩu tạm thời cho trang quản trị Boilerplate',
+    subject: 'Bạn được mời vào trang quản trị Oxbourse',
+    preview: 'Mật khẩu tạm thời cho trang quản trị Oxbourse',
     heading: 'Chào mừng đến trang quản trị',
     body: (role) =>
-      `Bạn đã được cấp vai trò ${role} trong trang quản trị Boilerplate. Hãy đăng nhập bằng địa chỉ email này và mật khẩu tạm thời bên dưới.`,
+      `Bạn đã được cấp vai trò ${role} trong trang quản trị Oxbourse. Hãy đăng nhập bằng địa chỉ email này và mật khẩu tạm thời bên dưới.`,
     passwordLabel: 'Mật khẩu tạm thời',
     steps:
       'Bạn sẽ được yêu cầu thiết lập ứng dụng xác thực và đặt mật khẩu mới trước khi làm bất cứ điều gì khác.',
     cta: 'Mở trang quản trị',
     ignore:
       'Nếu bạn không mong đợi lời mời này, hãy bỏ qua email và báo cho một quản trị viên: mật khẩu này vô dụng nếu không có ứng dụng xác thực mà bạn sẽ thiết lập.',
-    footerReason:
-      'Bạn nhận được email này vì một quản trị viên Boilerplate đã tạo tài khoản cho địa chỉ này.',
+    footerReason: 'Bạn nhận được email này vì một quản trị viên Oxbourse đã tạo tài khoản cho địa chỉ này.',
   },
 };
 

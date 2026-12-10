@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import { navigateTo, useHead, useI18n } from '#imports';
+import { useHead, useI18n } from '#imports';
 import { useErrorMessage } from '~/core/api/composables/use-error-message';
-import { ROUTES } from '~/core/navigation/routes';
 import { CandleChart } from '~/features/chart';
 import { FuturesPositionsTable, useFuturesPositions } from '~/features/futures-positions';
 import {
@@ -10,6 +9,7 @@ import {
   FuturesOpenOrders,
   FuturesOrderForm,
   MarketBrackets,
+  PerpMarketPicker,
   fetchPerpDepth,
   indexSymbolOf,
   useFuturesLive,
@@ -23,12 +23,11 @@ import { OrderBookPanel, useTicker } from '~/features/spot-market';
 import { useWallet } from '~/features/wallet';
 import EmptyState from '~/shared/components/empty-state.vue';
 import LoadError from '~/shared/components/load-error.vue';
+import MarketStats24h from '~/shared/components/market-stats-24h.vue';
 import { Badge } from '~/shared/ui/badge';
 import { Button } from '~/shared/ui/button';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~/shared/ui/select';
 import { Skeleton } from '~/shared/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/shared/ui/tabs';
-import { withSelected } from '~/shared/utils/with-selected';
 
 /**
  * XUI-5 / XUI-15: the futures screen at `/app/trade/futures/:symbol`. Spot's grid
@@ -49,7 +48,6 @@ const positions = useFuturesPositions();
 const modes = useFuturesModes(computed(() => props.symbol));
 const orders = useFuturesOpenOrders(() => props.symbol);
 const side = ref<PerpSide>('BUY');
-const options = computed(() => withSelected(markets.symbols.value, props.symbol));
 const tab = ref('positions');
 
 const listed = computed(() => markets.market(props.symbol));
@@ -102,11 +100,6 @@ function onPlaced() {
   void markets.refresh();
   void wallet.refresh();
 }
-function pickMarket(value: unknown) {
-  if (typeof value === 'string' && value !== props.symbol) {
-    void navigateTo(ROUTES.app.tradeFuturesDetail(value));
-  }
-}
 function jumpToForm(next: PerpSide) {
   side.value = next;
   document.getElementById('futures-order-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -116,18 +109,11 @@ function jumpToForm(next: PerpSide) {
 <template>
   <section class="trade-grid px-2 py-2 md:px-4">
     <header class="area-tk flex flex-wrap items-center gap-3 rounded-lg bg-card px-2 py-1.5">
-      <Select :model-value="symbol" @update:model-value="pickMarket">
-        <SelectTrigger class="w-48 text-base font-bold" :aria-label="$t('futuresTrade.market')">
-          <!-- the pair as text: the list loads after mount, so the value never shows blank -->
-          <SelectValue>{{ symbol }}</SelectValue>
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem v-for="s in options" :key="s" :value="s">{{ s }}</SelectItem>
-        </SelectContent>
-      </Select>
+      <PerpMarketPicker :symbol="symbol" :markets="markets.markets.value" />
       <template v-if="market">
         <span class="font-mono text-lg font-semibold tabular-nums">{{ market.lastPrice ?? '—' }}</span>
         <span class="text-xs text-muted-foreground">{{ $t('futuresTrade.lastPrice') }}</span>
+        <MarketStats24h :stats="market.stats24h" :base="market.baseCode" />
         <span class="num">{{ market.markPrice ?? '—' }}</span>
         <span class="text-xs text-muted-foreground">{{ $t('futuresTrade.markPrice') }}</span>
         <span class="num">{{ market.maxLeverage }}×</span>
