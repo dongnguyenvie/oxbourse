@@ -67,6 +67,7 @@ impl MmOrders for PaperSpotOrders {
             .into_iter()
             .filter(|(_, served)| *served)
             .map(|(m, _)| MmMarket {
+                index_symbol: m.symbol.clone(),
                 symbol: m.symbol,
                 filters: Filters {
                     tick_size: m.tick_size,

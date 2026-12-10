@@ -1,7 +1,7 @@
 //! The market-maker bot service `mm-bot` (EXC-20, PAP-10, PAP-11, XAD-22): it quotes a ladder of
-//! post-only limit orders around the index on each configured spot market, as the `system:mm`
-//! member, through the spot module's use cases, so its orders take the same gateway, holds and
-//! engine as a member's.
+//! post-only limit orders around the index on each configured spot and perp market, as the
+//! `system:mm` member, through the spot and futures modules' use cases, so its orders take the
+//! same gateway, holds and engine as a member's.
 //!
 //! Paper / demo only: it does nothing unless `MM_ENABLED=true`, and refuses production unless
 //! `MM_ALLOW_PRODUCTION=true` as well ([`MmConfig`]). Hard limits (PAP-11): inventory per asset,
@@ -146,7 +146,7 @@ impl Bot {
         }
     }
 
-    /// The fresh, non-degraded index price of `symbol` (MKD-2, PAP-11).
+    /// The fresh, non-degraded price of the index `symbol` (MKD-2, PAP-11).
     async fn index_price(&self, symbol: &str) -> Option<Decimal> {
         let tick = self.index.latest(symbol).await.ok().flatten()?;
         let age = chrono::Utc::now().timestamp_millis() - tick.at_ms;
@@ -158,7 +158,7 @@ impl Bot {
         let price = if killed {
             None
         } else {
-            self.index_price(&symbol).await
+            self.index_price(&market.index_symbol).await
         };
         let Some(index) = price else {
             // kill switch, or no usable index: nothing may rest
@@ -330,6 +330,7 @@ mod tests {
         async fn served_markets(&self) -> Result<Vec<MmMarket>, AppError> {
             Ok(vec![MmMarket {
                 symbol: "BTCUSDT".into(),
+                index_symbol: "BTCUSDT".into(),
                 filters: Filters {
                     tick_size: Decimal::new(1, 2),
                     step_size: Decimal::new(1, 4),

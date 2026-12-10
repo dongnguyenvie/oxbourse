@@ -121,13 +121,19 @@ async fn spot_markets(db: &Db) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Whole units of each asset the market-maker member (`MM_MEMBER_ID`) is funded with (PAP-12).
-const MM_FUNDS: [(&str, i64); 3] = [("USDT", 1_000_000), ("BTC", 10), ("ETH", 100)];
+/// What the market-maker member (`MM_MEMBER_ID`) is funded with (PAP-12): the wallet, the asset,
+/// whole units, and the key of the entry. The futures wallet holds the margin of its perp quotes.
+const MM_FUNDS: [(&str, &str, i64, &str); 4] = [
+    ("spot", "USDT", 1_000_000, "seed:mm-funds:USDT"),
+    ("spot", "BTC", 10, "seed:mm-funds:BTC"),
+    ("spot", "ETH", 100, "seed:mm-funds:ETH"),
+    ("futures", "USDT", 1_000_000, "seed:mm-funds:futures:USDT"),
+];
 
-/// Funds the market-maker member of PAP-12 in the spot wallet of the real book: per asset, one
-/// balanced `transfer` entry that debits the system account `mm` and credits the member's
-/// `available` account (LED-2, LED-3), keyed `seed:mm-funds:<asset>` so a second run posts nothing.
-/// Skipped without a valid `MM_MEMBER_ID`, read through the typed Config (`cfg.mm_bot`, so a value
+/// Funds the market-maker member of PAP-12 in the spot and futures wallets of the real book: per
+/// row of [`MM_FUNDS`], one balanced `transfer` entry that debits the system account `mm` and
+/// credits the member's `available` account (LED-2, LED-3), under its key so a second run posts
+/// nothing. Skipped without a valid `MM_MEMBER_ID`, read through the typed Config (`cfg.mm_bot`, so a value
 /// only in `.env` counts); the id is the only setting it reads, no key or secret.
 async fn mm_funds(db: &Db, member: Option<String>) -> anyhow::Result<()> {
     let Some(member) = member
@@ -138,7 +144,7 @@ async fn mm_funds(db: &Db, member: Option<String>) -> anyhow::Result<()> {
         return Ok(());
     };
     let mut posted = 0;
-    for (code, units) in MM_FUNDS {
+    for (wallet, code, units, key) in MM_FUNDS {
         let mut tx = db.pool().begin().await?;
         let asset: Option<(uuid::Uuid, i16)> =
             sqlx::query_as("SELECT id, scale FROM assets WHERE code = $1 AND enabled")
@@ -152,10 +158,9 @@ async fn mm_funds(db: &Db, member: Option<String>) -> anyhow::Result<()> {
             );
             continue;
         };
-        let key = format!("seed:mm-funds:{code}");
         let done: i64 =
             sqlx::query_scalar("SELECT count(*) FROM ledger_entries WHERE idempotency_key = $1")
-                .bind(&key)
+                .bind(key)
                 .fetch_one(&mut *tx)
                 .await?;
         if done > 0 {
@@ -169,15 +174,15 @@ async fn mm_funds(db: &Db, member: Option<String>) -> anyhow::Result<()> {
         .fetch_one(&mut *tx)
         .await?;
         // the two accounts, opened with a zero balance row the first time
-        let system_account = open_account(&mut tx, None, asset_id).await?;
-        let member_account = open_account(&mut tx, Some(member), asset_id).await?;
+        let system_account = open_account(&mut tx, None, asset_id, wallet).await?;
+        let member_account = open_account(&mut tx, Some(member), asset_id, wallet).await?;
         let entry = ids::new();
         let at: chrono::DateTime<chrono::Utc> = sqlx::query_scalar("SELECT now()")
             .fetch_one(&mut *tx)
             .await?;
         sqlx::query("INSERT INTO ledger_entries (id, idempotency_key, kind, reference, created_at) VALUES ($1, $2, 'transfer', 'seed:mm-funds', $3)")
             .bind(entry)
-            .bind(&key)
+            .bind(key)
             .bind(at)
             .execute(&mut *tx)
             .await?;
@@ -208,19 +213,21 @@ async fn mm_funds(db: &Db, member: Option<String>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The credit-normal `available` account of the spot wallet, real book: the member's, or the system
+/// The credit-normal `available` account of `wallet` (`spot` or `futures`), real book: the member's, or the system
 /// account `mm` when `member` is `None`; opened with a zero balance row the first time (LED-12).
 async fn open_account(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     member: Option<uuid::Uuid>,
     asset_id: uuid::Uuid,
+    wallet: &str,
 ) -> anyhow::Result<uuid::Uuid> {
     let existing: Option<uuid::Uuid> = sqlx::query_scalar(
-        "SELECT id FROM ledger_accounts WHERE owner_user_id IS NOT DISTINCT FROM $1          AND system_name IS NOT DISTINCT FROM $2 AND asset_id = $3 AND book = 'real'          AND wallet_type = 'spot' AND sub_balance = 'available'",
+        "SELECT id FROM ledger_accounts WHERE owner_user_id IS NOT DISTINCT FROM $1          AND system_name IS NOT DISTINCT FROM $2 AND asset_id = $3 AND book = 'real'          AND wallet_type = $4 AND sub_balance = 'available'",
     )
     .bind(member)
     .bind(member.is_none().then_some("mm"))
     .bind(asset_id)
+    .bind(wallet)
     .fetch_optional(&mut **tx)
     .await?;
     if let Some(id) = existing {
@@ -228,12 +235,13 @@ async fn open_account(
     }
     let id = ids::new();
     sqlx::query(
-        "INSERT INTO ledger_accounts (id, owner_user_id, system_name, asset_id, book, wallet_type,          sub_balance, normal_side) VALUES ($1, $2, $3, $4, 'real', 'spot', 'available', 'credit')",
+        "INSERT INTO ledger_accounts (id, owner_user_id, system_name, asset_id, book, wallet_type,          sub_balance, normal_side) VALUES ($1, $2, $3, $4, 'real', $5, 'available', 'credit')",
     )
     .bind(id)
     .bind(member)
     .bind(member.is_none().then_some("mm"))
     .bind(asset_id)
+    .bind(wallet)
     .execute(&mut **tx)
     .await?;
     sqlx::query("INSERT INTO ledger_balances (account_id, balance, version, updated_at) VALUES ($1, 0, 0, now())")

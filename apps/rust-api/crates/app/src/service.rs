@@ -108,8 +108,8 @@ pub(crate) async fn engine(
     Ok(())
 }
 
-/// The market-maker bot of `oxb_mod_paper` (EXC-20, PAP-10, PAP-11) on spot's use cases and the
-/// index log. Disabled, it only waits, like the other skeleton services.
+/// The market-maker bot of `oxb_mod_paper` (EXC-20, PAP-10, PAP-11) on spot's and futures' use
+/// cases and the index log. Disabled, it only waits, like the other skeleton services.
 async fn mm_bot(
     cfg: &Config,
     stop: impl std::future::Future<Output = ()>,
@@ -121,7 +121,7 @@ async fn mm_bot(
         return Ok(());
     }
     let rt = Runtime::build(cfg.clone()).await?;
-    let orders = Arc::new(crate::adapters::PaperSpotOrders::new(&rt.deps, cfg));
+    let orders = Arc::new(crate::adapters::PaperOrders::new(&rt.deps, cfg));
     let index = Arc::new(crate::adapters::PaperIndex::new(&rt.deps));
     oxb_mod_paper::mm_bot::run(mm, orders, index, stop).await;
     Ok(())

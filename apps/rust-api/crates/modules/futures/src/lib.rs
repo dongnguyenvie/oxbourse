@@ -93,6 +93,11 @@ impl FuturesModule {
 }
 
 impl FuturesModule {
+    /// The module's use cases, for an adapter that forwards to them (ENG-583).
+    pub fn use_cases(&self) -> Arc<UseCases> {
+        Arc::clone(&self.cases)
+    }
+
     /// The `risk` service of the perp markets (RSK-28) on this module's use cases until `stop`
     /// resolves: mark, funding, liquidation and triggers ([`app::run_risk`]); the role that starts
     /// it hands over the perp books of the market-data module (`board`).
