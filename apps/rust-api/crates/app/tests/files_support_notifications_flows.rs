@@ -2,6 +2,8 @@
 //! webhooks, support mail, campaigns, push delivery and the listeners. The real modules on a
 //! Postgres migrated by `oxb_bin_cli migrate` (`TEST_DATABASE_URL`, skipped when unset), the object
 //! store, the push sender and the mailer replaced by the testkit doubles, driven in process.
+//! Each test has a database of its own: a relay claims any row of the outbox, so on a shared one a
+//! neighbour can take a test's event into its queue and end before the job runs.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -17,7 +19,9 @@ use oxb_infra_queue::QueueExt;
 use oxb_infra_security::{AUDIENCE_ADMIN, AUDIENCE_MEMBER, Claims};
 use oxb_kernel_config::{Config, Vars};
 use oxb_kernel_http::{HttpSettings, Readiness};
-use oxb_kernel_testkit::{CaptureMailer, MemoryStore, email, seed_session, seed_user};
+use oxb_kernel_testkit::{
+    CaptureMailer, IsolatedDb, MemoryStore, email, isolated_db, seed_session, seed_user,
+};
 use oxb_mod_notifications::app::{email_hash, sign_unsubscribe_token};
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -31,8 +35,9 @@ struct Rig {
     rt: Runtime,
     store: Arc<MemoryStore>,
     mailer: Arc<CaptureMailer>,
-    _workers: oxb_infra_queue::Workers,
-    _relay: oxb_infra_events::RelayHandle,
+    workers: oxb_infra_queue::Workers,
+    relay: oxb_infra_events::RelayHandle,
+    own_db: IsolatedDb,
 }
 
 struct Resp {
@@ -45,9 +50,9 @@ async fn rig() -> Option<Rig> {
         .with_test_writer()
         .with_env_filter("warn")
         .try_init();
-    let url = std::env::var("TEST_DATABASE_URL").ok()?;
+    let own_db = isolated_db().await?;
     let pairs = [
-        ("DATABASE_URL", url.as_str()),
+        ("DATABASE_URL", own_db.url()),
         ("AUTH_OTP_SECRET", "otp-secret-otp-secret-otp-secret"),
         ("SMTP_HOST", ""),
         ("S3_BUCKET", "test-bucket"),
@@ -96,8 +101,9 @@ async fn rig() -> Option<Rig> {
         rt,
         store,
         mailer,
-        _workers: workers,
-        _relay: relay,
+        workers,
+        relay,
+        own_db,
     })
 }
 
@@ -118,6 +124,14 @@ fn octet() -> u8 {
 }
 
 impl Rig {
+    /// Stops the background tasks and drops the test's database.
+    async fn close(self) {
+        self.relay.shutdown(Duration::from_secs(2)).await;
+        self.workers.shutdown().await;
+        self.rt.deps.db.pool().close().await;
+        self.own_db.drop_database().await;
+    }
+
     async fn raw(
         &self,
         method: &str,
@@ -316,6 +330,7 @@ async fn upload_confirm_happy_path() {
         )
         .await;
     assert_eq!(c.status, 401, "{:?}", c.body);
+    r.close().await;
 }
 
 #[tokio::test]
@@ -350,6 +365,7 @@ async fn upload_confirm_rejects_size_and_type_mismatch() {
         .await
         .unwrap();
     assert_eq!(st, "PENDING");
+    r.close().await;
 }
 
 #[tokio::test]
@@ -387,6 +403,7 @@ async fn cleanup_retires_old_orphans_and_their_objects() {
         1
     );
     assert!(r.store.contains(&fresh_key));
+    r.close().await;
 }
 
 // ---- webhooks -----------------------------------------------------------------------------
@@ -439,6 +456,7 @@ async fn one_click_unsubscribe_opts_out() {
         .unwrap(),
         "ONE_CLICK"
     );
+    r.close().await;
 }
 
 #[tokio::test]
@@ -526,6 +544,7 @@ async fn provider_events_webhook() {
         .await,
         1
     );
+    r.close().await;
 }
 
 #[tokio::test]
@@ -544,6 +563,7 @@ async fn ses_webhook_refuses_without_topic_or_signature() {
         .await;
     assert_eq!(resp.status, 401);
     let _ = &r.mailer;
+    r.close().await;
 }
 
 // ---- campaigns ----------------------------------------------------------------------------
@@ -693,6 +713,7 @@ async fn campaign_schedule_dispatch_and_send_reach_consenting_members_only() {
         )
         .await;
     assert_eq!(u.status, 200);
+    r.close().await;
 }
 
 #[tokio::test]
@@ -731,6 +752,7 @@ async fn cancel_of_a_scheduled_campaign_stops_its_dispatch() {
             .unwrap(),
         "DRAFT"
     );
+    r.close().await;
 }
 
 // ---- listeners ----------------------------------------------------------------------------
@@ -812,6 +834,7 @@ async fn listeners_drop_tokens_and_are_idempotent_on_replay() {
                 == 0
     })
     .await;
+    r.close().await;
 }
 
 // ---- push tokens --------------------------------------------------------------------------
@@ -859,6 +882,7 @@ async fn stale_tokens_are_purged_after_90_days() {
     })
     .await;
     assert!(exists(fresh).await);
+    r.close().await;
 }
 
 // ---- support mail ---------------------------------------------------------------------------
@@ -901,6 +925,7 @@ async fn support_request_mails_the_inbox_and_the_requester_and_the_close_reply()
     until("reply mailed", || async { r.mailer.to(&addr).len() == 2 }).await;
     // closing without replyToMember sends nothing more
     assert_eq!(r.mailer.to(INBOX).len(), 1);
+    r.close().await;
 }
 
 #[tokio::test]
@@ -934,4 +959,5 @@ async fn campaign_test_send_goes_to_the_admins_own_address() {
         .await,
         0
     );
+    r.close().await;
 }

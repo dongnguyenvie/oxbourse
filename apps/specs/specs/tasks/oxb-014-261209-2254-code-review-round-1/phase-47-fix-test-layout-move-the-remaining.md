@@ -10,15 +10,16 @@ brainstorm: no
 priority: P1
 owner: Dong Nguyen
 branch: task/oxb-14-47
-blocked_by: []
+blocked_by: [OXB-14.50]
 fixes: OXB-14.29
 specs: [SEC-9, LED-20, SPT-14, ENG-592]
 created: 2026-12-10
 updated: "2026-12-10"
 order: 47
 started: "2026-12-10"
-finished: "2026-12-10"
 minutes: 0
+rerun: yes
+finished: "2026-12-10"
 ---
 
 # OXB-14.47 Fix: test layout: move the remaining DB tests out of src/
@@ -52,3 +53,5 @@ Plan: [OXB-14](./plan) · found by [OXB-14.29](./phase-29-test-layout-shared-fak
 
 - 2026-12-10 todo → in-progress (Dong Nguyen)
 - 2026-12-10 in-progress → done (Dong Nguyen) in 0m: DB tests of files, notifications, support, users and infra/audit moved to each crate's tests/ (harness in tests/harness, compiled by the unit tests too as in 14.29); items the moved tests reach became pub
+- 2026-12-10 done → blocked (Dong Nguyen): waiting for OXB-14.50
+- 2026-12-10 blocked → done (Dong Nguyen)
