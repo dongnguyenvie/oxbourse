@@ -64,6 +64,9 @@ pub enum TriggerExpiry {
     PositionClosed,
     /// A liquidation of the member's position (RSK-24).
     Liquidation,
+    /// An order that may open fired with a hold that covers none of its lots against the
+    /// position then (RSK-7, FUT-19).
+    Margin,
 }
 
 impl TriggerExpiry {
@@ -74,6 +77,7 @@ impl TriggerExpiry {
             Self::ParentEnded => "parent_ended",
             Self::PositionClosed => "position_closed",
             Self::Liquidation => "liquidation",
+            Self::Margin => "insufficient_margin",
         }
     }
 }

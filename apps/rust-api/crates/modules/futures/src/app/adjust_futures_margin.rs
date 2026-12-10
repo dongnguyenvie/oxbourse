@@ -137,11 +137,14 @@ impl UseCases {
         if !infra::insert_change(
             &mut tx,
             input.member_id,
-            &market.symbol,
-            &input.idempotency_key,
-            input.change.as_str(),
-            &amount.to_string(),
-            None,
+            &infra::NewChange {
+                symbol: &market.symbol,
+                key: &input.idempotency_key,
+                kind: input.change.as_str(),
+                amount: &amount.to_string(),
+                leverage: None,
+                position_side: side.as_str(),
+            },
             now,
         )
         .await?
@@ -197,7 +200,8 @@ impl UseCases {
         Ok(view)
     }
 
-    /// The position after a change made under this key before, or `IDEMPOTENCY_CONFLICT`.
+    /// The position after a change made under this key before, or `IDEMPOTENCY_CONFLICT` when the
+    /// kind, symbol, amount or position side differs (XAP-2, RSK-53).
     async fn repeated_margin(
         &self,
         input: &AdjustFuturesMarginInput,
@@ -210,7 +214,8 @@ impl UseCases {
         };
         let same = change.kind == input.change.as_str()
             && change.symbol == input.symbol
-            && super::gateway::minor(&change.amount, "amount").ok() == Some(amount);
+            && super::gateway::minor(&change.amount, "amount").ok() == Some(amount)
+            && change.position_side == input.position_side.unwrap_or(PositionSide::Both).as_str();
         if !same {
             return Err(AppError::conflict(
                 codes::IDEMPOTENCY_CONFLICT,

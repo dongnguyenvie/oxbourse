@@ -5,7 +5,7 @@
 //! Units: tick 0.1, step 0.001, USDT scale 6 (one lot at one tick = 100 minor units), so
 //! 1 BTC = 1 000 lots and 50 000 USDT = 500 000 ticks.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::CrossHolder;
 use crate::domain::{
@@ -49,6 +49,7 @@ fn liq_symbol(symbol: &str, last: Option<(u64, u64)>) -> LiqSymbol {
             seq,
         }),
         hedge: HedgeLiquidators::new(config(), 1),
+        sent: BTreeMap::new(),
     }
 }
 
@@ -564,4 +565,219 @@ fn hedge_sides_have_trigger_books_of_their_own() {
         }]
     );
     assert_eq!(books.of(PositionSide::Long).iter().count(), 1);
+}
+
+/// One mark tick of AAA in `liq`'s symbol, as the service runs it: the episodes ahead of it and
+/// each liquidation started (RSK-28).
+fn run_tick(
+    liq: &mut super::risk_service::Liq,
+    positions: &BTreeMap<MemberId, Isolated>,
+    seq: u64,
+) -> (
+    Vec<Liquidation>,
+    BTreeMap<(PositionSide, MemberId), oxb_engine_risk::Episode>,
+) {
+    let s = liq.symbols.get_mut(AAA).unwrap();
+    let before = s.episodes();
+    let ls = s
+        .liquidator
+        .on_mark_with(
+            tick(44_000, seq),
+            &s.tiers,
+            s.units,
+            positions,
+            &BTreeMap::new(),
+            &mut TriggerBook::new(),
+        )
+        .unwrap();
+    for l in &ls {
+        s.started(PositionSide::Both, l);
+    }
+    (ls, before)
+}
+
+fn liq_state() -> super::risk_service::Liq {
+    super::risk_service::Liq {
+        symbols: state(None, None),
+        ends: BTreeMap::new(),
+    }
+}
+
+/// RSK-28 (OXB-15.2): an order whose end event the service never saw (a follower restarted past
+/// it, or a record with no events) is freed once `evt.perp.<shard>` is read past its close, so
+/// the member is liquidated again instead of waiting until a restart.
+#[test]
+fn a_liquidation_whose_end_was_missed_is_freed_once_its_close_is_read_past() {
+    let mut liq = liq_state();
+    let (_, m) = member(1);
+    let positions = BTreeMap::from([(m, iso(&state_of(1_500, 50_000, 7_500, 10)))]);
+    let (full, _) = run_tick(&mut liq, &positions, 10);
+    assert_eq!(full[0].stage, LiquidationStage::Full);
+    // the close is stored at 7 of cmd.perp.0; the end follower has read through 5
+    liq.read_through(0, 5);
+    liq.symbols
+        .get_mut(AAA)
+        .unwrap()
+        .appended(full[0].order_id, 7, Some(5));
+    assert!(run_tick(&mut liq, &positions, 11).0.is_empty(), "in flight");
+    // record 7 carried no end of the order (missed): reading past it frees the member
+    liq.read_through(0, 7);
+    assert!(liq.symbols[AAA].sent.is_empty());
+    let (market, _) = run_tick(&mut liq, &positions, 12);
+    assert_eq!(market[0].stage, LiquidationStage::FullMarket);
+
+    // a close whose record was read before its append answered is freed at once
+    let s = liq.symbols.get_mut(AAA).unwrap();
+    s.appended(market[0].order_id, 9, Some(9));
+    assert!(s.sent.is_empty());
+    assert_eq!(run_tick(&mut liq, &positions, 13).0.len(), 1);
+}
+
+/// RSK-28 (OXB-15.2): a stage none of whose commands were appended goes back to the episode
+/// ahead of its tick; one whose close append failed stays in flight and is appended again.
+#[test]
+fn a_stage_not_sent_is_reverted_and_an_unknown_close_is_sent_again() {
+    let mut liq = liq_state();
+    let (_, m) = member(1);
+    let positions = BTreeMap::from([(m, iso(&state_of(1_500, 50_000, 7_500, 10)))]);
+    let (full, before) = run_tick(&mut liq, &positions, 10);
+    // the decision record failed: undone, decided again on the next tick
+    liq.symbols
+        .get_mut(AAA)
+        .unwrap()
+        .revert(PositionSide::Both, &full[0], &before);
+    assert!(liq.symbols[AAA].sent.is_empty());
+    assert_eq!(liq.symbols[AAA].episodes().len(), 0);
+    let (again, _) = run_tick(&mut liq, &positions, 11);
+    assert_eq!(again[0].stage, LiquidationStage::Full);
+
+    // the close append failed (unknown outcome): still in flight, listed to append again
+    let s = liq.symbols.get_mut(AAA).unwrap();
+    let unsent = s.unsent();
+    assert_eq!(unsent.len(), 1);
+    assert_eq!(unsent[0].liquidation, again[0]);
+    assert!(run_tick(&mut liq, &positions, 12).0.is_empty(), "in flight");
+    // appended again (the log answers the earlier sequence for a stored id), then read past
+    liq.symbols
+        .get_mut(AAA)
+        .unwrap()
+        .appended(again[0].order_id, 20, None);
+    assert!(liq.symbols[AAA].unsent().is_empty());
+    liq.read_through(0, 20);
+    assert_eq!(
+        run_tick(&mut liq, &positions, 13).0[0].stage,
+        LiquidationStage::FullMarket
+    );
+}
+
+/// RSK-28 (OXB-15.3): a close whose append left it unknown is not appended again once its
+/// position is flat as stored: its first copy was stored and settled, and a second copy past the
+/// log's duplicate window would close a position that is already closed.
+#[tokio::test]
+async fn an_unknown_close_of_a_closed_position_is_not_appended_again() {
+    use oxb_infra_eventlog::{EventLog, Subject, memory::MemoryEventLog};
+
+    let log = MemoryEventLog::new();
+    let cmd = Subject::cmd(super::risk_service::PERP_ENGINE, 0).unwrap();
+    let mut liq = liq_state();
+    let (_, m) = member(1);
+    let positions = BTreeMap::from([(m, iso(&state_of(1_500, 50_000, 7_500, 10)))]);
+    let (full, _) = run_tick(&mut liq, &positions, 10);
+    assert_eq!(
+        liq.symbols[AAA].unsent().len(),
+        1,
+        "the close append failed"
+    );
+    let state = std::sync::Arc::new(tokio::sync::Mutex::new(liq));
+
+    // still open as stored: appended again (cancel and close)
+    super::risk_service::resend_unsent(
+        &log,
+        &state,
+        AAA,
+        (&positions, &HedgePositions::default()),
+        &BTreeSet::new(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(log.last_seq(&cmd).await.unwrap(), 2);
+    assert!(state.lock().await.symbols[AAA].unsent().is_empty());
+
+    // the same close unknown again, its position now flat as stored: ended, nothing appended
+    state
+        .lock()
+        .await
+        .symbols
+        .get_mut(AAA)
+        .unwrap()
+        .started(PositionSide::Both, &full[0]);
+    super::risk_service::resend_unsent(
+        &log,
+        &state,
+        AAA,
+        (&BTreeMap::new(), &HedgePositions::default()),
+        &BTreeSet::new(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(log.last_seq(&cmd).await.unwrap(), 2);
+    assert!(
+        state.lock().await.symbols[AAA].sent.is_empty(),
+        "the member is freed"
+    );
+
+    // unknown again on a position still open as stored, but the projector recorded the order as
+    // applied (its first copy was stored): ended, nothing appended (RSK-28)
+    state
+        .lock()
+        .await
+        .symbols
+        .get_mut(AAA)
+        .unwrap()
+        .started(PositionSide::Both, &full[0]);
+    super::risk_service::resend_unsent(
+        &log,
+        &state,
+        AAA,
+        (&positions, &HedgePositions::default()),
+        &BTreeSet::from([full[0].order_id.0]),
+    )
+    .await
+    .unwrap();
+    assert_eq!(log.last_seq(&cmd).await.unwrap(), 2);
+    let liq = state.lock().await;
+    assert!(liq.symbols[AAA].sent.is_empty(), "the member is freed");
+}
+
+/// RSK-28, RSK-53: a hedge side's stage goes back to that side's episode, the other untouched.
+#[test]
+fn a_hedge_stage_not_sent_goes_back_on_its_own_side() {
+    let mut s = liq_symbol(AAA, None);
+    let (_, m) = member(1);
+    let hedged = HedgePositions {
+        long: BTreeMap::from([(m, iso(&state_of(1_500, 50_000, 7_500, 10)))]),
+        short: BTreeMap::from([(m, iso(&state_of(-1_500, 38_000, 7_500, 10)))]),
+    };
+    let before = s.episodes();
+    let ls = s
+        .hedge
+        .on_mark(
+            tick(44_000, 10),
+            &s.tiers,
+            s.units,
+            &hedged,
+            &CrossVerdicts::default(),
+            &mut super::risk_service_hedge::SideBooks::default(),
+        )
+        .unwrap();
+    assert_eq!(ls.len(), 2);
+    for (side, l) in &ls {
+        s.started(*side, l);
+    }
+    let (side, long) = &ls[0];
+    assert_eq!(*side, PositionSide::Long);
+    s.revert(*side, long, &before);
+    let left: Vec<_> = s.episodes().into_keys().collect();
+    assert_eq!(left, vec![(PositionSide::Short, m)]);
+    assert_eq!(s.sent.len(), 1);
 }

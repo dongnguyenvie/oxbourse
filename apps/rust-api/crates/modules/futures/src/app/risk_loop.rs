@@ -21,7 +21,7 @@ use super::{
 use crate::domain::{
     FundingApplication, MarginOrder, MarginType, Market, PositionSide, PositionState,
     RestingReduceOnly, RiskSpec, Side, cross_funding_effect, fund_shortfall, funding_effect,
-    hold_reference, insurance_account,
+    hold_reference, insurance_account, stored_order_id,
 };
 use crate::infra::{self, OrderRow};
 
@@ -134,6 +134,26 @@ impl UseCases {
                 ))
             })
             .collect()
+    }
+
+    /// The liquidation orders of `symbol` among `ids` the projector applied
+    /// (`futures_liquidation_orders`, RSK-28).
+    ///
+    /// # Errors
+    /// A database error.
+    pub async fn applied_liquidation_orders(
+        &self,
+        symbol: &str,
+        ids: &[u64],
+    ) -> Result<std::collections::BTreeSet<u64>, AppError> {
+        let stored: Vec<i64> = ids.iter().map(|&id| stored_order_id(id)).collect();
+        Ok(
+            infra::applied_liquidation_orders(self.db.conn(), symbol, &stored)
+                .await?
+                .into_iter()
+                .map(|id| id.cast_unsigned())
+                .collect(),
+        )
     }
 
     /// Applies the payments of a stored funding event once (RSK-34): in one transaction, each
@@ -349,11 +369,32 @@ impl UseCases {
     }
 }
 
-/// The member's resting reduce-only orders on the market that `position`, the position of
+/// The member's working orders on the market that `position`, the position of `position_side`,
+/// leaves too large, oldest first, in the caller's transaction: the reduce-only excess of FUT-10
+/// and the margin excess of RSK-7 ([`margin_excess_on`]). Each is cancelled on `cmd.perp.<shard>`
+/// once the transaction commits.
+pub(crate) async fn excess_on(
+    tx: &mut Tx<'_>,
+    risk: &dyn Risk,
+    market: &Market,
+    (position, position_side): (&PositionState, PositionSide),
+    member: Uuid,
+) -> Result<Vec<u64>, AppError> {
+    let mut out =
+        reduce_only_excess_on(tx, risk, market, (position, position_side), member).await?;
+    out.extend(margin_excess_on(tx, risk, market, (position, position_side), member).await?);
+    out.sort_unstable();
+    out.dedup();
+    Ok(out)
+}
+
+/// The member's reduce-only orders on the market that `position`, the position of
 /// `position_side`, leaves too large (FUT-10), oldest first, in the caller's transaction. Only the
 /// orders on that side count against it (RSK-53: a hedge order that closes its side is
-/// reduce-only; one-way orders are side `both`).
-pub(crate) async fn reduce_only_excess_on(
+/// reduce-only; one-way orders are side `both`). An order on its way to the book (`pending`, a
+/// fired conditional order) counts as working, so two fired reduce-only orders never close more
+/// than the position (RSK-53); one waiting for its trigger does not (FUT-18).
+async fn reduce_only_excess_on(
     tx: &mut Tx<'_>,
     risk: &dyn Risk,
     market: &Market,
@@ -362,9 +403,7 @@ pub(crate) async fn reduce_only_excess_on(
 ) -> Result<Vec<u64>, AppError> {
     let mut resting = Vec::new();
     for order in infra::open_orders_for_update(tx, member, &market.symbol).await? {
-        // resting orders only: not on its way to the book, not waiting for a trigger (FUT-18)
         if !order.reduce_only
-            || order.status == "pending"
             || order.status == "untriggered"
             || order.position_side != position_side.as_str()
         {
@@ -381,4 +420,62 @@ pub(crate) async fn reduce_only_excess_on(
         return Ok(Vec::new());
     }
     risk.reduce_only_excess(position, &resting)
+}
+
+/// The member's resting orders on the market that may open, whose hold left no longer covers the
+/// order margin of their unfilled lots against `position` (RSK-7: the opening lots at the order's
+/// margin price and leverage, a hedge order opening its side in full, RSK-53), in the caller's
+/// transaction: the position they were held against changed (a fill of another order, a
+/// liquidation, an ADL), so they would open more than their hold pays for. The hold may fall
+/// short of the margin by the rounding of the fills it paid (⌈⌉ per fill, at most 2 minor units
+/// each), which is not an excess. An order on its way to the book or waiting for its trigger is
+/// not checked here (a fired order is sized at its fire, FUT-19).
+pub(crate) async fn margin_excess_on(
+    tx: &mut Tx<'_>,
+    risk: &dyn Risk,
+    market: &Market,
+    (position, position_side): (&PositionState, PositionSide),
+    member: Uuid,
+) -> Result<Vec<u64>, AppError> {
+    let spec = risk_spec(market)?;
+    let mut out = Vec::new();
+    for order in infra::open_orders_for_update(tx, member, &market.symbol).await? {
+        if order.reduce_only
+            || order.status == "untriggered"
+            || order.status == "pending"
+            || order.position_side != position_side.as_str()
+        {
+            continue;
+        }
+        let lots = remaining_lots(market, &order)?;
+        if lots == 0 {
+            continue;
+        }
+        let side = Side::parse(&order.side).ok_or_else(|| AppError::internal("bad side"))?;
+        let leverage = u32::try_from(order.leverage).map_err(AppError::internal)?;
+        let flat = PositionState::flat(leverage);
+        let against = if position_side.is_hedge() {
+            &flat
+        } else {
+            position
+        };
+        let required = risk.order_margin(
+            &spec,
+            against,
+            &MarginOrder {
+                side,
+                ticks: u64::try_from(order.margin_price_ticks).map_err(AppError::internal)?,
+                lots,
+                reduce_only: false,
+            },
+            leverage,
+        )?;
+        let left =
+            minor(&order.hold_amount, "hold_amount")? - minor(&order.hold_taken, "hold_taken")?;
+        let filled = i128::from(lots_of(market, &order.executed_quantity)?);
+        if required > left + 2 * (filled + 1) {
+            out.push(u64::try_from(order.id).map_err(AppError::internal)?);
+        }
+    }
+    Ok(out)
 }

@@ -40,9 +40,16 @@ fn text(d: Option<Decimal>) -> Option<String> {
     d.map(|d| d.normalize().to_string())
 }
 
-/// Whether a stored order is the same request as `input` on `side` (XAP-2, RSK-53). A reduce-only
-/// `limit` / `market` order may have been resized down (FUT-9), so its quantity is not compared.
-fn same_request(row: &OrderRow, input: &PlaceFuturesOrderInput, side: PositionSide) -> bool {
+/// Whether a stored order is the same request as `input` on `side` (XAP-2, RSK-53), its attached
+/// TP/SL stop prices (`attached`: the stored take-profit and stop-loss, FUT-8) included. A
+/// reduce-only `limit` / `market` order may have been resized down (FUT-9), so its quantity is not
+/// compared.
+fn same_request(
+    row: &OrderRow,
+    input: &PlaceFuturesOrderInput,
+    side: PositionSide,
+    attached: (Option<Decimal>, Option<Decimal>),
+) -> bool {
     let r = &input.request;
     let eq = |stored: &Option<String>, given: Option<Decimal>| {
         stored.as_deref().and_then(|s| s.parse::<Decimal>().ok()) == given
@@ -71,6 +78,7 @@ fn same_request(row: &OrderRow, input: &PlaceFuturesOrderInput, side: PositionSi
         && (resized || row.quantity.parse::<Decimal>().ok() == quantity)
         && row.client_order_id == input.client_order_id
         && row.position_side == side.as_str()
+        && attached == (r.take_profit_price, r.stop_loss_price)
 }
 
 /// The position side of an order in the member's mode (RSK-53), and the request as hedge mode
@@ -307,7 +315,17 @@ impl UseCases {
         else {
             return Ok(None);
         };
-        if !same_request(&row, input, side) {
+        // the attached TP/SL are stored under the key with `:tp` / `:sl` (FUT-8)
+        let mut attached = [None, None];
+        for (slot, suffix) in attached.iter_mut().zip(["tp", "sl"]) {
+            let key = format!("{}:{suffix}", input.idempotency_key);
+            *slot = infra::order_by_key(self.db.conn(), input.member_id, &key)
+                .await?
+                .filter(|child| child.parent_order_id == Some(row.id))
+                .and_then(|child| child.stop_price)
+                .and_then(|p| p.parse::<Decimal>().ok());
+        }
+        if !same_request(&row, input, side, (attached[0], attached[1])) {
             return Err(AppError::conflict(
                 codes::IDEMPOTENCY_CONFLICT,
                 "this Idempotency-Key was used for another order",
