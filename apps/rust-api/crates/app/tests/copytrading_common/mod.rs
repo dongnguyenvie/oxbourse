@@ -75,6 +75,9 @@ pub struct TestVenue {
     by_key: Mutex<HashMap<(Uuid, String), (CopyOrder, CopyPlaced)>>,
     /// Leverage changes asked of the venue (wallet, symbol, leverage).
     pub leverages: Mutex<Vec<(Uuid, String, u32)>>,
+    /// Wallets whose leverage change the venue refuses (422, as `setFuturesLeverage` answers a
+    /// leverage above the bracket, RSK-10).
+    pub refuse_leverage: Mutex<HashSet<Uuid>>,
     pub behaviour: Mutex<HashMap<Uuid, Behaviour>>,
     /// Wallets whose margin transfer fails with a database error that aborts the transaction.
     pub abort_fund: Mutex<HashSet<Uuid>>,
@@ -132,6 +135,10 @@ impl MirrorVenue for TestVenue {
         limit: i64,
     ) -> Result<Vec<VenueFill>, AppError> {
         self.real.lead_fills(account, cursors, limit).await
+    }
+
+    async fn lead_adl_fills(&self, account: Uuid, limit: i64) -> Result<Vec<VenueFill>, AppError> {
+        self.real.lead_adl_fills(account, limit).await
     }
 
     async fn market(&self, symbol: &str) -> Result<Option<VenueMarket>, AppError> {
@@ -211,6 +218,12 @@ impl MirrorVenue for TestVenue {
         leverage: u32,
         _key: &str,
     ) -> Result<(), AppError> {
+        if self.refuse_leverage.lock().unwrap().contains(&wallet) {
+            return Err(AppError::bad_request(
+                "LEVERAGE_TOO_HIGH",
+                "the leverage is above the bracket",
+            ));
+        }
         self.leverages
             .lock()
             .unwrap()
@@ -340,14 +353,25 @@ pub async fn start() -> Option<H> {
     let serial = SERIAL.lock().await;
     let app = app().await?;
     let clock = Arc::new(FixedClock::new(Utc::now()));
+    let symbol = format!("C{}USDT", hex(7));
+    let shard = 3_000_000 + i32::try_from(Uuid::new_v4().as_u128() % 1_000_000_000).unwrap();
     let mut deps = app.rt.deps.clone();
     deps.clock = clock.clone();
+    // the test's market is on the test's engine shard (EXC-23): the closes the copy wallets'
+    // futures accounts send through `placeFuturesOrder` (CPY-13, CPY-14) are stored
+    let mut config = (*deps.config).clone();
+    config
+        .engine
+        .shards
+        .insert(symbol.clone(), u32::try_from(shard).unwrap());
+    deps.config = Arc::new(config);
     let venue = Arc::new(TestVenue {
         real: CopytradingMirror::new(&deps),
         positions: Mutex::default(),
         orders: Mutex::default(),
         by_key: Mutex::default(),
         leverages: Mutex::default(),
+        refuse_leverage: Mutex::default(),
         behaviour: Mutex::default(),
         abort_fund: Mutex::default(),
         lead_leverage: Mutex::default(),
@@ -377,7 +401,6 @@ pub async fn start() -> Option<H> {
         .fetch_one(app.pool())
         .await
         .unwrap();
-    let symbol = format!("C{}USDT", hex(7));
     sqlx::query(
         "INSERT INTO futures_markets (symbol, base_code, settle_asset_id, settle_code, settle_scale, \
          tick_size, step_size, min_notional, taker_fee_bps) \
@@ -397,7 +420,6 @@ pub async fn start() -> Option<H> {
     .execute(app.pool())
     .await
     .unwrap();
-    let shard = 3_000_000 + i32::try_from(Uuid::new_v4().as_u128() % 1_000_000_000).unwrap();
     Some(H {
         _serial: serial,
         app,
