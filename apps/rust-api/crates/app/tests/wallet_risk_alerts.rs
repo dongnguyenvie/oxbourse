@@ -28,6 +28,7 @@ const ETH_ASSET: &str = "0192a000-0000-7000-8000-000000000001";
 const ETH_NETWORK: &str = "0192a000-0000-7000-8000-000000000101";
 const ETH: i128 = 1_000_000_000_000_000_000;
 const CHAIN_ID: i64 = 11_155_111;
+const USDT_ASSET: &str = "0192a000-0000-7000-8000-000000000002";
 
 fn pairs(url: &str) -> [(&str, &str); 4] {
     [
@@ -331,6 +332,75 @@ async fn a_trade_after_the_deposit_clears_the_untraded_flag() {
     )
     .await;
     assert!(!withdrawal_flags(&app, &m).await.contains(&untraded));
+
+    app.pool().close().await;
+    db.drop_database().await;
+}
+
+/// One binary order of the member on a fresh round of the first seeded symbol, created now.
+async fn binary_order(app: &App, member: &str, book: &str, status: &str) {
+    let now = app.rt.deps.clock.now();
+    let round = ids::new();
+    sqlx::query(
+        "INSERT INTO binary_rounds (id, symbol_id, opens_at, locks_at, settles_at, status, \
+         payout_rate) SELECT $1, s.id, t.o, t.o + interval '1 minute', \
+         t.o + interval '2 minutes', 'settled', s.payout_rate FROM binary_symbols s, \
+         (SELECT $2 - make_interval(mins => (random() * 1e6)::int) AS o) t \
+         ORDER BY s.code LIMIT 1",
+    )
+    .bind(round)
+    .bind(now)
+    .execute(app.pool())
+    .await
+    .unwrap();
+    let settled = status != "open";
+    sqlx::query(
+        "INSERT INTO binary_orders (id, user_id, round_id, symbol_id, book, side, stake, \
+         payout_rate, status, payout, idempotency_key, settled_at, created_at) \
+         SELECT $1, $2::uuid, r.id, r.symbol_id, $3, 'up', 1000000, r.payout_rate, \
+         $4::binary_order_status, CASE WHEN $5 THEN 0 END, $6, CASE WHEN $5 THEN $7 END, $7 \
+         FROM binary_rounds r WHERE r.id = $8",
+    )
+    .bind(ids::new())
+    .bind(member)
+    .bind(book)
+    .bind(status)
+    .bind(settled)
+    .bind(ids::new_string())
+    .bind(now)
+    .bind(round)
+    .execute(app.pool())
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn a_settled_real_binary_stake_counts_as_a_trade_of_its_asset() {
+    use oxb_mod_wallet::Trades as _;
+    let Some(db) = own_db().await else { return };
+    let app = admin_common::app_with(&pairs(db.url())).await.unwrap();
+    let m = member(&app).await;
+    let user: Uuid = m.id.parse().unwrap();
+    let usdt: Uuid = USDT_ASSET.parse().unwrap();
+    let trades = oxb_app::adapters::WalletLedgerTrades::new(&app.rt.deps);
+    let since = app.rt.deps.clock.now() - chrono::Duration::seconds(1);
+    let traded = || trades.traded_since(user, usdt, since);
+
+    // An open stake, a void refund and settled paper stakes are no trade.
+    binary_order(&app, &m.id, "real", "open").await;
+    binary_order(&app, &m.id, "real", "void").await;
+    binary_order(&app, &m.id, "paper", "won").await;
+    binary_order(&app, &m.id, "paper", "lost").await;
+    assert!(!traded().await.unwrap());
+
+    // A settled real stake is, for the binary quote asset only.
+    binary_order(&app, &m.id, "real", "lost").await;
+    assert!(traded().await.unwrap());
+    let eth: Uuid = ETH_ASSET.parse().unwrap();
+    assert!(!trades.traded_since(user, eth, since).await.unwrap());
+    // Placed before the deposit: no trade since.
+    let later = app.rt.deps.clock.now() + chrono::Duration::seconds(5);
+    assert!(!trades.traded_since(user, usdt, later).await.unwrap());
 
     app.pool().close().await;
     db.drop_database().await;
