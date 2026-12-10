@@ -46,6 +46,6 @@ pub(super) async fn remove_withdraw_address(
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: http: DELETE /v1/wallet/withdraw-addresses/{id} answers its contract and the problem codes"]
+    #[ignore = "test ticket: OXB-15.37: http: DELETE /v1/wallet/withdraw-addresses/{id} answers its contract and the problem codes"]
     fn remove_withdraw_address_http() {}
 }

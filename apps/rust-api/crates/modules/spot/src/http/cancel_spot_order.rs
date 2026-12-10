@@ -55,6 +55,6 @@ pub(super) async fn cancel_spot_order(
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: http: DELETE /v1/spot/orders/{orderId} answers its contract and the problem codes"]
+    #[ignore = "test ticket: OXB-15.37: http: DELETE /v1/spot/orders/{orderId} answers its contract and the problem codes"]
     fn cancel_spot_order_http() {}
 }

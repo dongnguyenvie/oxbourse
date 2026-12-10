@@ -57,6 +57,6 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: unit: failWithdrawal releases the hold from approved, signing and broadcast"]
+    #[ignore = "test ticket: OXB-15.37: unit: failWithdrawal releases the hold from approved, signing and broadcast"]
     fn fail_withdrawal_rules() {}
 }

@@ -60,9 +60,4 @@ pub(super) async fn get_spot_depth(
     }))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: GET /v1/spot/depth answers its contract and the problem codes"]
-    fn get_spot_depth_http() {}
-}
+// Tested through the router in `crates/app/tests/operations_http.rs` (OXB-15.32, ENG-444).

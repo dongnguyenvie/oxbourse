@@ -71,6 +71,6 @@ pub(super) async fn admin_approve_withdrawal(
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: http: POST /v1/admin/wallet/withdrawals/{id}/approve answers its contract and the problem codes"]
+    #[ignore = "test ticket: OXB-15.37: http: POST /v1/admin/wallet/withdrawals/{id}/approve answers its contract and the problem codes"]
     fn admin_approve_withdrawal_http() {}
 }

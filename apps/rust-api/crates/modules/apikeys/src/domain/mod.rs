@@ -106,11 +106,50 @@ pub fn member_refused(status: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::member_refused;
+    use super::*;
 
     #[test]
-    #[ignore = "test ticket: unit: label, allow-list, recvWindow and timestamp rules (XAP-6, XAP-7)"]
-    fn rules() {}
+    fn rules() {
+        // XAP-6: a label is trimmed, 1..=64 characters
+        assert_eq!(label("  bot  ").as_deref(), Some("bot"));
+        assert_eq!(label("   "), None);
+        assert!(
+            label(&"é".repeat(LABEL_MAX)).is_some(),
+            "characters, not bytes"
+        );
+        assert_eq!(label(&"a".repeat(LABEL_MAX + 1)), None);
+        // the allow-list compares canonical addresses; an empty list allows every IP
+        assert_eq!(canonical_ip("::ffff:10.0.0.1").as_deref(), Some("10.0.0.1"));
+        assert_eq!(canonical_ip("not-an-ip"), None);
+        let list = vec!["10.0.0.1".to_owned()];
+        assert!(ip_allowed(&[], "203.0.113.9"));
+        assert!(ip_allowed(&list, "::ffff:10.0.0.1"));
+        assert!(!ip_allowed(&list, "10.0.0.2"));
+        assert!(!ip_allowed(&list, "garbage"));
+        // XAP-7: recvWindow 1..=60000, 5000 by default
+        assert_eq!(recv_window(None).unwrap(), RECV_WINDOW_DEFAULT);
+        assert_eq!(recv_window(Some(RECV_WINDOW_MAX)).unwrap(), RECV_WINDOW_MAX);
+        for w in [0, -1, RECV_WINDOW_MAX + 1] {
+            assert_eq!(recv_window(Some(w)).unwrap_err().status(), 400, "{w}");
+        }
+        // at most 1 s ahead, at most the window old
+        let now = 1_000_000;
+        assert!(check_timestamp(now, now + FUTURE_SKEW_MS, 5_000).is_ok());
+        assert!(check_timestamp(now, now - 5_000, 5_000).is_ok());
+        for ts in [now + FUTURE_SKEW_MS + 1, now - 5_001] {
+            let e = check_timestamp(now, ts, 5_000).unwrap_err();
+            assert_eq!(
+                (e.status(), e.code()),
+                (401, "TIMESTAMP_OUT_OF_WINDOW"),
+                "{ts}"
+            );
+        }
+        // fresh keys and secrets
+        let key = new_api_key();
+        assert!(key.starts_with(API_KEY_PREFIX) && key.len() == 43, "{key}");
+        assert_eq!(new_secret().len(), 64);
+        assert_ne!(new_secret(), new_secret());
+    }
 
     #[test]
     fn banned_suspended_deleted_members_are_refused() {

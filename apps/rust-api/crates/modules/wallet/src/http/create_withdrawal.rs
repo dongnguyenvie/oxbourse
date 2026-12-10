@@ -93,6 +93,6 @@ pub(super) async fn create_withdrawal(
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: http: POST /v1/wallet/withdrawals answers its contract and the problem codes"]
+    #[ignore = "test ticket: OXB-15.37: http: POST /v1/wallet/withdrawals answers its contract and the problem codes"]
     fn create_withdrawal_http() {}
 }

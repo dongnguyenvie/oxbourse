@@ -79,6 +79,6 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: unit: cancelSpotOrder rules (SPT-8, SPT-9)"]
+    #[ignore = "test ticket: OXB-15.37: unit: cancelSpotOrder rules (SPT-8, SPT-9)"]
     fn cancel_spot_order_rules() {}
 }

@@ -257,6 +257,6 @@ pub async fn account(State(c): State<Arc<Compat>>, ctx: RequestContext, req: Req
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: compat signed endpoints answer the widespread shapes (XAP-30)"]
+    #[ignore = "test ticket: OXB-15.37: compat signed endpoints answer the widespread shapes (XAP-30)"]
     fn signed_endpoints() {}
 }

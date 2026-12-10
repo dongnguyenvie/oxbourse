@@ -53,9 +53,4 @@ pub(super) async fn set_withdraw_whitelist(
     }))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: PUT /v1/wallet/withdraw-whitelist answers its contract and the problem codes"]
-    fn set_withdraw_whitelist_http() {}
-}
+// Tested through the router in `crates/app/tests/operations_http.rs` (OXB-15.32, ENG-444).

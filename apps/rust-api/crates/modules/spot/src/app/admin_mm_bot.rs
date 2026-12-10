@@ -138,6 +138,6 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: unit: the kill switch is audited once per change (XAD-22)"]
+    #[ignore = "test ticket: OXB-15.37: unit: the kill switch is audited once per change (XAD-22)"]
     fn admin_mm_bot_rules() {}
 }

@@ -85,6 +85,6 @@ pub(super) async fn create_faucet_topup(
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: http: POST /v1/faucet/topups answers its contract and the problem codes"]
+    #[ignore = "test ticket: OXB-15.37: http: POST /v1/faucet/topups answers its contract and the problem codes"]
     fn create_faucet_topup_http() {}
 }

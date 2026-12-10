@@ -321,9 +321,4 @@ pub(crate) fn is_unique(e: &DbError) -> bool {
     e.constraint_kind() == Some(ConstraintKind::Unique)
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: placeSpotOrder rules (SPT-3, SPT-11, XAP-2, XAP-5)"]
-    fn place_spot_order_rules() {}
-}
+// Tested through the router in `crates/app/tests/spot_flows.rs` (OXB-15.32, ENG-444).

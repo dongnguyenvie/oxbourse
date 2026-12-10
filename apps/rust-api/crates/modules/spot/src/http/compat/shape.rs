@@ -89,6 +89,6 @@ pub fn order(o: &SpotOrder) -> Value {
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: unit: compat shapes (XAP-30)"]
+    #[ignore = "test ticket: OXB-15.37: unit: compat shapes (XAP-30)"]
     fn shapes() {}
 }

@@ -115,6 +115,6 @@ impl Module for FaucetModule {
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: router exposes the operations of the module under tag faucet"]
+    #[ignore = "test ticket: OXB-15.37: router exposes the operations of the module under tag faucet"]
     fn router_operations() {}
 }

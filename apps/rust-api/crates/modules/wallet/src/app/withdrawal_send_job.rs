@@ -637,6 +637,6 @@ fn sign_audit(before: &Withdrawal, after: &Withdrawal, s: &SignedWithdrawal) -> 
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: unit: sign once under the nonce lock, rebroadcast the stored bytes, confirm captures, revert fails"]
+    #[ignore = "test ticket: OXB-15.37: unit: sign once under the nonce lock, rebroadcast the stored bytes, confirm captures, revert fails"]
     fn withdrawal_send_rules() {}
 }
