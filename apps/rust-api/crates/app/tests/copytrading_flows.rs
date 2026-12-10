@@ -555,6 +555,27 @@ async fn batches_of_fifty_and_failure_isolation() {
             .await;
     }
     let groups = groups.into_inner().unwrap();
+    // A batch whose transaction failed releases its row locks once its connection is cleaned up,
+    // which a loaded machine can delay past the retry of its halves: those skip the still-locked
+    // wallet (SKIP LOCKED) and leave its copy pending. In production housekeeping wakes every
+    // wallet with a pending copy again (CPY-21); do the same here, on state, until none is left.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    loop {
+        let mut pending = Vec::new();
+        for w in &ordered {
+            if h.copies(*w).await.iter().any(|c| c.status == "pending") {
+                pending.push(*w);
+            }
+        }
+        if pending.is_empty() {
+            break;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "copies still pending: {pending:?}"
+        );
+        h.engine.work_chunk(&pending, &|_| {}).await;
+    }
     assert!(groups.iter().all(|g| *g <= BATCH), "{groups:?}");
     assert_eq!(
         groups[0], BATCH,
