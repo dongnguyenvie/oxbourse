@@ -9,6 +9,7 @@
 
 mod doubles;
 mod queue;
+mod template;
 
 pub use doubles::{CaptureMailer, FakePush, MemoryStore};
 pub use oxb_kernel_core::FixedClock;
@@ -107,8 +108,9 @@ impl IsolatedDb {
     }
 }
 
-/// A fresh migrated database of its own ([`IsolatedDb`]), or `None` when `TEST_DATABASE_URL` is
-/// not set (the suite prints that it is skipped).
+/// A fresh migrated database of its own ([`IsolatedDb`]), cloned from a template that is migrated
+/// once (ENG-610), or `None` when `TEST_DATABASE_URL` is not set (the suite prints that it is
+/// skipped).
 pub async fn isolated_db() -> Option<IsolatedDb> {
     let admin = db()?;
     let url = std::env::var("TEST_DATABASE_URL").ok()?;
@@ -116,29 +118,12 @@ pub async fn isolated_db() -> Option<IsolatedDb> {
         "isolated_{}",
         ids::new_string().replace('-', "_").to_lowercase()
     );
-    sqlx::query(&format!("CREATE DATABASE {name}"))
-        .execute(admin.pool())
-        .await
-        .expect("create the isolated database");
-    // the same server and credentials, another database name (the path before any `?`)
-    let (base, query) = url
-        .split_once('?')
-        .map_or((url.as_str(), ""), |(b, q)| (b, q));
-    let cut = base
-        .rfind('/')
-        .expect("TEST_DATABASE_URL has a database name");
-    let own = format!(
-        "{}/{name}{}{query}",
-        &base[..cut],
-        if query.is_empty() { "" } else { "?" }
-    );
+    template::clone_into(&url, &name).await;
+    let own = template::url_of(&url, &name);
     let mut opts = DbOptions::new(own.clone());
     opts.min_connections = 0;
     opts.max_connections = 5;
     let db = Db::connect_lazy(&opts).expect("isolated database url");
-    oxb_kernel_db::migrate_up(&db)
-        .await
-        .expect("migrate the isolated database");
     Some(IsolatedDb {
         db,
         admin,

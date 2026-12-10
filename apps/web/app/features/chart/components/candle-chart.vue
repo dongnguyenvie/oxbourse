@@ -201,7 +201,7 @@ onBeforeUnmount(() => {
         <p class="text-13 text-muted-foreground">{{ $t('chart.emptyHint') }}</p>
       </div>
     </div>
-    <p v-if="!loading && shownKind !== kind" class="px-3 py-1 text-xs text-muted-foreground">
+    <p v-if="!loading && !failure && shownKind !== kind" class="text-xs text-muted-foreground">
       {{ $t('chart.indexUntilFirstTrade') }}
     </p>
   </div>
