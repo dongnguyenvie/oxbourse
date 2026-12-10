@@ -14,6 +14,39 @@ use oxb_mod_ledger_port::{
 use crate::domain::{self, LedgerError, sql};
 use crate::infra::{self, EntryRow, EntryRows, KeyUse, PostingRows};
 
+/// One `transfer` of [`Ledger::transfer_many`]: `amount` minor units from `from` to `to` (same
+/// asset), keyed `key` (LED-20).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewTransfer {
+    pub from: AccountKey,
+    pub to: AccountKey,
+    pub amount: i128,
+    pub key: String,
+}
+
+/// One `transfer` entry of `amount` from account `from` to account `to`, keyed `key` (LED-20).
+fn transfer_entry(from: Uuid, to: Uuid, amount: i128, key: &str) -> NewEntry {
+    let amount = Amount::from_minor(amount);
+    NewEntry {
+        idempotency_key: key.to_owned(),
+        kind: EntryKind::Transfer,
+        reference: Some(key.to_owned()),
+        reverses_entry_id: None,
+        postings: vec![
+            NewPosting {
+                account_id: from,
+                side: Side::Debit,
+                amount,
+            },
+            NewPosting {
+                account_id: to,
+                side: Side::Credit,
+                amount,
+            },
+        ],
+    }
+}
+
 /// Posts entries and manages holds on the caller's transaction.
 pub struct Ledger {
     clock: Arc<dyn Clock>,
@@ -71,6 +104,36 @@ impl Ledger {
             .into_iter()
             .map(|f| f.map_or(0, |(_, b)| b.minor()))
             .collect())
+    }
+
+    /// Posts one `transfer` entry per item of `transfers` on the caller's transaction (LED-20,
+    /// LED-21): debit the `from` account, credit the `to` account, keyed and referenced by the
+    /// item's key. Their accounts are found (or opened) in one statement and the entries posted
+    /// at once ([`Ledger::post_many`]). The ledger owns this posting rule; a caller names only the
+    /// two accounts, the amount and the key (ENG-580).
+    ///
+    /// # Errors
+    /// As [`Ledger::post_many`].
+    pub async fn transfer_many(
+        &self,
+        tx: &mut Tx<'_>,
+        transfers: &[NewTransfer],
+    ) -> Result<(), AppError> {
+        if transfers.is_empty() {
+            return Ok(());
+        }
+        let keys: Vec<AccountKey> = transfers
+            .iter()
+            .flat_map(|t| [t.from.clone(), t.to.clone()])
+            .collect();
+        let accounts = self.accounts_of(tx, &keys).await?;
+        let entries: Vec<NewEntry> = transfers
+            .iter()
+            .zip(accounts.as_chunks::<2>().0)
+            .map(|(t, [from, to])| transfer_entry(*from, *to, t.amount, &t.key))
+            .collect();
+        self.post_many(tx, &entries).await?;
+        Ok(())
     }
 
     /// The cached balances of `accounts` (LED-5), O(1) each.

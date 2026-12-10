@@ -431,6 +431,10 @@ pub trait ViewRepository: Send + Sync {
         user_id: Uuid,
         since: DateTime<Utc>,
     ) -> Result<bool, DbError>;
+
+    /// Whether the member has an `open` order on the paper book (PAP-6), read on `conn` (the
+    /// caller's transaction, so the paper reset sees what it commits with).
+    async fn open_paper_stake(&self, conn: Conn<'_>, user_id: Uuid) -> Result<bool, DbError>;
 }
 
 /// The use cases of the module on their shared components.

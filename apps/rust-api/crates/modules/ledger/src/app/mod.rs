@@ -23,7 +23,7 @@ pub use admin_ledger_adjustments::AdjustmentsFilter;
 pub use admin_request_ledger_adjustment::RequestAdjustmentInput;
 pub use audit::Meta;
 pub use create_transfer::{CreateTransfer, CreateTransferInput};
-pub use ledger::Ledger;
+pub use ledger::{Ledger, NewTransfer};
 pub use list_balances::{ListBalances, ListBalancesFilter};
 pub use list_ledger_entries::{ListLedgerEntries, ListLedgerEntriesFilter};
 pub use oxb_mod_admin_port::StaffAction;

@@ -209,6 +209,18 @@ impl ViewRepository for PgViewRepository {
         .map_err(DbError::from_sqlx)
     }
 
+    async fn open_paper_stake(&self, conn: Conn<'_>, user_id: Uuid) -> Result<bool, DbError> {
+        let mut guard = conn.acquire().await?;
+        sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM binary_orders \
+             WHERE user_id = $1 AND book = 'paper' AND status = 'open')",
+        )
+        .bind(user_id)
+        .fetch_one(&mut *guard)
+        .await
+        .map_err(DbError::from_sqlx)
+    }
+
     async fn next_event_seq(&self, tx: &mut Tx<'_>, user_id: Uuid) -> Result<i64, DbError> {
         sqlx::query_scalar(
             "INSERT INTO binary_member_events (user_id, seq, updated_at) \
