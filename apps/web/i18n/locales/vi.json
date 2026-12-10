@@ -1628,6 +1628,7 @@
     "interval": "Khung thời gian",
     "label": "Biểu đồ nến {symbol}",
     "retry": "Thử lại",
+    "indexUntilFirstTrade": "Chưa có giao dịch. Biểu đồ đang hiển thị giá chỉ số.",
     "intervals": {
       "1m": "1p",
       "5m": "5p",
@@ -1664,6 +1665,7 @@
     "title": "Giao dịch spot {symbol}",
     "market": "Thị trường",
     "lastPrice": "Giá gần nhất",
+    "indexPrice": "Giá chỉ số",
     "halted": "Tạm dừng",
     "unknown": "Thị trường này không tồn tại",
     "unknownHint": "Không có thị trường spot nào tên {symbol}. Hãy chọn một thị trường trong danh sách ở trên.",

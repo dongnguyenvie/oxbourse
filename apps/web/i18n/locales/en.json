@@ -1628,6 +1628,7 @@
     "interval": "Interval",
     "label": "{symbol} candlestick chart",
     "retry": "Retry",
+    "indexUntilFirstTrade": "No trades yet. The chart shows the index price.",
     "intervals": {
       "1m": "1m",
       "5m": "5m",
@@ -1664,6 +1665,7 @@
     "title": "{symbol} spot trading",
     "market": "Market",
     "lastPrice": "Last price",
+    "indexPrice": "Index price",
     "halted": "Halted",
     "unknown": "This market doesn't exist",
     "unknownHint": "There is no spot market called {symbol}. Pick one from the list above.",
