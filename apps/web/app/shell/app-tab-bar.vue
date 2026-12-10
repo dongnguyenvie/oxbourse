@@ -43,74 +43,77 @@ watch(
 </script>
 
 <template>
-  <nav
-    class="fixed inset-x-0 bottom-0 z-(--z-sticky) border-t border-border bg-card pb-[env(safe-area-inset-bottom)]"
-    :aria-label="$t('nav.app.label')"
-  >
-    <ul class="grid h-16 grid-cols-5" data-testid="app-tabs">
-      <li v-for="item in APP_TABS" :key="item.to" class="min-w-0">
-        <NuxtLink
-          :to="item.to"
-          class="flex h-full flex-col items-center justify-center gap-0.5 px-0.5 text-2xs font-bold transition-colors"
-          :class="isActive(navPath(item)) ? 'text-link' : 'text-muted-foreground hover:text-foreground'"
-          :aria-current="isActive(navPath(item)) ? 'page' : undefined"
-        >
-          <component :is="APP_NAV_ICONS[item.icon]" class="size-6" aria-hidden="true" />
-          <span class="max-w-full truncate">{{ $t(item.labelKey) }}</span>
-        </NuxtLink>
-      </li>
-      <li class="min-w-0">
-        <button
-          type="button"
-          class="flex h-full w-full flex-col items-center justify-center gap-0.5 px-0.5 text-2xs font-bold transition-colors"
-          :class="moreActive() ? 'text-link' : 'text-muted-foreground hover:text-foreground'"
-          :aria-expanded="moreOpen"
-          aria-haspopup="dialog"
-          @click="moreOpen = true"
-        >
-          <Ellipsis class="size-6" aria-hidden="true" />
-          <span class="max-w-full truncate">{{ $t('nav.app.more') }}</span>
-        </button>
-      </li>
-    </ul>
-  </nav>
-
-  <Sheet v-model:open="moreOpen">
-    <SheetContent side="bottom" class="theme-app rounded-t-2xl pb-[calc(1rem+env(safe-area-inset-bottom))]">
-      <SheetHeader>
-        <SheetTitle>{{ $t('nav.app.more') }}</SheetTitle>
-        <SheetDescription class="sr-only">{{ $t('nav.app.moreDescription') }}</SheetDescription>
-      </SheetHeader>
-      <ul class="flex flex-col gap-1 px-4" data-testid="app-more">
-        <li v-for="item in APP_MORE" :key="item.to">
+  <!-- One root, so the layout's `md:hidden` applies. -->
+  <div>
+    <nav
+      class="fixed inset-x-0 bottom-0 z-(--z-sticky) border-t border-border bg-card pb-[env(safe-area-inset-bottom)]"
+      :aria-label="$t('nav.app.label')"
+    >
+      <ul class="grid h-16 grid-cols-5" data-testid="app-tabs">
+        <li v-for="item in APP_TABS" :key="item.to" class="min-w-0">
           <NuxtLink
             :to="item.to"
-            class="flex min-h-12 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors"
-            :class="
-              itemActive(item)
-                ? 'bg-accent text-link'
-                : 'text-soft-foreground hover:bg-accent hover:text-foreground'
-            "
-            :aria-current="itemActive(item) ? 'page' : undefined"
+            class="flex h-full flex-col items-center justify-center gap-0.5 px-0.5 text-2xs font-bold transition-colors"
+            :class="isActive(navPath(item)) ? 'text-link' : 'text-muted-foreground hover:text-foreground'"
+            :aria-current="isActive(navPath(item)) ? 'page' : undefined"
           >
-            <component :is="APP_NAV_ICONS[item.icon]" class="size-5" aria-hidden="true" />
-            {{ $t(item.labelKey) }}
+            <component :is="APP_NAV_ICONS[item.icon]" class="size-6" aria-hidden="true" />
+            <span class="max-w-full truncate">{{ $t(item.labelKey) }}</span>
           </NuxtLink>
         </li>
-        <li>
-          <NuxtLink
-            :to="ROUTES.public.support"
-            class="flex min-h-12 items-center gap-3 rounded-md px-3 text-sm font-medium text-soft-foreground transition-colors hover:bg-accent hover:text-foreground"
+        <li class="min-w-0">
+          <button
+            type="button"
+            class="flex h-full w-full flex-col items-center justify-center gap-0.5 px-0.5 text-2xs font-bold transition-colors"
+            :class="moreActive() ? 'text-link' : 'text-muted-foreground hover:text-foreground'"
+            :aria-expanded="moreOpen"
+            aria-haspopup="dialog"
+            @click="moreOpen = true"
           >
-            <LifeBuoy class="size-5" aria-hidden="true" />
-            {{ $t('nav.public.support') }}
-          </NuxtLink>
+            <Ellipsis class="size-6" aria-hidden="true" />
+            <span class="max-w-full truncate">{{ $t('nav.app.more') }}</span>
+          </button>
         </li>
       </ul>
-      <div class="flex items-center gap-2 border-t border-border px-4 pt-3">
-        <SharedLanguageSwitcher />
-        <SharedColorModeToggle />
-      </div>
-    </SheetContent>
-  </Sheet>
+    </nav>
+
+    <Sheet v-model:open="moreOpen">
+      <SheetContent side="bottom" class="theme-app rounded-t-2xl pb-[calc(1rem+env(safe-area-inset-bottom))]">
+        <SheetHeader>
+          <SheetTitle>{{ $t('nav.app.more') }}</SheetTitle>
+          <SheetDescription class="sr-only">{{ $t('nav.app.moreDescription') }}</SheetDescription>
+        </SheetHeader>
+        <ul class="flex flex-col gap-1 px-4" data-testid="app-more">
+          <li v-for="item in APP_MORE" :key="item.to">
+            <NuxtLink
+              :to="item.to"
+              class="flex min-h-12 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors"
+              :class="
+                itemActive(item)
+                  ? 'bg-accent text-link'
+                  : 'text-soft-foreground hover:bg-accent hover:text-foreground'
+              "
+              :aria-current="itemActive(item) ? 'page' : undefined"
+            >
+              <component :is="APP_NAV_ICONS[item.icon]" class="size-5" aria-hidden="true" />
+              {{ $t(item.labelKey) }}
+            </NuxtLink>
+          </li>
+          <li>
+            <NuxtLink
+              :to="ROUTES.public.support"
+              class="flex min-h-12 items-center gap-3 rounded-md px-3 text-sm font-medium text-soft-foreground transition-colors hover:bg-accent hover:text-foreground"
+            >
+              <LifeBuoy class="size-5" aria-hidden="true" />
+              {{ $t('nav.public.support') }}
+            </NuxtLink>
+          </li>
+        </ul>
+        <div class="flex items-center gap-2 border-t border-border px-4 pt-3">
+          <SharedLanguageSwitcher />
+          <SharedColorModeToggle />
+        </div>
+      </SheetContent>
+    </Sheet>
+  </div>
 </template>

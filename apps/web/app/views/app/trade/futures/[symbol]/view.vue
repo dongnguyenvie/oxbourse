@@ -113,7 +113,7 @@ function jumpToForm(next: PerpSide) {
 </script>
 
 <template>
-  <section class="trade-grid px-2 py-2 md:px-4">
+  <section class="trade-grid">
     <header class="area-tk flex flex-wrap items-center gap-3 rounded-lg bg-card px-2 py-1.5">
       <PerpMarketPicker :symbol="symbol" :markets="markets.markets.value" />
       <template v-if="market">
@@ -247,11 +247,12 @@ function jumpToForm(next: PerpSide) {
   .mobile-bar {
     display: grid;
     position: sticky;
-    bottom: 0;
+    /* above the member app's bottom tab bar (h-16 plus the home-indicator inset) */
+    bottom: calc(4rem + env(safe-area-inset-bottom, 0px));
     z-index: 10;
     grid-template-columns: 1fr 1fr;
     gap: 8px;
-    padding: 8px 0 calc(8px + env(safe-area-inset-bottom, 0px));
+    padding: 8px 0;
     background: var(--background);
   }
 }

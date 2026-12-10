@@ -11,7 +11,7 @@ const faq = ['account', 'safety', 'delete', 'report'] as const;
 </script>
 
 <template>
-  <div class="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6 sm:py-14 lg:max-w-6xl">
+  <div class="page-container py-10 sm:py-14">
     <h1 class="text-3xl font-bold text-foreground sm:text-4xl">{{ $t('support.title') }}</h1>
     <p class="mt-3 max-w-2xl text-muted-foreground">{{ $t('support.intro') }}</p>
 

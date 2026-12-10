@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SharedSpinner from '~/shared/components/spinner.vue';
 import { LEDGER_BOOKS, groupDigits, useLedgerMember } from '~/features/admin-ledger';
 import { useAdminErrorMessage, useAdminFormat } from '~/features/admin';
 import { onMounted } from 'vue';
@@ -58,7 +59,8 @@ onMounted(() => {
 
     <template v-if="searched && !failure">
       <h2 class="text-lg font-bold">{{ $t('admin.ledger.balances') }}</h2>
-      <p v-if="!loading && balances.length === 0" class="text-sm text-muted-foreground">
+      <SharedSpinner v-if="loading && balances.length === 0" pane />
+      <p v-else-if="!loading && balances.length === 0" class="text-sm text-muted-foreground">
         {{ $t('admin.ledger.noBalances') }}
       </p>
       <Table v-else>
@@ -82,7 +84,8 @@ onMounted(() => {
 
       <h2 class="text-lg font-bold">{{ $t('admin.ledger.entries') }}</h2>
       <p class="text-xs text-muted-foreground">{{ $t('admin.ledger.minorUnits') }}</p>
-      <p v-if="!loading && entries.length === 0" class="text-sm text-muted-foreground">
+      <SharedSpinner v-if="loading && entries.length === 0" pane />
+      <p v-else-if="!loading && entries.length === 0" class="text-sm text-muted-foreground">
         {{ $t('admin.ledger.noEntries') }}
       </p>
       <Table v-else :class="busy ? 'opacity-60' : undefined">

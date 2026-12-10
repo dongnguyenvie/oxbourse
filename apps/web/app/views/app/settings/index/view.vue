@@ -75,7 +75,7 @@ async function signOutEverywhere() {
 </script>
 
 <template>
-  <div class="flex flex-col gap-6 px-4 py-6 md:px-8">
+  <div class="flex flex-col gap-6">
     <header class="flex items-center gap-3">
       <Button variant="ghost" size="icon" as-child>
         <NuxtLink :to="ROUTES.app.home" :aria-label="$t('nav.app.home')">

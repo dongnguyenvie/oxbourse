@@ -8,11 +8,7 @@ export default defineNuxtConfig({
   devtools: { enabled: true },
 
   app: {
-    // Named rather than the default `page`: only the member-facing scopes
-    // (.theme-public, .theme-app) define the matching CSS, so admin routes
-    // carry the name but no transition and the console swaps pages instantly.
-    pageTransition: { name: 'hf-page', mode: 'out-in' },
-
+    // No page transition: the old page stays until the next one renders, never a blank (WSH-35).
     head: {
       title: 'Oxbourse',
       // The Oxbourse icons (WSH-51), made by mockups/oxbourse/logo-oxb-15-46/build.mjs.
@@ -22,7 +18,11 @@ export default defineNuxtConfig({
         { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
         { rel: 'manifest', href: '/site.webmanifest' },
       ],
-      meta: [{ name: 'theme-color', content: '#0B0E11' }],
+      meta: [
+        // `cover` makes env(safe-area-inset-*) non-zero on iOS (WSH-32).
+        { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
+        { name: 'theme-color', content: '#0B0E11' },
+      ],
     },
   },
 

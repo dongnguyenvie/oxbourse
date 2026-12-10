@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SharedSpinner from '~/shared/components/spinner.vue';
 import { PermissionKey } from '@repo/core';
 import {
   ADJUSTMENT_STATUSES,
@@ -104,6 +105,7 @@ const mine = (row: AdminLedgerAdjustment) => row.requestedBy === session.admin?.
     </div>
 
     <p v-if="failure" class="text-sm text-destructive">{{ errorMessage(failure) }}</p>
+    <SharedSpinner v-else-if="loading && rows.length === 0" pane />
     <p v-else-if="!loading && rows.length === 0" class="text-sm text-muted-foreground">
       {{ $t('admin.ledger.adjustments.empty') }}
     </p>

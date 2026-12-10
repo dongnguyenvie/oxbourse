@@ -10,9 +10,7 @@ const localePath = useLocalePath();
 
 <template>
   <footer class="border-t border-border bg-secondary/60">
-    <div
-      class="mx-auto flex max-w-6xl flex-col gap-5 px-4 py-10 sm:flex-row sm:items-center sm:justify-between sm:px-6"
-    >
+    <div class="page-container flex flex-col gap-5 py-10 sm:flex-row sm:items-center sm:justify-between">
       <div class="flex flex-col gap-2">
         <SharedAppLogo :to="localePath({ path: ROUTES.public.home })" />
         <p class="text-sm text-muted-foreground">{{ $t('footer.copyright', { year }) }}</p>

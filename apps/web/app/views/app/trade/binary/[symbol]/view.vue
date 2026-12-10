@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Skeleton } from '~/shared/ui/skeleton';
 import { computed, ref } from 'vue';
 import { useHead, useI18n } from '#imports';
 import LoadError from '~/shared/components/load-error.vue';
@@ -53,7 +54,7 @@ useHead({ title: () => t('app.trade.binary.detail.title', { symbol: base.value ?
 </script>
 
 <template>
-  <section class="flex flex-col gap-4 px-4 py-6 md:px-8">
+  <section class="flex flex-col gap-4">
     <EmptyState
       v-if="!base"
       :title="$t('binary.unknown.title')"
@@ -93,7 +94,10 @@ useHead({ title: () => t('app.trade.binary.detail.title', { symbol: base.value ?
         :message="binaryError(rounds.failure.value)"
         @retry="rounds.refresh"
       />
-      <BinaryRoundPanel :open="rounds.openRound.value" :live="rounds.liveRound.value" :now="now" />
+      <div v-if="rounds.loading.value && !rounds.rounds.value.length" class="grid gap-3 sm:grid-cols-2">
+        <Skeleton v-for="n in 2" :key="n" class="h-36 rounded-xl" />
+      </div>
+      <BinaryRoundPanel v-else :open="rounds.openRound.value" :live="rounds.liveRound.value" :now="now" />
 
       <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div class="flex flex-col gap-4">
@@ -103,7 +107,8 @@ useHead({ title: () => t('app.trade.binary.detail.title', { symbol: base.value ?
             :failure="orders.failure.value ? binaryError(orders.failure.value) : ''"
             @retry="orders.refresh"
           />
-          <BinaryRoundHistory :rounds="rounds.history.value" />
+          <Skeleton v-if="rounds.loading.value && !rounds.rounds.value.length" class="h-40 rounded-xl" />
+          <BinaryRoundHistory v-else :rounds="rounds.history.value" />
         </div>
         <BinaryOrderForm
           class="order-first lg:order-none"

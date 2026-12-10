@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SharedSpinner from '~/shared/components/spinner.vue';
 import { useRiskFunding, useRiskMarkets } from '~/features/admin-futures-risk';
 import { useAdminErrorMessage, useAdminFormat } from '~/features/admin';
 import { computed, onMounted } from 'vue';
@@ -47,6 +48,7 @@ onMounted(async () => {
       </p>
     </div>
     <p v-if="failure" class="text-sm text-destructive">{{ errorMessage(failure) }}</p>
+    <SharedSpinner v-else-if="loading && symbol && rows.length === 0" pane />
     <p v-else-if="!loading && symbol && rows.length === 0" class="text-sm text-muted-foreground">
       {{ $t('admin.futuresRisk.funding.empty') }}
     </p>

@@ -15,7 +15,7 @@ onMounted(state.refresh);
 </script>
 
 <template>
-  <section class="flex flex-col gap-6 px-4 py-6 md:px-8">
+  <section class="flex flex-col gap-6">
     <header class="flex flex-col gap-1">
       <Button as-child variant="ghost" size="sm" class="self-start">
         <NuxtLink :to="ROUTES.app.copy">{{ $t('copyLeaderboard.back') }}</NuxtLink>

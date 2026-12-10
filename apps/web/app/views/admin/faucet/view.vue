@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SharedSpinner from '~/shared/components/spinner.vue';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useHead, useI18n } from '#imports';
 import { AdminConfirmDialog, useAdminErrorMessage, useAdminFormat } from '~/features/admin';
@@ -178,7 +179,7 @@ async function grant() {
         >
       </form>
     </template>
-    <p v-else-if="loading" class="text-sm text-muted-foreground">{{ $t('admin.faucet.loading') }}</p>
+    <SharedSpinner v-else-if="loading" pane />
 
     <AdminConfirmDialog
       v-model:open="confirmingPause"

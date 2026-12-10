@@ -30,7 +30,7 @@ const links = computed(() => [
 </script>
 
 <template>
-  <section class="flex flex-col gap-6 px-4 py-6 md:px-8">
+  <section class="flex flex-col gap-6">
     <header class="flex flex-col gap-1">
       <h1 class="text-2xl font-bold">{{ $t('app.home.title') }}</h1>
       <p class="text-muted-foreground">{{ $t('app.home.welcome') }}</p>

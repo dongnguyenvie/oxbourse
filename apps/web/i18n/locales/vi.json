@@ -1013,7 +1013,6 @@
       "pausedBy": "{by} tạm dừng lúc {at}",
       "disabledNote": "Vòi thử đang tắt trên bản triển khai này (cờ chỉ đổi khi khởi động lại). Vẫn xem được số liệu; không cấp được.",
       "empty": "Chưa có lần cấp nào.",
-      "loading": "Đang tải…",
       "granted": "Đã cấp. Đã ghi audit faucet.grant.",
       "columns": {
         "asset": "Tài sản",

@@ -15,7 +15,7 @@ onMounted(state.refresh);
 </script>
 
 <template>
-  <section class="flex flex-col gap-6 px-4 py-6 md:px-8">
+  <section class="flex flex-col gap-6">
     <header class="flex flex-wrap items-start justify-between gap-3">
       <div>
         <h1 class="text-2xl font-extrabold">{{ $t('app.copy.title') }}</h1>

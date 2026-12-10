@@ -13,7 +13,7 @@ useHead({ title: () => t('settings.dataExport.title') });
 </script>
 
 <template>
-  <div class="mx-auto flex w-full max-w-xl flex-col gap-6 px-4 py-6 md:px-8">
+  <div class="flex flex-col gap-6">
     <header class="flex items-center gap-3">
       <Button variant="ghost" size="icon" as-child>
         <NuxtLink :to="ROUTES.app.settings" :aria-label="$t('settings.title')">
