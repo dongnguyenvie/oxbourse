@@ -63,6 +63,7 @@ use oxb_mod_futures::domain::{
 };
 use oxb_mod_futures::{FuturesModule, Providers};
 use oxb_mod_ledger::Ledger;
+use oxb_mod_ledger::domain::jobs::ReconcilePayload;
 use oxb_mod_ledger_port::{AccountKey, Book, Owner, SubBalance, WalletType};
 use oxb_mod_marketdata::MarketdataModule;
 use oxb_mod_spot::app::matching_service::{MemorySnapshotStore, ShardSettings, run_shard};
@@ -2644,4 +2645,160 @@ async fn a_maker_met_by_a_replayed_close_keeps_the_size_the_book_took() {
         h.members_total().await + h.fees().await + h.fund().await + h.pnl().await,
         h.deposited
     );
+}
+
+/// The ledger's use cases on the harness's components, for a reconciliation run (LED-53).
+fn reconcile_cases(h: &H) -> oxb_mod_ledger::app::UseCases {
+    let d = &h.rt.deps;
+    oxb_mod_ledger::app::UseCases::new(
+        h.db.clone(),
+        d.clock.clone(),
+        d.jobs.clone(),
+        d.events.clone(),
+        Arc::new(Ledger::new(d.clock.clone())),
+        d.guards.clone(),
+        Arc::new(oxb_app::adapters::LedgerAdmin::new(d)),
+    )
+    .with_lock_sources(vec![Arc::new(oxb_app::adapters::LedgerFutures)])
+}
+
+/// Runs a ledger reconciliation (LED-53) and returns its drift rows of this test's settle asset,
+/// one `check account expected actual` line each.
+async fn drift_of_asset(h: &H) -> Vec<String> {
+    let cases = reconcile_cases(h);
+    let run = Uuid::new_v4();
+    exec(
+        &h.db,
+        "INSERT INTO ledger_reconciliation_runs (id, trigger, status, created_at) \
+         VALUES ($1::uuid, 'schedule', 'queued', now())",
+        &[Arg::from(&run.to_string())],
+    )
+    .await;
+    cases
+        .run_reconcile(ReconcilePayload { run_id: Some(run) })
+        .await
+        .unwrap();
+    let status = fetch_string(
+        &h.db,
+        "SELECT status::text FROM ledger_reconciliation_runs WHERE id = $1::uuid",
+        &[Arg::from(&run.to_string())],
+    )
+    .await;
+    assert_ne!(status, "failed", "the run completes");
+    let lines = fetch_string(
+        &h.db,
+        "SELECT COALESCE(string_agg(\"check\"::text || ' ' || COALESCE(account_id::text, '-') || ' ' \
+         || expected::text || ' ' || actual::text, '; '), '') \
+         FROM ledger_reconciliation_drifts WHERE run_id = $1::uuid AND asset_id = $2::uuid",
+        &[Arg::from(&run.to_string()), Arg::from(&h.asset.to_string())],
+    )
+    .await;
+    lines
+        .split("; ")
+        .filter(|l| !l.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn position_margin_reconciles_with_zero_drift_through_its_life() {
+    // LED-53, FUT-13, FUT-16, RSK-25, RSK-34: a member's futures `locked` is its open holds plus
+    // its positions' margin; the reconciliation counts both, so opening, adding margin, adding to,
+    // reducing, funding, liquidating and closing a position leave no drift.
+    let Some(mut h) = harness().await else { return };
+    let (a, b, c) = (
+        h.member(100_000).await,
+        h.member(100_000).await,
+        h.member(100_000).await,
+    );
+    let none: Vec<String> = Vec::new();
+    h.open_pair(a, b).await;
+    assert_eq!(drift_of_asset(&h).await, none, "open");
+
+    // a resting order: its hold sits next to the margin in `locked`
+    h.place(a, Side::Buy, "49000", "0.1", TimeInForce::Gtc, false)
+        .await
+        .unwrap();
+    h.cases
+        .adjust_futures_margin(AdjustFuturesMarginInput {
+            member_id: a,
+            symbol: h.symbol.clone(),
+            change: MarginChange::Add,
+            amount: dec("1000"),
+            idempotency_key: Uuid::new_v4().to_string(),
+            position_side: None,
+        })
+        .await
+        .unwrap();
+    assert_eq!(h.position(a).await.2, 6_000 * USDT);
+    assert_eq!(
+        drift_of_asset(&h).await,
+        none,
+        "margin added, an order held"
+    );
+
+    // add to the long, then reduce it
+    h.place(c, Side::Sell, "50000", "0.5", TimeInForce::Gtc, false)
+        .await
+        .unwrap();
+    h.place(a, Side::Buy, "50000", "0.5", TimeInForce::Gtc, false)
+        .await
+        .unwrap();
+    assert_eq!(h.position(a).await.0, 1_500);
+    assert_eq!(drift_of_asset(&h).await, none, "added to");
+    h.place(c, Side::Buy, "50500", "0.5", TimeInForce::Gtc, false)
+        .await
+        .unwrap();
+    h.place(a, Side::Sell, "50500", "0.5", TimeInForce::Gtc, false)
+        .await
+        .unwrap();
+    assert_eq!(h.position(a).await.0, 1_000);
+    assert_eq!(drift_of_asset(&h).await, none, "reduced");
+
+    // funding: the long pays from its margin, the short receives into it
+    let pay = |member, long, usdt: i128| FundingPayment {
+        member,
+        long,
+        amount: usdt * USDT,
+        due: usdt.abs() * USDT,
+    };
+    assert!(
+        h.cases
+            .apply_funding(&FundingApplication {
+                symbol: h.symbol.clone(),
+                funding_time: 28_800_000,
+                payments: vec![pay(a, true, -5), pay(b, false, 5)],
+            })
+            .await
+            .unwrap()
+    );
+    assert_eq!(drift_of_asset(&h).await, none, "funded");
+
+    // a partial liquidation of the short (bankruptcy above 55 000), then a full close of all
+    h.set_mark(54_000);
+    h.place(c, Side::Sell, "54000", "0.5", TimeInForce::Gtc, false)
+        .await
+        .unwrap();
+    h.liquidate(1, b, Side::Buy, 55_000, 500).await;
+    assert_eq!(h.position(b).await.0, -500);
+    assert_eq!(drift_of_asset(&h).await, none, "liquidated in part");
+
+    h.place(b, Side::Buy, "54000", "0.5", TimeInForce::Gtc, false)
+        .await
+        .unwrap();
+    h.place(c, Side::Buy, "54000", "0.5", TimeInForce::Gtc, false)
+        .await
+        .unwrap();
+    h.place(a, Side::Sell, "54000", "1", TimeInForce::Gtc, false)
+        .await
+        .unwrap();
+    assert_eq!(
+        (
+            h.position(a).await.0,
+            h.position(b).await.0,
+            h.position(c).await.0
+        ),
+        (0, 0, 0)
+    );
+    assert_eq!(drift_of_asset(&h).await, none, "closed");
 }

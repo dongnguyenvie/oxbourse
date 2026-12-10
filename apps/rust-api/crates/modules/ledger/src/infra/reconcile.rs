@@ -5,7 +5,8 @@ use chrono::{DateTime, Utc};
 use oxb_kernel_db::{Conn, DbError, Tx};
 use oxb_mod_ledger_port::{Book, Uuid};
 
-use crate::domain::reconcile::{Check, Drift, Run, RunStatus, Trigger};
+use crate::domain::reconcile::{Check, Drift, Run, RunStatus, SourceLock, Trigger};
+use crate::domain::sql;
 
 fn int(text: &str) -> Result<i128, DbError> {
     text.parse::<i128>()
@@ -91,26 +92,66 @@ fn check_sql(check: Check) -> &'static str {
              SELECT id AS account_id, asset_id, book::text AS book, expected::text AS expected, \
              actual::text AS actual FROM cmp WHERE expected <> actual ORDER BY id"
         }
-        // Per member `locked` account: its cached balance (actual) against Σ open holds.
+        // Per member `locked` account: its cached balance (actual) against Σ open holds + the
+        // lock sources ($1..$5, LED-10); a source amount of an account the ledger does not have is
+        // drift too (account none, actual 0).
         Check::LockedHolds => {
             "WITH held AS ( \
                SELECT locked_account_id, SUM(amount - captured) AS amount FROM ledger_holds \
-               WHERE status = 'open' GROUP BY locked_account_id) \
+               WHERE status = 'open' GROUP BY locked_account_id), \
+             src AS ( \
+               SELECT u.member, u.asset_id, u.book, u.wallet, SUM(u.amount::numeric) AS amount \
+               FROM UNNEST($1::uuid[], $2::uuid[], $3::text[], $4::text[], $5::text[]) \
+               AS u(member, asset_id, book, wallet, amount) \
+               GROUP BY u.member, u.asset_id, u.book, u.wallet), \
+             locked AS ( \
+               SELECT a.id, a.asset_id, a.book, a.owner_user_id, a.wallet_type \
+               FROM ledger_accounts a \
+               WHERE a.owner_user_id IS NOT NULL AND a.sub_balance = 'locked') \
              SELECT a.id AS account_id, a.asset_id, a.book::text AS book, \
-             COALESCE(h.amount, 0)::text AS expected, COALESCE(b.balance, 0)::text AS actual \
-             FROM ledger_accounts a \
+             (COALESCE(h.amount, 0) + COALESCE(s.amount, 0))::text AS expected, \
+             COALESCE(b.balance, 0)::text AS actual \
+             FROM locked a \
              LEFT JOIN ledger_balances b ON b.account_id = a.id \
              LEFT JOIN held h ON h.locked_account_id = a.id \
-             WHERE a.owner_user_id IS NOT NULL AND a.sub_balance = 'locked' \
-             AND COALESCE(b.balance, 0) <> COALESCE(h.amount, 0) \
-             ORDER BY a.id"
+             LEFT JOIN src s ON s.member = a.owner_user_id AND s.asset_id = a.asset_id \
+               AND s.book = a.book::text AND s.wallet = a.wallet_type::text \
+             WHERE COALESCE(b.balance, 0) <> COALESCE(h.amount, 0) + COALESCE(s.amount, 0) \
+             UNION ALL \
+             SELECT NULL::uuid, s.asset_id, s.book, s.amount::text, '0' FROM src s \
+             WHERE s.amount <> 0 AND NOT EXISTS (SELECT 1 FROM locked a \
+               WHERE a.owner_user_id = s.member AND a.asset_id = s.asset_id \
+               AND a.book::text = s.book AND a.wallet_type::text = s.wallet) \
+             ORDER BY 1 NULLS LAST, 2"
         }
     }
 }
 
-/// Runs one check in the snapshot `tx` and returns its mismatches.
-pub async fn check(tx: &mut Tx<'_>, check: Check) -> Result<Vec<Drift>, DbError> {
-    let rows: Vec<DriftRow> = sqlx::query_as(check_sql(check))
+/// Runs one check in the snapshot `tx` and returns its mismatches; `sources` are the lock
+/// sources `locked_holds` counts next to holds (LED-10), unused by the other checks.
+pub async fn check(
+    tx: &mut Tx<'_>,
+    check: Check,
+    sources: &[SourceLock],
+) -> Result<Vec<Drift>, DbError> {
+    let mut query = sqlx::query_as(check_sql(check));
+    if check == Check::LockedHolds {
+        let members: Vec<Uuid> = sources.iter().map(|s| s.member).collect();
+        let assets: Vec<Uuid> = sources.iter().map(|s| s.asset_id).collect();
+        let books: Vec<&str> = sources.iter().map(|s| sql::book(s.book)).collect();
+        let wallets: Vec<&str> = sources
+            .iter()
+            .map(|s| sql::wallet_type(s.wallet_type))
+            .collect();
+        let amounts: Vec<String> = sources.iter().map(|s| s.amount.to_string()).collect();
+        query = query
+            .bind(members)
+            .bind(assets)
+            .bind(books)
+            .bind(wallets)
+            .bind(amounts);
+    }
+    let rows: Vec<DriftRow> = query
         .fetch_all(tx.executor())
         .await
         .map_err(DbError::from_sqlx)?;

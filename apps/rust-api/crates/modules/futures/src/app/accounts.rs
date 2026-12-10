@@ -207,6 +207,37 @@ pub async fn flat_members(conn: Conn<'_>, members: &[Uuid]) -> Result<Vec<Uuid>,
     Ok(q::flat(conn, members).await?)
 }
 
+/// What a member's positions keep in its futures `locked` of one settle asset (FUT-25).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PositionMargin {
+    pub member: Uuid,
+    pub asset_id: Uuid,
+    /// Σ `margin` of the member's positions settled in `asset_id`, settle minor units.
+    pub margin: i128,
+}
+
+/// Every member's Σ position margin per settle asset, where not zero (FUT-25), on `conn`: the
+/// ledger reconciliation reads it on its snapshot as the lock source `futures_position_margin`
+/// (LED-53).
+///
+/// # Errors
+/// A database error; a stored margin that does not parse (internal).
+pub async fn position_margins(conn: Conn<'_>) -> Result<Vec<PositionMargin>, AppError> {
+    q::position_margins(conn)
+        .await?
+        .into_iter()
+        .map(|(member, asset_id, margin)| {
+            Ok(PositionMargin {
+                member,
+                asset_id,
+                margin: margin
+                    .parse::<i128>()
+                    .map_err(|e| AppError::internal(format!("futures margin: {e}")))?,
+            })
+        })
+        .collect()
+}
+
 /// The fills of `member` per UTC day, oldest first (CPY-4, CPY-8).
 ///
 /// # Errors

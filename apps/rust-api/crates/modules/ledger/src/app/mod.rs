@@ -39,6 +39,8 @@ use oxb_kernel_core::{AppError, Clock};
 use oxb_kernel_db::{Db, Tx};
 use oxb_kernel_http::{GuardState, Guards};
 
+use crate::domain::reconcile::SourceLock;
+
 /// The use cases of the module on their shared components.
 pub struct UseCases {
     db: Db,
@@ -48,6 +50,18 @@ pub struct UseCases {
     ledger: Arc<Ledger>,
     guards: Arc<Guards>,
     audit: Arc<dyn Audit>,
+    /// The lock sources the reconciliation counts next to holds (LED-53).
+    locks: Vec<Arc<dyn LockSource>>,
+}
+
+/// A lock source other than holds (LED-10, LED-53): what a module keeps in members' `locked`
+/// accounts by entries of its own, read on the reconciliation run's snapshot transaction `tx`, so
+/// the source and the balances are of one moment (the `oxb_app` adapter forwards to the module
+/// that owns it, ENG-583).
+#[async_trait]
+pub trait LockSource: Send + Sync {
+    /// Every non-zero amount the source keeps, one per member `locked` account at most.
+    async fn locks(&self, tx: &mut Tx<'_>) -> Result<Vec<SourceLock>, AppError>;
 }
 
 /// What the staff operations ask of the admin side: the audit row of a staff action, written in
@@ -76,7 +90,15 @@ impl UseCases {
             ledger,
             guards,
             audit,
+            locks: Vec::new(),
         }
+    }
+
+    /// The use cases whose reconciliation counts `locks` next to holds (LED-10, LED-53).
+    #[must_use]
+    pub fn with_lock_sources(mut self, locks: Vec<Arc<dyn LockSource>>) -> Self {
+        self.locks = locks;
+        self
     }
 }
 
