@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useHead, useI18n } from '#imports';
 import LoadError from '~/shared/components/load-error.vue';
 import { Button } from '~/shared/ui/button';
 import { Skeleton } from '~/shared/ui/skeleton';
 import { useErrorMessage } from '~/core/api/composables/use-error-message';
+import { useRealtimeEvent } from '~/core/api/realtime';
 import { FaucetTopupDialog, useFaucetStore } from '~/features/faucet';
 import {
+  WalletAddressBook,
   WalletBalances,
   WalletDepositDialog,
   WalletTransferDialog,
@@ -16,7 +18,10 @@ import {
   useWithdrawals,
 } from '~/features/wallet';
 
-/** XUI-6: balances per wallet type, deposit, withdraw with OTP step-up, transfer, and the withdrawal history. */
+/**
+ * XUI-6: balances per wallet type, deposit, withdraw with OTP step-up, transfer, the withdraw
+ * address book (XUI-24) and the withdrawal history.
+ */
 const { t } = useI18n();
 const walletError = useErrorMessage('wallet');
 const wallet = useWallet();
@@ -29,7 +34,16 @@ const withdrawOpen = ref(false);
 
 useHead({ title: () => t('app.wallet.title') });
 const scaleOf = (assetId: string) => wallet.assets.value.find((a) => a.id === assetId)?.scale ?? null;
+const chainIds = computed(() => [
+  ...new Set(wallet.assets.value.flatMap((a) => [...a.depositChains, ...a.withdrawChains])),
+]);
 onMounted(() => Promise.all([faucet.refresh(), wallet.refresh(), withdrawals.refresh()]));
+// XUI-8, XUI-25: the private `balances` frame reloads the balances; a reconnect resyncs both.
+useRealtimeEvent(
+  'balances',
+  () => void wallet.refresh(),
+  () => void Promise.all([wallet.refresh(), withdrawals.refresh()]),
+);
 </script>
 
 <template>
@@ -79,12 +93,16 @@ onMounted(() => Promise.all([faucet.refresh(), wallet.refresh(), withdrawals.ref
     </div>
     <WalletBalances v-else :groups="wallet.byWallet.value" />
 
+    <WalletAddressBook :chain-ids="chainIds" />
+
     <WalletWithdrawals
-      v-if="withdrawals.loaded.value"
       :items="withdrawals.items.value"
       :has-more="withdrawals.hasMore.value"
       :loading="withdrawals.loading.value"
+      :loaded="withdrawals.loaded.value"
+      :failure="withdrawals.loadFailure.value"
       @more="withdrawals.loadMore"
+      @retry="withdrawals.refresh"
     />
 
     <FaucetTopupDialog v-model:open="topupOpen" :scale-of="scaleOf" @done="wallet.refresh" />
