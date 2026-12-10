@@ -1977,7 +1977,8 @@
       "FAUCET_DISABLED": "The demo faucet is not available on this deploy.",
       "FAUCET_PAUSED": "The faucet is paused by staff. Try again later.",
       "FAUCET_ASSET_UNAVAILABLE": "This asset cannot be topped up right now.",
-      "FAUCET_LIMIT_EXCEEDED": "Over the limit. The limit is {limit} and you can add {remaining} now.",
+      "FAUCET_LIMIT_EXCEEDED": "Over today's limit of {limit}. You can still add {remaining} today.",
+      "perRequestExceeded": "One top-up is at most {limit}. Enter a smaller amount.",
       "RATE_LIMITED": "Too many top-ups. Try again in {seconds} seconds.",
       "IDEMPOTENCY_CONFLICT": "This request was already used with a different amount. Close the dialog and try again.",
       "INVALID_REQUEST": "Enter an amount above zero, within the asset's decimals."
