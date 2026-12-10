@@ -25,8 +25,9 @@ use std::sync::Arc;
 
 use oxb_infra_events::{Delivery, listen};
 use oxb_kernel_core::AppError;
+use oxb_kernel_http::{MemberPrincipal, OrderLimiter, guard::ValidateFuture};
 use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
-use oxb_mod_apikeys_port::{ApiPrincipal, KeyRequest, SignedRequest};
+use oxb_mod_apikeys_port::{ApiPrincipal, KeyRequest, RateClass, SignedRequest};
 use oxb_mod_users_port::{DELETED, Deleted, PURGED, Purged};
 
 use crate::app::{Members, UseCases};
@@ -134,9 +135,27 @@ impl SignedRequests {
         &self,
         member_id: uuid::Uuid,
         client_ip: &str,
-        class: oxb_mod_apikeys_port::RateClass,
+        class: RateClass,
     ) -> Result<(), AppError> {
         self.cases.limit(member_id, client_ip, class).await
+    }
+}
+
+/// The order class of a bearer session on the order operations that take
+/// [`oxb_kernel_http::OrderMemberAuth`] (XAP-4).
+impl OrderLimiter for SignedRequests {
+    fn count_order<'a>(
+        &'a self,
+        member: &'a MemberPrincipal,
+        client_ip: &'a str,
+    ) -> ValidateFuture<'a, ()> {
+        Box::pin(async move {
+            let id = member
+                .user_id
+                .parse()
+                .map_err(|_| AppError::internal("member id is not a uuid"))?;
+            self.limit(id, client_ip, RateClass::Order).await
+        })
     }
 }
 
