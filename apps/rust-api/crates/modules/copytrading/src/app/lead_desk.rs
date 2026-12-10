@@ -134,7 +134,10 @@ pub trait LeadDesk: Send + Sync {
     ///
     /// # Errors
     /// `INSUFFICIENT_FUNDS`, `IDEMPOTENCY_CONFLICT`, a database error.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "the parties, amount and key of one ledger transfer"
+    )]
     async fn transfer(
         &self,
         tx: &mut Tx<'_>,

@@ -159,8 +159,10 @@ impl Envelope {
 }
 
 /// What modules use to push events.
-// async_trait on a `Result`-returning trait trips this lint (false positive).
-#[allow(clippy::double_must_use)]
+#[allow(
+    clippy::double_must_use,
+    reason = "false positive of async_trait on a method that returns a Result"
+)]
 #[async_trait]
 pub trait Sender: Send + Sync {
     /// Delivers to every open socket of the member, on every process.
@@ -174,8 +176,10 @@ pub trait Sender: Send + Sync {
 }
 
 /// Ends the sockets of a member (ENG-37), on every process.
-// async_trait on a `Result`-returning trait trips this lint (false positive).
-#[allow(clippy::double_must_use)]
+#[allow(
+    clippy::double_must_use,
+    reason = "false positive of async_trait on a method that returns a Result"
+)]
 #[async_trait]
 pub trait Closer: Send + Sync {
     /// Closes every socket of the member with `code` ([`close_code::SESSION_ENDED`] on sign-out,

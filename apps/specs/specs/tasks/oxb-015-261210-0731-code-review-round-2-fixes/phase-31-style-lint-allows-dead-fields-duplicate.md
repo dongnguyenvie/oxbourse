@@ -3,18 +3,21 @@ title: "OXB-15.31 Style: lint allows, dead fields, duplicate enums, log fields, 
 id: OXB-15.31
 kind: phase
 plan: OXB-15
-status: todo
+status: done
 area: rust
 model: haiku
 brainstorm: no
 priority: P3
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-15-31
 blocked_by: [OXB-15.2, OXB-15.4, OXB-15.5, OXB-15.7, OXB-15.10, OXB-15.11, OXB-15.13, OXB-15.26, OXB-15.27]
 specs: [ENG-530, ENG-594]
 created: 2026-12-10
-updated: 2026-12-10
+updated: "2026-12-10"
 order: 31
+started: "2026-12-10"
+finished: "2026-12-10"
+minutes: 16
 ---
 
 # OXB-15.31 Style: lint allows, dead fields, duplicate enums, log fields, stale docs
@@ -53,15 +56,19 @@ A reason on every allow (or a params struct); dead fields removed; `RoundStatus`
 
 ## Acceptance
 
-- [ ] Finding 1 no longer holds (re-check its file:line).
-- [ ] Finding 2 no longer holds (re-check its file:line).
-- [ ] Finding 3 no longer holds (re-check its file:line).
-- [ ] Finding 4 no longer holds (re-check its file:line).
+- [x] Finding 1 no longer holds (re-check its file:line).
+- [x] Finding 2 no longer holds (re-check its file:line).
+- [x] Finding 3 no longer holds (re-check its file:line).
+- [x] Finding 4 no longer holds (re-check its file:line).
 
 ## Gates
 
-- [ ] `pnpm gates:rust`
-- [ ] `pnpm format:check`
+- [x] `pnpm gates:rust`
+- [x] `pnpm format:check`
 
 ## Notes
 
+## Log
+
+- 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 16m: All four findings fixed; rules ENG-607..609; tests crates/app/tests/style_rules.rs and binary_flows a_symbol_edit_without_an_actor_is_refused. gates:rust, lint:spec, workspace tests with TEST_DATABASE_URL (1060 passed, 0 failed, 167 ignored) pass. noop.rs TODO(WAL-26) was already gone; ignore stubs cite the tickets that created them (OXB-7.12, OXB-4.6). Not in this ticket: notifications campaign.rs, support admin_close_support_request.rs and wallet admin_approve_withdrawal.rs still parse the audit actor with .ok().

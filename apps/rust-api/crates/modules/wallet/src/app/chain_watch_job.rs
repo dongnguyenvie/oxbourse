@@ -203,13 +203,13 @@ impl UseCases {
                     credited = t.credited,
                     dropped = t.dropped,
                     reorged = t.reorged,
-                    "wallet_chain_watch_ok"
+                    "wallet: chain watch ok"
                 );
                 Ok(())
             }
             Ok(None) => Ok(()),
             Err(e) => {
-                tracing::warn!(chain_id, error = %e, "wallet_chain_watch_failed");
+                tracing::warn!(chain_id, error = %e, "wallet: chain watch failed");
                 Err(retry(&e))
             }
         }
@@ -337,14 +337,17 @@ impl UseCases {
         self.watch_store
             .delete_blocks_above(tx.conn(), chain, fork)
             .await?;
-        tracing::warn!(chain_id = chain, fork, "wallet_chain_reorg");
+        tracing::warn!(chain_id = chain, fork, "wallet: chain reorg");
         Ok(())
     }
 
     /// Scans blocks `from..=to` after the newest stored block `prev`: returns the blocks scanned
     /// in order (stopping where the node lacks a block or the chain no longer links to `prev`,
     /// which the next tick's reorg check unwinds) and how many deposits it recorded.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "the transaction, the chain and the range of one scan"
+    )]
     async fn scan(
         &self,
         tx: &mut Tx<'_>,

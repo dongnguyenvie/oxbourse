@@ -269,8 +269,10 @@ pub fn normalize_symbol(pair: &str) -> String {
 
 /// Where index ticks are kept and read back: binary rounds are priced (BIN-3) and the mark price
 /// is computed (RSK-1) on them.
-// async_trait on a `Result`-returning trait trips this lint (false positive).
-#[allow(clippy::double_must_use)]
+#[allow(
+    clippy::double_must_use,
+    reason = "false positive of async_trait on a method that returns a Result"
+)]
 #[async_trait]
 pub trait IndexLog: Send + Sync {
     /// Appends `tick`; a tick whose id is already stored is not added again.

@@ -9,7 +9,10 @@ use unicode_normalization::UnicodeNormalization;
 use super::{FIRST_NAME_MAX, errors::invalid_first_name};
 
 static FIRST_NAME_PATTERN: LazyLock<Regex> = LazyLock::new(|| {
-    #[allow(clippy::expect_used)]
+    #[allow(
+        clippy::expect_used,
+        reason = "a constant pattern that always compiles"
+    )]
     Regex::new(r"^[\p{L}\p{M}][\p{L}\p{M} '-]*$").expect("first name pattern")
 });
 
@@ -39,12 +42,18 @@ static SOCIAL_HANDLE: LazyLock<Regex> = LazyLock::new(|| {
         r"(^|[^a-z0-9])({}) ?[:@-] ?[a-z0-9._]+",
         SOCIAL_WORDS.join("|")
     );
-    #[allow(clippy::expect_used)]
+    #[allow(
+        clippy::expect_used,
+        reason = "a constant pattern that always compiles"
+    )]
     Regex::new(&re).expect("social handle pattern")
 });
 
 static NON_SPACING_MARK: LazyLock<Regex> = LazyLock::new(|| {
-    #[allow(clippy::expect_used)]
+    #[allow(
+        clippy::expect_used,
+        reason = "a constant pattern that always compiles"
+    )]
     Regex::new(r"\p{Mn}").expect("mark pattern")
 });
 

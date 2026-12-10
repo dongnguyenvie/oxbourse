@@ -4,28 +4,7 @@
 use oxb_kernel_money::{Amount, Decimal, Rounding};
 use uuid::Uuid;
 
-pub use super::orders::POOL_ACCOUNT;
-
-/// The side of an order (Postgres enum `binary_side`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum OrderSide {
-    /// Bets the close is above the open.
-    Up,
-    /// Bets the close is below the open.
-    Down,
-}
-
-impl OrderSide {
-    /// The side of a database value.
-    #[must_use]
-    pub fn parse(value: &str) -> Option<Self> {
-        match value {
-            "up" => Some(OrderSide::Up),
-            "down" => Some(OrderSide::Down),
-            _ => None,
-        }
-    }
-}
+pub use super::orders::{POOL_ACCOUNT, Side};
 
 /// The status of an order (BIN-18, Postgres enum `binary_order_status`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -100,7 +79,7 @@ pub struct OrderSettlement {
 /// [`oxb_kernel_money::MoneyError`] when the payout leaves the range of an amount.
 pub fn settle_order(
     result: RoundResult,
-    side: OrderSide,
+    side: Side,
     stake: Amount,
     payout_rate: Decimal,
 ) -> Result<OrderSettlement, oxb_kernel_money::MoneyError> {
@@ -113,19 +92,17 @@ pub fn settle_order(
             status: OrderStatus::Tie,
             payout: stake,
         },
-        (RoundResult::Up, OrderSide::Up) | (RoundResult::Down, OrderSide::Down) => {
+        (RoundResult::Up, Side::Up) | (RoundResult::Down, Side::Down) => {
             let gain = stake.mul_rate(payout_rate, Rounding::AGAINST_MEMBER_CREDIT)?;
             OrderSettlement {
                 status: OrderStatus::Won,
                 payout: stake.checked_add(gain.amount)?,
             }
         }
-        (RoundResult::Up, OrderSide::Down) | (RoundResult::Down, OrderSide::Up) => {
-            OrderSettlement {
-                status: OrderStatus::Lost,
-                payout: Amount::ZERO,
-            }
-        }
+        (RoundResult::Up, Side::Down) | (RoundResult::Down, Side::Up) => OrderSettlement {
+            status: OrderStatus::Lost,
+            payout: Amount::ZERO,
+        },
     };
     Ok(settled)
 }
@@ -167,10 +144,10 @@ mod tests {
     /// floored against the member (EXC-11), ties and void rounds refunded (EXC-96, BIN-14).
     #[test]
     fn settle_order_table() {
-        use OrderSide::{Down, Up};
         use OrderStatus::{Lost, Tie, Void, Won};
+        use Side::{Down, Up};
         #[rustfmt::skip]
-        let table: &[(RoundResult, OrderSide, i128, &str, OrderStatus, i128)] = &[
+        let table: &[(RoundResult, Side, i128, &str, OrderStatus, i128)] = &[
             // result,            side, stake,        rate,     status, payout
             (RoundResult::Up,     Up,   1_000_000,    "0.85",   Won,    1_850_000),
             (RoundResult::Up,     Down, 1_000_000,    "0.85",   Lost,   0),
@@ -213,7 +190,7 @@ mod tests {
     /// A payout too large for an amount is an error, never a wrapped value.
     #[test]
     fn settle_order_overflow_is_an_error() {
-        let got = settle_order(RoundResult::Up, OrderSide::Up, amt(i128::MAX), dec("0.85"));
+        let got = settle_order(RoundResult::Up, Side::Up, amt(i128::MAX), dec("0.85"));
         assert!(got.is_err());
     }
 
@@ -235,7 +212,7 @@ mod tests {
             let rate = Decimal::from_i128_with_scale(ten_thousandths, 4);
             let text = format!("{rate:.4}");
             assert_eq!(rate_ten_thousandths(&text), Some(ten_thousandths), "{text}");
-            let won = settle_order(RoundResult::Up, OrderSide::Up, amt(stake), rate).unwrap();
+            let won = settle_order(RoundResult::Up, Side::Up, amt(stake), rate).unwrap();
             assert_eq!(
                 Some(won.payout.minor()),
                 potential_payout(stake, ten_thousandths),
@@ -293,8 +270,8 @@ mod tests {
         assert_eq!(quote_asset("ETH-USDT-5M"), Some("USDT"));
         assert_eq!(quote_asset("BTC-USDT"), None);
         assert_eq!(quote_asset("BTC--1M"), None);
-        assert_eq!(OrderSide::parse("up"), Some(OrderSide::Up));
-        assert_eq!(OrderSide::parse("down"), Some(OrderSide::Down));
-        assert_eq!(OrderSide::parse("UP"), None);
+        assert_eq!(Side::parse("up"), Some(Side::Up));
+        assert_eq!(Side::parse("down"), Some(Side::Down));
+        assert_eq!(Side::parse("UP"), None);
     }
 }

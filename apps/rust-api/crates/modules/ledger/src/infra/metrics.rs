@@ -51,7 +51,9 @@ fn series() -> Option<&'static Series> {
                 Ok(s)
             };
             build()
-                .map_err(|e| tracing::warn!(error = %e, "ledger reconciliation metrics"))
+                .map_err(
+                    |e| tracing::warn!(error = %e, "ledger: reconciliation metrics not registered"),
+                )
                 .ok()
         })
         .as_ref()
@@ -66,7 +68,10 @@ pub fn completed(drifts: &[Drift], at_unix: i64) {
             oxb_mod_ledger_port::Book::Real => "real",
             oxb_mod_ledger_port::Book::Paper => "paper",
         };
-        #[allow(clippy::cast_precision_loss)]
+        #[allow(
+            clippy::cast_precision_loss,
+            reason = "a gauge is an f64; an approximate value is enough"
+        )]
         s.drift
             .with_label_values(&[check.label(), &asset.to_string(), book])
             .set(value as f64);

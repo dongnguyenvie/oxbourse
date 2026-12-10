@@ -131,7 +131,7 @@ impl LedgerWriter {
         let mut decoded = Vec::with_capacity(batch.len());
         for record in batch {
             let ops = self.decoder.ops(&record.payload).inspect_err(|err| {
-                tracing::error!(subject = name, seq = record.seq, error = %err, "ledger-writer could not decode an engine event");
+                tracing::error!(subject = name, seq = record.seq, error = %err, "ledger-writer: could not decode an engine event");
             })?;
             decoded.push((record.seq, ops));
         }
@@ -142,7 +142,7 @@ impl LedgerWriter {
             for (index, op) in ops.into_iter().enumerate() {
                 let key = entry_key(&self.subject, seq, index);
                 self.apply_op(&mut tx, op, key).await.inspect_err(|err| {
-                    tracing::error!(subject = name, seq, error = %err, "ledger-writer refused an engine event");
+                    tracing::error!(subject = name, seq, error = %err, "ledger-writer: refused an engine event");
                 })?;
                 applied += 1;
             }
@@ -154,7 +154,7 @@ impl LedgerWriter {
             last_seq = last,
             events = batch.len(),
             ops = applied,
-            "ledger-writer batch"
+            "ledger-writer: batch"
         );
         Ok(())
     }

@@ -80,7 +80,7 @@ impl UseCases {
                 )
                 .await
             {
-                tracing::warn!(error = %undo, campaign_id = id, "campaign undo to draft failed (ENG-80)");
+                tracing::warn!(error = %undo, campaign_id = id, "notifications: campaign undo to draft failed (ENG-80)");
             }
             return Err(AppError::internal(e));
         }

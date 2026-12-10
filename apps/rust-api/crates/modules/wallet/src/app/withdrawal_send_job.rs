@@ -252,7 +252,7 @@ impl UseCases {
             };
             if let Err(e) = step {
                 errors += 1;
-                tracing::error!(withdrawal_id = %id, error = %e, "wallet_withdrawal_send_step_failed");
+                tracing::error!(withdrawal_id = %id, error = %e, "wallet: withdrawal send step failed");
             }
         }
         tracing::info!(
@@ -262,7 +262,7 @@ impl UseCases {
             confirmed,
             failed,
             errors,
-            "wallet_withdrawal_send_ok"
+            "wallet: withdrawal send ok"
         );
         Ok(())
     }
@@ -433,7 +433,7 @@ impl UseCases {
         }
         tx.commit().await?;
         if let Some(e) = error {
-            tracing::warn!(withdrawal_id = %id, error = %e, "wallet_withdrawal_broadcast_refused");
+            tracing::warn!(withdrawal_id = %id, error = %e, "wallet: withdrawal broadcast refused");
         }
         Ok(outcome == SendOutcome::Sent)
     }

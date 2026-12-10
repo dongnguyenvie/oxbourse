@@ -16,8 +16,6 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use oxb_infra_events::Publisher;
-use oxb_infra_queue::Queue;
 use oxb_kernel_core::{AppError, Clock};
 use oxb_kernel_db::{Conn, Db, DbError, Tx};
 use oxb_kernel_http::{GuardState, Guards};
@@ -109,13 +107,9 @@ pub trait PaperRepository: Send + Sync {
 }
 
 /// The use cases of the module on their shared components.
-// `jobs` and `events` are read by the use cases the generators add.
-#[allow(dead_code)]
 pub struct UseCases {
     pub(crate) db: Db,
     pub(crate) clock: Arc<dyn Clock>,
-    jobs: Arc<dyn Queue>,
-    events: Arc<dyn Publisher>,
     pub(crate) repo: Arc<dyn PaperRepository>,
     pub(crate) ledger: Arc<dyn PaperLedger>,
     pub(crate) stakes: Arc<dyn PaperStakes>,
@@ -124,12 +118,13 @@ pub struct UseCases {
 
 impl UseCases {
     /// Binds the use cases to their components.
-    #[allow(clippy::too_many_arguments)] // the shared components plus the two ports
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "a constructor takes each shared component and port by name"
+    )]
     pub fn new(
         db: Db,
         clock: Arc<dyn Clock>,
-        jobs: Arc<dyn Queue>,
-        events: Arc<dyn Publisher>,
         guards: Arc<Guards>,
         repo: Arc<dyn PaperRepository>,
         ledger: Arc<dyn PaperLedger>,
@@ -138,8 +133,6 @@ impl UseCases {
         Self {
             db,
             clock,
-            jobs,
-            events,
             repo,
             ledger,
             stakes,

@@ -46,7 +46,10 @@ pub struct CopytradingModule {
 
 impl CopytradingModule {
     /// Wires the use cases on the shared components.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "a constructor takes each shared component and port by name"
+    )]
     pub fn new(
         deps: &Deps,
         eligibility: Arc<dyn LeadEligibility>,
