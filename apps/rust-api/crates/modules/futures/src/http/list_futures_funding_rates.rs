@@ -36,7 +36,7 @@ pub struct FundingRateBody {
     /// Ticks of the mark at the funding time, as digits
     #[schema(required = true)]
     mark_ticks: Option<String>,
-    /// Why nothing was paid (`noMark`, `noSamples`)
+    /// Why nothing was paid (`noMark`, `noSamples`, `late`)
     #[schema(required = true)]
     skipped: Option<String>,
 }
