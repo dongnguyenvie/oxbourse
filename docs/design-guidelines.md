@@ -17,7 +17,7 @@ Sign-in and the spot Trade screen, dark and light, desktop and mobile).
 | Tier | What | Who may reference it |
 | --- | --- | --- |
 | 1. Primitives | Raw hex values: gold, grey and night neutrals, up / down and status colours | `main.css` only |
-| 2. Semantic | The shadcn set (`background`, `foreground`, `card`, `primary`, `muted`, `destructive`, `border`, `ring`, `sidebar-*`, `chart-1…5`, …) plus `success`, `warning`, `info`, market direction `up` / `down`, `link` (text in the accent hue), `primary-hover` and `soft-foreground` | **The only tier components may use** (ENG-140), via Tailwind utilities (`bg-primary`, `text-muted-foreground`, `text-up`, …), plus `bg-brand` (the gold fill), `bg-image-scrim` and `num` (tabular figures) |
+| 2. Semantic | The shadcn set (`background`, `foreground`, `card`, `primary`, `muted`, `destructive`, `border`, `ring`, `sidebar-*`, `chart-1…5`, …) plus `success`, `warning`, `info`, market direction `up` / `down`, `link` (text in the accent hue), `primary-hover` and `soft-foreground` | **The only tier components may use** (ENG-140), via Tailwind utilities (`bg-primary`, `text-muted-foreground`, `text-up`, …), plus `bg-brand` (the gold fill), `bg-logo-tile` / `text-logo-mark` (the logo, WSH-50), `bg-image-scrim` and `num` (tabular figures) |
 | 3. Scopes | `.theme-app` (public pages and member app) and `.theme-admin` (admin console: denser radius and controls) | Layout files only |
 
 Why three tiers: a component that names a primitive cannot follow dark mode or the admin scope, so

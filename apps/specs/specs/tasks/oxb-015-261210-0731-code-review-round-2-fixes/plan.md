@@ -83,6 +83,7 @@ Wave 1 (no blockers): 15.1, 15.6, 15.8, 15.10, 15.13, 15.14, 15.17, 15.29. The d
 | [OXB-15.40](./phase-40-web-redesign-oxbourse-palette) | Web redesign: oxbourse palette, Home, Sign-in and Trade | web | opus | no | — |
 | [OXB-15.41](./phase-41-deploy-fixes) | Deploy fixes | infra | sonnet | no | — |
 | [OXB-15.43](./phase-43-demo-market-data-for-every-market) | Demo market data for every market | infra | sonnet | no | — |
+| [OXB-15.46](./phase-46-oxbourse-logo-and-favicon) | Oxbourse logo and favicon | web | sonnet | no | — |
 <!-- phases:end -->
 
 ## Success criteria

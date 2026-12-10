@@ -1,0 +1,940 @@
+<title>Oxbourse logo options</title>
+<meta name="claude:viewport-fit-sides" content="cover" />
+<style>
+  /* One column of options; each shows the same specimen on a dark and a light ground. */
+  :root {
+    --bg: #f5f5f5;
+    --fg: #1e2329;
+    --soft: #5e6673;
+    --line: #dfe2e7;
+    --accent: #f0b90b;
+    --night: #0b0e11;
+    --night-fg: #eaecef;
+    --night-soft: #848e9c;
+    --night-line: #2b3139;
+    --day: #ffffff;
+    --day-fg: #1e2329;
+    --day-soft: #5e6673;
+    --day-line: #eaecef;
+    --on-accent: #0b0e11;
+    --font: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) {
+      --bg: #181a20;
+      --fg: #eaecef;
+      --soft: #a3adbb;
+      --line: #2b3139;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme='dark'] {
+    --bg: #181a20;
+    --fg: #eaecef;
+    --soft: #a3adbb;
+    --line: #2b3139;
+    color-scheme: dark;
+  }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font: 15px/1.5 var(--font);
+    margin: 0;
+  }
+  main {
+    max-width: 960px;
+    margin: 0 auto;
+    padding-block: 32px 48px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    display: grid;
+    gap: 40px;
+  }
+  h1 {
+    font-size: 28px;
+    margin: 0 0 6px;
+    letter-spacing: -0.02em;
+  }
+  h2 {
+    font-size: 19px;
+    margin: 0;
+  }
+  p {
+    margin: 4px 0 12px;
+    color: var(--soft);
+    max-width: 65ch;
+  }
+  section {
+    border-top: 1px solid var(--line);
+    padding-top: 20px;
+    min-width: 0;
+  }
+  section > header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+  .pick {
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: 11px;
+    font-weight: 800;
+    border-radius: 4px;
+    padding: 2px 8px;
+  }
+  .grounds {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 12px;
+  }
+  @media (max-width: 420px) {
+    .grounds {
+      grid-template-columns: 1fr;
+    }
+  }
+  .ground {
+    border-radius: 8px;
+    padding: 16px;
+    display: grid;
+    gap: 18px;
+    min-width: 0;
+  }
+  .ground.dark {
+    background: var(--night);
+    color: var(--night-fg);
+    --muted: var(--night-soft);
+    --rule: var(--night-line);
+  }
+  .ground.light {
+    background: var(--day);
+    color: var(--day-fg);
+    --muted: var(--day-soft);
+    --rule: var(--day-line);
+  }
+  .label {
+    margin: 0;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .sizes {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 16px;
+  }
+  figure {
+    margin: 0;
+    display: grid;
+    justify-items: center;
+    gap: 6px;
+  }
+  figure svg {
+    display: block;
+    max-width: 100%;
+  }
+  figcaption {
+    font-size: 11px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .lockup {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    border-top: 1px solid var(--rule);
+    padding-top: 16px;
+  }
+  .tab {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border: 1px solid var(--rule);
+    border-radius: 8px 8px 0 0;
+    padding: 7px 10px;
+    font-size: 12px;
+    width: 200px;
+    max-width: 100%;
+  }
+  .tab span {
+    flex: 1;
+  }
+  .tab i {
+    font-style: normal;
+    color: var(--muted);
+  }
+</style>
+<main>
+  <div>
+    <h1>Oxbourse logo options</h1>
+    <p>
+      Three original marks in gold #F0B90B and near-black #0B0E11. A is applied in the web app. The other two
+      can be switched in with one command.
+    </p>
+  </div>
+  <section>
+    <header>
+      <h2>A. Rising ox</h2>
+      <span class="pick">Applied in the app</span>
+    </header>
+    <p>
+      An ox head with an up arrow cut out of its face: the animal and the market direction in one solid shape
+      that holds at 16 px.
+    </p>
+    <div class="grounds">
+      <div class="ground dark">
+        <p class="label">Dark theme</p>
+        <div class="sizes">
+          <figure>
+            <svg width="16" height="16" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+              <rect width="32" height="32" rx="7" fill="#0B0E11" />
+              <g transform="translate(2.88 2.88) scale(0.82)">
+                <path fill="#F0B90B" d="M9.5 17.5C3 16 .5 9.5 2.5 1.5c2 6 5.5 8.5 11 9Z" />
+                <path fill="#F0B90B" d="M22.5 17.5C29 16 31.5 9.5 29.5 1.5c-2 6-5.5 8.5-11 9Z" />
+                <path
+                  fill="#F0B90B"
+                  fill-rule="evenodd"
+                  d="M10.5 10h11q4 0 4 4v7L20 31h-8L6.5 21v-7q0-4 4-4ZM16 13.5l-6 7h3.75V27h4.5v-6.5H22Z"
+                />
+              </g>
+            </svg>
+            <figcaption>16 px</figcaption>
+          </figure>
+          <figure>
+            <svg width="32" height="32" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+              <rect width="32" height="32" rx="7" fill="#0B0E11" />
+              <g transform="translate(2.88 2.88) scale(0.82)">
+                <path fill="#F0B90B" d="M9.5 17.5C3 16 .5 9.5 2.5 1.5c2 6 5.5 8.5 11 9Z" />
+                <path fill="#F0B90B" d="M22.5 17.5C29 16 31.5 9.5 29.5 1.5c-2 6-5.5 8.5-11 9Z" />
+                <path
+                  fill="#F0B90B"
+                  fill-rule="evenodd"
+                  d="M10.5 10h11q4 0 4 4v7L20 31h-8L6.5 21v-7q0-4 4-4ZM16 13.5l-6 7h3.75V27h4.5v-6.5H22Z"
+                />
+              </g>
+            </svg>
+            <figcaption>32 px</figcaption>
+          </figure>
+          <figure>
+            <svg width="64" height="64" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+              <rect width="32" height="32" rx="7" fill="#0B0E11" />
+              <g transform="translate(2.88 2.88) scale(0.82)">
+                <path fill="#F0B90B" d="M9.5 17.5C3 16 .5 9.5 2.5 1.5c2 6 5.5 8.5 11 9Z" />
+                <path fill="#F0B90B" d="M22.5 17.5C29 16 31.5 9.5 29.5 1.5c-2 6-5.5 8.5-11 9Z" />
+                <path
+                  fill="#F0B90B"
+                  fill-rule="evenodd"
+                  d="M10.5 10h11q4 0 4 4v7L20 31h-8L6.5 21v-7q0-4 4-4ZM16 13.5l-6 7h3.75V27h4.5v-6.5H22Z"
+                />
+              </g>
+            </svg>
+            <figcaption>64 px</figcaption>
+          </figure>
+          <figure>
+            <svg width="180" height="180" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+              <rect width="32" height="32" rx="7" fill="#0B0E11" />
+              <g transform="translate(2.88 2.88) scale(0.82)">
+                <path fill="#F0B90B" d="M9.5 17.5C3 16 .5 9.5 2.5 1.5c2 6 5.5 8.5 11 9Z" />
+                <path fill="#F0B90B" d="M22.5 17.5C29 16 31.5 9.5 29.5 1.5c-2 6-5.5 8.5-11 9Z" />
+                <path
+                  fill="#F0B90B"
+                  fill-rule="evenodd"
+                  d="M10.5 10h11q4 0 4 4v7L20 31h-8L6.5 21v-7q0-4 4-4ZM16 13.5l-6 7h3.75V27h4.5v-6.5H22Z"
+                />
+              </g>
+            </svg>
+            <figcaption>180 px</figcaption>
+          </figure>
+        </div>
+        <div class="lockup">
+          <svg width="40" height="40" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+            <rect width="32" height="32" rx="7" fill="#0B0E11" />
+            <g transform="translate(2.88 2.88) scale(0.82)">
+              <path fill="#F0B90B" d="M9.5 17.5C3 16 .5 9.5 2.5 1.5c2 6 5.5 8.5 11 9Z" />
+              <path fill="#F0B90B" d="M22.5 17.5C29 16 31.5 9.5 29.5 1.5c-2 6-5.5 8.5-11 9Z" />
+              <path
+                fill="#F0B90B"
+                fill-rule="evenodd"
+                d="M10.5 10h11q4 0 4 4v7L20 31h-8L6.5 21v-7q0-4 4-4ZM16 13.5l-6 7h3.75V27h4.5v-6.5H22Z"
+              />
+            </g>
+          </svg>
+          <span>Oxbourse</span>
+        </div>
+        <div class="tab">
+          <svg width="16" height="16" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+            <rect width="32" height="32" rx="7" fill="#0B0E11" />
+            <g transform="translate(2.88 2.88) scale(0.82)">
+              <path fill="#F0B90B" d="M9.5 17.5C3 16 .5 9.5 2.5 1.5c2 6 5.5 8.5 11 9Z" />
+              <path fill="#F0B90B" d="M22.5 17.5C29 16 31.5 9.5 29.5 1.5c-2 6-5.5 8.5-11 9Z" />
+              <path
+                fill="#F0B90B"
+                fill-rule="evenodd"
+                d="M10.5 10h11q4 0 4 4v7L20 31h-8L6.5 21v-7q0-4 4-4ZM16 13.5l-6 7h3.75V27h4.5v-6.5H22Z"
+              />
+            </g>
+          </svg>
+          <span>Oxbourse · Trade</span><i>×</i>
+        </div>
+      </div>
+      <div class="ground light">
+        <p class="label">Light theme</p>
+        <div class="sizes">
+          <figure>
+            <svg width="16" height="16" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+              <rect width="32" height="32" rx="7" fill="#F0B90B" />
+              <g transform="translate(2.88 2.88) scale(0.82)">
+                <path fill="#0B0E11" d="M9.5 17.5C3 16 .5 9.5 2.5 1.5c2 6 5.5 8.5 11 9Z" />
+                <path fill="#0B0E11" d="M22.5 17.5C29 16 31.5 9.5 29.5 1.5c-2 6-5.5 8.5-11 9Z" />
+                <path
+                  fill="#0B0E11"
+                  fill-rule="evenodd"
+                  d="M10.5 10h11q4 0 4 4v7L20 31h-8L6.5 21v-7q0-4 4-4ZM16 13.5l-6 7h3.75V27h4.5v-6.5H22Z"
+                />
+              </g>
+            </svg>
+            <figcaption>16 px</figcaption>
+          </figure>
+          <figure>
+            <svg width="32" height="32" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+              <rect width="32" height="32" rx="7" fill="#F0B90B" />
+              <g transform="translate(2.88 2.88) scale(0.82)">
+                <path fill="#0B0E11" d="M9.5 17.5C3 16 .5 9.5 2.5 1.5c2 6 5.5 8.5 11 9Z" />
+                <path fill="#0B0E11" d="M22.5 17.5C29 16 31.5 9.5 29.5 1.5c-2 6-5.5 8.5-11 9Z" />
+                <path
+                  fill="#0B0E11"
+                  fill-rule="evenodd"
+                  d="M10.5 10h11q4 0 4 4v7L20 31h-8L6.5 21v-7q0-4 4-4ZM16 13.5l-6 7h3.75V27h4.5v-6.5H22Z"
+                />
+              </g>
+            </svg>
+            <figcaption>32 px</figcaption>
+          </figure>
+          <figure>
+            <svg width="64" height="64" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+              <rect width="32" height="32" rx="7" fill="#F0B90B" />
+              <g transform="translate(2.88 2.88) scale(0.82)">
+                <path fill="#0B0E11" d="M9.5 17.5C3 16 .5 9.5 2.5 1.5c2 6 5.5 8.5 11 9Z" />
+                <path fill="#0B0E11" d="M22.5 17.5C29 16 31.5 9.5 29.5 1.5c-2 6-5.5 8.5-11 9Z" />
+                <path
+                  fill="#0B0E11"
+                  fill-rule="evenodd"
+                  d="M10.5 10h11q4 0 4 4v7L20 31h-8L6.5 21v-7q0-4 4-4ZM16 13.5l-6 7h3.75V27h4.5v-6.5H22Z"
+                />
+              </g>
+            </svg>
+            <figcaption>64 px</figcaption>
+          </figure>
+          <figure>
+            <svg width="180" height="180" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+              <rect width="32" height="32" rx="7" fill="#F0B90B" />
+              <g transform="translate(2.88 2.88) scale(0.82)">
+                <path fill="#0B0E11" d="M9.5 17.5C3 16 .5 9.5 2.5 1.5c2 6 5.5 8.5 11 9Z" />
+                <path fill="#0B0E11" d="M22.5 17.5C29 16 31.5 9.5 29.5 1.5c-2 6-5.5 8.5-11 9Z" />
+                <path
+                  fill="#0B0E11"
+                  fill-rule="evenodd"
+                  d="M10.5 10h11q4 0 4 4v7L20 31h-8L6.5 21v-7q0-4 4-4ZM16 13.5l-6 7h3.75V27h4.5v-6.5H22Z"
+                />
+              </g>
+            </svg>
+            <figcaption>180 px</figcaption>
+          </figure>
+        </div>
+        <div class="lockup">
+          <svg width="40" height="40" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+            <rect width="32" height="32" rx="7" fill="#F0B90B" />
+            <g transform="translate(2.88 2.88) scale(0.82)">
+              <path fill="#0B0E11" d="M9.5 17.5C3 16 .5 9.5 2.5 1.5c2 6 5.5 8.5 11 9Z" />
+              <path fill="#0B0E11" d="M22.5 17.5C29 16 31.5 9.5 29.5 1.5c-2 6-5.5 8.5-11 9Z" />
+              <path
+                fill="#0B0E11"
+                fill-rule="evenodd"
+                d="M10.5 10h11q4 0 4 4v7L20 31h-8L6.5 21v-7q0-4 4-4ZM16 13.5l-6 7h3.75V27h4.5v-6.5H22Z"
+              />
+            </g>
+          </svg>
+          <span>Oxbourse</span>
+        </div>
+        <div class="tab">
+          <svg width="16" height="16" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+            <rect width="32" height="32" rx="7" fill="#F0B90B" />
+            <g transform="translate(2.88 2.88) scale(0.82)">
+              <path fill="#0B0E11" d="M9.5 17.5C3 16 .5 9.5 2.5 1.5c2 6 5.5 8.5 11 9Z" />
+              <path fill="#0B0E11" d="M22.5 17.5C29 16 31.5 9.5 29.5 1.5c-2 6-5.5 8.5-11 9Z" />
+              <path
+                fill="#0B0E11"
+                fill-rule="evenodd"
+                d="M10.5 10h11q4 0 4 4v7L20 31h-8L6.5 21v-7q0-4 4-4ZM16 13.5l-6 7h3.75V27h4.5v-6.5H22Z"
+              />
+            </g>
+          </svg>
+          <span>Oxbourse · Trade</span><i>×</i>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section>
+    <header><h2>B. Candle horns</h2></header>
+    <p>Two candlesticks stand in for the horns above a chevron muzzle. The most literal market reference.</p>
+    <div class="grounds">
+      <div class="ground dark">
+        <p class="label">Dark theme</p>
+        <div class="sizes">
+          <figure>
+            <svg width="16" height="16" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+              <rect width="32" height="32" rx="7" fill="#0B0E11" />
+              <g transform="translate(2.88 2.88) scale(0.82)">
+                <path
+                  fill="#F0B90B"
+                  d="M5.5 1h3v4H11v11H8.5v3h-3v-3H3V5h2.5ZM23.5 1h3v4H29v11h-2.5v3h-3v-3H21V5h2.5Z"
+                />
+                <path fill="#F0B90B" d="M5 20.5h6l5 3.5 5-3.5h6L19.5 31h-7Z" />
+              </g>
+            </svg>
+            <figcaption>16 px</figcaption>
+          </figure>
+          <figure>
+            <svg width="32" height="32" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+              <rect width="32" height="32" rx="7" fill="#0B0E11" />
+              <g transform="translate(2.88 2.88) scale(0.82)">
+                <path
+                  fill="#F0B90B"
+                  d="M5.5 1h3v4H11v11H8.5v3h-3v-3H3V5h2.5ZM23.5 1h3v4H29v11h-2.5v3h-3v-3H21V5h2.5Z"
+                />
+                <path fill="#F0B90B" d="M5 20.5h6l5 3.5 5-3.5h6L19.5 31h-7Z" />
+              </g>
+            </svg>
+            <figcaption>32 px</figcaption>
+          </figure>
+          <figure>
+            <svg width="64" height="64" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+              <rect width="32" height="32" rx="7" fill="#0B0E11" />
+              <g transform="translate(2.88 2.88) scale(0.82)">
+                <path
+                  fill="#F0B90B"
+                  d="M5.5 1h3v4H11v11H8.5v3h-3v-3H3V5h2.5ZM23.5 1h3v4H29v11h-2.5v3h-3v-3H21V5h2.5Z"
+                />
+                <path fill="#F0B90B" d="M5 20.5h6l5 3.5 5-3.5h6L19.5 31h-7Z" />
+              </g>
+            </svg>
+            <figcaption>64 px</figcaption>
+          </figure>
+          <figure>
+            <svg width="180" height="180" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+              <rect width="32" height="32" rx="7" fill="#0B0E11" />
+              <g transform="translate(2.88 2.88) scale(0.82)">
+                <path
+                  fill="#F0B90B"
+                  d="M5.5 1h3v4H11v11H8.5v3h-3v-3H3V5h2.5ZM23.5 1h3v4H29v11h-2.5v3h-3v-3H21V5h2.5Z"
+                />
+                <path fill="#F0B90B" d="M5 20.5h6l5 3.5 5-3.5h6L19.5 31h-7Z" />
+              </g>
+            </svg>
+            <figcaption>180 px</figcaption>
+          </figure>
+        </div>
+        <div class="lockup">
+          <svg width="40" height="40" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+            <rect width="32" height="32" rx="7" fill="#0B0E11" />
+            <g transform="translate(2.88 2.88) scale(0.82)">
+              <path
+                fill="#F0B90B"
+                d="M5.5 1h3v4H11v11H8.5v3h-3v-3H3V5h2.5ZM23.5 1h3v4H29v11h-2.5v3h-3v-3H21V5h2.5Z"
+              />
+              <path fill="#F0B90B" d="M5 20.5h6l5 3.5 5-3.5h6L19.5 31h-7Z" />
+            </g>
+          </svg>
+          <span>Oxbourse</span>
+        </div>
+        <div class="tab">
+          <svg width="16" height="16" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+            <rect width="32" height="32" rx="7" fill="#0B0E11" />
+            <g transform="translate(2.88 2.88) scale(0.82)">
+              <path
+                fill="#F0B90B"
+                d="M5.5 1h3v4H11v11H8.5v3h-3v-3H3V5h2.5ZM23.5 1h3v4H29v11h-2.5v3h-3v-3H21V5h2.5Z"
+              />
+              <path fill="#F0B90B" d="M5 20.5h6l5 3.5 5-3.5h6L19.5 31h-7Z" />
+            </g>
+          </svg>
+          <span>Oxbourse · Trade</span><i>×</i>
+        </div>
+      </div>
+      <div class="ground light">
+        <p class="label">Light theme</p>
+        <div class="sizes">
+          <figure>
+            <svg width="16" height="16" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+              <rect width="32" height="32" rx="7" fill="#F0B90B" />
+              <g transform="translate(2.88 2.88) scale(0.82)">
+                <path
+                  fill="#0B0E11"
+                  d="M5.5 1h3v4H11v11H8.5v3h-3v-3H3V5h2.5ZM23.5 1h3v4H29v11h-2.5v3h-3v-3H21V5h2.5Z"
+                />
+                <path fill="#0B0E11" d="M5 20.5h6l5 3.5 5-3.5h6L19.5 31h-7Z" />
+              </g>
+            </svg>
+            <figcaption>16 px</figcaption>
+          </figure>
+          <figure>
+            <svg width="32" height="32" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+              <rect width="32" height="32" rx="7" fill="#F0B90B" />
+              <g transform="translate(2.88 2.88) scale(0.82)">
+                <path
+                  fill="#0B0E11"
+                  d="M5.5 1h3v4H11v11H8.5v3h-3v-3H3V5h2.5ZM23.5 1h3v4H29v11h-2.5v3h-3v-3H21V5h2.5Z"
+                />
+                <path fill="#0B0E11" d="M5 20.5h6l5 3.5 5-3.5h6L19.5 31h-7Z" />
+              </g>
+            </svg>
+            <figcaption>32 px</figcaption>
+          </figure>
+          <figure>
+            <svg width="64" height="64" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+              <rect width="32" height="32" rx="7" fill="#F0B90B" />
+              <g transform="translate(2.88 2.88) scale(0.82)">
+                <path
+                  fill="#0B0E11"
+                  d="M5.5 1h3v4H11v11H8.5v3h-3v-3H3V5h2.5ZM23.5 1h3v4H29v11h-2.5v3h-3v-3H21V5h2.5Z"
+                />
+                <path fill="#0B0E11" d="M5 20.5h6l5 3.5 5-3.5h6L19.5 31h-7Z" />
+              </g>
+            </svg>
+            <figcaption>64 px</figcaption>
+          </figure>
+          <figure>
+            <svg width="180" height="180" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+              <rect width="32" height="32" rx="7" fill="#F0B90B" />
+              <g transform="translate(2.88 2.88) scale(0.82)">
+                <path
+                  fill="#0B0E11"
+                  d="M5.5 1h3v4H11v11H8.5v3h-3v-3H3V5h2.5ZM23.5 1h3v4H29v11h-2.5v3h-3v-3H21V5h2.5Z"
+                />
+                <path fill="#0B0E11" d="M5 20.5h6l5 3.5 5-3.5h6L19.5 31h-7Z" />
+              </g>
+            </svg>
+            <figcaption>180 px</figcaption>
+          </figure>
+        </div>
+        <div class="lockup">
+          <svg width="40" height="40" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+            <rect width="32" height="32" rx="7" fill="#F0B90B" />
+            <g transform="translate(2.88 2.88) scale(0.82)">
+              <path
+                fill="#0B0E11"
+                d="M5.5 1h3v4H11v11H8.5v3h-3v-3H3V5h2.5ZM23.5 1h3v4H29v11h-2.5v3h-3v-3H21V5h2.5Z"
+              />
+              <path fill="#0B0E11" d="M5 20.5h6l5 3.5 5-3.5h6L19.5 31h-7Z" />
+            </g>
+          </svg>
+          <span>Oxbourse</span>
+        </div>
+        <div class="tab">
+          <svg width="16" height="16" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+            <rect width="32" height="32" rx="7" fill="#F0B90B" />
+            <g transform="translate(2.88 2.88) scale(0.82)">
+              <path
+                fill="#0B0E11"
+                d="M5.5 1h3v4H11v11H8.5v3h-3v-3H3V5h2.5ZM23.5 1h3v4H29v11h-2.5v3h-3v-3H21V5h2.5Z"
+              />
+              <path fill="#0B0E11" d="M5 20.5h6l5 3.5 5-3.5h6L19.5 31h-7Z" />
+            </g>
+          </svg>
+          <span>Oxbourse · Trade</span><i>×</i>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section>
+    <header><h2>C. Breakout</h2></header>
+    <p>An open O with a price line that breaks out of it. Reads as a trading product first, an ox second.</p>
+    <div class="grounds">
+      <div class="ground dark">
+        <p class="label">Dark theme</p>
+        <div class="sizes">
+          <figure>
+            <svg width="16" height="16" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+              <rect width="32" height="32" rx="7" fill="#0B0E11" />
+              <g transform="translate(2.88 2.88) scale(0.82)">
+                <path
+                  fill="none"
+                  stroke="#F0B90B"
+                  stroke-width="4"
+                  stroke-linecap="round"
+                  d="M16.5 5A11.500 11.500 0 1 0 28 16.500"
+                />
+                <path
+                  fill="none"
+                  stroke="#F0B90B"
+                  stroke-width="3.500"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="m10 21 5-6 4 3.500L28 6"
+                />
+                <path
+                  fill="none"
+                  stroke="#F0B90B"
+                  stroke-width="3.500"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="M21.500 5H29v7.500"
+                />
+              </g>
+            </svg>
+            <figcaption>16 px</figcaption>
+          </figure>
+          <figure>
+            <svg width="32" height="32" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+              <rect width="32" height="32" rx="7" fill="#0B0E11" />
+              <g transform="translate(2.88 2.88) scale(0.82)">
+                <path
+                  fill="none"
+                  stroke="#F0B90B"
+                  stroke-width="4"
+                  stroke-linecap="round"
+                  d="M16.5 5A11.500 11.500 0 1 0 28 16.500"
+                />
+                <path
+                  fill="none"
+                  stroke="#F0B90B"
+                  stroke-width="3.500"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="m10 21 5-6 4 3.500L28 6"
+                />
+                <path
+                  fill="none"
+                  stroke="#F0B90B"
+                  stroke-width="3.500"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="M21.500 5H29v7.500"
+                />
+              </g>
+            </svg>
+            <figcaption>32 px</figcaption>
+          </figure>
+          <figure>
+            <svg width="64" height="64" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+              <rect width="32" height="32" rx="7" fill="#0B0E11" />
+              <g transform="translate(2.88 2.88) scale(0.82)">
+                <path
+                  fill="none"
+                  stroke="#F0B90B"
+                  stroke-width="4"
+                  stroke-linecap="round"
+                  d="M16.5 5A11.500 11.500 0 1 0 28 16.500"
+                />
+                <path
+                  fill="none"
+                  stroke="#F0B90B"
+                  stroke-width="3.500"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="m10 21 5-6 4 3.500L28 6"
+                />
+                <path
+                  fill="none"
+                  stroke="#F0B90B"
+                  stroke-width="3.500"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="M21.500 5H29v7.500"
+                />
+              </g>
+            </svg>
+            <figcaption>64 px</figcaption>
+          </figure>
+          <figure>
+            <svg width="180" height="180" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+              <rect width="32" height="32" rx="7" fill="#0B0E11" />
+              <g transform="translate(2.88 2.88) scale(0.82)">
+                <path
+                  fill="none"
+                  stroke="#F0B90B"
+                  stroke-width="4"
+                  stroke-linecap="round"
+                  d="M16.5 5A11.500 11.500 0 1 0 28 16.500"
+                />
+                <path
+                  fill="none"
+                  stroke="#F0B90B"
+                  stroke-width="3.500"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="m10 21 5-6 4 3.500L28 6"
+                />
+                <path
+                  fill="none"
+                  stroke="#F0B90B"
+                  stroke-width="3.500"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="M21.500 5H29v7.500"
+                />
+              </g>
+            </svg>
+            <figcaption>180 px</figcaption>
+          </figure>
+        </div>
+        <div class="lockup">
+          <svg width="40" height="40" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+            <rect width="32" height="32" rx="7" fill="#0B0E11" />
+            <g transform="translate(2.88 2.88) scale(0.82)">
+              <path
+                fill="none"
+                stroke="#F0B90B"
+                stroke-width="4"
+                stroke-linecap="round"
+                d="M16.5 5A11.500 11.500 0 1 0 28 16.500"
+              />
+              <path
+                fill="none"
+                stroke="#F0B90B"
+                stroke-width="3.500"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="m10 21 5-6 4 3.500L28 6"
+              />
+              <path
+                fill="none"
+                stroke="#F0B90B"
+                stroke-width="3.500"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M21.500 5H29v7.500"
+              />
+            </g>
+          </svg>
+          <span>Oxbourse</span>
+        </div>
+        <div class="tab">
+          <svg width="16" height="16" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+            <rect width="32" height="32" rx="7" fill="#0B0E11" />
+            <g transform="translate(2.88 2.88) scale(0.82)">
+              <path
+                fill="none"
+                stroke="#F0B90B"
+                stroke-width="4"
+                stroke-linecap="round"
+                d="M16.5 5A11.500 11.500 0 1 0 28 16.500"
+              />
+              <path
+                fill="none"
+                stroke="#F0B90B"
+                stroke-width="3.500"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="m10 21 5-6 4 3.500L28 6"
+              />
+              <path
+                fill="none"
+                stroke="#F0B90B"
+                stroke-width="3.500"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M21.500 5H29v7.500"
+              />
+            </g>
+          </svg>
+          <span>Oxbourse · Trade</span><i>×</i>
+        </div>
+      </div>
+      <div class="ground light">
+        <p class="label">Light theme</p>
+        <div class="sizes">
+          <figure>
+            <svg width="16" height="16" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+              <rect width="32" height="32" rx="7" fill="#F0B90B" />
+              <g transform="translate(2.88 2.88) scale(0.82)">
+                <path
+                  fill="none"
+                  stroke="#0B0E11"
+                  stroke-width="4"
+                  stroke-linecap="round"
+                  d="M16.5 5A11.500 11.500 0 1 0 28 16.500"
+                />
+                <path
+                  fill="none"
+                  stroke="#0B0E11"
+                  stroke-width="3.500"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="m10 21 5-6 4 3.500L28 6"
+                />
+                <path
+                  fill="none"
+                  stroke="#0B0E11"
+                  stroke-width="3.500"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="M21.500 5H29v7.500"
+                />
+              </g>
+            </svg>
+            <figcaption>16 px</figcaption>
+          </figure>
+          <figure>
+            <svg width="32" height="32" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+              <rect width="32" height="32" rx="7" fill="#F0B90B" />
+              <g transform="translate(2.88 2.88) scale(0.82)">
+                <path
+                  fill="none"
+                  stroke="#0B0E11"
+                  stroke-width="4"
+                  stroke-linecap="round"
+                  d="M16.5 5A11.500 11.500 0 1 0 28 16.500"
+                />
+                <path
+                  fill="none"
+                  stroke="#0B0E11"
+                  stroke-width="3.500"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="m10 21 5-6 4 3.500L28 6"
+                />
+                <path
+                  fill="none"
+                  stroke="#0B0E11"
+                  stroke-width="3.500"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="M21.500 5H29v7.500"
+                />
+              </g>
+            </svg>
+            <figcaption>32 px</figcaption>
+          </figure>
+          <figure>
+            <svg width="64" height="64" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+              <rect width="32" height="32" rx="7" fill="#F0B90B" />
+              <g transform="translate(2.88 2.88) scale(0.82)">
+                <path
+                  fill="none"
+                  stroke="#0B0E11"
+                  stroke-width="4"
+                  stroke-linecap="round"
+                  d="M16.5 5A11.500 11.500 0 1 0 28 16.500"
+                />
+                <path
+                  fill="none"
+                  stroke="#0B0E11"
+                  stroke-width="3.500"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="m10 21 5-6 4 3.500L28 6"
+                />
+                <path
+                  fill="none"
+                  stroke="#0B0E11"
+                  stroke-width="3.500"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="M21.500 5H29v7.500"
+                />
+              </g>
+            </svg>
+            <figcaption>64 px</figcaption>
+          </figure>
+          <figure>
+            <svg width="180" height="180" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+              <rect width="32" height="32" rx="7" fill="#F0B90B" />
+              <g transform="translate(2.88 2.88) scale(0.82)">
+                <path
+                  fill="none"
+                  stroke="#0B0E11"
+                  stroke-width="4"
+                  stroke-linecap="round"
+                  d="M16.5 5A11.500 11.500 0 1 0 28 16.500"
+                />
+                <path
+                  fill="none"
+                  stroke="#0B0E11"
+                  stroke-width="3.500"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="m10 21 5-6 4 3.500L28 6"
+                />
+                <path
+                  fill="none"
+                  stroke="#0B0E11"
+                  stroke-width="3.500"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="M21.500 5H29v7.500"
+                />
+              </g>
+            </svg>
+            <figcaption>180 px</figcaption>
+          </figure>
+        </div>
+        <div class="lockup">
+          <svg width="40" height="40" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+            <rect width="32" height="32" rx="7" fill="#F0B90B" />
+            <g transform="translate(2.88 2.88) scale(0.82)">
+              <path
+                fill="none"
+                stroke="#0B0E11"
+                stroke-width="4"
+                stroke-linecap="round"
+                d="M16.5 5A11.500 11.500 0 1 0 28 16.500"
+              />
+              <path
+                fill="none"
+                stroke="#0B0E11"
+                stroke-width="3.500"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="m10 21 5-6 4 3.500L28 6"
+              />
+              <path
+                fill="none"
+                stroke="#0B0E11"
+                stroke-width="3.500"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M21.500 5H29v7.500"
+              />
+            </g>
+          </svg>
+          <span>Oxbourse</span>
+        </div>
+        <div class="tab">
+          <svg width="16" height="16" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+            <rect width="32" height="32" rx="7" fill="#F0B90B" />
+            <g transform="translate(2.88 2.88) scale(0.82)">
+              <path
+                fill="none"
+                stroke="#0B0E11"
+                stroke-width="4"
+                stroke-linecap="round"
+                d="M16.5 5A11.500 11.500 0 1 0 28 16.500"
+              />
+              <path
+                fill="none"
+                stroke="#0B0E11"
+                stroke-width="3.500"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="m10 21 5-6 4 3.500L28 6"
+              />
+              <path
+                fill="none"
+                stroke="#0B0E11"
+                stroke-width="3.500"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M21.500 5H29v7.500"
+              />
+            </g>
+          </svg>
+          <span>Oxbourse · Trade</span><i>×</i>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
