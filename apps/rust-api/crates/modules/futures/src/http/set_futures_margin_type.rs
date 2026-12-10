@@ -7,7 +7,7 @@ use oxb_kernel_http::{HttpResult, Json, MemberAuth};
 use serde::Deserialize;
 use utoipa::ToSchema;
 
-use super::schemas::{FuturesPositionBody, MarginTypeBody, member_id, required_symbol};
+use super::schemas::{FuturesPositionResponse, MarginTypeBody, member_id, required_symbol};
 use crate::app::{SetFuturesMarginTypeInput, UseCases};
 
 // The body of `setFuturesMarginType` (RSK-51).
@@ -29,13 +29,20 @@ pub struct SetFuturesMarginTypeRequest {
     summary = "Set the member's margin type on a perp market, isolated or cross; only with no position and no open order there",
     security(("memberBearer" = [])),
     request_body = SetFuturesMarginTypeRequest,
-    responses((status = 200, description = "The position under its margin type", body = FuturesPositionBody))
+    responses(
+        (status = 200, description = "The position under its margin type", body = FuturesPositionResponse),
+        oxb_kernel_http::openapi::Unauthorized,
+        (status = 404, description = "No such perp market: UNKNOWN_SYMBOL", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        (status = 409, description = "A position or an open order on the market: MARGIN_TYPE_LOCKED", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::ValidationFailed,
+        (status = 503, description = "The engine's or the risk service's logs are not reachable: ENGINE_UNAVAILABLE", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema)
+    )
 )]
 pub(super) async fn set_futures_margin_type(
     State(cases): State<Arc<UseCases>>,
     auth: MemberAuth,
     Json(body): Json<SetFuturesMarginTypeRequest>,
-) -> HttpResult<Json<FuturesPositionBody>> {
+) -> HttpResult<Json<FuturesPositionResponse>> {
     let out = cases
         .set_futures_margin_type(SetFuturesMarginTypeInput {
             member_id: member_id(&auth)?,
