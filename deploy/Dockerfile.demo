@@ -16,6 +16,9 @@ RUN pnpm install --frozen-lockfile --filter "@repo/email..."
 RUN pnpm --filter @repo/email build && pnpm --filter @repo/email export:rust
 
 FROM rust:1.99.1-slim-trixie AS builder
+# Compile jobs at once (cargo reads CARGO_BUILD_JOBS from the environment). A small Docker VM runs
+# out of memory with every core: `--build-arg CARGO_BUILD_JOBS=3` caps it further.
+ARG CARGO_BUILD_JOBS=4
 RUN apt-get update && apt-get install -y --no-install-recommends pkg-config cmake && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY apps/rust-api .
