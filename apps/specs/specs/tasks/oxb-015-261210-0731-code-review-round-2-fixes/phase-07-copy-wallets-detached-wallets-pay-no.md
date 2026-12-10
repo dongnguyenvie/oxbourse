@@ -3,18 +3,21 @@ title: "OXB-15.7 Copy wallets: detached wallets pay no more share, suspension st
 id: OXB-15.7
 kind: phase
 plan: OXB-15
-status: todo
+status: done
 area: rust
 model: opus
 brainstorm: no
 priority: P1
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-15-7
 blocked_by: [OXB-15.6]
 specs: [CPY-14, CPY-27, CPY-28, CPY-33, CPY-50]
 created: 2026-12-10
-updated: 2026-12-10
+updated: "2026-12-10"
 order: 7
+started: "2026-12-10"
+finished: "2026-12-10"
+minutes: 4
 ---
 
 # OXB-15.7 Copy wallets: detached wallets pay no more share, suspension stops copying, sweeps wait for in-flight copies
@@ -67,3 +70,7 @@ A detached wallet keeps `detached` (or settlement skips it when a `detach-<id>` 
 
 ## Notes
 
+## Log
+
+- 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 4m: Detached wallets stay detached on a second unfollow (no daily or close share); a suspended portfolio fans out only the reducing part of lead fills (no new copies, closes still mirrored, no detach, CPY-50 amended); no refund or profit-share sweep while a copy is in flight (daily settlement retries, unfollow waits as unfollowing). 3 DB tests fail before, pass after.
