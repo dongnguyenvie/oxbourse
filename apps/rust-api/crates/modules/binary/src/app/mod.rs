@@ -421,6 +421,16 @@ pub trait ViewRepository: Send + Sync {
     /// The next `binary.order` sequence of the member, taken on the transaction that changes the
     /// order so that the numbers follow the commits (XAP-21).
     async fn next_event_seq(&self, tx: &mut Tx<'_>, user_id: Uuid) -> Result<i64, DbError>;
+
+    /// Whether the member has a real-book order placed at or after `since` that settlement
+    /// decided (`won`, `lost` or `tie`; a `void` or `open` one is not): the binary half of the
+    /// trade that clears `UNTRADED_DEPOSIT` (WAL-26).
+    async fn settled_real_stake_since(
+        &self,
+        conn: Conn<'_>,
+        user_id: Uuid,
+        since: DateTime<Utc>,
+    ) -> Result<bool, DbError>;
 }
 
 /// The use cases of the module on their shared components.

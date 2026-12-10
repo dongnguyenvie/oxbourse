@@ -190,6 +190,25 @@ impl ViewRepository for PgViewRepository {
         Ok(row.map(Into::into))
     }
 
+    async fn settled_real_stake_since(
+        &self,
+        conn: Conn<'_>,
+        user_id: Uuid,
+        since: DateTime<Utc>,
+    ) -> Result<bool, DbError> {
+        let mut guard = conn.acquire().await?;
+        sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM binary_orders \
+             WHERE user_id = $1 AND book = 'real' AND created_at >= $2 \
+             AND status::text IN ('won', 'lost', 'tie'))",
+        )
+        .bind(user_id)
+        .bind(since)
+        .fetch_one(&mut *guard)
+        .await
+        .map_err(DbError::from_sqlx)
+    }
+
     async fn next_event_seq(&self, tx: &mut Tx<'_>, user_id: Uuid) -> Result<i64, DbError> {
         sqlx::query_scalar(
             "INSERT INTO binary_member_events (user_id, seq, updated_at) \
