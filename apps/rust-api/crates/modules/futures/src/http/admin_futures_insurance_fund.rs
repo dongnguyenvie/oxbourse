@@ -14,7 +14,7 @@ use crate::app::UseCases;
 // The response of `adminFuturesInsuranceFund` (RSK-21, RSK-22).
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct AdminFuturesInsuranceFundOutputBody {
+pub struct AdminFuturesInsuranceFundResponse {
     #[schema(format = Uuid)]
     asset_id: String,
     asset_code: String,
@@ -34,13 +34,13 @@ pub struct AdminFuturesInsuranceFundOutputBody {
     tag = "admin-futures",
     summary = "The insurance fund balance and the symbols paused to reduce-only",
     security(("adminBearer" = [])),
-    responses((status = 200, description = "OK", body = AdminFuturesInsuranceFundOutputBody))
+    responses((status = 200, description = "OK", body = AdminFuturesInsuranceFundResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired)
 )]
 pub(super) async fn admin_futures_insurance_fund(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
-) -> HttpResult<Json<AdminFuturesInsuranceFundOutputBody>> {
+) -> HttpResult<Json<AdminFuturesInsuranceFundResponse>> {
     cases
         .require(
             &admin,
@@ -50,7 +50,7 @@ pub(super) async fn admin_futures_insurance_fund(
         )
         .await?;
     let out = cases.admin_futures_insurance_fund().await?;
-    Ok(Json(AdminFuturesInsuranceFundOutputBody {
+    Ok(Json(AdminFuturesInsuranceFundResponse {
         asset_id: out.asset_id.to_string(),
         asset_code: out.asset_code,
         scale: out.scale,

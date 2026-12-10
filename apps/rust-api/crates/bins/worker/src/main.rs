@@ -1,5 +1,5 @@
 //! `oxb_bin_worker`: the queue workers, the events relay and the schedules, no HTTP
-//! (`DEPLOY_MODE=cluster`, ENG-488, ENG-584).
+//! (`DEPLOY_MODE=cluster`, ENG-584).
 
 use anyhow::Context;
 

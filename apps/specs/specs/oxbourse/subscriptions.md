@@ -3,7 +3,7 @@ title: Subscriptions
 description: App Store and Google Play subscription purchase, server verification and store notifications, grace, expiry and refunds, and the one PREMIUM entitlement they grant.
 order: 24
 prefixes: [SUB]
-covers: 'The PREMIUM entitlement and product mapping (SUB-48), in-app purchase verification, restore, store notifications, reconciliation, grace / expiry / refund, free trial'
+covers: 'The PREMIUM entitlement and product mapping, in-app purchase verification, restore, store notifications, reconciliation, grace / expiry / refund, free trial'
 ---
 
 # Subscriptions (withdrawn)

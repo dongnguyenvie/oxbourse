@@ -16,6 +16,7 @@ mod cancel_all_futures_orders;
 mod cancel_futures_order;
 mod cross_margin;
 pub mod data;
+pub mod funding_feed;
 mod gateway;
 mod get_futures_depth;
 mod get_futures_margin_type;
@@ -28,9 +29,18 @@ mod list_futures_my_trades;
 mod list_futures_open_orders;
 mod list_futures_order_history;
 mod list_futures_positions;
+pub mod mark_feed;
 mod place_futures_order;
 pub mod projector;
+mod risk_engine;
+mod risk_feeds;
 mod risk_loop;
+pub mod risk_service;
+mod risk_service_adl;
+mod risk_service_cross;
+mod risk_service_hedge;
+#[cfg(test)]
+mod risk_service_tests;
 mod set_futures_leverage;
 mod set_futures_margin_type;
 mod set_futures_position_mode;
@@ -53,7 +63,10 @@ pub use list_futures_positions::ListFuturesPositions;
 pub use oxb_mod_admin_port::StaffAction;
 pub use place_futures_order::{PlaceFuturesOrder, PlaceFuturesOrderInput};
 pub use projector::Projector;
+pub use risk_engine::EngineRisk;
+pub use risk_feeds::LogFeeds;
 pub use risk_loop::RiskMarket;
+pub use risk_service::{RiskSettings, run_risk};
 pub use set_futures_leverage::{SetFuturesLeverage, SetFuturesLeverageInput};
 pub use view::{FuturesBracket, FuturesMarket, FuturesOrder, FuturesPosition, FuturesTrade};
 
@@ -339,7 +352,7 @@ pub struct FundingRateRow {
 }
 
 /// The risk service's published figures (RSK-8, RSK-32): the newest mark of a symbol and its
-/// funding history. `oxb_app` implements it over the mark and funding logs (ENG-583).
+/// funding history. [`LogFeeds`] implements it over the mark and funding logs (ENG-583).
 #[async_trait]
 pub trait Feeds: Send + Sync {
     /// The newest mark of `symbol`, ticks; `None` before the first.
@@ -349,16 +362,12 @@ pub trait Feeds: Send + Sync {
     async fn funding(&self, symbol: &str, first: usize) -> Result<Vec<FundingRateRow>, AppError>;
 }
 
-/// The public depth of the perp books (FUT-20, MKD-12, MKD-13): the feed that reads the perp event
-/// records and publishes `depth.<symbol>`, `trades.<symbol>` and `ticker.<symbol>`, and the
-/// snapshot it serves. `oxb_app` implements it over `oxb_app::marketdata` (ENG-581, ENG-583).
+/// The public depth of the perp books (FUT-20, MKD-12, MKD-13): the snapshot the market-data feeds
+/// keep. `oxb_app` implements it over `oxb_mod_marketdata_port` (ENG-583).
 #[async_trait]
 pub trait Depth: Send + Sync {
     /// The top levels of `symbol`; `None` while the feed has not seen the symbol.
     async fn snapshot(&self, symbol: &str) -> Result<Option<GetFuturesDepth>, AppError>;
-
-    /// The feed of each perp shard in `shards`.
-    fn feeds(&self, shards: &[u32]) -> Vec<oxb_kernel_platform::BackgroundTask>;
 }
 
 /// The check of a signed compat request (XAP-7, XAP-30): `oxb_app` implements it over the apikeys
@@ -481,12 +490,6 @@ impl UseCases {
             guards,
             opened: Mutex::new(BTreeSet::new()),
         }
-    }
-
-    /// The public market-data feed of each perp shard of `ENGINE_SHARDS` (FUT-20).
-    pub fn depth_feeds(&self) -> Vec<oxb_kernel_platform::BackgroundTask> {
-        let shards: BTreeSet<u32> = self.engine.shards.values().copied().collect();
-        self.depth.feeds(&shards.into_iter().collect::<Vec<_>>())
     }
 
     /// One projector per shard of `ENGINE_SHARDS` (FUT-13).

@@ -11,7 +11,7 @@ use super::{UseCases, email_hash};
 use crate::domain::constants::{DISPATCH_BATCH, UNFINISHED_AFTER_HOURS};
 
 /// The user-side filter of a segment at `now`.
-pub(super) fn audience_query(segment: CampaignSegment, now: DateTime<Utc>) -> MailAudienceQuery {
+pub fn audience_query(segment: CampaignSegment, now: DateTime<Utc>) -> MailAudienceQuery {
     match segment {
         CampaignSegment::Inactive14Days => MailAudienceQuery {
             inactive_before: Some(now - Duration::days(14)),
@@ -32,7 +32,7 @@ pub(super) fn audience_query(segment: CampaignSegment, now: DateTime<Utc>) -> Ma
 impl UseCases {
     /// Up to `limit` eligible members with an id above `after_id`, in id order; fewer than `limit`
     /// means the segment has no more.
-    pub(super) async fn audience_page(
+    pub async fn audience_page(
         &self,
         segment: CampaignSegment,
         after_id: &str,
@@ -91,105 +91,5 @@ impl UseCases {
             .filter(|(m, h)| opted.contains(&m.id) && !suppressed.contains(h))
             .map(|(m, _)| m)
             .collect())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::app::testing::Harness;
-    use crate::app::{ConsentRepository, Suppression};
-    use crate::infra::PgStore;
-
-    #[tokio::test]
-    async fn audience_rules() {
-        let now = Utc::now();
-        let q = |s| audience_query(s, now);
-        assert_eq!(q(CampaignSegment::AllOptedIn), MailAudienceQuery::default());
-        assert_eq!(
-            q(CampaignSegment::Inactive14Days),
-            MailAudienceQuery {
-                inactive_before: Some(now - Duration::days(14)),
-                ..MailAudienceQuery::default()
-            }
-        );
-        assert_eq!(
-            q(CampaignSegment::Inactive30Days).inactive_before,
-            Some(now - Duration::days(30))
-        );
-        assert_eq!(
-            q(CampaignSegment::OnboardingUnfinished),
-            MailAudienceQuery {
-                onboarding_created_before: Some(now - Duration::hours(24)),
-                ..MailAudienceQuery::default()
-            }
-        );
-
-        // the page skips a member without consent or with a suppressed address
-        let Some(h) = Harness::with_db() else { return };
-        let a = h.audience_member(true).await;
-        let _no_consent = h.audience_member(false).await;
-        let muted = h.audience_member(true).await;
-        let d = h.audience_member(true).await;
-        PgStore
-            .add_suppression(
-                h.db.conn(),
-                &Suppression {
-                    email_hash: email_hash(&muted.email),
-                    reason: "BOUNCE".into(),
-                    created_at: h.now(),
-                },
-            )
-            .await
-            .unwrap();
-        let ids = |v: Vec<MailAudienceMember>| v.into_iter().map(|m| m.id).collect::<Vec<_>>();
-        let mut want = vec![a.id.clone(), d.id.clone()];
-        want.sort();
-        let page = h
-            .cases
-            .audience_page(CampaignSegment::Inactive14Days, "", 10)
-            .await
-            .unwrap();
-        assert_eq!(ids(page), want);
-        // the segment filter reached the account side
-        assert_eq!(
-            h.world
-                .queries
-                .lock()
-                .unwrap()
-                .last()
-                .unwrap()
-                .inactive_before,
-            Some(h.now() - Duration::days(14))
-        );
-        // after_id continues, limit truncates
-        let rest = h
-            .cases
-            .audience_page(CampaignSegment::AllOptedIn, &want[0], 10)
-            .await
-            .unwrap();
-        assert_eq!(ids(rest), vec![want[1].clone()]);
-        let one = h
-            .cases
-            .audience_page(CampaignSegment::AllOptedIn, "", 1)
-            .await
-            .unwrap();
-        assert_eq!(one.len(), 1);
-
-        // a full scan with few eligible members keeps scanning until the page is full
-        let h = Harness::with_db().unwrap();
-        for _ in 0..DISPATCH_BATCH {
-            h.audience_member(false).await;
-        }
-        let x = h.audience_member(true).await;
-        let y = h.audience_member(true).await;
-        let mut want = vec![x.id, y.id];
-        want.sort();
-        let page = h
-            .cases
-            .audience_page(CampaignSegment::AllOptedIn, "", 2)
-            .await
-            .unwrap();
-        assert_eq!(ids(page), want);
     }
 }

@@ -1,5 +1,5 @@
 //! `oxb_mod_admin`: the staff accounts of the admin console and their sign-in (spec
-//! `admin-console.md` ACC-80..ACC-89): email and password, mandatory TOTP with recovery codes,
+//! `accounts.md` ACC-80..ACC-86): email and password, mandatory TOTP with recovery codes,
 //! lockout, staff sessions, and the `AdminValidator` the kernel `AdminAuth` guard calls. The role
 //! table and `require_permissions` live in `oxb_mod_admin_port` for every staff operation.
 //!
@@ -22,9 +22,11 @@ pub use oxb_mod_admin_port::grants as role_grants;
 
 use std::sync::Arc;
 
+use oxb_infra_events::{Delivery, listen};
 use oxb_infra_queue::HandlerOptions;
 use oxb_kernel_http::AlreadyBound;
 use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
+use oxb_mod_ledger_port::{RECONCILIATION_DRIFTED, ReconciliationDrifted};
 
 use crate::app::{
     AdminTokenValidator, Components, Consumers, MetricSource, Metrics, MetricsComponents,
@@ -115,14 +117,14 @@ impl Module for AdminModule {
     }
 
     fn mail_templates(&self) -> &'static [&'static str] {
-        &["admin-invite"]
+        &["admin-invite", "ledger-drift-alert"]
     }
 
     fn router(&self) -> ModuleRouter {
         http::router(self.cases.clone(), self.metrics.clone())
     }
 
-    fn jobs(&self, jobs: &mut JobRegistry, _outbox: &dyn EventRouter) -> Result<(), QueueError> {
+    fn jobs(&self, jobs: &mut JobRegistry, outbox: &dyn EventRouter) -> Result<(), QueueError> {
         {
             let metrics = self.metrics.clone();
             jobs.register_typed(
@@ -157,6 +159,18 @@ impl Module for AdminModule {
             let metrics = self.metrics.clone();
             rt.spawn(async move { metrics.initial_backfill().await });
         }
+        // LED-50, LED-53: the staff alert of a reconciliation run that recorded drift.
+        let cases = self.cases.clone();
+        listen(
+            jobs,
+            outbox,
+            NAME,
+            RECONCILIATION_DRIFTED,
+            move |e: ReconciliationDrifted, _: Delivery| {
+                let cases = cases.clone();
+                async move { cases.on_reconciliation_drifted(&e.run_id.to_string()).await }
+            },
+        )?;
         // gen:jobs
         Ok(())
     }

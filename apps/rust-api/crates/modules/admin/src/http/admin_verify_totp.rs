@@ -6,7 +6,7 @@ use axum::extract::State;
 use axum::response::{IntoResponse, Response};
 use oxb_kernel_http::{HttpError, Json, RequestContext};
 
-use super::admin_confirm_totp::CodeBody;
+use super::admin_confirm_totp::AdminTotpCodeRequest;
 use super::schemas::{SessionBody, caller, limited, respond};
 use crate::app::{AdminVerifyTotpInput, RateKey, UseCases};
 
@@ -14,15 +14,15 @@ use crate::app::{AdminVerifyTotpInput, RateKey, UseCases};
     post,
     path = "/admin/auth/totp/verify",
     operation_id = "adminVerifyTotp",
-    tag = "admin-auth",
+    tag = "admin",
     summary = "Staff sign-in, step 2: authenticator or recovery code",
-    request_body = CodeBody,
-    responses((status = 200, description = "OK", body = SessionBody))
+    request_body = AdminTotpCodeRequest,
+    responses((status = 200, description = "OK", body = SessionBody), oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn admin_verify_totp(
     State(cases): State<Arc<UseCases>>,
     ctx: RequestContext,
-    Json(body): Json<CodeBody>,
+    Json(body): Json<AdminTotpCodeRequest>,
 ) -> Response {
     if let Some(res) = limited(&cases, RateKey::VerifyTotp, &ctx).await {
         return res;

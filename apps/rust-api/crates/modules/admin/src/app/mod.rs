@@ -20,13 +20,12 @@ mod enable_account;
 mod get_user_detail;
 mod initial_backfill;
 mod invite_mail;
+mod ledger_drift_alert;
 mod list_accounts;
 mod list_audit_log;
 mod metrics;
 mod metrics_backfill;
 mod metrics_daily;
-#[cfg(test)]
-mod metrics_tests;
 mod notifications_reads;
 mod report_metrics;
 mod reset_totp;

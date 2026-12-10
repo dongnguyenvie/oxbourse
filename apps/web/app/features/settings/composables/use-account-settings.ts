@@ -12,6 +12,7 @@ import {
 import type { MemberIdentity, MemberSession, MyAccount } from '~/core/api/__generated__/member/models';
 import { errorFailure, type ActionResult, type ApiFailure } from '~/core/api/api-errors';
 import { signOut } from '~/core/session/session';
+import { useStepUp } from '~/features/auth';
 import { ref } from 'vue';
 
 /** The account page's data: the member, their sign-in methods and their sessions. */
@@ -62,7 +63,10 @@ export function useAccountSettings() {
     return failure.value;
   }
 
-  const unlinkIdentity = async (id: string) => (await run(() => unlinkRequest(id))) ?? refresh();
+  const { withStepUp } = useStepUp();
+  /** SEC-9: unlinking asks for the step-up code when the API wants it. */
+  const unlinkIdentity = async (id: string) =>
+    (await run(() => withStepUp(() => unlinkRequest(id)))) ?? refresh();
   const revokeSession = async (id: string) => (await run(() => revokeRequest(id))) ?? refresh();
 
   /** ACC-38: every session ends, this one included, so the browser signs out too. */

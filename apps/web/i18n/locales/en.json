@@ -145,6 +145,12 @@
       "restore": "Restore account",
       "restoring": "Restoring…",
       "notNow": "Not now"
+    },
+    "stepUp": {
+      "title": "Confirm it's you",
+      "description": "We sent a 6-digit code to your email. Enter it to continue.",
+      "confirm": "Confirm",
+      "cancel": "Cancel"
     }
   },
   "footer": {
@@ -1326,7 +1332,8 @@
       "NOT_FOUND": "This was already removed.",
       "EXPORT_RATE_LIMITED": "You can request your data once every 24 hours. Try again later.",
       "EXPORT_EXPIRED": "This download has expired. Request a new one.",
-      "EXPORT_NOT_READY": "Your file is not ready yet."
+      "EXPORT_NOT_READY": "Your file is not ready yet.",
+      "STEP_UP_REQUIRED": "Confirm with the code from your email first."
     },
     "analytics": {
       "title": "Privacy",
@@ -1343,16 +1350,6 @@
       "ready": "Your file is ready. You can download it until {date}.",
       "expired": "The last download has expired. You can request a new one.",
       "failed": "We could not prepare your file. Please try again."
-    },
-    "notifications": {
-      "title": "Notifications",
-      "hint": "Push notifications on your phones. These choices apply on all your devices.",
-      "types": {
-        "newMessage": {
-          "title": "Messages",
-          "body": "When a member sends you a message."
-        }
-      }
     },
     "marketingEmail": {
       "title": "Email",
@@ -1605,6 +1602,7 @@
       "available": "Available",
       "locked": "In orders",
       "cancel": "Cancel",
+      "cancelOrder": "Cancel {side} order {quantity} {symbol}",
       "cancelAll": "Cancel all",
       "cancelled": "Order cancelled.",
       "cancelledAll": "Orders cancelled.",

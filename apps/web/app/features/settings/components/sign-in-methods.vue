@@ -12,7 +12,7 @@ import SharedFormError from '~/shared/components/form-error.vue';
 import { Button } from '~/shared/ui/button';
 
 /**
- * ACC-20..22, ACC-106: the linked identities with Unlink (refused for the last
+ * ACC-20..22: the linked identities with Unlink (refused for the last
  * one), and Link for Google when not linked yet. Email is added or
  * changed through the email dialog (ACC-48).
  */

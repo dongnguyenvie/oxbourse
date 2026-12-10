@@ -23,7 +23,7 @@ pub struct AdminUpdateBinarySymbolPath {
 /// The fields to change; the ones left out stay.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct AdminUpdateBinarySymbolInputBody {
+pub struct AdminUpdateBinarySymbolRequest {
     /// > 0 and <= 1, at most 4 decimals, e.g. `0.85`
     #[serde(default)]
     #[schema(nullable = false)]
@@ -48,7 +48,7 @@ pub struct AdminUpdateBinarySymbolInputBody {
 /// The symbol after the edit.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct AdminUpdateBinarySymbolOutputBody {
+pub struct AdminUpdateBinarySymbolResponse {
     symbol: AdminSymbolBody,
 }
 
@@ -60,16 +60,16 @@ pub struct AdminUpdateBinarySymbolOutputBody {
     summary = "Edit a binary symbol: payout, stake limits, exposure, enabled",
     security(("adminBearer" = [])),
     params(AdminUpdateBinarySymbolPath),
-    request_body = AdminUpdateBinarySymbolInputBody,
-    responses((status = 200, description = "OK", body = AdminUpdateBinarySymbolOutputBody))
+    request_body = AdminUpdateBinarySymbolRequest,
+    responses((status = 200, description = "OK", body = AdminUpdateBinarySymbolResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
 )]
 pub(super) async fn admin_update_binary_symbol(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
     Path(path): Path<AdminUpdateBinarySymbolPath>,
-    Json(body): Json<AdminUpdateBinarySymbolInputBody>,
-) -> HttpResult<Json<AdminUpdateBinarySymbolOutputBody>> {
+    Json(body): Json<AdminUpdateBinarySymbolRequest>,
+) -> HttpResult<Json<AdminUpdateBinarySymbolResponse>> {
     let meta = meta(ctx);
     cases
         .permit(
@@ -95,7 +95,7 @@ pub(super) async fn admin_update_binary_symbol(
             meta,
         )
         .await?;
-    Ok(Json(AdminUpdateBinarySymbolOutputBody {
+    Ok(Json(AdminUpdateBinarySymbolResponse {
         symbol: symbol.into(),
     }))
 }

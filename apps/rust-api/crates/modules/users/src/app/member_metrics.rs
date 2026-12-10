@@ -13,7 +13,8 @@ pub struct MemberMetricsProvider {
 }
 
 impl MemberMetricsProvider {
-    pub(crate) fn new(db: Db) -> Self {
+    /// The provider on the use cases.
+    pub fn new(db: Db) -> Self {
         Self { db }
     }
 
@@ -38,73 +39,5 @@ impl MemberMetricsProvider {
         end: DateTime<Utc>,
     ) -> Result<i64, AppError> {
         Ok(store::onboarding_completions(self.db.conn(), start, end).await?)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use crate::app::testing::*;
-    use chrono::TimeZone;
-    #[tokio::test]
-    async fn active_counts() {
-        use super::MemberMetricsProvider;
-        let Some((_, db)) = Harness::pg() else { return };
-        let p = MemberMetricsProvider::new(db.clone());
-        // A day start far from the real data: the counts are exact for the members seeded here.
-        let start = chrono::Utc.with_ymd_and_hms(2031, 6, 15, 0, 0, 0).unwrap();
-        // Rows an earlier run left in the window go out of it.
-        oxb_kernel_testkit::exec(
-            &db,
-            "UPDATE users SET last_active_at = NULL WHERE last_active_at >= $1",
-            &[(start - chrono::Duration::days(60)).into()],
-        )
-        .await;
-        oxb_kernel_testkit::exec(
-            &db,
-            "UPDATE users SET created_at = now() WHERE created_at >= $1 AND created_at < $2",
-            &[start.into(), (start + chrono::Duration::days(3)).into()],
-        )
-        .await;
-        oxb_kernel_testkit::exec(
-            &db,
-            "UPDATE users SET onboarding_completed_at = NULL WHERE onboarding_completed_at >= $1 AND onboarding_completed_at < $2",
-            &[start.into(), (start + chrono::Duration::days(3)).into()],
-        )
-        .await;
-        let before = p.active_counts(start).await.unwrap();
-        assert_eq!(before, (0, 0, 0), "nothing is active that far out");
-        for hours_ago in [-1, 24 * 3, 24 * 20, 24 * 40] {
-            let id = seed_member(&db, "ACTIVE").await;
-            oxb_kernel_testkit::exec(
-                &db,
-                "UPDATE users SET last_active_at = $2 WHERE id = $1::uuid",
-                &[
-                    (&id).into(),
-                    (start - chrono::Duration::hours(hours_ago)).into(),
-                ],
-            )
-            .await;
-        }
-        // The windows start at the day start, 6 and 29 days before it (the 40 day one is outside all).
-        let (dau, wau, mau) = p.active_counts(start).await.unwrap();
-        assert_eq!((dau, wau, mau), (1, 2, 3));
-        // The sign-up and onboarding counts follow created_at / onboarding_completed_at.
-        let id = seed_member(&db, "ACTIVE").await;
-        let t0 = start + chrono::Duration::days(1);
-        oxb_kernel_testkit::exec(
-            &db,
-            "UPDATE users SET created_at = $2, onboarding_completed_at = $2 WHERE id = $1::uuid",
-            &[(&id).into(), t0.into()],
-        )
-        .await;
-        let end = t0 + chrono::Duration::hours(1);
-        assert_eq!(p.sign_up_ids(t0, end).await.unwrap(), vec![id]);
-        assert_eq!(p.onboarding_completions(t0, end).await.unwrap(), 1);
-        assert_eq!(
-            p.onboarding_completions(end, end + chrono::Duration::days(1))
-                .await
-                .unwrap(),
-            0
-        );
     }
 }

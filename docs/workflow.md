@@ -70,7 +70,7 @@ pnpm task done RB-12.1 --note "what shipped"
    (ENG-541).
 3. `pnpm lint:spec` must pass: 0 duplicate definitions, prefix errors and reused withdrawn IDs
    (ENG-92..94, ENG-540).
-4. Code cites the rule IDs it implements (`// MAT-61`, `(ENG-473)`).
+4. Code cites the rule IDs it implements (`// MAT-61`, `(ENG-583)`).
 
 ## 4. Generators first (ENG-510)
 
@@ -111,7 +111,7 @@ Then the typecheck of each app you touched, and `pnpm typecheck:all` before you 
 | `apps/rust-api` | `pnpm gates:rust` (`check:rust`: fmt, clippy, check, structure; `lint:names`; `format:check`), plus `pnpm --filter rust-api check:enums` and `check:schema-names` when an operation or enum changes, and `pnpm check:migrations` when the schema changes (ENG-594) |
 | `apps/web` | `pnpm --filter web check-types` (runs `check:api:web` and `check:web-structure` first, ENG-386, ENG-463), `pnpm check:api:web` |
 | `packages/email` | `pnpm --filter @repo/email check-types` |
-| everything | `pnpm typecheck:all` (builds `@repo/core` first; adds `check:lockfile`, `check:rust`, `check:i18n`, both `check:api:*`, ENG-550..552) |
+| everything | `pnpm typecheck:all` (builds `@repo/core` first; adds `check:lockfile`, `check:rust`, `check:i18n`, both `check:api:*`, ENG-550, ENG-551) |
 
 A ticket's *Gates* line names one bundle per area, which is the whole gate, never a subset: `pnpm
 gates:rust`, `gates:web`, `gates:core`, `gates:email`, `gates:spec`, `gates:docs`

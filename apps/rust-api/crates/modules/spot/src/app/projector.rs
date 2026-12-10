@@ -13,7 +13,9 @@ use uuid::Uuid;
 
 use super::gateway::market_of;
 use super::{Funds, Matching, Notify};
-use crate::domain::{Answer, Asset, EngineEvent, Market, Outcome};
+use crate::domain::{
+    Answer, Asset, ENGINE_UNAVAILABLE, EngineEvent, Market, Outcome, bookless_reason, release_key,
+};
 use crate::infra::{self, NewTrade};
 
 /// Wait before reading again after an error or the end of a reader.
@@ -67,7 +69,7 @@ impl Projector {
     pub async fn run(self) {
         loop {
             if let Err(e) = self.pass().await {
-                tracing::warn!(shard = self.shard, err = %e, "spot projector: retrying");
+                tracing::warn!(shard = self.shard, error = %e, "spot projector: retrying");
             }
             tokio::time::sleep(RETRY).await;
         }
@@ -114,7 +116,7 @@ impl Projector {
         let owners = match infra::order_owners(self.db.conn(), &ids).await {
             Ok(rows) => rows,
             Err(e) => {
-                tracing::warn!(err = %e, "spot projector: order owners");
+                tracing::warn!(error = %e, "spot projector: order owners");
                 return;
             }
         };
@@ -133,7 +135,7 @@ impl Projector {
             for (kind, symbols) in kinds {
                 let data = serde_json::json!({ "symbols": symbols });
                 if let Err(e) = self.notify.send(member, kind, data).await {
-                    tracing::warn!(err = %e, kind, "spot projector: realtime frame");
+                    tracing::warn!(error = %e, kind, "spot projector: realtime frame");
                 }
             }
         }
@@ -151,14 +153,12 @@ impl Projector {
         let events = match &answer.outcome {
             Outcome::Events(events) => events,
             Outcome::UnknownSymbol | Outcome::Malformed => {
-                // a place command that reached no book: no engine event closes its hold
-                if let Some(id) = infra::pending_by_command(tx, shard, seq).await?
-                    && let Some(Some(hold)) =
-                        infra::reject_pending(tx, id, "unknown_symbol", now).await?
-                {
-                    self.funds
-                        .release(tx, hold, &format!("spot:order:{id}:release"))
-                        .await?;
+                // a place command that reached no book: no engine event closes its hold. An order
+                // whose `command_seq` is not stored yet is the sweep's (SPT-14).
+                let reason = bookless_reason(&answer.outcome).unwrap_or(ENGINE_UNAVAILABLE);
+                if let Some(id) = infra::pending_by_command(tx, shard, seq).await? {
+                    touched.orders.insert(id);
+                    reject_and_release(&*self.funds, tx, id, reason, now).await?;
                 }
                 return Ok(touched);
             }
@@ -191,6 +191,8 @@ impl Projector {
                 }
                 EngineEvent::Rejected { order, reason } => {
                     touched.orders.insert(id_of(order)?);
+                    // An order the sweep already rejected and released (a place command stored
+                    // after its deadline, `deadline_passed`, SPT-14) is not open: no-op.
                     infra::close(tx, id_of(order)?, "rejected", Some(reason), now).await?;
                 }
                 EngineEvent::Fill(f) => {
@@ -245,6 +247,26 @@ impl Projector {
         }
         Ok(touched)
     }
+}
+
+/// Rejects `id` with `reason` when it is still `pending` and releases its hold, in `tx` (SPT-14):
+/// the gateway, the projector and the sweep all end a bookless order here, and the second of them
+/// finds it no longer `pending`.
+pub(crate) async fn reject_and_release(
+    funds: &dyn Funds,
+    tx: &mut Tx<'_>,
+    id: i64,
+    reason: &str,
+    now: chrono::DateTime<chrono::Utc>,
+) -> Result<bool, AppError> {
+    let Some(hold) = infra::reject_pending(tx, id, reason, now).await? else {
+        return Ok(false);
+    };
+    if let Some(hold) = hold {
+        let order = u64::try_from(id).map_err(AppError::internal)?;
+        funds.release(tx, hold, &release_key(order)).await?;
+    }
+    Ok(true)
 }
 
 /// What one record moved: orders by id, and the members with a fill by symbol.

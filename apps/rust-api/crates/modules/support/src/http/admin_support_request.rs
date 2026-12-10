@@ -22,7 +22,7 @@ pub struct AdminSupportRequestPath {
 // The response of `adminSupportRequest` and `adminCloseSupportRequest`.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct AdminSupportRequestOutputBody {
+pub struct AdminSupportRequestResponse {
     pub(super) request: SupportRequest,
 }
 
@@ -34,16 +34,16 @@ pub struct AdminSupportRequestOutputBody {
     summary = "One support request",
     security(("adminBearer" = [])),
     params(AdminSupportRequestPath),
-    responses((status = 200, description = "OK", body = AdminSupportRequestOutputBody))
+    responses((status = 200, description = "OK", body = AdminSupportRequestResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
 )]
 pub(super) async fn admin_support_request(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
     Path(path): Path<AdminSupportRequestPath>,
-) -> HttpResult<Json<AdminSupportRequestOutputBody>> {
+) -> HttpResult<Json<AdminSupportRequestResponse>> {
     cases.require(&admin, PermissionKey::SupportRead)?;
     let row = cases.admin_support_request(&path.id).await?;
-    Ok(Json(AdminSupportRequestOutputBody {
+    Ok(Json(AdminSupportRequestResponse {
         request: row.into(),
     }))
 }

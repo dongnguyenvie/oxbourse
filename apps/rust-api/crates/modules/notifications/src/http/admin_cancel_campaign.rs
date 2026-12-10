@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use super::schemas::AdminCampaignOutputBody;
+use super::schemas::AdminCampaignResponse;
 use crate::app::{AdminMeta, UseCases};
 use axum::extract::State;
 use oxb_kernel_core::enums::PermissionKey;
@@ -26,14 +26,14 @@ pub struct AdminCancelCampaignPath {
     summary = "Cancel a draft, or send a scheduled campaign back to draft",
     security(("adminBearer" = [])),
     params(AdminCancelCampaignPath),
-    responses((status = 200, description = "OK", body = AdminCampaignOutputBody))
+    responses((status = 200, description = "OK", body = AdminCampaignResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
 )]
 pub(super) async fn admin_cancel_campaign(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
     Path(path): Path<AdminCancelCampaignPath>,
-) -> HttpResult<Json<AdminCampaignOutputBody>> {
+) -> HttpResult<Json<AdminCampaignResponse>> {
     let meta = AdminMeta {
         ip: ctx.client.ip,
         user_agent: ctx.client.user_agent,

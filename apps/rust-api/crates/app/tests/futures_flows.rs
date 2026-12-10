@@ -33,10 +33,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use oxb_app::Runtime;
-use oxb_app::adapters::{
-    FuturesAudit, FuturesBook, FuturesDepth, FuturesLedger, FuturesMatching, FuturesRisk,
-};
-use oxb_app::matching::{MemorySnapshotStore, ShardSettings, run_shard};
+use oxb_app::adapters::{FuturesAudit, FuturesBook, FuturesDepth, FuturesLedger, FuturesMatching};
 use oxb_infra_eventlog::Subject;
 use oxb_kernel_config::{Config, Vars};
 use oxb_kernel_core::AppError;
@@ -45,8 +42,9 @@ use oxb_kernel_core::paging::PageInput;
 use oxb_kernel_db::Db;
 use oxb_kernel_platform::Module;
 use oxb_kernel_testkit::{Arg, exec, fetch_i64, fetch_string};
+use oxb_mod_futures::app::EngineRisk as FuturesRisk;
 use oxb_mod_futures::app::{
-    AdjustFuturesMarginInput, ApiPrincipal, Depth, Engine, EntryKind, Feeds, FundingRateRow, Funds,
+    AdjustFuturesMarginInput, ApiPrincipal, Engine, EntryKind, Feeds, FundingRateRow, Funds,
     FundsAccount, FundsEntry, FundsPosting, KeyRequest, LedgerSide, MarginChange, Matching,
     PlaceFuturesOrderInput, SetFuturesLeverageInput, SetFuturesMarginTypeInput,
     SetFuturesPositionModeInput, SignedRequest, Signer, UseCases,
@@ -58,6 +56,8 @@ use oxb_mod_futures::domain::{
 use oxb_mod_futures::{FuturesModule, Providers};
 use oxb_mod_ledger::Ledger;
 use oxb_mod_ledger_port::{AccountKey, Book, Owner, SubBalance, WalletType};
+use oxb_mod_marketdata::MarketdataModule;
+use oxb_mod_spot::app::matching_service::{MemorySnapshotStore, ShardSettings, run_shard};
 use rust_decimal::Decimal;
 use uuid::Uuid;
 
@@ -120,8 +120,13 @@ async fn harness_on(symbol: Option<String>) -> Option<H> {
         .with_test_writer()
         .with_env_filter("warn")
         .try_init();
+    let symbol = symbol.unwrap_or_else(|| format!("P{}PERP", &hex8()[..7]));
+    let shard = 1_000 + u32::try_from(Uuid::new_v4().as_u128() % 2_000_000_000).unwrap();
+    // the marketdata feeds follow the shards of ENGINE_SHARDS (MKD-20)
+    let shards = format!("{symbol}={shard}");
     let cfg = Config::from_vars(&Vars::from_pairs([
         ("DATABASE_URL", url.as_str()),
+        ("ENGINE_SHARDS", shards.as_str()),
         ("AUTH_OTP_SECRET", "otp-secret-otp-secret-otp-secret"),
         ("SMTP_HOST", ""),
         (
@@ -135,7 +140,6 @@ async fn harness_on(symbol: Option<String>) -> Option<H> {
 
     // a settle asset and a market of this test only
     let code = format!("T{}", hex8());
-    let symbol = symbol.unwrap_or_else(|| format!("P{}PERP", &hex8()[..7]));
     let asset = Uuid::new_v4();
     exec(
         &db,
@@ -150,7 +154,6 @@ async fn harness_on(symbol: Option<String>) -> Option<H> {
         &[Arg::from(&symbol), Arg::from(&asset.to_string()), Arg::from(&code)],
     )
     .await;
-    let shard = 1_000 + u32::try_from(Uuid::new_v4().as_u128() % 2_000_000_000).unwrap();
 
     let log = Arc::clone(&rt.deps.eventlog);
     let mut tasks = Vec::new();
@@ -166,8 +169,9 @@ async fn harness_on(symbol: Option<String>) -> Option<H> {
     let funds = Arc::new(FuturesLedger::new(&rt.deps));
     let matching = Arc::new(FuturesMatching::new(&rt.deps));
     let feeds = Arc::new(TestFeeds::default());
-    let depth = Arc::new(FuturesDepth::new(&rt.deps));
-    for feed in depth.feeds(&[shard]) {
+    let books = MarketdataModule::new(&rt.deps);
+    let depth = Arc::new(FuturesDepth::new(books.depth()));
+    for feed in books.background() {
         tasks.push(tokio::spawn(feed));
     }
     let cases = Arc::new(UseCases::new(
@@ -1839,7 +1843,7 @@ async fn the_compat_api_speaks_futures_v2() {
             audit: Arc::new(FuturesAudit::new(&h.rt.deps)),
             book: Arc::new(FuturesBook::new(&h.rt.deps)),
             signer: Arc::new(TestSigner),
-            depth: Arc::new(FuturesDepth::new(&h.rt.deps)),
+            depth: Arc::new(FuturesDepth::new(MarketdataModule::new(&h.rt.deps).depth())),
         },
     );
     let router = module.extra_router().unwrap();

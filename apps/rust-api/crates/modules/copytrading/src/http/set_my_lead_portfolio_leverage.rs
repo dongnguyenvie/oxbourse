@@ -15,7 +15,7 @@ use crate::app::{SetMyLeadPortfolioLeverageInput, UseCases};
 // The body of `setMyLeadPortfolioLeverage` (RSK-10).
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct SetMyLeadPortfolioLeverageInputBody {
+pub struct SetMyLeadPortfolioLeverageRequest {
     /// The perp market
     #[schema(pattern = r"^[A-Z0-9]{1,20}$")]
     symbol: String,
@@ -32,14 +32,14 @@ pub struct SetMyLeadPortfolioLeverageInputBody {
     summary = "Set my lead portfolio's leverage on a symbol",
     security(("memberBearer" = [])),
     params(("Idempotency-Key" = String, Header, description = "1 to 128 printable ASCII characters (XAP-2)")),
-    request_body = SetMyLeadPortfolioLeverageInputBody,
+    request_body = SetMyLeadPortfolioLeverageRequest,
     responses((status = 200, description = "The position at its new leverage", body = PositionBody))
 )]
 pub(super) async fn set_my_lead_portfolio_leverage(
     State(cases): State<Arc<UseCases>>,
     auth: MemberAuth,
     headers: HeaderMap,
-    Json(body): Json<SetMyLeadPortfolioLeverageInputBody>,
+    Json(body): Json<SetMyLeadPortfolioLeverageRequest>,
 ) -> HttpResult<Json<PositionBody>> {
     let key = idempotency_key(&headers)?;
     if !(1..=125).contains(&body.leverage) {

@@ -22,7 +22,7 @@ pub struct AdminRejectLeadApplicationPath {
 // The body of `adminRejectLeadApplication`.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct AdminRejectLeadApplicationInputBody {
+pub struct AdminRejectLeadApplicationRequest {
     /// Shown to the applicant, 1 to 500 characters
     #[schema(min_length = 1, max_length = 500)]
     reason: String,
@@ -36,7 +36,7 @@ pub struct AdminRejectLeadApplicationInputBody {
     summary = "Reject a lead trader application with a reason",
     security(("adminBearer" = [])),
     params(AdminRejectLeadApplicationPath),
-    request_body = AdminRejectLeadApplicationInputBody,
+    request_body = AdminRejectLeadApplicationRequest,
     responses((status = 200, description = "OK", body = AdminLeadApplicationBody))
 )]
 pub(super) async fn admin_reject_lead_application(
@@ -44,7 +44,7 @@ pub(super) async fn admin_reject_lead_application(
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
     Path(path): Path<AdminRejectLeadApplicationPath>,
-    Json(body): Json<AdminRejectLeadApplicationInputBody>,
+    Json(body): Json<AdminRejectLeadApplicationRequest>,
 ) -> HttpResult<Json<AdminLeadApplicationBody>> {
     let out = cases
         .admin_reject_lead_application(

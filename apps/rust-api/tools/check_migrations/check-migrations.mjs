@@ -12,6 +12,7 @@ import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ownerOf } from '../table-owners.mjs';
 
 const NAME = 'check:migrations';
 const BASE_REF = 'origin/master';
@@ -77,6 +78,62 @@ else if (names[0] !== baselines[0])
   fail(`${names[0]} sorts before ${baselines[0]}: the baseline comes first`);
 
 checkPublished();
+
+checkForeignKeys();
+
+/**
+ * ENG-129, ENG-593: a foreign key joins one module's tables. The exceptions are the auth sign-in rows
+ * (`identities`, `sessions`, `consents`), which cascade from `users`. The key set is the one the
+ * files leave: a later `DROP CONSTRAINT`, `DROP COLUMN` or `DROP TABLE` removes it.
+ */
+function checkForeignKeys() {
+  const SCHEMA_TABLE = String.raw`(?:"?(\w+)"?\.)?"?(\w+)"?`;
+  const create = new RegExp(
+    String.raw`CREATE TABLE (?:IF NOT EXISTS )?${SCHEMA_TABLE}\s*\(([\s\S]*?)\n\);`,
+    'gi',
+  );
+  const alterFk = new RegExp(
+    String.raw`ALTER TABLE (?:ONLY )?${SCHEMA_TABLE}\s+ADD CONSTRAINT "?(\w+)"?\s+FOREIGN KEY[^;]*?REFERENCES\s+${SCHEMA_TABLE}`,
+    'gi',
+  );
+  const bodyFk = new RegExp(
+    String.raw`(?:CONSTRAINT "?(\w+)"?\s+)?(?:FOREIGN KEY[^,]*?)?REFERENCES\s+${SCHEMA_TABLE}`,
+    'gi',
+  );
+  const dropConstraint = new RegExp(
+    String.raw`ALTER TABLE (?:ONLY )?${SCHEMA_TABLE}\s+DROP CONSTRAINT (?:IF EXISTS )?"?(\w+)"?`,
+    'gi',
+  );
+  const dropTable = new RegExp(String.raw`DROP TABLE (?:IF EXISTS )?${SCHEMA_TABLE}`, 'gi');
+  const keys = new Map(); // `<table>.<constraint>` -> { table, target, file }
+  for (const name of names) {
+    const sql = readFileSync(join(dir, name), 'utf8');
+    for (const [, schema, table, body] of sql.matchAll(create)) {
+      if (schema && schema !== 'public') continue;
+      for (const [, cname, tschema, target] of body.matchAll(bodyFk)) {
+        if (tschema && tschema !== 'public') continue;
+        keys.set(`${table}.${cname ?? `~${keys.size}`}`, { table, target, file: name });
+      }
+    }
+    for (const [, schema, table, cname, tschema, target] of sql.matchAll(alterFk)) {
+      if ((schema && schema !== 'public') || (tschema && tschema !== 'public')) continue;
+      keys.set(`${table}.${cname}`, { table, target, file: name });
+    }
+    for (const [, , table, cname] of sql.matchAll(dropConstraint)) keys.delete(`${table}.${cname}`);
+    for (const [, , table] of sql.matchAll(dropTable))
+      for (const [k, v] of keys) if (v.table === table) keys.delete(k);
+  }
+  for (const [key, { table, target, file }] of keys) {
+    const from = ownerOf(table);
+    const to = ownerOf(target);
+    if (!from || !to || from === to) continue;
+    if (from === 'auth' && target === 'users') continue;
+    fail(
+      `${file}: ${key} references ${target} (${to}), a table of another module than ${table} (${from}); ` +
+        `use a bare uuid column and drop the key (ENG-129, ENG-593)`,
+    );
+  }
+}
 
 if (problems.length) {
   for (const p of problems) console.error(`${NAME}: ${p}`);

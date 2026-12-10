@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, watch } from 'vue';
 import { useAdminErrorMessage } from '~/features/admin';
-import type { AdminCreateAssetInputBody } from '~/core/api/__generated__/admin/models';
+import type { AdminCreateAssetRequest } from '~/core/api/__generated__/admin/models';
 import type { ApiFailure } from '~/core/api/api-errors';
 import { ref } from 'vue';
 import SharedFormError from '~/shared/components/form-error.vue';
@@ -19,7 +19,7 @@ import { Label } from '~/shared/ui/label';
 
 /** Add an asset (WAL-8): code and display name, and the ledger scale that never changes (WAL-3). */
 const props = defineProps<{
-  create: (body: AdminCreateAssetInputBody) => Promise<ApiFailure | null>;
+  create: (body: AdminCreateAssetRequest) => Promise<ApiFailure | null>;
   saving: boolean;
 }>();
 const open = defineModel<boolean>('open', { required: true });

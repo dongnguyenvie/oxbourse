@@ -6,8 +6,7 @@ use std::sync::Arc;
 use axum::extract::State;
 use axum::http::StatusCode;
 use chrono::{DateTime, Utc};
-use oxb_kernel_core::{AppError, FieldError};
-use oxb_kernel_http::{HttpResult, Json, MemberAuth};
+use oxb_kernel_http::{AdminAuth, HttpResult, Json};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -18,7 +17,7 @@ use crate::domain::UPLOAD_MAX_BYTES;
 // The body of `createPresignedUpload`.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct CreatePresignedUploadBody {
+pub struct CreatePresignedUploadRequest {
     #[schema(min_length = 1, max_length = 255)]
     filename: String,
     #[schema(pattern = r"^[a-zA-Z0-9/_-]{1,100}$", nullable = false)]
@@ -56,13 +55,11 @@ pub struct PresignedUpload {
 // The response of `createPresignedUpload`.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct CreatePresignedUploadOutputBody {
+pub struct CreatePresignedUploadResponse {
     upload: PresignedUpload,
 }
 
-fn invalid(location: &str, message: &str) -> AppError {
-    AppError::validation([FieldError::new(location, message)])
-}
+use oxb_kernel_core::validate::invalid;
 
 fn folder_ok(s: &str) -> bool {
     let n = s.chars().count();
@@ -71,21 +68,23 @@ fn folder_ok(s: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '/' | '_' | '-'))
 }
 
+// ENG-70: the generic upload accepts only an admin principal; members upload through their
+// feature's own operation, which fixes the feature type.
 #[utoipa::path(
     post,
     path = "/files/uploads",
     operation_id = "createPresignedUpload",
     tag = "files",
     summary = "Presign a direct upload",
-    security(("memberBearer" = [])),
-    request_body = CreatePresignedUploadBody,
-    responses((status = 201, description = "Created", body = CreatePresignedUploadOutputBody))
+    security(("adminBearer" = [])),
+    request_body = CreatePresignedUploadRequest,
+    responses((status = 201, description = "Created", body = CreatePresignedUploadResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn create_presigned_upload(
     State(cases): State<Arc<UseCases>>,
-    MemberAuth(member): MemberAuth,
-    Json(body): Json<CreatePresignedUploadBody>,
-) -> HttpResult<(StatusCode, Json<CreatePresignedUploadOutputBody>)> {
+    AdminAuth(admin): AdminAuth,
+    Json(body): Json<CreatePresignedUploadRequest>,
+) -> HttpResult<(StatusCode, Json<CreatePresignedUploadResponse>)> {
     let n = body.filename.chars().count();
     if n < 1 {
         return Err(invalid("body.filename", "expected length >= 1").into());
@@ -115,7 +114,7 @@ pub(super) async fn create_presigned_upload(
     }
     let p = cases
         .create_presigned_upload(
-            &member.user_id,
+            &admin.admin_id,
             PresignInput {
                 filename: body.filename,
                 folder: body.folder.unwrap_or_default(),
@@ -129,7 +128,7 @@ pub(super) async fn create_presigned_upload(
         .await?;
     Ok((
         StatusCode::CREATED,
-        Json(CreatePresignedUploadOutputBody {
+        Json(CreatePresignedUploadResponse {
             upload: PresignedUpload {
                 file: file_of(&cases, p.file),
                 upload_url: p.upload_url,

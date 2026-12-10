@@ -42,7 +42,7 @@ impl From<app::MemberSession> for MemberSession {
 // The response of `mySessions`.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct MySessionsOutputBody {
+pub struct MySessionsResponse {
     // Nullable in the contract; the handler always sends a list (`[]` when empty).
     #[schema(required = true)]
     sessions: Option<Vec<MemberSession>>,
@@ -55,16 +55,16 @@ pub struct MySessionsOutputBody {
     tag = "auth",
     summary = "My signed-in devices",
     security(("memberBearer" = [])),
-    responses((status = 200, description = "OK", body = MySessionsOutputBody))
+    responses((status = 200, description = "OK", body = MySessionsResponse), oxb_kernel_http::openapi::Unauthorized)
 )]
 pub(super) async fn my_sessions(
     State(cases): State<Arc<UseCases>>,
     member: ConsentedMember,
-) -> HttpResult<Json<MySessionsOutputBody>> {
+) -> HttpResult<Json<MySessionsResponse>> {
     let rows = cases
         .my_sessions(&member.user_id, &member.session_id)
         .await?;
-    Ok(Json(MySessionsOutputBody {
+    Ok(Json(MySessionsResponse {
         sessions: Some(rows.into_iter().map(Into::into).collect()),
     }))
 }

@@ -15,7 +15,7 @@ use crate::app::{UnfollowLeadTraderInput, UseCases};
 // The body of `unfollowLeadTrader` (CPY-14).
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct UnfollowLeadTraderInputBody {
+pub struct UnfollowLeadTraderRequest {
     /// True: close every copy position at market. False: keep them open as my own.
     close_positions: bool,
 }
@@ -28,14 +28,14 @@ pub struct UnfollowLeadTraderInputBody {
     summary = "Stop copying a lead trader",
     security(("memberBearer" = [])),
     params(("portfolioId" = Uuid, Path, description = "The lead portfolio")),
-    request_body = UnfollowLeadTraderInputBody,
+    request_body = UnfollowLeadTraderRequest,
     responses((status = 200, description = "OK", body = CopyWalletBody))
 )]
 pub(super) async fn unfollow_lead_trader(
     State(cases): State<Arc<UseCases>>,
     auth: MemberAuth,
     Path(portfolio_id): Path<Uuid>,
-    Json(body): Json<UnfollowLeadTraderInputBody>,
+    Json(body): Json<UnfollowLeadTraderRequest>,
 ) -> HttpResult<Json<CopyWalletBody>> {
     let out = cases
         .unfollow_lead_trader(UnfollowLeadTraderInput {

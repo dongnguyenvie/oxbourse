@@ -4,7 +4,7 @@ import type { AdminUserDetail } from '~/features/admin-users';
 import { Card } from '~/shared/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/shared/ui/table';
 
-/** Signed-in devices of the member (ADM-17). */
+/** Signed-in devices of the member (admin.md Screens). */
 defineProps<{ user: AdminUserDetail }>();
 
 const { formatDateTime, formatEnum } = useAdminFormat();

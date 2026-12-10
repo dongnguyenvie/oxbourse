@@ -1,4 +1,4 @@
-//! The step the daily job and the backfill share (ADM-40..43).
+//! The step the daily job and the backfill share (ADM-40..42).
 
 use chrono::NaiveDate;
 use oxb_kernel_core::AppError;
@@ -9,7 +9,7 @@ use super::metrics::{DATE_LAYOUT, Metrics, StoredMetric, day_of, dimension_key, 
 impl Metrics {
     /// Recomputes one business day from every source and replaces its rows, so a rerun never
     /// duplicates. A failing source is skipped and its error returned after the others stored.
-    pub(super) async fn compute_day(&self, date: &str, snapshots: bool) -> Result<(), AppError> {
+    pub async fn compute_day(&self, date: &str, snapshots: bool) -> Result<(), AppError> {
         let parsed = NaiveDate::parse_from_str(date, DATE_LAYOUT).map_err(AppError::internal)?;
         let day = day_of(parsed);
         let mut rows: Vec<StoredMetric> = Vec::new();
@@ -66,7 +66,6 @@ impl Metrics {
             .replace_day(&mut tx, date, names, rows, self.clock.now())
             .await
         {
-            let _ = tx.rollback().await;
             return Err(e.into());
         }
         tx.commit().await?;

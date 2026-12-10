@@ -20,7 +20,7 @@ pub struct GetAssetPath {
 // The response of `getAsset`.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct GetAssetOutputBody {
+pub struct GetAssetResponse {
     asset: AssetBody,
 }
 
@@ -31,14 +31,14 @@ pub struct GetAssetOutputBody {
     tag = "assets",
     summary = "Get one enabled asset by code",
     params(GetAssetPath),
-    responses((status = 200, description = "OK", body = GetAssetOutputBody))
+    responses((status = 200, description = "OK", body = GetAssetResponse), oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
 )]
 pub(super) async fn get_asset(
     State(cases): State<Arc<UseCases>>,
     Path(path): Path<GetAssetPath>,
-) -> HttpResult<Json<GetAssetOutputBody>> {
+) -> HttpResult<Json<GetAssetResponse>> {
     let out = cases.get_asset(&path.code).await?;
-    Ok(Json(GetAssetOutputBody {
+    Ok(Json(GetAssetResponse {
         asset: out.asset.into(),
     }))
 }

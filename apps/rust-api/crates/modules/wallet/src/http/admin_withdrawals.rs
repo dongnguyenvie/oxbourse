@@ -36,7 +36,7 @@ fn default_first() -> i64 {
 // The response of `adminWithdrawals`: a page (ENG-61).
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct AdminWithdrawalsOutputBody {
+pub struct AdminWithdrawalsResponse {
     data: Vec<AdminWithdrawal>,
     page_info: PageInfoBody,
 }
@@ -49,13 +49,13 @@ pub struct AdminWithdrawalsOutputBody {
     summary = "Withdrawals queue, oldest first",
     security(("adminBearer" = [])),
     params(AdminWithdrawalsQuery),
-    responses((status = 200, description = "OK", body = AdminWithdrawalsOutputBody))
+    responses((status = 200, description = "OK", body = AdminWithdrawalsResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn admin_withdrawals(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
     Query(q): Query<AdminWithdrawalsQuery>,
-) -> HttpResult<Json<AdminWithdrawalsOutputBody>> {
+) -> HttpResult<Json<AdminWithdrawalsResponse>> {
     cases.require(&admin, WITHDRAW_APPROVE)?;
     if !(1..=100).contains(&q.first) {
         return Err(invalid("query.first", "expected number between 1 and 100").into());
@@ -69,7 +69,7 @@ pub(super) async fn admin_withdrawals(
             },
         })
         .await?;
-    Ok(Json(AdminWithdrawalsOutputBody {
+    Ok(Json(AdminWithdrawalsResponse {
         data: page.data.into_iter().map(Into::into).collect(),
         page_info: page.page_info.into(),
     }))

@@ -57,6 +57,9 @@ pub struct EngineOrder {
     pub member: Uuid,
     pub side: Side,
     pub kind: OrderKind,
+    /// The order's place deadline, ms since the Unix epoch (SPT-14): a place command the log
+    /// stores after it is rejected `expired` and never reaches the book.
+    pub deadline_ms: u64,
 }
 
 /// Which asset of the market an amount is in.

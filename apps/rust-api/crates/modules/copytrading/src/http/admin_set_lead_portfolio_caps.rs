@@ -21,7 +21,7 @@ pub struct AdminSetLeadPortfolioCapsPath {
 // The body of `AdminSetLeadPortfolioCaps`.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct AdminSetLeadPortfolioCapsInputBody {
+pub struct AdminSetLeadPortfolioCapsRequest {
     /// 1 to 1000
     #[schema(minimum = 1, maximum = 1000)]
     staff_max_copiers: i32,
@@ -38,7 +38,7 @@ pub struct AdminSetLeadPortfolioCapsInputBody {
     summary = "Set the staff cap on a portfolio's max copiers",
     security(("adminBearer" = [])),
     params(AdminSetLeadPortfolioCapsPath),
-    request_body = AdminSetLeadPortfolioCapsInputBody,
+    request_body = AdminSetLeadPortfolioCapsRequest,
     responses((status = 200, description = "OK", body = AdminLeadPortfolioBody))
 )]
 pub(super) async fn admin_set_lead_portfolio_caps(
@@ -46,7 +46,7 @@ pub(super) async fn admin_set_lead_portfolio_caps(
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
     Path(path): Path<AdminSetLeadPortfolioCapsPath>,
-    Json(body): Json<AdminSetLeadPortfolioCapsInputBody>,
+    Json(body): Json<AdminSetLeadPortfolioCapsRequest>,
 ) -> HttpResult<Json<AdminLeadPortfolioBody>> {
     let out = cases
         .admin_set_lead_portfolio_caps(

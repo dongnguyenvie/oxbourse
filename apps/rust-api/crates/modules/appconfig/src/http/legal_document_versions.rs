@@ -27,7 +27,7 @@ pub struct Version {
 
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct LegalDocumentVersionsOutputBody {
+pub struct LegalDocumentVersionsResponse {
     // Nullable in the contract; the handler always sends a list (`[]` when empty).
     #[schema(required = true)]
     versions: Option<Vec<Version>>,
@@ -39,11 +39,11 @@ pub struct LegalDocumentVersionsOutputBody {
     operation_id = "legalDocumentVersions",
     tag = "appconfig",
     summary = "Current version of each legal document (public)",
-    responses((status = 200, description = "OK", body = LegalDocumentVersionsOutputBody))
+    responses((status = 200, description = "OK", body = LegalDocumentVersionsResponse))
 )]
 pub(super) async fn legal_document_versions(
     State(cases): State<Arc<UseCases>>,
-) -> HttpResult<Json<LegalDocumentVersionsOutputBody>> {
+) -> HttpResult<Json<LegalDocumentVersionsResponse>> {
     let versions = cases
         .legal_versions()
         .await?
@@ -54,7 +54,7 @@ pub(super) async fn legal_document_versions(
             published_at: v.published_at,
         })
         .collect();
-    Ok(Json(LegalDocumentVersionsOutputBody {
+    Ok(Json(LegalDocumentVersionsResponse {
         versions: Some(versions),
     }))
 }

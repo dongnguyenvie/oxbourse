@@ -136,7 +136,7 @@ async fn run(c: Arc<Compat>, key: String, member: Uuid, mut ws: WebSocket) {
                         return;
                     }
                     Err(e) => {
-                        tracing::warn!(err = %e, "compat futures stream: closed");
+                        tracing::warn!(error = %e, "compat futures stream: closed");
                         return;
                     }
                 }

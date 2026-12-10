@@ -16,7 +16,7 @@ use uuid::Uuid;
 
 use super::UseCases;
 use crate::domain::campaign::{
-    AUDIT_ENTITY_CAMPAIGN, Campaign, CampaignContent, CampaignStats, CampaignView, Delivery,
+    AUDIT_ENTITY_CAMPAIGN, Campaign, CampaignContentRequest, CampaignStats, CampaignView, Delivery,
 };
 use crate::domain::errors::campaign_not_found;
 
@@ -65,7 +65,7 @@ pub trait CampaignRepository: Send + Sync {
         &self,
         conn: Conn<'_>,
         id: &str,
-        content: &CampaignContent,
+        content: &CampaignContentRequest,
         now: DateTime<Utc>,
     ) -> Result<bool, DbError>;
 
@@ -180,7 +180,7 @@ impl UseCases {
     }
 
     /// The campaign, or 400 `CAMPAIGN_NOT_FOUND` (a malformed id is not found too).
-    pub(super) async fn find_campaign(&self, id: &str) -> Result<Campaign, AppError> {
+    pub async fn find_campaign(&self, id: &str) -> Result<Campaign, AppError> {
         if !ids::valid(id) {
             return Err(campaign_not_found());
         }
@@ -253,9 +253,6 @@ impl UseCases {
 }
 
 /// The `{name, segment}` the update and create audit rows carry.
-pub(super) fn name_and_segment(
-    name: &str,
-    segment: oxb_kernel_core::enums::CampaignSegment,
-) -> Value {
+pub fn name_and_segment(name: &str, segment: oxb_kernel_core::enums::CampaignSegment) -> Value {
     json!({ "name": name, "segment": segment.as_str() })
 }

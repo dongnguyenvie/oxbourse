@@ -21,19 +21,16 @@ impl UseCases {
     pub async fn add_withdraw_address(
         &self,
         user_id: &str,
+        session_id: &str,
         input: AddWithdrawAddressInput,
     ) -> Result<WhitelistAddress, AppError> {
         let member = member_uuid(user_id)?;
         let address = parse_address(input.address.trim()).ok_or_else(invalid_address)?;
         let label: String = input.label.trim().chars().take(LABEL_MAX).collect();
-        if !self
-            .repo
-            .chain_known(self.db.conn(), input.chain_id)
-            .await?
-        {
+        if !self.registry().await?.chain_known(input.chain_id) {
             return Err(asset_not_found());
         }
-        self.require_step_up(user_id).await?;
+        self.require_step_up(user_id, session_id).await?;
         let now = self.clock.now();
         let mut tx = self.db.begin().await?;
         self.repo.lock_settings(tx.conn(), member, now).await?;

@@ -28,7 +28,7 @@ fn retry(e: &DbError) -> JobError {
 
 impl UseCases {
     /// The run of `ledger.reconcile`. Idempotent: a replayed staff job finds its run finished and
-    /// does nothing; a replayed hourly tick records one more read-only run (ENG-486).
+    /// does nothing; a replayed hourly tick records one more read-only run (ENG-588).
     pub async fn run_reconcile(&self, payload: ReconcilePayload) -> JobResult {
         let id = if let Some(id) = payload.run_id {
             id
@@ -56,7 +56,7 @@ impl UseCases {
         let drifts = match self.checks().await {
             Ok(d) => d,
             Err(e) => {
-                tracing::warn!(run_id = %id, err = %e, "ledger reconciliation failed");
+                tracing::warn!(run_id = %id, error = %e, "ledger reconciliation failed");
                 metrics::failed();
                 store::fail_run(self.db.conn(), id, &e.to_string(), self.clock.now())
                     .await

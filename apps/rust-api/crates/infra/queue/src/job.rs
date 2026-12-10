@@ -5,14 +5,14 @@ use std::time::Duration;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-/// One run of a handler (ENG-485).
+/// One run of a handler (ENG-588).
 #[derive(Debug, Clone)]
 pub struct Job {
     /// The job id: the dedupe id when the enqueue gave one, else a UUID v7.
     pub id: String,
-    /// `<lane>.<job-kebab>` (ENG-102).
+    /// `<lane>.<job-kebab>` (ENG-588).
     pub name: String,
-    /// The JSON payload (ids, not entities, ENG-483).
+    /// The JSON payload (ids, not entities, ENG-588).
     pub payload: serde_json::Value,
     /// 1 on the first run.
     pub attempt: u32,
@@ -31,7 +31,7 @@ impl Job {
 
 /// A failed run: [`JobError::Retry`] runs the job again after the backoff until its attempts are
 /// spent; [`JobError::Permanent`] never retries. Either way the last failure is logged at ERROR
-/// (the dead letter, ENG-485).
+/// (the dead letter, ENG-588).
 #[derive(Debug, Clone, thiserror::Error)]
 pub enum JobError {
     /// Retry.
@@ -113,7 +113,7 @@ impl HandlerOptions {
     }
 }
 
-/// Options of one enqueue (ENG-484).
+/// Options of one enqueue (ENG-588).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct EnqueueOptions {
     /// Run no sooner than this from now.
@@ -148,7 +148,7 @@ impl EnqueueOptions {
     }
 }
 
-/// Checks `<lane>.<job-kebab>` (ENG-102): a lowercase lane (letters and digits), a dot, then
+/// Checks `<lane>.<job-kebab>` (ENG-588): a lowercase lane (letters and digits), a dot, then
 /// lowercase kebab words.
 pub fn validate_name(name: &str) -> Result<(), crate::QueueError> {
     let ok = name.split_once('.').is_some_and(|(lane, job)| {
@@ -204,7 +204,6 @@ impl Envelope {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used, clippy::expect_used)]
     use super::*;
 
     #[test]

@@ -24,7 +24,7 @@ pub struct AppStatusQuery {
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 #[serde(rename_all = "camelCase")]
-pub struct AppStatusOutputBody {
+pub struct AppStatusResponse {
     /// The client is below the minimum version: block everything with an update screen (APP-22)
     force_update: bool,
     /// Below the latest version but still supported: dismissible banner (APP-23)
@@ -41,17 +41,17 @@ pub struct AppStatusOutputBody {
     tag = "appconfig",
     summary = "Update and maintenance status of a client build (public)",
     params(AppStatusQuery),
-    responses((status = 200, description = "OK", body = AppStatusOutputBody))
+    responses((status = 200, description = "OK", body = AppStatusResponse), oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn app_status(
     State(cases): State<Arc<UseCases>>,
     Query(q): Query<AppStatusQuery>,
-) -> HttpResult<Json<AppStatusOutputBody>> {
+) -> HttpResult<Json<AppStatusResponse>> {
     let version = q.version.unwrap_or_default();
     let st = cases
         .app_status(q.platform.map(Into::into), &version)
         .await?;
-    Ok(Json(AppStatusOutputBody {
+    Ok(Json(AppStatusResponse {
         force_update: st.force_update,
         soft_update: st.soft_update,
         maintenance: st.maintenance.into(),

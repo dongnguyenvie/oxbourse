@@ -16,6 +16,9 @@ struct AssetRow {
     name: String,
     scale: i16,
     enabled: bool,
+    withdraw_daily_limit: Option<String>,
+    withdraw_review_threshold: Option<String>,
+    withdraw_dual_threshold: Option<String>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -33,6 +36,8 @@ struct NetworkRow {
     confirmations: i32,
     deposit_enabled: bool,
     withdraw_enabled: bool,
+    sweep_min: Option<String>,
+    hot_wallet_max: Option<String>,
 }
 
 /// Loads the assets (all, or the one with `only` as id) with their networks.
@@ -40,7 +45,10 @@ async fn load(conn: Conn<'_>, only: Option<&str>) -> Result<Vec<Asset>, DbError>
     {
         let mut guard = conn.acquire().await?;
         let assets: Vec<AssetRow> = sqlx::query_as(
-            "SELECT id::text AS id, code, name, scale, enabled FROM assets              WHERE ($1::uuid IS NULL OR id = $1::uuid) ORDER BY assets.code",
+            "SELECT id::text AS id, code, name, scale, enabled, \
+             withdraw_daily_limit::text AS withdraw_daily_limit, \
+             withdraw_review_threshold::text AS withdraw_review_threshold, \
+             withdraw_dual_threshold::text AS withdraw_dual_threshold FROM assets              WHERE ($1::uuid IS NULL OR id = $1::uuid) ORDER BY assets.code",
         )
         .bind(only)
         .fetch_all(&mut *guard)
@@ -50,7 +58,8 @@ async fn load(conn: Conn<'_>, only: Option<&str>) -> Result<Vec<Asset>, DbError>
             "SELECT id::text AS id, asset_id::text AS asset_id, chain_id, kind, contract_address, \
              decimals, min_deposit::text AS min_deposit, min_withdraw::text AS min_withdraw, \
              max_withdraw::text AS max_withdraw, withdraw_fee::text AS withdraw_fee, confirmations, \
-             deposit_enabled, withdraw_enabled FROM asset_networks              WHERE ($1::uuid IS NULL OR asset_id = $1::uuid)              ORDER BY asset_networks.chain_id, asset_networks.id",
+             deposit_enabled, withdraw_enabled, sweep_min::text AS sweep_min, \
+             hot_wallet_max::text AS hot_wallet_max FROM asset_networks              WHERE ($1::uuid IS NULL OR asset_id = $1::uuid)              ORDER BY asset_networks.chain_id, asset_networks.id",
         )
         .bind(only)
         .fetch_all(&mut *guard)
@@ -72,6 +81,8 @@ async fn load(conn: Conn<'_>, only: Option<&str>) -> Result<Vec<Asset>, DbError>
                 confirmations: n.confirmations,
                 deposit_enabled: n.deposit_enabled,
                 withdraw_enabled: n.withdraw_enabled,
+                sweep_min: n.sweep_min,
+                hot_wallet_max: n.hot_wallet_max,
             });
         }
         Ok(assets
@@ -83,6 +94,9 @@ async fn load(conn: Conn<'_>, only: Option<&str>) -> Result<Vec<Asset>, DbError>
                 name: a.name,
                 scale: a.scale,
                 enabled: a.enabled,
+                withdraw_daily_limit: a.withdraw_daily_limit,
+                withdraw_review_threshold: a.withdraw_review_threshold,
+                withdraw_dual_threshold: a.withdraw_dual_threshold,
             })
             .collect())
     }

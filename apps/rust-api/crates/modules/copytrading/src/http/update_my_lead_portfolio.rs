@@ -14,7 +14,7 @@ use crate::app::{UpdateMyLeadPortfolioInput, UseCases};
 // The body of `updateMyLeadPortfolio` (CPY-3): a field left out stays as it is.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct UpdateMyLeadPortfolioInputBody {
+pub struct UpdateMyLeadPortfolioRequest {
     /// 3 to 32 characters after trimming
     #[serde(default)]
     #[schema(nullable = false, min_length = 3, max_length = 32)]
@@ -61,13 +61,13 @@ pub struct UpdateMyLeadPortfolioInputBody {
     tag = "copytrading",
     summary = "Change my lead portfolio's profile and settings",
     security(("memberBearer" = [])),
-    request_body = UpdateMyLeadPortfolioInputBody,
+    request_body = UpdateMyLeadPortfolioRequest,
     responses((status = 200, description = "OK", body = PortfolioBody))
 )]
 pub(super) async fn update_my_lead_portfolio(
     State(cases): State<Arc<UseCases>>,
     auth: MemberAuth,
-    Json(body): Json<UpdateMyLeadPortfolioInputBody>,
+    Json(body): Json<UpdateMyLeadPortfolioRequest>,
 ) -> HttpResult<Json<PortfolioBody>> {
     let min_copy_amount = body
         .min_copy_amount

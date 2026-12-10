@@ -23,7 +23,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use admin_common::{App, Resp};
-use oxb_app::adapters::{NoTrades, WalletAdmin, WalletAuth, WalletLedger, WalletUsers};
+use oxb_app::adapters::{
+    NoTrades, WalletAdmin, WalletAssets, WalletAuth, WalletLedger, WalletUsers,
+};
 use oxb_infra_chain::{HttpTransport, RpcTransport};
 use oxb_infra_signer::KeyRef;
 use oxb_mod_wallet::Providers;
@@ -251,7 +253,7 @@ async fn funding(app: &App, user: &str, asset: &str, sub: &str) -> i128 {
         app,
         "SELECT b.balance::text FROM ledger_accounts a JOIN ledger_balances b ON b.account_id = a.id \
          WHERE a.owner_user_id = $1::uuid AND a.asset_id = $2::uuid AND a.book = 'real' \
-           AND a.wallet_type = 'funding' AND a.sub_balance = $3::ledger_sub_balance",
+           AND a.wallet_type = 'funding' AND a.sub_balance = $3::text",
         &[user, asset, sub],
     )
     .await
@@ -488,6 +490,7 @@ fn cases(app: &App, start_block: u64, tolerance: u64) -> UseCases {
         audit: deps.audit.clone(),
         guards: deps.guards.clone(),
         providers: Providers {
+            assets: Arc::new(WalletAssets::new(deps)),
             funds: Arc::new(WalletLedger::new(deps)),
             step_up: Arc::new(WalletAuth::new(deps)),
             members: Arc::new(WalletUsers::new(deps)),

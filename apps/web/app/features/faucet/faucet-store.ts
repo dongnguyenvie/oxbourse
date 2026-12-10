@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia';
 import { faucetStatus } from '~/core/api/__generated__/member/faucet/faucet';
 import { errorFailure, type ApiFailure } from '~/core/api/api-errors';
-import type { FaucetStatusOutputBody } from '~/core/api/__generated__/member/models';
+import type { FaucetStatusResponse } from '~/core/api/__generated__/member/models';
 
 /**
  * FCT-5: the public faucet flags, read once per page load and shared by the demo banner, the
@@ -10,7 +10,7 @@ import type { FaucetStatusOutputBody } from '~/core/api/__generated__/member/mod
  */
 export const useFaucetStore = defineStore('faucet', {
   state: () => ({
-    status: null as FaucetStatusOutputBody | null,
+    status: null as FaucetStatusResponse | null,
     loaded: false,
     failure: null as ApiFailure | null,
   }),

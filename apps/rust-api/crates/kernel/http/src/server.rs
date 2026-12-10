@@ -1,4 +1,4 @@
-//! [`serve`]: the HTTP server and the HTTP steps of the ENG-575 shutdown. On the signal `/readyz`
+//! [`serve`]: the HTTP server and the HTTP steps of the ENG-599 shutdown. On the signal `/readyz`
 //! turns 503, the server keeps serving for `SHUTDOWN_DRAIN_MS`, then the graceful shutdown gets 40
 //! % of what is left of `SHUTDOWN_TIMEOUT_MS`. The deadline is returned so `oxb_app` runs the later
 //! steps (hub, queue, the other components) inside the same budget.
@@ -48,7 +48,7 @@ impl ShutdownBudget {
 pub async fn shutdown_signal() {
     let ctrl_c = async {
         if let Err(e) = tokio::signal::ctrl_c().await {
-            tracing::error!(err = %e, "ctrl-c handler");
+            tracing::error!(error = %e, "ctrl-c handler");
             std::future::pending::<()>().await;
         }
     };
@@ -59,7 +59,7 @@ pub async fn shutdown_signal() {
                 s.recv().await;
             }
             Err(e) => {
-                tracing::error!(err = %e, "SIGTERM handler");
+                tracing::error!(error = %e, "SIGTERM handler");
                 std::future::pending::<()>().await;
             }
         }
@@ -72,14 +72,14 @@ pub async fn shutdown_signal() {
     }
 }
 
-/// Time a client has to send the request head, also bounding an idle keep-alive wait (ENG-575).
+/// Time a client has to send the request head, also bounding an idle keep-alive wait (ENG-599).
 pub const READ_HEADER_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Idle HTTP/2 connections are pinged every half of the idle timeout (120 s) and dropped when
 /// the ping goes unanswered for the other half.
 pub const IDLE_TIMEOUT: Duration = Duration::from_secs(120);
 
-/// The accept loop with the server timeouts of ENG-575; on `shutdown` it stops accepting and
+/// The accept loop with the server timeouts of ENG-599; on `shutdown` it stops accepting and
 /// waits for the open connections to finish. The write timeout is the request deadline of the
 /// middleware stack (`REQUEST_TIMEOUT_MS`), which hyper has no connection setting for.
 async fn run_server(
@@ -93,7 +93,7 @@ async fn run_server(
             accepted = listener.accept() => match accepted {
                 Ok(pair) => pair,
                 Err(e) => {
-                    tracing::warn!(err = %e, "accept");
+                    tracing::warn!(error = %e, "accept");
                     tokio::time::sleep(Duration::from_millis(100)).await;
                     continue;
                 }
@@ -119,7 +119,7 @@ async fn run_server(
         let conn = graceful.watch(conn.into_owned());
         tokio::spawn(async move {
             if let Err(e) = conn.await {
-                tracing::debug!(err = %e, "connection");
+                tracing::debug!(error = %e, "connection");
             }
         });
     }

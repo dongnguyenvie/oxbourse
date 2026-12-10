@@ -5,7 +5,7 @@ import { useErrorMessage } from '~/core/api/composables/use-error-message';
 import type {
   CopyMode,
   CopyWalletView,
-  UpdateMyCopyWalletInputBody,
+  UpdateMyCopyWalletRequest,
 } from '~/core/api/__generated__/member/models';
 import { errorFailure, type ApiFailure } from '~/core/api/api-errors';
 import { pushAlert } from '~/core/shell/alerts-store';
@@ -38,7 +38,7 @@ import { toDisplay } from '@repo/core';
 /** XUI-20: the controls of one copy wallet (`updateMyCopyWallet`, CPY-15); amounts stay minor units. */
 const props = defineProps<{
   wallet: CopyWalletView;
-  save: (body: UpdateMyCopyWalletInputBody) => Promise<void>;
+  save: (body: UpdateMyCopyWalletRequest) => Promise<void>;
 }>();
 const open = defineModel<boolean>('open', { required: true });
 

@@ -75,17 +75,16 @@ impl UseCases {
         let Err(denied) = require_permissions(&admin.role, operation, &[perm]) else {
             return Ok(());
         };
-        let _ = self
-            .record_audit(
-                caller,
-                Audit {
-                    action: oxb_mod_admin_port::ACTION_PERMISSION_DENIED,
-                    actor_id: Some(admin.admin_id.clone()),
-                    entity_id: Some(admin.admin_id.clone()),
-                    after_state: Some(denied.after_state()),
-                },
-            )
-            .await;
+        self.record_audit(
+            caller,
+            Audit {
+                action: oxb_mod_admin_port::ACTION_PERMISSION_DENIED,
+                actor_id: Some(admin.admin_id.clone()),
+                entity_id: Some(admin.admin_id.clone()),
+                after_state: Some(denied.after_state()),
+            },
+        )
+        .await;
         Err(denied.error())
     }
 

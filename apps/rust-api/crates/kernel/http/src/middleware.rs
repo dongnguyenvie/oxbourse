@@ -70,7 +70,7 @@ pub(crate) struct TimeoutSettings {
     pub(crate) skip: Arc<[String]>,
 }
 
-/// Bounds every operation by `REQUEST_TIMEOUT_MS` (ENG-575, ENG-599): past it the handler is
+/// Bounds every operation by `REQUEST_TIMEOUT_MS` (ENG-599): past it the handler is
 /// dropped and the request answers 503 `TEMPORARILY_UNAVAILABLE`, logged at WARN with its route.
 /// Paths equal to or below one of `skip` (the realtime socket, the provider webhooks) have no
 /// deadline; a zero timeout sets none.

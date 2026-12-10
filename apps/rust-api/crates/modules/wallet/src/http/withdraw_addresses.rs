@@ -14,7 +14,7 @@ use crate::app::UseCases;
 // The response of `withdrawAddresses`.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct WithdrawAddressesOutputBody {
+pub struct WithdrawAddressesResponse {
     /// Withdrawals go only to usable whitelisted addresses while on
     whitelist_enabled: bool,
     #[schema(required = true)]
@@ -29,14 +29,14 @@ pub struct WithdrawAddressesOutputBody {
     tag = "wallet",
     summary = "My withdrawal whitelist and whether it is on",
     security(("memberBearer" = [])),
-    responses((status = 200, description = "OK", body = WithdrawAddressesOutputBody))
+    responses((status = 200, description = "OK", body = WithdrawAddressesResponse), oxb_kernel_http::openapi::Unauthorized)
 )]
 pub(super) async fn withdraw_addresses(
     State(cases): State<Arc<UseCases>>,
     MemberAuth(member): MemberAuth,
-) -> HttpResult<Json<WithdrawAddressesOutputBody>> {
+) -> HttpResult<Json<WithdrawAddressesResponse>> {
     let (settings, rows) = cases.withdraw_addresses(&member.user_id).await?;
-    Ok(Json(WithdrawAddressesOutputBody {
+    Ok(Json(WithdrawAddressesResponse {
         whitelist_enabled: settings.whitelist_enabled,
         whitelist_changed_at: settings.whitelist_changed_at,
         addresses: rows.into_iter().map(Into::into).collect(),

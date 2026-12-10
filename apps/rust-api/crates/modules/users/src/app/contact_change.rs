@@ -21,12 +21,12 @@ pub struct ContactChangeRequest {
 /// What the cache keeps between the request and the confirmation.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub(super) struct PendingChange {
+pub struct PendingChange {
     pub challenge_id: String,
     pub value: String,
 }
 
-pub(super) fn email_change_key(user_id: &str) -> String {
+pub fn email_change_key(user_id: &str) -> String {
     format!("email-change:{user_id}")
 }
 
@@ -35,7 +35,7 @@ pub(super) fn chosen_locale(requested: Option<Locale>, own: &str) -> Locale {
     requested.unwrap_or_else(|| locale_of(own))
 }
 
-pub(super) fn locale_of(s: &str) -> Locale {
+pub fn locale_of(s: &str) -> Locale {
     if s == Locale::Vi.as_str() {
         Locale::Vi
     } else {
@@ -44,7 +44,7 @@ pub(super) fn locale_of(s: &str) -> Locale {
 }
 
 /// A unique violation of the users row is `IDENTITY_IN_USE`.
-pub(super) fn unique_to_in_use(e: DbError) -> AppError {
+pub fn unique_to_in_use(e: DbError) -> AppError {
     if e.constraint_kind() == Some(ConstraintKind::Unique) {
         identity_in_use()
     } else {
@@ -61,11 +61,7 @@ impl UseCases {
         Ok(raw.and_then(|b| serde_json::from_slice(&b).ok()))
     }
 
-    pub(super) async fn set_pending_change(
-        &self,
-        key: &str,
-        p: &PendingChange,
-    ) -> Result<(), AppError> {
+    pub async fn set_pending_change(&self, key: &str, p: &PendingChange) -> Result<(), AppError> {
         let bytes = serde_json::to_vec(p).map_err(AppError::internal)?;
         self.cache
             .set(key, &bytes, crate::domain::CONTACT_CHANGE_TTL)

@@ -2,6 +2,9 @@
 //! XAP-37), through the apikeys module (XAP-7, XAP-30,
 //! ENG-583).
 
+use std::sync::Arc;
+
+use crate::adapters::ApikeysUsers;
 use async_trait::async_trait;
 use oxb_kernel_core::AppError;
 use oxb_kernel_platform::Deps;
@@ -17,7 +20,7 @@ impl FuturesSigner {
     /// The check on the shared components: it only wires structs.
     pub fn new(deps: &Deps) -> Self {
         Self {
-            inner: SignedRequests::new(deps),
+            inner: SignedRequests::new(deps, Arc::new(ApikeysUsers::new(deps))),
         }
     }
 }

@@ -1,4 +1,4 @@
-//! `adminUser`: `GET /v1/admin/users/{id}`, the member detail of the console (ADM-9..12).
+//! `adminUser`: `GET /v1/admin/users/{id}`, the member detail of the console (ADM-9, ADM-10).
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -41,7 +41,7 @@ pub struct AdminUserDetailBody {
     summary = "Member detail (user:read), one section per providing module",
     security(("adminBearer" = [])),
     params(AdminUserPath),
-    responses((status = 200, description = "Member detail", body = AdminUserDetailBody))
+    responses((status = 200, description = "Member detail", body = AdminUserDetailBody), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
 )]
 pub(super) async fn admin_user(
     State(cases): State<Arc<UseCases>>,

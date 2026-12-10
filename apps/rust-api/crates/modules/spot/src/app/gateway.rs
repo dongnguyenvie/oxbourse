@@ -1,9 +1,10 @@
 //! The engine side of the order operations (SPT-14, SPT-26): the market and its shard, the halt,
 //! the backpressure test and the book's `Open`.
 
+use crate::domain::errors;
 use std::str::FromStr;
 
-use oxb_kernel_core::{AppError, codes};
+use oxb_kernel_core::AppError;
 use rust_decimal::Decimal;
 
 use super::UseCases;
@@ -51,42 +52,37 @@ impl UseCases {
     pub(crate) async fn market(&self, symbol: &str) -> Result<Market, AppError> {
         let row = infra::market(self.db.conn(), symbol)
             .await?
-            .ok_or_else(|| AppError::new(404, codes::UNKNOWN_SYMBOL, "no such spot market"))?;
+            .ok_or_else(errors::unknown_symbol)?;
         market_of(&row)
     }
 
     /// The shard of `symbol` in `ENGINE_SHARDS`: a market on no shard takes no orders
     /// (`UNKNOWN_SYMBOL`).
     pub(crate) fn shard_of(&self, symbol: &str) -> Result<u32, AppError> {
-        self.engine.shards.get(symbol).copied().ok_or_else(|| {
-            AppError::new(
-                404,
-                codes::UNKNOWN_SYMBOL,
-                "the market is on no engine shard",
-            )
-        })
+        self.engine
+            .shards
+            .get(symbol)
+            .copied()
+            .ok_or_else(errors::market_on_no_shard)
     }
 
     /// Refuses a new order on a halted market (SPT-9).
     pub(crate) fn ensure_trading(market: &Market) -> Result<(), AppError> {
         match market.status {
             MarketStatus::Trading => Ok(()),
-            MarketStatus::Halted => Err(AppError::conflict(
-                codes::MARKET_HALTED,
-                "the market is halted: cancels only",
-            )),
+            MarketStatus::Halted => Err(errors::market_halted()),
         }
     }
 
     /// `ENGINE_BUSY` when the shard lags `ENGINE_MAX_INFLIGHT` commands (SPT-26, EXC-28).
     pub(crate) async fn ensure_not_busy(&self, shard: u32) -> Result<(), AppError> {
-        let max = u64::try_from(self.engine.max_inflight).unwrap_or(u64::MAX);
-        if self.engine.matching.backlog(shard).await? >= max {
-            return Err(AppError::new(
-                503,
-                codes::ENGINE_BUSY,
-                "the matching engine is busy; try again",
-            ));
+        if self
+            .engine
+            .matching
+            .busy(shard, self.engine.max_inflight)
+            .await?
+        {
+            return Err(errors::engine_busy());
         }
         Ok(())
     }

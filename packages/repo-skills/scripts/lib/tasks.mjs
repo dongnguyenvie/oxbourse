@@ -34,6 +34,8 @@ export const CLOSED = new Set(['done', 'cancelled']);
 
 /** `rb-012-261027-1430-csv-export` → number 12, stamp `261027-1430`, slug `csv-export`. */
 const PLAN_DIR = new RegExp(`^${prefix}-(\\d{3,})-(\\d{6}-\\d{4})-([a-z0-9]+(?:-[a-z0-9]+)*)$`);
+/** Documents a plan folder may hold besides `plan.md` and its phases; they are not tickets. */
+const PLAN_DOCS = ['review.md'];
 const PHASE_FILE = /^phase-(\d{2,})-([a-z0-9]+(?:-[a-z0-9]+)*)\.md$/;
 const FENCE = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/;
 
@@ -217,7 +219,8 @@ export function loadPlans() {
       phases: [],
     });
     for (const file of readdirSync(dir).sort()) {
-      if (file === 'plan.md' || file.startsWith('.') || !file.endsWith('.md')) continue;
+      if (file === 'plan.md' || PLAN_DOCS.includes(file)) continue;
+      if (file.startsWith('.') || !file.endsWith('.md')) continue;
       const pm = file.match(PHASE_FILE);
       if (!pm) {
         stray.push(relative(REPO_ROOT, join(dir, file)));

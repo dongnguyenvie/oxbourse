@@ -20,7 +20,7 @@ export interface ClientSession {
 }
 
 /**
- * Sign-in methods (ACC-10, ACC-13, ACC-103, ACC-150). The API mutation behind each one is typed in
+ * Sign-in methods (ACC-10, ACC-13, ACC-103). The API mutation behind each one is typed in
  * server/api/session/sign-in.post.ts; `restore` takes the `restoreToken` from an
  * `ACCOUNT_PENDING_DELETION` sign-in.
  */

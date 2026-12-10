@@ -57,10 +57,6 @@ pub const REGISTRY: &[DataFate] = &[
         fate: Fate::Purge("notifications"),
     },
     DataFate {
-        table: "notification_preferences",
-        fate: Fate::Purge("notifications"),
-    },
-    DataFate {
         table: "marketing_consents",
         fate: Fate::Purge("notifications"),
     },
@@ -115,7 +111,7 @@ pub const REGISTRY: &[DataFate] = &[
         fate: Fate::None,
     },
     // infra/events: the outbox; payloads name members but no column is a member id, and
-    // relayed rows are swept after 7 days (ENG-91).
+    // relayed rows are swept after 7 days (ENG-589).
     DataFate {
         table: "outbox_events",
         fate: Fate::None,

@@ -227,7 +227,7 @@ mod tests {
     const args = [
       '    State(cases): State<Arc<UseCases>>,',
       ...(hasPath ? [`    Path(path): Path<${P}Path>,`] : []),
-      ...(body ? [`    Json(body): Json<${P}InputBody>,`] : []),
+      ...(body ? [`    Json(body): Json<${P}Request>,`] : []),
     ];
     const callArgs = [
       ...params.map((p) => `&path.${pathSnake(p)}`),
@@ -261,7 +261,7 @@ ${fields}
 // The body of \`${op}\`.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct ${P}InputBody {
+pub struct ${P}Request {
     name: String,
 }
 `
@@ -270,7 +270,7 @@ pub struct ${P}InputBody {
 // The response of \`${op}\`.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct ${P}OutputBody {
+pub struct ${P}Response {
     id: String,
 }
 
@@ -280,13 +280,13 @@ pub struct ${P}OutputBody {
     operation_id = "${op}",
     tag = "${tag}",
     summary = "${sentence(op)} (TODO: one line for the contract)",
-${paramsAttr}${body ? `    request_body = ${P}InputBody,\n` : ''}    responses((status = 200, description = "OK", body = ${P}OutputBody))
+${paramsAttr}${body ? `    request_body = ${P}Request,\n` : ''}    responses((status = 200, description = "OK", body = ${P}Response))
 )]
 pub(super) async fn ${s}(
 ${args.join('\n')}
-) -> HttpResult<Json<${P}OutputBody>> {
+) -> HttpResult<Json<${P}Response>> {
     let out = cases.${s}(${callArgs.join(', ')}).await?;
-    Ok(Json(${P}OutputBody { id: out.id }))
+    Ok(Json(${P}Response { id: out.id }))
 }
 
 #[cfg(test)]
@@ -302,7 +302,7 @@ mod tests {
 
   jobsDomainHead: (
     m,
-  ) => `//! Job names of the ${m} module (\`<module>.<job-kebab>\`, ENG-102) and their payloads (ENG-483).
+  ) => `//! Job names of the ${m} module (\`<module>.<job-kebab>\`, ENG-588) and their payloads (ENG-588).
 `,
 
   jobDomain: ({ m, job, P, C, cron }) =>
@@ -312,7 +312,7 @@ pub const ${C}: &str = "${m}.${job}";`
       : `/// \`${m}.${job}\`.
 pub const ${C}: &str = "${m}.${job}";
 
-/// The payload of \`${m}.${job}\`: ids, not entities (ENG-483).
+/// The payload of \`${m}.${job}\`: ids, not entities (ENG-588).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ${P}Payload {
     pub id: String,
@@ -325,7 +325,7 @@ pub struct ${P}Payload {
 use super::UseCases;
 
 impl UseCases {
-    /// The run of \`${job}\`. Idempotent: a tick can run twice (ENG-486).
+    /// The run of \`${job}\`. Idempotent: a tick can run twice (ENG-588).
     pub async fn run_${s}(&self) -> JobResult {
         let _ = (&self.db, &self.clock);
         Ok(())
@@ -346,7 +346,7 @@ use super::UseCases;
 use crate::domain::jobs::{${C}, ${P}Payload};
 
 impl UseCases {
-    /// Enqueues \`${job}\`; a second enqueue with the same id while the first waits is a no-op (ENG-484).
+    /// Enqueues \`${job}\`; a second enqueue with the same id while the first waits is a no-op (ENG-588).
     pub async fn enqueue_${s}(&self, payload: &${P}Payload) -> Result<String, AppError> {
         self.jobs
             .enqueue_json(
@@ -358,7 +358,7 @@ impl UseCases {
             .map_err(AppError::internal)
     }
 
-    /// The run of \`${job}\`. Idempotent: delivery is at least once (ENG-485).
+    /// The run of \`${job}\`. Idempotent: delivery is at least once (ENG-588).
     pub async fn run_${s}(&self, payload: ${P}Payload) -> JobResult {
         let _ = (&self.db, &self.clock, payload);
         Ok(())
@@ -430,7 +430,7 @@ use serde::{Deserialize, Serialize};`,
   portEvent: ({ topic, P, C }) => `/// Topic \`${topic}\`.
 pub const ${C}: &str = "${topic}";
 
-/// The payload of \`${topic}\`: ids, not entities (ENG-483). Delivery is at least once.
+/// The payload of \`${topic}\`: ids, not entities (ENG-588). Delivery is at least once.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ${P} {
@@ -469,7 +469,7 @@ use oxb_mod_${m}_port::${P};
 use super::UseCases;
 
 impl UseCases {
-    /// Reacts to \`${name}\`. Idempotent: delivery is at least once, in no promised order (ENG-91).
+    /// Reacts to \`${name}\`. Idempotent: delivery is at least once, in no promised order (ENG-589).
     pub async fn on_${s}(&self, event: ${P}) -> JobResult {
         let _ = (&self.db, &self.clock, event);
         Ok(())

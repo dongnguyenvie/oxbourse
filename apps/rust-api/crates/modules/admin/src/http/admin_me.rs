@@ -13,7 +13,7 @@ use crate::app::UseCases;
 // The signed-in staff account.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct MeOutput {
+pub struct AdminMeResponse {
     admin: MeBody,
 }
 
@@ -21,17 +21,17 @@ pub struct MeOutput {
     get,
     path = "/admin/me",
     operation_id = "adminMe",
-    tag = "admin-auth",
+    tag = "admin",
     summary = "Role and permissions for the UI; the server checks every call regardless",
     security(("adminBearer" = [])),
-    responses((status = 200, description = "OK", body = MeOutput))
+    responses((status = 200, description = "OK", body = AdminMeResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired)
 )]
 pub(super) async fn admin_me(
     State(cases): State<Arc<UseCases>>,
     SignedIn(me): SignedIn,
-) -> HttpResult<Json<MeOutput>> {
+) -> HttpResult<Json<AdminMeResponse>> {
     let admin = cases.admin_me(&me.admin_id).await?;
-    Ok(Json(MeOutput {
+    Ok(Json(AdminMeResponse {
         admin: admin.into(),
     }))
 }

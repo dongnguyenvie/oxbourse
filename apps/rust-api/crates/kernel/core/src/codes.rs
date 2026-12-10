@@ -1,4 +1,4 @@
-//! Error codes: the strings of `packages/core` `ErrorCode` (ENG-52, ENG-574, ENG-585) plus the
+//! Error codes: the strings of `packages/core` `ErrorCode` (ENG-52, ENG-596, ENG-585) plus the
 //! transport codes of the HTTP layer. `check:enums` (RB-1.17) compares them with
 //! `packages/core`.
 
@@ -57,6 +57,8 @@ pub const OTP_INVALID: &str = "OTP_INVALID";
 pub const OTP_LOCKED: &str = "OTP_LOCKED";
 /// `OTP_COOLDOWN`.
 pub const OTP_COOLDOWN: &str = "OTP_COOLDOWN";
+/// `STEP_UP_REQUIRED` (SEC-9): the operation needs an email OTP step-up within the last 5 minutes.
+pub const STEP_UP_REQUIRED: &str = "STEP_UP_REQUIRED";
 /// `INVALID_ID_TOKEN`.
 pub const INVALID_ID_TOKEN: &str = "INVALID_ID_TOKEN";
 /// `IDENTITY_IN_USE`.
@@ -175,8 +177,6 @@ pub const ADJUSTMENT_DECIDED: &str = "ADJUSTMENT_DECIDED";
 // ---- Wallet withdrawals and step-up (WAL-3, WAL-20..29, XAD-30, SEC-9).
 /// `REASON_REQUIRED` (XAD-30): a rejection carries a reason.
 pub const REASON_REQUIRED: &str = "REASON_REQUIRED";
-/// `STEP_UP_REQUIRED` (SEC-9).
-pub const STEP_UP_REQUIRED: &str = "STEP_UP_REQUIRED";
 /// `INVALID_ADDRESS` (WAL-20).
 pub const INVALID_ADDRESS: &str = "INVALID_ADDRESS";
 /// `INVALID_AMOUNT` (WAL-20).

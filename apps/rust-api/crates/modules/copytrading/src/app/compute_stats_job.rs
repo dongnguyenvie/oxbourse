@@ -12,8 +12,8 @@ impl UseCases {
     /// Recomputes the stats of every lead portfolio (CPY-4): records today's equity, then writes
     /// the four period rows from the portfolio account's daily fills and equity series, with the AUM and
     /// copier count of the copy book. Idempotent: a tick can run twice and the second run only
-    /// rewrites the same rows (ENG-486). One portfolio failing is logged and does not stop the
-    /// others; the job then fails so the queue retries it (ENG-485).
+    /// rewrites the same rows (ENG-588). One portfolio failing is logged and does not stop the
+    /// others; the job then fails so the queue retries it (ENG-588).
     pub async fn run_compute_stats(&self) -> JobResult {
         let portfolios = infra::all_portfolio_members(self.db.conn())
             .await

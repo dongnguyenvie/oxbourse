@@ -121,8 +121,8 @@ async fn harness() -> Option<H> {
         inner: BinaryLedgerAdapter::new(&deps),
         fail: Mutex::new(HashSet::new()),
     });
-    let usdt = ledger
-        .asset_by_code(deps.db.conn(), "USDT")
+    let usdt = oxb_app::adapters::LedgerAssets::new(&deps)
+        .enabled("USDT")
         .await
         .unwrap()
         .expect("USDT in the registry")
@@ -319,7 +319,7 @@ impl H {
         let v: Option<String> = sqlx::query_scalar(
             "SELECT b.balance::text FROM ledger_balances b \
              JOIN ledger_accounts a ON a.id = b.account_id \
-             WHERE a.owner_user_id = $1 AND a.asset_id = $2 AND a.book = $3::ledger_book \
+             WHERE a.owner_user_id = $1 AND a.asset_id = $2 AND a.book = $3::text \
              AND a.wallet_type = 'binary' AND a.sub_balance = 'available'",
         )
         .bind(member)
@@ -338,7 +338,7 @@ impl H {
         let v: Option<String> = sqlx::query_scalar(
             "SELECT SUM(b.balance)::text FROM ledger_balances b \
              JOIN ledger_accounts a ON a.id = b.account_id \
-             WHERE a.asset_id = $1 AND a.book = $2::ledger_book AND a.wallet_type = 'binary' \
+             WHERE a.asset_id = $1 AND a.book = $2::text AND a.wallet_type = 'binary' \
              AND (a.owner_user_id IS NOT NULL OR a.system_name = 'binary_pool')",
         )
         .bind(self.usdt)
@@ -353,7 +353,7 @@ impl H {
         let v: Option<String> = sqlx::query_scalar(
             "SELECT b.balance::text FROM ledger_balances b \
              JOIN ledger_accounts a ON a.id = b.account_id \
-             WHERE a.system_name = 'binary_pool' AND a.asset_id = $1 AND a.book = $2::ledger_book \
+             WHERE a.system_name = 'binary_pool' AND a.asset_id = $1 AND a.book = $2::text \
              AND a.wallet_type = 'binary' AND a.sub_balance = 'available'",
         )
         .bind(self.usdt)
@@ -1028,7 +1028,7 @@ async fn random_rounds_conserve_pool_plus_members() {
     assert_eq!(h.pool_delta_of(&ids).await, -members_net);
 }
 
-/// `binary.advance-rounds` is idempotent (ENG-486): a run repeated at the same time changes no
+/// `binary.advance-rounds` is idempotent (ENG-588): a run repeated at the same time changes no
 /// round, and a `scheduled` round past its lock time (the scheduler was down) becomes `void`.
 #[tokio::test]
 async fn advance_rounds_is_idempotent() {

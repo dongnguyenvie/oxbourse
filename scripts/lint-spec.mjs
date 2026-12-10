@@ -11,8 +11,10 @@
  *    file declares, or one defined outside the file that declares it (exit 1).
  * 3. Withdrawn IDs: an ID that ever was a withdrawn stub (git history of the spec folder)
  *    and now has rule text again, or whose stub was deleted (exit 1).
- * 4. Citations of undefined IDs in apps/ + packages/ code and in spec text (advisory).
- * 5. Uncited IDs per prefix: defined but never cited anywhere (advisory; --verbose lists them).
+ * 4. Citations of undefined IDs in code, docs, tasks and spec text (exit 1).
+ * 5. Citations of withdrawn IDs in the same places, except on a line that says "withdrawn"
+ *    and in applied migrations (exit 1).
+ * 6. Uncited IDs per prefix: defined but never cited anywhere (advisory; --verbose lists them).
  *
  * A rule is defined by a bold bullet `- **ACC-1** ...` or a table row whose first
  * cell is the ID (`| ADM-1 |` or `| **ADM-1** |`). Withdrawn stubs count as defined.
@@ -36,9 +38,15 @@ const ALLOW = new Set([
   'FNV-1',
   'RFC-3339',
 ]);
-const CODE_EXT = /\.(ts|tsx|vue|go|sql|js|mjs)$/;
-const SKIP_DIR = /^(node_modules|dist|\.nuxt|\.output|\.expo|\.turbo|\.git)$|generated/;
-const SKIP_FILE = /\.generated\.|\/__generated__\//; // codegen output
+const CODE_EXT = /\.(ts|tsx|vue|rs|sql|js|mjs|sh|toml|yml|yaml|css)$|\.env\.example$|Dockerfile/;
+const DOC_EXT = /\.md$/;
+const SKIP_DIR = /^(node_modules|target|dist|\.nuxt|\.output|\.expo|\.turbo|\.git)$|generated/;
+// Codegen output: the contract is written from the Rust doc comments, which are scanned.
+// strip-terms.mjs holds regexes that match spec lines by their ID, not citations.
+const SKIP_FILE =
+  /\.generated\.|\/__generated__\/|^apps\/rust-api\/openapi\.yaml$|pnpm-lock\.yaml$|^scripts\/strip-terms\.mjs$/;
+// An applied migration is never edited (ENG-400), so what it cited when it ran stays.
+const APPLIED = /^apps\/rust-api\/migrations\/.*\.sql$/;
 
 const rel = (f) => relative(ROOT, f).replaceAll('\\', '/');
 const specFiles = readdirSync(SPEC_DIR)
@@ -170,25 +178,37 @@ function* citations(line) {
 }
 const cited = new Set();
 const undefinedCites = [];
+const withdrawnCites = [];
+// A line that says "withdrawn" is telling the history of the ID, not relying on the rule.
+const HISTORY = /withdrawn/i;
 const scan = (file, line, i, kind) => {
   for (const [id, mustExist] of citations(line)) {
     cited.add(id);
-    if (mustExist && !defs.has(id)) undefinedCites.push(`${kind} ${rel(file)}:${i + 1}  ${id}`);
+    if (!mustExist) continue;
+    if (!defs.has(id)) undefinedCites.push(`${kind} ${rel(file)}:${i + 1}  ${id}`);
+    else if (stubs.has(id) && !HISTORY.test(line) && !APPLIED.test(rel(file)))
+      withdrawnCites.push(`${kind} ${rel(file)}:${i + 1}  ${id}`);
   }
 };
+const scanFile = (p, kind) =>
+  readFileSync(p, 'utf8')
+    .split('\n')
+    .forEach((l, i) => scan(p, l, i, kind));
 function walk(dir) {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     if (SKIP_DIR.test(e.name)) continue;
     const p = join(dir, e.name);
+    if (p === SPEC_DIR) continue; // scanned below, without the defining ID
     if (e.isDirectory()) walk(p);
-    else if (CODE_EXT.test(e.name) && !SKIP_FILE.test(rel(p)))
-      readFileSync(p, 'utf8')
-        .split('\n')
-        .forEach((l, i) => scan(p, l, i, 'code'));
+    else if (!SKIP_FILE.test(rel(p))) {
+      if (CODE_EXT.test(e.name)) scanFile(p, 'code');
+      else if (DOC_EXT.test(e.name)) scanFile(p, 'docs');
+    }
   }
 }
-walk(join(ROOT, 'apps'));
-walk(join(ROOT, 'packages'));
+for (const dir of ['apps', 'packages', 'scripts', 'docs']) walk(join(ROOT, dir));
+for (const e of readdirSync(ROOT, { withFileTypes: true }))
+  if (e.isFile() && DOC_EXT.test(e.name)) scanFile(join(ROOT, e.name), 'docs');
 for (const f of specFiles)
   readFileSync(f, 'utf8')
     .split('\n')
@@ -211,7 +231,9 @@ console.log(
 for (const u of reused) console.log(`   ${u}`);
 console.log(`\n4. Citations of undefined IDs: ${undefinedCites.length}`);
 for (const u of undefinedCites) console.log(`   ${u}`);
-console.log('\n5. Uncited IDs per prefix\n   prefix  uncited / defined');
+console.log(`\n5. Citations of withdrawn IDs: ${withdrawnCites.length}`);
+for (const u of withdrawnCites) console.log(`   ${u}`);
+console.log('\n6. Uncited IDs per prefix\n   prefix  uncited / defined');
 for (const p of prefixes) {
   const ids = [...defs.keys()].filter((id) => id.startsWith(`${p}-`));
   if (!ids.length) continue;
@@ -219,4 +241,5 @@ for (const p of prefixes) {
   console.log(`   ${p.padEnd(6)}  ${String(unc.length).padStart(4)} / ${ids.length}`);
   if (VERBOSE && unc.length) console.log(`           ${unc.join(' ')}`);
 }
-process.exit(dups.length || errors.length || reused.length ? 1 : 0);
+const failed = [dups, errors, reused, undefinedCites, withdrawnCites].some((list) => list.length);
+process.exit(failed ? 1 : 0);

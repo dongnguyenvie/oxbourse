@@ -27,7 +27,7 @@ export const WebErrorCode = {
 } as const;
 export type WebErrorCode = (typeof WebErrorCode)[keyof typeof WebErrorCode];
 
-/** The HTTP-level `extensions.code` the API sets from the status (ENG-51), read before the domain code only where named. */
+/** The HTTP-level `extensions.code` the API sets from the status (ENG-585), read before the domain code only where named. */
 export const HttpErrorCode = {
   UNAUTHENTICATED: 'UNAUTHENTICATED',
   TOO_MANY_REQUESTS: 'TOO_MANY_REQUESTS',

@@ -1,14 +1,15 @@
 //! `adminUpdateAsset`: `PATCH /v1/admin/assets/{assetId}`.
 
+use crate::domain::errors;
 use std::sync::Arc;
 
 use axum::extract::State;
-use oxb_kernel_core::{AppError, ids};
+use oxb_kernel_core::ids;
 use oxb_kernel_http::{AdminAuth, HttpResult, Json, Path, RequestContext};
 use serde::Deserialize;
 use utoipa::{IntoParams, ToSchema};
 
-use super::schemas::{AdminAssetOutputBody, meta, require};
+use super::schemas::{AdminAssetResponse, meta, require};
 use crate::app::{AdminUpdateAssetInput, UseCases};
 
 // The path of `adminUpdateAsset`.
@@ -22,7 +23,7 @@ pub struct AdminUpdateAssetPath {
 // The body of `adminUpdateAsset`: an omitted field is left as is.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct AdminUpdateAssetInputBody {
+pub struct AdminUpdateAssetRequest {
     #[schema(min_length = 1, max_length = 64)]
     name: Option<String>,
     /// `false` hides the asset from members and stops new use of it.
@@ -37,20 +38,20 @@ pub struct AdminUpdateAssetInputBody {
     summary = "Rename or enable / disable an asset",
     security(("adminBearer" = [])),
     params(AdminUpdateAssetPath),
-    request_body = AdminUpdateAssetInputBody,
-    responses((status = 200, description = "OK", body = AdminAssetOutputBody))
+    request_body = AdminUpdateAssetRequest,
+    responses((status = 200, description = "OK", body = AdminAssetResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
 )]
 pub(super) async fn admin_update_asset(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
     Path(path): Path<AdminUpdateAssetPath>,
-    Json(body): Json<AdminUpdateAssetInputBody>,
-) -> HttpResult<Json<AdminAssetOutputBody>> {
+    Json(body): Json<AdminUpdateAssetRequest>,
+) -> HttpResult<Json<AdminAssetResponse>> {
     let meta = meta(ctx);
     require(&cases, &admin, &meta, "adminUpdateAsset").await?;
     if !ids::valid(&path.asset_id) {
-        return Err(AppError::not_found("asset not found").into());
+        return Err(errors::asset_not_found().into());
     }
     let out = cases
         .admin_update_asset(

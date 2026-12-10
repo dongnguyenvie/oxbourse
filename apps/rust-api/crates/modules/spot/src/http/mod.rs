@@ -17,6 +17,7 @@ mod list_spot_markets;
 mod list_spot_my_trades;
 mod list_spot_open_orders;
 mod list_spot_order_history;
+mod native;
 mod place_spot_order;
 mod schemas;
 

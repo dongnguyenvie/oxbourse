@@ -74,12 +74,20 @@ async fn services_label_their_series_and_do_not_share_state() {
 
 #[test]
 fn log_options_pick_json_in_production() {
-    // LOG_FORMAT, when set in the environment, overrides both (OBS-1).
-    if LogFormat::from_env().is_none() {
-        assert_eq!(LogOptions::for_env("info", true).format, LogFormat::Json);
-        assert_eq!(LogOptions::for_env("info", false).format, LogFormat::Pretty);
-    }
-    assert_eq!(LogOptions::for_env("debug", true).level, "debug");
+    // LOG_FORMAT, when given, overrides both (OBS-1).
+    assert_eq!(
+        LogOptions::for_env("info", true, None).format,
+        LogFormat::Json
+    );
+    assert_eq!(
+        LogOptions::for_env("info", false, None).format,
+        LogFormat::Pretty
+    );
+    assert_eq!(
+        LogOptions::for_env("info", true, Some("pretty")).format,
+        LogFormat::Pretty
+    );
+    assert_eq!(LogOptions::for_env("debug", true, None).level, "debug");
 }
 
 #[test]

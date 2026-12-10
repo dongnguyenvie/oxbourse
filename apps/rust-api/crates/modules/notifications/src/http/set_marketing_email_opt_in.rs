@@ -8,7 +8,7 @@ use oxb_kernel_http::{HttpResult, Json, MemberAuth, RequestContext};
 use serde::Deserialize;
 use utoipa::ToSchema;
 
-use super::marketing_email_consent::MarketingEmailConsentOutputBody;
+use super::marketing_email_consent::MarketingEmailConsentResponse;
 use crate::app::{Meta, UseCases};
 
 /// Where the member made the choice.
@@ -31,7 +31,7 @@ impl From<MarketingConsentSourceInput> for MarketingConsentSource {
 
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct SetMarketingEmailOptInInputBody {
+pub struct SetMarketingEmailOptInRequest {
     opt_in: bool,
     #[schema(inline)]
     source: MarketingConsentSourceInput,
@@ -43,16 +43,16 @@ pub struct SetMarketingEmailOptInInputBody {
     operation_id = "setMarketingEmailOptIn",
     tag = "notifications",
     summary = "Opt in or out of marketing email",
-    request_body = SetMarketingEmailOptInInputBody,
+    request_body = SetMarketingEmailOptInRequest,
     security(("memberBearer" = [])),
-    responses((status = 200, description = "OK", body = MarketingEmailConsentOutputBody))
+    responses((status = 200, description = "OK", body = MarketingEmailConsentResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn set_marketing_email_opt_in(
     State(cases): State<Arc<UseCases>>,
     MemberAuth(m): MemberAuth,
     ctx: RequestContext,
-    Json(body): Json<SetMarketingEmailOptInInputBody>,
-) -> HttpResult<Json<MarketingEmailConsentOutputBody>> {
+    Json(body): Json<SetMarketingEmailOptInRequest>,
+) -> HttpResult<Json<MarketingEmailConsentResponse>> {
     let meta = Meta {
         ip: ctx.client.ip,
         user_agent: ctx.client.user_agent,

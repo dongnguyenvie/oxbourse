@@ -108,6 +108,45 @@ export const ALLOW = [
     line: '(?i:conversation|photo|subscription)',
     why: 'push pipeline of the NEW_MESSAGE type and generic SNS subscription confirmation: replaced when the exchange adds its own notification types',
   })),
+  // The exchange's own subscriptions, upstream price feeds and market streams, not the store
+  // subscriptions module. Each entry names the rule that needs it and allows only that word.
+  ...[
+    [
+      'apps/rust-api/crates/infra/feeds/**',
+      '(?i:subscription)',
+      'MKD-1: a feed adapter subscribes to an upstream trade stream; one wire format names the field so',
+    ],
+    [
+      'apps/specs/specs/oxbourse/market-data.md',
+      'channel:"trade",subscription,',
+      'MKD-1: the wire format of a feed adapter',
+    ],
+    [
+      'apps/specs/specs/oxbourse/market-data.md',
+      '^\\| MKD-28 ',
+      "MKD-28: a replica's subscription to a stream topic falls behind",
+    ],
+    [
+      'apps/specs/specs/oxbourse/trading-web.md',
+      '^\\| XUI-2 ',
+      "XUI-2: a change of symbol or interval moves the chart's stream subscription",
+    ],
+    [
+      'apps/rust-api/crates/modules/realtime/src/http/realtime.rs',
+      "the socket's subscription",
+      'MKD-28: the close code when the server lost the subscription of a socket',
+    ],
+    [
+      'apps/web/app/core/api/realtime.ts',
+      'Subscriptions are counted per stream',
+      'MKD-20, XUI-8: stream subscriptions are sent again after a reconnect',
+    ],
+    [
+      'apps/web/app/features/chart/composables/use-candle-feed.ts',
+      'moves the stream subscription',
+      'XUI-2: the candle stream subscription of the chart',
+    ],
+  ].map(([path, line, why]) => ({ path, line, why })),
   {
     path: 'docs/web-architecture.md',
     line: 'owns the subscription',

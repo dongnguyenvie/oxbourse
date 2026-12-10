@@ -9,16 +9,14 @@ mod build_data_export;
 mod complete_onboarding;
 mod confirm_email_change;
 mod consent;
-mod contact_change;
+pub mod contact_change;
 mod delete_account;
 mod download_data_export;
 mod export_expiry;
 pub mod exports;
 mod link_identity;
 mod me;
-mod member;
 mod member_metrics;
-mod members;
 mod my_data_export;
 mod my_identities;
 mod notifications_reads;
@@ -38,6 +36,7 @@ mod update_locale;
 mod update_onboarding;
 
 #[cfg(test)]
+#[path = "../../tests/harness/mod.rs"]
 pub(crate) mod testing;
 
 use std::sync::Arc;
@@ -61,12 +60,9 @@ pub use delete_account::AccountDeletion;
 pub use exports::{DataExport, DataExportRepository, ExportFile};
 pub use me::Me;
 pub use member_metrics::MemberMetricsProvider;
-pub use members::MemberRow;
 pub use my_identities::MemberIdentity;
 pub use notifications_reads::NotificationsReadsProvider;
-pub use ports::{
-    AdminUserQuery, ConsentCheck, Consumers, DirectoryCursor, DirectoryQuery, Repository,
-};
+pub use ports::{AdminUserQuery, ConsentCheck, Consumers, Repository};
 pub use support_reads::SupportReadsProvider;
 
 /// The use cases of the module on their shared components.

@@ -21,7 +21,7 @@ pub struct ConfirmFileUploadPath {
 // The response of `confirmFileUpload`.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct ConfirmFileUploadOutputBody {
+pub struct ConfirmFileUploadResponse {
     file: File,
 }
 
@@ -33,15 +33,15 @@ pub struct ConfirmFileUploadOutputBody {
     summary = "Confirm that the bytes were uploaded",
     security(("memberBearer" = [])),
     params(ConfirmFileUploadPath),
-    responses((status = 200, description = "OK", body = ConfirmFileUploadOutputBody))
+    responses((status = 200, description = "OK", body = ConfirmFileUploadResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
 )]
 pub(super) async fn confirm_file_upload(
     State(cases): State<Arc<UseCases>>,
     MemberAuth(member): MemberAuth,
     Path(path): Path<ConfirmFileUploadPath>,
-) -> HttpResult<Json<ConfirmFileUploadOutputBody>> {
+) -> HttpResult<Json<ConfirmFileUploadResponse>> {
     let f = cases.confirm_file_upload(&path.id, &member.user_id).await?;
-    Ok(Json(ConfirmFileUploadOutputBody {
+    Ok(Json(ConfirmFileUploadResponse {
         file: file_of(&cases, f),
     }))
 }

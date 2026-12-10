@@ -177,7 +177,11 @@ impl EventLog for JetStreamEventLog {
         let task = tokio::spawn(async move {
             while let Some(item) = messages.next().await {
                 let out = item.map_err(backend).and_then(|m| {
-                    let seq = m.info().map_err(backend)?.stream_sequence;
+                    let info = m.info().map_err(backend)?;
+                    let seq = info.stream_sequence;
+                    // the server's store time of the message: the same on every read
+                    let at_ms = u64::try_from(info.published.unix_timestamp_nanos() / 1_000_000)
+                        .unwrap_or(0);
                     let msg_id = m
                         .headers
                         .as_ref()
@@ -188,6 +192,7 @@ impl EventLog for JetStreamEventLog {
                         seq,
                         msg_id,
                         payload: m.payload.to_vec(),
+                        at_ms,
                     })
                 });
                 let failed = out.is_err();

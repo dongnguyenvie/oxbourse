@@ -5,7 +5,7 @@ use std::sync::Arc;
 use axum::extract::State;
 use oxb_kernel_http::{HttpResult, Json};
 
-use super::request_data_export::DataExportOutputBody;
+use super::request_data_export::DataExportResponse;
 use super::schemas::ConsentedMember;
 use crate::app::UseCases;
 
@@ -16,12 +16,12 @@ use crate::app::UseCases;
     tag = "users",
     summary = "My latest data export",
     security(("memberBearer" = [])),
-    responses((status = 200, description = "OK", body = DataExportOutputBody))
+    responses((status = 200, description = "OK", body = DataExportResponse), oxb_kernel_http::openapi::Unauthorized)
 )]
 pub(super) async fn my_data_export(
     State(cases): State<Arc<UseCases>>,
     member: ConsentedMember,
-) -> HttpResult<Json<DataExportOutputBody>> {
+) -> HttpResult<Json<DataExportResponse>> {
     let export = cases.my_data_export(&member.user_id).await?;
-    Ok(Json(DataExportOutputBody::of(export)))
+    Ok(Json(DataExportResponse::of(export)))
 }

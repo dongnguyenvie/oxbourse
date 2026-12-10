@@ -19,7 +19,7 @@ use crate::app::{DeskOrderRequest, PlaceMyLeadPortfolioOrderInput, UseCases};
 // FUT-11, FUT-12, FUT-18). Decimals are strings.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct PlaceMyLeadPortfolioOrderInputBody {
+pub struct PlaceMyLeadPortfolioOrderRequest {
     /// The perp market, e.g. `BTCUSDTPERP`
     #[schema(pattern = r"^[A-Z0-9]{1,20}$")]
     symbol: String,
@@ -83,7 +83,7 @@ fn decimal(
     summary = "Place an order on my lead portfolio's futures account; its fills are mirrored to copiers. 202 when the engine has not answered within 1 s",
     security(("memberBearer" = [])),
     params(("Idempotency-Key" = String, Header, description = "1 to 128 printable ASCII characters; a repeat returns the order of the first request (XAP-2)")),
-    request_body = PlaceMyLeadPortfolioOrderInputBody,
+    request_body = PlaceMyLeadPortfolioOrderRequest,
     responses(
         (status = 200, description = "The engine answered: the order as it stands", body = OrderBody),
         (status = 202, description = "Durable on the log, not answered yet: poll listMyLeadPortfolioOpenOrders (XAP-5)", body = OrderBody)
@@ -93,7 +93,7 @@ pub(super) async fn place_my_lead_portfolio_order(
     State(cases): State<Arc<UseCases>>,
     auth: MemberAuth,
     headers: HeaderMap,
-    Json(body): Json<PlaceMyLeadPortfolioOrderInputBody>,
+    Json(body): Json<PlaceMyLeadPortfolioOrderRequest>,
 ) -> HttpResult<(StatusCode, Json<OrderBody>)> {
     let key = idempotency_key(&headers)?;
     let symbol = symbol("body.symbol", body.symbol)?;

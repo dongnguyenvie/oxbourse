@@ -21,7 +21,7 @@ pub struct AdminRestoreLeadPortfolioPath {
 // The body of `AdminRestoreLeadPortfolio`.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct AdminRestoreLeadPortfolioInputBody {
+pub struct AdminRestoreLeadPortfolioRequest {
     /// Shown to the lead trader, 1 to 500 characters
     #[schema(min_length = 1, max_length = 500)]
     reason: String,
@@ -35,7 +35,7 @@ pub struct AdminRestoreLeadPortfolioInputBody {
     summary = "Lift the suspension of a lead trader",
     security(("adminBearer" = [])),
     params(AdminRestoreLeadPortfolioPath),
-    request_body = AdminRestoreLeadPortfolioInputBody,
+    request_body = AdminRestoreLeadPortfolioRequest,
     responses((status = 200, description = "OK", body = AdminLeadPortfolioBody))
 )]
 pub(super) async fn admin_restore_lead_portfolio(
@@ -43,7 +43,7 @@ pub(super) async fn admin_restore_lead_portfolio(
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
     Path(path): Path<AdminRestoreLeadPortfolioPath>,
-    Json(body): Json<AdminRestoreLeadPortfolioInputBody>,
+    Json(body): Json<AdminRestoreLeadPortfolioRequest>,
 ) -> HttpResult<Json<AdminLeadPortfolioBody>> {
     let out = cases
         .admin_restore_lead_portfolio(

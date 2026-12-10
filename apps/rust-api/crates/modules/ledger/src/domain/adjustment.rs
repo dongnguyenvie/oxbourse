@@ -2,7 +2,7 @@
 //! a second staff member approves it (one balanced `adjustment` entry) or rejects it.
 
 use chrono::{DateTime, Utc};
-use oxb_kernel_core::{AppError, codes};
+use oxb_kernel_core::AppError;
 use oxb_mod_ledger_port::{Amount, Book, Side, Uuid, WalletType};
 
 /// The system account the other side of every adjustment entry posts to (LED-1).
@@ -76,10 +76,10 @@ impl Adjustment {
     /// `ADJUSTMENT_DECIDED` (409), `FOUR_EYES_REQUIRED` (403).
     pub fn decidable_by(&self, staff_id: Uuid) -> Result<(), AppError> {
         if self.status != AdjustmentStatus::Pending {
-            return Err(AppError::conflict(codes::ADJUSTMENT_DECIDED, ""));
+            return Err(super::errors::adjustment_decided());
         }
         if self.requested_by == staff_id {
-            return Err(AppError::forbidden(codes::FOUR_EYES_REQUIRED, ""));
+            return Err(super::errors::four_eyes_required());
         }
         Ok(())
     }
@@ -93,9 +93,9 @@ pub fn reason(text: &str) -> Option<String> {
 }
 
 #[cfg(test)]
-#[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
+    use oxb_kernel_core::codes;
 
     fn pending(requested_by: Uuid) -> Adjustment {
         Adjustment {

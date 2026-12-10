@@ -23,7 +23,7 @@ mod binary;
 mod copytrading;
 mod faucet;
 mod files;
-mod futures;
+pub(crate) mod futures;
 mod ledger;
 mod marketdata;
 mod notifications;
@@ -39,6 +39,7 @@ pub(crate) use users::consumers as users_consumers;
 /// The modules of the process, in dependency order; each is built once (a module that binds a
 /// guard validator fails a second build, ENG-584).
 pub fn build(deps: &Deps) -> Result<Vec<Box<dyn Module>>, AppRunError> {
+    let (marketdata, depth) = marketdata::module(deps);
     Ok(vec![
         appconfig::module(deps),
         users::module(deps),
@@ -54,10 +55,10 @@ pub fn build(deps: &Deps) -> Result<Vec<Box<dyn Module>>, AppRunError> {
         faucet::module(deps),
         paper::module(deps),
         binary::module(deps),
-        marketdata::module(deps),
-        spot::module(deps),
+        marketdata,
+        spot::module(deps, depth.clone()),
         apikeys::module(deps),
-        futures::module(deps),
+        futures::module(deps, depth),
         copytrading::module(deps),
     ])
 }

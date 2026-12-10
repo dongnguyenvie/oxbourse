@@ -3,7 +3,7 @@ import {
   adminUpdateAppConfig,
 } from '~/core/api/__generated__/admin/admin-appconfig/admin-appconfig';
 import type {
-  AdminUpdateAppConfigBody,
+  AdminUpdateAppConfigRequest,
   AppConfig as ApiAppConfig,
 } from '~/core/api/__generated__/admin/models';
 import { adminCall } from '~/features/admin';
@@ -26,7 +26,7 @@ export function useAdminAppConfig() {
     if (!result.failure) config.value = result.data.appConfig;
   }
 
-  async function save(input: AdminUpdateAppConfigBody): Promise<ApiFailure | null> {
+  async function save(input: AdminUpdateAppConfigRequest): Promise<ApiFailure | null> {
     saving.value = true;
     const result = await adminCall(() => adminUpdateAppConfig(input));
     saving.value = false;

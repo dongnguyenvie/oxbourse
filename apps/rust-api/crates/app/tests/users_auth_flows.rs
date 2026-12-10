@@ -313,7 +313,7 @@ fn psql(db: &str, sql: &str) -> String {
 
 /// The six digits of the last mail to `to` in the log.
 /// The code of the next message to `to` not read yet. A code mail goes out from the
-/// `auth.otp-mail` job (ACC-12), so it may land a moment after the response: wait for it.
+/// `auth.otp-mail` job (ACC-11a), so it may land a moment after the response: wait for it.
 async fn code_for(logs: &Logs, to: &str) -> String {
     static READ: Mutex<Vec<(String, usize)>> = Mutex::new(Vec::new());
     let matches = |text: &str| -> Vec<String> {
@@ -994,6 +994,34 @@ async fn identity_unlink_keeps_the_last(port: u16, logs: &Logs) {
     let ids = list.body["identities"].as_array().unwrap().clone();
     assert_eq!(ids.len(), 1, "{ids:?}");
     let email_id = ids[0]["id"].as_str().unwrap().to_owned();
+    // SEC-9: refused without a step-up, then the step-up code mailed to me passes it
+    let path = format!("/v1/me/identities/{email_id}");
+    let r = call(port, "DELETE", &path, Some(&token), None).await;
+    assert_eq!(r.status, 403, "{:?}", r.body);
+    assert_eq!(r.body["code"], "STEP_UP_REQUIRED");
+    let r = call(
+        port,
+        "POST",
+        "/v1/auth/step-up/otp",
+        Some(&token),
+        Some(json!({})),
+    )
+    .await;
+    assert_eq!(r.status, 200, "{:?}", r.body);
+    let challenge = r.body["challenge"]["challengeId"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let code = code_for(logs, &email).await;
+    let r = call(
+        port,
+        "POST",
+        "/v1/auth/step-up/verify",
+        Some(&token),
+        Some(json!({ "challengeId": challenge, "code": code })),
+    )
+    .await;
+    assert_eq!(r.status, 200, "{:?}", r.body);
     let r = call(
         port,
         "DELETE",

@@ -24,7 +24,7 @@ use oxb_mod_futures::domain::{
 };
 use uuid::Uuid;
 
-use crate::matching::PERP_ENGINE;
+use oxb_mod_futures::app::risk_service::PERP_ENGINE;
 
 /// The event log as the futures module's [`Matching`].
 pub struct FuturesMatching {
@@ -126,10 +126,12 @@ fn reject_reason(r: RejectReason) -> &'static str {
     match r {
         RejectReason::DuplicateOrder => "duplicate_order",
         RejectReason::ZeroSize => "zero_size",
+        RejectReason::ZeroPrice => "zero_price",
         RejectReason::Overflow => "overflow",
         RejectReason::PostOnlyWouldTake => "post_only_would_take",
         RejectReason::FokUnfillable => "fok_unfillable",
         RejectReason::NoLiquidity => "no_liquidity",
+        RejectReason::DeadlinePassed => "deadline_passed",
     }
 }
 

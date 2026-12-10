@@ -1,4 +1,4 @@
-//! Job names of the users module (`<module>.<job-kebab>`, ENG-102) and their payloads (ENG-483).
+//! Job names of the users module (`<module>.<job-kebab>`, ENG-588) and their payloads (ENG-588).
 
 use std::time::Duration;
 
@@ -32,7 +32,7 @@ pub fn purge_job_id(user_id: &str, at: DateTime<Utc>) -> String {
 /// `users.build-data-export`.
 pub const BUILD_DATA_EXPORT: &str = "users.build-data-export";
 
-/// The payload of `users.build-data-export`: ids, not entities (ENG-483).
+/// The payload of `users.build-data-export`: ids, not entities (ENG-588).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BuildDataExportPayload {

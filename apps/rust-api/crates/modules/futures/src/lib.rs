@@ -1,7 +1,7 @@
 //! `oxb_mod_futures`: the native USDT-M perpetual futures operations and the member's perp orders,
 //! trades and isolated positions (futures.md FUT-1..5, FUT-11..17, RSK-10, RSK-11, RSK-32;
 //! trading-api.md XAP-2, XAP-5, XAP-20, XAP-21): the market filters and margin admission, the
-//! commands to the perp matching shards (`oxb_app::matching`, engine `perp`), the projection and
+//! commands to the perp matching shards (`oxb_mod_spot::app::matching_service`, engine `perp`), the projection and
 //! settlement of their events into positions and the ledger, leverage and margin changes, and the
 //! private `orders`, `trades` and `positions` streams.
 //!
@@ -88,6 +88,34 @@ impl FuturesModule {
     }
 }
 
+impl FuturesModule {
+    /// The `risk` service of the perp markets (RSK-28) on this module's use cases until `stop`
+    /// resolves: mark, funding, liquidation and triggers ([`app::run_risk`]); the role that starts
+    /// it hands over the perp books of the market-data module (`board`).
+    ///
+    /// # Errors
+    /// A perp market whose symbol or risk spec the engines refuse.
+    pub async fn run_risk(
+        &self,
+        deps: &Deps,
+        board: Arc<dyn app::mark_feed::PerpBoard>,
+        stop: impl std::future::Future<Output = ()>,
+    ) -> Result<(), oxb_kernel_core::AppError> {
+        app::run_risk(
+            self.cases.clone(),
+            deps.eventlog.clone(),
+            deps.hub.clone(),
+            board,
+            app::RiskSettings {
+                liq_fee_bps: deps.config.engine.liq_fee_bps,
+                liq_partial_bps: deps.config.engine.liq_partial_bps,
+            },
+            stop,
+        )
+        .await
+    }
+}
+
 impl Module for FuturesModule {
     fn name(&self) -> &'static str {
         NAME
@@ -102,16 +130,13 @@ impl Module for FuturesModule {
         Some(http::compat::router(self.compat.clone()))
     }
 
-    /// One projector and one public market-data feed per perp shard (FUT-13, FUT-20).
+    /// One projector per perp shard (FUT-13).
     fn background(&self) -> Vec<BackgroundTask> {
-        let mut tasks: Vec<BackgroundTask> = self
-            .cases
+        self.cases
             .projectors()
             .into_iter()
             .map(|p| Box::pin(p.run()) as BackgroundTask)
-            .collect();
-        tasks.extend(self.cases.depth_feeds());
-        tasks
+            .collect()
     }
 }
 

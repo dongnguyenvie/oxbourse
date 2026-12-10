@@ -24,7 +24,7 @@ pub struct CloseMyLeadPortfolioPositionPath {
 // The body of `closeMyLeadPortfolioPosition`.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct CloseMyLeadPortfolioPositionInputBody {
+pub struct CloseMyLeadPortfolioPositionRequest {
     /// Contracts to close; absent closes the whole position
     #[serde(default)]
     #[schema(nullable = false)]
@@ -39,7 +39,7 @@ pub struct CloseMyLeadPortfolioPositionInputBody {
     summary = "Close my lead portfolio's position on a symbol at market, whole or in part",
     security(("memberBearer" = [])),
     params(CloseMyLeadPortfolioPositionPath, ("Idempotency-Key" = String, Header, description = "1 to 128 printable ASCII characters; a repeat returns the order of the first request (XAP-2)")),
-    request_body = CloseMyLeadPortfolioPositionInputBody,
+    request_body = CloseMyLeadPortfolioPositionRequest,
     responses(
         (status = 200, description = "The reduce-only market order as it stands", body = OrderBody),
         (status = 202, description = "Durable on the log, not answered yet (XAP-5)", body = OrderBody)
@@ -50,7 +50,7 @@ pub(super) async fn close_my_lead_portfolio_position(
     auth: MemberAuth,
     headers: HeaderMap,
     Path(path): Path<CloseMyLeadPortfolioPositionPath>,
-    Json(body): Json<CloseMyLeadPortfolioPositionInputBody>,
+    Json(body): Json<CloseMyLeadPortfolioPositionRequest>,
 ) -> HttpResult<(StatusCode, Json<OrderBody>)> {
     let key = idempotency_key(&headers)?;
     let out = cases

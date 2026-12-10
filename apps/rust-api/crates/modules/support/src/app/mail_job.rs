@@ -4,7 +4,7 @@ use super::UseCases;
 use crate::domain::jobs::MailPayload;
 
 impl UseCases {
-    /// The run of `support.mail`: sends the mail of one job. Delivery is at least once (ENG-485); a
+    /// The run of `support.mail`: sends the mail of one job. Delivery is at least once (ENG-588); a
     /// send failure is retried.
     pub async fn run_mail(&self, payload: MailPayload) -> JobResult {
         self.mail

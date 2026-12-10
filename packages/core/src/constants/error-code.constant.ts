@@ -6,7 +6,7 @@
  * Existing wire values are kept as they are, since clients already map them.
  */
 export const ErrorCode = {
-  // Transport: produced by the HTTP layer itself (ENG-51, ENG-52).
+  // Transport: produced by the HTTP layer itself (ENG-585, ENG-52).
   INTERNAL: 'INTERNAL',
   INVALID_REQUEST: 'INVALID_REQUEST',
   VALIDATION_FAILED: 'VALIDATION_FAILED',
@@ -37,6 +37,7 @@ export const ErrorCode = {
   OTP_INVALID: 'OTP_INVALID',
   OTP_LOCKED: 'OTP_LOCKED',
   OTP_COOLDOWN: 'OTP_COOLDOWN',
+  STEP_UP_REQUIRED: 'STEP_UP_REQUIRED',
   INVALID_ID_TOKEN: 'INVALID_ID_TOKEN',
   IDENTITY_IN_USE: 'IDENTITY_IN_USE',
   CONSENT_REQUIRED: 'CONSENT_REQUIRED',
@@ -109,9 +110,8 @@ export const ErrorCode = {
   /** The ledger adjustment was already approved or rejected (XAD-31). */
   ADJUSTMENT_DECIDED: 'ADJUSTMENT_DECIDED',
 
-  // Wallet withdrawals and step-up (WAL-3, WAL-20..29, XAD-30, SEC-9).
+  // Wallet withdrawals (WAL-3, WAL-20..29, XAD-30).
   REASON_REQUIRED: 'REASON_REQUIRED',
-  STEP_UP_REQUIRED: 'STEP_UP_REQUIRED',
   INVALID_ADDRESS: 'INVALID_ADDRESS',
   INVALID_AMOUNT: 'INVALID_AMOUNT',
   AMOUNT_PRECISION: 'AMOUNT_PRECISION',
@@ -201,6 +201,7 @@ export const AuthErrorCode = errorCodes(
   E.OTP_INVALID,
   E.OTP_LOCKED,
   E.OTP_COOLDOWN,
+  E.STEP_UP_REQUIRED,
   E.RATE_LIMITED,
   E.INVALID_ID_TOKEN,
   E.IDENTITY_IN_USE,

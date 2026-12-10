@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use oxb_kernel_db::Db;
-use oxb_kernel_http::{CheckFuture, ReadyCheck};
+use oxb_kernel_http::{CheckError, CheckFuture, ReadyCheck};
 
 /// Postgres hands out a connection.
 pub(crate) struct DbCheck(pub Db);
@@ -20,7 +20,7 @@ impl ReadyCheck for DbCheck {
                 .acquire()
                 .await
                 .map(drop)
-                .map_err(|e| e.to_string())
+                .map_err(CheckError::down)
         })
     }
 }
@@ -39,7 +39,7 @@ impl ReadyCheck for CacheCheck {
                 .get("readyz")
                 .await
                 .map(drop)
-                .map_err(|e| e.to_string())
+                .map_err(CheckError::down)
         })
     }
 }
@@ -68,7 +68,7 @@ mod tests {
         ));
         assert_eq!(down.name(), "db");
         let err = down.ping().await.unwrap_err();
-        assert!(!err.is_empty());
+        assert!(!err.to_string().is_empty());
 
         // The migrated database of the run answers: up.
         let Ok(url) = std::env::var("TEST_DATABASE_URL") else {

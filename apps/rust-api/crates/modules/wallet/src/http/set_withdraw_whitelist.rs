@@ -13,14 +13,14 @@ use crate::app::UseCases;
 // The body of `setWithdrawWhitelist`.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct SetWithdrawWhitelistInputBody {
+pub struct SetWithdrawWhitelistRequest {
     enabled: bool,
 }
 
 // The response of `setWithdrawWhitelist`.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct SetWithdrawWhitelistOutputBody {
+pub struct SetWithdrawWhitelistResponse {
     whitelist_enabled: bool,
     #[schema(required = true)]
     whitelist_changed_at: Option<DateTime<Utc>>,
@@ -33,18 +33,18 @@ pub struct SetWithdrawWhitelistOutputBody {
     tag = "wallet",
     summary = "Turn the withdrawal whitelist on or off (needs a fresh step-up)",
     security(("memberBearer" = [])),
-    request_body = SetWithdrawWhitelistInputBody,
-    responses((status = 200, description = "OK", body = SetWithdrawWhitelistOutputBody))
+    request_body = SetWithdrawWhitelistRequest,
+    responses((status = 200, description = "OK", body = SetWithdrawWhitelistResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn set_withdraw_whitelist(
     State(cases): State<Arc<UseCases>>,
     MemberAuth(member): MemberAuth,
-    Json(body): Json<SetWithdrawWhitelistInputBody>,
-) -> HttpResult<Json<SetWithdrawWhitelistOutputBody>> {
+    Json(body): Json<SetWithdrawWhitelistRequest>,
+) -> HttpResult<Json<SetWithdrawWhitelistResponse>> {
     let s = cases
-        .set_withdraw_whitelist(&member.user_id, body.enabled)
+        .set_withdraw_whitelist(&member.user_id, &member.session_id, body.enabled)
         .await?;
-    Ok(Json(SetWithdrawWhitelistOutputBody {
+    Ok(Json(SetWithdrawWhitelistResponse {
         whitelist_enabled: s.whitelist_enabled,
         whitelist_changed_at: s.whitelist_changed_at,
     }))

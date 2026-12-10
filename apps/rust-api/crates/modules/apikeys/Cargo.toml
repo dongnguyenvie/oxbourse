@@ -20,6 +20,7 @@ oxb_infra_ratelimit = { path = "../../infra/ratelimit", default-features = false
 oxb_infra_security = { path = "../../infra/security" }
 oxb_mod_apikeys_port = { path = "../apikeys_port" }
 oxb_mod_users_port = { path = "../users_port" }
+async-trait.workspace = true
 axum.workspace = true
 chrono.workspace = true
 rand.workspace = true

@@ -118,13 +118,13 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::app::testing::{Harness, member};
-    use oxb_kernel_testkit::fetch_i64;
 
     /// Signed with the algorithm of the former Go API's unsubscribe links (HMAC-SHA256 of the
     /// member id bytes, base64url without padding), key `GO_KEY`.
     const GO_KEY: &str = "unsub-secret-go-vector";
+
     const GO_USER: &str = "018f3b0e-7c1a-7b52-9d2e-4a1f6c3b8d90";
+
     const GO_TOKEN: &str = "MDE4ZjNiMGUtN2MxYS03YjUyLTlkMmUtNGExZjZjM2I4ZDkw.7NHxM4yzcYCipojWzL_l5wAfiKKVuRW3imXHlyzO1BQ";
 
     #[test]
@@ -150,65 +150,5 @@ mod tests {
             verify_unsubscribe_token(GO_KEY, &"a".repeat(TOKEN_MAX + 1)),
             None
         );
-    }
-
-    #[tokio::test]
-    async fn unsubscribe_use_case() {
-        let Some(h) = Harness::with_db() else { return };
-        let key = "unsub-secret-unit-tests";
-        let meta = Meta::default();
-        let src = MarketingConsentSource::UnsubscribeLink;
-
-        // a bad token is 400 INVALID_UNSUBSCRIBE_TOKEN
-        let e = h
-            .cases
-            .unsubscribe("bad.token", src, &meta)
-            .await
-            .unwrap_err();
-        assert_eq!(
-            (e.status(), e.code()),
-            (400, codes::INVALID_UNSUBSCRIBE_TOKEN)
-        );
-
-        // a non-uuid member and an unknown member change nothing
-        let odd = sign_unsubscribe_token(key, "not-a-uuid");
-        h.cases.unsubscribe(&odd, src, &meta).await.unwrap();
-        let ghost = ids::new_string();
-        h.cases
-            .unsubscribe(&sign_unsubscribe_token(key, &ghost), src, &meta)
-            .await
-            .unwrap();
-        let events = |u: &str| {
-            let db = h.db.clone();
-            let u = u.to_owned();
-            async move {
-                fetch_i64(
-                    &db,
-                    "SELECT count(*) FROM marketing_consent_events WHERE user_id = $1::uuid",
-                    &[u.as_str().into()],
-                )
-                .await
-            }
-        };
-        assert_eq!(events(&ghost).await, 0);
-
-        // a valid token opts the member out with source UNSUBSCRIBE_LINK
-        let uid = ids::new_string();
-        h.world
-            .members
-            .lock()
-            .unwrap()
-            .insert(uid.clone(), member(&uid, "u@x.dev", "en"));
-        h.cases
-            .set_marketing_consent(&uid, true, MarketingConsentSource::Settings, &meta)
-            .await
-            .unwrap();
-        h.cases
-            .unsubscribe(&sign_unsubscribe_token(key, &uid), src, &meta)
-            .await
-            .unwrap();
-        let c = h.cases.marketing_consent(&uid).await.unwrap();
-        assert!(!c.opt_in);
-        assert_eq!(c.source, Some(src));
     }
 }

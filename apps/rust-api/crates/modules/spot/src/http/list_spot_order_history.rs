@@ -36,7 +36,7 @@ pub struct ListSpotOrderHistoryQuery {
     summary = "Every spot order of the member, newest first",
     security(("memberBearer" = [])),
     params(ListSpotOrderHistoryQuery),
-    responses((status = 200, description = "OK", body = PageSpotOrderBody))
+    responses((status = 200, description = "OK", body = PageSpotOrderBody), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn list_spot_order_history(
     State(cases): State<Arc<UseCases>>,

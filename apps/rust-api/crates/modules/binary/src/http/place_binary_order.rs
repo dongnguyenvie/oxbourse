@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use axum::extract::State;
 use chrono::{DateTime, Utc};
-use oxb_kernel_core::{AppError, FieldError};
+use oxb_kernel_core::AppError;
 use oxb_kernel_http::{HttpResult, Json, MemberAuth};
 use oxb_mod_ledger_port::Book;
 use serde::{Deserialize, Serialize};
@@ -35,7 +35,7 @@ pub enum BookChoice {
 /// The body of `placeBinaryOrder` (BIN-10).
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct PlaceBinaryOrderBody {
+pub struct PlaceBinaryOrderRequest {
     /// The symbol code, e.g. `BTC-USDT-1M`; it must be the round's symbol
     #[schema(pattern = r"^[A-Z0-9]{2,12}-[A-Z0-9]{2,12}-[0-9]+M$")]
     symbol: String,
@@ -60,7 +60,7 @@ pub struct PlaceBinaryOrderBody {
 /// The order placed.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct PlaceBinaryOrderOutputBody {
+pub struct PlaceBinaryOrderResponse {
     /// The order id
     #[schema(format = Uuid)]
     id: String,
@@ -82,7 +82,7 @@ pub struct PlaceBinaryOrderOutputBody {
     replayed: bool,
 }
 
-impl From<PlacedBinaryOrder> for PlaceBinaryOrderOutputBody {
+impl From<PlacedBinaryOrder> for PlaceBinaryOrderResponse {
     fn from(p: PlacedBinaryOrder) -> Self {
         let o = p.order;
         Self {
@@ -107,11 +107,9 @@ impl From<PlacedBinaryOrder> for PlaceBinaryOrderOutputBody {
     }
 }
 
-fn invalid(location: &str, message: &str) -> AppError {
-    AppError::validation([FieldError::new(location, message)])
-}
+use oxb_kernel_core::validate::invalid;
 
-fn parse(member_id: &str, body: PlaceBinaryOrderBody) -> Result<PlaceBinaryOrder, AppError> {
+fn parse(member_id: &str, body: PlaceBinaryOrderRequest) -> Result<PlaceBinaryOrder, AppError> {
     let key = &body.idempotency_key;
     if key.is_empty() || key.len() > 128 || !key.bytes().all(|b| (0x20..0x7f).contains(&b)) {
         return Err(invalid(
@@ -150,14 +148,14 @@ fn parse(member_id: &str, body: PlaceBinaryOrderBody) -> Result<PlaceBinaryOrder
     tag = "binary",
     summary = "Place an Up/Down stake on an open round",
     security(("memberBearer" = [])),
-    request_body = PlaceBinaryOrderBody,
-    responses((status = 200, description = "OK", body = PlaceBinaryOrderOutputBody))
+    request_body = PlaceBinaryOrderRequest,
+    responses((status = 200, description = "OK", body = PlaceBinaryOrderResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn place_binary_order(
     State(cases): State<Arc<UseCases>>,
     MemberAuth(m): MemberAuth,
-    Json(body): Json<PlaceBinaryOrderBody>,
-) -> HttpResult<Json<PlaceBinaryOrderOutputBody>> {
+    Json(body): Json<PlaceBinaryOrderRequest>,
+) -> HttpResult<Json<PlaceBinaryOrderResponse>> {
     let out = cases.place_binary_order(parse(&m.user_id, body)?).await?;
     Ok(Json(out.into()))
 }

@@ -30,7 +30,7 @@ export enum PermissionKey {
 
   // Metrics dashboard
   METRICS_READ = 'metrics:read',
-  /** The revenue estimate on the metrics dashboard (ADM-44). */
+  /** The revenue estimate on the metrics dashboard (ADM-50). */
   REVENUE_READ = 'revenue:read',
 
   // Admin — internal ops

@@ -21,7 +21,7 @@ pub struct AdminSetLeadPortfolioHiddenPath {
 // The body of `AdminSetLeadPortfolioHidden`.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct AdminSetLeadPortfolioHiddenInputBody {
+pub struct AdminSetLeadPortfolioHiddenRequest {
     /// True hides the portfolio from the leaderboard
     hidden: bool,
     /// Shown to the lead trader, 1 to 500 characters
@@ -37,7 +37,7 @@ pub struct AdminSetLeadPortfolioHiddenInputBody {
     summary = "Hide a portfolio from the leaderboard or show it again",
     security(("adminBearer" = [])),
     params(AdminSetLeadPortfolioHiddenPath),
-    request_body = AdminSetLeadPortfolioHiddenInputBody,
+    request_body = AdminSetLeadPortfolioHiddenRequest,
     responses((status = 200, description = "OK", body = AdminLeadPortfolioBody))
 )]
 pub(super) async fn admin_set_lead_portfolio_hidden(
@@ -45,7 +45,7 @@ pub(super) async fn admin_set_lead_portfolio_hidden(
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
     Path(path): Path<AdminSetLeadPortfolioHiddenPath>,
-    Json(body): Json<AdminSetLeadPortfolioHiddenInputBody>,
+    Json(body): Json<AdminSetLeadPortfolioHiddenRequest>,
 ) -> HttpResult<Json<AdminLeadPortfolioBody>> {
     let out = cases
         .admin_set_lead_portfolio_hidden(

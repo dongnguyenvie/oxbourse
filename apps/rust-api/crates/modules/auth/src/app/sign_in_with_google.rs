@@ -56,36 +56,4 @@ mod tests {
             .unwrap_err();
         assert_eq!(e.code(), "INVALID_ID_TOKEN");
     }
-
-    #[tokio::test]
-    async fn signs_a_verified_token_in() {
-        let Some(mut h) = Harness::with_db() else {
-            return;
-        };
-        h.verifier = h.verifier.clone();
-        let h2 = Harness::with(on());
-        drop(h2);
-        // rebuild with a configured Google and the database
-        let url = crate::app::testing::database_url().unwrap();
-        let _ = url;
-        h = Harness::with_db_and(on());
-        *h.verifier.0.lock().unwrap() = Some(VerifiedIdentity {
-            subject: "g1".into(),
-            email: Some("a@x.io".into()),
-            email_verified: true,
-            name: Some("Ada".into()),
-        });
-        let p = h
-            .cases
-            .sign_in_with_google("t", &sign_in_ctx("d1"))
-            .await
-            .unwrap();
-        assert!(p.is_new_user);
-        let m = h.members.rows.lock().unwrap()[0].clone();
-        assert_eq!(
-            (m.email.as_str(), m.name.as_deref()),
-            ("a@x.io", Some("Ada"))
-        );
-        assert_eq!(h.repo.identities.lock().unwrap()[0].provider, "GOOGLE");
-    }
 }

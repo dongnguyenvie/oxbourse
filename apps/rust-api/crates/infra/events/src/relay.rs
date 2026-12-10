@@ -54,7 +54,7 @@ pub struct RelayHandle {
 impl RelayHandle {
     /// Stops the relay: the batch in flight finishes within `budget`, past it the task is aborted
     /// and the batch rolls back (its events are relayed on the next start). Runs after the queue
-    /// drained (ENG-575); a batch that meets the closed queue rolls back the same way, quietly.
+    /// drained (ENG-599); a batch that meets the closed queue rolls back the same way, quietly.
     pub async fn shutdown(self, budget: Duration) {
         let _ = self.stop.send(true);
         let abort = self.task.abort_handle();
@@ -101,7 +101,6 @@ async fn drain(outbox: &dyn Outbox, stop: &watch::Receiver<bool>) {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used, clippy::expect_used)]
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     use chrono::{DateTime, Utc};
@@ -109,8 +108,8 @@ mod tests {
     use tokio::sync::Notify;
 
     use super::*;
-    use crate::testutil::{Mode, RecQueue};
     use crate::{EventsError, MemoryOutbox, Publisher, Router};
+    use oxb_kernel_testkit::{QueueFail, RecordingQueue};
 
     async fn until(what: &str, mut cond: impl FnMut() -> bool) {
         for _ in 0..400 {
@@ -122,7 +121,7 @@ mod tests {
         panic!("timed out waiting for {what}");
     }
 
-    fn outbox(q: &Arc<RecQueue>) -> Arc<MemoryOutbox> {
+    fn outbox(q: &Arc<RecordingQueue>) -> Arc<MemoryOutbox> {
         let out = Arc::new(MemoryOutbox::new(Some(q.clone() as Arc<dyn Queue>)));
         out.route("safety", "a.b");
         out
@@ -130,7 +129,7 @@ mod tests {
 
     #[tokio::test]
     async fn relay_drains_on_tick_and_wake() {
-        let q = Arc::new(RecQueue::new(Mode::Ok));
+        let q = Arc::new(RecordingQueue::default());
         let out = outbox(&q);
         // an event waiting before the relay starts is drained at once, though the tick is far off
         out.record("a.b", serde_json::json!(1)).unwrap();
@@ -141,8 +140,8 @@ mod tests {
         until("the wake", || q.names().len() == 2).await;
         relay.shutdown(Duration::from_secs(2)).await;
         // each event once
-        assert_eq!(q.ids().len(), 2);
-        assert_ne!(q.ids()[0], q.ids()[1]);
+        assert_eq!(q.dedupe_ids().len(), 2);
+        assert_ne!(q.dedupe_ids()[0], q.dedupe_ids()[1]);
 
         // a zero interval means the default
         assert_eq!(
@@ -191,7 +190,7 @@ mod tests {
 
     #[tokio::test]
     async fn relay_follows_full_batch() {
-        let q = Arc::new(RecQueue::new(Mode::Ok));
+        let q = Arc::new(RecordingQueue::default());
         let out = outbox(&q);
         let total = BATCH_SIZE + BATCH_SIZE / 2;
         for i in 0..total {
@@ -201,7 +200,7 @@ mod tests {
         let relay = Relay::new(out.clone() as Arc<dyn Outbox>, Duration::from_secs(60)).start();
         until("both batches", || q.names().len() == total).await;
         relay.shutdown(Duration::from_secs(2)).await;
-        assert_eq!(q.ids().len(), total);
+        assert_eq!(q.dedupe_ids().len(), total);
         // and a batch below the size ends the drain: nothing left to relay
         assert_eq!(out.relay_once().await.unwrap(), 0);
     }
@@ -235,14 +234,14 @@ mod tests {
         }
 
         // events a closed queue refused stay for the next start
-        let q = Arc::new(RecQueue::new(Mode::Closed));
+        let q = Arc::new(RecordingQueue::failing(QueueFail::Closed));
         let out = outbox(&q);
         out.record("a.b", serde_json::json!(1)).unwrap();
         let relay = Relay::new(out.clone() as Arc<dyn Outbox>, Duration::from_secs(60)).start();
         tokio::time::sleep(Duration::from_millis(200)).await;
         relay.shutdown(Duration::from_secs(2)).await;
         assert!(q.names().is_empty());
-        q.set(Mode::Ok);
+        q.set_fail(QueueFail::Never);
         let relay = Relay::new(out as Arc<dyn Outbox>, Duration::from_secs(60)).start();
         until("the retry after restart", || q.names().len() == 1).await;
         relay.shutdown(Duration::from_secs(2)).await;
@@ -250,7 +249,7 @@ mod tests {
 
     #[tokio::test]
     async fn shutdown_aborts_a_stuck_batch_past_the_budget() {
-        let q = Arc::new(RecQueue::new(Mode::Ok).slow(Duration::from_secs(30)));
+        let q = Arc::new(RecordingQueue::default().slow(Duration::from_secs(30)));
         let out = outbox(&q);
         out.record("a.b", serde_json::json!(1)).unwrap();
         let relay = Relay::new(out as Arc<dyn Outbox>, Duration::from_secs(60)).start();

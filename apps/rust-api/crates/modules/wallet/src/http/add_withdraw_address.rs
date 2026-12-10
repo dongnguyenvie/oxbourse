@@ -15,7 +15,7 @@ use crate::domain::LABEL_MAX;
 // The body of `addWithdrawAddress`.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct AddWithdrawAddressInputBody {
+pub struct AddWithdrawAddressRequest {
     #[schema(format = Int64)]
     chain_id: i64,
     /// EIP-55 checksummed or single case
@@ -29,7 +29,7 @@ pub struct AddWithdrawAddressInputBody {
 // The response of `addWithdrawAddress`.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct AddWithdrawAddressOutputBody {
+pub struct AddWithdrawAddressResponse {
     address: WithdrawAddress,
 }
 
@@ -40,14 +40,14 @@ pub struct AddWithdrawAddressOutputBody {
     tag = "wallet",
     summary = "Whitelist an address, usable after 24 h (needs a fresh step-up)",
     security(("memberBearer" = [])),
-    request_body = AddWithdrawAddressInputBody,
-    responses((status = 201, description = "Created", body = AddWithdrawAddressOutputBody))
+    request_body = AddWithdrawAddressRequest,
+    responses((status = 201, description = "Created", body = AddWithdrawAddressResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn add_withdraw_address(
     State(cases): State<Arc<UseCases>>,
     MemberAuth(member): MemberAuth,
-    Json(body): Json<AddWithdrawAddressInputBody>,
-) -> HttpResult<(StatusCode, Json<AddWithdrawAddressOutputBody>)> {
+    Json(body): Json<AddWithdrawAddressRequest>,
+) -> HttpResult<(StatusCode, Json<AddWithdrawAddressResponse>)> {
     let label = body.label.unwrap_or_default();
     if label.chars().count() > LABEL_MAX {
         return Err(invalid("body.label", "expected length <= 64").into());
@@ -55,6 +55,7 @@ pub(super) async fn add_withdraw_address(
     let row = cases
         .add_withdraw_address(
             &member.user_id,
+            &member.session_id,
             AddWithdrawAddressInput {
                 chain_id: body.chain_id,
                 address: body.address,
@@ -64,7 +65,7 @@ pub(super) async fn add_withdraw_address(
         .await?;
     Ok((
         StatusCode::CREATED,
-        Json(AddWithdrawAddressOutputBody {
+        Json(AddWithdrawAddressResponse {
             address: row.into(),
         }),
     ))

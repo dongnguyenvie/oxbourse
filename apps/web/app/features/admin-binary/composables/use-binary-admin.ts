@@ -1,8 +1,8 @@
 import type {
-  AdminBinaryPoolOutputBody,
+  AdminBinaryPoolResponse,
   AdminBinaryRound,
   AdminBinarySymbol,
-  AdminUpdateBinarySymbolInputBody,
+  AdminUpdateBinarySymbolRequest,
 } from '~/core/api/__generated__/admin/models';
 import {
   adminBinaryPool,
@@ -16,8 +16,8 @@ import { reactive, ref } from 'vue';
 
 export type BinarySymbolRow = AdminBinarySymbol;
 export type BinaryRoundRow = AdminBinaryRound;
-export type BinaryPool = AdminBinaryPoolOutputBody;
-export type BinarySymbolEdit = AdminUpdateBinarySymbolInputBody;
+export type BinaryPool = AdminBinaryPoolResponse;
+export type BinarySymbolEdit = AdminUpdateBinarySymbolRequest;
 
 const PAGE_SIZE = 25;
 

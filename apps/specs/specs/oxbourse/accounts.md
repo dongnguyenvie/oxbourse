@@ -82,15 +82,15 @@ Withdrawn by plan OXB-1: the screens this section described were removed with th
 | ACC-20 | A user has 1–4 identities: at most one `email`, one `phone`, one `google`, one `apple`. An email (lower-cased) and a `(provider, sub)` belong to at most one user (unique constraints). |
 | ACC-21 | A signed-in member can link another identity from Settings: Google by id token (ACC-13), email by OTP to that address (ACC-1–ACC-10). If it belongs to another user → `IDENTITY_IN_USE`. |
 | ACC-22 | Unlinking is allowed only while at least 1 other identity remains → else `LAST_IDENTITY`. |
-| ACC-23 | `user.email` (where account emails go) is the email identity if present, else the email from the Google identity. |
+| ACC-23 | `user.email` (where account emails go) is the email identity if present, else the email from the Google identity. An address ending `.invalid` is a placeholder: the API never shows it as the member's email. |
 
 ## Consent
 
 | ID | Rule |
 |---|---|
-| ACC-25 | Creating a user requires `consent = { tosVersion, privacyVersion }` equal to the current versions in app config. Missing → `CONSENT_REQUIRED`; stale → `CONSENT_OUTDATED`. No user row is created in either case. The client shows the ToS / Privacy checkbox before it requests a code or opens the Google / Apple sheet, so the consent is always sent. |
+| ACC-25 | Creating a user requires `consent = { tosVersion, privacyVersion }` equal to the current versions in app config (a document nobody has published yet is at version `1`). Missing → `CONSENT_REQUIRED`; stale → `CONSENT_OUTDATED`. No user row is created in either case. The client shows the ToS / Privacy checkbox before it requests a code or opens the Google / Apple sheet, so the consent is always sent. |
 | ACC-26 | Each acceptance is an append-only row: `user_id`, `document` (`tos` \| `privacy`), `version`, `accepted_at` (server time, UTC), `ip`, `platform` (`ios` \| `android` \| `web`), `app_version`. |
-| ACC-27 | When a new ToS or Privacy version is published, every member must accept it again: all API calls except `acceptConsent`, `signOut`, `deleteAccount` and the legal-document queries return `CONSENT_REQUIRED` until they do. |
+| ACC-27 | When a new ToS or Privacy version is published, every member must accept it again: all API calls except `acceptConsent`, `signOut`, `signOutEverywhere`, `deleteAccount`, the step-up operations `requestStepUpOtp` / `verifyStepUpOtp` (SEC-9) and the legal-document queries return `CONSENT_REQUIRED` until they do. |
 
 ## Sessions
 
@@ -109,21 +109,21 @@ Withdrawn by plan OXB-1: the screens this section described were removed with th
 
 | ID | Rule |
 |---|---|
-| ACC-40 | Refresh call: `refreshSession` (body `{ refreshToken }`) returns `{ accessToken, refreshToken }` (the new pair, ACC-31). The device is read from the `x-device-id` header. Any refusal (`SESSION_REVOKED`, expired or unknown token) is a problem+json error (ENG-51); the client then deletes its stored tokens and shows the signed-out state. A network failure keeps the session. |
+| ACC-40 | Refresh call: `refreshSession` (body `{ refreshToken }`) returns `{ accessToken, refreshToken }` (the new pair, ACC-31). The device is read from the `x-device-id` header. Any refusal (`SESSION_REVOKED`, expired or unknown token) is a problem+json error (ENG-585); the client then deletes its stored tokens and shows the signed-out state. A network failure keeps the session. |
 | ACC-41 | Client storage: the refresh token and the device id live in the OS secure store (Keychain / Keystore); the access token is kept in memory only. The client refreshes when the access token expires within 30 s or a call returns `UNAUTHENTICATED`, with one refresh in flight at a time (ACC-32), then retries the call once. |
 | ACC-179 | Sign-in switches the session atomically: the tokens are stored, then the signed-in state is set, and the mobile query cache is cleared in the same render as that state change, so the first screen after sign-in (onboarding) queries with the new token and never shows signed-out data. The auth header is read from the store at request time. "Try again" on a load error refetches from the network. |
 
 ## Onboarding
 
 Onboarding is one step: the name. Phone, email and social sign-in all create the user in
-status `onboarding` (ACC-10, ACC-15, ACC-152, ACC-174); setting the name moves it to `active`.
+status `onboarding` (ACC-10, ACC-15); setting the name moves it to `active`.
 
 | ID | Rule |
 |---|---|
 | ACC-180 | `me` returns `onboarding { completed, nextStep }` with `nextStep` `NAME` (no valid name yet) or `DONE`. There are no other onboarding steps: no date of birth, gender or location is asked for. |
 | ACC-181 | Name: 1–30 characters after trimming (`FIRST_NAME_MAX` in `@repo/core`); Unicode letters (Vietnamese diacritics included), spaces, `-` and `'` only (`FIRST_NAME_PATTERN`) → else `INVALID_FIRST_NAME`. `updateOnboarding({ name })` saves it; the same rule applies when the member changes it later. The client checks it locally first and prefills it from the Google / Apple / Facebook name when there is one. |
 | ACC-182 | `completeOnboarding` requires a valid name plus the current consent (ACC-25) → else `ONBOARDING_INCOMPLETE` with `nextStep` (or `consentRequired: true`). It sets status `active` and is idempotent once done. |
-| ACC-183 | Clients (mobile onboarding entry, ACC-127; web the same route): one screen with the name field and "Continue", which calls `updateOnboarding` then `completeOnboarding` and routes to the signed-in home. |
+| ACC-183 | The web client: one screen with the name field and "Continue", which calls `updateOnboarding` then `completeOnboarding` and routes to the signed-in home. |
 
 ## Member directory
 
@@ -201,9 +201,9 @@ Withdrawn by plan OXB-1: the screens this section described were removed with th
 
 | ID | Rule |
 |---|---|
-| ACC-90 | Operations: `requestEmailOtp`, `verifyEmailOtp`, `signInWithGoogle`, `refreshSession`, `signOut`, `signOutEverywhere`, `mySessions`, `revokeSession`, `acceptConsent`. Sign-in operations return `AuthPayload { accessToken, refreshToken, accessTokenExpiresAt, user, isNewUser, needsConsent }`. |
-| ACC-91 | Errors are problem+json bodies (ENG-51) carrying `{ code, ...extra }` with the codes below (`attemptsLeft`, `retryAfterSeconds`, `until`, `purgeAt` as named in the rules). |
-| ACC-92 | Existing members whose accepted versions are stale get `needsConsent = true` on sign-in and refresh; the member auth middleware then answers every call except the ACC-27 list with `CONSENT_REQUIRED`. Operations outside the list use `MemberAuth`, the exceptions its skip-consent variant (ENG-68). |
+| ACC-90 | Operations: `requestEmailOtp`, `verifyEmailOtp`, `signInWithGoogle`, `refreshSession`, `signOut`, `signOutEverywhere`, `mySessions`, `revokeSession`, `acceptConsent`, `requestStepUpOtp`, `verifyStepUpOtp` (SEC-9). Sign-in operations return `AuthPayload { accessToken, refreshToken, accessTokenExpiresAt, user, isNewUser, needsConsent }`. |
+| ACC-91 | Errors are problem+json bodies (ENG-585) carrying `{ code, ...extra }` with the codes below (`attemptsLeft`, `retryAfterSeconds`, `until`, `purgeAt` as named in the rules). |
+| ACC-92 | Existing members whose accepted versions are stale get `needsConsent = true` on sign-in and refresh; the member auth middleware then answers every call except the ACC-27 list with `CONSENT_REQUIRED`. `MemberAuth` itself runs the consent check after the token and session (the auth module binds the checker into the shared guards, ENG-68), so every operation of every module, trading, transfers and API keys included, answers 403 `CONSENT_REQUIRED` on stale consent and a new module cannot forget it; only the ACC-27 operations (`acceptConsent`, `signOut`, `signOutEverywhere`, `deleteAccount`, `requestStepUpOtp`, `verifyStepUp`) take `MemberAuthSkipConsent`. A guard with no checker bound answers 500, never an open door. |
 | ACC-93 | A verified email shared by two identities links them (ACC-15) in both directions: an OTP for an address a Google identity already verified signs in to that user. |
 | ACC-94 | The ban list is read through the `BAN_LIST_CHECKER` hook with the canonical email (ACC-73) and `google:<sub>`, before any user or session is created and on every sign-in. Until the admin module binds the real implementation nobody is banned. |
 | ACC-95 | Member and staff tokens share the RS256 key pair; `typ = member` tokens are rejected by the staff guard and tokens without it by the member guard. |
@@ -214,10 +214,10 @@ Withdrawn by plan OXB-1: the screens this section described were removed with th
 | ID | Rule |
 |---|---|
 | ACC-100 | Operations: `me`, `updateOnboarding`, `completeOnboarding` (ACC-180..182), `updateLocale`, `myIdentities`, `linkGoogleIdentity`, `unlinkIdentity`, `requestEmailChange`, `confirmEmailChange`, `deleteAccount`, `restoreAccount`, `requestDataExport`, `myDataExport`, `downloadDataExport` (ACC-140..145). Errors use the ACC-91 shape. `deleteAccount` is open before consent (ACC-27); `restoreAccount` needs no session. |
-| ACC-101 | Change email: `requestEmailChange(newEmail, locale?)` checks the address (`INVALID_EMAIL`; `IDENTITY_IN_USE` when another user has it as an email identity, an identity email or `user.email`; `ACCOUNT_BANNED` per ACC-72), then sends the OTP through the auth OTP service, so ACC-1 to ACC-11 (cooldown, rate limits, attempts) apply. The pending change lives 10 minutes per user; a new request replaces it. `confirmEmailChange(code)` verifies it (`OTP_*` errors as in auth; no pending change → `OTP_EXPIRED`), replaces or adds the `EMAIL` identity, sets `user.email` to it (ACC-23) and sends the ACC-47 notice to the previous address. |
+| ACC-101 | Change email: `requestEmailChange(newEmail, locale?)` checks the address (`INVALID_EMAIL`; `IDENTITY_IN_USE` when another user has it as an email identity, an identity email or `user.email`; `ACCOUNT_BANNED` per ACC-72), then sends the OTP through the auth OTP service, so ACC-1 to ACC-11 (cooldown, rate limits, attempts) apply. The pending change lives 10 minutes per user; a new request replaces it. It needs a step-up (SEC-9, else 403 `STEP_UP_REQUIRED`). `confirmEmailChange(code)` verifies it (`OTP_*` errors as in auth; no pending change → `OTP_EXPIRED`), replaces or adds the `EMAIL` identity, sets `user.email` to it (ACC-23) and sends the ACC-47 notice to the previous address. |
 | ACC-106 | (withdrawn) |
 | ACC-107 | (withdrawn) |
-| ACC-102 | `unlinkIdentity(id)` → `LAST_IDENTITY` when it is the only one, `NOT_FOUND` when it is not the caller's. After unlinking, `user.email` is recomputed by ACC-23. |
+| ACC-102 | `unlinkIdentity(id)` needs a step-up (SEC-9, else 403 `STEP_UP_REQUIRED`); → `LAST_IDENTITY` when it is the only one, `NOT_FOUND` when it is not the caller's. After unlinking, `user.email` is recomputed by ACC-23. |
 | ACC-103 | Restore: signing in to a `deleted` account returns `ACCOUNT_PENDING_DELETION` with `purgeAt` and a `restoreToken` (single-use, 15 min; `null` once the purge date passed). `restoreAccount(restoreToken, device)` returns an `AuthPayload` for the restored account. An unknown, used or expired token, or an account past its purge date → `RESTORE_UNAVAILABLE`. A staff suspension in force at deletion comes back with the account (`ACCOUNT_SUSPENDED`, no session); a banned account cannot be restored (`ACCOUNT_BANNED`). |
 | ACC-104 | `deleteAccount(reason?)` stores the optional reason (≤ 500 characters, removed by the purge) and returns `{ deletedAt, purgeAt }`. It emits `users.deleted`; the notifications module drops push tokens on it. Other modules use `UsersService.isActiveMember` (status `ACTIVE`) or filter on status. |
 | ACC-105 | The purge is a delayed job on the `users` lane (`users.purge-account`, ENG-588) at `purgeAfter` (`deleted_at` + 30 days). It re-reads the user and does nothing if the account was restored. It deletes every storage object and file row the member uploaded, sessions, identities and consent rows, clears the name and replaces the email with a tombstone address. The user row stays so ban-list entries, ledger and audit entries keep their reference. It then emits `users.purged`; push tokens are handled by their module on that event. |
@@ -273,6 +273,7 @@ A member can ask for a copy of their personal data and gets a download link by e
 | `OTP_INVALID` | ACC-6 |
 | `OTP_LOCKED` | ACC-6 |
 | `OTP_COOLDOWN` | ACC-7 |
+| `STEP_UP_REQUIRED` | SEC-9, ACC-101, ACC-102 |
 | `RATE_LIMITED` | ACC-9 |
 | `INVALID_ID_TOKEN` | ACC-13 |
 | `INVALID_FIRST_NAME` | ACC-181 |

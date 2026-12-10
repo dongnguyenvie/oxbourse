@@ -217,7 +217,7 @@ impl Runtime {
     }
 
     /// Closes what the process owns, in reverse build order, each within what is left of
-    /// `deadline` (the last step of ENG-575). The hub and the queue workers are closed before by
+    /// `deadline` (the last step of ENG-599). The hub and the queue workers are closed before by
     /// [`run`](crate::run) in their own steps.
     pub async fn close(self, deadline: Instant) {
         let d = self.deps;
@@ -250,7 +250,7 @@ pub(crate) async fn step(
 ) {
     match tokio::time::timeout_at(deadline, fut).await {
         Ok(Ok(())) => tracing::debug!(component = name, "closed"),
-        Ok(Err(e)) => tracing::warn!(component = name, err = %e, "close failed"),
+        Ok(Err(e)) => tracing::warn!(component = name, error = %e, "close failed"),
         Err(_) => tracing::warn!(
             component = name,
             "close: past the shutdown deadline, dropped"

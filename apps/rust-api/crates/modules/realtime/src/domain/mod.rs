@@ -1,8 +1,10 @@
 //! Constants and the session event of the realtime module (no IO).
 
+pub mod errors;
+
 use serde::Deserialize;
 
-/// The queue lane of this module's listeners (ENG-476).
+/// The queue lane of this module's listeners (ENG-588).
 pub const LANE: &str = "realtime";
 
 /// The close reason of a socket whose session ended.

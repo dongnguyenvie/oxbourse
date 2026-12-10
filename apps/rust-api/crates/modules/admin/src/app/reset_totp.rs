@@ -18,21 +18,14 @@ impl UseCases {
         let updated = match self.staff.reset_totp(tx.conn(), id, self.clock.now()).await {
             Ok(Some(a)) => a,
             Ok(None) => {
-                let _ = tx.rollback().await;
                 return Err(admin_not_found());
             }
             Err(e) => {
-                let _ = tx.rollback().await;
                 return Err(e.into());
             }
         };
-        if let Err(e) = self
-            .record_account_change(&mut tx, caller, actor_id, id, ACTION_TOTP_RESET, None, None)
-            .await
-        {
-            let _ = tx.rollback().await;
-            return Err(e);
-        }
+        self.record_account_change(&mut tx, caller, actor_id, id, ACTION_TOTP_RESET, None, None)
+            .await?;
         tx.commit().await?;
         Ok(updated)
     }

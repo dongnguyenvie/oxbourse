@@ -1,6 +1,6 @@
 //! `oxb_kernel_config`: the whole environment read once into typed structs, one per group, with the
-//! variable names and defaults of `apps/rust-api/.env.example` (RB-1 Design, ENG-73..78, ENG-405,
-//! ENG-488, ENG-569, ENG-576). There is no global: `Config::load()` returns the value and the
+//! variable names and defaults of `apps/rust-api/.env.example` (RB-1 Design, ENG-75..78, ENG-591, ENG-405,
+//! ENG-584, ENG-587, ENG-576). There is no global: `Config::load()` returns the value and the
 //! caller passes it down.
 
 #![deny(missing_docs)]
@@ -13,8 +13,8 @@ mod vars;
 pub use error::{ConfigError, ConfigErrors};
 pub use groups::{
     App, Auth, Chain, Db, DeployMode, Driver, Drivers, Engine, EventLogDriver,
-    FAUCET_LIMITS_DEFAULT, Faucet, FaucetLimit, Http, Limits, Mail, Market, Observability, Push,
-    Realtime, Redis, Signer, SignerDriver, Storage,
+    FAUCET_LIMITS_DEFAULT, Faucet, FaucetLimit, Http, Limits, Mail, Market, MarketFeed, MmBot,
+    Observability, Push, Realtime, Redis, Signer, SignerDriver, Storage,
 };
 pub use secret::Secret;
 pub use vars::{Reader, Vars};
@@ -56,6 +56,8 @@ pub struct Config {
     pub limits: Limits,
     /// The event log and the index (EXC-21, MKD-1..5).
     pub market: Market,
+    /// The market-maker bot's `MM_*` variables.
+    pub mm_bot: MmBot,
 }
 
 impl Config {
@@ -104,6 +106,7 @@ impl Config {
             realtime: Realtime::read(&mut r),
             limits: Limits::read(&mut r),
             market: Market::read(&mut r),
+            mm_bot: MmBot::read(&mut r),
         };
         let mut errors = r.into_errors();
         if errors.is_empty() {
@@ -126,13 +129,13 @@ impl Config {
         self.drivers.deploy_mode == DeployMode::Cluster
     }
 
-    /// Boot logs the one-replica warning: DEPLOY_MODE=single in production (ENG-488).
+    /// Boot logs the one-replica warning: DEPLOY_MODE=single in production (ENG-584).
     pub fn warn_single_replica(&self) -> bool {
         self.drivers.deploy_mode == DeployMode::Single && self.is_production()
     }
 
     /// Refuses workers off with the memory queue, whatever the mode: nothing would run the jobs
-    /// (ENG-488). `workers` is the process's final choice (`--worker` over JOBS_WORKERS).
+    /// (ENG-584). `workers` is the process's final choice (`--worker` over JOBS_WORKERS).
     pub fn check_workers(&self, workers: bool) -> Result<(), ConfigError> {
         if !workers && self.drivers.queue == Driver::Memory {
             return Err(ConfigError::Refused {
@@ -151,7 +154,6 @@ impl Config {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used, clippy::expect_used)]
     use super::*;
 
     const EXAMPLE: &str = include_str!("../../../../.env.example");
@@ -178,6 +180,8 @@ mod tests {
             // Sample values for variables that have no default (an address, a bucket, a
             // placeholder prefix): the example fills them in, the code leaves them unset.
             .filter(|(k, _)| !NO_DEFAULT.contains(k))
+            // `MM_*` are the bot's own raw settings (PAP-10): `MmConfig` holds their defaults.
+            .filter(|(k, _)| !k.starts_with("MM_"))
             .map(|(k, v)| (k.to_owned(), v.trim_matches('"').to_owned()));
         Vars::from_pairs(pairs)
     }
@@ -205,6 +209,124 @@ mod tests {
             ("SIGNER_REMOTE_URL", "https://signer.example.com"),
             ("SIGNER_REMOTE_SECRET", "s"),
         ]
+    }
+
+    /// The variable names `groups.rs` reads: its upper-case literals with an underscore inside
+    /// (`"MM_"` is a prefix, `"UTC"` a default).
+    fn config_var_names() -> Vec<String> {
+        include_str!("groups.rs")
+            .split('"')
+            .skip(1)
+            .step_by(2)
+            .filter(|t| {
+                t.len() > 2
+                    && t.contains('_')
+                    && !t.ends_with('_')
+                    && t.chars()
+                        .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+            })
+            .map(str::to_owned)
+            .collect()
+    }
+
+    #[test]
+    fn env_example_lists_every_config_var() {
+        // ENG-591 (OXB-14.9): `LOG_FORMAT` was read but missing from the example.
+        let listed: std::collections::BTreeSet<&str> = EXAMPLE
+            .lines()
+            .map(|l| l.trim().trim_start_matches('#').trim())
+            .filter_map(|l| l.split_once('=').map(|(k, _)| k))
+            .collect();
+        let names = config_var_names();
+        assert!(names.len() > 50, "{names:?}");
+        let missing: Vec<&String> = names
+            .iter()
+            .filter(|n| !listed.contains(n.as_str()))
+            .collect();
+        assert!(missing.is_empty(), "not in .env.example: {missing:?}");
+        for n in [
+            "LOG_FORMAT",
+            "OTEL_EXPORTER_OTLP_ENDPOINT",
+            "MM_ENABLED",
+            "MARKET_FEED",
+        ] {
+            assert!(listed.contains(n), "{n}");
+        }
+    }
+
+    /// `(file, variable)` for each `env::var("X")` outside this crate, outside tests, where `X`
+    /// is a variable the typed Config reads (or an `MM_*` one).
+    fn direct_reads() -> Vec<(String, String)> {
+        fn walk(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+            for e in std::fs::read_dir(dir).unwrap().flatten() {
+                let p = e.path();
+                let name = e.file_name().to_string_lossy().into_owned();
+                if p.is_dir() {
+                    if !["tests", "examples", "benches", "target"].contains(&name.as_str()) {
+                        walk(&p, out);
+                    }
+                } else if name.ends_with(".rs") && name != "build.rs" {
+                    out.push(p);
+                }
+            }
+        }
+        let names = config_var_names();
+        let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut files = Vec::new();
+        walk(&crates, &mut files);
+        let mut found = Vec::new();
+        for f in files {
+            let shown = f
+                .strip_prefix(&crates)
+                .unwrap()
+                .to_string_lossy()
+                .replace('\\', "/");
+            if shown.starts_with("kernel/config/") {
+                continue;
+            }
+            let text = std::fs::read_to_string(&f).unwrap();
+            let live = text.split("#[cfg(test)]").next().unwrap_or_default();
+            for part in live.split("env::var(\"").skip(1) {
+                let var = part.split('"').next().unwrap_or_default();
+                if var.starts_with("MM_") || names.iter().any(|n| n == var) {
+                    found.push((shown.clone(), var.to_owned()));
+                }
+            }
+        }
+        found
+    }
+
+    #[test]
+    fn config_vars_are_read_through_the_typed_config() {
+        // OXB-14.9: `Vars::from_process` never writes the environment, so a direct
+        // `std::env::var` misses a value set only in `.env` (MM_ENABLED, LOG_FORMAT, OTLP).
+        let found = direct_reads();
+        assert!(found.is_empty(), "read past the typed Config: {found:?}");
+    }
+
+    #[test]
+    fn seed_reads_mm_member_id_through_config() {
+        assert!(direct_reads().is_empty(), "{:?}", direct_reads());
+    }
+
+    #[test]
+    fn dotenv_only_values_reach_log_otel_and_mm_bot() {
+        let c = cfg(&[
+            ("LOG_FORMAT", "pretty"),
+            ("OTEL_EXPORTER_OTLP_ENDPOINT", "http://otel:4318"),
+            ("MM_ENABLED", "true"),
+            ("MM_SYMBOLS", "BTCUSDT"),
+            ("MMX", "no"),
+        ])
+        .expect("boots");
+        assert_eq!(c.observability.log_format.as_deref(), Some("pretty"));
+        assert_eq!(
+            c.observability.otlp_endpoint.as_deref(),
+            Some("http://otel:4318")
+        );
+        assert_eq!(c.mm_bot.get("MM_ENABLED").as_deref(), Some("true"));
+        assert_eq!(c.mm_bot.get("MM_SYMBOLS").as_deref(), Some("BTCUSDT"));
+        assert_eq!(c.mm_bot.get("MMX"), None);
     }
 
     #[test]

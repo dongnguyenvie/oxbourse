@@ -33,6 +33,7 @@ impl UseCases {
     pub async fn create_withdrawal(
         &self,
         user_id: &str,
+        session_id: &str,
         input: CreateWithdrawalInput,
     ) -> Result<Withdrawal, AppError> {
         // FCT-12: a demo faucet deploy refuses every request first, so faucet money never leaves.
@@ -42,9 +43,9 @@ impl UseCases {
         let member = member_uuid(user_id)?;
         let address = parse_address(input.address.trim()).ok_or_else(invalid_address)?;
         let net = self
-            .repo
-            .asset_network(self.db.conn(), input.asset.trim(), input.chain_id)
+            .registry()
             .await?
+            .asset_network(input.asset.trim(), input.chain_id)?
             .ok_or_else(asset_not_found)?;
         let amounts = amounts(&input.amount, &net)?;
         let same =
@@ -60,7 +61,7 @@ impl UseCases {
                 Err(idempotency_conflict())
             };
         }
-        self.require_step_up(user_id).await?;
+        self.require_step_up(user_id, session_id).await?;
         if !net.asset_enabled || !net.withdraw_enabled {
             return Err(withdraw_disabled());
         }

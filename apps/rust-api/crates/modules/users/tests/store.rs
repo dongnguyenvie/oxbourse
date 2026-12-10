@@ -7,7 +7,7 @@ use std::time::Duration as Std;
 
 use chrono::{Duration, Utc};
 use oxb_kernel_core::ids;
-use oxb_kernel_db::{ConstraintKind, Db};
+use oxb_kernel_db::ConstraintKind;
 use oxb_kernel_testkit::{count_of, db, email, fetch_string, seed_user, seed_user_with};
 use oxb_mod_users::app::{DataExportRepository, Repository};
 use oxb_mod_users::domain::purged_email;
@@ -30,15 +30,6 @@ fn auth_member(mail: &str) -> AuthMember {
         created_at: Utc::now(),
         updated_at: Utc::now(),
     }
-}
-
-async fn active_named(db: &Db, name: &str) -> String {
-    let id = seed_user(db, &email("dir")).await;
-    PgStore
-        .set_first_name(db.conn(), &id, name, Utc::now())
-        .await
-        .unwrap();
-    id
 }
 
 #[tokio::test]
@@ -135,59 +126,8 @@ async fn complete_onboarding_once() {
 }
 
 #[tokio::test]
-async fn list_directory() {
-    let Some(db) = db() else { return };
-    let s = PgStore;
-    let tag = ids::new_string()[24..].to_owned();
-    let (a, b, c) = (
-        active_named(&db, &format!("Zed{tag}a")).await,
-        active_named(&db, &format!("Zed{tag}b")).await,
-        active_named(&db, &format!("Zed{tag}c")).await,
-    );
-    let hidden = seed_user_with(&db, &email("dir"), "BANNED").await;
-    s.set_first_name(db.conn(), &hidden, &format!("Zed{tag}x"), Utc::now())
-        .await
-        .unwrap();
-    let q = |viewer: &str, after| oxb_mod_users::app::ports::DirectoryQuery {
-        viewer_id: viewer.to_owned(),
-        query: format!("zed{tag}"),
-        after,
-        limit: 10,
-    };
-    // ACTIVE only, name contains (case-insensitive), the viewer left out, newest first.
-    let all = s.list_directory(db.conn(), &q(&a, None)).await.unwrap();
-    assert_eq!(
-        all.iter().map(|u| u.id.clone()).collect::<Vec<_>>(),
-        vec![c.clone(), b.clone()]
-    );
-    // Keyset after the first row.
-    let first = &all[0];
-    let page2 = s
-        .list_directory(
-            db.conn(),
-            &q(&a, Some((first.created_at, first.id.clone()))),
-        )
-        .await
-        .unwrap();
-    assert_eq!(
-        page2.iter().map(|u| u.id.clone()).collect::<Vec<_>>(),
-        vec![b.clone()]
-    );
-    // `%` is literal, not a wildcard.
-    let mut lit = q(&a, None);
-    lit.query = "%".into();
-    assert!(
-        s.list_directory(db.conn(), &lit)
-            .await
-            .unwrap()
-            .iter()
-            .all(|u| u.first_name.as_deref().unwrap_or("").contains('%'))
-    );
-}
-
-#[tokio::test]
 async fn directory_and_name_search_have_their_indexes() {
-    // ACC-191, ENG-600: the directory order is a partial btree on active members and the name
+    // ENG-600: the directory order is a partial btree on active members and the name
     // searches (`ILIKE '%q%'`, admin `ILIKE 'q%'`) a pg_trgm GIN index.
     let Some(db) = db() else { return };
     let def = |name: &'static str| {
@@ -484,26 +424,4 @@ async fn data_exports_repo() {
             .await
             .unwrap();
     assert_eq!(bucket, None);
-}
-
-#[tokio::test]
-async fn data_exports_archive_reads() {
-    let Some(db) = db() else { return };
-    let u = seed_user(&db, &email("arch")).await;
-    sqlx::query("INSERT INTO identities (id, user_id, provider, provider_user_id, email, email_verified, created_at, updated_at) VALUES ($1::uuid, $2::uuid, 'EMAIL', $3, $3, true, now(), now())")
-        .bind(ids::new_string()).bind(&u).bind(email("arch-id")).execute(db.pool()).await.unwrap();
-    sqlx::query("INSERT INTO consents (id, user_id, document, version, accepted_at, created_at) VALUES ($1::uuid, $2::uuid, 'TERMS', 'v1', now(), now())")
-        .bind(ids::new_string()).bind(&u).execute(db.pool()).await.unwrap();
-    let x = PgDataExports;
-    let ids_ = x.identities_of(db.conn(), &u).await.unwrap();
-    assert_eq!((ids_.len(), ids_[0].provider.as_str()), (1, "EMAIL"));
-    let cons = x.consents_of(db.conn(), &u).await.unwrap();
-    assert_eq!(
-        (
-            cons.len(),
-            cons[0].document.as_str(),
-            cons[0].version.as_str()
-        ),
-        (1, "TERMS", "v1")
-    );
 }

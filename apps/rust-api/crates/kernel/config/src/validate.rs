@@ -1,4 +1,4 @@
-//! Boot refusals (ENG-74, ENG-75, ENG-488, ENG-575, ENG-576).
+//! Boot refusals (ENG-591, ENG-75, ENG-584, ENG-599, ENG-576).
 
 use crate::{Config, ConfigError, DeployMode, Driver, EventLogDriver, SignerDriver};
 
@@ -167,7 +167,7 @@ impl Config {
         }
     }
 
-    /// ENG-575: every limit positive, statement timeout below the request deadline, the drain
+    /// ENG-599: every limit positive, statement timeout below the request deadline, the drain
     /// inside the shutdown budget, idle connections within the pool.
     fn validate_runtime(&self, errs: &mut Vec<ConfigError>) {
         let positive = |errs: &mut Vec<ConfigError>, var: &'static str, ok: bool| {
@@ -206,6 +206,11 @@ impl Config {
         );
         positive(errs, "SNAPSHOT_EVERY", self.engine.snapshot_every > 0);
         positive(errs, "ENGINE_MAX_INFLIGHT", self.engine.max_inflight > 0);
+        positive(
+            errs,
+            "SPOT_PLACE_TTL_S",
+            !self.engine.spot_place_ttl.is_zero(),
+        );
         for (var, bps) in [
             ("LIQ_FEE_BPS", self.engine.liq_fee_bps),
             ("LIQ_PARTIAL_BPS", self.engine.liq_partial_bps),

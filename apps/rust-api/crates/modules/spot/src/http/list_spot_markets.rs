@@ -62,9 +62,25 @@ impl SpotMarketBody {
 // The response of `listSpotMarkets`.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct ListSpotMarketsOutputBody {
+pub struct ListSpotMarketsResponse {
     #[schema(nullable = true)]
-    data: Vec<SpotMarketBody>,
+    markets: Vec<SpotMarketBody>,
+}
+
+// A single market answer (ENG-60): `{ market }`.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[schema(as = SpotMarketResponse)]
+pub struct SpotMarketResponse {
+    market: SpotMarketBody,
+}
+
+impl SpotMarketResponse {
+    pub(super) fn of(m: Market, served: bool) -> Self {
+        Self {
+            market: SpotMarketBody::of(m, served),
+        }
+    }
 }
 
 #[utoipa::path(
@@ -73,14 +89,14 @@ pub struct ListSpotMarketsOutputBody {
     operation_id = "listSpotMarkets",
     tag = "spot",
     summary = "Every spot market with its filters",
-    responses((status = 200, description = "OK", body = ListSpotMarketsOutputBody))
+    responses((status = 200, description = "OK", body = ListSpotMarketsResponse))
 )]
 pub(super) async fn list_spot_markets(
     State(cases): State<Arc<UseCases>>,
-) -> HttpResult<Json<ListSpotMarketsOutputBody>> {
+) -> HttpResult<Json<ListSpotMarketsResponse>> {
     let markets = cases.list_spot_markets().await?;
-    Ok(Json(ListSpotMarketsOutputBody {
-        data: markets
+    Ok(Json(ListSpotMarketsResponse {
+        markets: markets
             .into_iter()
             .map(|(m, served)| SpotMarketBody::of(m, served))
             .collect(),

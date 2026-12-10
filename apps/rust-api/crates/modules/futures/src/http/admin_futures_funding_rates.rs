@@ -8,7 +8,7 @@ use oxb_kernel_http::{AdminAuth, HttpResult, Json, Query, RequestContext};
 use serde::Deserialize;
 use utoipa::IntoParams;
 
-use super::list_futures_funding_rates::ListFuturesFundingRatesOutputBody;
+use super::list_futures_funding_rates::ListFuturesFundingRatesResponse;
 use super::schemas::{default_first, first, meta, required_symbol};
 use crate::app::UseCases;
 
@@ -33,14 +33,14 @@ pub struct AdminFuturesFundingRatesQuery {
     summary = "The funding history of a perp market for the risk pages, newest first",
     security(("adminBearer" = [])),
     params(AdminFuturesFundingRatesQuery),
-    responses((status = 200, description = "OK", body = ListFuturesFundingRatesOutputBody))
+    responses((status = 200, description = "OK", body = ListFuturesFundingRatesResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn admin_futures_funding_rates(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
     Query(q): Query<AdminFuturesFundingRatesQuery>,
-) -> HttpResult<Json<ListFuturesFundingRatesOutputBody>> {
+) -> HttpResult<Json<ListFuturesFundingRatesResponse>> {
     cases
         .require(
             &admin,
@@ -52,7 +52,7 @@ pub(super) async fn admin_futures_funding_rates(
     let symbol = required_symbol("query.symbol", q.symbol)?;
     let n = usize::try_from(first(q.first)?).unwrap_or(20);
     let out = cases.admin_futures_funding_rates(&symbol, n).await?;
-    Ok(Json(ListFuturesFundingRatesOutputBody::of(out)))
+    Ok(Json(ListFuturesFundingRatesResponse::of(out)))
 }
 
 #[cfg(test)]

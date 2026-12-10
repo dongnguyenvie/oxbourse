@@ -14,7 +14,7 @@ use crate::app::{SetFuturesPositionModeInput, UseCases};
 // The body of `setFuturesPositionMode` (RSK-53).
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct SetFuturesPositionModeInputBody {
+pub struct SetFuturesPositionModeRequest {
     /// True for hedge mode, false for one-way mode
     dual_side_position: bool,
 }
@@ -26,13 +26,13 @@ pub struct SetFuturesPositionModeInputBody {
     tag = "futures",
     summary = "Set the member's futures position mode; a change needs no open position or order",
     security(("memberBearer" = [])),
-    request_body = SetFuturesPositionModeInputBody,
+    request_body = SetFuturesPositionModeRequest,
     responses((status = 200, description = "The mode now", body = FuturesPositionModeBody))
 )]
 pub(super) async fn set_futures_position_mode(
     State(cases): State<Arc<UseCases>>,
     auth: MemberAuth,
-    Json(body): Json<SetFuturesPositionModeInputBody>,
+    Json(body): Json<SetFuturesPositionModeRequest>,
 ) -> HttpResult<Json<FuturesPositionModeBody>> {
     let out = cases
         .set_futures_position_mode(SetFuturesPositionModeInput {

@@ -105,6 +105,69 @@ pub fn base() -> OpenApi {
         .build()
 }
 
+// The common problem responses of an operation (ENG-592): `responses((status = 200, ..), Unauthorized,
+// ValidationFailed)`. Each is an `application/problem+json` body of the `Problem` schema.
+
+/// 401: no or an invalid access token.
+#[derive(utoipa::IntoResponses)]
+#[allow(dead_code)] // the field only types the body schema
+#[response(
+    status = 401,
+    description = "Missing or invalid credentials: UNAUTHENTICATED, SESSION_REVOKED",
+    content_type = "application/problem+json"
+)]
+pub struct Unauthorized(#[to_schema] ProblemSchema);
+
+/// 403 of a member operation.
+#[derive(utoipa::IntoResponses)]
+#[allow(dead_code)] // the field only types the body schema
+#[response(
+    status = 403,
+    description = "The account may not do this: FORBIDDEN, ACCOUNT_SUSPENDED, ACCOUNT_BANNED",
+    content_type = "application/problem+json"
+)]
+pub struct MemberForbidden(#[to_schema] ProblemSchema);
+
+/// 403 of a staff operation.
+#[derive(utoipa::IntoResponses)]
+#[allow(dead_code)] // the field only types the body schema
+#[response(
+    status = 403,
+    description = "The staff role lacks the permission: PERMISSION_REQUIRED",
+    content_type = "application/problem+json"
+)]
+pub struct PermissionRequired(#[to_schema] ProblemSchema);
+
+/// 404: the addressed resource does not exist.
+#[derive(utoipa::IntoResponses)]
+#[allow(dead_code)] // the field only types the body schema
+#[response(
+    status = 404,
+    description = "The resource does not exist: NOT_FOUND",
+    content_type = "application/problem+json"
+)]
+pub struct NotFound(#[to_schema] ProblemSchema);
+
+/// 422: the request is malformed.
+#[derive(utoipa::IntoResponses)]
+#[allow(dead_code)] // the field only types the body schema
+#[response(
+    status = 422,
+    description = "Invalid request: VALIDATION_FAILED, INVALID_REQUEST (errors lists the fields)",
+    content_type = "application/problem+json"
+)]
+pub struct ValidationFailed(#[to_schema] ProblemSchema);
+
+/// 429: a rate limit was hit.
+#[derive(utoipa::IntoResponses)]
+#[allow(dead_code)] // the field only types the body schema
+#[response(
+    status = 429,
+    description = "Rate limited: RATE_LIMITED (Retry-After says when)",
+    content_type = "application/problem+json"
+)]
+pub struct RateLimited(#[to_schema] ProblemSchema);
+
 fn bearer(description: &str) -> SecurityScheme {
     let mut http = Http::new(HttpAuthScheme::Bearer);
     http.bearer_format = Some("JWT".to_owned());
@@ -146,8 +209,16 @@ pub fn add_default_problem(doc: &mut OpenApi) {
 }
 
 /// The document as YAML (`oxb_bin_cli openapi`, `/openapi.yaml`).
-pub fn to_yaml(doc: &OpenApi) -> Result<String, String> {
-    doc.to_yaml().map_err(|e| e.to_string())
+pub fn to_yaml(doc: &OpenApi) -> Result<String, OpenApiError> {
+    doc.to_yaml().map_err(|e| OpenApiError::Yaml(Box::new(e)))
+}
+
+/// Why the contract could not be written (ENG-585).
+#[derive(Debug, thiserror::Error)]
+pub enum OpenApiError {
+    /// The YAML serializer failed.
+    #[error("openapi yaml: {0}")]
+    Yaml(#[source] Box<dyn std::error::Error + Send + Sync>),
 }
 
 #[cfg(test)]

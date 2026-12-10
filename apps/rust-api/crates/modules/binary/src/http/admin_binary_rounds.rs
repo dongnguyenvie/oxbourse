@@ -31,14 +31,12 @@ pub struct AdminBinaryRoundsQuery {
     status: Option<String>,
 }
 
-fn default_first() -> i64 {
-    20
-}
+use oxb_kernel_core::paging::default_first;
 
 // The response of `adminBinaryRounds`: a page (ENG-61).
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct AdminBinaryRoundsOutputBody {
+pub struct AdminBinaryRoundsResponse {
     data: Vec<AdminRoundBody>,
     page_info: PageInfoBody,
 }
@@ -51,14 +49,14 @@ pub struct AdminBinaryRoundsOutputBody {
     summary = "Rounds newest first with prices, totals and settlement status",
     security(("adminBearer" = [])),
     params(AdminBinaryRoundsQuery),
-    responses((status = 200, description = "OK", body = AdminBinaryRoundsOutputBody))
+    responses((status = 200, description = "OK", body = AdminBinaryRoundsResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn admin_binary_rounds(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
     Query(q): Query<AdminBinaryRoundsQuery>,
-) -> HttpResult<Json<AdminBinaryRoundsOutputBody>> {
+) -> HttpResult<Json<AdminBinaryRoundsResponse>> {
     cases
         .permit(
             &admin,
@@ -79,7 +77,7 @@ pub(super) async fn admin_binary_rounds(
             },
         )
         .await?;
-    Ok(Json(AdminBinaryRoundsOutputBody {
+    Ok(Json(AdminBinaryRoundsResponse {
         data: page.data.into_iter().map(Into::into).collect(),
         page_info: page.page_info.into(),
     }))

@@ -1,7 +1,7 @@
 //! The sqlx repository (runtime queries, `FromRow`, no `query!` macros, ENG-582).
 
 mod data_exports;
-pub(crate) mod member_metrics;
+pub mod member_metrics;
 mod notifications_reads;
 mod store;
 

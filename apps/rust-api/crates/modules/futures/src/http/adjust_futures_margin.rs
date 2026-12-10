@@ -33,7 +33,7 @@ pub enum ChangeChoice {
 // The body of `adjustFuturesMargin`.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct AdjustFuturesMarginInputBody {
+pub struct AdjustFuturesMarginRequest {
     #[serde(rename = "type")]
     #[schema(inline)]
     change: ChangeChoice,
@@ -56,15 +56,15 @@ pub struct AdjustFuturesMarginInputBody {
         AdjustFuturesMarginPath,
         ("Idempotency-Key" = String, Header, description = "1 to 128 printable ASCII characters; a repeat returns the position as it is now (XAP-2)")
     ),
-    request_body = AdjustFuturesMarginInputBody,
-    responses((status = 200, description = "The position with its new margin", body = FuturesPositionBody))
+    request_body = AdjustFuturesMarginRequest,
+    responses((status = 200, description = "The position with its new margin", body = FuturesPositionBody), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
 )]
 pub(super) async fn adjust_futures_margin(
     State(cases): State<Arc<UseCases>>,
     auth: MemberAuth,
     headers: HeaderMap,
     Path(path): Path<AdjustFuturesMarginPath>,
-    Json(body): Json<AdjustFuturesMarginInputBody>,
+    Json(body): Json<AdjustFuturesMarginRequest>,
 ) -> HttpResult<Json<FuturesPositionBody>> {
     let key = idempotency_key(&headers)?;
     let out = cases

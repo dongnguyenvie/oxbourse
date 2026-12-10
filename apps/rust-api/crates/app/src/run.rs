@@ -1,4 +1,4 @@
-//! [`run`]: one process, one shutdown (ENG-575, ENG-584).
+//! [`run`]: one process, one shutdown (ENG-599, ENG-584).
 //!
 //! Boot: the deploy refusals, the [`Runtime`], the modules, the job registry (every module's
 //! jobs, schedules and listeners, then the outbox sweep), then the roles: the queue workers and
@@ -111,7 +111,7 @@ pub(crate) async fn run_on(
     )?;
 
     // The port is bound before any worker or the relay starts: a taken port fails the boot at
-    // once, with no batch in flight on a database that may not answer (ENG-575).
+    // once, with no batch in flight on a database that may not answer (ENG-599).
     let port = rt.deps.config.http.port;
     let listener = if role.http {
         match tokio::net::TcpListener::bind(("0.0.0.0", port)).await {
@@ -123,6 +123,20 @@ pub(crate) async fn run_on(
         }
     } else {
         None
+    };
+    // `/metrics` is never on the public port (ENG-40): it has its own internal listener when
+    // `METRICS_PORT` is set, bound with the same early failure.
+    let metrics_listener = match rt.deps.config.http.metrics_port {
+        Some(metrics_port) if role.http => {
+            match tokio::net::TcpListener::bind(("0.0.0.0", metrics_port)).await {
+                Ok(l) => Some(l),
+                Err(e) => {
+                    rt.close(Instant::now() + budget.timeout).await;
+                    return Err(AppRunError::Http(e));
+                }
+            }
+        }
+        _ => None,
     };
 
     let (stop_tx, stop_rx) = watch::channel(false);
@@ -161,6 +175,18 @@ pub(crate) async fn run_on(
 
     let hub = Arc::clone(&rt.deps.hub);
     let mut failure = None;
+    let metrics_task = metrics_listener.map(|l| {
+        let router = metrics.router();
+        let stop = stop_rx.clone();
+        tokio::spawn(async move {
+            if let Err(e) = axum::serve(l, router)
+                .with_graceful_shutdown(stopped(stop))
+                .await
+            {
+                tracing::warn!(error = %e, "metrics listener");
+            }
+        })
+    });
     let deadline = if let Some(listener) = listener {
         let settings = HttpSettings::from_config(&rt.deps.config);
         let checks: Vec<Arc<dyn ReadyCheck>> = vec![
@@ -171,7 +197,6 @@ pub(crate) async fn run_on(
         let routers = mods.iter().map(|m| m.router()).collect();
         let extra = mods.iter().filter_map(|m| m.extra_router()).collect();
         let (app, _doc) = oxb_kernel_http::build_with(&settings, routers, extra, &readiness);
-        let app = app.merge(metrics.router());
         tracing::info!(port, "listening");
         // The hub closes alongside HTTP once the drain ends, within the same share.
         let hub_rx = stop_rx.clone();
@@ -183,7 +208,7 @@ pub(crate) async fn run_on(
                 .saturating_sub(budget.drain)
                 .mul_f64(HTTP_SHARE);
             if let Err(e) = hub.close(share).await {
-                tracing::warn!(err = %e, "realtime hub close");
+                tracing::warn!(error = %e, "realtime hub close");
             }
         });
         match serve(listener, app, readiness, budget, stopped(stop_rx.clone())).await {
@@ -209,6 +234,10 @@ pub(crate) async fn run_on(
         .await;
         deadline
     };
+
+    if let Some(task) = metrics_task {
+        let _ = tokio::time::timeout_at(deadline, task).await;
+    }
 
     if let Some((workers, relay, background)) = worker {
         // Module tasks keep their cursor in the database: an abort loses no work (Module::background).
@@ -242,7 +271,6 @@ pub(crate) async fn stopped(mut rx: watch::Receiver<bool>) {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used)]
     use std::time::{Duration, Instant};
 
     use super::{BLOCKING_GRACE, block_on};

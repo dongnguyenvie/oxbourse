@@ -185,8 +185,8 @@ pub async fn run<F: PriceFeed>(
     }
 }
 
-#[cfg(all(test, feature = "contract", feature = "replay"))]
-#[allow(clippy::unwrap_used)]
+#[cfg(test)]
+#[cfg(all(feature = "contract", feature = "replay"))]
 mod tests {
     use super::*;
     use crate::contract::{After, Server};

@@ -4,11 +4,12 @@ use std::sync::Arc;
 
 use axum::extract::State;
 use axum::http::StatusCode;
-use oxb_kernel_http::{HttpResult, Json, MemberAuth, Path};
+use oxb_kernel_http::{HttpResult, Json, Path};
 use serde::Deserialize;
 use utoipa::IntoParams;
 
-use super::schemas::{SpotOrderBody, answered_status, member_id, order_id};
+use super::native::OrderCaller;
+use super::schemas::{SpotOrderResponse, answered_status, order_id};
 use crate::app::UseCases;
 
 // The path of `cancelSpotOrder`.
@@ -29,17 +30,20 @@ pub struct CancelSpotOrderPath {
     security(("memberBearer" = [])),
     params(CancelSpotOrderPath),
     responses(
-        (status = 200, description = "Cancelled", body = SpotOrderBody),
-        (status = 202, description = "Durable on the log, not answered yet: poll getSpotOrder (XAP-5)", body = SpotOrderBody)
+        (status = 200, description = "Cancelled", body = SpotOrderResponse),
+        (status = 202, description = "Durable on the log, not answered yet: poll getSpotOrder (XAP-5)", body = SpotOrderResponse),
+        oxb_kernel_http::openapi::Unauthorized,
+        oxb_kernel_http::openapi::ValidationFailed,
+        oxb_kernel_http::openapi::NotFound
     )
 )]
 pub(super) async fn cancel_spot_order(
     State(cases): State<Arc<UseCases>>,
-    auth: MemberAuth,
     Path(path): Path<CancelSpotOrderPath>,
-) -> HttpResult<(StatusCode, Json<SpotOrderBody>)> {
+    OrderCaller(member): OrderCaller,
+) -> HttpResult<(StatusCode, Json<SpotOrderResponse>)> {
     let id = order_id("path.orderId", &path.order_id)?;
-    let out = cases.cancel_spot_order(member_id(&auth)?, id).await?;
+    let out = cases.cancel_spot_order(member, id).await?;
     Ok((answered_status(out.answered), Json(out.order.into())))
 }
 

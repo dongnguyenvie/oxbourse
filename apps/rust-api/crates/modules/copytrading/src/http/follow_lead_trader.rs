@@ -16,7 +16,7 @@ use crate::app::{FollowLeadTraderInput, UseCases};
 // The body of `followLeadTrader` (CPY-10..CPY-13).
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct FollowLeadTraderInputBody {
+pub struct FollowLeadTraderRequest {
     /// The lead portfolio to copy
     portfolio_id: Uuid,
     /// Minor units of USDT moved from the futures wallet into the copy wallet
@@ -56,13 +56,13 @@ pub struct FollowLeadTraderInputBody {
     tag = "copytrading",
     summary = "Follow a lead trader with a funded copy wallet",
     security(("memberBearer" = [])),
-    request_body = FollowLeadTraderInputBody,
+    request_body = FollowLeadTraderRequest,
     responses((status = 201, description = "Created", body = CopyWalletBody))
 )]
 pub(super) async fn follow_lead_trader(
     State(cases): State<Arc<UseCases>>,
     auth: MemberAuth,
-    Json(body): Json<FollowLeadTraderInputBody>,
+    Json(body): Json<FollowLeadTraderRequest>,
 ) -> HttpResult<(StatusCode, Json<CopyWalletBody>)> {
     let fixed_margin = body
         .fixed_margin

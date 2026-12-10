@@ -41,6 +41,10 @@ pub async fn app() -> Option<App> {
         ("DATABASE_URL", url.as_str()),
         ("AUTH_OTP_SECRET", "otp-secret-otp-secret-otp-secret"),
         ("SMTP_HOST", ""),
+        (
+            "APP_ENCRYPTION_KEY",
+            "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+        ),
     ];
     let cfg = Config::from_vars(&Vars::from_pairs(pairs)).unwrap();
     let rt = Runtime::build(cfg).await.unwrap();
@@ -166,10 +170,39 @@ impl App {
             .unwrap();
     }
 
+    /// Passes the SEC-9 step-up for the member's session: asks a step-up code and verifies it.
+    pub async fn step_up(&self, m: &Member) {
+        let t = Some(m.access.as_str());
+        let r = self
+            .call("POST", "/v1/auth/step-up/otp", t, Some(json!({})))
+            .await;
+        assert_eq!(r.status, 200, "requestStepUpOtp {:?}", r.body);
+        let challenge = r.body["challenge"]["challengeId"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let code = self.code_of(&challenge).await;
+        let r = self
+            .call(
+                "POST",
+                "/v1/auth/step-up/verify",
+                t,
+                Some(json!({"challengeId": challenge, "code": code})),
+            )
+            .await;
+        assert_eq!(r.status, 200, "verifyStepUpOtp {:?}", r.body);
+        assert!(r.body["stepUpExpiresAt"].is_string(), "{:?}", r.body);
+    }
+
     /// Signs a new member in through the email OTP operations, accepting the current legal
     /// documents when `consent` is set.
     pub async fn sign_in(&self, tag: &str) -> Member {
-        let email = oxb_kernel_testkit::email(tag);
+        self.sign_in_as(oxb_kernel_testkit::email(tag)).await
+    }
+
+    /// Opens a new session of the member of `email` (created on its first sign-in).
+    pub async fn sign_in_as(&self, email: String) -> Member {
+        self.reset_cooldown(&email).await;
         let r = self
             .call(
                 "POST",
@@ -238,7 +271,7 @@ fn ok(r: &Resp) -> &Value {
     &r.body
 }
 
-const MEMBER_OPS: [(&str, &str); 21] = [
+const MEMBER_OPS: [(&str, &str); 19] = [
     ("POST", "/v1/auth/consent"),
     ("GET", "/v1/auth/sessions"),
     ("DELETE", "/v1/auth/sessions/x"),
@@ -257,8 +290,6 @@ const MEMBER_OPS: [(&str, &str); 21] = [
     ("DELETE", "/v1/me/identities/x"),
     ("PUT", "/v1/me/locale"),
     ("POST", "/v1/me/onboarding/complete"),
-    ("GET", "/v1/members"),
-    ("GET", "/v1/members/x"),
     ("POST", "/v1/me/deletion"),
 ];
 
@@ -419,8 +450,16 @@ async fn me_onboarding_locale_and_identities() {
     let ids = ok(&r)["identities"].as_array().unwrap().clone();
     assert_eq!(ids.len(), 1);
     assert_eq!(ids[0]["provider"], "EMAIL");
-    // the only identity cannot be unlinked
+    // SEC-9: unlinking needs a step-up first
     let id = ids[0]["id"].as_str().unwrap();
+    refused(
+        &app.call("DELETE", &format!("/v1/me/identities/{id}"), t, None)
+            .await,
+        403,
+        "STEP_UP_REQUIRED",
+    );
+    app.step_up(&m).await;
+    // the only identity cannot be unlinked
     let r = app
         .call("DELETE", &format!("/v1/me/identities/{id}"), t, None)
         .await;
@@ -438,6 +477,35 @@ async fn me_onboarding_locale_and_identities() {
         )
         .await;
     refused(&r, 404, "NOT_FOUND");
+}
+
+/// ACC-27, ACC-92: without the current consent, every operation answers CONSENT_REQUIRED except the
+/// ACC-27 list: a member can still pass the step-up (SEC-9) and sign out everywhere.
+#[tokio::test]
+async fn stale_consent_still_allows_step_up_and_sign_out_everywhere() {
+    let Some(app) = app().await else { return };
+    let m = app.sign_in("stale-consent").await;
+    let t = Some(m.access.as_str());
+    let pool = sqlx::PgPool::connect(&std::env::var("TEST_DATABASE_URL").unwrap())
+        .await
+        .unwrap();
+    sqlx::query("DELETE FROM consents WHERE user_id = $1::uuid")
+        .bind(&m.id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let key = format!("auth-consent:{}:1:1", m.id);
+    app.rt.deps.cache.delete(&[key.as_str()]).await.unwrap();
+    refused(
+        &app.call("GET", "/v1/me", t, None).await,
+        403,
+        "CONSENT_REQUIRED",
+    );
+    app.step_up(&m).await;
+    let r = app
+        .call("POST", "/v1/auth/sign-out-everywhere", t, Some(json!({})))
+        .await;
+    assert!(r.status < 300, "signOutEverywhere {:?}", r.body);
 }
 
 #[tokio::test]
@@ -565,31 +633,138 @@ async fn sign_out_everywhere_ends_every_session() {
 }
 
 #[tokio::test]
-async fn members_directory_and_profile() {
+async fn create_api_key_needs_a_step_up() {
+    let Some(app) = app().await else { return };
+    let m = app.sign_in("apikey-stepup").await;
+    let t = Some(m.access.as_str());
+    let body = json!({"label": "bot", "scopes": ["READ"]});
+    // SEC-9: an access token alone never mints a key
+    refused(
+        &app.call("POST", "/v1/api-keys", t, Some(body.clone()))
+            .await,
+        403,
+        "STEP_UP_REQUIRED",
+    );
+    // a wrong step-up code gives no proof
+    let r = app
+        .call("POST", "/v1/auth/step-up/otp", t, Some(json!({})))
+        .await;
+    let challenge = ok(&r)["challenge"]["challengeId"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let r = app
+        .call(
+            "POST",
+            "/v1/auth/step-up/verify",
+            t,
+            Some(json!({"challengeId": challenge, "code": "000000"})),
+        )
+        .await;
+    assert!(is_problem(&r) && r.status == 400, "{:?}", r.body);
+    app.reset_cooldown(&format!("stepup:{}", m.email)).await;
+    app.step_up(&m).await;
+    let r = app.call("POST", "/v1/api-keys", t, Some(body)).await;
+    assert_eq!(r.status, 201, "{:?}", r.body);
+    // the proof belongs to this session only
+    let other = app.sign_in("apikey-stepup-2").await;
+    refused(
+        &app.call(
+            "POST",
+            "/v1/api-keys",
+            Some(&other.access),
+            Some(json!({"label": "bot", "scopes": ["READ"]})),
+        )
+        .await,
+        403,
+        "STEP_UP_REQUIRED",
+    );
+}
+
+/// SEC-9: a step-up mark belongs to the session that verified the code; another session of the
+/// same member (a hijacked one, say) is still refused.
+#[tokio::test]
+async fn a_step_up_does_not_pass_on_another_session_of_the_member() {
+    let Some(app) = app().await else { return };
+    let first = app.sign_in("stepup-session").await;
+    let second = app.sign_in_as(first.email.clone()).await;
+    assert_eq!(first.id, second.id);
+    assert_ne!(first.access, second.access);
+    app.step_up(&first).await;
+    let body = json!({"label": "bot", "scopes": ["READ"]});
+    refused(
+        &app.call(
+            "POST",
+            "/v1/api-keys",
+            Some(&second.access),
+            Some(body.clone()),
+        )
+        .await,
+        403,
+        "STEP_UP_REQUIRED",
+    );
+    let r = app
+        .call("POST", "/v1/api-keys", Some(&first.access), Some(body))
+        .await;
+    assert_eq!(r.status, 201, "{:?}", r.body);
+}
+
+/// ACC-72, XAP-7: a key of a banned member is refused like a revoked one (401 `API_KEY_INVALID`).
+#[tokio::test]
+async fn a_banned_members_api_key_is_invalid() {
+    use oxb_app::adapters::ApikeysUsers;
+    use oxb_kernel_core::enums::ApiKeyScope;
+    use oxb_mod_apikeys::SignedRequests;
+    use oxb_mod_spot::app::{KeyRequest, RateClass};
+    let Some(app) = app().await else { return };
+    let m = app.sign_in("apikey-banned").await;
+    app.step_up(&m).await;
+    let r = app
+        .call(
+            "POST",
+            "/v1/api-keys",
+            Some(&m.access),
+            Some(json!({"label": "bot", "scopes": ["READ"]})),
+        )
+        .await;
+    assert_eq!(r.status, 201, "{:?}", r.body);
+    let deps = &app.rt.deps;
+    let check = SignedRequests::new(deps, std::sync::Arc::new(ApikeysUsers::new(deps)));
+    let req = KeyRequest {
+        api_key: r.body["apiKey"]["apiKey"].as_str().unwrap().to_owned(),
+        client_ip: "127.0.0.1".into(),
+        class: RateClass::Other,
+        scope: ApiKeyScope::Read,
+    };
+    check
+        .verify_key(&req)
+        .await
+        .expect("an active member's key passes");
+    let pool = sqlx::PgPool::connect(&std::env::var("TEST_DATABASE_URL").unwrap())
+        .await
+        .unwrap();
+    sqlx::query("UPDATE users SET status = 'BANNED' WHERE id = $1::uuid")
+        .bind(&m.id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let err = check.verify_key(&req).await.unwrap_err();
+    assert_eq!((err.status(), err.code()), (401, "API_KEY_INVALID"));
+}
+
+#[tokio::test]
+async fn the_withdrawn_member_directory_is_gone() {
+    // ACC-190..195 are withdrawn: no member lists or reads other members.
     let Some(app) = app().await else { return };
     let m = app.sign_in("members").await;
     let t = Some(m.access.as_str());
-    app.call("PATCH", "/v1/me", t, Some(json!({"firstName": "Mai"})))
-        .await;
-    app.call("POST", "/v1/me/onboarding/complete", t, None)
-        .await;
-    let r = app.call("GET", "/v1/members?first=2", t, None).await;
-    let page = ok(&r);
-    assert!(page["data"].as_array().unwrap().len() <= 2);
-    assert!(page["pageInfo"].is_object(), "{page}");
-    let r = app
-        .call("GET", &format!("/v1/members/{}", m.id), t, None)
-        .await;
-    assert_eq!(ok(&r)["member"]["name"], "Mai");
-    let r = app
-        .call(
-            "GET",
-            &format!("/v1/members/{}", oxb_kernel_core::ids::new_string()),
-            t,
-            None,
-        )
-        .await;
-    refused(&r, 404, "NOT_FOUND");
+    for path in [
+        "/v1/members?first=2".to_owned(),
+        format!("/v1/members/{}", m.id),
+    ] {
+        let r = app.call("GET", &path, t, None).await;
+        assert_eq!(r.status, 404, "{path}: {:?}", r.body);
+    }
 }
 
 #[tokio::test]
@@ -664,6 +839,19 @@ async fn email_change_requests_a_code_and_confirms_it() {
     let m = app.sign_in("echange").await;
     let t = Some(m.access.as_str());
     let new_email = oxb_kernel_testkit::email("echange-new");
+    // SEC-9: no step-up, no email change
+    refused(
+        &app.call(
+            "POST",
+            "/v1/me/email-change",
+            t,
+            Some(json!({"newEmail": new_email})),
+        )
+        .await,
+        403,
+        "STEP_UP_REQUIRED",
+    );
+    app.step_up(&m).await;
     refused(
         &app.call(
             "POST",
@@ -726,6 +914,7 @@ async fn email_change_requests_a_code_and_confirms_it() {
     );
     // the address is taken now: another member cannot move onto it
     let other = app.sign_in("echange-other").await;
+    app.step_up(&other).await;
     let r = app
         .call(
             "POST",

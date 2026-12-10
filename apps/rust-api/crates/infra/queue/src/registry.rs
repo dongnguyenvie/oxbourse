@@ -1,5 +1,5 @@
 //! `JobRegistry`: the handlers and schedules modules register in `jobs(&mut JobRegistry)`
-//! (ENG-485, ENG-486, ENG-588).
+//! (ENG-588).
 
 use std::collections::BTreeMap;
 use std::future::Future;
@@ -117,7 +117,7 @@ impl JobRegistry {
         self
     }
 
-    /// Adds a cron schedule (ENG-486). `id` names it and dedupes its ticks across processes;
+    /// Adds a cron schedule (ENG-588). `id` names it and dedupes its ticks across processes;
     /// `spec` is a 5-field cron (`min hour dom month dow`) in UTC, or 6 fields with seconds first;
     /// each tick enqueues `job` with `payload`.
     pub fn schedule<P: Serialize>(
@@ -134,10 +134,7 @@ impl JobRegistry {
                 reason: "duplicate or empty id".into(),
             });
         }
-        let cron = parse_cron(spec).map_err(|reason| QueueError::InvalidSchedule {
-            id: id.to_owned(),
-            reason,
-        })?;
+        let cron = parse_cron(id, spec)?;
         let payload =
             serde_json::to_value(payload).map_err(|e| QueueError::Payload(e.to_string()))?;
         self.schedules.push(ScheduleEntry {
@@ -195,19 +192,21 @@ impl JobRegistry {
 }
 
 /// Parses a 5-field spec (seconds = 0 prepended) or a 6/7-field one.
-fn parse_cron(spec: &str) -> Result<Schedule, String> {
+fn parse_cron(id: &str, spec: &str) -> Result<Schedule, QueueError> {
     let fields = spec.split_whitespace().count();
     let full = if fields == 5 {
         format!("0 {spec}")
     } else {
         spec.to_owned()
     };
-    Schedule::from_str(&full).map_err(|e| e.to_string())
+    Schedule::from_str(&full).map_err(|e| QueueError::InvalidSchedule {
+        id: id.to_owned(),
+        reason: e.to_string(),
+    })
 }
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used, clippy::expect_used)]
     use super::*;
     use crate::job::JobError;
 

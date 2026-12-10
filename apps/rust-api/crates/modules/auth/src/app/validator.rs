@@ -105,9 +105,9 @@ impl UseCases {
             .touch_last_active(self.db.conn(), user_id, LAST_ACTIVE_THROTTLE)
             .await
         {
-            tracing::warn!(user_id, error = %e, "auth: last active not stored");
+            tracing::warn!(member_id = %user_id, error = %e, "auth: last active not stored");
             if let Err(e) = self.cache.delete(&[key.as_str()]).await {
-                tracing::warn!(user_id, error = %e, "auth: last active claim not released");
+                tracing::warn!(member_id = %user_id, error = %e, "auth: last active claim not released");
             }
         }
     }
@@ -118,6 +118,7 @@ mod tests {
     use crate::app::testing::{Harness, member, session_row};
     use chrono::TimeDelta;
     use oxb_infra_security::{Claims, TokenProvider};
+    use oxb_kernel_core::Clock;
     use oxb_kernel_core::enums::MemberStatus;
     use std::sync::atomic::Ordering;
 
@@ -178,7 +179,7 @@ mod tests {
         // a revoked session
         let h = Harness::new();
         ready(&h, "ACTIVE");
-        h.repo.sessions.lock().unwrap()[0].revoked_at = Some(h.clock.0.lock().unwrap().to_owned());
+        h.repo.sessions.lock().unwrap()[0].revoked_at = Some(h.clock.now());
         let t = h.cases.sign_access("u1", "s1").unwrap().value;
         unauthenticated(h.cases.validate_member_token(&t).await.unwrap_err());
         // an unknown member, and a suspended, banned or deleted one

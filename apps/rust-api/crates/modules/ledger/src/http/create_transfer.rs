@@ -15,7 +15,7 @@ use oxb_mod_ledger_port::Book;
 // The body of `createTransfer` (LED-30).
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct CreateTransferBody {
+pub struct CreateTransferRequest {
     /// The ledger asset (WAL-3)
     #[schema(format = Uuid)]
     asset_id: String,
@@ -37,7 +37,7 @@ pub struct CreateTransferBody {
 // The response of `createTransfer`.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct CreateTransferOutputBody {
+pub struct CreateTransferResponse {
     /// The `transfer` journal entry
     #[schema(format = Uuid)]
     entry_id: String,
@@ -56,15 +56,15 @@ pub struct CreateTransferOutputBody {
     summary = "Move available funds between the member's own wallets",
     security(("memberBearer" = [])),
     params(("Idempotency-Key" = String, Header, description = "1 to 128 printable ASCII characters; a repeat returns the first result (XAP-2)")),
-    request_body = CreateTransferBody,
-    responses((status = 200, description = "OK", body = CreateTransferOutputBody))
+    request_body = CreateTransferRequest,
+    responses((status = 200, description = "OK", body = CreateTransferResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn create_transfer(
     State(cases): State<Arc<UseCases>>,
     auth: MemberAuth,
     headers: HeaderMap,
-    Json(body): Json<CreateTransferBody>,
-) -> HttpResult<Json<CreateTransferOutputBody>> {
+    Json(body): Json<CreateTransferRequest>,
+) -> HttpResult<Json<CreateTransferResponse>> {
     let key = idempotency_key(&headers)?;
     let amount = amount("body.amount", &body.amount)?;
     if amount.minor() <= 0 {
@@ -81,7 +81,7 @@ pub(super) async fn create_transfer(
             idempotency_key: key,
         })
         .await?;
-    Ok(Json(CreateTransferOutputBody {
+    Ok(Json(CreateTransferResponse {
         entry_id: out.entry_id.to_string(),
         created_at_unix_ms: out.created_at_unix_ms,
         replayed: out.replayed,

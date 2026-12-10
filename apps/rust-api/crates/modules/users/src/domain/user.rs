@@ -51,7 +51,7 @@ pub(super) fn step_name(s: OnboardingStep) -> &'static str {
     s.as_str()
 }
 
-/// The member's email unless it is a placeholder (`*.invalid`, ACC-152): `None` then.
+/// The member's email unless it is a placeholder (`*.invalid`, ACC-23): `None` then.
 pub fn contact_email(u: &User) -> Option<&str> {
     (!u.email.ends_with(".invalid")).then_some(u.email.as_str())
 }
