@@ -46,7 +46,7 @@ let volumeSeries: ISeriesApi<'Histogram'> | null = null;
 let colors: ChartColors | null = null;
 let strikeLine: IPriceLine | null = null;
 /** Held until the library is loaded, so history that arrives first is not lost. */
-let pending: ChartCandle[] | null = null;
+let pending: { candles: ChartCandle[]; kind: CandleKind } | null = null;
 
 const toCandle = (c: ChartCandle): CandlestickData => ({
   time: c.time as UTCTimestamp,
@@ -62,23 +62,23 @@ const toVolume = (c: ChartCandle): HistogramData => ({
   color: `${c.close >= c.open ? colors?.up : colors?.down}`,
 });
 
-function showHistory(candles: ChartCandle[]) {
+function showHistory(candles: ChartCandle[], kind: CandleKind) {
   if (!candleSeries || !volumeSeries) {
-    pending = candles;
+    pending = { candles, kind };
     return;
   }
   candleSeries.setData(candles.map(toCandle));
   // Index candles carry no volume (MKD-11): the volume bars show for market candles only.
-  volumeSeries.setData(props.kind === 'market' ? candles.map(toVolume) : []);
+  volumeSeries.setData(kind === 'market' ? candles.map(toVolume) : []);
   chart?.timeScale().fitContent();
 }
 
-function showCandle(candle: ChartCandle) {
+function showCandle(candle: ChartCandle, kind: CandleKind) {
   candleSeries?.update(toCandle(candle));
-  if (props.kind === 'market') volumeSeries?.update(toVolume(candle));
+  if (kind === 'market') volumeSeries?.update(toVolume(candle));
 }
 
-const { loading, failure, refresh } = useCandleFeed(
+const { loading, failure, refresh, shownKind } = useCandleFeed(
   { symbol: () => props.symbol, interval: () => interval.value, kind: () => props.kind },
   { onHistory: showHistory, onCandle: showCandle },
 );
@@ -137,7 +137,7 @@ onMounted(async () => {
   applyColors();
   applyStrike();
   if (pending) {
-    showHistory(pending);
+    showHistory(pending.candles, pending.kind);
     pending = null;
   }
 });
@@ -179,6 +179,9 @@ onBeforeUnmount(() => {
       <div ref="host" class="size-full" role="img" :aria-label="$t('chart.label', { symbol })" />
       <Skeleton v-if="loading" class="absolute inset-0" />
     </div>
+    <p v-if="!loading && shownKind !== kind" class="text-xs text-muted-foreground">
+      {{ $t('chart.indexUntilFirstTrade') }}
+    </p>
     <div v-if="failure" class="flex items-center justify-between gap-2">
       <SharedFormError :message="errorMessage(failure)" />
       <Button type="button" size="sm" variant="outline" @click="refresh()">{{ $t('chart.retry') }}</Button>

@@ -182,28 +182,29 @@ mod tests {
     use crate::{PublisherExt, Relay, listen};
     use oxb_kernel_testkit::{QueueFail, RecordingQueue};
 
-    static LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
-
+    /// A test's own database (ENG-610): no other test or process relays its outbox rows.
     struct Rig {
         db: Db,
-        _guard: tokio::sync::MutexGuard<'static, ()>,
+        own: oxb_kernel_testkit::IsolatedDb,
+    }
+
+    impl Rig {
+        async fn done(self) {
+            drop(self.db);
+            self.own.drop_database().await;
+        }
     }
 
     async fn rig() -> Option<Rig> {
-        let Some(url) = std::env::var("DATABASE_URL").ok().filter(|u| !u.is_empty()) else {
-            eprintln!("skipped: DATABASE_URL is not set");
+        let Some(own) = oxb_kernel_testkit::isolated_db().await else {
+            eprintln!("skipped: TEST_DATABASE_URL is not set");
             return None;
         };
-        let guard = LOCK.lock().await;
-        let mut opts = DbOptions::new(url);
+        let mut opts = DbOptions::new(own.url().to_owned());
         opts.max_connections = 6;
         opts.min_connections = 0;
         let db = Db::connect_lazy(&opts).unwrap();
-        sqlx::query("DELETE FROM outbox_events")
-            .execute(db.pool())
-            .await
-            .expect("outbox_events exists: run `oxb_bin_cli migrate`");
-        Some(Rig { db, _guard: guard })
+        Some(Rig { db, own })
     }
 
     fn outbox(rig: &Rig, q: &Arc<RecordingQueue>) -> Arc<PostgresOutbox> {
@@ -302,6 +303,7 @@ mod tests {
             .publish(&mut tx, "a.b", serde_json::json!("a\u{0}b"))
             .await;
         assert!(matches!(res, Err(EventsError::Db(_))), "{res:?}");
+        rig.done().await;
     }
 
     #[tokio::test]
@@ -329,6 +331,7 @@ mod tests {
             .unwrap();
         tx.rollback().await.unwrap();
         assert!(!woke(out.clone()).await, "a rollback wakes nobody");
+        rig.done().await;
     }
 
     #[tokio::test]
@@ -366,6 +369,7 @@ mod tests {
             "relayed rows are not claimed again"
         );
         assert_eq!(q.names().len(), 2);
+        rig.done().await;
     }
 
     #[tokio::test]
@@ -402,6 +406,7 @@ mod tests {
             count(&rig.db, "relayed_at IS NOT NULL AND attempts = 2").await,
             1
         );
+        rig.done().await;
     }
 
     #[tokio::test]
@@ -444,6 +449,7 @@ mod tests {
         assert_eq!(ids.len(), n, "no event was relayed twice");
         assert_eq!(n, total);
         assert_eq!(count(&rig.db, "relayed_at IS NULL").await, 0);
+        rig.done().await;
     }
 
     #[tokio::test]
@@ -479,6 +485,7 @@ mod tests {
             2,
             "recent and unrelayed rows stay"
         );
+        rig.done().await;
     }
 
     #[tokio::test]
@@ -500,6 +507,7 @@ mod tests {
         }
         relay.shutdown(Duration::from_secs(2)).await;
         assert_eq!(q.names(), ["audit.on-a-b"]);
+        rig.done().await;
     }
 
     #[tokio::test]
@@ -564,5 +572,6 @@ mod tests {
         assert_eq!(got[0].0, "m1");
         assert_eq!(got[1].0, "m2");
         assert_eq!(count(&rig.db, "relayed_at IS NOT NULL").await, 2);
+        rig.done().await;
     }
 }
