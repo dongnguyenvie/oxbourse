@@ -58,7 +58,52 @@ async function cancelAll() {
           {{ $t('futuresTrade.orders.cancelAll') }}
         </Button>
       </div>
-      <div class="overflow-x-auto">
+      <!-- XUI-30: a card per order below `sm`, the table from `sm` up. -->
+      <ul class="flex flex-col sm:hidden" data-testid="order-cards">
+        <li
+          v-for="o in orders.rows.value"
+          :key="o.orderId"
+          class="flex items-center justify-between gap-3 border-t border-border py-2 text-xs first:border-t-0"
+        >
+          <div class="flex min-w-0 flex-col gap-0.5">
+            <p>
+              <span class="font-semibold" :class="o.side === 'BUY' ? 'text-success' : 'text-destructive'">{{
+                $t(`futuresTrade.form.side.${o.side}`)
+              }}</span>
+              {{ $t(`futuresTrade.orders.types.${o.type}`) }}
+              <span v-if="o.reduceOnly || o.closePosition" class="text-muted-foreground">
+                · {{ $t('futuresTrade.form.reduceOnly') }}
+              </span>
+            </p>
+            <p class="num">
+              {{ o.closePosition ? $t('futuresTrade.orders.wholePosition') : o.quantity }}
+              <span class="text-muted-foreground">@</span> {{ o.price ?? o.stopPrice ?? '—' }}
+            </p>
+            <p class="text-muted-foreground">
+              {{ fmt.dateTime(o.createdAt) }} · {{ $t(`futuresTrade.orders.statuses.${o.status}`) }}
+            </p>
+          </div>
+          <Button
+            v-if="isCancellable(o.status)"
+            type="button"
+            variant="outline"
+            size="sm"
+            class="shrink-0"
+            :disabled="orders.cancelling.value !== null"
+            :aria-label="
+              $t('futuresTrade.orders.cancelOrder', {
+                side: $t(`futuresTrade.form.side.${o.side}`),
+                symbol: o.symbol,
+                quantity: o.quantity,
+              })
+            "
+            @click="cancel(o.orderId)"
+          >
+            {{ $t('futuresTrade.orders.cancel') }}
+          </Button>
+        </li>
+      </ul>
+      <div class="hidden overflow-x-auto sm:block">
         <Table>
           <TableHeader>
             <TableRow>

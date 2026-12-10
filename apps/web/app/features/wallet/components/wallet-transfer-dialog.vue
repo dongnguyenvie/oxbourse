@@ -16,7 +16,7 @@ import {
 import { Input } from '~/shared/ui/input';
 import { Label } from '~/shared/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~/shared/ui/select';
-import { toDisplay } from '@repo/core';
+import { formatAssetAmount } from '~/shared/utils/format-amount';
 import { useWalletTransfer } from '../composables/use-wallet-transfer';
 import type { WalletState } from '../composables/use-wallet';
 import { WALLET_TYPES, type WalletType } from '../wallet-types';
@@ -40,7 +40,13 @@ const amount = ref('');
 
 const asset = computed(() => props.wallet.assets.value.find((a) => a.id === assetId.value) ?? null);
 const available = computed(() =>
-  asset.value ? toDisplay(props.wallet.availableMinor(asset.value.id, from.value), asset.value.scale) : '',
+  asset.value
+    ? formatAssetAmount(
+        props.wallet.availableMinor(asset.value.id, from.value),
+        asset.value.scale,
+        asset.value.code,
+      )
+    : '',
 );
 const message = computed(() => walletError(transfer.failure.value));
 const canSubmit = computed(

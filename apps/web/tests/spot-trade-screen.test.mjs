@@ -38,7 +38,7 @@ test('a market with no trades charts the index candles (XUI-2)', async () => {
 });
 
 test('the spot header shows the index price until the market has a last price (XUI-4)', () => {
-  assert.match(view('spot'), /lastPrice \?\? indexPrice \?\? '—'/);
+  assert.match(view('spot'), /formatDecimal\(lastPrice \?\? indexPrice\)/);
   assert.match(view('spot'), /spotTrade\.indexPrice/);
   assert.match(read('app/features/spot-market/composables/use-index-price.ts'), /`index\.\$\{next\}`/);
 });

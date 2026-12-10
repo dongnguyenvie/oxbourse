@@ -21,7 +21,7 @@ export interface WalletAsset {
   withdrawChains: number[];
 }
 
-/** One balance line, amounts already formatted from decimal strings (XUI-7, EXC-12). */
+/** One balance line, amounts already formatted at the display decimals (XUI-7, XUI-30, EXC-12). */
 export interface WalletBalanceRow {
   assetId: string;
   code: string;
@@ -29,6 +29,8 @@ export interface WalletBalanceRow {
   walletType: WalletType;
   /** Spendable, in minor units (bigint-safe string). */
   availableMinor: string;
+  /** In open orders, in minor units (bigint-safe string). */
+  lockedMinor: string;
   available: string;
   locked: string;
   /** True when the available amount is zero. */

@@ -32,9 +32,12 @@ function result(round: BinaryRoundRow): 'up' | 'down' | 'tie' | 'void' {
         :key="round.id"
         class="flex items-center justify-between gap-2 py-1.5"
       >
-        <span class="num text-muted-foreground">{{ fmt.time(round.locksAt) }}</span>
-        <span class="num">{{ formatPrice(round.openPrice) }} → {{ formatPrice(round.closePrice) }}</span>
+        <span class="num w-16 shrink-0 text-muted-foreground">{{ fmt.time(round.locksAt) }}</span>
+        <span class="num min-w-0 flex-1 text-right"
+          >{{ formatPrice(round.openPrice) }} → {{ formatPrice(round.closePrice) }}</span
+        >
         <Badge
+          class="w-20 shrink-0 justify-center"
           variant="soft"
           :tone="result(round) === 'up' ? 'success' : result(round) === 'down' ? 'danger' : 'muted'"
         >
