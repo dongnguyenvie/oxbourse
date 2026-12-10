@@ -1,4 +1,4 @@
-//! `AdminSetLeadPortfolioCaps`: `PATCH /v1/admin/copytrading/lead-portfolios/{id}/caps` (CPY-50).
+//! `adminSetLeadPortfolioCaps`: `PATCH /v1/admin/copytrading/lead-portfolios/{id}/caps` (CPY-50).
 
 use std::sync::Arc;
 
@@ -8,17 +8,17 @@ use serde::Deserialize;
 use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
 
-use super::admin_schemas::{AdminLeadPortfolioBody, meta};
+use super::admin_schemas::{AdminLeadPortfolioResponse, meta};
 use crate::app::{AdminSetLeadPortfolioCapsInput, UseCases};
 
-// The path of `AdminSetLeadPortfolioCaps`.
+// The path of `adminSetLeadPortfolioCaps`.
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Path)]
 pub struct AdminSetLeadPortfolioCapsPath {
     id: Uuid,
 }
 
-// The body of `AdminSetLeadPortfolioCaps`.
+// The body of `adminSetLeadPortfolioCaps`.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AdminSetLeadPortfolioCapsRequest {
@@ -33,13 +33,19 @@ pub struct AdminSetLeadPortfolioCapsRequest {
 #[utoipa::path(
     patch,
     path = "/admin/copytrading/lead-portfolios/{id}/caps",
-    operation_id = "AdminSetLeadPortfolioCaps",
+    operation_id = "adminSetLeadPortfolioCaps",
     tag = "admin-copytrading",
     summary = "Set the staff cap on a portfolio's max copiers",
     security(("adminBearer" = [])),
     params(AdminSetLeadPortfolioCapsPath),
     request_body = AdminSetLeadPortfolioCapsRequest,
-    responses((status = 200, description = "OK", body = AdminLeadPortfolioBody))
+    responses(
+        (status = 200, description = "OK", body = AdminLeadPortfolioResponse),
+        oxb_kernel_http::openapi::Unauthorized,
+        oxb_kernel_http::openapi::PermissionRequired,
+        (status = 404, description = "No such lead portfolio: NOT_FOUND", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::ValidationFailed
+    )
 )]
 pub(super) async fn admin_set_lead_portfolio_caps(
     State(cases): State<Arc<UseCases>>,
@@ -47,7 +53,7 @@ pub(super) async fn admin_set_lead_portfolio_caps(
     ctx: RequestContext,
     Path(path): Path<AdminSetLeadPortfolioCapsPath>,
     Json(body): Json<AdminSetLeadPortfolioCapsRequest>,
-) -> HttpResult<Json<AdminLeadPortfolioBody>> {
+) -> HttpResult<Json<AdminLeadPortfolioResponse>> {
     let out = cases
         .admin_set_lead_portfolio_caps(
             &admin,

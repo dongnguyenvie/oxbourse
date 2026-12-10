@@ -8,7 +8,7 @@ use serde::Deserialize;
 use utoipa::IntoParams;
 use uuid::Uuid;
 
-use super::copy_wallet_schemas::CopyWalletBody;
+use super::copy_wallet_schemas::CopyWalletResponse;
 use super::schemas::member_id;
 use crate::app::UseCases;
 
@@ -29,13 +29,19 @@ pub struct GetMyCopyWalletPath {
     summary = "My copy wallet on a portfolio, with equity and PnL",
     security(("memberBearer" = [])),
     params(GetMyCopyWalletPath),
-    responses((status = 200, description = "OK", body = CopyWalletBody))
+    responses(
+        (status = 200, description = "OK", body = CopyWalletResponse),
+        oxb_kernel_http::openapi::Unauthorized,
+        (status = 404, description = "I never followed the portfolio: NOT_FOUND", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::ValidationFailed,
+        (status = 503, description = "The engine's or the risk service's logs cannot be reached: ENGINE_UNAVAILABLE", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema)
+    )
 )]
 pub(super) async fn get_my_copy_wallet(
     State(cases): State<Arc<UseCases>>,
     auth: MemberAuth,
     Path(p): Path<GetMyCopyWalletPath>,
-) -> HttpResult<Json<CopyWalletBody>> {
+) -> HttpResult<Json<CopyWalletResponse>> {
     let wallet = cases
         .get_my_copy_wallet(member_id(&auth)?, p.portfolio_id)
         .await?;

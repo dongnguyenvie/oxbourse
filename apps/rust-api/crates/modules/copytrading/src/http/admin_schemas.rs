@@ -77,6 +77,21 @@ impl From<AdminLeadApplication> for AdminLeadApplicationBody {
     }
 }
 
+// A single application answer of staff (ENG-60, CPY-77): `{ application }`.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AdminLeadApplicationResponse {
+    pub application: AdminLeadApplicationBody,
+}
+
+impl From<AdminLeadApplication> for AdminLeadApplicationResponse {
+    fn from(v: AdminLeadApplication) -> Self {
+        Self {
+            application: v.into(),
+        }
+    }
+}
+
 // A page of lead applications (ENG-61).
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -136,6 +151,21 @@ impl From<AdminLeadPortfolio> for AdminLeadPortfolioBody {
             moderation_reason: a.moderation_reason,
             created_at: p.created_at,
             updated_at: p.updated_at,
+        }
+    }
+}
+
+// A single portfolio answer of staff (ENG-60, CPY-77): `{ portfolio }`.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AdminLeadPortfolioResponse {
+    pub portfolio: AdminLeadPortfolioBody,
+}
+
+impl From<AdminLeadPortfolio> for AdminLeadPortfolioResponse {
+    fn from(v: AdminLeadPortfolio) -> Self {
+        Self {
+            portfolio: v.into(),
         }
     }
 }

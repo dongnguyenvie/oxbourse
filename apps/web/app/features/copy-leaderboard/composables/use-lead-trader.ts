@@ -11,7 +11,7 @@ export function useLeadTrader(portfolioId: () => string) {
 
   async function refresh() {
     try {
-      trader.value = await getLeadTrader(portfolioId());
+      trader.value = (await getLeadTrader(portfolioId())).leadTrader;
       loaded.value = true;
       failure.value = null;
     } catch (e) {

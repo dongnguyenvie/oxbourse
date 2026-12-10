@@ -47,22 +47,22 @@ async fn every_native_order_operation_is_rate_limited() {
         (
             "placeMyLeadPortfolioOrder",
             "POST",
-            "/v1/copy/lead-portfolio/me/orders",
+            "/v1/copy/lead-portfolios/me/orders",
         ),
         (
             "cancelMyLeadPortfolioOrder",
             "DELETE",
-            "/v1/copy/lead-portfolio/me/orders/1",
+            "/v1/copy/lead-portfolios/me/orders/1",
         ),
         (
             "cancelAllMyLeadPortfolioOrders",
             "DELETE",
-            "/v1/copy/lead-portfolio/me/orders",
+            "/v1/copy/lead-portfolios/me/orders",
         ),
         (
             "closeMyLeadPortfolioPosition",
             "POST",
-            "/v1/copy/lead-portfolio/me/positions/BTCUSDTPERP/close",
+            "/v1/copy/lead-portfolios/me/positions/BTCUSDTPERP/close",
         ),
     ];
     let mut unlimited = Vec::new();

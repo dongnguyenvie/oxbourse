@@ -1,4 +1,4 @@
-//! `AdminRestoreLeadPortfolio`: `POST /v1/admin/copytrading/lead-portfolios/{id}/restore` (CPY-50).
+//! `adminRestoreLeadPortfolio`: `POST /v1/admin/copytrading/lead-portfolios/{id}/restore` (CPY-50).
 
 use std::sync::Arc;
 
@@ -8,17 +8,17 @@ use serde::Deserialize;
 use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
 
-use super::admin_schemas::{AdminLeadPortfolioBody, meta};
+use super::admin_schemas::{AdminLeadPortfolioResponse, meta};
 use crate::app::{AdminRestoreLeadPortfolioInput, UseCases};
 
-// The path of `AdminRestoreLeadPortfolio`.
+// The path of `adminRestoreLeadPortfolio`.
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Path)]
 pub struct AdminRestoreLeadPortfolioPath {
     id: Uuid,
 }
 
-// The body of `AdminRestoreLeadPortfolio`.
+// The body of `adminRestoreLeadPortfolio`.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AdminRestoreLeadPortfolioRequest {
@@ -30,13 +30,19 @@ pub struct AdminRestoreLeadPortfolioRequest {
 #[utoipa::path(
     post,
     path = "/admin/copytrading/lead-portfolios/{id}/restore",
-    operation_id = "AdminRestoreLeadPortfolio",
+    operation_id = "adminRestoreLeadPortfolio",
     tag = "admin-copytrading",
     summary = "Lift the suspension of a lead trader",
     security(("adminBearer" = [])),
     params(AdminRestoreLeadPortfolioPath),
     request_body = AdminRestoreLeadPortfolioRequest,
-    responses((status = 200, description = "OK", body = AdminLeadPortfolioBody))
+    responses(
+        (status = 200, description = "OK", body = AdminLeadPortfolioResponse),
+        oxb_kernel_http::openapi::Unauthorized,
+        oxb_kernel_http::openapi::PermissionRequired,
+        (status = 404, description = "No such lead portfolio: NOT_FOUND", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::ValidationFailed
+    )
 )]
 pub(super) async fn admin_restore_lead_portfolio(
     State(cases): State<Arc<UseCases>>,
@@ -44,7 +50,7 @@ pub(super) async fn admin_restore_lead_portfolio(
     ctx: RequestContext,
     Path(path): Path<AdminRestoreLeadPortfolioPath>,
     Json(body): Json<AdminRestoreLeadPortfolioRequest>,
-) -> HttpResult<Json<AdminLeadPortfolioBody>> {
+) -> HttpResult<Json<AdminLeadPortfolioResponse>> {
     let out = cases
         .admin_restore_lead_portfolio(
             &admin,
