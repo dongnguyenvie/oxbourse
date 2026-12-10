@@ -3,17 +3,24 @@
 //! under `/v1`.
 
 mod accept_consent;
+mod auth_methods;
+mod change_password;
+mod my_password;
 mod my_sessions;
 mod refresh_session;
 mod request_email_otp;
 mod request_step_up_otp;
 mod revoke_session;
 mod schemas;
+mod set_password;
 mod sign_in_with_google;
+mod sign_in_with_password;
 mod sign_out;
 mod sign_out_everywhere;
+mod sign_up_with_password;
 mod verify_email_otp;
 mod verify_step_up_otp;
+mod verify_step_up_password;
 
 use std::sync::Arc;
 
@@ -35,6 +42,13 @@ pub fn router(cases: Arc<UseCases>) -> ModuleRouter {
         .routes(routes!(sign_in_with_google::sign_in_with_google))
         .routes(routes!(request_step_up_otp::request_step_up_otp))
         .routes(routes!(verify_step_up_otp::verify_step_up_otp))
+        .routes(routes!(auth_methods::auth_methods))
+        .routes(routes!(sign_up_with_password::sign_up_with_password))
+        .routes(routes!(sign_in_with_password::sign_in_with_password))
+        .routes(routes!(my_password::my_password))
+        .routes(routes!(set_password::set_password))
+        .routes(routes!(change_password::change_password))
+        .routes(routes!(verify_step_up_password::verify_step_up_password))
         // gen:operations
         .with_state(cases)
 }

@@ -39,6 +39,7 @@ pub struct FakeRepo {
     pub consents: Mutex<Vec<Consent>>,
     pub consent_reads: Mutex<usize>,
     pub identities: Mutex<Vec<Identity>>,
+    pub passwords: Mutex<std::collections::HashMap<String, String>>,
 }
 
 #[async_trait]
@@ -266,6 +267,42 @@ impl Repository for FakeRepo {
     }
     async fn email_taken(&self, _: Conn<'_>, _: &str, _: &str) -> Result<bool, DbError> {
         unimplemented!()
+    }
+    async fn mark_identity_verified(
+        &self,
+        _: Conn<'_>,
+        id: &str,
+        _: DateTime<Utc>,
+    ) -> Result<(), DbError> {
+        for i in self.identities.lock().unwrap().iter_mut() {
+            if i.id == id {
+                i.email_verified = true;
+            }
+        }
+        Ok(())
+    }
+    async fn find_password_hash(
+        &self,
+        _: Conn<'_>,
+        user_id: &str,
+    ) -> Result<Option<String>, DbError> {
+        Ok(self.passwords.lock().unwrap().get(user_id).cloned())
+    }
+    async fn set_password_hash(
+        &self,
+        _: Conn<'_>,
+        user_id: &str,
+        hash: &str,
+        _: DateTime<Utc>,
+    ) -> Result<(), DbError> {
+        self.passwords
+            .lock()
+            .unwrap()
+            .insert(user_id.to_owned(), hash.to_owned());
+        Ok(())
+    }
+    async fn delete_password_hash(&self, _: Conn<'_>, user_id: &str) -> Result<bool, DbError> {
+        Ok(self.passwords.lock().unwrap().remove(user_id).is_some())
     }
     async fn purge_member(&self, _: Conn<'_>, _: &str) -> Result<(), DbError> {
         unimplemented!()
@@ -561,6 +598,21 @@ pub struct Harness {
     pub jobs: Arc<RecordingQueue>,
 }
 
+/// Argon2id with test costs on the bounded pool: the real algorithm, fast enough for unit tests.
+pub fn cheap_hasher() -> Arc<dyn oxb_infra_security::PasswordHashing> {
+    use oxb_infra_security::{Argon2idHasher, BoundedHasher, Bounds, Params};
+    Arc::new(BoundedHasher::new(
+        Arc::new(Argon2idHasher::new(Params {
+            memory: 1024,
+            time: 1,
+            threads: 1,
+            salt_len: 16,
+            key_len: 32,
+        })),
+        Bounds::default(),
+    ))
+}
+
 /// A pool nothing can reach.
 fn unreachable_db() -> Db {
     let mut opts = DbOptions::new("postgres://u:p@127.0.0.1:1/none");
@@ -583,6 +635,17 @@ impl Harness {
         Self::with_db_and(IdpSettings::default())
     }
 
+    /// [`Harness::with_db`] with the sign-in methods `(password, email codes)` (ACC-197).
+    pub fn with_db_methods(password: bool, email_code: bool) -> Option<Self> {
+        Some(Self::build_methods(
+            IdpSettings::default(),
+            oxb_kernel_testkit::db()?,
+            true,
+            true,
+            (password, email_code),
+        ))
+    }
+
     /// [`Harness::with_db`] with provider settings.
     pub fn with_db_and(idp: IdpSettings) -> Option<Self> {
         Some(Self::build_with(idp, oxb_kernel_testkit::db()?, true, true))
@@ -599,6 +662,27 @@ impl Harness {
     }
 
     fn build_with(idp: IdpSettings, db: Db, inline: bool, templates: bool) -> Self {
+        Self::build_methods(idp, db, inline, templates, (true, true))
+    }
+
+    /// The default harness with the sign-in methods `(password, email codes)` (ACC-197).
+    pub fn with_methods(password: bool, email_code: bool) -> Self {
+        Self::build_methods(
+            IdpSettings::default(),
+            unreachable_db(),
+            true,
+            true,
+            (password, email_code),
+        )
+    }
+
+    fn build_methods(
+        idp: IdpSettings,
+        db: Db,
+        inline: bool,
+        templates: bool,
+        methods: (bool, bool),
+    ) -> Self {
         let repo = Arc::new(FakeRepo::default());
         let clock = clock_at_noon();
         let cache = Arc::new(MemoryCache::new(1000));
@@ -636,11 +720,14 @@ impl Harness {
             )),
             jobs: jobs.clone(),
             analytics: Arc::new(NoopAnalytics),
+            hasher: cheap_hasher(),
             settings: Settings {
                 access_ttl: Duration::from_secs(900),
                 refresh_ttl: Duration::from_secs(86400),
                 max_sessions: 5,
                 otp_secret: "secret".into(),
+                password_enabled: methods.0,
+                email_code_enabled: methods.1,
             },
             consents: Arc::new(ConsentProvider::new(
                 repo.clone(),

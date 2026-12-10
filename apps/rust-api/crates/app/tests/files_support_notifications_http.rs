@@ -45,6 +45,7 @@ async fn app() -> Option<App> {
     let pairs = [
         ("DATABASE_URL", url.as_str()),
         ("AUTH_OTP_SECRET", "otp-secret-otp-secret-otp-secret"),
+        ("AUTH_EMAIL_CODE_ENABLED", "true"),
         ("SMTP_HOST", ""),
         ("S3_BUCKET", "test-bucket"),
         ("S3_ACCESS_KEY_ID", "test"),

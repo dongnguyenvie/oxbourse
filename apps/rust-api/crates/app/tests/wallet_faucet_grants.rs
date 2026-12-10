@@ -94,6 +94,7 @@ async fn one_faucet_grant_stops_every_withdrawal_with_the_flag_off() {
     let app = admin_common::app_with(&[
         ("DATABASE_URL", db.url()),
         ("AUTH_OTP_SECRET", "otp-secret-otp-secret-otp-secret"),
+        ("AUTH_EMAIL_CODE_ENABLED", "true"),
         ("SMTP_HOST", ""),
         (
             "APP_ENCRYPTION_KEY",

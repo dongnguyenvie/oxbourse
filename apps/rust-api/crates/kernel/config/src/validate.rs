@@ -18,8 +18,12 @@ impl Config {
     pub(crate) fn validate(&self) -> Vec<ConfigError> {
         let mut errs = Vec::new();
         if self.is_production() {
+            // ACC-197: the OTP secret only matters while emailed codes are on.
             let required: [(&'static str, bool); 6] = [
-                ("AUTH_OTP_SECRET", self.auth.otp_secret.is_none()),
+                (
+                    "AUTH_OTP_SECRET",
+                    self.auth.email_code_enabled && self.auth.otp_secret.is_none(),
+                ),
                 ("APP_ENCRYPTION_KEY", self.auth.encryption_key.is_none()),
                 (
                     "MARKETING_UNSUBSCRIBE_SECRET",
@@ -67,12 +71,20 @@ impl Config {
                     reason: "issues demo money; production never runs the faucet (FCT-2)".into(),
                 });
             }
-            if self.mail.smtp_host.is_empty() {
+            // With emailed codes off (ACC-197) no mail carries a code, so a deployment without
+            // email delivery may log its mails.
+            if self.auth.email_code_enabled && self.mail.smtp_host.is_empty() {
                 errs.push(ConfigError::Required {
                     var: "SMTP_HOST",
                     when: "in production (an empty one logs mails, one-time codes included)",
                 });
             }
+        }
+        if !self.auth.password_enabled && !self.auth.email_code_enabled {
+            errs.push(ConfigError::Refused {
+                var: "AUTH_PASSWORD_ENABLED",
+                reason: "is false and so is AUTH_EMAIL_CODE_ENABLED: members could not sign in; turn at least one on (ACC-197)".into(),
+            });
         }
         self.validate_runtime(&mut errs);
         if self.drivers.deploy_mode == DeployMode::Cluster {

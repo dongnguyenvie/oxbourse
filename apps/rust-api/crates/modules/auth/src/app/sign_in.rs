@@ -1,6 +1,8 @@
 //! The sign-in flow the verify and provider use cases share: the ban list (ACC-70), finding,
 //! linking (ACC-15) or creating (ACC-10) the member, the session and the consent standing. The
-//! Google sign-in goes through [`UseCases::sign_in`] too (EXC-2).
+//! Google sign-in goes through [`UseCases::sign_in`] too (EXC-2), and so does a password sign-up
+//! (ACC-200, create only); a password sign-in of a known member takes
+//! [`UseCases::sign_in_member`] (ACC-199).
 
 use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
 use oxb_infra_observability::analytics::Props;
@@ -12,11 +14,12 @@ use oxb_mod_auth_port::{
 };
 use oxb_mod_users_port::{AuthMember, CreateAuthMemberError};
 
+use super::password::PasswordChange;
 use super::{LegalVersions, UseCases};
 use crate::domain::{
     Consent, DELETION_GRACE_DAYS, Identity, RESTORE_TOKEN_TTL, account_banned,
-    account_pending_deletion, assert_sign_in_allowed, canonical_email, identity_in_use,
-    invalid_id_token, new_opaque_token, non_empty, restore_key, to_auth_user,
+    account_pending_deletion, assert_sign_in_allowed, canonical_email, email_in_use,
+    identity_in_use, invalid_id_token, new_opaque_token, non_empty, restore_key, to_auth_user,
 };
 
 /// The consent, device and client of a sign-in.
@@ -35,6 +38,9 @@ pub struct VerifiedSignIn {
     pub email: Option<String>,
     pub email_verified: bool,
     pub name: Option<String>,
+    /// A password sign-up (ACC-200): the Argon2id hash stored with the new member. Such a sign-in
+    /// only creates: an existing account for the address answers `EMAIL_IN_USE`.
+    pub password_hash: Option<String>,
 }
 
 impl VerifiedSignIn {
@@ -49,6 +55,7 @@ impl VerifiedSignIn {
             email: v.email,
             email_verified: v.email_verified,
             name: v.name,
+            password_hash: None,
         }
     }
 }
@@ -126,12 +133,62 @@ impl UseCases {
             },
         };
 
+        let method = if v.password_hash.is_some() {
+            "password".to_owned()
+        } else {
+            v.provider.as_str().to_lowercase()
+        };
+        self.open_session(&member, is_new, &method, sc).await
+    }
+
+    /// Signs in a member a password already identified (ACC-199): the ban list by email, the
+    /// member's status (deleted, suspended, banned) as any sign-in, then a new session. Never
+    /// creates or links anything.
+    pub(crate) async fn sign_in_member(
+        &self,
+        user_id: &str,
+        email: &str,
+        sc: &SignInContext,
+    ) -> Result<AuthPayload, AppError> {
+        let q = BanListQuery {
+            email: canonical_email(email),
+            ..BanListQuery::default()
+        };
+        if self.ban_list.is_banned(&q).await? {
+            let offer = self.appeals.for_ban_list(&q).await;
+            return Err(with_appeal(account_banned(), offer));
+        }
+        let Some(member) = self.members.find(self.db.conn(), user_id).await? else {
+            return Err(crate::domain::invalid_credentials());
+        };
+        let now = self.clock.now();
+        if member.status == MemberStatus::Deleted.as_str() {
+            return Err(self.refuse_deleted(&member, now).await);
+        }
+        if let Err(e) = assert_sign_in_allowed(&member, now) {
+            if e.code() == codes::ACCOUNT_BANNED || e.code() == codes::ACCOUNT_SUSPENDED {
+                let offer = self.appeals.for_user(&member.id).await;
+                return Err(with_appeal(e, offer));
+            }
+            return Err(e);
+        }
+        self.open_session(&member, false, "password", sc).await
+    }
+
+    /// The session of a resolved member and the payload of a sign-in.
+    async fn open_session(
+        &self,
+        member: &AuthMember,
+        is_new: bool,
+        method: &str,
+        sc: &SignInContext,
+    ) -> Result<AuthPayload, AppError> {
         let mut tx = self.db.begin().await?;
         let issued = self
             .create_session(&mut tx, &member.id, &sc.device, &sc.meta)
             .await?;
         tx.commit().await?;
-        let method = v.provider.as_str().to_lowercase();
+        let method = method.to_owned();
         if is_new {
             let mut props = Props::new();
             props.insert("method".into(), method.clone().into());
@@ -142,12 +199,12 @@ impl UseCases {
         } else {
             !self.consents.has(&member.id).await?
         };
-        tracing::info!(member_id = %member.id, provider = %v.provider.as_str(), new = is_new, "auth: member signed in");
+        tracing::info!(member_id = %member.id, method = %method, new = is_new, "auth: member signed in");
         Ok(AuthPayload {
             access_token: issued.access.value,
             refresh_token: issued.refresh_token,
             access_token_expires_at: issued.access.expires_at,
-            user: to_auth_user(&member),
+            user: to_auth_user(member),
             is_new_user: is_new,
             needs_consent,
         })
@@ -175,6 +232,10 @@ impl UseCases {
             member = self.member_by_verified_email(email).await?;
         }
         let now = self.clock.now();
+        // ACC-200: a password sign-up never signs in to an existing account.
+        if v.password_hash.is_some() && (identity.is_some() || member.is_some()) {
+            return Err(email_in_use().into());
+        }
         let Some(mut member) = member else {
             return self.create_member(v, sc, now).await;
         };
@@ -193,6 +254,13 @@ impl UseCases {
                 .create_identity(self.db.conn(), &new_identity(&member.id, v, now))
                 .await?;
         }
+        if let Some(i) = &identity
+            && v.provider == AuthProvider::Email
+            && v.email_verified
+            && !i.email_verified
+        {
+            self.claim_unverified(&member.id, &i.id, now).await?;
+        }
         if member.name.is_none()
             && let Some(name) = &v.name
         {
@@ -202,6 +270,29 @@ impl UseCases {
             member.name = Some(name.clone());
         }
         Ok((member, false))
+    }
+
+    /// ACC-203: a code proved the inbox of an account a password sign-up made without
+    /// verification. The address is now verified; the password, which whoever signed up chose,
+    /// is removed and every session of the account ends, so a squatter keeps no way in.
+    async fn claim_unverified(
+        &self,
+        user_id: &str,
+        identity_id: &str,
+        now: DateTime<Utc>,
+    ) -> Result<(), AppError> {
+        let mut tx = self.db.begin().await?;
+        self.repo
+            .mark_identity_verified(tx.conn(), identity_id, now)
+            .await?;
+        if self.repo.delete_password_hash(tx.conn(), user_id).await? {
+            self.publish_password_changed(&mut tx, user_id, PasswordChange::Removed)
+                .await?;
+        }
+        tx.commit().await?;
+        self.revoke_all_sessions(user_id).await?;
+        tracing::info!(target: "security", member_id = %user_id, "auth: unverified email claimed by a code; password removed");
+        Ok(())
     }
 
     async fn member_by_verified_email(&self, email: &str) -> Result<Option<AuthMember>, AppError> {
@@ -269,9 +360,18 @@ impl UseCases {
             .create_identity(tx.conn(), &new_identity(&id, v, now))
             .await?;
         self.repo.create_consents(tx.conn(), &rows).await?;
+        let mut method = v.provider.as_str().to_lowercase();
+        if let Some(hash) = &v.password_hash {
+            self.repo
+                .set_password_hash(tx.conn(), &id, hash, now)
+                .await?;
+            self.publish_password_changed(&mut tx, &id, PasswordChange::Set)
+                .await?;
+            method = "password".to_owned();
+        }
         let event = SignedUp {
             user_id: id.clone(),
-            method: v.provider.as_str().to_lowercase(),
+            method,
         };
         if let Err(e) = self.publish_in_savepoint(&mut tx, &event).await {
             tracing::error!(member_id = %id, error = %e, "auth: auth.signedUp not stored");
@@ -360,6 +460,7 @@ mod tests {
             email: Some(addr.into()),
             email_verified: true,
             name: None,
+            password_hash: None,
         }
     }
 
@@ -390,6 +491,7 @@ mod tests {
             email: Some("A.B+x@Gmail.com".into()),
             email_verified: true,
             name: None,
+            password_hash: None,
         };
         for v in [email("a@x.io"), google] {
             let e = h.cases.sign_in(&v, &ctx).await.unwrap_err();

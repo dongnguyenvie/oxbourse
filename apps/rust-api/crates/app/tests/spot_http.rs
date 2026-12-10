@@ -218,6 +218,7 @@ async fn compat_sockets_close_when_the_consent_goes_stale() {
     let a = app_with(&[
         ("DATABASE_URL", own.url()),
         ("AUTH_OTP_SECRET", "otp-secret-otp-secret-otp-secret"),
+        ("AUTH_EMAIL_CODE_ENABLED", "true"),
         ("SMTP_HOST", ""),
         (
             "APP_ENCRYPTION_KEY",

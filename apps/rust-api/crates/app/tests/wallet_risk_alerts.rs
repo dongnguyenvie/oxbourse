@@ -30,10 +30,11 @@ const ETH: i128 = 1_000_000_000_000_000_000;
 const CHAIN_ID: i64 = 11_155_111;
 const USDT_ASSET: &str = "0192a000-0000-7000-8000-000000000002";
 
-fn pairs(url: &str) -> [(&str, &str); 4] {
+fn pairs(url: &str) -> [(&str, &str); 5] {
     [
         ("DATABASE_URL", url),
         ("AUTH_OTP_SECRET", OTP_SECRET),
+        ("AUTH_EMAIL_CODE_ENABLED", "true"),
         ("SMTP_HOST", ""),
         (
             "APP_ENCRYPTION_KEY",

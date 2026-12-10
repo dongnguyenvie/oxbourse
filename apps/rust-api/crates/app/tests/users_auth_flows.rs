@@ -230,6 +230,7 @@ fn config_with(port: u16, db: &str, idp: bool) -> Config {
         ("JWT_PRIVATE_KEY", private.as_str()),
         ("JWT_PUBLIC_KEY", public.as_str()),
         ("AUTH_OTP_SECRET", "rb-3-11-otp-secret-0123456789abcdef"),
+        ("AUTH_EMAIL_CODE_ENABLED", "true"),
         ("SMTP_HOST", ""),
         ("TRUST_PROXY_HOPS", "1"),
         ("S3_BUCKET", "oxb-test"),

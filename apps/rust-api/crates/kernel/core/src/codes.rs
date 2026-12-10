@@ -89,6 +89,12 @@ pub const EXPORT_RATE_LIMITED: &str = "EXPORT_RATE_LIMITED";
 pub const EXPORT_NOT_READY: &str = "EXPORT_NOT_READY";
 /// `EXPORT_EXPIRED`.
 pub const EXPORT_EXPIRED: &str = "EXPORT_EXPIRED";
+/// `AUTH_METHOD_DISABLED` (ACC-197): the sign-in method is switched off on this deployment.
+pub const AUTH_METHOD_DISABLED: &str = "AUTH_METHOD_DISABLED";
+/// `PASSWORD_ALREADY_SET` (ACC-201): `setPassword` on a member who has one; change it instead.
+pub const PASSWORD_ALREADY_SET: &str = "PASSWORD_ALREADY_SET";
+/// `PASSWORD_NOT_SET` (ACC-202, SEC-9): the member has no password to check.
+pub const PASSWORD_NOT_SET: &str = "PASSWORD_NOT_SET";
 /// `INVALID_CREDENTIALS`.
 pub const INVALID_CREDENTIALS: &str = "INVALID_CREDENTIALS";
 /// `ADMIN_LOCKED`.

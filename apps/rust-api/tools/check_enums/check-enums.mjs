@@ -50,6 +50,14 @@ const LIMITS = [
     rustConst: 'FAUCET_RATE_WINDOW_S',
   },
   ...COPY_LIMITS,
+  // ACC-198: the member password bounds the web checks too.
+  ...['MEMBER_PASSWORD_MIN_LENGTH', 'MEMBER_PASSWORD_MAX_LENGTH'].map((name) => ({
+    name,
+    tsFile: 'packages/core/src/constants/auth.constant.ts',
+    tsConst: name,
+    rustFile: 'apps/rust-api/crates/modules/auth/src/domain/mod.rs',
+    rustConst: name,
+  })),
 ];
 
 const failures = [];

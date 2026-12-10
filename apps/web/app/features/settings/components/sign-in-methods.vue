@@ -14,9 +14,11 @@ import { Button } from '~/shared/ui/button';
 /**
  * ACC-20..22: the linked identities with Unlink (refused for the last
  * one), and Link for Google when not linked yet. Email is added or
- * changed through the email dialog (ACC-48).
+ * changed through the email dialog (ACC-48), offered only while codes are on (ACC-197).
  */
-const props = defineProps<{ state: AccountSettingsState }>();
+const props = withDefaults(defineProps<{ state: AccountSettingsState; emailCode?: boolean }>(), {
+  emailCode: true,
+});
 const emit = defineEmits<{ addEmail: [] }>();
 
 const { t } = useI18n();
@@ -84,7 +86,7 @@ function label(provider: string) {
 
     <div class="flex flex-col gap-2">
       <Button
-        v-if="!linked(AuthProvider.EMAIL)"
+        v-if="emailCode && !linked(AuthProvider.EMAIL)"
         variant="outline"
         class="rounded-full"
         @click="emit('addEmail')"
