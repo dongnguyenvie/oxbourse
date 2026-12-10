@@ -32,7 +32,9 @@ mod reset_totp;
 mod search_users;
 mod set_account_role;
 mod shared;
+mod staff_alert;
 mod validator;
+mod wallet_alert;
 
 pub use admin_change_password::AdminChangePasswordInput;
 pub use admin_confirm_totp::AdminConfirmTotpInput;
@@ -53,6 +55,7 @@ pub use notifications_reads::NotificationsReadsProvider;
 pub use search_users::{Consumers, DetailSection, UserDirectory, UserListItem, UserSearch};
 pub use shared::RateKey;
 pub use validator::AdminTokenValidator;
+pub use wallet_alert::WalletAlert;
 
 use std::sync::Arc;
 

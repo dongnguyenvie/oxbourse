@@ -43,6 +43,7 @@ Every template takes a `locale` prop (`en` | `vi`, default `en`); staff mail to 
 | `support-request-reply` | A support request is closed with a note; carries the reply |
 | `admin-invite` | An admin console account was created (ADM-20) |
 | `ledger-drift-alert` | A reconciliation run recorded drift; staff with `exchange:ledger_read` (LED-53) |
+| `wallet-alert` | A reorged credited deposit, a hot wallet over its limit or chain drift; staff with `exchange:wallet_approve` (WAL-36) |
 | `marketing-campaign` | An admin sends a marketing / re-engagement campaign (MKT-7) |
 
 Copy lives next to each template, keyed by locale, so a template and its
