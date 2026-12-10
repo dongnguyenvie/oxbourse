@@ -7,7 +7,9 @@
 //! `MM_ALLOW_PRODUCTION=true` as well ([`MmConfig`]). Hard limits (PAP-11): inventory per asset,
 //! order rate, the kill switch file, and no quoting on a missing, stale or degraded index
 //! (MKD-2). The ladder never crosses itself: bids round down, asks round up, every order is
-//! post-only, and the old ladder is cancelled before a new one is placed (SPT-5).
+//! post-only, and the old ladder is cancelled before a new one is placed (SPT-5). The position the
+//! limit is checked against is read after that cancel, and order keys never repeat across restarts
+//! (PAP-13).
 
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -15,23 +17,32 @@ use std::time::{Duration, Instant};
 
 use oxb_kernel_core::AppError;
 use rust_decimal::Decimal;
+use uuid::Uuid;
 
 pub use super::mm_bot_config::{ConfigError, DEFAULT_KILL_FILE, MmConfig};
 pub use super::mm_bot_ports::{MmFill, MmFillPage, MmIndex, MmMarket, MmOrder, MmOrders, MmTick};
 pub use super::mm_bot_quote::{Filters, Params, Quote, QuoteSide, ladder, moved};
 
-/// How often the net position is re-read from the member's fills.
-const INVENTORY_EVERY: Duration = Duration::from_secs(10);
+/// How often, and how long apart, the bot looks for its cancelled orders to be closed.
+const SETTLE_CHECKS: u32 = 20;
+const SETTLE_PAUSE: Duration = Duration::from_millis(50);
 
 /// What the bot remembers of one market between two cycles.
 #[derive(Default)]
 struct Book {
     /// The index the live ladder was quoted at; `None` when no ladder is resting.
     quoted_at: Option<(Decimal, Instant)>,
-    /// Net position in base units and when it was read.
-    inventory: Option<(Decimal, Instant)>,
+    /// The running net position.
+    position: Position,
     /// Ladder number, in the idempotency keys.
     round: u64,
+}
+
+/// The net base position (bought minus sold) up to the newest fill counted.
+#[derive(Default, Clone, Copy)]
+struct Position {
+    net: Decimal,
+    newest_fill: Option<i64>,
 }
 
 /// A sliding one-second window of order commands (PAP-11 order rate).
@@ -74,14 +85,7 @@ pub async fn run(
     index: Arc<dyn MmIndex>,
     stop: impl std::future::Future<Output = ()>,
 ) {
-    let rate = RateLimit::new(mm.max_orders_per_sec);
-    let mut bot = Bot {
-        mm,
-        orders,
-        index,
-        books: Default::default(),
-        rate,
-    };
+    let mut bot = Bot::new(mm, orders, index);
     tracing::info!(symbols = ?bot.mm.symbols, levels = bot.mm.params.levels, "mm-bot running");
     tokio::pin!(stop);
     let mut tick = tokio::time::interval(bot.mm.refresh);
@@ -100,9 +104,23 @@ struct Bot {
     index: Arc<dyn MmIndex>,
     books: std::collections::BTreeMap<String, Book>,
     rate: RateLimit,
+    /// This process run, in the idempotency keys: the ladder numbers start over on a restart.
+    run: Uuid,
 }
 
 impl Bot {
+    fn new(mm: MmConfig, orders: Arc<dyn MmOrders>, index: Arc<dyn MmIndex>) -> Self {
+        let rate = RateLimit::new(mm.max_orders_per_sec);
+        Self {
+            mm,
+            orders,
+            index,
+            books: Default::default(),
+            rate,
+            run: Uuid::new_v4(),
+        }
+    }
+
     fn killed(&self) -> bool {
         self.mm.kill_file.exists()
     }
@@ -164,12 +182,17 @@ impl Bot {
         {
             return Ok(());
         }
-        let inventory = self.inventory(&symbol).await?;
-        let quotes = ladder(index, inventory, &self.mm.params, &market.filters);
         if !self.rate.take() {
             return Ok(());
         }
-        self.orders.cancel_all(self.mm.member_id, &symbol).await?;
+        self.withdraw(&symbol).await?;
+        if !self.closed(&symbol).await? {
+            tracing::debug!(%symbol, "mm-bot: orders still open, no new ladder yet");
+            return Ok(());
+        }
+        let inventory = self.position(&symbol).await?;
+        let quotes = ladder(index, inventory, &self.mm.params, &market.filters);
+        let run = self.run.simple();
         let book = self.books.entry(symbol.clone()).or_default();
         book.round += 1;
         let round = book.round;
@@ -191,7 +214,7 @@ impl Bot {
                     side: q.side,
                     price: q.price,
                     quantity: q.quantity,
-                    idempotency_key: format!("mm:{symbol}:{round}:{side_name}:{}", q.level),
+                    idempotency_key: format!("mm:{run}:{symbol}:{round}:{side_name}:{}", q.level),
                 })
                 .await;
             match res {
@@ -205,22 +228,44 @@ impl Bot {
         Ok(())
     }
 
-    /// The net base position of the member on `symbol`: bought minus sold, from its fills,
-    /// refreshed every [`INVENTORY_EVERY`].
-    async fn inventory(&mut self, symbol: &str) -> Result<Decimal, AppError> {
-        if let Some((v, at)) = self.books.get(symbol).and_then(|b| b.inventory)
-            && at.elapsed() < INVENTORY_EVERY
-        {
-            return Ok(v);
+    /// Whether the cancelled orders on `symbol` are closed, so that all their fills are counted by
+    /// the next [`Self::position`] (PAP-13). Waits a moment for the record to catch up.
+    async fn closed(&self, symbol: &str) -> Result<bool, AppError> {
+        for check in 0..SETTLE_CHECKS {
+            if check > 0 {
+                tokio::time::sleep(SETTLE_PAUSE).await;
+            }
+            if !self
+                .orders
+                .has_open_orders(self.mm.member_id, symbol)
+                .await?
+            {
+                return Ok(true);
+            }
         }
-        let mut net = Decimal::ZERO;
+        Ok(false)
+    }
+
+    /// The net base position of the member on `symbol`: bought minus sold. The first call reads
+    /// every fill, each later one only those newer than the last counted (PAP-13).
+    async fn position(&mut self, symbol: &str) -> Result<Decimal, AppError> {
+        let known = self
+            .books
+            .get(symbol)
+            .map(|b| b.position)
+            .unwrap_or_default();
+        let mut position = known;
         let mut after = None;
-        loop {
+        'pages: loop {
             let page = self.orders.fills(self.mm.member_id, symbol, after).await?;
             for f in &page.fills {
+                if known.newest_fill.is_some_and(|seen| f.id <= seen) {
+                    break 'pages;
+                }
+                position.newest_fill = position.newest_fill.max(Some(f.id));
                 match f.side {
-                    QuoteSide::Buy => net += f.quantity,
-                    QuoteSide::Sell => net -= f.quantity,
+                    QuoteSide::Buy => position.net += f.quantity,
+                    QuoteSide::Sell => position.net -= f.quantity,
                 }
             }
             match page.next {
@@ -228,8 +273,8 @@ impl Bot {
                 None => break,
             }
         }
-        self.books.entry(symbol.to_owned()).or_default().inventory = Some((net, Instant::now()));
-        Ok(net)
+        self.books.entry(symbol.to_owned()).or_default().position = position;
+        Ok(position.net)
     }
 
     async fn withdraw(&mut self, symbol: &str) -> Result<(), AppError> {
@@ -252,6 +297,151 @@ impl Bot {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Mutex;
+
+    use async_trait::async_trait;
+    use uuid::Uuid;
+
+    use super::*;
+
+    /// Records the keys of the orders placed; serves `fills` (newest first) two to a page.
+    #[derive(Default)]
+    struct FakeSpot {
+        keys: Mutex<Vec<String>>,
+        fills: Mutex<Vec<MmFill>>,
+        pages_read: Mutex<usize>,
+        stuck: Mutex<bool>,
+    }
+
+    impl FakeSpot {
+        fn bought(&self, id: i64, quantity: i64) {
+            let fill = MmFill {
+                id,
+                side: QuoteSide::Buy,
+                quantity: Decimal::from(quantity),
+            };
+            self.fills.lock().unwrap().insert(0, fill);
+        }
+    }
+
+    #[async_trait]
+    impl MmOrders for FakeSpot {
+        async fn served_markets(&self) -> Result<Vec<MmMarket>, AppError> {
+            Ok(vec![MmMarket {
+                symbol: "BTCUSDT".into(),
+                filters: Filters {
+                    tick_size: Decimal::new(1, 2),
+                    step_size: Decimal::new(1, 4),
+                    min_notional: Decimal::ONE,
+                },
+            }])
+        }
+
+        async fn place_post_only(&self, o: MmOrder) -> Result<(), AppError> {
+            self.keys.lock().unwrap().push(o.idempotency_key);
+            Ok(())
+        }
+
+        async fn cancel_all(&self, _: Uuid, _: &str) -> Result<(), AppError> {
+            Ok(())
+        }
+
+        async fn has_open_orders(&self, _: Uuid, _: &str) -> Result<bool, AppError> {
+            Ok(*self.stuck.lock().unwrap())
+        }
+
+        async fn fills(
+            &self,
+            _: Uuid,
+            _: &str,
+            after: Option<String>,
+        ) -> Result<MmFillPage, AppError> {
+            *self.pages_read.lock().unwrap() += 1;
+            let all = self.fills.lock().unwrap();
+            let from: usize = after.map_or(0, |a| a.parse().unwrap());
+            let to = (from + 2).min(all.len());
+            Ok(MmFillPage {
+                fills: all[from..to].to_vec(),
+                next: (to < all.len()).then(|| to.to_string()),
+            })
+        }
+    }
+
+    struct FakeIndex;
+
+    #[async_trait]
+    impl MmIndex for FakeIndex {
+        async fn latest(&self, _: &str) -> Result<Option<MmTick>, AppError> {
+            Ok(Some(MmTick {
+                price: Decimal::from(100),
+                at_ms: chrono::Utc::now().timestamp_millis(),
+                degraded: false,
+            }))
+        }
+    }
+
+    fn bot(orders: Arc<FakeSpot>) -> Bot {
+        let mm = MmConfig::from_lookup(
+            |k| match k {
+                "MM_ENABLED" => Some("true".into()),
+                "MM_MEMBER_ID" => Some(Uuid::from_u128(1).to_string()),
+                "MM_SYMBOLS" => Some("BTCUSDT".into()),
+                "MM_KILL_FILE" => Some("/nonexistent/mm.kill".into()),
+                "MM_MAX_ORDERS_PER_SEC" => Some("1000".into()),
+                _ => None,
+            },
+            "test",
+        )
+        .unwrap();
+        Bot::new(mm, orders, Arc::new(FakeIndex))
+    }
+
+    #[tokio::test]
+    async fn a_restarted_bot_never_reuses_an_order_key() {
+        let spot = Arc::new(FakeSpot::default());
+        bot(spot.clone()).cycle().await;
+        let first = spot.keys.lock().unwrap().clone();
+        bot(spot.clone()).cycle().await;
+        let second = spot.keys.lock().unwrap()[first.len()..].to_vec();
+        assert!(!first.is_empty() && !second.is_empty());
+        assert!(
+            second.iter().all(|k| !first.contains(k)),
+            "keys of the first run came back: {second:?}"
+        );
+    }
+
+    /// PAP-13: the history is read once, then only what is newer.
+    #[tokio::test]
+    async fn the_position_runs_on_without_rereading_the_history() {
+        let spot = Arc::new(FakeSpot::default());
+        for id in 1..=7 {
+            spot.bought(id, 1);
+        }
+        let mut bot = bot(spot.clone());
+        assert_eq!(bot.position("BTCUSDT").await.unwrap(), Decimal::from(7));
+        assert_eq!(*spot.pages_read.lock().unwrap(), 4);
+        assert_eq!(bot.position("BTCUSDT").await.unwrap(), Decimal::from(7));
+        assert_eq!(*spot.pages_read.lock().unwrap(), 5);
+        for id in 8..=10 {
+            spot.bought(id, 2);
+        }
+        assert_eq!(bot.position("BTCUSDT").await.unwrap(), Decimal::from(13));
+        assert_eq!(*spot.pages_read.lock().unwrap(), 7);
+    }
+
+    /// PAP-13: while an old order may still fill, no new one is placed beside it.
+    #[tokio::test]
+    async fn no_new_ladder_while_an_old_order_is_open() {
+        let spot = Arc::new(FakeSpot::default());
+        *spot.stuck.lock().unwrap() = true;
+        let mut bot = bot(spot.clone());
+        bot.cycle().await;
+        assert!(spot.keys.lock().unwrap().is_empty());
+        *spot.stuck.lock().unwrap() = false;
+        bot.cycle().await;
+        assert!(!spot.keys.lock().unwrap().is_empty());
+    }
+
     #[test]
     #[ignore = "test ticket: unit: mm-bot cycle (kill switch, degraded index, rate limit; PAP-10, PAP-11)"]
     fn cycle_rules() {}
