@@ -9,11 +9,12 @@ use axum::body::{Body, to_bytes};
 use axum::extract::{FromRequest, OriginalUri, Request};
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, header::AUTHORIZATION};
+use oxb_kernel_core::signing::native_payload;
 use oxb_kernel_core::{AppError, codes};
 use oxb_kernel_http::{GuardState, Guards, HttpError, Json, RequestContext};
 use oxb_mod_apikeys_port::{
     ApiKeyScope, HEADER_API_KEY, HEADER_RECV_WINDOW, HEADER_SIGNATURE, HEADER_TIMESTAMP, RateClass,
-    SignedRequest, native_payload,
+    SignedRequest,
 };
 use serde::de::DeserializeOwned;
 use std::sync::Arc;

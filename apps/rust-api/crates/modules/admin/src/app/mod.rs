@@ -41,7 +41,7 @@ pub use admin_confirm_totp::AdminConfirmTotpInput;
 pub use admin_verify_totp::AdminVerifyTotpInput;
 pub use audit::{
     ACTION_CREATE, ACTION_DISABLE, ACTION_ENABLE, ACTION_ROLE_SET, ACTION_TOTP_RESET,
-    AuditProvider, AuditRecorder,
+    AuditProvider, AuditRecorder, StaffAccess,
 };
 pub use create_account::Invitation;
 pub use get_user_detail::UserDetail;

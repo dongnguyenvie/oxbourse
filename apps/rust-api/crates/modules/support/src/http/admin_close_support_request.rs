@@ -52,7 +52,14 @@ pub(super) async fn admin_close_support_request(
     Path(path): Path<AdminCloseSupportRequestPath>,
     Json(body): Json<AdminCloseSupportRequestRequest>,
 ) -> HttpResult<Json<AdminSupportRequestResponse>> {
-    cases.require(&admin, PermissionKey::SupportReply)?;
+    cases
+        .require(
+            &admin,
+            &ctx,
+            "adminCloseSupportRequest",
+            PermissionKey::SupportReply,
+        )
+        .await?;
     let note = body.note.unwrap_or_default();
     if note.chars().count() > NOTE_MAX {
         return Err(invalid("body.note", "expected length <= 2000").into());

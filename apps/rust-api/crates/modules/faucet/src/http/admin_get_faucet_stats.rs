@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use axum::extract::State;
-use oxb_kernel_http::{AdminAuth, HttpResult, Json};
+use oxb_kernel_http::{AdminAuth, HttpResult, Json, RequestContext};
 
 use super::FAUCET_GRANT;
 use super::schemas::FaucetStats;
@@ -21,8 +21,11 @@ use crate::app::UseCases;
 pub(super) async fn admin_get_faucet_stats(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
+    ctx: RequestContext,
 ) -> HttpResult<Json<FaucetStats>> {
-    cases.require(&admin, FAUCET_GRANT)?;
+    cases
+        .require(&admin, &ctx, "adminGetFaucetStats", FAUCET_GRANT)
+        .await?;
     Ok(Json(cases.admin_get_faucet_stats().await?.into()))
 }
 

@@ -28,7 +28,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use chrono::Utc;
 use oxb_app::Runtime;
-use oxb_app::adapters::{FuturesAudit, FuturesBook, FuturesDepth, FuturesLedger, FuturesMatching};
+use oxb_app::adapters::{FuturesBook, FuturesDepth, FuturesLedger, FuturesMatching};
 use oxb_infra_eventlog::memory::MemoryEventLog;
 use oxb_kernel_config::{Config, Vars};
 use oxb_kernel_core::{AppError, Clock, FixedClock};
@@ -281,7 +281,6 @@ async fn harness(mode: Mode) -> Option<H> {
         },
         Arc::new(EngineRisk),
         feeds,
-        Arc::new(FuturesAudit::new(&deps)),
         Arc::new(FuturesBook::new(&deps)),
         Arc::new(FuturesDepth::new(MarketdataModule::new(&deps).depth())),
         deps.realtime.clone(),

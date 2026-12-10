@@ -27,7 +27,7 @@ use oxb_kernel_platform::{
 };
 use oxb_mod_realtime_port::{Event, Source};
 
-use crate::app::{Audit, Book, Depth, Engine, Feeds, Funds, Matching, Risk, Signer, UseCases};
+use crate::app::{Book, Depth, Engine, Feeds, Funds, Matching, Risk, Signer, UseCases};
 use crate::domain::jobs::{
     SWEEP_PENDING_ORDERS, SWEEP_PENDING_ORDERS_CRON, SWEEP_PENDING_ORDERS_SCHEDULE,
 };
@@ -43,8 +43,6 @@ pub struct Providers {
     pub risk: Arc<dyn Risk>,
     /// The mark and funding logs of the risk service (RSK-8, RSK-32).
     pub feeds: Arc<dyn Feeds>,
-    /// The audit log of staff actions (XAD-32).
-    pub audit: Arc<dyn Audit>,
     /// The ledger's insurance fund, read-only (XAD-32).
     pub book: Arc<dyn Book>,
     /// The check of signed compat requests (XAP-7, XAP-30).
@@ -79,7 +77,6 @@ impl FuturesModule {
             },
             providers.risk,
             providers.feeds,
-            providers.audit,
             providers.book,
             providers.depth,
             deps.realtime.clone(),

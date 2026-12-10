@@ -53,11 +53,6 @@ pub fn rate_limited(wait: Duration) -> AppError {
     AppError::rate_limited_for(wait)
 }
 
-/// 403 `PERMISSION_REQUIRED`: the staff role does not grant the permission.
-pub fn permission_required() -> AppError {
-    AppError::forbidden(codes::PERMISSION_REQUIRED, "")
-}
-
 /// 401: a principal id that does not parse is not authenticated.
 pub fn invalid_principal_id() -> AppError {
     AppError::unauthenticated("invalid principal id")

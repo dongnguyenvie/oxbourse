@@ -6,7 +6,9 @@ use std::collections::{BTreeMap, HashMap};
 use chrono::NaiveDate;
 use oxb_kernel_core::enums::{AdminMetric, DevicePlatform, MetricAggregation, PermissionKey};
 use oxb_kernel_core::{AppError, codes};
-use oxb_mod_admin_port::grants;
+use oxb_kernel_http::{AdminPrincipal, GuardState, StaffCall};
+
+use crate::domain::Caller;
 
 use super::metrics::{
     DATE_LAYOUT, METRICS_MAX_RANGE_DAYS, METRICS_TIME_ZONE, MetricPoint, MetricResult,
@@ -22,11 +24,32 @@ fn invalid_range() -> AppError {
 }
 
 impl Metrics {
+    /// The staff check of `adminMetrics` (ENG-71).
+    pub async fn require(
+        &self,
+        admin: &AdminPrincipal,
+        caller: &Caller,
+        operation: &str,
+        permission: PermissionKey,
+    ) -> Result<(), AppError> {
+        self.guards()
+            .require_permission(StaffCall {
+                admin,
+                operation,
+                permission,
+                ip: &caller.ip,
+                user_agent: &caller.user_agent,
+                request_id: &caller.request_id,
+            })
+            .await
+    }
+
     /// Builds the dashboard for the range. Revenue needs `revenue:read` on top of `metrics:read`
-    /// (ADM-50); `role` is the staff role of the caller.
+    /// (ADM-50).
     pub async fn report_metrics(
         &self,
-        role: &str,
+        admin: &AdminPrincipal,
+        caller: &Caller,
         q: MetricsQuery,
     ) -> Result<MetricsReport, AppError> {
         let from = NaiveDate::parse_from_str(&q.from, DATE_LAYOUT);
@@ -46,8 +69,14 @@ impl Metrics {
                 ordered.push(*m);
             }
         }
-        if ordered.contains(&AdminMetric::Revenue) && !grants(role, PermissionKey::RevenueRead) {
-            return Err(AppError::forbidden(codes::PERMISSION_REQUIRED, ""));
+        if ordered.contains(&AdminMetric::Revenue) {
+            self.require(
+                admin,
+                caller,
+                "adminMetrics.revenue",
+                PermissionKey::RevenueRead,
+            )
+            .await?;
         }
 
         let prev_to = from - chrono::Duration::days(1);

@@ -9,7 +9,7 @@
 
 mod admin_common;
 
-use oxb_app::adapters::{WalletAdmin, WalletAssets, WalletAuth, WalletFaucet, WalletLedger};
+use oxb_app::adapters::{WalletAssets, WalletFaucet, WalletLedger};
 use oxb_app::adapters::{WalletLedgerTrades, WalletUsers};
 use oxb_kernel_testkit::{Arg, exec};
 use oxb_mod_wallet::Providers;
@@ -54,10 +54,8 @@ fn cases(app: &admin_common::App) -> UseCases {
         providers: Providers {
             assets: Arc::new(WalletAssets::new(deps)),
             funds: Arc::new(WalletLedger::new(deps)),
-            step_up: Arc::new(WalletAuth::new(deps)),
             members: Arc::new(WalletUsers::new(deps)),
             trades: Arc::new(WalletLedgerTrades::new(deps)),
-            staff: Arc::new(WalletAdmin),
             faucet: Arc::new(WalletFaucet::new(deps)),
         },
     })
@@ -68,8 +66,11 @@ fn cases(app: &admin_common::App) -> UseCases {
 async fn refusal(wallet: &UseCases, member: Uuid) -> String {
     wallet
         .create_withdrawal(
-            &member.to_string(),
-            "session",
+            &oxb_kernel_http::MemberPrincipal {
+                user_id: member.to_string(),
+                session_id: "session".into(),
+                status: "ACTIVE".into(),
+            },
             CreateWithdrawalInput {
                 asset: "ETH".into(),
                 chain_id: 11_155_111,
