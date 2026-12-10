@@ -1,5 +1,5 @@
 ---
-title: "OXB-12.4 Feed driver: Crypto.com public trades"
+title: "OXB-12.4 Feed driver: seventh public exchange stream"
 id: OXB-12.4
 kind: phase
 plan: OXB-12
@@ -20,14 +20,14 @@ finished: "2026-12-09"
 minutes: 0
 ---
 
-# OXB-12.4 Feed driver: Crypto.com public trades
+# OXB-12.4 Feed driver: seventh public exchange stream
 
 Plan: [OXB-12](./plan)
 
 ## Goal
 
-A `cryptocom` driver streams the `trade` channel of the configured USDT pairs as `Tick`s, behind
-feature `cryptocom` (module and source name `cryptocom`).
+A `source7` driver streams the `trade` channel of the configured USDT pairs as `Tick`s, behind
+feature `source7` (module and source name `source7`).
 
 ## Spec
 
@@ -35,27 +35,27 @@ MKD-1, MKD-7, MKD-27; the source row of the feed-adapter table.
 
 ## Files owned
 
-- Create: `apps/rust-api/crates/infra/feeds/src/cryptocom.rs`,
-  `apps/rust-api/crates/infra/feeds/fixtures/cryptocom_trades.jsonl` (recorded messages for the contract
+- Create: `apps/rust-api/crates/infra/feeds/src/source7.rs`,
+  `apps/rust-api/crates/infra/feeds/fixtures/source7_trades.jsonl` (recorded messages for the contract
   tests of OXB-12.7).
 - Modify, its own entries only (OXB-12.1..12.5 each add theirs next to the others; on a merge
   conflict keep every entry):
-  - `apps/rust-api/crates/infra/feeds/src/lib.rs`: `#[cfg(feature = "cryptocom")] pub mod cryptocom;`
-  - `apps/rust-api/crates/infra/feeds/src/registry.rs`: one registry entry, the `"cryptocom"` name in
-    `names()` and its `spawn` arm (`crate::cryptocom::CryptocomFeed::new(symbols)`), both under
-    `#[cfg(feature = "cryptocom")]`
-  - `apps/rust-api/crates/infra/feeds/Cargo.toml`: one feature `cryptocom = [...]` and `"cryptocom"` added to
+  - `apps/rust-api/crates/infra/feeds/src/lib.rs`: `#[cfg(feature = "source7")] pub mod source7;`
+  - `apps/rust-api/crates/infra/feeds/src/registry.rs`: one registry entry, the `"source7"` name in
+    `names()` and its `spawn` arm (`crate::source7::Source7Feed::new(symbols)`), both under
+    `#[cfg(feature = "source7")]`
+  - `apps/rust-api/crates/infra/feeds/Cargo.toml`: one feature `source7 = [...]` and `"source7"` added to
     `all`
 
 ## Steps
 
 0. The plan branch is based on master after plan 5 (feeds registry `oxb_infra_feeds::registry`,
    feature `all`, `INDEX_FEEDS`); merge the plan branch into the phase branch first.
-1. Read `okx.rs` (closest shape: text ping, JSON trades) and `contract.rs`; copy the layout: `pub const URL`,
-   `pub const SOURCE: &str = "cryptocom"`, a `CryptocomFeed` with `new(symbols)` and `with_url(url, symbols)`,
+1. Read `source3.rs` (closest shape: text ping, JSON trades) and `contract.rs`; copy the layout: `pub const URL`,
+   `pub const SOURCE: &str = "source7"`, a `Source7Feed` with `new(symbols)` and `with_url(url, symbols)`,
    `PriceFeed` (`connect` subscribes, `next_tick` drains a `VecDeque<Tick>`), a pure
    `decode(text) -> Result<Vec<Tick>>` for the tests, no API key (MKD-1).
-2. Endpoint `wss://stream.crypto.com/exchange/v1/market`. Wait 1 s after the socket opens before
+2. Endpoint: the URL of the source's row in the feed-adapter table. Wait 1 s after the socket opens before
    the first request (the server rate-limits requests sent right after connect). Pair map
    `BTCUSDT` <-> `BTC_USDT`.
 3. Subscribe: `{"id":1,"method":"subscribe","params":{"channels":["trade.BTC_USDT","trade.ETH_USDT"]},"nonce":<ms>}`;
@@ -69,7 +69,7 @@ MKD-1, MKD-7, MKD-27; the source row of the feed-adapter table.
 
 ## Acceptance
 
-- [ ] Behind its feature; `cargo build -p oxb_infra_feeds --features cryptocom` passes; no new crate besides the
+- [ ] Behind its feature; `cargo build -p oxb_infra_feeds --features source7` passes; no new crate besides the
       ones named in the steps (exact pins, ENG-534, version already in the lockfile when possible).
 - [ ] Ticks carry the neutral symbol with its quote (`BTCUSDT`), prices parsed as `Decimal` from the
       text (never through `f64`), `ts_ms` from the exchange's trade time (MKD-7, MKD-27).
@@ -88,4 +88,4 @@ MKD-1, MKD-7, MKD-27; the source row of the feed-adapter table.
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
-- 2026-12-09 in-progress → done (Dong Nguyen) in 0m: cryptocom driver, fixture and contract test (oxb_infra_feeds --all-features green); unsupported (non-USDT) symbols are skipped with a warning
+- 2026-12-09 in-progress → done (Dong Nguyen) in 0m: source7 driver, fixture and contract test (oxb_infra_feeds --all-features green); unsupported (non-USDT) symbols are skipped with a warning

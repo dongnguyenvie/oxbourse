@@ -14,8 +14,8 @@ use oxb_mod_futures::app::accounts;
 use oxb_mod_users::{AuthMembersProvider, UsersModule};
 use uuid::Uuid;
 
-use super::copytrading_mirror::CopyBook;
-use super::copytrading_stats::{futures_balance, usdt};
+use super::copytrading_futures_mirror::CopyBook;
+use super::copytrading_futures_stats::{futures_balance, usdt};
 
 /// The users module, the ledger balances and the futures fills as the copytrading module's
 /// [`LeadEligibility`].

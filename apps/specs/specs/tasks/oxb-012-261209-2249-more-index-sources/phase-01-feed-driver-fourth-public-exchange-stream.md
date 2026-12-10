@@ -1,5 +1,5 @@
 ---
-title: "OXB-12.1 Feed driver: Kraken public trades"
+title: "OXB-12.1 Feed driver: fourth public exchange stream"
 id: OXB-12.1
 kind: phase
 plan: OXB-12
@@ -20,14 +20,14 @@ finished: "2026-12-09"
 minutes: 6
 ---
 
-# OXB-12.1 Feed driver: Kraken public trades
+# OXB-12.1 Feed driver: fourth public exchange stream
 
 Plan: [OXB-12](./plan)
 
 ## Goal
 
-A `kraken` driver in `oxb_infra_feeds` streams public trades of the configured USDT pairs from the
-WS v2 `trade` channel as `Tick`s, behind feature `kraken`.
+A `source4` driver in `oxb_infra_feeds` streams public trades of the configured USDT pairs from the
+WS v2 `trade` channel as `Tick`s, behind feature `source4`.
 
 ## Spec
 
@@ -36,27 +36,27 @@ of the feed-adapter table in `market-data.md`.
 
 ## Files owned
 
-- Create: `apps/rust-api/crates/infra/feeds/src/kraken.rs`,
-  `apps/rust-api/crates/infra/feeds/fixtures/kraken_trades.jsonl` (recorded messages for the contract
+- Create: `apps/rust-api/crates/infra/feeds/src/source4.rs`,
+  `apps/rust-api/crates/infra/feeds/fixtures/source4_trades.jsonl` (recorded messages for the contract
   tests of OXB-12.7).
 - Modify, its own entries only (OXB-12.1..12.5 each add theirs next to the others; on a merge
   conflict keep every entry):
-  - `apps/rust-api/crates/infra/feeds/src/lib.rs`: `#[cfg(feature = "kraken")] pub mod kraken;`
-  - `apps/rust-api/crates/infra/feeds/src/registry.rs`: one registry entry, the `"kraken"` name in
-    `names()` and its `spawn` arm (`crate::kraken::KrakenFeed::new(symbols)`), both under
-    `#[cfg(feature = "kraken")]`
-  - `apps/rust-api/crates/infra/feeds/Cargo.toml`: one feature `kraken = [...]` and `"kraken"` added to
+  - `apps/rust-api/crates/infra/feeds/src/lib.rs`: `#[cfg(feature = "source4")] pub mod source4;`
+  - `apps/rust-api/crates/infra/feeds/src/registry.rs`: one registry entry, the `"source4"` name in
+    `names()` and its `spawn` arm (`crate::source4::Source4Feed::new(symbols)`), both under
+    `#[cfg(feature = "source4")]`
+  - `apps/rust-api/crates/infra/feeds/Cargo.toml`: one feature `source4 = [...]` and `"source4"` added to
     `all`
 
 ## Steps
 
 0. The plan branch is based on master after plan 5 (feeds registry `oxb_infra_feeds::registry`,
    feature `all`, `INDEX_FEEDS`); merge the plan branch into the phase branch first.
-1. Read `okx.rs` (closest shape: text ping, JSON trades) and `contract.rs`; copy the layout: `pub const URL`,
-   `pub const SOURCE: &str = "kraken"`, a `KrakenFeed` with `new(symbols)` and `with_url(url, symbols)`,
+1. Read `source3.rs` (closest shape: text ping, JSON trades) and `contract.rs`; copy the layout: `pub const URL`,
+   `pub const SOURCE: &str = "source4"`, a `Source4Feed` with `new(symbols)` and `with_url(url, symbols)`,
    `PriceFeed` (`connect` subscribes, `next_tick` drains a `VecDeque<Tick>`), a pure
    `decode(text) -> Result<Vec<Tick>>` for the tests, no API key (MKD-1).
-2. Endpoint `wss://ws.kraken.com/v2`. Pair map `BTCUSDT` <-> `BTC/USDT` (quotes USDT, USDC, USD; base
+2. Endpoint: the URL of the source's row in the feed-adapter table. Pair map `BTCUSDT` <-> `BTC/USDT` (quotes USDT, USDC, USD; base
    `BTC`, not the legacy `XBT`).
 3. Subscribe once: `{"method":"subscribe","params":{"channel":"trade","symbol":["BTC/USDT","ETH/USDT"],"snapshot":false}}`;
    the ack is `{"method":"subscribe","success":true,"result":{...}}` per symbol; an ack with
@@ -71,7 +71,7 @@ of the feed-adapter table in `market-data.md`.
 
 ## Acceptance
 
-- [ ] Behind its feature; `cargo build -p oxb_infra_feeds --features kraken` passes; no new crate besides the
+- [ ] Behind its feature; `cargo build -p oxb_infra_feeds --features source4` passes; no new crate besides the
       ones named in the steps (exact pins, ENG-534, version already in the lockfile when possible).
 - [ ] Ticks carry the neutral symbol with its quote (`BTCUSDT`), prices parsed as `Decimal` from the
       text (never through `f64`), `ts_ms` from the exchange's trade time (MKD-7, MKD-27).
@@ -90,4 +90,4 @@ of the feed-adapter table in `market-data.md`.
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
-- 2026-12-09 in-progress → done (Dong Nguyen) in 6m: kraken driver: WS v2 trade channel, fixture, registry entry, feature in all; decode and contract tests pass
+- 2026-12-09 in-progress → done (Dong Nguyen) in 6m: source4 driver: WS v2 trade channel, fixture, registry entry, feature in all; decode and contract tests pass
