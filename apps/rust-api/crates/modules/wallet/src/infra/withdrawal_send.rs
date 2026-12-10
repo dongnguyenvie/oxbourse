@@ -144,6 +144,16 @@ struct SignedRow {
     broadcast_at: Option<DateTime<Utc>>,
     broadcast_attempts: i32,
     mined_block: Option<i64>,
+    network_id: Uuid,
+    gas_limit: Option<i64>,
+    max_priority_fee_per_gas: Option<String>,
+    max_fee_per_gas: Option<String>,
+    replaced_tx_hashes: Vec<String>,
+}
+
+fn wei(v: Option<String>) -> Result<Option<u128>, DbError> {
+    v.map(|v| v.parse().map_err(|_| decode("wei out of range")))
+        .transpose()
 }
 
 #[async_trait]
@@ -233,7 +243,9 @@ impl SendStore for PgStore {
         let mut c = conn.acquire().await?;
         let row: Option<SignedRow> = sqlx::query_as(
             "SELECT id, chain_id, from_address, nonce, tx_hash, signed_tx, signed_at, \
-             broadcast_at, broadcast_attempts, mined_block FROM wallet_withdrawals \
+             broadcast_at, broadcast_attempts, mined_block, network_id, gas_limit, \
+             max_priority_fee_per_gas::text AS max_priority_fee_per_gas, \
+             max_fee_per_gas::text AS max_fee_per_gas, replaced_tx_hashes FROM wallet_withdrawals \
              WHERE id = $1 AND tx_hash IS NOT NULL",
         )
         .bind(id)
@@ -255,6 +267,14 @@ impl SendStore for PgStore {
                     .mined_block
                     .map(|b| u64::try_from(b).map_err(|_| decode("negative block")))
                     .transpose()?,
+                network_id: r.network_id,
+                gas_limit: r
+                    .gas_limit
+                    .map(|g| u64::try_from(g).map_err(|_| decode("negative gas")))
+                    .transpose()?,
+                max_priority_fee_per_gas: wei(r.max_priority_fee_per_gas)?,
+                max_fee_per_gas: wei(r.max_fee_per_gas)?,
+                replaced_tx_hashes: r.replaced_tx_hashes,
             })
         })
         .transpose()
@@ -264,7 +284,10 @@ impl SendStore for PgStore {
         let mut c = conn.acquire().await?;
         sqlx::query(
             "UPDATE wallet_withdrawals SET from_address = lower($2), nonce = $3, tx_hash = $4, \
-             signed_tx = $5, signed_at = $6 WHERE id = $1",
+             signed_tx = $5, signed_at = $6, gas_limit = $7, \
+             max_priority_fee_per_gas = $8::numeric, max_fee_per_gas = $9::numeric, \
+             replaced_tx_hashes = $10, broadcast_at = $11, broadcast_attempts = $12, \
+             last_broadcast_error = NULL, mined_block = NULL WHERE id = $1",
         )
         .bind(s.id)
         .bind(&s.from_address)
@@ -272,6 +295,16 @@ impl SendStore for PgStore {
         .bind(&s.tx_hash)
         .bind(&s.signed_tx)
         .bind(s.signed_at)
+        .bind(
+            s.gas_limit
+                .map(|g| i64::try_from(g).map_err(|_| decode("gas out of range")))
+                .transpose()?,
+        )
+        .bind(s.max_priority_fee_per_gas.map(|v| v.to_string()))
+        .bind(s.max_fee_per_gas.map(|v| v.to_string()))
+        .bind(&s.replaced_tx_hashes)
+        .bind(s.broadcast_at)
+        .bind(s.broadcast_attempts)
         .execute(&mut *c)
         .await
         .map_err(DbError::from_sqlx)?;
@@ -326,6 +359,33 @@ impl SendStore for PgStore {
         .bind(id)
         .bind(capture_entry_id)
         .bind(now)
+        .execute(&mut *c)
+        .await
+        .map_err(DbError::from_sqlx)?;
+        Ok(())
+    }
+
+    async fn set_gas(
+        &self,
+        conn: Conn<'_>,
+        id: Uuid,
+        mined_hash: &str,
+        gas_fee: u128,
+        gas_entry_id: Option<Uuid>,
+    ) -> Result<(), DbError> {
+        let mut c = conn.acquire().await?;
+        // A replaced transaction that mined becomes the withdrawal's hash; the current one joins
+        // the replaced ones (WAL-25).
+        sqlx::query(
+            "UPDATE wallet_withdrawals SET gas_fee = $3::numeric, gas_entry_id = $4, \
+             replaced_tx_hashes = CASE WHEN tx_hash = $2 THEN replaced_tx_hashes \
+               ELSE array_append(array_remove(replaced_tx_hashes, $2), tx_hash) END, \
+             tx_hash = $2 WHERE id = $1",
+        )
+        .bind(id)
+        .bind(mined_hash)
+        .bind(gas_fee.to_string())
+        .bind(gas_entry_id)
         .execute(&mut *c)
         .await
         .map_err(DbError::from_sqlx)?;

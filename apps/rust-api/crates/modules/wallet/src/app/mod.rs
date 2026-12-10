@@ -4,7 +4,9 @@
 
 mod add_withdraw_address;
 mod admin_approve_withdrawal;
+mod admin_fail_withdrawal;
 mod admin_reject_withdrawal;
+mod admin_replace_withdrawal;
 mod admin_withdrawals;
 mod chain_watch_job;
 mod create_withdrawal;
@@ -28,7 +30,7 @@ pub use chain_watch_job::{ChainReader, ChainWatchStore, DepositCredit};
 pub use create_withdrawal::CreateWithdrawalInput;
 pub use deposit_address::{DepositAddress, DepositRepository};
 pub use recon_job::{ReconFigures, ReconStore};
-pub use sweep_job::{SweepGas, SweepMark, SweepStore};
+pub use sweep_job::{ChainGas, SweepMark, SweepStore};
 pub use withdrawal_send_job::{ChainWriter, SendOutcome, SendStore, TxReceipt, WithdrawalCapture};
 
 use std::sync::Arc;
@@ -178,10 +180,11 @@ pub trait Funds: Send + Sync {
         tx: &mut Tx<'_>,
         capture: &WithdrawalCapture,
     ) -> Result<Uuid, AppError>;
-    /// Posts the gas a mined sweep-path transaction paid (WAL-33) in one `fee` entry from the
-    /// `fees` system account to `hot_wallet:<coin>` (the coin left the addresses the exchange
-    /// controls); returns the entry id. Idempotent on `sweep:<id>:gas` (LED-20).
-    async fn post_sweep_gas(&self, tx: &mut Tx<'_>, gas: &SweepGas) -> Result<Uuid, AppError>;
+    /// Posts the gas a mined transaction paid, a sweep-path one (WAL-33) or a withdrawal
+    /// (WAL-22), in one `fee` entry from the `fees` system account to `hot_wallet:<coin>` (the
+    /// coin left the addresses the exchange controls); returns the entry id. Idempotent on
+    /// `<reference>:gas` (LED-20).
+    async fn post_gas(&self, tx: &mut Tx<'_>, gas: &ChainGas) -> Result<Uuid, AppError>;
     /// What the exchange owes in an asset on the real book (WAL-27): members' available and
     /// locked (pending withdrawals included) and system liabilities, ledger minor units.
     async fn liabilities(&self, conn: Conn<'_>, asset_id: Uuid) -> Result<Amount, AppError>;
