@@ -1,5 +1,6 @@
-import { computed, onScopeDispose, ref, watch, type Ref } from 'vue';
+import { computed, onScopeDispose, watch, type Ref } from 'vue';
 import { useRealtimeStream } from '~/core/api/realtime';
+import { useThrottledRef } from '~/shared/composables/use-throttled-ref';
 import { scaleCount } from '../decimal';
 import type { MarketScale, TickerFrame } from '../spot-market-types';
 
@@ -10,7 +11,7 @@ import type { MarketScale, TickerFrame } from '../spot-market-types';
  * meanwhile.
  */
 export function useTicker(symbol: Ref<string>, scale: Ref<MarketScale>) {
-  const lastTicks = ref<string | null>(null);
+  const { value: lastTicks, set, reset } = useThrottledRef<string | null>(null);
   let stopListening: (() => void) | null = null;
 
   const last = computed(() =>
@@ -19,9 +20,9 @@ export function useTicker(symbol: Ref<string>, scale: Ref<MarketScale>) {
 
   function start() {
     stopListening?.();
-    lastTicks.value = null;
+    reset(null);
     stopListening = useRealtimeStream<TickerFrame>(`ticker.${symbol.value}`, (frame) => {
-      lastTicks.value = frame.last ?? lastTicks.value;
+      if (frame.last) set(frame.last);
     });
   }
 

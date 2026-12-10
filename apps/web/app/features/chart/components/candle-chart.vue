@@ -2,7 +2,7 @@
 // XUI-2: a candlestick chart on lightweight-charts (Apache-2.0, its TradingView attribution link
 // stays on, see THIRD_PARTY.md). History from `candles`, live candles from the realtime stream
 // (XUI-8); the library is loaded in the browser only.
-import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { useColorMode } from '#imports';
 import { CandlestickChart } from 'lucide-vue-next';
 import type {
@@ -47,9 +47,14 @@ let volumeSeries: ISeriesApi<'Histogram'> | null = null;
 let colors: ChartColors | null = null;
 let strikeLine: IPriceLine | null = null;
 /** Held until the library is loaded, so history that arrives first is not lost. */
-let pending: { candles: ChartCandle[]; kind: CandleKind } | null = null;
+let pending: { candles: ChartCandle[]; kind: CandleKind; newView: boolean } | null = null;
 /** No candle yet on this symbol and interval: the chart shows its empty state, never a blank pane. */
 const empty = ref(false);
+/** XUI-31: the symbol, interval and kind of the history on screen; `''` before the first one. */
+const drawnView = ref('');
+const view = computed(() => `${props.symbol}/${interval.value}/${props.kind}`);
+/** Nothing of the asked view is on screen yet: only then may loading or a failure cover the chart. */
+const stale = computed(() => drawnView.value !== view.value);
 
 const toCandle = (c: ChartCandle): CandlestickData => ({
   time: c.time as UTCTimestamp,
@@ -65,16 +70,18 @@ const toVolume = (c: ChartCandle): HistogramData => ({
   color: `${c.close >= c.open ? colors?.up : colors?.down}`,
 });
 
-function showHistory(candles: ChartCandle[], kind: CandleKind) {
+function showHistory(candles: ChartCandle[], kind: CandleKind, newView = stale.value) {
+  drawnView.value = view.value;
   empty.value = candles.length === 0;
   if (!candleSeries || !volumeSeries) {
-    pending = { candles, kind };
+    pending = { candles, kind, newView };
     return;
   }
   candleSeries.setData(candles.map(toCandle));
   // Index candles carry no volume (MKD-11): the volume bars show for market candles only.
   volumeSeries.setData(kind === 'market' ? candles.map(toVolume) : []);
-  chart?.timeScale().fitContent();
+  // A refetch of the same view (a reconnect) keeps the member's zoom and scroll.
+  if (newView) chart?.timeScale().fitContent();
 }
 
 function showCandle(candle: ChartCandle, kind: CandleKind) {
@@ -90,6 +97,10 @@ const { loading, failure, refresh, shownKind } = useCandleFeed(
 
 function applyStrike() {
   if (!candleSeries) return;
+  if (strikeLine && props.strike !== null) {
+    strikeLine.applyOptions({ price: props.strike, title: props.strikeTitle });
+    return;
+  }
   if (strikeLine) candleSeries.removePriceLine(strikeLine);
   strikeLine = null;
   if (props.strike === null) return;
@@ -145,7 +156,7 @@ onMounted(async () => {
   applyColors();
   applyStrike();
   if (pending) {
-    showHistory(pending.candles, pending.kind);
+    showHistory(pending.candles, pending.kind, pending.newView);
     pending = null;
   }
 });
@@ -187,16 +198,16 @@ onBeforeUnmount(() => {
     </div>
     <div class="relative h-80 w-full overflow-hidden lg:h-96">
       <div ref="host" class="size-full" role="img" :aria-label="$t('chart.label', { symbol })" />
-      <Skeleton v-if="loading" class="absolute inset-0 z-10 rounded-none" />
+      <Skeleton v-if="loading && stale" class="absolute inset-0 z-10 rounded-none" />
       <div
-        v-else-if="failure"
+        v-else-if="failure && stale"
         class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-card p-4 text-center"
       >
         <SharedFormError center :message="errorMessage(failure)" />
         <Button type="button" size="sm" variant="outline" @click="refresh()">{{ $t('chart.retry') }}</Button>
       </div>
       <div
-        v-else-if="empty"
+        v-else-if="empty && !stale"
         class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-1 bg-card p-4 text-center"
       >
         <CandlestickChart class="size-8 text-muted-foreground" aria-hidden="true" />
@@ -204,7 +215,7 @@ onBeforeUnmount(() => {
         <p class="text-13 text-muted-foreground">{{ $t('chart.emptyHint') }}</p>
       </div>
     </div>
-    <p v-if="!loading && !failure && shownKind !== kind" class="text-xs text-muted-foreground">
+    <p v-if="!stale && shownKind !== kind" class="text-xs text-muted-foreground">
       {{ $t('chart.indexUntilFirstTrade') }}
     </p>
   </div>
