@@ -775,6 +775,44 @@ async fn liquidation_partial_then_full_settles_into_the_fund() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_second_liquidation_close_of_a_closed_position_is_refused() {
+    // RSK-25, RSK-28: a close appended again past the log's duplicate window runs a second time
+    // in the engine; its liquidation side settles as reduce-only: nothing on a closed position
+    let Some(mut h) = harness().await else { return };
+    let (a, b, c) = (
+        h.member(100_000).await,
+        h.member(100_000).await,
+        h.member(100_000).await,
+    );
+    h.open_pair(a, b).await;
+    let a_available = h.available(a).await;
+    h.set_mark(46_000);
+    h.place(c, Side::Buy, "46000", "1", TimeInForce::Gtc, false)
+        .await
+        .unwrap();
+    h.liquidate(1, a, Side::Sell, 45_000, 1_000).await;
+    let closed = h.position(a).await;
+    assert_eq!(closed.0, 0);
+    let fund = h.fund().await;
+    let key = format!("liquidation:{}:{}:%", h.symbol, h.shard);
+    assert_eq!(h.entries("liquidation", &key).await, 1);
+
+    // the same close again (same order id) meets another bid
+    h.place(c, Side::Buy, "46000", "1", TimeInForce::Gtc, false)
+        .await
+        .unwrap();
+    h.liquidate(1, a, Side::Sell, 45_000, 1_000).await;
+    assert_eq!(
+        h.position(a).await,
+        closed,
+        "a closed position is not reopened"
+    );
+    assert_eq!(h.entries("liquidation", &key).await, 1);
+    assert_eq!(h.available(a).await, a_available);
+    assert_eq!((h.locked(a).await, h.fund().await), (0, fund));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_bankrupt_position_the_fund_cannot_cover_is_deleveraged() {
     // RSK-22 v2, RSK-52: the market close of A's long would cost the empty fund 1 000 at 44 000;
     // instead B's short, first in the queue, is reduced at A's bankruptcy price 45 000. No fee,
@@ -953,6 +991,7 @@ async fn funding_is_applied_once_margin_and_ledger_together() {
         member,
         long,
         amount: usdt * USDT,
+        due: usdt.abs() * USDT,
     };
     let first = event(
         t,
@@ -1408,6 +1447,37 @@ async fn a_cross_bankrupt_pays_from_its_wallet_before_the_fund() {
     assert_eq!(h.position(b).await, (0, 0, 0, 5_975 * USDT));
     assert_eq!(h.available(b).await, b_available + 10_975 * USDT);
     assert_eq!(h.fund().await, 0);
+    assert_eq!(
+        h.members_total().await + h.fees().await + h.fund().await + h.pnl().await,
+        h.deposited
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_cross_funding_payer_pays_past_its_margin_from_available() {
+    // RSK-34, RSK-51: the event pays at most the margin, but a cross payer owes the whole due:
+    // the margin pays 5 000, its available the other 500; the fund covers nothing
+    let Some(mut h) = harness().await else { return };
+    let (a, b) = (h.member(6_000).await, h.member(100_000).await);
+    h.set_margin_type(a, MarginType::Cross).await.unwrap();
+    h.open_pair(a, b).await;
+    assert_eq!(h.position(a).await.2, 5_000 * USDT);
+    assert_eq!(h.available(a).await, 975 * USDT);
+    let event = FundingApplication {
+        symbol: h.symbol.clone(),
+        funding_time: 28_800_000,
+        payments: vec![FundingPayment {
+            member: a,
+            long: true,
+            amount: -5_000 * USDT,
+            due: 5_500 * USDT,
+        }],
+    };
+    assert!(h.cases.apply_funding(&event).await.unwrap());
+    assert_eq!(h.position(a).await.2, 0);
+    assert_eq!(h.locked(a).await, 0);
+    assert_eq!(h.available(a).await, 475 * USDT);
+    assert_eq!(h.fund().await, 5_500 * USDT);
     assert_eq!(
         h.members_total().await + h.fees().await + h.fund().await + h.pnl().await,
         h.deposited

@@ -61,6 +61,7 @@ impl Feeds for LogFeeds {
                     match s {
                         SkipReason::NoMark => "noMark",
                         SkipReason::NoSamples => "noSamples",
+                        SkipReason::Late => "late",
                     }
                     .to_owned()
                 }),

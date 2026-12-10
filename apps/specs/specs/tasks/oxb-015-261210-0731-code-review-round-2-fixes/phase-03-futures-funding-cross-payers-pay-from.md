@@ -3,18 +3,21 @@ title: "OXB-15.3 Futures funding: cross payers pay from available; a late mark s
 id: OXB-15.3
 kind: phase
 plan: OXB-15
-status: todo
+status: done
 area: rust
 model: opus
 brainstorm: no
 priority: P1
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-15-3
 blocked_by: [OXB-15.2]
 specs: [RSK-8, RSK-31, RSK-33, RSK-34, RSK-51]
 created: 2026-12-10
 updated: "2026-12-10"
 order: 3
+started: "2026-12-10"
+finished: "2026-12-10"
+minutes: 3
 ---
 
 # OXB-15.3 Futures funding: cross payers pay from available; a late mark step never skips funding
@@ -65,3 +68,7 @@ Carry `due` to the application so a cross payer pays margin then `available` the
 
 ## Notes
 
+## Log
+
+- 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 3m: cross funding payer pays due past margin from available (due carried to FundingPayment); interval closes on first mark tick within FUNDING_SAMPLE_MS after the funding time; catch-up past FUNDING_SETTLE_MAX_DELAY_MS skipped late; FundingDecoder removed; unknown liquidation close of a flat position not re-appended, second close refused reduce-only at settlement (RSK-25, RSK-28)
