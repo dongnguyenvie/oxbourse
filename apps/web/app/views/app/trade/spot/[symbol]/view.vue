@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, toRef, watch } from 'vue';
 import { useHead, useI18n } from '#imports';
-import { toDisplay } from '@repo/core';
+import { formatAssetAmount, formatDecimal } from '~/shared/utils/format-amount';
 import { useRealtimeEvent } from '~/core/api/realtime';
 import { useErrorMessage } from '~/core/api/composables/use-error-message';
 import { CandleChart } from '~/features/chart';
@@ -79,8 +79,8 @@ const balances = computed<TradeBalanceRow[]>(() => {
     return [
       {
         code: asset.code,
-        available: row?.available ?? toDisplay(0n, asset.scale),
-        locked: row?.locked ?? toDisplay(0n, asset.scale),
+        available: row?.available ?? formatAssetAmount(0n, asset.scale, asset.code),
+        locked: row?.locked ?? formatAssetAmount(0n, asset.scale, asset.code),
       },
     ];
   });
@@ -124,7 +124,7 @@ function jumpToForm(next: OrderSide) {
             class="num text-xl leading-tight font-bold"
             :class="change ? DIRECTION_CLASS[change.direction] : ''"
             data-testid="spot-last-price"
-            >{{ lastPrice ?? indexPrice ?? '—' }}</span
+            >{{ formatDecimal(lastPrice ?? indexPrice) }}</span
           >
           <span class="text-2xs text-muted-foreground">{{
             showsIndex ? $t('spotTrade.indexPrice') : $t('spotTrade.lastPrice')

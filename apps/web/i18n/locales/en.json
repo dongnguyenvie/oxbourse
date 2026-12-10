@@ -67,7 +67,9 @@
       "wallet": "Wallet",
       "copy": "Copy trading",
       "binary": "Binary",
-      "futures": "Futures"
+      "futures": "Futures",
+      "more": "More",
+      "moreDescription": "Other screens, support, language and colour mode."
     },
     "admin": {
       "label": "Admin",
@@ -1628,6 +1630,10 @@
       "removed": "Address removed.",
       "turnedOn": "Withdrawals now go only to listed addresses.",
       "turnedOff": "Withdrawals can go to any address."
+    },
+    "estimate": {
+      "label": "Estimated total value",
+      "partial": "Assets without a market price are not counted."
     }
   },
   "chart": {
@@ -1877,7 +1883,9 @@
         "lost": "Lost",
         "tie": "Tie",
         "void": "Refunded"
-      }
+      },
+      "awaitingOpen": "Waiting for the round to lock",
+      "awaitingClose": "at close"
     },
     "history": {
       "title": "Round history",

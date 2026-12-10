@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from '#imports';
-import { toDisplay } from '@repo/core';
+import { formatAssetAmount } from '~/shared/utils/format-amount';
 import { useErrorMessage } from '~/core/api/composables/use-error-message';
 import { pushAlert } from '~/core/shell/alerts-store';
 import SharedFormError from '~/shared/components/form-error.vue';
@@ -78,14 +78,16 @@ const halted = computed(() => props.market.status === 'HALTED');
 const isLimit = computed(() => hasLimitPrice(draft));
 const isStopKind = computed(() => isStop(draft));
 const available = computed(() =>
-  props.funds ? `${toDisplay(props.funds.availableMinor, props.funds.scale)} ${props.funds.code}` : '—',
+  props.funds
+    ? `${formatAssetAmount(props.funds.availableMinor, props.funds.scale, props.funds.code)} ${props.funds.code}`
+    : '—',
 );
 const needMinor = computed(() => marginNeeded(draft, props.market, props.funds));
 const closing = computed(() => reducesOnly(draft, props.hedge ?? false));
 const sideLabel = computed(() => positionSideOf(draft, true));
 const needText = computed(() =>
   needMinor.value !== null && props.funds
-    ? `${toDisplay(needMinor.value, props.funds.scale)} ${props.funds.code}`
+    ? `${formatAssetAmount(needMinor.value, props.funds.scale, props.funds.code)} ${props.funds.code}`
     : '—',
 );
 const message = computed(() => futuresError(place.failure.value));
