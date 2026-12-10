@@ -39,6 +39,7 @@
     "check:strip": "node scripts/check-strip.mjs",
     "lint:spec": "node scripts/lint-spec.mjs",
     "e2e:web": "node scripts/e2e-web/smoke.mjs",
+    "demo:video": "node scripts/demo-video/tour.mjs && node scripts/demo-video/build.mjs",
     "verify": "pnpm typecheck:all",
     "typecheck:all": "pnpm check:lockfile && pnpm generate && pnpm check:generated && pnpm --filter rust-api check:enums && pnpm --filter rust-api check:schema-names && pnpm check:i18n && pnpm check:api:web && pnpm check:deps && pnpm check:errors && pnpm check:rust && pnpm --filter web check-types && pnpm --filter @repo/email check-types",
     "gates:web": "pnpm --filter web check-types && pnpm check:deps && pnpm check:errors && pnpm check:i18n && pnpm lint:names && pnpm format:check",

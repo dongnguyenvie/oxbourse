@@ -3,18 +3,21 @@ title: OXB-13.1 Screenshots to a subtitled demo video in the README
 id: OXB-13.1
 kind: phase
 plan: OXB-13
-status: todo
+status: done
 area: docs
 model: sonnet
 brainstorm: no
 priority: P2
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-13-1
 blocked_by: [OXB-5.10, OXB-6.11, OXB-7.14, OXB-8.12, OXB-9.11, OXB-10.6, OXB-15.32]
 specs: [ENG-532, ENG-536]
 created: 2026-12-09
 updated: "2026-12-10"
 order: 1
+started: "2026-12-10"
+finished: "2026-12-10"
+minutes: 0
 ---
 
 # OXB-13.1 Screenshots to a subtitled demo video in the README
@@ -78,14 +81,26 @@ phase a test phase creates later also blocks this one: check `pnpm task next` be
 
 ## Acceptance
 
-- [ ] `pnpm demo:video` from a clean checkout (after setup) produces the four media files.
-- [ ] MP4 1280x720, 60-90 s, under 10 MB, two subtitle tracks; GIF plays inline on GitHub.
-- [ ] No credentials, personal data or personal domains in screenshots, captions or scripts.
+- [x] `pnpm demo:video` from a clean checkout (after setup) produces the four media files.
+- [x] MP4 1280x720, 60-90 s, under 10 MB, two subtitle tracks; GIF plays inline on GitHub.
+- [x] No credentials, personal data or personal domains in screenshots, captions or scripts.
 
 ## Gates
 
-- [ ] `pnpm format` and `pnpm format:check`, `pnpm check:docs`; no `build`.
+- [x] `pnpm format` and `pnpm format:check`, `pnpm check:docs`; no `build`.
 
 ## Notes
 
+Owner decisions at dispatch replace parts of the above: 1440x900, 90-150 s, under 15 MB, title cards
+per feature, English captions burned in, `.vtt` files (`oxbourse-demo.vtt`, `oxbourse-demo.vi.vtt`)
+instead of SRT, sign-up by email and password instead of OTP, plus a poster, screenshots in
+`docs/media/screenshots/` and a phone-sized clip.
+
+Found while recording: admin ledger reconciliation reports `locked_holds` drift for every account
+with an open futures position (the margin sits in `locked` with no hold row, LED-53). The
+reconciliation run was left out of the video; it needs its own fix ticket.
+
 ## Log
+
+- 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 0m
