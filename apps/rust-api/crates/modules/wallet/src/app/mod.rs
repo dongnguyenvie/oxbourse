@@ -39,7 +39,6 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use oxb_infra_audit::AuditWriter;
 use oxb_infra_events::Publisher;
-use oxb_infra_queue::Queue;
 use oxb_infra_signer::Signer;
 use oxb_kernel_core::enums::{PermissionKey, WithdrawalStatus};
 use oxb_kernel_core::{AppError, Clock};
@@ -217,6 +216,14 @@ pub trait Trades: Send + Sync {
     ) -> Result<bool, AppError>;
 }
 
+/// What the module asks of the demo faucet: whether this deploy ever issued faucet money, which
+/// stops every withdrawal for good (FCT-12).
+#[async_trait]
+pub trait Faucet: Send + Sync {
+    /// Whether any faucet grant exists.
+    async fn has_issued(&self) -> Result<bool, AppError>;
+}
+
 /// What the staff operations ask of the admin side: whether a role grants a permission.
 pub trait Staff: Send + Sync {
     fn grants(&self, role: &str, permission: PermissionKey) -> bool;
@@ -238,6 +245,7 @@ pub struct Providers {
     pub members: Arc<dyn Members>,
     pub trades: Arc<dyn Trades>,
     pub staff: Arc<dyn Staff>,
+    pub faucet: Arc<dyn Faucet>,
 }
 
 /// The chain watcher's settings (`CHAIN_WATCH_*`, WAL-11).
@@ -279,13 +287,13 @@ pub struct Components {
     /// The chain reconciliation's tables (`wallet_reconciliation_alerts`, WAL-27, WAL-35).
     pub recon_store: Arc<dyn ReconStore>,
     pub recon: ReconSettings,
-    /// `DEMO_FAUCET_ENABLED`: every withdrawal request is refused (FCT-12).
+    /// `DEMO_FAUCET_ENABLED`: every withdrawal request is refused (FCT-12), as it is once any
+    /// faucet grant exists.
     pub demo_faucet: bool,
     /// The transaction signer of `Deps` (WAL-30).
     pub signer: Arc<dyn Signer>,
     pub db: Db,
     pub clock: Arc<dyn Clock>,
-    pub jobs: Arc<dyn Queue>,
     pub events: Arc<dyn Publisher>,
     pub audit: Arc<dyn AuditWriter>,
     pub guards: Arc<Guards>,
@@ -309,9 +317,6 @@ pub struct UseCases {
     signer: Arc<dyn Signer>,
     db: Db,
     clock: Arc<dyn Clock>,
-    // The signing path (OXB-6.6) enqueues through it.
-    #[allow(dead_code)]
-    jobs: Arc<dyn Queue>,
     events: Arc<dyn Publisher>,
     audit: Arc<dyn AuditWriter>,
     guards: Arc<Guards>,
@@ -320,6 +325,7 @@ pub struct UseCases {
     members: Arc<dyn Members>,
     trades: Arc<dyn Trades>,
     staff: Arc<dyn Staff>,
+    faucet: Arc<dyn Faucet>,
     assets: Arc<dyn AssetRegistry>,
 }
 
@@ -342,7 +348,6 @@ impl UseCases {
             signer: c.signer,
             db: c.db,
             clock: c.clock,
-            jobs: c.jobs,
             events: c.events,
             audit: c.audit,
             guards: c.guards,
@@ -351,6 +356,7 @@ impl UseCases {
             members: c.providers.members,
             trades: c.providers.trades,
             staff: c.providers.staff,
+            faucet: c.providers.faucet,
             assets: c.providers.assets,
         }
     }

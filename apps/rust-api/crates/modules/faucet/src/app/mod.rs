@@ -63,6 +63,8 @@ pub trait Repository: Send + Sync {
         asset_id: Uuid,
         since: DateTime<Utc>,
     ) -> Result<Amount, DbError>;
+    /// Whether any grant was ever made, a member's or a staff one (FCT-12).
+    async fn any_grant(&self, conn: Conn<'_>) -> Result<bool, DbError>;
     /// Stores a grant.
     async fn insert_grant(&self, conn: Conn<'_>, g: &Grant) -> Result<(), DbError>;
     /// The issued totals per asset (FCT-21).

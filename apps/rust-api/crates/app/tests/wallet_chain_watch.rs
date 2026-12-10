@@ -168,7 +168,6 @@ fn cases(app: &admin_common::App, chain: Arc<FakeChain>) -> UseCases {
         signer: deps.signer.clone(),
         db: deps.db.clone(),
         clock: deps.clock.clone(),
-        jobs: deps.jobs.clone(),
         events: deps.events.clone(),
         audit: deps.audit.clone(),
         guards: deps.guards.clone(),
@@ -179,6 +178,7 @@ fn cases(app: &admin_common::App, chain: Arc<FakeChain>) -> UseCases {
             members: Arc::new(WalletUsers::new(deps)),
             trades: Arc::new(WalletLedgerTrades::new(deps)),
             staff: Arc::new(WalletAdmin),
+            faucet: Arc::new(oxb_app::adapters::WalletFaucet::new(deps)),
         },
     })
 }

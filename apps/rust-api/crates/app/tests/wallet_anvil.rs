@@ -485,7 +485,6 @@ fn cases(app: &App, start_block: u64, tolerance: u64) -> UseCases {
         signer: deps.signer.clone(),
         db: deps.db.clone(),
         clock: deps.clock.clone(),
-        jobs: deps.jobs.clone(),
         events: deps.events.clone(),
         audit: deps.audit.clone(),
         guards: deps.guards.clone(),
@@ -496,6 +495,7 @@ fn cases(app: &App, start_block: u64, tolerance: u64) -> UseCases {
             members: Arc::new(WalletUsers::new(deps)),
             trades: Arc::new(WalletLedgerTrades::new(deps)),
             staff: Arc::new(WalletAdmin),
+            faucet: Arc::new(oxb_app::adapters::WalletFaucet::new(deps)),
         },
     })
 }
@@ -849,7 +849,7 @@ async fn wallet_end_to_end_on_anvil() {
         async move {
             count(
                 app,
-                "SELECT count(*) FROM wallet_sweeps WHERE chain_id = 11155111 AND kind = $1::wallet_sweep_kind \
+                "SELECT count(*) FROM wallet_sweeps WHERE chain_id = 11155111 AND kind = $1 \
                  AND deposit_address = $2 AND status = 'confirmed' AND gas_entry_id IS NOT NULL",
                 &[kind, &address],
             )

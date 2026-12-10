@@ -19,8 +19,8 @@ use uuid::Uuid;
 
 use crate::app::Repository;
 use crate::domain::{
-    AssetNetwork, WhitelistAddress, WithdrawSettings, Withdrawal, flag_label, parse_flag,
-    parse_status, status_label,
+    WhitelistAddress, WithdrawSettings, Withdrawal, flag_label, parse_flag, parse_status,
+    status_label,
 };
 
 /// The Postgres repository of the wallet module.
@@ -34,54 +34,6 @@ fn decode(what: &str) -> DbError {
 fn amount(text: &str) -> Result<Amount, DbError> {
     text.parse::<Amount>()
         .map_err(|_| decode(&format!("bad amount {text}")))
-}
-
-fn opt_amount(text: Option<&str>) -> Result<Option<Amount>, DbError> {
-    text.map(amount).transpose()
-}
-
-fn small(v: i16) -> Result<u8, DbError> {
-    u8::try_from(v).map_err(|_| decode("scale or decimals out of range"))
-}
-
-#[derive(sqlx::FromRow)]
-struct AssetNetworkRow {
-    asset_id: Uuid,
-    network_id: Uuid,
-    code: String,
-    scale: i16,
-    asset_enabled: bool,
-    chain_id: i64,
-    decimals: i16,
-    min_withdraw: String,
-    max_withdraw: Option<String>,
-    withdraw_fee: String,
-    withdraw_enabled: bool,
-    daily_limit: Option<String>,
-    review_threshold: Option<String>,
-    dual_threshold: Option<String>,
-}
-
-impl TryFrom<AssetNetworkRow> for AssetNetwork {
-    type Error = DbError;
-    fn try_from(r: AssetNetworkRow) -> Result<Self, DbError> {
-        Ok(Self {
-            asset_id: r.asset_id,
-            network_id: r.network_id,
-            code: r.code,
-            scale: small(r.scale)?,
-            asset_enabled: r.asset_enabled,
-            chain_id: r.chain_id,
-            decimals: small(r.decimals)?,
-            min_withdraw: amount(&r.min_withdraw)?,
-            max_withdraw: opt_amount(r.max_withdraw.as_deref())?,
-            withdraw_fee: amount(&r.withdraw_fee)?,
-            withdraw_enabled: r.withdraw_enabled,
-            daily_limit: opt_amount(r.daily_limit.as_deref())?,
-            review_threshold: opt_amount(r.review_threshold.as_deref())?,
-            dual_threshold: opt_amount(r.dual_threshold.as_deref())?,
-        })
-    }
 }
 
 #[derive(sqlx::FromRow)]
@@ -164,7 +116,7 @@ impl TryFrom<WithdrawalRow> for Withdrawal {
             user_id: r.user_id,
             asset_id: r.asset_id,
             asset_code: r.asset_code,
-            asset_scale: small(r.asset_scale)?,
+            asset_scale: u8::try_from(r.asset_scale).map_err(|_| decode("scale out of range"))?,
             network_id: r.network_id,
             chain_id: r.chain_id,
             address: r.address,
@@ -426,7 +378,7 @@ impl Repository for PgStore {
              dual_required, risk_flags, approved_at, created_at, updated_at, asset_code, \
              asset_scale) \
              VALUES ($1, $2, $3, $4, $5, $6, $7::numeric, $8::numeric, $9::numeric, $10, $11, \
-             $12::wallet_withdrawal_status, $13, $14, $15, $16, $17, $18, $19, $20)",
+             $12, $13, $14, $15, $16, $17, $18, $19, $20)",
         )
         .bind(w.id)
         .bind(w.user_id)
@@ -474,7 +426,7 @@ impl Repository for PgStore {
     async fn update_withdrawal(&self, conn: Conn<'_>, w: &Withdrawal) -> Result<(), DbError> {
         let mut c = conn.acquire().await?;
         sqlx::query(
-            "UPDATE wallet_withdrawals SET status = $2::wallet_withdrawal_status, \
+            "UPDATE wallet_withdrawals SET status = $2, \
              first_approver_id = $3, first_approved_at = $4, approved_by = $5, approved_at = $6, \
              rejected_by = $7, reject_reason = $8, failure_reason = $9, closed_at = $10, \
              updated_at = $11 WHERE id = $1",

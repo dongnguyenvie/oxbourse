@@ -250,7 +250,7 @@ impl ChainWatchStore for PgStore {
              token_address, from_address, to_address, tx_hash, log_index, block_number, block_hash, \
              chain_amount, amount, status, seen_at, updated_at) \
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::numeric, $14::numeric, \
-             $15::wallet_deposit_status, $16, $16) \
+             $15, $16, $16) \
              ON CONFLICT (idempotency_key) DO UPDATE SET block_number = EXCLUDED.block_number, \
              block_hash = EXCLUDED.block_hash, chain_amount = EXCLUDED.chain_amount, \
              amount = EXCLUDED.amount, status = EXCLUDED.status, updated_at = EXCLUDED.updated_at \
