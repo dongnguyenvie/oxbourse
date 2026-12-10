@@ -1,0 +1,82 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:02.750
+Oxbourse: Open-source exchange demo
+
+00:00:02.800 --> 00:00:09.450
+A crypto exchange you can host yourself
+
+00:00:09.500 --> 00:00:17.983
+Sign up with email and password
+
+00:00:18.033 --> 00:00:19.583
+Wallet & faucet: Test funds in one click
+
+00:00:19.633 --> 00:00:27.050
+Top up free demo USDT
+
+00:00:27.100 --> 00:00:28.650
+Spot trading: Order book and live chart
+
+00:00:28.700 --> 00:00:32.450
+Live chart, order book and trade tape
+
+00:00:32.500 --> 00:00:37.783
+Place a market order
+
+00:00:37.833 --> 00:00:42.650
+It fills against the book
+
+00:00:42.700 --> 00:00:44.250
+Futures: USDT-margined perpetuals
+
+00:00:44.300 --> 00:00:50.783
+Open a leveraged long position
+
+00:00:50.833 --> 00:00:56.383
+Mark price, liquidation price and live PnL
+
+00:00:56.433 --> 00:01:01.183
+Close it in one click
+
+00:01:01.233 --> 00:01:02.783
+Binary options: Up or Down, 1-minute rounds
+
+00:01:02.833 --> 00:01:09.250
+Stake Up or Down on the next round
+
+00:01:09.300 --> 00:01:18.217
+The round settles on its own
+
+00:01:18.267 --> 00:01:19.817
+Copy trading: Follow a lead trader
+
+00:01:19.867 --> 00:01:24.950
+Compare lead traders
+
+00:01:25.000 --> 00:01:29.917
+Follow one with your own budget
+
+00:01:29.967 --> 00:01:35.450
+Their trades are mirrored to you
+
+00:01:35.500 --> 00:01:37.050
+Wallet: One double-entry ledger
+
+00:01:37.100 --> 00:01:39.883
+Every balance in one place
+
+00:01:39.933 --> 00:01:46.583
+Move funds between wallets instantly
+
+00:01:46.633 --> 00:01:48.183
+Admin: The operator console
+
+00:01:48.233 --> 00:01:53.217
+Audit any member's ledger entries
+
+00:01:53.267 --> 00:01:56.683
+Review withdrawals before they go out
+
+00:01:56.733 --> 00:02:00.683
+Oxbourse: Open source · MIT · docker compose up

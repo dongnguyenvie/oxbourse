@@ -1,0 +1,120 @@
+[
+  {
+    "card": "intro",
+    "title": "Oxbourse",
+    "subtitle": "Open-source exchange demo",
+    "vi": "Oxbourse: bản demo sàn giao dịch mã nguồn mở",
+    "seconds": 2.8
+  },
+
+  {
+    "scene": "home",
+    "en": "A crypto exchange you can host yourself",
+    "vi": "Sàn tiền mã hoá bạn tự vận hành được"
+  },
+  { "scene": "signup", "en": "Sign up with email and password", "vi": "Đăng ký bằng email và mật khẩu" },
+
+  {
+    "card": "faucet",
+    "title": "Wallet & faucet",
+    "subtitle": "Test funds in one click",
+    "vi": "Ví & faucet",
+    "seconds": 1.6
+  },
+  { "scene": "faucet", "en": "Top up free demo USDT", "vi": "Nạp USDT demo miễn phí" },
+
+  {
+    "card": "spot",
+    "title": "Spot trading",
+    "subtitle": "Order book and live chart",
+    "vi": "Giao dịch spot",
+    "seconds": 1.6
+  },
+  {
+    "scene": "spot-market",
+    "en": "Live chart, order book and trade tape",
+    "vi": "Biểu đồ, sổ lệnh và lịch sử khớp theo thời gian thực"
+  },
+  { "scene": "spot-order", "en": "Place a market order", "vi": "Đặt lệnh thị trường" },
+  { "scene": "spot-fill", "en": "It fills against the book", "vi": "Lệnh khớp ngay với sổ lệnh" },
+
+  {
+    "card": "futures",
+    "title": "Futures",
+    "subtitle": "USDT-margined perpetuals",
+    "vi": "Hợp đồng tương lai",
+    "seconds": 1.6
+  },
+  { "scene": "futures-open", "en": "Open a leveraged long position", "vi": "Mở vị thế mua có đòn bẩy" },
+  {
+    "scene": "futures-position",
+    "en": "Mark price, liquidation price and live PnL",
+    "vi": "Giá đánh dấu, giá thanh lý và lãi lỗ trực tiếp"
+  },
+  { "scene": "futures-close", "en": "Close it in one click", "vi": "Đóng vị thế chỉ với một cú nhấp" },
+
+  {
+    "card": "binary",
+    "title": "Binary options",
+    "subtitle": "Up or Down, 1-minute rounds",
+    "vi": "Quyền chọn nhị phân",
+    "seconds": 1.6
+  },
+  {
+    "scene": "binary-stake",
+    "en": "Stake Up or Down on the next round",
+    "vi": "Đặt cược Tăng hoặc Giảm cho vòng tiếp theo"
+  },
+  {
+    "scene": "binary-result",
+    "en": "The round settles on its own",
+    "vi": "Hết giờ, vòng tự động quyết toán"
+  },
+
+  {
+    "card": "copy",
+    "title": "Copy trading",
+    "subtitle": "Follow a lead trader",
+    "vi": "Sao chép giao dịch",
+    "seconds": 1.6
+  },
+  { "scene": "copy-board", "en": "Compare lead traders", "vi": "So sánh các trader dẫn đầu" },
+  {
+    "scene": "copy-follow",
+    "en": "Follow one with your own budget",
+    "vi": "Theo một người với số vốn bạn chọn"
+  },
+  {
+    "scene": "copy-mirror",
+    "en": "Their trades are mirrored to you",
+    "vi": "Lệnh của họ được sao chép sang bạn"
+  },
+
+  { "card": "wallet", "title": "Wallet", "subtitle": "One double-entry ledger", "vi": "Ví", "seconds": 1.6 },
+  { "scene": "wallet-balances", "en": "Every balance in one place", "vi": "Mọi số dư ở một nơi" },
+  {
+    "scene": "wallet-transfer",
+    "en": "Move funds between wallets instantly",
+    "vi": "Chuyển tiền giữa các ví ngay lập tức"
+  },
+
+  { "card": "admin", "title": "Admin", "subtitle": "The operator console", "vi": "Quản trị", "seconds": 1.6 },
+  {
+    "scene": "admin-ledger",
+    "en": "Audit any member's ledger entries",
+    "vi": "Kiểm tra bút toán của từng thành viên"
+  },
+  {
+    "scene": "admin-withdrawals",
+    "en": "Review withdrawals before they go out",
+    "vi": "Duyệt lệnh rút trước khi chuyển đi"
+  },
+
+  {
+    "card": "end",
+    "title": "Oxbourse",
+    "subtitle": "Open source · MIT · docker compose up",
+    "vi": "Oxbourse: mã nguồn mở, giấy phép MIT",
+    "seconds": 4
+  }
+]
