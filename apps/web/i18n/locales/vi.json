@@ -60,7 +60,8 @@
       "settings": "Cài đặt",
       "wallet": "Ví",
       "copy": "Copy trading",
-      "binary": "Nhị phân"
+      "binary": "Nhị phân",
+      "futures": "Futures"
     },
     "admin": {
       "label": "Quản trị",
@@ -225,7 +226,9 @@
       "FAUCET_PAUSED": "Vòi thử đang tạm dừng.",
       "FAUCET_ASSET_UNAVAILABLE": "Tài sản này không dùng được cho vòi thử.",
       "FAUCET_LIMIT_EXCEEDED": "Vượt mức tối đa mỗi lần nạp ({limit}, đơn vị nhỏ nhất).",
-      "IDEMPOTENCY_CONFLICT": "Khóa này đã được dùng cho một lần cấp khác. Hãy đổi một trường rồi thử lại."
+      "IDEMPOTENCY_CONFLICT": "Khóa này đã được dùng cho một lần cấp khác. Hãy đổi một trường rồi thử lại.",
+      "VALIDATION_FAILED": "Máy chủ từ chối các giá trị này. Hãy kiểm tra số tiền nằm trong giới hạn (mức tối đa không nhỏ hơn mức tối thiểu) và mã, chuỗi hoặc hợp đồng chưa được đăng ký.",
+      "INVALID_REQUEST": "Hãy kiểm tra biểu mẫu: có giá trị còn thiếu hoặc không hợp lệ."
     },
     "roles": {
       "admin": "Quản trị viên",
@@ -834,6 +837,28 @@
       "resume": {
         "button": "Mở lại",
         "done": "Đã mở lại {symbol}."
+      },
+      "mmBot": {
+        "title": "Bot tạo lập thị trường",
+        "running": "Đang đặt giá",
+        "stopped": "Đã dừng",
+        "disabled": "Chưa bật",
+        "disabledNote": "Bot đang tắt trên bản triển khai này (MM_ENABLED).",
+        "member": "Thành viên",
+        "symbols": "Thị trường",
+        "inventory": "Tồn kho ròng",
+        "noInventory": "Chưa có khớp lệnh.",
+        "stop": {
+          "button": "Dừng bot",
+          "title": "Dừng bot tạo lập thị trường?",
+          "body": "Bot hủy toàn bộ lệnh và không đặt lại cho đến khi bạn khởi động.",
+          "confirm": "Dừng bot",
+          "done": "Bot đã dừng."
+        },
+        "start": {
+          "button": "Khởi động bot",
+          "done": "Đã tắt công tắc ngắt."
+        }
       }
     },
     "binary": {
@@ -961,6 +986,11 @@
         "amount": "Số lượng",
         "hint": "Mỗi lần cấp bị giới hạn bởi mức tối đa mỗi lần nạp, không tính hạn mức ngày.",
         "submit": "Cấp"
+      },
+      "pauseConfirm": {
+        "title": "Tạm dừng nạp thử của thành viên?",
+        "body": "Không thành viên nào nạp được cho đến khi bạn mở lại. Nhân viên vẫn cấp được.",
+        "confirm": "Tạm dừng"
       }
     },
     "futuresRisk": {
@@ -998,7 +1028,8 @@
         "maxLeverage": "Đòn bẩy tối đa",
         "mmr": "Ký quỹ duy trì",
         "fees": "Phí maker / taker",
-        "last": "Giá khớp gần nhất"
+        "last": "Giá khớp gần nhất",
+        "marginType": "Chế độ ký quỹ"
       },
       "positions": {
         "hint": "Các vị thế đang mở, tỷ lệ ký quỹ cao nhất trước. Tỷ lệ từ 1 trở lên sẽ bị thanh lý.",
@@ -1044,6 +1075,10 @@
           "TRADING": "Đang giao dịch",
           "REDUCE_ONLY": "Chỉ giảm vị thế",
           "HALTED": "Tạm dừng"
+        },
+        "marginType": {
+          "ISOLATED": "Cô lập",
+          "CROSS": "Chéo"
         }
       }
     },
@@ -1443,7 +1478,10 @@
       "ADDRESS_NOT_WHITELISTED": "Địa chỉ không nằm trong danh sách trắng hoặc chưa dùng được (24 giờ sau khi thêm).",
       "DEPOSIT_DISABLED": "Hiện đang tắt nạp tài sản này.",
       "DEPOSIT_UNAVAILABLE": "Hiện chưa có địa chỉ nạp. Hãy thử lại sau.",
-      "WITHDRAWALS_DISABLED_DEMO": "Rút tiền bị tắt khi bật chế độ demo."
+      "WITHDRAWALS_DISABLED_DEMO": "Rút tiền bị tắt khi bật chế độ demo.",
+      "ADDRESS_EXISTS": "Địa chỉ này đã có trong danh sách.",
+      "WHITELIST_FULL": "Danh sách đã đầy. Hãy xóa bớt một địa chỉ.",
+      "ASSET_NOT_FOUND": "Mạng này hiện không khả dụng."
     },
     "deposit": {
       "open": "Nạp",
@@ -1487,6 +1525,25 @@
         "REJECTED": "Bị từ chối",
         "FAILED": "Thất bại"
       }
+    },
+    "addresses": {
+      "title": "Sổ địa chỉ rút",
+      "description": "Lưu các địa chỉ bạn rút tới. Địa chỉ mới dùng được sau 24 giờ kể từ khi thêm, và mọi thay đổi đều được xác nhận bằng mã qua email.",
+      "onlyListed": "Chỉ rút tới địa chỉ trong danh sách này",
+      "empty": "Chưa có địa chỉ nào được lưu.",
+      "label": "Nhãn (không bắt buộc)",
+      "add": "Thêm địa chỉ",
+      "remove": "Xóa",
+      "removeLabel": "Xóa địa chỉ {address}",
+      "usable": "Dùng được",
+      "usableFrom": "Dùng được từ {time}",
+      "confirmTitle": "Xác nhận thay đổi",
+      "codeSent": "Chúng tôi đã gửi mã 6 chữ số qua email để xác nhận thay đổi này.",
+      "confirm": "Xác nhận",
+      "added": "Đã thêm địa chỉ.",
+      "removed": "Đã xóa địa chỉ.",
+      "turnedOn": "Từ giờ chỉ rút được tới địa chỉ trong danh sách.",
+      "turnedOff": "Có thể rút tới mọi địa chỉ."
     }
   },
   "chart": {
@@ -1565,6 +1622,21 @@
       },
       "signIn": "Đăng nhập để giao dịch.",
       "placed": "Đã gửi lệnh.",
+      "rejected": "Lệnh bị từ chối: {reason}",
+      "rejectReasons": {
+        "duplicate_order": "Đã có lệnh mở với mã khách hàng này.",
+        "zero_size": "Khối lượng quá nhỏ.",
+        "zero_price": "Giá phải lớn hơn 0.",
+        "overflow": "Lệnh quá lớn, không thể đặt.",
+        "post_only_would_take": "Lệnh post-only sẽ khớp ngay ở mức giá này.",
+        "fok_unfillable": "Lệnh fill-or-kill không thể khớp toàn bộ.",
+        "no_liquidity": "Không có thanh khoản cho lệnh thị trường.",
+        "deadline_passed": "Lệnh đến sau thời hạn.",
+        "unknown_symbol": "Thị trường này không khả dụng.",
+        "malformed": "Không đọc được lệnh.",
+        "engine_unavailable": "Thị trường tạm thời không khả dụng. Thử lại sau.",
+        "unknown": "Lệnh bị từ chối."
+      },
       "issues": {
         "PRICE_REQUIRED": "Nhập giá.",
         "QUANTITY_REQUIRED": "Nhập khối lượng.",
@@ -1738,7 +1810,7 @@
       "FAUCET_DISABLED": "Vòi thử demo không khả dụng trên bản triển khai này.",
       "FAUCET_PAUSED": "Nhân viên đã tạm dừng vòi thử. Hãy thử lại sau.",
       "FAUCET_ASSET_UNAVAILABLE": "Hiện chưa nạp thử được tài sản này.",
-      "FAUCET_LIMIT_EXCEEDED": "Vượt hạn mức. Hạn mức là {limit}, hôm nay còn {remaining} (đơn vị nhỏ nhất).",
+      "FAUCET_LIMIT_EXCEEDED": "Vượt giới hạn. Giới hạn là {limit} và bây giờ bạn có thể nạp thêm {remaining}.",
       "RATE_LIMITED": "Nạp quá nhiều lần. Hãy thử lại sau {seconds} giây.",
       "IDEMPOTENCY_CONFLICT": "Yêu cầu này đã được dùng với số lượng khác. Hãy đóng hộp thoại và thử lại.",
       "INVALID_REQUEST": "Nhập số lượng lớn hơn 0, trong số chữ số thập phân của tài sản."
@@ -1834,6 +1906,21 @@
           "LONG": "Đóng long {asset}",
           "SHORT": "Đóng short {asset}"
         }
+      },
+      "rejected": "Lệnh bị từ chối: {reason}",
+      "rejectReasons": {
+        "duplicate_order": "Đã có lệnh mở với mã khách hàng này.",
+        "zero_size": "Khối lượng quá nhỏ.",
+        "zero_price": "Giá phải lớn hơn 0.",
+        "overflow": "Lệnh quá lớn, không thể đặt.",
+        "post_only_would_take": "Lệnh post-only sẽ khớp ngay ở mức giá này.",
+        "fok_unfillable": "Lệnh fill-or-kill không thể khớp toàn bộ.",
+        "no_liquidity": "Không có thanh khoản cho lệnh thị trường.",
+        "deadline_passed": "Lệnh đến sau thời hạn.",
+        "unknown_symbol": "Thị trường này không khả dụng.",
+        "malformed": "Không đọc được lệnh.",
+        "engine_unavailable": "Thị trường tạm thời không khả dụng. Thử lại sau.",
+        "unknown": "Lệnh bị từ chối."
       }
     },
     "errors": {
@@ -1848,7 +1935,16 @@
       "ENGINE_UNAVAILABLE": "Không kết nối được thị trường. Hãy thử lại sau giây lát.",
       "IDEMPOTENCY_CONFLICT": "Khóa lệnh này đã dùng cho một lệnh khác. Hãy thử lại.",
       "REDUCE_ONLY_REJECTED": "Không có vị thế ở phía này để đóng hoặc giảm.",
-      "MARGIN_TYPE_LOCKED": "Hãy đóng vị thế và hủy các lệnh đang mở trên thị trường này trước khi đổi chế độ ký quỹ."
+      "MARGIN_TYPE_LOCKED": "Hãy đóng vị thế và hủy các lệnh đang mở trên thị trường này trước khi đổi chế độ ký quỹ.",
+      "INSUFFICIENT_MARGIN": "Không đủ ký quỹ cho lệnh hoặc thay đổi này.",
+      "LEVERAGE_TOO_HIGH": "Đòn bẩy này vượt mức cho phép với vị thế cỡ này. Hãy giảm đòn bẩy hoặc khối lượng.",
+      "NO_MARK_PRICE": "Thị trường này hiện chưa có giá đánh dấu. Hãy thử lại sau giây lát.",
+      "WOULD_IMMEDIATELY_TRIGGER": "Giá đã chạm mức kích hoạt nên lệnh sẽ kích hoạt ngay. Hãy đổi giá kích hoạt.",
+      "MARKET_REDUCE_ONLY": "Thị trường này hiện chỉ nhận lệnh giảm vị thế.",
+      "MARGIN_TYPE_CROSS": "Vị thế ký quỹ chéo không có ký quỹ riêng để thêm hay rút.",
+      "NO_POSITION": "Bạn không có vị thế trên thị trường này.",
+      "ORDER_NOT_OPEN": "Lệnh này đã khớp hoặc đã hủy.",
+      "VALIDATION_FAILED": "Lệnh bị từ chối. Hãy kiểm tra loại lệnh, giá và khối lượng."
     },
     "modes": {
       "title": "Chế độ ký quỹ và vị thế",
@@ -1879,6 +1975,43 @@
       },
       "range": "{floor} – {cap}",
       "above": "Trên {floor}"
+    },
+    "orders": {
+      "title": "Lệnh đang mở",
+      "empty": "Không có lệnh đang mở",
+      "time": "Thời gian",
+      "side": "Chiều",
+      "type": "Loại lệnh",
+      "price": "Giá",
+      "stopPrice": "Giá kích hoạt",
+      "quantity": "Khối lượng",
+      "filled": "Đã khớp",
+      "status": "Trạng thái",
+      "wholePosition": "Toàn bộ vị thế",
+      "cancel": "Hủy",
+      "cancelAll": "Hủy tất cả",
+      "cancelOrder": "Hủy lệnh {side} {quantity} trên {symbol}",
+      "cancelled": "Đã hủy lệnh.",
+      "cancelledAll": "Đã hủy mọi lệnh.",
+      "more": "Tải thêm",
+      "types": {
+        "LIMIT": "Giới hạn",
+        "MARKET": "Thị trường",
+        "STOP_MARKET": "Dừng thị trường",
+        "STOP_LIMIT": "Dừng giới hạn",
+        "TAKE_PROFIT": "Chốt lời",
+        "STOP_LOSS": "Cắt lỗ"
+      },
+      "statuses": {
+        "UNTRIGGERED": "Chờ kích hoạt",
+        "PENDING": "Đang xử lý",
+        "NEW": "Đang chờ khớp",
+        "PARTIALLY_FILLED": "Khớp một phần",
+        "FILLED": "Đã khớp",
+        "CANCELED": "Đã hủy",
+        "EXPIRED": "Hết hiệu lực",
+        "REJECTED": "Bị từ chối"
+      }
     }
   },
   "futuresPositions": {
@@ -2105,8 +2238,10 @@
       "noShares": "Chưa nhận lợi nhuận nào.",
       "applied": "Đăng ký ngày {date}",
       "reason": "Ghi chú của nhân viên:",
-      "none": "Bạn chưa là Lead.",
-      "noneHint": "Đăng ký làm Lead để mở một danh mục."
+      "sideType": "Phía và loại",
+      "filled": "Đã khớp / khối lượng",
+      "entry": "Giá vào",
+      "actions": "Thao tác"
     },
     "errors": {
       "COPY_OWN_PORTFOLIO": "Bạn không thể sao chép danh mục của chính mình.",
@@ -2128,6 +2263,32 @@
       "VALIDATION_FAILED": "Hãy kiểm tra các giá trị: số tiền, phần trăm và lưu ý rủi ro.",
       "IDEMPOTENCY_CONFLICT": "Yêu cầu này đã được gửi với giá trị khác. Hãy tải lại và thử lại.",
       "NOT_FOUND": "Không có gì để hiển thị."
+    },
+    "apply": {
+      "title": "Đăng ký làm Lead",
+      "requirements": "Bạn cần tài khoản tạo từ ít nhất {days} ngày, tối thiểu {balance} USDT trong ví futures và {trades} giao dịch futures đã đóng. Nhân viên sẽ xét duyệt từng đơn.",
+      "nickname": "Biệt danh",
+      "nicknameHint": "Từ {min} đến {max} ký tự. Thành viên khác nhìn thấy biệt danh này.",
+      "bio": "Giới thiệu (không bắt buộc)",
+      "submit": "Gửi đơn đăng ký",
+      "done": "Đã gửi đơn đăng ký."
+    },
+    "orderType": {
+      "LIMIT": "Giới hạn",
+      "MARKET": "Thị trường",
+      "STOP_MARKET": "Dừng thị trường",
+      "STOP_LIMIT": "Dừng giới hạn",
+      "TAKE_PROFIT": "Chốt lời",
+      "STOP_LOSS": "Cắt lỗ"
+    },
+    "positionDirection": {
+      "LONG": "Mua (long)",
+      "SHORT": "Bán (short)",
+      "FLAT": "Không có vị thế"
+    },
+    "stopReason": {
+      "max_loss": "Đã chạm ngưỡng dừng lỗ tối đa",
+      "unknown": "Việc sao chép đã bị dừng"
     }
   },
   "copyLeaderboard": {

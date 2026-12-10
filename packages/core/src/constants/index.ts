@@ -7,4 +7,5 @@ export * from './error-code.constant';
 export * from './support.constant';
 export * from './faucet.constant';
 export * from './api-key.constant';
+export * from './copy.constant';
 export * from './wallet.constant';

@@ -1,4 +1,4 @@
-import { ErrorCode, formatMinor, fromDisplay, toDisplay } from '@repo/core';
+import { CopyMode, ErrorCode, formatMinor, fromDisplay, toDisplay } from '@repo/core';
 import { apiFailure, type ApiFailure } from '~/core/api/api-errors';
 
 /** Fraction digits of USDT minor units (CPY-10: integers in strings). */
@@ -54,8 +54,5 @@ export function parsePercent(text: string, maxBps: number): number | null {
 /** A refused field as a failure the form shows. */
 export const invalid = (): ApiFailure => apiFailure(ErrorCode.INVALID_REQUEST);
 
-export const COPY_MODES = ['fixed_amount', 'fixed_ratio'] as const;
-export const MAX_FOLLOW_LEVERAGE = 125;
-export const MAX_TAKE_PROFIT_BPS = 100_000;
-export const MAX_STOP_LOSS_BPS = 10_000;
-export const MAX_LOSS_BPS = 10_000;
+/** The copy modes a form offers (CPY-11). */
+export const COPY_MODES = Object.values(CopyMode);

@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { Plus } from 'lucide-vue-next';
 import { useAdminErrorMessage, AdminConfirmDialog } from '~/features/admin';
-import { useAdminMarkets, AdminMarketsCreateDialog, type AdminMarketRow } from '~/features/admin-markets';
+import {
+  useAdminMarkets,
+  AdminMarketsCreateDialog,
+  AdminMarketsMmBot,
+  type AdminMarketRow,
+} from '~/features/admin-markets';
 import MarketsTable from './markets-table.vue';
 import { computed, onMounted, ref } from 'vue';
 import { useHead, useI18n } from '#imports';
@@ -11,7 +16,8 @@ import { Button } from '~/shared/ui/button';
 
 /**
  * Spot markets (XAD-21, SPT-9, `exchange:markets_write`): the symbols with their filters, create,
- * halt (new orders refused, cancels kept) and resume (the book is as it was).
+ * halt (new orders refused, cancels kept) and resume (the book is as it was); and the
+ * market-maker bot with its kill switch (XAD-22).
  */
 const { t } = useI18n();
 const errorMessage = useAdminErrorMessage();
@@ -69,6 +75,8 @@ function created(market: AdminMarketRow) {
       @halt="(market) => (halting = market)"
       @resume="runResume"
     />
+
+    <AdminMarketsMmBot />
 
     <AdminMarketsCreateDialog
       v-model:open="createOpen"

@@ -8,9 +8,13 @@
  * where they are needed, so the barrel stays cheap and cycle-free.
  */
 export { default as FuturesModeControls } from './components/futures-mode-controls.vue';
+export { default as FuturesOpenOrders } from './components/futures-open-orders.vue';
 export { default as FuturesOrderForm } from './components/futures-order-form.vue';
 export { default as MarketBrackets } from './components/market-brackets.vue';
+export { useFuturesLive } from './composables/use-futures-live';
 export { useFuturesModes } from './composables/use-futures-modes';
+export { useFuturesOpenOrders } from './composables/use-futures-open-orders';
 export { usePerpMarkets } from './composables/use-perp-markets';
+export { indexSymbolOf } from './futures-rules';
 export { fetchPerpDepth } from './futures-trade-api';
 export type { PerpMarket, PerpSide, SettleFunds } from './futures-trade-types';
