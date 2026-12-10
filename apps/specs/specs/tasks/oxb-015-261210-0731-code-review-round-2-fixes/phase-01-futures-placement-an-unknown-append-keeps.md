@@ -3,18 +3,21 @@ title: "OXB-15.1 Futures placement: an unknown append keeps the hold; stale pend
 id: OXB-15.1
 kind: phase
 plan: OXB-15
-status: todo
+status: done
 area: rust
 model: opus
 brainstorm: no
 priority: P0
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-15-1
 blocked_by: []
 specs: [FUT-12, FUT-13, LED-10, SPT-14]
 created: 2026-12-10
-updated: 2026-12-10
+updated: "2026-12-10"
 order: 1
+started: "2026-12-10"
+finished: "2026-12-10"
+minutes: 16
 ---
 
 # OXB-15.1 Futures placement: an unknown append keeps the hold; stale pending orders are swept
@@ -63,3 +66,7 @@ Same rule as SPT-14 after OXB-14.1: a failed or unknown append keeps the hold an
 
 ## Notes
 
+## Log
+
+- 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 16m: futures place keeps the hold on an unknown append (202), PlaceUntil deadline (FUTURES_PLACE_TTL_S), futures.sweep-pending-orders, malformed reason; FUT-12; migration 20261210201501; DB tests: futures_pending_flows 3/3, futures_flows 18/18, copytrading_flows 12/12, oxb_app+futures+config 187 passed 0 failed

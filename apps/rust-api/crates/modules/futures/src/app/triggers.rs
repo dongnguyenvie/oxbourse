@@ -134,6 +134,8 @@ fn engine_order(market: &Market, row: &OrderRow) -> Result<EngineOrder, AppError
             lots: lots_of(market, &row.quantity)?,
             tif,
         },
+        // sent again under its message id until it is on the log (FUT-19)
+        deadline_ms: None,
     })
 }
 
