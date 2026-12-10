@@ -37,13 +37,13 @@ generated, never committed), SEC-10 (advisories).
 ## Files owned
 
 - Create: the web image's Dockerfile under `deploy/`
-- Modify: `apps/rust-api/Cargo.toml`, `Cargo.lock`, both Dockerfiles, `.dockerignore`,
+- Modify: both Dockerfiles, `.dockerignore`,
   `docker-compose.yml`, `apps/rust-api/.env.example`, the `ENGINE_SHARDS` default in
   `oxb_kernel_config`, the startup checks of `oxb_app`
 
 ## Steps
 
-1. Bump lettre past RUSTSEC-2026-0665..0668.
+1. lettre past RUSTSEC-2026-0665..0668: already on the plan branch (0.11.26), merged in.
 2. Dockerfiles: the email stage installs without the root `prepare` hook; drop the features of crates
    that do not exist; the web build generates `openapi.yaml` itself.
 3. The single process starts, or says which variable is missing, without S3 or the `MM_*` variables.
@@ -71,4 +71,4 @@ generated, never committed), SEC-10 (advisories).
 ## Log
 
 - 2026-12-10 todo → in-progress (Dong Nguyen)
-- 2026-12-10 in-progress → done (Dong Nguyen) in 29m: lettre 0.11.26; the three images build (demo, api, web); demo stack proven with Docker: spot book and fill, perp resting order and mark price, both kept across a restart
+- 2026-12-10 in-progress → done (Dong Nguyen) in 29m: lettre 0.11.26 from the plan branch; the three images build (demo, api, web); demo stack proven with Docker: spot book and fill, perp resting order and mark price, both kept across a restart
