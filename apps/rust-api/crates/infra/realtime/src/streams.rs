@@ -29,7 +29,7 @@ pub const MAX_STREAMS_PER_SOCKET: usize = 64;
 /// Longest symbol of a stream name.
 const MAX_SYMBOL: usize = 32;
 
-/// Candle intervals of `candles.<symbol>.<interval>` (MKD-10).
+/// Candle intervals of `candles.<symbol>.<interval>` and its index twin (MKD-10).
 pub const CANDLE_INTERVALS: [&str; 6] = ["1m", "5m", "15m", "1h", "4h", "1d"];
 
 /// How a stream behaves on a full client queue (MKD-21).
@@ -49,12 +49,18 @@ fn valid_symbol(s: &str) -> bool {
 }
 
 /// The class of a public stream name, `None` for a name that is not one (MKD-20):
-/// `trades.<symbol>`, `depth.<symbol>`, `ticker.<symbol>`, `candles.<symbol>.<interval>`,
+/// `trades.<symbol>`, `depth.<symbol>`, `ticker.<symbol>`, `candles.<symbol>.<interval>` (the
+/// market's trades), `candles.index.<symbol>.<interval>` (the index, MKD-25),
 /// `index.<symbol>`, `mark.<symbol>`, `binary.round.<symbol>` (BIN-16); a symbol is 1..=32 of
 /// `A-Z0-9`. Round changes are events, not snapshots: like trades they are never conflated.
 pub fn stream_class(stream: &str) -> Option<StreamClass> {
     if let Some(symbol) = stream.strip_prefix("binary.round.") {
         return valid_symbol(symbol).then_some(StreamClass::Trades);
+    }
+    if let Some(rest) = stream.strip_prefix("candles.index.") {
+        let (symbol, interval) = rest.split_once('.')?;
+        return (valid_symbol(symbol) && CANDLE_INTERVALS.contains(&interval))
+            .then_some(StreamClass::Conflated);
     }
     let mut parts = stream.split('.');
     let kind = parts.next()?;
@@ -210,6 +216,8 @@ mod tests {
             "mark.BTCUSDT",
             "candles.BTCUSDT.1m",
             "candles.BTCUSDT.1d",
+            "candles.index.BTCUSDT.1m",
+            "candles.index.BTCUSDT.1d",
         ] {
             assert_eq!(stream_class(s), Some(StreamClass::Conflated), "{s}");
         }
@@ -222,6 +230,11 @@ mod tests {
             "trades.BTCUSDT.1m",
             "candles.BTCUSDT",
             "candles.BTCUSDT.2m",
+            "candles.index.BTCUSDT",
+            "candles.index.BTCUSDT.2m",
+            "candles.index.btcusdt.1m",
+            "candles.index.BTCUSDT.1m.x",
+            "candles.market.BTCUSDT.1m",
             "orders.BTCUSDT",
             "depth.BTCUSDT.x",
         ] {
