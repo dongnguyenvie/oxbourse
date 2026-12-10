@@ -220,6 +220,28 @@ test('module src layout, layer imports and two operations in one http file are r
     /routes\.rs, schemas\.rs and mod\.rs hold no operation/,
   );
   rejects(check(mod({ 'app/nested/x.rs': '' })), /app\/ is a flat folder/);
+  // ENG-582 own store calls: app/ may call its infra free functions, which name no sqlx type.
+  const store = check(
+    mod({
+      'app/create.rs': 'use crate::infra::store;\n',
+      'infra/store.rs':
+        'pub async fn insert(conn: Conn<\'_>, id: Uuid) -> Result<(), DbError> {\n    sqlx::query("x").execute(conn).await\n}\nasync fn lock(g: &mut sqlx::PgConnection) {}\n',
+    }),
+  );
+  assert.equal(store.status, 0, store.out);
+  rejects(
+    check(
+      mod({
+        'infra/store.rs':
+          'pub async fn insert(\n    g: &mut sqlx::PgConnection,\n) -> Result<(), DbError> {}\n',
+      }),
+    ),
+    /infra\/store\.rs fn insert\s+rule: an infra function app\/ may call names no sqlx type/,
+  );
+  rejects(
+    check(mod({ 'infra/store.rs': 'pub(crate) fn pool(db: &Db) -> &PgPool {}\n' })),
+    /fn pool\s+rule: an infra function app\/ may call names no sqlx type/,
+  );
   rejects(check(mod({ 'BadName.rs': '' })), /files and modules are snake_case/);
   // A commented import is not an import.
   const ok = check(mod({ 'domain/user.rs': '// use sqlx::PgPool;\n' }));
