@@ -52,9 +52,6 @@ pub(super) async fn cancel_spot_order(
     Ok((answered_status(out.answered), Json(out.order.into())))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: OXB-15.37: http: DELETE /v1/spot/orders/{orderId} answers its contract and the problem codes"]
-    fn cancel_spot_order_http() {}
-}
+// Tested through the router with a running matching shard in
+// `crates/app/tests/engine_ops_http.rs`
+// (`spot_orders_are_cancelled_and_their_trades_listed`, OXB-15.37, ENG-444).

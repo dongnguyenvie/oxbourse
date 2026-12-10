@@ -20,9 +20,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: OXB-15.37: integration: publish_deposit_reorged writes one outbox row that rolls back with the transaction"]
-    fn publish_deposit_reorged_outbox() {}
-}
+// Tested in `crates/app/tests/wallet_ops_flows.rs` (OXB-15.37, ENG-442, ENG-444).

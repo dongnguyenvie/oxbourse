@@ -34,9 +34,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: OXB-15.37: unit: setWithdrawWhitelist step-up, no-op on the same value, change time"]
-    fn set_withdraw_whitelist_rules() {}
-}
+// Tested in `crates/app/tests/wallet_ops_flows.rs` (OXB-15.37, ENG-442, ENG-444).

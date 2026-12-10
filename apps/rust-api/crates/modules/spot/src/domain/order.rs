@@ -352,7 +352,217 @@ pub fn place_result(id: u64, events: &[EngineEvent]) -> PlaceResult {
 
 #[cfg(test)]
 mod tests {
+    use std::str::FromStr;
+
+    use super::*;
+    use crate::domain::engine::{Asset, Fill};
+    use crate::domain::market::MarketStatus;
+    use uuid::Uuid;
+
+    fn d(s: &str) -> Decimal {
+        Decimal::from_str(s).unwrap()
+    }
+
+    /// 8 and 6 decimals, tick 0.01, step 0.0001, minimum 5, a 10 % band around 100.
+    fn market() -> Market {
+        Market {
+            symbol: "BTCUSDT".into(),
+            base_asset_id: Uuid::nil(),
+            quote_asset_id: Uuid::nil(),
+            base_scale: 8,
+            quote_scale: 6,
+            tick_size: d("0.01"),
+            step_size: d("0.0001"),
+            min_notional: d("5"),
+            price_band_bps: 1_000,
+            maker_fee_bps: 10,
+            taker_fee_bps: 20,
+            market_max_slippage_bps: 500,
+            status: MarketStatus::Trading,
+            last_price: Some(d("100")),
+        }
+    }
+
+    fn request(side: Side, order_type: OrderType) -> OrderRequest {
+        OrderRequest {
+            side,
+            order_type,
+            time_in_force: None,
+            price: None,
+            quantity: None,
+            quote_quantity: None,
+        }
+    }
+
+    fn limit(side: Side, price: &str, quantity: &str) -> OrderRequest {
+        OrderRequest {
+            price: Some(d(price)),
+            quantity: Some(d(quantity)),
+            ..request(side, OrderType::Limit)
+        }
+    }
+
+    fn check(r: &OrderRequest, m: &Market) -> Result<Checked, &'static str> {
+        r.check(m, &m.spec().unwrap()).map_err(|e| e.code())
+    }
+
     #[test]
-    #[ignore = "test ticket: OXB-15.37: unit: order filters, holds and place results (SPT-3, SPT-11, SPT-12)"]
-    fn order_rules() {}
+    fn a_limit_order_passes_the_filters_and_holds_its_worst_case() {
+        let m = market();
+        // SPT-11: a buy holds price x quantity of the quote, a sell its base
+        let buy = check(&limit(Side::Buy, "100", "0.5"), &m).unwrap();
+        assert_eq!(
+            buy,
+            Checked {
+                kind: OrderKind::Limit {
+                    ticks: 10_000,
+                    lots: 5_000,
+                    tif: TimeInForce::Gtc
+                },
+                hold_asset: HoldAsset::Quote,
+                hold_amount: 50_000_000,
+            }
+        );
+        let sell = check(&limit(Side::Sell, "100", "0.5"), &m).unwrap();
+        assert_eq!(
+            (sell.hold_asset, sell.hold_amount),
+            (HoldAsset::Base, 50_000_000)
+        );
+        // SPT-3: each filter has its code
+        for (price, quantity, code) in [
+            ("100.001", "1", codes::INVALID_TICK),
+            ("100", "0.00001", codes::INVALID_LOT),
+            ("100", "0.0499", codes::MIN_NOTIONAL),
+            ("110.01", "1", codes::PRICE_BAND),
+            ("89.99", "1", codes::PRICE_BAND),
+        ] {
+            assert_eq!(
+                check(&limit(Side::Buy, price, quantity), &m),
+                Err(code),
+                "{price} x {quantity}"
+            );
+        }
+        // a limit order needs both and takes no quote quantity
+        let mut r = limit(Side::Buy, "100", "1");
+        r.quote_quantity = Some(d("10"));
+        assert_eq!(check(&r, &m), Err(codes::VALIDATION_FAILED));
+        let mut r = limit(Side::Buy, "100", "1");
+        r.price = None;
+        assert_eq!(check(&r, &m), Err(codes::VALIDATION_FAILED));
+        let mut r = limit(Side::Buy, "100", "1");
+        r.quantity = None;
+        assert_eq!(check(&r, &m), Err(codes::VALIDATION_FAILED));
+    }
+
+    #[test]
+    fn a_market_order_is_sized_by_quantity_or_by_quote() {
+        let m = market();
+        let market_order = |side, quantity: Option<&str>, quote: Option<&str>| OrderRequest {
+            quantity: quantity.map(d),
+            quote_quantity: quote.map(d),
+            ..request(side, OrderType::Market)
+        };
+        // by quote: a buy holds what it may spend
+        let r = check(&market_order(Side::Buy, None, Some("20")), &m).unwrap();
+        assert_eq!(r.kind, OrderKind::MarketQuote { minor: 20_000_000 });
+        assert_eq!(r.hold_amount, 20_000_000);
+        // by quantity: a sell holds the base
+        let r = check(&market_order(Side::Sell, Some("0.2"), None), &m).unwrap();
+        assert_eq!(r.kind, OrderKind::MarketBase { lots: 2_000 });
+        assert_eq!(r.hold_amount, 20_000_000);
+        // SPT-11: a buy by quantity is an IOC limit at the cap, held at that price
+        let r = check(&market_order(Side::Buy, Some("1"), None), &m).unwrap();
+        assert_eq!(
+            r.kind,
+            OrderKind::Limit {
+                ticks: 11_550,
+                lots: 10_000,
+                tif: TimeInForce::Ioc
+            }
+        );
+        assert_eq!(r.hold_amount, 115_500_000);
+        let mut fresh = market();
+        fresh.last_price = None;
+        assert_eq!(
+            check(&market_order(Side::Buy, Some("1"), None), &fresh),
+            Err(codes::PRICE_BAND),
+            "no last price to cap at"
+        );
+        for (side, quantity, quote, code) in [
+            (Side::Buy, None, None, codes::VALIDATION_FAILED),
+            (Side::Buy, Some("1"), Some("10"), codes::VALIDATION_FAILED),
+            (Side::Sell, None, Some("10"), codes::VALIDATION_FAILED),
+            (Side::Buy, None, Some("4.99"), codes::MIN_NOTIONAL),
+            (Side::Buy, None, Some("10.0000001"), codes::INVALID_LOT),
+            (Side::Sell, Some("0.04"), None, codes::MIN_NOTIONAL),
+            (Side::Sell, Some("0.00001"), None, codes::INVALID_LOT),
+        ] {
+            assert_eq!(
+                check(&market_order(side, quantity, quote), &m),
+                Err(code),
+                "{side:?} {quantity:?} {quote:?}"
+            );
+        }
+        let mut priced = market_order(Side::Sell, Some("1"), None);
+        priced.price = Some(d("100"));
+        assert_eq!(check(&priced, &m), Err(codes::VALIDATION_FAILED));
+    }
+
+    #[test]
+    fn the_place_result_follows_the_events_of_its_order() {
+        // SPT-7, SPT-12
+        let fill = |taker_order, lots, quote| {
+            EngineEvent::Fill(Fill {
+                maker_order: 1,
+                maker_member: Uuid::nil(),
+                taker_order,
+                taker_member: Uuid::nil(),
+                taker_side: Side::Buy,
+                ticks: 100,
+                lots,
+                quote,
+                maker_fee: (Asset::Quote, 0),
+                taker_fee: (Asset::Base, 0),
+            })
+        };
+        let accepted = EngineEvent::Accepted { order: 7 };
+        let status = |events: &[EngineEvent]| place_result(7, events).status;
+        assert_eq!(status(&[]), OrderStatus::Pending);
+        assert_eq!(status(&[accepted]), OrderStatus::New);
+        assert_eq!(
+            status(&[accepted, EngineEvent::Rested { order: 7 }]),
+            OrderStatus::New
+        );
+        let part = place_result(
+            7,
+            &[
+                accepted,
+                fill(7, 2, 200),
+                fill(7, 3, 300),
+                fill(8, 9, 900),
+                EngineEvent::Rested { order: 7 },
+            ],
+        );
+        assert_eq!(part.status, OrderStatus::PartiallyFilled);
+        assert_eq!((part.filled, part.quote), (5, 500), "another order's fill");
+        assert_eq!(
+            status(&[accepted, fill(7, 5, 500), EngineEvent::Done { order: 7 }]),
+            OrderStatus::Filled
+        );
+        let expired = EngineEvent::Cancelled {
+            order: 7,
+            member: Uuid::nil(),
+            status: OrderStatus::Expired,
+        };
+        assert_eq!(status(&[accepted, expired]), OrderStatus::Expired);
+        let rejected = place_result(
+            7,
+            &[EngineEvent::Rejected {
+                order: 7,
+                reason: "expired",
+            }],
+        );
+        assert_eq!(rejected.status, OrderStatus::Rejected);
+        assert_eq!(rejected.reject_reason, Some("expired"));
+    }
 }
