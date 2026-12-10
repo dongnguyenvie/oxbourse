@@ -226,7 +226,9 @@
       "FAUCET_PAUSED": "Vòi thử đang tạm dừng.",
       "FAUCET_ASSET_UNAVAILABLE": "Tài sản này không dùng được cho vòi thử.",
       "FAUCET_LIMIT_EXCEEDED": "Vượt mức tối đa mỗi lần nạp ({limit}, đơn vị nhỏ nhất).",
-      "IDEMPOTENCY_CONFLICT": "Khóa này đã được dùng cho một lần cấp khác. Hãy đổi một trường rồi thử lại."
+      "IDEMPOTENCY_CONFLICT": "Khóa này đã được dùng cho một lần cấp khác. Hãy đổi một trường rồi thử lại.",
+      "VALIDATION_FAILED": "Máy chủ từ chối các giá trị này. Hãy kiểm tra số tiền nằm trong giới hạn (mức tối đa không nhỏ hơn mức tối thiểu) và mã, chuỗi hoặc hợp đồng chưa được đăng ký.",
+      "INVALID_REQUEST": "Hãy kiểm tra biểu mẫu: có giá trị còn thiếu hoặc không hợp lệ."
     },
     "roles": {
       "admin": "Quản trị viên",
@@ -835,6 +837,28 @@
       "resume": {
         "button": "Mở lại",
         "done": "Đã mở lại {symbol}."
+      },
+      "mmBot": {
+        "title": "Bot tạo lập thị trường",
+        "running": "Đang đặt giá",
+        "stopped": "Đã dừng",
+        "disabled": "Chưa bật",
+        "disabledNote": "Bot đang tắt trên bản triển khai này (MM_ENABLED).",
+        "member": "Thành viên",
+        "symbols": "Thị trường",
+        "inventory": "Tồn kho ròng",
+        "noInventory": "Chưa có khớp lệnh.",
+        "stop": {
+          "button": "Dừng bot",
+          "title": "Dừng bot tạo lập thị trường?",
+          "body": "Bot hủy toàn bộ lệnh và không đặt lại cho đến khi bạn khởi động.",
+          "confirm": "Dừng bot",
+          "done": "Bot đã dừng."
+        },
+        "start": {
+          "button": "Khởi động bot",
+          "done": "Đã tắt công tắc ngắt."
+        }
       }
     },
     "binary": {
@@ -962,6 +986,11 @@
         "amount": "Số lượng",
         "hint": "Mỗi lần cấp bị giới hạn bởi mức tối đa mỗi lần nạp, không tính hạn mức ngày.",
         "submit": "Cấp"
+      },
+      "pauseConfirm": {
+        "title": "Tạm dừng nạp thử của thành viên?",
+        "body": "Không thành viên nào nạp được cho đến khi bạn mở lại. Nhân viên vẫn cấp được.",
+        "confirm": "Tạm dừng"
       }
     },
     "futuresRisk": {
@@ -999,7 +1028,8 @@
         "maxLeverage": "Đòn bẩy tối đa",
         "mmr": "Ký quỹ duy trì",
         "fees": "Phí maker / taker",
-        "last": "Giá khớp gần nhất"
+        "last": "Giá khớp gần nhất",
+        "marginType": "Chế độ ký quỹ"
       },
       "positions": {
         "hint": "Các vị thế đang mở, tỷ lệ ký quỹ cao nhất trước. Tỷ lệ từ 1 trở lên sẽ bị thanh lý.",
@@ -1045,6 +1075,10 @@
           "TRADING": "Đang giao dịch",
           "REDUCE_ONLY": "Chỉ giảm vị thế",
           "HALTED": "Tạm dừng"
+        },
+        "marginType": {
+          "ISOLATED": "Cô lập",
+          "CROSS": "Chéo"
         }
       }
     },

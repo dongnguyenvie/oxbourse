@@ -1,4 +1,4 @@
-import { listFuturesMarkets } from '~/core/api/__generated__/member/futures/futures';
+import { adminFuturesMarkets } from '~/core/api/__generated__/admin/admin-futures/admin-futures';
 import type { ApiFailure } from '~/core/api/api-errors';
 import { adminCall } from '~/features/admin';
 import { ref } from 'vue';
@@ -11,10 +11,10 @@ export function useRiskMarkets() {
   const failure = ref<ApiFailure | null>(null);
 
   async function refresh() {
-    const result = await adminCall(() => listFuturesMarkets());
+    const result = await adminCall(() => adminFuturesMarkets());
     loading.value = false;
     failure.value = result.failure;
-    if (!result.failure) markets.value = result.data.data ?? [];
+    if (!result.failure) markets.value = result.data.markets;
   }
 
   return { markets, loading, failure, refresh };

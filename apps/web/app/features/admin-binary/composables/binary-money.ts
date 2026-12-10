@@ -18,7 +18,7 @@ export function parseMinor(text: string): string | null {
   return minor;
 }
 
-/** `0.8500` → `0.85`. */
-export function formatRate(rate: string): string {
-  return rate.replace(/0+$/, '').replace(/\.$/, '');
+/** A decimal string without trailing zeros, never through a float (EXC-12): `65000.10` → `65000.1`. */
+export function formatDecimal(value: string): string {
+  return value.includes('.') ? value.replace(/0+$/, '').replace(/\.$/, '') : value;
 }
