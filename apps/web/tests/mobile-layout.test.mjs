@@ -93,13 +93,40 @@ const RESPONSIVE_LISTS = {
 };
 
 test('every wide list switches to cards below sm (XUI-30)', () => {
+  const shared = read('app/shared/components/mobile-card-list.vue');
+  assert.match(shared, /<ul class="[^"]*\bsm:hidden\b/, 'the shared card list hides from sm up');
   for (const [file, [cards, table]] of Object.entries(RESPONSIVE_LISTS)) {
     const source = read(file);
-    const list = new RegExp(`<ul[^>]*class="[^"]*\\bsm:hidden\\b[^"]*"[^>]*data-testid="${cards}"`);
-    assert.match(source, list, `${file}: cards hidden from sm up`);
+    const list = new RegExp(`<MobileCardList\\b(?:[^>]|=>)*?data-testid="${cards}"`);
+    assert.match(source, list, `${file}: cards come from the shared list`);
+    assert.doesNotMatch(source, /<ul\b/, `${file}: no card markup of its own`);
     assert.match(source, /class="hidden [^"]*\bsm:(block|table)\b/, `${file}: table shown only from sm up`);
     if (table) assert.match(source, new RegExp(`data-testid="${table}"`), `${file}: table kept`);
   }
+});
+
+test('the binary screen opens on the book the member uses, a choice winning (XUI-13)', async () => {
+  const { openingBook } = await import('../app/features/binary/binary-book.ts');
+  assert.equal(openingBook(null, 1n), 'real');
+  assert.equal(openingBook(null, 0n), 'paper');
+  assert.equal(openingBook('paper', 1n), 'paper');
+  assert.equal(openingBook('real', 0n), 'real');
+  assert.equal(openingBook('junk', 0n), 'paper');
+});
+
+test('the binary account bar names the mode once', () => {
+  const bar = read('app/features/binary/components/binary-account-bar.vue');
+  assert.equal(bar.match(/<Badge\b/g).length, 1);
+  assert.doesNotMatch(bar, /BINARY_BOOKS/);
+  for (const lang of ['en', 'vi']) {
+    const { switchTo } = messages(lang).binary.mode;
+    assert.ok(switchTo.paper && switchTo.real, lang);
+  }
+});
+
+test('the volume series puts no tag on the price axis', () => {
+  const chart = read('app/features/chart/components/candle-chart.vue');
+  assert.match(chart, /priceScaleId: 'volume',[^}]*lastValueVisible: false/);
 });
 
 test('an open stake says what it waits for instead of a dash placeholder', () => {
