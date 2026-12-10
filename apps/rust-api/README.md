@@ -12,7 +12,7 @@ Toolchain and MSRV: `rust-toolchain.toml` pins 1.99.1 and `Cargo.toml` `rust-ver
 Dependency policy: `deny.toml` (advisories, licences, bans, sources; SEC-10), run by `pnpm --filter rust-api check:deny` (needs `cargo install cargo-deny --locked`).
 Checks: `pnpm --filter rust-api check:lint-profile` (MSRV, `missing_docs`, strict clippy profile; OSS-6..8), `pnpm check:rust-contract`, `pnpm --filter rust-api check:enums`,
 `pnpm --filter rust-api check:schema-names`, `pnpm --filter rust-api check:structure`.
-Tests (ENG-607): set `TEST_DATABASE_URL` to a migrated Postgres (without it the database suites skip), then
+Tests (ENG-610): set `TEST_DATABASE_URL` to a migrated Postgres (without it the database suites skip), then
 `pnpm test:rust -p <crate>` for the crates you changed, or `pnpm test:rust` for the workspace. Before a
 push the integrator runs `pnpm test:rust:full` (256 cases per property; the same as
 `PROPTEST_CASES=256 pnpm test:rust`). Both use `cargo-nextest` when installed

@@ -1,4 +1,4 @@
-# cargo-nextest (ENG-607): `pnpm test:rust`. Every test is its own process and the test binaries run
+# cargo-nextest (ENG-610): `pnpm test:rust`. Every test is its own process and the test binaries run
 # side by side, unlike `cargo test`, so the database suites are grouped.
 
 [profile.default]

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Runs the Rust tests (ENG-607): with cargo-nextest when it is installed, then the doc tests, which
+// Runs the Rust tests (ENG-610): with cargo-nextest when it is installed, then the doc tests, which
 // nextest does not run; else plain `cargo test`.
 //
 //   pnpm test:rust                      the whole workspace, the short property-test count

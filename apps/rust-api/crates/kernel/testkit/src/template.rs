@@ -1,4 +1,4 @@
-//! The migrated template database every isolated database is cloned from (ENG-607): running the
+//! The migrated template database every isolated database is cloned from (ENG-610): running the
 //! migrations takes far longer than `CREATE DATABASE … TEMPLATE`.
 //!
 //! The template is named `<base>_tpl_<UTC day>_<fingerprint of the migrations>` after

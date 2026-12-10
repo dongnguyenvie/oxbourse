@@ -365,7 +365,7 @@ fn uuid() -> String {
 #[tokio::test]
 async fn auth_flows_on_the_booted_app() {
     // a database of its own: it sleeps through real cooldowns, so it runs beside other suites
-    // (ENG-607) and its workers must claim only its own jobs
+    // (ENG-610) and its workers must claim only its own jobs
     let Some(own) = oxb_kernel_testkit::isolated_db().await else {
         eprintln!("TEST_DATABASE_URL is not set: skipped");
         return;

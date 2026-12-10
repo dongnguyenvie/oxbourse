@@ -109,7 +109,7 @@ impl IsolatedDb {
 }
 
 /// A fresh migrated database of its own ([`IsolatedDb`]), cloned from a template that is migrated
-/// once (ENG-607), or `None` when `TEST_DATABASE_URL` is not set (the suite prints that it is
+/// once (ENG-610), or `None` when `TEST_DATABASE_URL` is not set (the suite prints that it is
 /// skipped).
 pub async fn isolated_db() -> Option<IsolatedDb> {
     let admin = db()?;
