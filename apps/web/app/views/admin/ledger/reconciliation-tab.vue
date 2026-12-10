@@ -87,7 +87,7 @@ onMounted(runs.refresh);
               formatEnum('admin.ledger.enums.runStatus', r.status)
             }}</Badge>
           </TableCell>
-          <TableCell class="text-right font-mono tabular-nums">{{ r.driftCount }}</TableCell>
+          <TableCell class="text-right num">{{ r.driftCount }}</TableCell>
           <TableCell class="whitespace-nowrap">{{ formatDateTime(r.finishedAt) }}</TableCell>
         </TableRow>
       </TableBody>
@@ -137,11 +137,9 @@ onMounted(runs.refresh);
                   >{{ d.assetId }} · {{ formatEnum('admin.ledger.enums.book', d.book) }}</TableCell
                 >
                 <TableCell class="font-mono text-xs">{{ d.accountId ?? '—' }}</TableCell>
-                <TableCell class="text-right font-mono tabular-nums">{{ groupDigits(d.expected) }}</TableCell>
-                <TableCell class="text-right font-mono tabular-nums">{{ groupDigits(d.actual) }}</TableCell>
-                <TableCell class="text-right font-mono tabular-nums text-destructive">{{
-                  groupDigits(d.drift)
-                }}</TableCell>
+                <TableCell class="text-right num">{{ groupDigits(d.expected) }}</TableCell>
+                <TableCell class="text-right num">{{ groupDigits(d.actual) }}</TableCell>
+                <TableCell class="text-right num text-destructive">{{ groupDigits(d.drift) }}</TableCell>
               </TableRow>
             </TableBody>
           </Table>

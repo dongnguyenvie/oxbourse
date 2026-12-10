@@ -115,12 +115,11 @@ function jumpToForm(next: PerpSide) {
 
 <template>
   <section class="trade-grid px-2 py-2 md:px-4">
-    <header
-      class="area-tk flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card px-3 py-2"
-    >
+    <header class="area-tk flex flex-wrap items-center gap-3 rounded-lg bg-card px-2 py-1.5">
       <Select :model-value="symbol" @update:model-value="pickMarket">
-        <SelectTrigger class="h-8 w-48 font-mono font-semibold" :aria-label="$t('futuresTrade.market')">
-          <SelectValue />
+        <SelectTrigger class="w-48 text-base font-bold" :aria-label="$t('futuresTrade.market')">
+          <!-- the pair as text: the list loads after mount, so the value never shows blank -->
+          <SelectValue>{{ symbol }}</SelectValue>
         </SelectTrigger>
         <SelectContent>
           <SelectItem v-for="s in options" :key="s" :value="s">{{ s }}</SelectItem>
@@ -129,9 +128,9 @@ function jumpToForm(next: PerpSide) {
       <template v-if="market">
         <span class="font-mono text-lg font-semibold tabular-nums">{{ market.lastPrice ?? '—' }}</span>
         <span class="text-xs text-muted-foreground">{{ $t('futuresTrade.lastPrice') }}</span>
-        <span class="font-mono tabular-nums">{{ market.markPrice ?? '—' }}</span>
+        <span class="num">{{ market.markPrice ?? '—' }}</span>
         <span class="text-xs text-muted-foreground">{{ $t('futuresTrade.markPrice') }}</span>
-        <span class="font-mono tabular-nums">{{ market.maxLeverage }}×</span>
+        <span class="num">{{ market.maxLeverage }}×</span>
         <span class="text-xs text-muted-foreground">{{ $t('futuresTrade.maxLeverage') }}</span>
         <Badge v-if="market.status === 'HALTED'" variant="destructive">{{ $t('futuresTrade.halted') }}</Badge>
       </template>

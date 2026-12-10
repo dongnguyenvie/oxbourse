@@ -176,13 +176,13 @@ const tableRows = [
         </div>
       </CardContent>
       <CardFooter class="justify-center gap-4">
-        <span class="flex size-14 items-center justify-center rounded-full bg-card text-pass shadow-lg"
+        <span class="flex size-14 items-center justify-center rounded-full bg-card text-down shadow-lg"
           ><X class="size-7"
         /></span>
         <span class="flex size-11 items-center justify-center rounded-full bg-card text-info shadow-lg"
           ><Star class="size-5"
         /></span>
-        <span class="flex size-14 items-center justify-center rounded-full bg-card text-like shadow-lg"
+        <span class="flex size-14 items-center justify-center rounded-full bg-card text-up shadow-lg"
           ><Heart class="size-7"
         /></span>
       </CardFooter>

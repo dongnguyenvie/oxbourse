@@ -2,8 +2,9 @@
 // XUI-2: a candlestick chart on lightweight-charts (Apache-2.0, its TradingView attribution link
 // stays on, see THIRD_PARTY.md). History from `candles`, live candles from the realtime stream
 // (XUI-8); the library is loaded in the browser only.
-import { onBeforeUnmount, onMounted, shallowRef, watch } from 'vue';
+import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { useColorMode } from '#imports';
+import { CandlestickChart } from 'lucide-vue-next';
 import type {
   CandlestickData,
   HistogramData,
@@ -47,6 +48,8 @@ let colors: ChartColors | null = null;
 let strikeLine: IPriceLine | null = null;
 /** Held until the library is loaded, so history that arrives first is not lost. */
 let pending: { candles: ChartCandle[]; kind: CandleKind } | null = null;
+/** No candle yet on this symbol and interval: the chart shows its empty state, never a blank pane. */
+const empty = ref(false);
 
 const toCandle = (c: ChartCandle): CandlestickData => ({
   time: c.time as UTCTimestamp,
@@ -63,6 +66,7 @@ const toVolume = (c: ChartCandle): HistogramData => ({
 });
 
 function showHistory(candles: ChartCandle[], kind: CandleKind) {
+  empty.value = candles.length === 0;
   if (!candleSeries || !volumeSeries) {
     pending = { candles, kind };
     return;
@@ -74,6 +78,7 @@ function showHistory(candles: ChartCandle[], kind: CandleKind) {
 }
 
 function showCandle(candle: ChartCandle, kind: CandleKind) {
+  empty.value = false;
   candleSeries?.update(toCandle(candle));
   if (kind === 'market') volumeSeries?.update(toVolume(candle));
 }
@@ -158,33 +163,46 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="flex flex-col gap-2">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <span class="font-mono text-13 font-semibold">{{ symbol }}</span>
-      <div class="flex gap-1" role="group" :aria-label="$t('chart.interval')">
-        <Button
+  <div class="flex flex-col overflow-hidden rounded-lg border border-border bg-card">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-1.5">
+      <span class="text-13 font-semibold">{{ symbol }}</span>
+      <div class="flex gap-0.5" role="group" :aria-label="$t('chart.interval')">
+        <button
           v-for="item in intervals"
           :key="item"
           type="button"
-          size="sm"
-          :variant="item === interval ? 'default' : 'ghost'"
+          class="num h-8 min-w-9 rounded-sm px-2 text-13 font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          :class="
+            item === interval ? 'bg-secondary text-link' : 'text-muted-foreground hover:text-foreground'
+          "
           :aria-pressed="item === interval"
           @click="interval = item"
         >
           {{ $t(`chart.intervals.${item}`) }}
-        </Button>
+        </button>
       </div>
     </div>
-    <div class="relative h-80 w-full overflow-hidden rounded-lg border border-border bg-card">
+    <div class="relative h-80 w-full overflow-hidden lg:h-96">
       <div ref="host" class="size-full" role="img" :aria-label="$t('chart.label', { symbol })" />
-      <Skeleton v-if="loading" class="absolute inset-0" />
+      <Skeleton v-if="loading" class="absolute inset-0 z-10 rounded-none" />
+      <div
+        v-else-if="failure"
+        class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-card p-4 text-center"
+      >
+        <SharedFormError center :message="errorMessage(failure)" />
+        <Button type="button" size="sm" variant="outline" @click="refresh()">{{ $t('chart.retry') }}</Button>
+      </div>
+      <div
+        v-else-if="empty"
+        class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-1 bg-card p-4 text-center"
+      >
+        <CandlestickChart class="size-8 text-muted-foreground" aria-hidden="true" />
+        <p class="font-semibold">{{ $t('chart.empty') }}</p>
+        <p class="text-13 text-muted-foreground">{{ $t('chart.emptyHint') }}</p>
+      </div>
     </div>
-    <p v-if="!loading && shownKind !== kind" class="text-xs text-muted-foreground">
+    <p v-if="!loading && !failure && shownKind !== kind" class="text-xs text-muted-foreground">
       {{ $t('chart.indexUntilFirstTrade') }}
     </p>
-    <div v-if="failure" class="flex items-center justify-between gap-2">
-      <SharedFormError :message="errorMessage(failure)" />
-      <Button type="button" size="sm" variant="outline" @click="refresh()">{{ $t('chart.retry') }}</Button>
-    </div>
   </div>
 </template>

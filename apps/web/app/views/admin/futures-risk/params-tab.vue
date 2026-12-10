@@ -50,13 +50,13 @@ onMounted(refresh);
               formatEnum('admin.futuresRisk.enums.marketStatus', m.status)
             }}</Badge>
           </TableCell>
-          <TableCell class="text-right font-mono tabular-nums">{{ m.maxLeverage }}×</TableCell>
-          <TableCell class="text-right font-mono tabular-nums">{{ percent(m.mmrBps) }}</TableCell>
-          <TableCell class="text-right font-mono tabular-nums"
+          <TableCell class="text-right num">{{ m.maxLeverage }}×</TableCell>
+          <TableCell class="text-right num">{{ percent(m.mmrBps) }}</TableCell>
+          <TableCell class="text-right num"
             >{{ percent(m.makerFeeBps) }} / {{ percent(m.takerFeeBps) }}</TableCell
           >
-          <TableCell class="text-right font-mono tabular-nums">{{ m.markPrice ?? '—' }}</TableCell>
-          <TableCell class="text-right font-mono tabular-nums">{{ m.lastPrice ?? '—' }}</TableCell>
+          <TableCell class="text-right num">{{ m.markPrice ?? '—' }}</TableCell>
+          <TableCell class="text-right num">{{ m.lastPrice ?? '—' }}</TableCell>
         </TableRow>
       </TableBody>
     </Table>

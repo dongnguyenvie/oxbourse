@@ -2,8 +2,8 @@
 import { definePageMeta } from '#imports';
 import View from '~/views/app/home/view.vue';
 
-/** Home (TODO: spec reference). */
-definePageMeta({ layout: 'app' });
+/** Home (XUI-27): the demo screens and the market overview. */
+definePageMeta({ layout: 'app', wide: true });
 </script>
 
 <template>

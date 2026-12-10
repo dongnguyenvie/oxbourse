@@ -52,7 +52,7 @@ const short = (hash: string) => `${hash.slice(0, 8)}…${hash.slice(-6)}`;
           <tr v-for="w in items" :key="w.id" class="border-t border-border">
             <td class="py-2 whitespace-nowrap">{{ fmt.dateTime(w.createdAt) }}</td>
             <td class="py-2 font-medium">{{ w.asset }}</td>
-            <td class="py-2 text-right font-mono tabular-nums">{{ amountOf(w) }}</td>
+            <td class="py-2 text-right num">{{ amountOf(w) }}</td>
             <td class="py-2 font-mono text-xs">{{ short(w.address) }}</td>
             <td class="py-2">
               <Badge variant="outline">{{ $t(`wallet.history.statuses.${w.status}`) }}</Badge>

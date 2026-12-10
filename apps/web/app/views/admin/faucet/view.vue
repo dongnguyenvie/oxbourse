@@ -130,20 +130,12 @@ async function grant() {
           </TableRow>
           <TableRow v-for="a in stats.assets" :key="a.assetId">
             <TableCell class="font-medium">{{ a.asset }}</TableCell>
-            <TableCell class="text-right font-mono tabular-nums">{{ amountOf(a.issued, a.asset) }}</TableCell>
-            <TableCell class="text-right font-mono tabular-nums">{{
-              amountOf(a.memberIssued, a.asset)
-            }}</TableCell>
-            <TableCell class="text-right font-mono tabular-nums">{{
-              amountOf(a.staffIssued, a.asset)
-            }}</TableCell>
-            <TableCell class="text-right font-mono tabular-nums">{{ a.grants }}</TableCell>
-            <TableCell class="text-right font-mono tabular-nums">{{
-              amountOf(a.perRequestMax, a.asset)
-            }}</TableCell>
-            <TableCell class="text-right font-mono tabular-nums">{{
-              amountOf(a.dailyMax, a.asset)
-            }}</TableCell>
+            <TableCell class="text-right num">{{ amountOf(a.issued, a.asset) }}</TableCell>
+            <TableCell class="text-right num">{{ amountOf(a.memberIssued, a.asset) }}</TableCell>
+            <TableCell class="text-right num">{{ amountOf(a.staffIssued, a.asset) }}</TableCell>
+            <TableCell class="text-right num">{{ a.grants }}</TableCell>
+            <TableCell class="text-right num">{{ amountOf(a.perRequestMax, a.asset) }}</TableCell>
+            <TableCell class="text-right num">{{ amountOf(a.dailyMax, a.asset) }}</TableCell>
           </TableRow>
         </TableBody>
       </Table>
@@ -172,13 +164,7 @@ async function grant() {
             <Label for="faucet-amount" class="text-xs text-muted-foreground">{{
               $t('admin.faucet.grant.amount')
             }}</Label>
-            <Input
-              id="faucet-amount"
-              v-model="amount"
-              inputmode="decimal"
-              class="font-mono tabular-nums"
-              autocomplete="off"
-            />
+            <Input id="faucet-amount" v-model="amount" inputmode="decimal" class="num" autocomplete="off" />
           </div>
         </div>
         <p class="text-xs text-muted-foreground">{{ $t('admin.faucet.grant.hint') }}</p>

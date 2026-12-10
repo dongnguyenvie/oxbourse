@@ -20,7 +20,7 @@ function isActive(path: string) {
 </script>
 
 <template>
-  <aside class="sticky top-0 h-[100dvh] w-64 shrink-0 flex-col border-r border-border bg-card px-3 py-5">
+  <aside class="sticky top-0 h-[100dvh] w-60 shrink-0 flex-col border-r border-border bg-popover px-3 py-4">
     <div class="px-2">
       <SharedAppLogo :to="ROUTES.app.home" />
     </div>
@@ -30,11 +30,11 @@ function isActive(path: string) {
         <li v-for="item in APP_NAV" :key="item.to">
           <NuxtLink
             :to="item.to"
-            class="flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-bold transition-colors"
+            class="flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring"
             :class="
               isActive(navPath(item))
-                ? 'bg-accent text-accent-foreground'
-                : 'text-soft-foreground hover:bg-muted hover:text-foreground'
+                ? 'bg-accent text-link'
+                : 'text-soft-foreground hover:bg-accent hover:text-foreground'
             "
             :aria-current="isActive(navPath(item)) ? 'page' : undefined"
           >

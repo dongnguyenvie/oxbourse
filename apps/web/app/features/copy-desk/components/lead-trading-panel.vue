@@ -60,23 +60,11 @@ async function submit() {
       </div>
       <div class="flex flex-col gap-1">
         <Label for="order-qty">{{ $t('copyDesk.mirror.quantity') }}</Label>
-        <Input
-          id="order-qty"
-          v-model="form.quantity"
-          inputmode="decimal"
-          autocomplete="off"
-          class="font-mono tabular-nums"
-        />
+        <Input id="order-qty" v-model="form.quantity" inputmode="decimal" autocomplete="off" class="num" />
       </div>
       <div v-if="form.type === 'LIMIT'" class="flex flex-col gap-1">
         <Label for="order-price">{{ $t('copyDesk.lead.price') }}</Label>
-        <Input
-          id="order-price"
-          v-model="form.price"
-          inputmode="decimal"
-          autocomplete="off"
-          class="font-mono tabular-nums"
-        />
+        <Input id="order-price" v-model="form.price" inputmode="decimal" autocomplete="off" class="num" />
       </div>
       <label class="col-span-2 flex items-center gap-2 text-sm sm:col-span-4">
         <Checkbox v-model="form.reduceOnly" :disabled="suspended" />
@@ -120,8 +108,8 @@ async function submit() {
               <td class="py-1 pr-3">
                 {{ $t(`copyDesk.side.${o.side.toLowerCase()}`) }} · {{ $t(`copyDesk.orderType.${o.type}`) }}
               </td>
-              <td class="py-1 pr-3 font-mono tabular-nums">{{ o.executedQuantity }} / {{ o.quantity }}</td>
-              <td class="py-1 pr-3 font-mono tabular-nums">{{ o.price ?? '-' }}</td>
+              <td class="py-1 pr-3 num">{{ o.executedQuantity }} / {{ o.quantity }}</td>
+              <td class="py-1 pr-3 num">{{ o.price ?? '-' }}</td>
               <td class="py-1 text-right">
                 <Button
                   size="sm"
@@ -162,10 +150,10 @@ async function submit() {
               <td class="py-1 pr-3">
                 {{ $t(`copyDesk.positionDirection.${p.direction}`) }} {{ p.leverage }}x
               </td>
-              <td class="py-1 pr-3 font-mono tabular-nums">{{ p.quantity }}</td>
-              <td class="py-1 pr-3 font-mono tabular-nums">{{ p.entryPrice ?? '-' }}</td>
+              <td class="py-1 pr-3 num">{{ p.quantity }}</td>
+              <td class="py-1 pr-3 num">{{ p.entryPrice ?? '-' }}</td>
               <td
-                class="py-1 pr-3 font-mono tabular-nums"
+                class="py-1 pr-3 num"
                 :class="{
                   'text-success': decimalTrend(p.unrealizedPnl) === 'up',
                   'text-destructive': decimalTrend(p.unrealizedPnl) === 'down',

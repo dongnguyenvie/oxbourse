@@ -83,9 +83,9 @@ const earned = computed(() =>
           <tbody>
             <tr v-for="s in state.shares.value" :key="s.id" class="border-t">
               <td class="py-1 pr-3">{{ fmt.date(s.createdAt) }}</td>
-              <td class="py-1 pr-3 font-mono tabular-nums">{{ percent(s.rateBps) }}%</td>
-              <td class="py-1 pr-3 font-mono tabular-nums">{{ usdt(s.profit) }}</td>
-              <td class="py-1 font-mono tabular-nums">{{ usdt(s.share) }}</td>
+              <td class="py-1 pr-3 num">{{ percent(s.rateBps) }}%</td>
+              <td class="py-1 pr-3 num">{{ usdt(s.profit) }}</td>
+              <td class="py-1 num">{{ usdt(s.share) }}</td>
             </tr>
           </tbody>
         </table>

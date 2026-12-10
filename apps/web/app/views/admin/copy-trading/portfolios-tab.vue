@@ -102,9 +102,7 @@ onMounted(list.refresh);
               $t('admin.copyTrading.hiddenBadge')
             }}</Badge>
           </TableCell>
-          <TableCell class="text-right font-mono tabular-nums"
-            >{{ p.maxCopiers }} / {{ p.staffMaxCopiers }}</TableCell
-          >
+          <TableCell class="text-right num">{{ p.maxCopiers }} / {{ p.staffMaxCopiers }}</TableCell>
           <TableCell class="max-w-xs truncate">{{ p.moderationReason ?? '—' }}</TableCell>
           <TableCell class="whitespace-nowrap">{{ formatDateTime(p.updatedAt) }}</TableCell>
           <TableCell class="whitespace-nowrap text-right">

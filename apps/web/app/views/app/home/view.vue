@@ -5,14 +5,17 @@ import { NuxtLink } from '#components';
 import { CandlestickChart, Droplets, Timer, TrendingUp, Users, Wallet } from 'lucide-vue-next';
 import { ROUTES } from '~/core/navigation/routes';
 import { useFaucetStore } from '~/features/faucet';
+import { MarketOverview, useSpotMarkets } from '~/features/spot-trade';
 
 /** XUI-27: where sign-in lands, with a link to each demo screen. */
 const { t } = useI18n();
 useHead({ title: () => t('app.home.title') });
 
 const faucet = useFaucetStore();
+const markets = useSpotMarkets();
 onMounted(() => {
   if (!faucet.loaded) void faucet.refresh();
+  void markets.refresh();
 });
 
 const links = computed(() => [
@@ -29,17 +32,17 @@ const links = computed(() => [
 <template>
   <section class="flex flex-col gap-6 px-4 py-6 md:px-8">
     <header class="flex flex-col gap-1">
-      <h1 class="text-2xl font-extrabold">{{ $t('app.home.title') }}</h1>
+      <h1 class="text-2xl font-bold">{{ $t('app.home.title') }}</h1>
       <p class="text-muted-foreground">{{ $t('app.home.welcome') }}</p>
     </header>
     <ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       <li v-for="link in links" :key="link.key">
         <NuxtLink
           :to="link.to"
-          class="flex h-full items-start gap-3 rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary focus-visible:ring-4 focus-visible:ring-ring/20 focus-visible:outline-none"
+          class="flex h-full items-start gap-3 rounded-lg border border-border bg-card p-4 transition-colors outline-none hover:border-primary focus-visible:ring-2 focus-visible:ring-ring"
           :data-testid="`home-${link.key}`"
         >
-          <component :is="link.icon" class="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
+          <component :is="link.icon" class="mt-0.5 size-5 shrink-0 text-link" aria-hidden="true" />
           <span class="flex flex-col gap-1">
             <span class="font-semibold">{{ $t(`app.home.links.${link.key}.title`) }}</span>
             <span class="text-sm text-muted-foreground">{{ $t(`app.home.links.${link.key}.body`) }}</span>
@@ -47,5 +50,6 @@ const links = computed(() => [
         </NuxtLink>
       </li>
     </ul>
+    <MarketOverview :markets="markets" />
   </section>
 </template>

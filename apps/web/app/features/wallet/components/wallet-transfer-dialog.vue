@@ -139,7 +139,7 @@ async function submit() {
             v-model="amount"
             inputmode="decimal"
             autocomplete="off"
-            class="font-mono tabular-nums"
+            class="num"
             placeholder="0.00"
           />
         </div>

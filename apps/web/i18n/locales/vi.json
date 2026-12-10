@@ -113,7 +113,8 @@
       "changeEmail": "Dùng email khác",
       "resend": "Gửi mã mới",
       "resendIn": "Gửi mã mới sau {time}",
-      "demoInbox": "Demo: SMS không được gửi; hãy xem mã trong hộp thư demo tại {address}."
+      "demoInbox": "Demo: SMS không được gửi; hãy xem mã trong hộp thư demo tại {address}.",
+      "pasteHint": "Dán mã từ email: bạn sẽ được đăng nhập ngay khi đủ sáu chữ số."
     },
     "consent": {
       "title": "Điều khoản đã cập nhật",
@@ -152,6 +153,16 @@
       "description": "Chúng tôi đã gửi mã 6 chữ số tới email của bạn. Nhập mã để tiếp tục.",
       "confirm": "Xác nhận",
       "cancel": "Hủy"
+    },
+    "aside": {
+      "title": "Một lần đăng nhập cho giao ngay, hợp đồng tương lai, quyền chọn nhị phân và sao chép giao dịch",
+      "body": "Không cần nhớ mật khẩu: mỗi lần đăng nhập, chúng tôi gửi mã 6 chữ số tới email của bạn.",
+      "points": {
+        "spot": "Sổ lệnh giao ngay với độ sâu theo thời gian thực",
+        "futures": "Hợp đồng vĩnh cửu ký quỹ USDT",
+        "binary": "Quyền chọn nhị phân với khoản trả thưởng biết trước",
+        "copy": "Sao chép giao dịch từ nhà giao dịch dẫn đầu"
+      }
     }
   },
   "footer": {
@@ -1400,10 +1411,9 @@
   },
   "marketing": {
     "tagline": "Sàn giao dịch tiền mã hóa mã nguồn mở",
-    "title": "Sàn giao dịch tiền mã hóa mã nguồn mở, tự triển khai được",
-    "subtitle": "Quyền chọn nhị phân, giao ngay và hợp đồng vĩnh cửu trên một sổ cái. Chỉ chạy trên testnet EVM Sepolia.",
+    "title": "Giao dịch tiền mã hoá trên sàn bạn tự vận hành",
+    "subtitle": "Giao ngay, hợp đồng vĩnh cửu, quyền chọn nhị phân và sao chép giao dịch trên một sổ cái kép. Mã nguồn mở, chạy trên testnet Sepolia với USDT thử nghiệm.",
     "description": "Oxbourse là sàn giao dịch tiền mã hóa mã nguồn mở, tự triển khai được: quyền chọn nhị phân, giao ngay, hợp đồng vĩnh cửu và sao chép giao dịch trên một sổ cái ghi sổ kép.",
-    "signIn": "Đăng nhập",
     "unsubscribe": {
       "intro": "Ngừng nhận mẹo, tin tức và ưu đãi từ Oxbourse qua email. Email về tài khoản và an toàn không bị ảnh hưởng.",
       "confirm": "Hủy đăng ký",
@@ -1412,6 +1422,42 @@
       "invalid": "Liên kết hủy đăng ký này không hợp lệ. Hãy mở lại email mới nhất, hoặc tắt email trong ứng dụng ở phần Cài đặt.",
       "home": "Đến Oxbourse",
       "title": "Hủy đăng ký"
+    },
+    "getStarted": "Bắt đầu",
+    "tradeNow": "Giao dịch ngay",
+    "points": {
+      "openSource": "Mã nguồn mở, MIT",
+      "selfHosted": "Tự triển khai được",
+      "demo": "USDT thử nghiệm, không dùng tiền thật"
+    },
+    "products": {
+      "title": "Mọi sản phẩm trên một sổ cái",
+      "subtitle": "Một tài khoản, một bảng cân đối; mọi giao dịch đều ghi sổ kép.",
+      "spot": {
+        "title": "Giao ngay",
+        "body": "Sổ lệnh với lệnh giới hạn và lệnh thị trường, độ sâu và giao dịch theo thời gian thực."
+      },
+      "futures": {
+        "title": "Hợp đồng tương lai USDT-M",
+        "body": "Hợp đồng vĩnh cửu với ký quỹ chéo hoặc riêng, phí funding và thanh lý."
+      },
+      "binary": {
+        "title": "Quyền chọn nhị phân",
+        "body": "Mua lên hoặc xuống trong một vòng ngắn; biết trước khoản trả thưởng khi mua."
+      },
+      "copy": {
+        "title": "Sao chép giao dịch",
+        "body": "Theo dõi một nhà giao dịch dẫn đầu và sao chép vị thế vào ví sao chép của bạn."
+      },
+      "faucet": {
+        "title": "Vòi thử nghiệm",
+        "body": "Nạp thêm USDT thử nghiệm bất cứ khi nào số dư demo xuống thấp."
+      }
+    },
+    "cta": {
+      "title": "Nhận USDT thử nghiệm và đặt giao dịch đầu tiên",
+      "body": "Đăng nhập bằng email, nạp từ vòi thử nghiệm và giao dịch không rủi ro.",
+      "action": "Bắt đầu giao dịch"
     }
   },
   "app": {
@@ -1590,7 +1636,9 @@
       "1h": "1g",
       "4h": "4g",
       "1d": "1N"
-    }
+    },
+    "empty": "Chưa có giao dịch",
+    "emptyHint": "Nến sẽ hiện ở đây ngay khi thị trường này có giao dịch."
   },
   "spotMarket": {
     "colorBlind": "Màu cho người mù màu",
@@ -1605,7 +1653,8 @@
       "asks": "Lệnh bán",
       "bids": "Lệnh mua",
       "loading": "Đang tải sổ lệnh…",
-      "failed": "Không tải được sổ lệnh."
+      "failed": "Không tải được sổ lệnh.",
+      "empty": "Sổ lệnh chưa có lệnh nào."
     },
     "trades": {
       "title": "Giao dịch gần đây",
@@ -1735,6 +1784,27 @@
       "ENGINE_BUSY": "Thị trường đang bận. Hãy thử lại sau giây lát.",
       "ENGINE_UNAVAILABLE": "Không kết nối được thị trường. Hãy thử lại sau giây lát.",
       "IDEMPOTENCY_CONFLICT": "Khóa lệnh này đã dùng cho một lệnh khác. Hãy thử lại."
+    },
+    "overview": {
+      "title": "Thị trường",
+      "tape": "Giá thị trường",
+      "tabs": {
+        "hot": "Nổi bật",
+        "gainers": "Tăng mạnh",
+        "losers": "Giảm mạnh",
+        "new": "Mới"
+      },
+      "pair": "Cặp",
+      "last": "Giá gần nhất",
+      "change": "Thay đổi 24h",
+      "empty": "Chưa có thị trường",
+      "emptyHint": "Thị trường sẽ hiện ở đây khi được niêm yết."
+    },
+    "panels": {
+      "label": "Bảng thị trường",
+      "chart": "Biểu đồ",
+      "book": "Sổ lệnh",
+      "trades": "Giao dịch"
     }
   },
   "binary": {
