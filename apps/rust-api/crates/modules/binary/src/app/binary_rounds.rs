@@ -1,4 +1,4 @@
-//! `binaryRounds` (BIN-16): the rounds of the binary symbols, newest first, paged (ENG-61).
+//! `listBinaryRounds` (BIN-16): the rounds of the binary symbols, newest first, paged (ENG-61).
 
 use chrono::{DateTime, Utc};
 use oxb_kernel_core::AppError;
@@ -8,7 +8,7 @@ use uuid::Uuid;
 
 use super::{RoundQuery, RoundView, UseCases};
 
-/// What narrows `binaryRounds`.
+/// What narrows `listBinaryRounds`.
 pub type BinaryRoundsFilter = RoundQuery;
 
 /// The keyset of a rounds page.

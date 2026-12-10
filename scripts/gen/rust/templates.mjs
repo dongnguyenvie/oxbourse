@@ -234,6 +234,10 @@ mod tests {
       ...(body ? [`${P}Input { name: body.name }`] : []),
     ];
     const paramsAttr = hasPath ? `    params(${P}Path),\n` : '';
+    // ENG-592: the common refusals of the input; add the operation's own codes (and its auth) by hand.
+    const problems = [...(hasPath || body ? ['ValidationFailed'] : []), ...(hasPath ? ['NotFound'] : [])]
+      .map((name) => `, oxb_kernel_http::openapi::${name}`)
+      .join('');
     return `//! \`${op}\`: \`${method.toUpperCase()} /v1${path}\`.
 
 use std::sync::Arc;
@@ -280,7 +284,7 @@ pub struct ${P}Response {
     operation_id = "${op}",
     tag = "${tag}",
     summary = "${sentence(op)} (TODO: one line for the contract)",
-${paramsAttr}${body ? `    request_body = ${P}Request,\n` : ''}    responses((status = 200, description = "OK", body = ${P}Response))
+${paramsAttr}${body ? `    request_body = ${P}Request,\n` : ''}    responses((status = 200, description = "OK", body = ${P}Response)${problems})
 )]
 pub(super) async fn ${s}(
 ${args.join('\n')}

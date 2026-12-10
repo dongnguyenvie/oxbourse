@@ -24,7 +24,7 @@ async fn a_refused_staff_call_is_audited_in_every_module() {
             "GET",
             "/v1/admin/wallet/withdrawals",
             None,
-            "adminWithdrawals",
+            "adminListWithdrawals",
         ),
         ("POST", &approve, None, "adminApproveWithdrawal"),
         (
@@ -50,7 +50,7 @@ async fn a_refused_staff_call_is_audited_in_every_module() {
             "GET",
             "/v1/admin/copytrading/lead-applications",
             None,
-            "adminLeadApplications",
+            "adminListLeadApplications",
         ),
     ];
     for (method, path, body, operation) in calls {

@@ -48,7 +48,15 @@ pub struct CreateWithdrawalResponse {
     summary = "Request a withdrawal: checks, hold of amount + fee, review when flagged (needs a fresh step-up)",
     security(("memberBearer" = [])),
     request_body = CreateWithdrawalRequest,
-    responses((status = 201, description = "Created", body = CreateWithdrawalResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
+    responses(
+        (status = 201, description = "Created", body = CreateWithdrawalResponse),
+        (status = 400, description = "INVALID_ADDRESS, INVALID_AMOUNT", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::Unauthorized,
+        (status = 403, description = "WITHDRAWALS_DISABLED_DEMO (the demo faucet is on, FCT-12), STEP_UP_REQUIRED (no email step-up of the session in the last 5 minutes, SEC-9), CONSENT_REQUIRED", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        (status = 404, description = "No such asset or network: NOT_FOUND", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        (status = 409, description = "IDEMPOTENCY_CONFLICT (the key was used for another withdrawal)", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        (status = 422, description = "VALIDATION_FAILED, WITHDRAW_DISABLED, AMOUNT_PRECISION, AMOUNT_OUT_OF_RANGE, ADDRESS_NOT_WHITELISTED, WITHDRAW_LIMIT_EXCEEDED, INSUFFICIENT_FUNDS", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema)
+    )
 )]
 pub(super) async fn create_withdrawal(
     State(cases): State<Arc<UseCases>>,

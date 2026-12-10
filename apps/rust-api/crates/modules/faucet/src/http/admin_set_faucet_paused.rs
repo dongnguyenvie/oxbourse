@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use axum::extract::State;
 use oxb_kernel_http::{AdminAuth, HttpResult, Json, RequestContext};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 use super::FAUCET_GRANT;
@@ -19,6 +19,13 @@ pub struct AdminSetFaucetPausedRequest {
     paused: bool,
 }
 
+// The response of `adminSetFaucetPaused` (ENG-60).
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AdminSetFaucetPausedResponse {
+    stats: FaucetStats,
+}
+
 #[utoipa::path(
     put,
     path = "/admin/faucet/paused",
@@ -27,14 +34,19 @@ pub struct AdminSetFaucetPausedRequest {
     summary = "Pause or resume member faucet top-ups without a restart (audited)",
     security(("adminBearer" = [])),
     request_body = AdminSetFaucetPausedRequest,
-    responses((status = 200, description = "OK", body = FaucetStats), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed)
+    responses(
+        (status = 200, description = "OK", body = AdminSetFaucetPausedResponse),
+        oxb_kernel_http::openapi::Unauthorized,
+        oxb_kernel_http::openapi::PermissionRequired,
+        oxb_kernel_http::openapi::ValidationFailed
+    )
 )]
 pub(super) async fn admin_set_faucet_paused(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
     Json(body): Json<AdminSetFaucetPausedRequest>,
-) -> HttpResult<Json<FaucetStats>> {
+) -> HttpResult<Json<AdminSetFaucetPausedResponse>> {
     cases
         .require(&admin, &ctx, "adminSetFaucetPaused", FAUCET_GRANT)
         .await?;
@@ -49,7 +61,7 @@ pub(super) async fn admin_set_faucet_paused(
             },
         )
         .await?;
-    Ok(Json(out.into()))
+    Ok(Json(AdminSetFaucetPausedResponse { stats: out.into() }))
 }
 
 #[cfg(test)]

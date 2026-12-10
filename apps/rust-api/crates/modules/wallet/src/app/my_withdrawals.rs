@@ -37,6 +37,6 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: unit: myWithdrawals pages newest first, only the member's rows"]
+    #[ignore = "test ticket: unit: listMyWithdrawals pages newest first, only the member's rows"]
     fn my_withdrawals_rules() {}
 }

@@ -1,12 +1,12 @@
 import { ref, watch } from 'vue';
-import { myBinaryOrders } from '~/core/api/__generated__/member/binary/binary';
+import { listMyBinaryOrders } from '~/core/api/__generated__/member/binary/binary';
 import { errorFailure, type ApiFailure } from '~/core/api/api-errors';
 import { useRealtimeEvent } from '~/core/api/realtime';
 import type { BinaryBook, BinaryOrderRow } from '../binary-types';
 
 const PAGE = 20;
 
-/** The `binary.order` frame: the `myBinaryOrders` item plus the member's counter (XAP-21). */
+/** The `binary.order` frame: the `listMyBinaryOrders` item plus the member's counter (XAP-21). */
 type OrderEvent = BinaryOrderRow & { seq?: number };
 
 const byCreatedDesc = (a: BinaryOrderRow, b: BinaryOrderRow) =>
@@ -29,7 +29,7 @@ export function useBinaryOrders(book: () => BinaryBook, onChange?: () => void) {
     loading.value = true;
     failure.value = null;
     try {
-      const page = await myBinaryOrders({ book: book(), first: PAGE });
+      const page = await listMyBinaryOrders({ book: book(), first: PAGE });
       if (mine !== generation) return;
       orders.value = page.data ?? [];
     } catch (e) {

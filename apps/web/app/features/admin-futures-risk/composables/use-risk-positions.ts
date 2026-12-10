@@ -1,4 +1,4 @@
-import { adminFuturesPositions } from '~/core/api/__generated__/admin/admin-futures/admin-futures';
+import { adminListFuturesPositions } from '~/core/api/__generated__/admin/admin-futures/admin-futures';
 import type { ApiFailure } from '~/core/api/api-errors';
 import { adminCall, useCursorPages } from '~/features/admin';
 import { ref } from 'vue';
@@ -18,7 +18,7 @@ export function useRiskPositions() {
   async function load() {
     busy.value = true;
     const result = await adminCall(() =>
-      adminFuturesPositions({
+      adminListFuturesPositions({
         first: PAGE_SIZE,
         after: pages.after.value ?? undefined,
         symbol: symbol.value || undefined,
