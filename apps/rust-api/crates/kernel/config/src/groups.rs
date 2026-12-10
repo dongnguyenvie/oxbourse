@@ -129,6 +129,11 @@ pub struct Auth {
     pub max_sessions: u32,
     /// Otp secret.
     pub otp_secret: Sec,
+    /// AUTH_PASSWORD_ENABLED (default true): email + password sign-up and sign-in (ACC-196).
+    pub password_enabled: bool,
+    /// AUTH_EMAIL_CODE_ENABLED (default false): emailed codes for sign-in, step-up and email
+    /// change (ACC-1..11, SEC-9, ACC-197).
+    pub email_code_enabled: bool,
     /// Google client id ios.
     pub google_client_id_ios: Option<String>,
     /// Google client id android.
@@ -579,6 +584,8 @@ impl Auth {
             refresh_ttl: r.days("AUTH_REFRESH_TTL_DAYS", 30),
             max_sessions: r.parse("AUTH_MAX_SESSIONS", "10"),
             otp_secret: r.secret("AUTH_OTP_SECRET"),
+            password_enabled: r.bool("AUTH_PASSWORD_ENABLED", true),
+            email_code_enabled: r.bool("AUTH_EMAIL_CODE_ENABLED", false),
             google_client_id_ios: r.opt("GOOGLE_CLIENT_ID_IOS"),
             google_client_id_android: r.opt("GOOGLE_CLIENT_ID_ANDROID"),
             google_client_id_web: r.opt("GOOGLE_CLIENT_ID_WEB"),

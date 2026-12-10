@@ -30,6 +30,15 @@ pub struct VerifyStepUpOtpResponse {
     step_up_expires_at: DateTime<Utc>,
 }
 
+impl VerifyStepUpOtpResponse {
+    /// The response of a step-up that holds until `until`.
+    pub(super) fn new(until: DateTime<Utc>) -> Self {
+        Self {
+            step_up_expires_at: until,
+        }
+    }
+}
+
 #[utoipa::path(
     post,
     path = "/auth/step-up/verify",

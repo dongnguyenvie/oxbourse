@@ -208,6 +208,7 @@ async fn exchange_sent_transfers_are_not_deposits_and_a_reorged_deposit_is_credi
     let app = admin_common::app_with(&[
         ("DATABASE_URL", db.url()),
         ("AUTH_OTP_SECRET", "otp-secret-otp-secret-otp-secret"),
+        ("AUTH_EMAIL_CODE_ENABLED", "true"),
         ("SMTP_HOST", ""),
         (
             "APP_ENCRYPTION_KEY",

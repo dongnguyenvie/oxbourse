@@ -356,6 +356,7 @@ async fn main() {
         ("DATABASE_URL", url.as_str()),
         ("DB_MAX_OPEN_CONNS", pool_text.as_str()),
         ("AUTH_OTP_SECRET", "otp-secret-otp-secret-otp-secret"),
+        ("AUTH_EMAIL_CODE_ENABLED", "true"),
         ("SMTP_HOST", ""),
         (
             "APP_ENCRYPTION_KEY",

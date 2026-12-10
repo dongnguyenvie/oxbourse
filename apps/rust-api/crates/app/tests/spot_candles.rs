@@ -135,6 +135,7 @@ async fn fills_fold_into_candles_at_the_record_time_and_a_replay_adds_nothing() 
     let cfg = Config::from_vars(&Vars::from_pairs([
         ("DATABASE_URL", url.as_str()),
         ("AUTH_OTP_SECRET", "otp-secret-otp-secret-otp-secret"),
+        ("AUTH_EMAIL_CODE_ENABLED", "true"),
         ("SMTP_HOST", ""),
         (
             "APP_ENCRYPTION_KEY",

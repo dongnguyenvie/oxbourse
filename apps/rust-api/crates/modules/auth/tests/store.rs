@@ -408,3 +408,52 @@ async fn first_platforms_is_the_oldest_session() {
             .is_empty()
     );
 }
+
+#[tokio::test]
+async fn passwords_and_verifying_an_identity() {
+    // ACC-196, ACC-203: one hash per member, upserted, removed, purged with the member.
+    let Some(db) = db() else { return };
+    let (s, a) = (PgStore, member(&db).await);
+    assert!(s.find_password_hash(db.conn(), &a).await.unwrap().is_none());
+    assert!(
+        s.find_password_hash(db.conn(), "not-a-uuid")
+            .await
+            .unwrap()
+            .is_none()
+    );
+    let now = Utc::now();
+    s.set_password_hash(db.conn(), &a, "$argon2id$one", now)
+        .await
+        .unwrap();
+    s.set_password_hash(db.conn(), &a, "$argon2id$two", now)
+        .await
+        .unwrap();
+    assert_eq!(
+        s.find_password_hash(db.conn(), &a)
+            .await
+            .unwrap()
+            .as_deref(),
+        Some("$argon2id$two")
+    );
+    assert!(s.delete_password_hash(db.conn(), &a).await.unwrap());
+    assert!(!s.delete_password_hash(db.conn(), &a).await.unwrap());
+    // an unverified EMAIL identity becomes verified
+    let mail = email("pw");
+    let i = identity(&a, "EMAIL", &mail, Some(&mail), false);
+    s.create_identity(db.conn(), &i).await.unwrap();
+    s.mark_identity_verified(db.conn(), &i.id, now)
+        .await
+        .unwrap();
+    let found = s
+        .find_identity_by_verified_email(db.conn(), &mail)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(found.id, i.id);
+    // the purge removes the password row too
+    s.set_password_hash(db.conn(), &a, "$argon2id$three", now)
+        .await
+        .unwrap();
+    s.purge_member(db.conn(), &a).await.unwrap();
+    assert!(s.find_password_hash(db.conn(), &a).await.unwrap().is_none());
+}

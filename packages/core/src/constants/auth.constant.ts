@@ -17,3 +17,7 @@ export const EMAIL_MAX_LENGTH = 254;
 
 /** ACC-81: minimum length of a staff password. */
 export const ADMIN_PASSWORD_MIN_LENGTH = 12;
+
+/** ACC-198: bounds of a member password, in characters (the API counts Unicode scalar values). */
+export const MEMBER_PASSWORD_MIN_LENGTH = 8;
+export const MEMBER_PASSWORD_MAX_LENGTH = 128;

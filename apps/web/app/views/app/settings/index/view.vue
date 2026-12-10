@@ -3,11 +3,13 @@ import { AuthProvider } from '@repo/core';
 import { useSession } from '~/core/session/composables/use-session';
 import { ArrowLeft } from 'lucide-vue-next';
 import { ROUTES } from '~/core/navigation/routes';
-import { AuthStepUpDialog } from '~/features/auth';
+import { AuthStepUpDialog, useAuthMethods } from '~/features/auth';
 import {
   useAccountSettings,
+  usePasswordSettings,
   SettingsDeleteAccountDialog,
   SettingsEmailChangeDialog,
+  SettingsPasswordDialog,
   SettingsSignOutEverywhereDialog,
 } from '~/features/settings';
 import AccountColumn from './account-column.vue';
@@ -28,13 +30,16 @@ useHead({ title: () => t('settings.title') });
 
 const { signOut } = useSession();
 const account = useAccountSettings();
+const methods = useAuthMethods();
+const password = usePasswordSettings();
 const emailOpen = ref(false);
+const passwordOpen = ref(false);
 const deleteOpen = ref(false);
 const signOutEverywhereOpen = ref(false);
 const signingOut = ref(false);
 
 async function loadAll() {
-  await account.refresh();
+  await Promise.all([account.refresh(), password.refresh()]);
 }
 onMounted(loadAll);
 
@@ -46,6 +51,11 @@ const hasEmailIdentity = computed(
 async function onEmailChanged() {
   pushAlert(t('settings.email.changed'), { status: 'success' });
   await account.refresh();
+}
+
+function onPasswordSaved() {
+  pushAlert(t('settings.password.saved'), { status: 'success' });
+  void account.refresh();
 }
 
 async function signOutHere() {
@@ -85,7 +95,11 @@ async function signOutEverywhere() {
         :account="account"
         :has-email-identity="hasEmailIdentity"
         :signing-out="signingOut"
+        :email-code="methods.emailCode.value"
+        :has-password="password.hasPassword.value"
+        :password-enabled="methods.password.value"
         @edit-email="emailOpen = true"
+        @edit-password="passwordOpen = true"
         @sign-out="signOutHere"
         @sign-out-everywhere="signOutEverywhereOpen = true"
         @delete-account="deleteOpen = true"
@@ -98,6 +112,7 @@ async function signOutEverywhere() {
       :has-email-identity="hasEmailIdentity"
       @changed="onEmailChanged"
     />
+    <SettingsPasswordDialog v-model:open="passwordOpen" :state="password" @saved="onPasswordSaved" />
     <SettingsSignOutEverywhereDialog
       v-model:open="signOutEverywhereOpen"
       :pending="signingOut"
