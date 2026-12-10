@@ -4,7 +4,6 @@ use std::sync::Arc;
 
 use axum::extract::State;
 use oxb_kernel_core::PageInput;
-use oxb_kernel_core::enums::PermissionKey;
 use oxb_kernel_http::{AdminAuth, HttpResult, Json, Query, RequestContext};
 use serde::Deserialize;
 use utoipa::IntoParams;
@@ -47,16 +46,10 @@ pub(super) async fn admin_lead_portfolios(
     ctx: RequestContext,
     Query(q): Query<AdminLeadPortfoliosQuery>,
 ) -> HttpResult<Json<PageAdminLeadPortfolioBody>> {
-    cases
-        .require(
-            &admin,
-            &meta(ctx),
-            "adminLeadPortfolios",
-            PermissionKey::ExchangeCopyWrite,
-        )
-        .await?;
     let page = cases
         .admin_lead_portfolios(
+            &admin,
+            &meta(ctx),
             q.status.map(PortfolioStatus::as_str),
             &PageInput {
                 first: first(q.first)?,

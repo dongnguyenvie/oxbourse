@@ -15,9 +15,7 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
-use oxb_app::adapters::{
-    WalletAdmin, WalletAssets, WalletAuth, WalletLedger, WalletLedgerTrades, WalletUsers,
-};
+use oxb_app::adapters::{WalletAssets, WalletLedger, WalletLedgerTrades, WalletUsers};
 use oxb_infra_signer::KeyRef;
 use oxb_kernel_core::AppError;
 use oxb_kernel_testkit::{Arg, exec, fetch_i64};
@@ -174,10 +172,8 @@ fn cases(app: &admin_common::App, chain: Arc<FakeChain>) -> UseCases {
         providers: Providers {
             assets: Arc::new(WalletAssets::new(deps)),
             funds: Arc::new(WalletLedger::new(deps)),
-            step_up: Arc::new(WalletAuth::new(deps)),
             members: Arc::new(WalletUsers::new(deps)),
             trades: Arc::new(WalletLedgerTrades::new(deps)),
-            staff: Arc::new(WalletAdmin),
             faucet: Arc::new(oxb_app::adapters::WalletFaucet::new(deps)),
         },
     })

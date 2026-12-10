@@ -15,14 +15,14 @@ impl UseCases {
         admin: &AdminPrincipal,
         mut q: UserSearch,
     ) -> Result<Page<UserListItem>, AppError> {
-        self.permit(caller, admin, "adminUsers", PermissionKey::UserRead)
+        self.require(admin, caller, "adminUsers", PermissionKey::UserRead)
             .await?;
         q.can_see_private = Self::can_see_private(admin);
         // ADM-6: an address search needs `user:read_private`; the refusal is audited.
         if q.query.contains('@') && !q.can_see_private {
-            self.permit(
-                caller,
+            self.require(
                 admin,
+                caller,
                 "adminUsers.searchByEmail",
                 PermissionKey::UserReadPrivate,
             )

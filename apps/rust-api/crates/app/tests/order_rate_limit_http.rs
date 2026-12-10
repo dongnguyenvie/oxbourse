@@ -15,7 +15,7 @@ use axum::body::Body;
 use axum::http::Request;
 use binary_common::member;
 use futures_util::future::join_all;
-use oxb_app::adapters::{FuturesAudit, FuturesBook, FuturesDepth, FuturesLedger, FuturesMatching};
+use oxb_app::adapters::{FuturesBook, FuturesDepth, FuturesLedger, FuturesMatching};
 use oxb_kernel_core::AppError;
 use oxb_kernel_platform::Module;
 use oxb_mod_futures::app::{ApiPrincipal, EngineRisk, KeyRequest, LogFeeds, SignedRequest, Signer};
@@ -113,7 +113,6 @@ async fn only_compat_place_and_cancel_are_in_the_order_class() {
             matching: Arc::new(FuturesMatching::new(deps)),
             risk: Arc::new(EngineRisk),
             feeds: Arc::new(LogFeeds::new(&deps.eventlog)),
-            audit: Arc::new(FuturesAudit::new(deps)),
             book: Arc::new(FuturesBook::new(deps)),
             signer: spy.clone(),
             depth: Arc::new(FuturesDepth::new(MarketdataModule::new(deps).depth())),

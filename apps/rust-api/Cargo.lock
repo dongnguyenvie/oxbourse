@@ -3839,7 +3839,6 @@ dependencies = [
 name = "oxb_mod_admin_port"
 version = "0.0.0"
 dependencies = [
- "oxb_kernel_core",
  "serde_json",
 ]
 
@@ -4110,7 +4109,6 @@ dependencies = [
  "oxb_kernel_db",
  "oxb_kernel_http",
  "oxb_kernel_platform",
- "oxb_mod_admin_port",
  "oxb_mod_apikeys_port",
  "oxb_mod_ledger_port",
  "oxb_mod_marketdata_port",

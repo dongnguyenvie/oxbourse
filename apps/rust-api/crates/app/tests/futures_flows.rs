@@ -40,7 +40,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use oxb_app::Runtime;
-use oxb_app::adapters::{FuturesAudit, FuturesBook, FuturesDepth, FuturesLedger, FuturesMatching};
+use oxb_app::adapters::{FuturesBook, FuturesDepth, FuturesLedger, FuturesMatching};
 use oxb_infra_eventlog::Subject;
 use oxb_kernel_config::{Config, Vars};
 use oxb_kernel_core::AppError;
@@ -195,7 +195,6 @@ async fn harness_on(symbol: Option<String>) -> Option<H> {
         },
         Arc::new(FuturesRisk),
         feeds.clone(),
-        Arc::new(FuturesAudit::new(&rt.deps)),
         Arc::new(FuturesBook::new(&rt.deps)),
         depth,
         rt.deps.realtime.clone(),
@@ -2008,7 +2007,6 @@ async fn the_compat_api_speaks_futures_v2() {
             matching: h.matching.clone(),
             risk: Arc::new(FuturesRisk),
             feeds: h.feeds.clone(),
-            audit: Arc::new(FuturesAudit::new(&h.rt.deps)),
             book: Arc::new(FuturesBook::new(&h.rt.deps)),
             signer: Arc::new(TestSigner),
             depth: Arc::new(FuturesDepth::new(MarketdataModule::new(&h.rt.deps).depth())),

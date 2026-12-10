@@ -40,6 +40,7 @@ use axum::extract::FromRequestParts;
 use axum::http::header::AUTHORIZATION;
 use axum::http::request::Parts;
 use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::PermissionKey;
 use oxb_kernel_core::span::record_member;
 
 use crate::context::RequestContext;
@@ -108,6 +109,32 @@ pub trait OrderLimiter: Send + Sync {
     ) -> ValidateFuture<'a, ()>;
 }
 
+/// One staff call to check (ENG-71): who, which operation, the permission it needs, and the
+/// client of the request for the audit row of a refusal.
+#[derive(Debug, Clone, Copy)]
+pub struct StaffCall<'a> {
+    /// The signed-in staff account.
+    pub admin: &'a AdminPrincipal,
+    /// The `operationId` being called.
+    pub operation: &'a str,
+    /// The permission the call needs.
+    pub permission: PermissionKey,
+    /// Client IP.
+    pub ip: &'a str,
+    /// Client user agent.
+    pub user_agent: &'a str,
+    /// Request id.
+    pub request_id: &'a str,
+}
+
+/// The one staff permission check (ADM-6, ENG-71; implemented by the admin module, which binds it
+/// with the staff validator).
+pub trait StaffAccessChecker: Send + Sync {
+    /// `Ok(())` when the role grants the permission, else the `permission_denied` audit row and
+    /// 403 `PERMISSION_REQUIRED`.
+    fn require_permission<'a>(&'a self, call: StaffCall<'a>) -> ValidateFuture<'a, ()>;
+}
+
 /// A second bind of the same validator: a boot error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AlreadyBound(pub &'static str);
@@ -129,6 +156,7 @@ pub struct Guards {
     step_up: OnceLock<Arc<dyn StepUpChecker>>,
     consent: OnceLock<Arc<dyn ConsentChecker>>,
     order_limiter: OnceLock<Arc<dyn OrderLimiter>>,
+    staff_access: OnceLock<Arc<dyn StaffAccessChecker>>,
 }
 
 impl fmt::Debug for Guards {
@@ -139,6 +167,7 @@ impl fmt::Debug for Guards {
             .field("step_up", &self.step_up.get().is_some())
             .field("consent", &self.consent.get().is_some())
             .field("order_limiter", &self.order_limiter.get().is_some())
+            .field("staff_access", &self.staff_access.get().is_some())
             .finish()
     }
 }
@@ -185,6 +214,20 @@ impl Guards {
     ) -> Result<(), AppError> {
         let l = self.order_limiter.get().ok_or_else(unbound)?;
         l.count_order(member, client_ip).await
+    }
+
+    /// Binds the staff permission check (ENG-71); a second bind fails.
+    pub fn bind_staff_access(&self, c: Arc<dyn StaffAccessChecker>) -> Result<(), AlreadyBound> {
+        self.staff_access
+            .set(c)
+            .map_err(|_| AlreadyBound("staff access"))
+    }
+
+    /// ADM-6: refuses with 403 `PERMISSION_REQUIRED`, audited, unless the staff role of the call
+    /// grants its permission; no checker bound is a 500 (never an open door).
+    pub async fn require_permission(&self, call: StaffCall<'_>) -> Result<(), AppError> {
+        let c = self.staff_access.get().ok_or_else(unbound)?;
+        c.require_permission(call).await
     }
 
     /// ACC-27: refuses with 403 `CONSENT_REQUIRED` unless `member` holds the current consent; no

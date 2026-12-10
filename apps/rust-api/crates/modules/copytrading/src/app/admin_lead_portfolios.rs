@@ -1,9 +1,11 @@
 use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::PermissionKey;
 use oxb_kernel_core::paging::{self, Page, PageInput};
+use oxb_kernel_http::AdminPrincipal;
 use uuid::Uuid;
 
 use super::admin_lead_applications::position;
-use super::{Portfolio, UseCases};
+use super::{Meta, Portfolio, UseCases};
 use crate::infra::moderation::{self, AdminPortfolioRow};
 
 /// One lead portfolio in the staff list (CPY-50).
@@ -35,12 +37,21 @@ impl UseCases {
     /// The lead portfolios, newest first, of one status (`active`, `suspended`) or all (CPY-50).
     ///
     /// # Errors
-    /// `INVALID_CURSOR`, a database error.
+    /// 403 `PERMISSION_REQUIRED`, `INVALID_CURSOR`, a database error.
     pub async fn admin_lead_portfolios(
         &self,
+        admin: &AdminPrincipal,
+        meta: &Meta,
         status: Option<&str>,
         input: &PageInput,
     ) -> Result<AdminLeadPortfolios, AppError> {
+        self.require(
+            admin,
+            meta,
+            "adminLeadPortfolios",
+            PermissionKey::ExchangeCopyWrite,
+        )
+        .await?;
         let after = input.after().map(position).transpose()?;
         let rows = moderation::list_portfolios(
             self.db.conn(),
