@@ -55,8 +55,8 @@ web-shell *Brand* (WSH-50..52), WEB-12b (og:image), ENG-140 (tokens).
 
 ## Notes
 
-Follow-up (not in this phase): the mail copy and subjects, the admin TOTP issuer and the data
-export readme still say "Boilerplate", and the mail buttons keep the old indigo palette.
+Follow-up (not in this phase): the admin TOTP issuer, the data export readme and some Rust test
+fixtures still say "Boilerplate".
 
 ## Log
 

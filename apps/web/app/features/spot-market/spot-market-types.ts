@@ -31,7 +31,6 @@ export interface TickerFrame {
   last: string | null;
   bid: string | null;
   ask: string | null;
-  change24hPct: string | null;
   tsMs: number;
 }
 

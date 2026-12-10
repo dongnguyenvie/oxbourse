@@ -39,20 +39,20 @@ interface ReceivedCopy {
 
 export const supportRequestReceivedCopy: Record<EmailLocale, ReceivedCopy> = {
   en: {
-    subject: 'We received your message to Boilerplate support',
+    subject: 'We received your message to Oxbourse support',
     preview: 'Thanks for getting in touch. A person will read your message.',
     heading: 'We got your message',
-    body: 'Thanks for contacting Boilerplate support. A person will read it and reply by email.',
+    body: 'Thanks for contacting Oxbourse support. A person will read it and reply by email.',
     yourMessage: 'Your message',
-    footerReason: 'You are receiving this because this address was used to contact Boilerplate support.',
+    footerReason: 'You are receiving this because this address was used to contact Oxbourse support.',
   },
   vi: {
-    subject: 'Boilerplate đã nhận được tin nhắn của bạn',
+    subject: 'Oxbourse đã nhận được tin nhắn của bạn',
     preview: 'Cảm ơn bạn đã liên hệ. Một nhân viên sẽ đọc tin nhắn của bạn.',
     heading: 'Chúng tôi đã nhận được tin nhắn',
-    body: 'Cảm ơn bạn đã liên hệ bộ phận hỗ trợ Boilerplate. Một nhân viên sẽ đọc và trả lời bạn qua email.',
+    body: 'Cảm ơn bạn đã liên hệ bộ phận hỗ trợ Oxbourse. Một nhân viên sẽ đọc và trả lời bạn qua email.',
     yourMessage: 'Tin nhắn của bạn',
-    footerReason: 'Bạn nhận được email này vì địa chỉ này đã được dùng để liên hệ hỗ trợ Boilerplate.',
+    footerReason: 'Bạn nhận được email này vì địa chỉ này đã được dùng để liên hệ hỗ trợ Oxbourse.',
   },
 };
 
@@ -100,7 +100,7 @@ function InboxMail(p: SupportRequestReceivedProps) {
     <Layout
       preview={`${p.category}: ${p.message.slice(0, 80)}`}
       lang="en"
-      footerReason="You are receiving this because this address is the Boilerplate support inbox."
+      footerReason="You are receiving this because this address is the Oxbourse support inbox."
     >
       <Heading sub={p.category === 'SAFETY' ? 'Safety request: handle first.' : undefined}>
         New support request

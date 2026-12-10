@@ -1,8 +1,7 @@
 /**
- * Email design tokens: the Boilerplate neutral slate/indigo palette (token names kept) from
- * `apps/web/assets/css/main.css`, reduced to what mail needs. Plum is the
- * accent and the button fill (white on plum-600 passes AA; the rose → orange
- * brand gradient does not render reliably in mail clients).
+ * Email design tokens: the oxbourse palette of `apps/web/app/assets/css/main.css` (its light
+ * theme), reduced to what mail needs. Gold is the accent and the button fill with dark text on it;
+ * text in the accent hue is the dark gold, which passes AA on white.
  *
  * Values are literal hex rather than CSS variables on purpose: mail clients
  * strip `<style>` blocks and have no `var()` support worth relying on, so every
@@ -10,27 +9,28 @@
  */
 export const theme = {
   color: {
-    paper: '#f8fafc',
-    paperAlt: '#f1f5f9',
+    paper: '#f5f5f5',
+    paperAlt: '#fafafa',
     card: '#ffffff',
 
-    ink: '#0f172a',
-    inkSoft: '#334155',
-    inkFaint: '#64748b',
+    ink: '#1e2329',
+    inkSoft: '#474d57',
+    inkFaint: '#5e6673',
 
-    line: '#e2e8f0',
-    lineStrong: '#cbd5e1',
+    line: '#eaecef',
+    lineStrong: '#b7bdc6',
 
-    brand: '#4f46e5',
-    brandDeep: '#4338ca',
-    brandSoft: '#eef2ff',
+    brand: '#f0b90b',
+    onBrand: '#181a20',
+    brandDeep: '#8c6500',
+    brandSoft: '#fef6d8',
 
-    gain: '#15803d',
-    gainSoft: '#e6f4ea',
-    warn: '#a16207',
-    warnSoft: '#fdf3dc',
-    loss: '#c81e4b',
-    lossSoft: '#fde7ec',
+    gain: '#02865a',
+    gainSoft: '#e6f6ef',
+    warn: '#a35a00',
+    warnSoft: '#fdf1e0',
+    loss: '#cf304a',
+    lossSoft: '#fdecee',
 
     /** The logo band and mark (WSH-52). */
     logoTile: '#0b0e11',
@@ -38,15 +38,15 @@ export const theme = {
   },
 
   font: {
-    /** The web app's Plus Jakarta Sans when the client has it, else the system UI face. */
-    body: "'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+    /** The web app's Inter when the client has it, else the system UI face. */
+    body: "'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
     /** Figures line up in tables only with a tabular/mono face. */
     mono: "ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace",
   },
 
   size: {
     container: 560,
-    radius: 16,
+    radius: 8,
   },
 } as const;
 

@@ -1,33 +1,27 @@
 <script setup lang="ts">
-import { computed, toRef, watch } from 'vue';
+import { computed, toRef } from 'vue';
 import { NuxtLink } from '#components';
 import { useTicker } from '~/features/spot-market';
 import { ROUTES } from '~/core/navigation/routes';
-import { DIRECTION_CLASS, formatChangePct, splitSymbol } from '../market-display';
+import { DIRECTION_CLASS, formatChangePct } from '~/shared/utils/change-pct';
+import { splitSymbol } from '../market-display';
 import type { TradeMarket } from '../spot-trade-types';
 
 /**
  * One market in a list (the Home overview, the trade screen's market picker): pair, last price
- * and 24h change in the up / down colour, from the live ticker once it speaks (XUI-8) and the
- * REST `lastPrice` until then. It reports its change so the list can sort gainers and losers.
+ * and 24h change in the up / down colour. The price follows the live ticker once it speaks
+ * (XUI-8) and is the REST `lastPrice` until then; the change is the list's `stats24h` (SPT-31).
  */
 const props = withDefaults(
   defineProps<{ market: TradeMarket; active?: boolean; dense?: boolean; variant?: 'row' | 'tape' }>(),
   { active: false, dense: false, variant: 'row' },
 );
-const emit = defineEmits<{ change: [symbol: string, pct: number | null] }>();
 
 const scale = computed(() => ({ tickSize: props.market.tickSize, lotSize: props.market.stepSize }));
 const ticker = useTicker(toRef(props.market, 'symbol'), scale);
 const pair = computed(() => splitSymbol(props.market.symbol));
 const last = computed(() => ticker.last.value ?? props.market.lastPrice ?? null);
-const change = computed(() => formatChangePct(ticker.change24hPct.value));
-
-watch(
-  () => ticker.change24hPct.value,
-  (pct) => emit('change', props.market.symbol, pct === null ? null : Number(pct)),
-  { immediate: true },
-);
+const change = computed(() => formatChangePct(props.market.stats24h?.priceChangePct ?? null));
 </script>
 
 <template>

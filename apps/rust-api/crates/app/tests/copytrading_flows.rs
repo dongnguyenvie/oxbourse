@@ -287,6 +287,26 @@ async fn margin_entries(h: &H, wallet: Uuid) -> Vec<String> {
 
 /// Asserts the one margin entry of `wallet` for the lead fill `key` is keyed
 /// `copy-margin:<walletId>:<leadFillKey>:<amount>` (CPY-28).
+/// Works `wallet`'s chunk until the venue has accepted `orders` orders of it in all, then drops
+/// the batch in flight, as a stopped process would. It waits on the venue, not on a clock, so a
+/// loaded machine does not cancel the batch before its order is sent.
+async fn cancel_once_accepted(h: &H, wallet: Uuid, orders: usize) {
+    let chunk = [wallet];
+    let run = h.engine.work_chunk(&chunk, &|_| {});
+    tokio::pin!(run);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    while h.venue.orders_of(wallet).len() < orders {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the venue never accepted the order"
+        );
+        tokio::select! {
+            () = &mut run => panic!("the batch ended before it was cancelled"),
+            () = tokio::time::sleep(std::time::Duration::from_millis(20)) => {}
+        }
+    }
+}
+
 async fn assert_one_margin(h: &H, wallet: Uuid, key: &str) {
     let entries = margin_entries(h, wallet).await;
     assert_eq!(entries.len(), 1, "one margin move: {entries:?}");
@@ -383,12 +403,7 @@ async fn a_batch_cancelled_after_its_orders_are_accepted_replays_its_plan() {
     let seq = h.lead_fill(lead.portfolio, "buy", "1", "50000").await;
     let open_key = format!("perp:{}:{seq}:0:t", h.shard);
     assert_eq!(h.fan_out(lead.portfolio).await, vec![w]);
-    let cancelled = tokio::time::timeout(
-        std::time::Duration::from_millis(500),
-        h.engine.work_chunk(&[w], &|_| {}),
-    )
-    .await;
-    assert!(cancelled.is_err(), "the batch was cancelled in flight");
+    cancel_once_accepted(&h, w, 1).await;
     let copy = &h.copies(w).await[0];
     assert_eq!((copy.status.as_str(), copy.attempts), ("pending", 0));
     assert_eq!(h.venue.orders_of(w).len(), 1);
@@ -409,12 +424,7 @@ async fn a_batch_cancelled_after_its_orders_are_accepted_replays_its_plan() {
     h.venue.behave(w, Behaviour::AcceptThenHang);
     h.lead_fill(lead.portfolio, "sell", "0.5", "51000").await;
     assert_eq!(h.fan_out(lead.portfolio).await, vec![w]);
-    let cancelled = tokio::time::timeout(
-        std::time::Duration::from_millis(500),
-        h.engine.work_chunk(&[w], &|_| {}),
-    )
-    .await;
-    assert!(cancelled.is_err());
+    cancel_once_accepted(&h, w, 2).await;
     assert_eq!(
         h.venue.position(w, &h.symbol),
         dec("0.05"),
@@ -1048,12 +1058,7 @@ async fn no_sweep_takes_the_margin_of_a_copy_in_flight() {
     h.venue.behave(w, Behaviour::AcceptThenHang);
     h.lead_fill(lead.portfolio, "buy", "1", "50000").await;
     assert_eq!(h.fan_out(lead.portfolio).await, vec![w]);
-    let cancelled = tokio::time::timeout(
-        std::time::Duration::from_millis(500),
-        h.engine.work_chunk(&[w], &|_| {}),
-    )
-    .await;
-    assert!(cancelled.is_err(), "the batch was cancelled in flight");
+    cancel_once_accepted(&h, w, 1).await;
     assert_eq!(h.copies(w).await[0].status, "pending");
     let margin = h.available(&Owner::Member(w)).await;
     assert!(margin > 0, "the copy's margin is in the futures account");
