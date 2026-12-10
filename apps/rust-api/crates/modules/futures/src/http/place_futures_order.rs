@@ -9,7 +9,7 @@ use serde::Deserialize;
 use utoipa::ToSchema;
 
 use super::schemas::{
-    FuturesOrderBody, PositionSideChoice, SideChoice, TifChoice, TypeChoice, WorkingTypeChoice,
+    FuturesOrderResponse, PositionSideChoice, SideChoice, TifChoice, TypeChoice, WorkingTypeChoice,
     answered_status, idempotency_key, invalid, member_id, positive, required_symbol,
 };
 use crate::app::{PlaceFuturesOrderInput, UseCases};
@@ -85,11 +85,15 @@ pub struct PlaceFuturesOrderRequest {
     params(("Idempotency-Key" = String, Header, description = "1 to 128 printable ASCII characters; a repeat returns the order of the first request (XAP-2)")),
     request_body = PlaceFuturesOrderRequest,
     responses(
-        (status = 200, description = "The engine answered: the order as it stands (status rejected for an engine reject)", body = FuturesOrderBody),
-        (status = 202, description = "Durable on the log, not answered yet: poll getFuturesOrder (XAP-5)", body = FuturesOrderBody),
+        (status = 200, description = "The engine answered: the order as it stands (status rejected for an engine reject)", body = FuturesOrderResponse),
+        (status = 202, description = "Durable on the log, not answered yet: poll getFuturesOrder (XAP-5)", body = FuturesOrderResponse),
+        (status = 400, description = "Refused by a market filter or the margin check: INVALID_TICK, INVALID_LOT, MIN_NOTIONAL, PRICE_BAND, REDUCE_ONLY_REJECTED, WOULD_IMMEDIATELY_TRIGGER, LEVERAGE_TOO_HIGH, INSUFFICIENT_MARGIN", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
         oxb_kernel_http::openapi::Unauthorized,
+        (status = 404, description = "No such perp market: UNKNOWN_SYMBOL", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        (status = 409, description = "Refused by the market or the account: MARKET_HALTED, MARKET_REDUCE_ONLY, NO_MARK_PRICE, IDEMPOTENCY_CONFLICT (a repeated Idempotency-Key with another body)", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
         oxb_kernel_http::openapi::ValidationFailed,
-        oxb_kernel_http::openapi::RateLimited
+        oxb_kernel_http::openapi::RateLimited,
+        (status = 503, description = "Nothing was written: ENGINE_BUSY (the engine queue is full), ENGINE_UNAVAILABLE", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema)
     )
 )]
 pub(super) async fn place_futures_order(
@@ -97,7 +101,7 @@ pub(super) async fn place_futures_order(
     OrderMemberAuth(auth): OrderMemberAuth,
     headers: HeaderMap,
     Json(body): Json<PlaceFuturesOrderRequest>,
-) -> HttpResult<(StatusCode, Json<FuturesOrderBody>)> {
+) -> HttpResult<(StatusCode, Json<FuturesOrderResponse>)> {
     let key = idempotency_key(&headers)?;
     let symbol = required_symbol("body.symbol", body.symbol)?;
     if let Some(id) = &body.client_order_id {

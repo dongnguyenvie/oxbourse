@@ -38,7 +38,12 @@ pub struct ListFuturesOpenOrdersQuery {
     summary = "The member's open futures orders, newest first",
     security(("memberBearer" = [])),
     params(ListFuturesOpenOrdersQuery),
-    responses((status = 200, description = "OK", body = PageFuturesOrderBody), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
+    responses(
+        (status = 200, description = "OK", body = PageFuturesOrderBody),
+        (status = 400, description = "A malformed `after`: INVALID_CURSOR", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::Unauthorized,
+        oxb_kernel_http::openapi::ValidationFailed
+    )
 )]
 pub(super) async fn list_futures_open_orders(
     State(cases): State<Arc<UseCases>>,
