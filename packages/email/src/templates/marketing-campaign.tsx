@@ -30,12 +30,12 @@ interface CampaignCopy {
 export const marketingCampaignCopy: Record<EmailLocale, CampaignCopy> = {
   en: {
     fallbackName: 'there',
-    footerReason: 'You are receiving this because you chose to get tips, news and offers from Boilerplate.',
+    footerReason: 'You are receiving this because you chose to get tips, news and offers from Oxbourse.',
     unsubscribe: 'Unsubscribe',
   },
   vi: {
     fallbackName: 'bạn',
-    footerReason: 'Bạn nhận được email này vì đã đồng ý nhận mẹo, tin tức và ưu đãi từ Boilerplate.',
+    footerReason: 'Bạn nhận được email này vì đã đồng ý nhận mẹo, tin tức và ưu đãi từ Oxbourse.',
     unsubscribe: 'Hủy đăng ký',
   },
 };
@@ -51,11 +51,11 @@ export function fillCampaignText(
 }
 
 export const marketingCampaignPreviewProps = {
-  subject: 'What is new in Boilerplate, {firstName}',
+  subject: 'What is new in Oxbourse, {firstName}',
   preview: 'A few things changed this week',
-  body: 'Hi {firstName},\n\nThere is something new in Boilerplate this week. Open the app and take a look.\n\nSee you soon!',
+  body: 'Hi {firstName},\n\nThere is something new in Oxbourse this week. Open the app and take a look.\n\nSee you soon!',
   firstName: 'Alex',
-  ctaLabel: 'Open Boilerplate',
+  ctaLabel: 'Open Oxbourse',
   ctaUrl: 'http://localhost:3001/app',
   unsubscribeUrl: 'http://localhost:3001/unsubscribe?token=preview',
   locale: 'en',

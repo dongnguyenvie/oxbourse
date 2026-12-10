@@ -71,7 +71,9 @@ pub use risk_loop::RiskMarket;
 pub use risk_service::{RiskSettings, run_risk};
 pub use set_futures_leverage::{SetFuturesLeverage, SetFuturesLeverageInput};
 pub use sweep_pending_orders_job::Swept;
-pub use view::{FuturesBracket, FuturesMarket, FuturesOrder, FuturesPosition, FuturesTrade};
+pub use view::{
+    FuturesBracket, FuturesMarket, FuturesOrder, FuturesPosition, FuturesTrade, Stats24h,
+};
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};

@@ -44,7 +44,7 @@ export function ItemList({ items }: { items: string[] }) {
             textIndent: -16,
           }}
         >
-          <span style={{ color: theme.color.brand, fontWeight: 700 }}>&bull;&nbsp;&nbsp;</span>
+          <span style={{ color: theme.color.brandDeep, fontWeight: 700 }}>&bull;&nbsp;&nbsp;</span>
           {item}
         </Text>
       ))}
