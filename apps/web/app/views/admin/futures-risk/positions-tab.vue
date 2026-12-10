@@ -61,6 +61,7 @@ onMounted(() => {
           <TableHead>{{ $t('admin.futuresRisk.columns.member') }}</TableHead>
           <TableHead>{{ $t('admin.futuresRisk.columns.symbol') }}</TableHead>
           <TableHead>{{ $t('admin.futuresRisk.columns.direction') }}</TableHead>
+          <TableHead>{{ $t('admin.futuresRisk.columns.marginType') }}</TableHead>
           <TableHead class="text-right">{{ $t('admin.futuresRisk.columns.quantity') }}</TableHead>
           <TableHead class="text-right">{{ $t('admin.futuresRisk.columns.entry') }}</TableHead>
           <TableHead class="text-right">{{ $t('admin.futuresRisk.columns.mark') }}</TableHead>
@@ -71,10 +72,12 @@ onMounted(() => {
         </TableRow>
       </TableHeader>
       <TableBody>
-        <TableRow v-for="r in rows" :key="`${r.memberId}:${r.position.symbol}`">
+        <!-- hedge mode: a long and a short row per member and symbol (RSK-53) -->
+        <TableRow v-for="r in rows" :key="`${r.memberId}:${r.position.symbol}:${r.position.positionSide}`">
           <TableCell class="font-mono text-xs">{{ r.memberId }}</TableCell>
           <TableCell>{{ r.position.symbol }}</TableCell>
           <TableCell>{{ formatEnum('admin.futuresRisk.enums.direction', r.position.direction) }}</TableCell>
+          <TableCell>{{ formatEnum('admin.futuresRisk.enums.marginType', r.position.marginType) }}</TableCell>
           <TableCell class="text-right font-mono tabular-nums">{{ r.position.quantity }}</TableCell>
           <TableCell class="text-right font-mono tabular-nums">{{ r.position.entryPrice ?? '—' }}</TableCell>
           <TableCell class="text-right font-mono tabular-nums">{{ r.position.markPrice ?? '—' }}</TableCell>

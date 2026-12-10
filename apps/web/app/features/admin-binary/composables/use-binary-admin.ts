@@ -24,9 +24,15 @@ const PAGE_SIZE = 25;
 /** The round statuses of the browser (BIN-18). */
 export const ROUND_STATUSES = ['scheduled', 'open', 'locked', 'settling', 'settled', 'void'] as const;
 
-/** Binary symbols, the round browser and the pool P&L (XAD-20, XAD-23..25). */
+/**
+ * Binary symbols, the round browser and the pool P&L (XAD-20, XAD-23..25). Each load and the
+ * save keep their own failure, so one that succeeds never hides another's error (XAD-35).
+ */
 export function useBinaryAdmin() {
-  const failure = ref<ApiFailure | null>(null);
+  const symbolsFailure = ref<ApiFailure | null>(null);
+  const roundsFailure = ref<ApiFailure | null>(null);
+  const poolFailure = ref<ApiFailure | null>(null);
+  const saveFailure = ref<ApiFailure | null>(null);
 
   const symbols = ref<BinarySymbolRow[]>([]);
   const symbolsLoading = ref(true);
@@ -35,16 +41,16 @@ export function useBinaryAdmin() {
   async function loadSymbols() {
     const result = await adminCall(() => adminBinarySymbols());
     symbolsLoading.value = false;
-    failure.value = result.failure;
+    symbolsFailure.value = result.failure;
     symbols.value = result.failure ? [] : result.data.symbols;
   }
 
-  /** The edited symbol, or the failure (`VALIDATION_FAILED`, `PERMISSION_REQUIRED`), also kept in `failure`. */
+  /** The edited symbol, or the failure (`VALIDATION_FAILED`, `PERMISSION_REQUIRED`), also kept in `saveFailure`. */
   async function saveSymbol(id: string, edit: BinarySymbolEdit): Promise<ActionResult<BinarySymbolRow>> {
     saving.value = true;
     const result = await adminCall(() => adminUpdateBinarySymbol(id, edit));
     saving.value = false;
-    failure.value = result.failure;
+    saveFailure.value = result.failure;
     if (result.failure) return result;
     const saved = result.data.symbol;
     symbols.value = symbols.value.map((row) => (row.id === saved.id ? saved : row));
@@ -72,7 +78,7 @@ export function useBinaryAdmin() {
     );
     roundsBusy.value = false;
     roundsLoading.value = false;
-    failure.value = result.failure;
+    roundsFailure.value = result.failure;
     if (result.failure) {
       rounds.value = [];
       return;
@@ -99,12 +105,15 @@ export function useBinaryAdmin() {
     poolLoading.value = true;
     const result = await adminCall(() => adminBinaryPool({ book: poolFilters.book, days: poolFilters.days }));
     poolLoading.value = false;
-    failure.value = result.failure;
+    poolFailure.value = result.failure;
     pool.value = result.failure ? null : result.data;
   }
 
   return {
-    failure,
+    symbolsFailure,
+    roundsFailure,
+    poolFailure,
+    saveFailure,
     symbols,
     symbolsLoading,
     saving,

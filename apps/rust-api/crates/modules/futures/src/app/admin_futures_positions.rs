@@ -1,5 +1,5 @@
 //! `adminFuturesPositions` (XAD-32): open positions by margin ratio, the nearest to liquidation
-//! first (RSK-3, RSK-20).
+//! first (RSK-3, RSK-20), each under its margin type (RSK-51).
 
 use std::collections::BTreeMap;
 use std::str::FromStr;
@@ -12,7 +12,7 @@ use uuid::Uuid;
 
 use super::gateway::{position_of, risk_spec};
 use super::{FuturesPosition, UseCases};
-use crate::domain::Market;
+use crate::domain::{MarginType, Market};
 use crate::infra;
 
 /// Open positions scanned per request; the ranking is by margin ratio, computed at the mark.
@@ -49,6 +49,7 @@ impl UseCases {
             .transpose()?
             .map_or(0, |c| c.next);
         let rows = infra::open_positions(self.db.conn(), symbol, SCAN_LIMIT).await?;
+        let cross = infra::margin_type::cross_holders(self.db.conn(), symbol).await?;
         let mut markets: BTreeMap<String, (Market, Option<u64>)> = BTreeMap::new();
         let mut ranked: Vec<(Option<Decimal>, AdminFuturesPositions)> =
             Vec::with_capacity(rows.len());
@@ -67,7 +68,11 @@ impl UseCases {
                 None => None,
             };
             let view = FuturesPosition::of(market, &position, *mark, figures, row.updated_at)
-                .on_side(super::hedge::order_side(&row.position_side)?);
+                .on_side(super::hedge::order_side(&row.position_side)?)
+                // a cross position has no liquidation price of its own (RSK-51, XAD-32)
+                .with_margin_type(MarginType::of(
+                    cross.contains(&(row.member_id, row.symbol.clone())),
+                ));
             let ratio = view
                 .margin_ratio
                 .as_deref()

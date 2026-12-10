@@ -3,18 +3,21 @@ title: "OXB-15.21 Admin: futures positions margin type, admin error copy, binary
 id: OXB-15.21
 kind: phase
 plan: OXB-15
-status: todo
+status: done
 area: web
 model: sonnet
 brainstorm: no
 priority: P1
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-15-21
 blocked_by: [OXB-15.20]
 specs: [XAD-22, XAD-32, ENG-96, ENG-97, ENG-431]
 created: 2026-12-10
 updated: "2026-12-10"
 order: 21
+started: "2026-12-10"
+finished: "2026-12-10"
+minutes: 13
 ---
 
 # OXB-15.21 Admin: futures positions margin type, admin error copy, binary/faucet/markets pages
@@ -53,17 +56,21 @@ Margin type on the admin path; admin copy for the two codes; one failure per loa
 
 ## Acceptance
 
-- [ ] Finding 1 no longer holds (re-check its file:line).
-- [ ] Finding 2 no longer holds (re-check its file:line).
-- [ ] Finding 3 no longer holds (re-check its file:line).
-- [ ] Finding 4 no longer holds (re-check its file:line).
+- [x] Finding 1 no longer holds (re-check its file:line).
+- [x] Finding 2 no longer holds (re-check its file:line).
+- [x] Finding 3 no longer holds (re-check its file:line).
+- [x] Finding 4 no longer holds (re-check its file:line).
 
 ## Gates
 
-- [ ] `pnpm gates:rust`
-- [ ] `pnpm format:check`
-- [ ] `pnpm --filter web check-types`
-- [ ] `pnpm check:api:web`
+- [x] `pnpm gates:rust`
+- [x] `pnpm format:check`
+- [x] `pnpm --filter web check-types`
+- [x] `pnpm check:api:web`
 
 ## Notes
 
+## Log
+
+- 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 13m: admin positions show their margin type; admin copy for VALIDATION_FAILED/INVALID_REQUEST; per-load failures, string prices, faucet scale + pause confirm, adminSpotMarkets/adminFuturesMarkets, per-side keys, MM bot kill switch UI; XAD-35. gates:rust, gates:web, check:api:web, lint:spec ok; oxb_app DB suites 138 passed, 1 ignored; web tests 27.

@@ -6,6 +6,7 @@
 mod admin_create_spot_market;
 mod admin_mm_bot;
 mod admin_set_status;
+mod admin_spot_markets;
 mod audit;
 mod cancel_all_spot_orders;
 mod cancel_spot_order;
@@ -44,6 +45,7 @@ use std::sync::{Arc, Mutex};
 
 pub use admin_create_spot_market::{AdminCreateSpotMarket, AdminCreateSpotMarketInput};
 pub use admin_mm_bot::{AdminMmBot, MmInventory};
+pub use admin_spot_markets::AdminSpotMarkets;
 use async_trait::async_trait;
 pub use audit::Meta;
 pub use get_spot_depth::GetSpotDepth;

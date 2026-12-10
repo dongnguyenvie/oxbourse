@@ -15,14 +15,16 @@ import type { AdminFaucetStats } from '../admin-faucet-types';
  * FCT-20..22 (`exchange:faucet_grant`): the faucet's totals, the pause switch and a staff grant.
  * The amount is typed as a decimal and turned into integer minor units at the asset's scale
  * without `Number` (EXC-12). One `Idempotency-Key` per grant form, kept across retries and
- * renewed once a grant went through.
+ * renewed once a grant went through. `scales` stays null until the asset registry was read: an
+ * amount is never shown at a guessed scale, and each load keeps its own failure (XAD-35).
  */
 export function useAdminFaucet() {
   const stats = ref<AdminFaucetStats | null>(null);
-  const scales = ref<Record<string, number>>({});
+  const scales = ref<Record<string, number> | null>(null);
   const loading = ref(true);
   const busy = ref(false);
-  const failure = ref<ApiFailure | null>(null);
+  const statsFailure = ref<ApiFailure | null>(null);
+  const assetsFailure = ref<ApiFailure | null>(null);
   let key = crypto.randomUUID();
 
   async function refresh() {
@@ -31,7 +33,8 @@ export function useAdminFaucet() {
       adminCall(() => adminAssets()),
     ]);
     loading.value = false;
-    failure.value = s.failure ?? a.failure;
+    statsFailure.value = s.failure;
+    assetsFailure.value = a.failure;
     if (!s.failure) stats.value = s.data;
     if (!a.failure) scales.value = Object.fromEntries(a.data.assets.map((x) => [x.code, x.scale]));
   }
@@ -47,7 +50,7 @@ export function useAdminFaucet() {
 
   /** `amount` is the decimal text typed by staff. */
   async function grant(memberId: string, asset: string, amount: string): Promise<ApiFailure | null> {
-    const scale = scales.value[asset];
+    const scale = scales.value?.[asset];
     const minor = scale === undefined ? null : parseUnits(amount, scale);
     if (!memberId.trim() || minor === null || BigInt(minor) <= 0n)
       return apiFailure(ErrorCode.INVALID_REQUEST);
@@ -70,5 +73,5 @@ export function useAdminFaucet() {
     key = crypto.randomUUID();
   }
 
-  return { stats, scales, loading, busy, failure, refresh, setPaused, grant, resetKey };
+  return { stats, scales, loading, busy, statsFailure, assetsFailure, refresh, setPaused, grant, resetKey };
 }
