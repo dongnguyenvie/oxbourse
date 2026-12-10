@@ -151,6 +151,9 @@ pub struct NewOrderRow<'a> {
     /// `both`, `long` or `short` (RSK-53).
     pub position_side: &'a str,
     pub now: DateTime<Utc>,
+    /// The deadline a gateway order's place command carries (FUT-12); `None` for an order stored
+    /// `untriggered` (FUT-18).
+    pub place_deadline: Option<DateTime<Utc>>,
 }
 
 /// The next engine order id.
@@ -167,9 +170,9 @@ pub async fn insert_order(tx: &mut Tx<'_>, o: &NewOrderRow<'_>) -> Result<(), Db
         "INSERT INTO futures_orders (id, member_id, symbol, side, type, time_in_force, price, \
          quantity, reduce_only, leverage, margin_price_ticks, client_order_id, idempotency_key, \
          hold_amount, shard, created_at, updated_at, status, stop_price, working_type, \
-         close_position, parent_order_id, position_side) \
+         close_position, parent_order_id, position_side, place_deadline) \
          VALUES ($1, $2, $3, $4, $5, $6, $7::numeric, $8::numeric, $9, $10, $11, $12, $13, \
-         $14::numeric, $15, $16, $16, $17, $18::numeric, $19, $20, $21, $22)",
+         $14::numeric, $15, $16, $16, $17, $18::numeric, $19, $20, $21, $22, $23)",
     )
     .bind(o.id)
     .bind(o.member_id)
@@ -193,6 +196,7 @@ pub async fn insert_order(tx: &mut Tx<'_>, o: &NewOrderRow<'_>) -> Result<(), Db
     .bind(o.close_position)
     .bind(o.parent_order_id)
     .bind(o.position_side)
+    .bind(o.place_deadline)
     .execute(tx.executor())
     .await
     .map(|_| ())
@@ -307,6 +311,28 @@ pub async fn pending_by_command(
     .bind(shard)
     .bind(seq)
     .fetch_optional(tx.executor())
+    .await
+    .map_err(DbError::from_sqlx)
+}
+
+/// The `pending` gateway orders of `shard` whose place deadline is before `before`, oldest first,
+/// at most `limit`: id and the stored place command sequence (FUT-12, the sweep). A fired
+/// conditional order has no deadline: it is sent again until it is on the log (FUT-19).
+pub async fn stale_pending(
+    conn: Conn<'_>,
+    shard: i32,
+    before: DateTime<Utc>,
+    limit: i64,
+) -> Result<Vec<(i64, Option<i64>)>, DbError> {
+    let mut guard = conn.acquire().await?;
+    sqlx::query_as(
+        "SELECT id, command_seq FROM futures_orders \
+         WHERE shard = $1 AND status = 'pending' AND place_deadline < $2 ORDER BY id LIMIT $3",
+    )
+    .bind(shard)
+    .bind(before)
+    .bind(limit)
+    .fetch_all(&mut *guard)
     .await
     .map_err(DbError::from_sqlx)
 }
