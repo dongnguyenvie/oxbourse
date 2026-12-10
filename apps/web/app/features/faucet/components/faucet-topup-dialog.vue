@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { useI18n } from '#imports';
+import { ErrorCode } from '@repo/core';
 import { useErrorMessage } from '~/core/api/composables/use-error-message';
 import { pushAlert } from '~/core/shell/alerts-store';
 import SharedFormError from '~/shared/components/form-error.vue';
@@ -17,7 +18,7 @@ import { Input } from '~/shared/ui/input';
 import { Label } from '~/shared/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~/shared/ui/select';
 import { useFaucetTopup } from '../composables/use-faucet-topup';
-import { limitParams } from '../faucet-rules';
+import { limitKind, limitParams } from '../faucet-rules';
 import { formatAssetAmount } from '~/shared/utils/format-amount';
 import { useFaucetStore } from '../faucet-store';
 
@@ -58,6 +59,13 @@ const message = computed(() => {
     asset.value && scale.value !== null
       ? limitParams(failure.extras, scale.value, asset.value.asset, formatAssetAmount)
       : {};
+  // FCT-10: the per-top-up cap and the daily cap read differently
+  if (
+    failure.code === ErrorCode.FAUCET_LIMIT_EXCEEDED &&
+    asset.value &&
+    limitKind(failure.extras, asset.value.perRequestMax) === 'perRequest'
+  )
+    return t('faucet.errors.perRequestExceeded', coins);
   return faucetError(failure, coins);
 });
 const canSubmit = computed(

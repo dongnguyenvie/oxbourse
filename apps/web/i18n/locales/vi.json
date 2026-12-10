@@ -1977,7 +1977,8 @@
       "FAUCET_DISABLED": "Vòi thử demo không khả dụng trên bản triển khai này.",
       "FAUCET_PAUSED": "Nhân viên đã tạm dừng vòi thử. Hãy thử lại sau.",
       "FAUCET_ASSET_UNAVAILABLE": "Hiện chưa nạp thử được tài sản này.",
-      "FAUCET_LIMIT_EXCEEDED": "Vượt giới hạn. Giới hạn là {limit} và bây giờ bạn có thể nạp thêm {remaining}.",
+      "FAUCET_LIMIT_EXCEEDED": "Vượt giới hạn mỗi ngày ({limit}). Hôm nay bạn còn có thể nạp thêm {remaining}.",
+      "perRequestExceeded": "Mỗi lần nạp tối đa {limit}. Hãy nhập số nhỏ hơn.",
       "RATE_LIMITED": "Nạp quá nhiều lần. Hãy thử lại sau {seconds} giây.",
       "IDEMPOTENCY_CONFLICT": "Yêu cầu này đã được dùng với số lượng khác. Hãy đóng hộp thoại và thử lại.",
       "INVALID_REQUEST": "Nhập số lượng lớn hơn 0, trong số chữ số thập phân của tài sản."
