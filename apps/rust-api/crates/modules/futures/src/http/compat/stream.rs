@@ -387,9 +387,6 @@ fn margin_call(
     })
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: OXB-15.37: listenKey lifecycle and stream events (XAP-31)"]
-    fn user_data_stream() {}
-}
+// Tested through the router with a running matching shard in
+// `crates/app/tests/engine_ops_http.rs`
+// (`the_futures_compat_signed_endpoints_and_user_stream`, OXB-15.37, XAP-31).

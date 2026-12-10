@@ -20,9 +20,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: OXB-15.37: integration: publish_hot_wallet_over_limit writes one outbox row that rolls back with the transaction"]
-    fn publish_hot_wallet_over_limit_outbox() {}
-}
+// Tested in `crates/app/tests/wallet_ops_flows.rs` (OXB-15.37, ENG-442, ENG-444).

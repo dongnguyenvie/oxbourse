@@ -634,9 +634,4 @@ fn sign_audit(before: &Withdrawal, after: &Withdrawal, s: &SignedWithdrawal) -> 
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: OXB-15.37: unit: sign once under the nonce lock, rebroadcast the stored bytes, confirm captures, revert fails"]
-    fn withdrawal_send_rules() {}
-}
+// Tested in `crates/app/tests/wallet_ops_flows.rs` (OXB-15.37, ENG-442, ENG-444).

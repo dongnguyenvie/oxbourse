@@ -245,9 +245,6 @@ pub async fn funding_rate(State(c): State<Arc<Compat>>, req: Request) -> Reply {
     Ok(Json(Value::Array(out)))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: OXB-15.37: compat public endpoints answer the widespread shapes (XAP-30)"]
-    fn public_endpoints() {}
-}
+// Tested through the router with a running matching shard in
+// `crates/app/tests/engine_ops_http.rs`
+// (`the_futures_compat_public_endpoints_answer_their_shapes`, OXB-15.37, XAP-30).

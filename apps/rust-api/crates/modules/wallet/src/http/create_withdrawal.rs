@@ -90,9 +90,4 @@ pub(super) async fn create_withdrawal(
     ))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: OXB-15.37: http: POST /v1/wallet/withdrawals answers its contract and the problem codes"]
-    fn create_withdrawal_http() {}
-}
+// Tested in `crates/app/tests/wallet_ops_flows.rs` (OXB-15.37, ENG-442, ENG-444).
