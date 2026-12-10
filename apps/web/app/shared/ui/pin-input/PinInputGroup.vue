@@ -16,7 +16,7 @@ const forwardedProps = useForwardProps(delegatedProps);
   <Primitive
     data-slot="pin-input-group"
     v-bind="forwardedProps"
-    :class="cn('flex items-center gap-2.5 theme-admin:gap-2', props.class)"
+    :class="cn('grid w-full grid-flow-col auto-cols-fr items-center gap-2', props.class)"
   >
     <slot />
   </Primitive>

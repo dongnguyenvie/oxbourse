@@ -68,7 +68,7 @@ async function submit(side: 'UP' | 'DOWN') {
       v-model="stake"
       inputmode="decimal"
       autocomplete="off"
-      class="font-mono tabular-nums"
+      class="num"
       :aria-invalid="stake !== '' && stakeMinor === null"
       data-testid="stake-input"
     />

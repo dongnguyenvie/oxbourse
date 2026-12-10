@@ -18,7 +18,7 @@ const forwardedProps = useForwardProps(delegatedProps);
     v-bind="forwardedProps"
     :class="
       cn(
-        'border-input bg-card text-foreground focus:border-ring focus:ring-ring/20 aria-invalid:border-destructive aria-invalid:ring-destructive/20 relative flex h-14.5 w-12 items-center justify-center rounded-[calc(var(--radius)-2px)] border-[1.5px] text-center text-2xl font-extrabold transition-[border-color,box-shadow] outline-none focus:z-10 focus:ring-4 disabled:cursor-not-allowed disabled:opacity-60 theme-admin:h-12 theme-admin:w-11 theme-admin:text-xl',
+        'border-input bg-secondary text-foreground focus:border-ring focus:ring-ring/25 aria-invalid:border-destructive aria-invalid:ring-destructive/20 relative flex h-14 w-full min-w-0 items-center justify-center rounded-md border text-center text-2xl font-semibold tabular-nums transition-[border-color,box-shadow] outline-none focus:z-10 focus:ring-4 disabled:cursor-not-allowed disabled:opacity-60 theme-admin:h-12 theme-admin:w-11 theme-admin:text-xl',
         props.class,
       )
     "

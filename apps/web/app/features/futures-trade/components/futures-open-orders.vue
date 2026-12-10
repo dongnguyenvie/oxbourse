@@ -87,14 +87,12 @@ async function cancelAll() {
                   · {{ $t('futuresTrade.form.reduceOnly') }}
                 </span>
               </TableCell>
-              <TableCell class="text-right font-mono tabular-nums">{{ o.price ?? '—' }}</TableCell>
-              <TableCell class="text-right font-mono tabular-nums">{{ o.stopPrice ?? '—' }}</TableCell>
-              <TableCell class="text-right font-mono tabular-nums">
+              <TableCell class="text-right num">{{ o.price ?? '—' }}</TableCell>
+              <TableCell class="text-right num">{{ o.stopPrice ?? '—' }}</TableCell>
+              <TableCell class="text-right num">
                 {{ o.closePosition ? $t('futuresTrade.orders.wholePosition') : o.quantity }}
               </TableCell>
-              <TableCell class="max-[760px]:hidden text-right font-mono tabular-nums">{{
-                o.executedQuantity
-              }}</TableCell>
+              <TableCell class="max-[760px]:hidden text-right num">{{ o.executedQuantity }}</TableCell>
               <TableCell class="max-[760px]:hidden">
                 {{ $t(`futuresTrade.orders.statuses.${o.status}`) }}
               </TableCell>
