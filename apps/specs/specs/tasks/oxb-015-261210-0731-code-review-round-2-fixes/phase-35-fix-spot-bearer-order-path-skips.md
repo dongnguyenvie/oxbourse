@@ -10,15 +10,16 @@ brainstorm: no
 priority: P1
 owner: Dong Nguyen
 branch: task/oxb-15-35
-blocked_by: []
+blocked_by: [OXB-15.36]
 fixes: OXB-15.16
 specs: [ACC-27, ACC-92, XAP-4, XAP-7, XAP-33, XAP-35, MKD-26]
 created: 2026-12-10
 updated: "2026-12-10"
 order: 35
 started: "2026-12-10"
-finished: "2026-12-10"
 minutes: 1
+rerun: yes
+finished: "2026-12-10"
 ---
 
 # OXB-15.35 Fix: spot: bearer order path skips the consent check
@@ -74,3 +75,5 @@ Plan: [OXB-15](./plan) · found by [OXB-15.16](./phase-16-rate-limits-on-every-n
 
 - 2026-12-10 todo → in-progress (Dong Nguyen)
 - 2026-12-10 in-progress → done (Dong Nguyen) in 1m
+- 2026-12-10 done → blocked (Dong Nguyen): waiting for OXB-15.36
+- 2026-12-10 blocked → done (Dong Nguyen)
