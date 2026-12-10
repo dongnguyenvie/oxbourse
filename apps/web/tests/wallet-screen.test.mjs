@@ -12,7 +12,7 @@ test('the wallet screen has the address book with every whitelist operation (XUI
   assert.match(read('app/views/app/wallet/view.vue'), /<WalletAddressBook /);
   const calls = read('app/features/wallet/composables/use-withdraw-addresses.ts');
   for (const op of [
-    'withdrawAddresses()',
+    'listWithdrawAddresses()',
     'setWithdrawWhitelist(',
     'addWithdrawAddress(',
     'removeWithdrawAddress(',

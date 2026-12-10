@@ -160,6 +160,6 @@ pub(super) async fn place_futures_order(
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: http: POST /v1/futures/orders answers its contract and the problem codes"]
+    #[ignore = "test ticket: OXB-15.37: http: POST /v1/futures/orders answers its contract and the problem codes"]
     fn place_futures_order_http() {}
 }

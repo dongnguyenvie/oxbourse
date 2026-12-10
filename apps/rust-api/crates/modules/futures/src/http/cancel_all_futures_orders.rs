@@ -73,6 +73,6 @@ pub(super) async fn cancel_all_futures_orders(
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: http: POST /v1/futures/orders/cancel-all answers its contract and the problem codes"]
+    #[ignore = "test ticket: OXB-15.37: http: POST /v1/futures/orders/cancel-all answers its contract and the problem codes"]
     fn cancel_all_futures_orders_http() {}
 }

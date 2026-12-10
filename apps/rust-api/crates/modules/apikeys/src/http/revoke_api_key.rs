@@ -43,9 +43,4 @@ pub(super) async fn revoke_api_key(
     Ok(Json(OkResponse::new(true)))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: DELETE /v1/api-keys/{id} answers its contract and the problem codes"]
-    fn revoke_api_key_http() {}
-}
+// Tested through the router in `crates/app/tests/operations_http.rs` (OXB-15.32, ENG-444).

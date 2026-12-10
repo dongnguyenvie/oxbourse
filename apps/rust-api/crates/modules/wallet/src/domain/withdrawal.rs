@@ -286,7 +286,143 @@ pub struct WithdrawSettings {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+    use WithdrawalStatus::{Approved, Broadcast, Confirmed, Failed, Rejected, Requested, Signing};
+    use chrono::TimeZone;
+
+    const ALL: [WithdrawalStatus; 7] = [
+        Requested, Approved, Signing, Broadcast, Confirmed, Rejected, Failed,
+    ];
+
+    fn net(scale: u8, decimals: u8) -> AssetNetwork {
+        AssetNetwork {
+            asset_id: Uuid::nil(),
+            network_id: Uuid::nil(),
+            code: "USDT".into(),
+            scale,
+            asset_enabled: true,
+            chain_id: 11_155_111,
+            decimals,
+            min_withdraw: Amount::from_minor(10),
+            max_withdraw: Some(Amount::from_minor(1_000)),
+            withdraw_fee: Amount::from_minor(3),
+            withdraw_enabled: true,
+            daily_limit: None,
+            review_threshold: Some(Amount::from_minor(500)),
+            dual_threshold: Some(Amount::from_minor(900)),
+        }
+    }
+
     #[test]
-    #[ignore = "test ticket: unit: WAL-21 transitions, WAL-3 conversion both ways, WAL-28 daily limit, WAL-26 flags"]
-    fn withdrawal_rules() {}
+    fn transitions_follow_wal21() {
+        let allowed = [
+            (Requested, Approved),
+            (Requested, Rejected),
+            (Approved, Signing),
+            (Approved, Failed),
+            (Signing, Broadcast),
+            (Signing, Failed),
+            (Broadcast, Confirmed),
+            (Broadcast, Failed),
+        ];
+        for from in ALL {
+            for to in ALL {
+                assert_eq!(
+                    can_move(from, to),
+                    allowed.contains(&(from, to)),
+                    "{from:?} -> {to:?}"
+                );
+            }
+        }
+        for s in ALL {
+            assert_eq!(
+                is_closed(s),
+                matches!(s, Confirmed | Rejected | Failed),
+                "{s:?}"
+            );
+            assert_eq!(parse_status(status_label(s)), Some(s), "{s:?}");
+        }
+    }
+
+    #[test]
+    fn amounts_convert_exactly_both_ways() {
+        // more chain decimals than the ledger scale: multiplied (WAL-3)
+        let a = amounts("100", &net(6, 18)).unwrap();
+        assert_eq!(a.chain, 100 * 10i128.pow(12));
+        assert_eq!(a.hold, Amount::from_minor(103), "amount + fee (LED-10)");
+        // fewer: must divide exactly
+        assert_eq!(to_chain(Amount::from_minor(1_200), 8, 6).unwrap(), 12);
+        assert_eq!(
+            to_chain(Amount::from_minor(1_201), 8, 6)
+                .unwrap_err()
+                .code(),
+            "AMOUNT_PRECISION"
+        );
+        for raw in ["", "-5", "1.5", "abc", "0"] {
+            assert_eq!(
+                amounts(raw, &net(6, 6)).unwrap_err().code(),
+                "INVALID_AMOUNT",
+                "{raw:?}"
+            );
+        }
+        for raw in ["9", "1001"] {
+            assert_eq!(
+                amounts(raw, &net(6, 6)).unwrap_err().code(),
+                "AMOUNT_OUT_OF_RANGE",
+                "{raw:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_daily_limit_and_review_thresholds() {
+        let m = Amount::from_minor;
+        assert!(within_daily_limit(None, m(1_000_000), m(1)));
+        assert!(
+            within_daily_limit(Some(m(100)), m(60), m(40)),
+            "WAL-28: up to the limit"
+        );
+        assert!(!within_daily_limit(Some(m(100)), m(60), m(41)));
+        let n = net(6, 6);
+        assert!(!review_required(&n, m(499), &[]));
+        assert!(review_required(&n, m(500), &[]));
+        assert!(review_required(&n, m(1), &[WithdrawalRiskFlag::NewAccount]));
+        assert!(!dual_required(&n, m(899)));
+        assert!(
+            dual_required(&n, m(900)),
+            "XAD-30: four eyes from the dual threshold"
+        );
+    }
+
+    #[test]
+    fn risk_flags_follow_wal26() {
+        let now = Utc.with_ymd_and_hms(2026, 12, 10, 12, 0, 0).unwrap();
+        let old = RiskInputs {
+            now,
+            account_created_at: Some(now - TimeDelta::days(30)),
+            whitelist_changed_at: None,
+            untraded_deposit: false,
+        };
+        assert_eq!(risk_flags(&old), vec![]);
+        let fresh = RiskInputs {
+            account_created_at: Some(now - TimeDelta::days(6)),
+            whitelist_changed_at: Some(now - TimeDelta::hours(23)),
+            untraded_deposit: true,
+            ..old
+        };
+        assert_eq!(
+            risk_flags(&fresh),
+            vec![
+                WithdrawalRiskFlag::NewAccount,
+                WithdrawalRiskFlag::SecurityChange,
+                WithdrawalRiskFlag::UntradedDeposit
+            ]
+        );
+        let unknown = RiskInputs {
+            account_created_at: None,
+            whitelist_changed_at: Some(now - TimeDelta::hours(25)),
+            ..old
+        };
+        assert_eq!(risk_flags(&unknown), vec![WithdrawalRiskFlag::NewAccount]);
+    }
 }

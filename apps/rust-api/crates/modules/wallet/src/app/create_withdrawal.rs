@@ -170,6 +170,6 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: unit: createWithdrawal checks, hold, idempotent repeat, review routing"]
+    #[ignore = "test ticket: OXB-15.37: unit: createWithdrawal checks, hold, idempotent repeat, review routing"]
     fn create_withdrawal_rules() {}
 }

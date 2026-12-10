@@ -67,9 +67,4 @@ pub(super) async fn list_futures_my_trades(
     }))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: GET /v1/futures/my-trades answers its contract and the problem codes"]
-    fn list_futures_my_trades_http() {}
-}
+// Tested through the router in `crates/app/tests/operations_http.rs` (OXB-15.32, ENG-444).

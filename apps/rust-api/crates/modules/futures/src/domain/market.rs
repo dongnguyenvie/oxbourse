@@ -298,6 +298,6 @@ impl Market {
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: unit: perp market units, band and market caps (FUT-1, FUT-11, FUT-12)"]
+    #[ignore = "test ticket: OXB-15.37: unit: perp market units, band and market caps (FUT-1, FUT-11, FUT-12)"]
     fn market_units_and_caps() {}
 }

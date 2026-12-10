@@ -203,6 +203,6 @@ pub fn router(compat: Arc<Compat>) -> Router {
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: compat contract with a ccxt client (XAP-30, XAP-31)"]
+    #[ignore = "test ticket: OXB-15.37: compat contract with a ccxt client (XAP-30, XAP-31)"]
     fn compat_contract() {}
 }
