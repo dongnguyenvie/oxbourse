@@ -76,9 +76,6 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: OXB-15.37: unit: cancelSpotOrder rules (SPT-8, SPT-9)"]
-    fn cancel_spot_order_rules() {}
-}
+// Tested through the router with a running matching shard in
+// `crates/app/tests/engine_ops_http.rs`
+// (`spot_orders_are_cancelled_and_their_trades_listed`, OXB-15.37, SPT-7, ENG-442).

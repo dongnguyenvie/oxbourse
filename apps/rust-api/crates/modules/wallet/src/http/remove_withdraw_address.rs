@@ -43,9 +43,4 @@ pub(super) async fn remove_withdraw_address(
     Ok(StatusCode::NO_CONTENT)
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: OXB-15.37: http: DELETE /v1/wallet/withdraw-addresses/{id} answers its contract and the problem codes"]
-    fn remove_withdraw_address_http() {}
-}
+// Tested in `crates/app/tests/wallet_ops_flows.rs` (OXB-15.37, ENG-442, ENG-444).

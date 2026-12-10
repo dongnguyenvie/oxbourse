@@ -179,7 +179,72 @@ mod tests {
         assert!(quoted(&full, QuoteSide::Buy).is_empty());
     }
 
+    /// PAP-10: bids round down and asks up to the tick, sizes down to the step; a long bot
+    /// quotes lower, a short one higher.
     #[test]
-    #[ignore = "test ticket: OXB-15.37: unit: ladder rounding, inventory limits and skew (PAP-10, PAP-11)"]
-    fn ladder_rules() {}
+    fn the_ladder_rounds_to_the_filters_and_skews_with_the_inventory() {
+        let d = |s: &str| s.parse::<Decimal>().unwrap();
+        let params = Params {
+            spread_bps: 10,
+            level_step_bps: 10,
+            levels: 2,
+            size: d("1.23456"),
+            max_inventory: d("10"),
+            skew_bps: 100,
+        };
+        let filters = Filters {
+            tick_size: d("0.5"),
+            step_size: d("0.001"),
+            min_notional: d("1"),
+        };
+        let flat = ladder(d("100"), Decimal::ZERO, &params, &filters);
+        let prices = |quotes: &[Quote], side| -> Vec<Decimal> {
+            quotes
+                .iter()
+                .filter(|q| q.side == side)
+                .map(|q| q.price)
+                .collect()
+        };
+        assert_eq!(prices(&flat, QuoteSide::Buy), [d("99.5"); 2]);
+        assert_eq!(prices(&flat, QuoteSide::Sell), [d("100.5"); 2]);
+        assert_eq!(quoted(&flat, QuoteSide::Buy), [d("1.234"); 2]);
+        assert_eq!(flat[0].level, 0);
+        let fine = Filters {
+            tick_size: d("0.01"),
+            ..filters
+        };
+        // half the limit shifts the mid by half the skew: 99.5 long, 100.5 short
+        let long = ladder(d("100"), d("5"), &params, &fine);
+        assert_eq!(prices(&long, QuoteSide::Buy)[0], d("99.40"));
+        assert_eq!(prices(&long, QuoteSide::Sell)[0], d("99.60"));
+        let short = ladder(d("100"), d("-5"), &params, &fine);
+        assert_eq!(prices(&short, QuoteSide::Buy)[0], d("100.39"));
+        assert_eq!(prices(&short, QuoteSide::Sell)[0], d("100.61"));
+        // PAP-11: nothing without an index, a limit or a whole step; small levels are left out
+        assert!(ladder(Decimal::ZERO, Decimal::ZERO, &params, &filters).is_empty());
+        let none = Params {
+            max_inventory: Decimal::ZERO,
+            ..params.clone()
+        };
+        assert!(ladder(d("100"), Decimal::ZERO, &none, &filters).is_empty());
+        let dust = Params {
+            size: d("0.0001"),
+            ..params.clone()
+        };
+        assert!(ladder(d("100"), Decimal::ZERO, &dust, &filters).is_empty());
+        let high_floor = Filters {
+            min_notional: d("1000"),
+            ..filters
+        };
+        assert!(ladder(d("100"), Decimal::ZERO, &params, &high_floor).is_empty());
+    }
+
+    #[test]
+    fn the_ladder_is_replaced_only_on_a_large_enough_move() {
+        let d = |s: &str| s.parse::<Decimal>().unwrap();
+        assert!(!moved(d("100"), d("100.01"), 2));
+        assert!(moved(d("100"), d("100.02"), 2));
+        assert!(moved(d("100"), d("99.98"), 2));
+        assert!(moved(Decimal::ZERO, d("100"), 2), "nothing quoted yet");
+    }
 }

@@ -38,9 +38,6 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: OXB-15.37: unit: listFuturesFundingRates rules (RSK-32)"]
-    fn list_futures_funding_rates_rules() {}
-}
+// Tested through the router with a running matching shard in
+// `crates/app/tests/engine_ops_http.rs`
+// (`the_futures_compat_public_endpoints_answer_their_shapes`, OXB-15.37, RSK-32, ENG-442).

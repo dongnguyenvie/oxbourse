@@ -128,7 +128,35 @@ mod tests {
         }
     }
 
-    #[test]
-    #[ignore = "test ticket: OXB-15.37: unit: candles rules (fill in with the use case)"]
-    fn candles_rules() {}
+    /// MKD-11: each bad field, and a window of more than [`MAX_CANDLES`] candles, is a 422
+    /// before any query.
+    #[tokio::test]
+    async fn bad_queries_are_refused() {
+        let mut opts = DbOptions::new("postgres://u:p@127.0.0.1:1/none");
+        opts.acquire_timeout = Duration::from_millis(300);
+        let cases = UseCases::new(Arc::new(PgStore), Db::connect_lazy(&opts).unwrap());
+        let good = CandlesInput {
+            symbol: "BTCUSDT".into(),
+            interval: "1m".into(),
+            kind: Some("index".into()),
+            from: 0,
+            to: 60_000,
+        };
+        let with = |change: fn(&mut CandlesInput)| {
+            let mut input = good.clone();
+            change(&mut input);
+            input
+        };
+        for input in [
+            with(|i| i.symbol = "btc-usdt".into()),
+            with(|i| i.symbol = String::new()),
+            with(|i| i.interval = "2m".into()),
+            with(|i| i.kind = Some("mark".into())),
+            with(|i| i.to = i.from),
+            with(|i| i.to = (MAX_CANDLES + 1) * 60_000),
+        ] {
+            let err = cases.candles(input.clone()).await.unwrap_err();
+            assert_eq!(err.status(), 422, "{input:?}");
+        }
+    }
 }

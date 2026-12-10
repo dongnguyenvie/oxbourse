@@ -88,6 +88,10 @@ jsonwebtoken.workspace = true
 base64.workspace = true
 # The anvil end-to-end suite reads the chain through the wallet's JSON-RPC transport (OXB-6.11).
 oxb_infra_chain = { path = "../infra/chain" }
+# The wallet event payloads the outbox test publishes (OXB-15.37).
+oxb_mod_wallet_port = { path = "../modules/wallet_port" }
+# The signed request the API key check test builds (OXB-15.37).
+oxb_mod_apikeys_port = { path = "../modules/apikeys_port" }
 
 # CPY-24 / EXC-27: `BENCH_DATABASE_URL=postgres://… cargo bench -p oxb_app --bench mirror_latency`;
 # a custom main, on the real ledger adapter.
