@@ -16,8 +16,10 @@ test('the market selector renders one list, so loading the markets keeps its lab
   assert.deepEqual(withSelected(['BTCUSDT', 'ETHUSDT'], 'ETHUSDT'), ['BTCUSDT', 'ETHUSDT']);
   assert.deepEqual(withSelected(['BTCUSDT'], 'NOPE'), ['NOPE', 'BTCUSDT']);
   // reka-ui unregisters an option by value: a second item for the selected value blanks the trigger.
-  for (const screen of ['spot', 'futures'])
-    assert.equal(view(screen).match(/<SelectItem /g)?.length, 1, screen);
+  assert.equal(view('futures').match(/<SelectItem /g)?.length, 1, 'futures');
+  // OXB-15.40: the spot screen's `MarketPicker` labels its trigger from the symbol, not the list.
+  assert.match(view('spot'), /<MarketPicker :symbol="symbol"/);
+  assert.match(read('app/features/spot-trade/components/market-picker.vue'), /splitSymbol\(props\.symbol\)/);
 });
 
 test('a market with no trades charts the index candles (XUI-2)', async () => {

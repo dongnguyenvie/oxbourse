@@ -143,7 +143,7 @@ async function confirmDecision() {
         <TableRow v-for="w in rows" :key="w.id">
           <TableCell class="whitespace-nowrap">{{ formatDateTime(w.createdAt) }}</TableCell>
           <TableCell class="font-mono text-xs">{{ w.userId }}</TableCell>
-          <TableCell class="text-right font-mono tabular-nums">{{ amount(w) }}</TableCell>
+          <TableCell class="text-right num">{{ amount(w) }}</TableCell>
           <TableCell class="font-mono text-xs" :title="w.address">{{ shortAddress(w.address) }}</TableCell>
           <TableCell>
             <span v-if="!w.riskFlags.length" class="text-muted-foreground">—</span>
@@ -151,7 +151,7 @@ async function confirmDecision() {
               formatEnum('admin.withdrawals.enums.risk', f)
             }}</Badge>
           </TableCell>
-          <TableCell class="font-mono tabular-nums">{{ approvals(w) }}</TableCell>
+          <TableCell class="num">{{ approvals(w) }}</TableCell>
           <TableCell>
             {{ formatEnum('admin.withdrawals.enums.status', w.status) }}
             <div
@@ -211,7 +211,7 @@ async function confirmDecision() {
         <DialogHeader v-if="deciding">
           <DialogTitle>{{ $t(`admin.withdrawals.${deciding.action}Title`) }}</DialogTitle>
           <DialogDescription>
-            <span class="font-mono tabular-nums">{{ amount(deciding.row) }}</span>
+            <span class="num">{{ amount(deciding.row) }}</span>
             · <span class="font-mono text-xs">{{ shortAddress(deciding.row.address) }}</span>
             <template v-if="deciding.action === 'approve' && deciding.row.dualRequired">
               · {{ $t('admin.withdrawals.dualHint') }}</template

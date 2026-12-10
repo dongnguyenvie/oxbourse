@@ -110,16 +110,16 @@ async function submit() {
             v-model="amount"
             inputmode="decimal"
             autocomplete="off"
-            class="font-mono tabular-nums"
+            class="num"
             placeholder="0.00"
           />
         </div>
 
         <dl v-if="asset" class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm text-muted-foreground">
           <dt>{{ $t('faucet.topup.perRequest') }}</dt>
-          <dd class="font-mono tabular-nums">{{ perRequest }} {{ asset.asset }}</dd>
+          <dd class="num">{{ perRequest }} {{ asset.asset }}</dd>
           <dt>{{ $t('faucet.topup.daily') }}</dt>
-          <dd class="font-mono tabular-nums">{{ daily }} {{ asset.asset }}</dd>
+          <dd class="num">{{ daily }} {{ asset.asset }}</dd>
           <dt>{{ $t('faucet.topup.to') }}</dt>
           <dd>{{ $t('wallet.types.funding') }}</dd>
         </dl>

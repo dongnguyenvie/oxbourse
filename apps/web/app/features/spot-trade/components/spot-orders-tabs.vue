@@ -105,13 +105,11 @@ async function cancelAll() {
                   <TableCell class="whitespace-nowrap">{{ fmt.dateTime(o.createdAt) }}</TableCell>
                   <TableCell :class="sideClass(o.side)">{{ $t(`spotTrade.form.side.${o.side}`) }}</TableCell>
                   <TableCell class="max-[760px]:hidden">{{ $t(`spotTrade.form.kind.${o.type}`) }}</TableCell>
-                  <TableCell class="text-right font-mono tabular-nums">{{ o.price ?? '—' }}</TableCell>
-                  <TableCell class="text-right font-mono tabular-nums">
+                  <TableCell class="text-right num">{{ o.price ?? '—' }}</TableCell>
+                  <TableCell class="text-right num">
                     {{ o.quantity ?? o.quoteQuantity ?? '—' }}
                   </TableCell>
-                  <TableCell class="max-[760px]:hidden text-right font-mono tabular-nums">{{
-                    o.executedQuantity
-                  }}</TableCell>
+                  <TableCell class="max-[760px]:hidden text-right num">{{ o.executedQuantity }}</TableCell>
                   <TableCell class="max-[760px]:hidden">{{
                     $t(`spotTrade.orders.statuses.${o.status}`)
                   }}</TableCell>
@@ -174,13 +172,11 @@ async function cancelAll() {
                   <TableCell class="whitespace-nowrap">{{ fmt.dateTime(o.createdAt) }}</TableCell>
                   <TableCell :class="sideClass(o.side)">{{ $t(`spotTrade.form.side.${o.side}`) }}</TableCell>
                   <TableCell class="max-[760px]:hidden">{{ $t(`spotTrade.form.kind.${o.type}`) }}</TableCell>
-                  <TableCell class="text-right font-mono tabular-nums">{{ o.price ?? '—' }}</TableCell>
-                  <TableCell class="text-right font-mono tabular-nums">
+                  <TableCell class="text-right num">{{ o.price ?? '—' }}</TableCell>
+                  <TableCell class="text-right num">
                     {{ o.quantity ?? o.quoteQuantity ?? '—' }}
                   </TableCell>
-                  <TableCell class="max-[760px]:hidden text-right font-mono tabular-nums">{{
-                    o.executedQuantity
-                  }}</TableCell>
+                  <TableCell class="max-[760px]:hidden text-right num">{{ o.executedQuantity }}</TableCell>
                   <TableCell>{{ $t(`spotTrade.orders.statuses.${o.status}`) }}</TableCell>
                 </TableRow>
               </TableBody>
@@ -225,12 +221,10 @@ async function cancelAll() {
                   <TableCell :class="sideClass(tr.side)">{{
                     $t(`spotTrade.form.side.${tr.side}`)
                   }}</TableCell>
-                  <TableCell class="text-right font-mono tabular-nums">{{ tr.price }}</TableCell>
-                  <TableCell class="text-right font-mono tabular-nums">{{ tr.quantity }}</TableCell>
-                  <TableCell class="max-[760px]:hidden text-right font-mono tabular-nums">{{
-                    tr.quoteQuantity
-                  }}</TableCell>
-                  <TableCell class="max-[760px]:hidden text-right font-mono tabular-nums">{{
+                  <TableCell class="text-right num">{{ tr.price }}</TableCell>
+                  <TableCell class="text-right num">{{ tr.quantity }}</TableCell>
+                  <TableCell class="max-[760px]:hidden text-right num">{{ tr.quoteQuantity }}</TableCell>
+                  <TableCell class="max-[760px]:hidden text-right num">{{
                     `${tr.fee} ${assetCodes[tr.feeAssetId] ?? ''}`.trim()
                   }}</TableCell>
                   <TableCell class="max-[760px]:hidden">
@@ -264,8 +258,8 @@ async function cancelAll() {
               <TableBody>
                 <TableRow v-for="b in balances" :key="b.code">
                   <TableCell>{{ b.code }}</TableCell>
-                  <TableCell class="text-right font-mono tabular-nums">{{ b.available }}</TableCell>
-                  <TableCell class="text-right font-mono tabular-nums">{{ b.locked }}</TableCell>
+                  <TableCell class="text-right num">{{ b.available }}</TableCell>
+                  <TableCell class="text-right num">{{ b.locked }}</TableCell>
                 </TableRow>
               </TableBody>
             </Table>

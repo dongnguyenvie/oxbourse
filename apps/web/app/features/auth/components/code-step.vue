@@ -59,8 +59,8 @@ async function requestNewCode() {
 </script>
 
 <template>
-  <form ref="form" class="flex flex-col items-center gap-4" @submit.prevent="submit()">
-    <p class="-mt-3 text-center text-15 text-soft-foreground">
+  <form ref="form" class="flex flex-col gap-4" @submit.prevent="submit()">
+    <p class="-mt-3 text-15 text-muted-foreground">
       <i18n-t keypath="auth.code.sentTo" tag="span">
         <template #email>
           <span class="font-semibold text-foreground">{{ 'email' in challenge ? challenge.email : '' }}</span>
@@ -88,26 +88,28 @@ async function requestNewCode() {
       </PinInputGroup>
     </PinInput>
 
-    <SharedFormError center :message="message" />
+    <p class="-mt-1 text-13 text-muted-foreground">{{ $t('auth.code.pasteHint') }}</p>
+
+    <SharedFormError :message="message" />
 
     <Button
       type="submit"
       variant="primary"
       size="lg"
-      class="mt-2 w-full"
+      class="w-full"
       :disabled="pending || challengeDead || digits.join('').length !== CODE_LENGTH"
     >
       {{ pending ? $t('auth.code.verifying') : $t('auth.code.submit') }}
     </Button>
 
     <div class="flex w-full items-center justify-between text-sm">
-      <Button type="button" variant="link" class="h-auto px-0 font-bold" @click="emit('back')">{{
+      <Button type="button" variant="link" class="h-auto px-0 font-semibold" @click="emit('back')">{{
         $t('auth.code.changeEmail')
       }}</Button>
       <Button
         type="button"
         variant="link"
-        class="h-auto px-0 font-bold disabled:text-muted-foreground disabled:opacity-100"
+        class="num h-auto px-0 font-semibold disabled:text-muted-foreground disabled:opacity-100"
         :disabled="countdown.running.value || resending"
         @click="requestNewCode"
       >

@@ -62,8 +62,8 @@ onMounted(async () => {
       <TableBody>
         <TableRow v-for="r in rows" :key="r.fundingTime">
           <TableCell class="whitespace-nowrap">{{ at(r.fundingTime) }}</TableCell>
-          <TableCell class="text-right font-mono tabular-nums">{{ r.rate ?? '—' }}</TableCell>
-          <TableCell class="text-right font-mono tabular-nums">{{ r.markTicks ?? '—' }}</TableCell>
+          <TableCell class="text-right num">{{ r.rate ?? '—' }}</TableCell>
+          <TableCell class="text-right num">{{ r.markTicks ?? '—' }}</TableCell>
           <TableCell>{{
             r.skipped ? formatEnum('admin.futuresRisk.enums.skipped', r.skipped) : '—'
           }}</TableCell>

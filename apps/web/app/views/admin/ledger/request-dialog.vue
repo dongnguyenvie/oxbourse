@@ -138,7 +138,7 @@ async function send() {
           <Label for="adj-amount" class="text-xs text-muted-foreground">{{
             $t('admin.ledger.adjustments.amountMinor')
           }}</Label>
-          <Input id="adj-amount" v-model="form.amount" inputmode="numeric" class="font-mono tabular-nums" />
+          <Input id="adj-amount" v-model="form.amount" inputmode="numeric" class="num" />
         </div>
         <div class="grid gap-1">
           <Label for="adj-reason" class="text-xs text-muted-foreground">{{

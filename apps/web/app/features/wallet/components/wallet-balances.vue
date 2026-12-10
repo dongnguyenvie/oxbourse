@@ -22,8 +22,8 @@ defineProps<{ groups: { walletType: WalletType; rows: WalletBalanceRow[] }[] }>(
         <tbody>
           <tr v-for="row in group.rows" :key="row.assetId" class="border-t border-border">
             <td class="py-2 font-medium">{{ row.code }}</td>
-            <td class="py-2 text-right font-mono tabular-nums">{{ row.available }}</td>
-            <td class="py-2 text-right font-mono tabular-nums text-muted-foreground">{{ row.locked }}</td>
+            <td class="py-2 text-right num">{{ row.available }}</td>
+            <td class="py-2 text-right num text-muted-foreground">{{ row.locked }}</td>
           </tr>
         </tbody>
       </table>

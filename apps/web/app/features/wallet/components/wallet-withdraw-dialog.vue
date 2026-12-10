@@ -173,7 +173,7 @@ async function confirm(code: string) {
             v-model="amount"
             inputmode="decimal"
             autocomplete="off"
-            class="font-mono tabular-nums"
+            class="num"
             placeholder="0.00"
           />
           <p class="text-xs text-muted-foreground">{{ $t('wallet.withdraw.feeNote') }}</p>

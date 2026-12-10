@@ -126,7 +126,7 @@ const preview = (row: SupportRequestRow) =>
               {{ row.email ?? row.accountEmail ?? (row.userId ? $t('admin.support.member') : '—') }}
             </TableCell>
             <TableCell>
-              <Badge variant="soft" :tone="row.status === SupportRequestStatus.OPEN ? 'plum' : 'success'">{{
+              <Badge variant="soft" :tone="row.status === SupportRequestStatus.OPEN ? 'accent' : 'success'">{{
                 $t(`admin.support.status.${row.status}`)
               }}</Badge>
             </TableCell>

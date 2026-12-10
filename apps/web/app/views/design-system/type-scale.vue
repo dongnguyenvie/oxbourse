@@ -1,6 +1,6 @@
 <template>
   <div class="space-y-1.5">
-    <p class="font-display text-3xl font-extrabold tracking-tight">Boilerplate</p>
+    <p class="text-3xl font-bold tracking-tight">Oxbourse</p>
     <p class="text-xl font-bold">Welcome — text-xl bold</p>
     <p class="text-base">Body copy uses the scope font at text-base. — text-base</p>
     <p class="text-sm text-muted-foreground">

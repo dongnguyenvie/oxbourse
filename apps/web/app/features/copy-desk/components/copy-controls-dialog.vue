@@ -113,12 +113,7 @@ async function submit() {
         <div class="grid grid-cols-2 gap-3">
           <div v-if="form.mode === 'fixed_amount'" class="flex flex-col gap-2">
             <Label for="controls-margin">{{ $t('copyDesk.follow.fixedMargin') }}</Label>
-            <Input
-              id="controls-margin"
-              v-model="form.fixedMargin"
-              inputmode="decimal"
-              class="font-mono tabular-nums"
-            />
+            <Input id="controls-margin" v-model="form.fixedMargin" inputmode="decimal" class="num" />
           </div>
           <div class="flex flex-col gap-2">
             <Label for="controls-leverage">{{ $t('copyDesk.follow.leverage') }}</Label>
@@ -127,7 +122,7 @@ async function submit() {
               v-model="form.leverage"
               inputmode="numeric"
               :placeholder="$t('copyDesk.follow.leverageLead')"
-              class="font-mono tabular-nums"
+              class="num"
             />
           </div>
           <div class="flex flex-col gap-2">
@@ -137,7 +132,7 @@ async function submit() {
               v-model="form.takeProfit"
               inputmode="decimal"
               :placeholder="$t('copyDesk.follow.off')"
-              class="font-mono tabular-nums"
+              class="num"
             />
           </div>
           <div class="flex flex-col gap-2">
@@ -147,7 +142,7 @@ async function submit() {
               v-model="form.stopLoss"
               inputmode="decimal"
               :placeholder="$t('copyDesk.follow.off')"
-              class="font-mono tabular-nums"
+              class="num"
             />
           </div>
           <div class="flex flex-col gap-2">
@@ -157,7 +152,7 @@ async function submit() {
               v-model="form.maxLoss"
               inputmode="decimal"
               :placeholder="$t('copyDesk.follow.off')"
-              class="font-mono tabular-nums"
+              class="num"
             />
           </div>
         </div>

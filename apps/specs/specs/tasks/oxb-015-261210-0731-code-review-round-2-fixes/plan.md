@@ -80,6 +80,7 @@ Wave 1 (no blockers): 15.1, 15.6, 15.8, 15.10, 15.13, 15.14, 15.17, 15.29. The d
 | [OXB-15.37](./phase-37-test-the-generated-test-ticket-stubs) | Test: the generated test-ticket stubs left after OXB-15.32 | test | sonnet | no | OXB-15.32 |
 | [OXB-15.38](./phase-38-faster-test-runs) | Faster test runs | rust | sonnet | no | — |
 | [OXB-15.39](./phase-39-fix-trade-page-empty) | Fix empty market selector, price and chart on the Trade page | web | sonnet | no | — |
+| [OXB-15.40](./phase-40-web-redesign-oxbourse-palette) | Web redesign: oxbourse palette, Home, Sign-in and Trade | web | opus | no | — |
 | [OXB-15.41](./phase-41-deploy-fixes) | Deploy fixes | infra | sonnet | no | — |
 <!-- phases:end -->
 

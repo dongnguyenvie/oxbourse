@@ -15,7 +15,7 @@ const pairedSwatches = [
   { token: 'info', fg: 'info-foreground' },
 ] as const;
 
-const plainSwatches = ['border', 'input', 'ring', 'like', 'pass'] as const;
+const plainSwatches = ['border', 'input', 'ring', 'link', 'up', 'down'] as const;
 const chartSwatches = ['chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5'] as const;
 const sidebarSwatches = ['sidebar', 'sidebar-primary', 'sidebar-accent'] as const;
 </script>

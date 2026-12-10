@@ -40,8 +40,8 @@ onMounted(list.refresh);
         <TableRow v-for="r in rows" :key="r.entryId">
           <TableCell class="whitespace-nowrap">{{ formatDateTime(r.createdAt) }}</TableCell>
           <TableCell class="font-mono text-xs">{{ r.reference ?? r.entryId }}</TableCell>
-          <TableCell class="text-right font-mono tabular-nums">{{ groupDigits(r.volume) }}</TableCell>
-          <TableCell class="text-right font-mono tabular-nums">{{ groupDigits(r.fundDelta) }}</TableCell>
+          <TableCell class="text-right num">{{ groupDigits(r.volume) }}</TableCell>
+          <TableCell class="text-right num">{{ groupDigits(r.fundDelta) }}</TableCell>
         </TableRow>
       </TableBody>
     </Table>
