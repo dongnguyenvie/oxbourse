@@ -13,10 +13,12 @@
 //! 3. **Track** a `broadcast` one: no receipt yet → the same bytes are sent again after
 //!    [`REBROADCAST_AFTER`](crate::domain::REBROADCAST_AFTER); mined with the network's
 //!    confirmations → `confirmed` with its hold captured (amount and fee leave the member, LED-11),
-//!    or `failed` with the hold released when it reverted (WAL-21, WAL-26).
+//!    or `failed` with the hold released when it reverted (WAL-21, WAL-26); either way the gas it
+//!    paid is posted (`withdrawal:<id>:gas`, WAL-22). Any transaction of the withdrawal may be the
+//!    one mined: a staff replacement keeps the hashes it superseded (WAL-25).
 //!
 //! Signing never happens twice for one withdrawal: the status moves under the row lock, and a
-//! retry only ever sends the stored transaction (WAL-25).
+//! retry only ever sends the stored transaction (WAL-25); only `adminReplaceWithdrawal` re-signs.
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -32,12 +34,12 @@ use oxb_kernel_money::{Scale, to_display};
 use serde_json::json;
 use uuid::Uuid;
 
-use super::UseCases;
 use super::admin_approve_withdrawal::{AUDIT_ENTITY, audit_state};
+use super::{ChainGas, UseCases};
 use crate::domain::{
     ERROR_MAX, NetworkKind, SEND_BATCH, SendNetwork, SignedWithdrawal, Withdrawal, address_bytes,
-    can_move, fee_caps, gas_limit, is_final, next_nonce, rebroadcast_due, withdrawal_call,
-    withdrawal_not_found,
+    can_move, fee_caps, gas_limit, gas_paid, is_final, ledger_amount, next_nonce, rebroadcast_due,
+    withdrawal_call,
 };
 
 /// The audit action of a signed withdrawal (WAL-32).
@@ -141,6 +143,17 @@ pub trait SendStore: Send + Sync {
     ) -> Result<(), DbError>;
     /// Records the block a transaction was mined in.
     async fn set_mined(&self, conn: Conn<'_>, id: Uuid, block: u64) -> Result<(), DbError>;
+    /// Records the gas a mined transaction of the withdrawal paid (wei) and the entry that posted
+    /// it (none when it paid nothing); `mined_hash` becomes the withdrawal's hash, the current one
+    /// joining the replaced ones when they differ (WAL-22, WAL-25).
+    async fn set_gas(
+        &self,
+        conn: Conn<'_>,
+        id: Uuid,
+        mined_hash: &str,
+        gas_fee: u128,
+        gas_entry_id: Option<Uuid>,
+    ) -> Result<(), DbError>;
     /// Records the confirmation and the entry that captured the hold.
     async fn set_confirmed(
         &self,
@@ -163,8 +176,17 @@ pub struct WithdrawalCapture {
     pub fee: oxb_kernel_money::Amount,
 }
 
+/// The gas a mined transaction of a withdrawal paid (WAL-22): its hash, the wei and the ledger
+/// amount of the chain's coin to post.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct MinedGas {
+    pub hash: String,
+    pub paid: u128,
+    pub gas: ChainGas,
+}
+
 /// A signer refusal that no retry changes: the withdrawal fails.
-fn permanent(e: &SignerError) -> bool {
+pub(crate) fn permanent(e: &SignerError) -> bool {
     matches!(
         e,
         SignerError::ChainId(_) | SignerError::KeyRef(_) | SignerError::RefusedInProduction(_)
@@ -308,7 +330,7 @@ impl UseCases {
             audit: SignAudit {
                 purpose: SignPurpose::Withdrawal,
                 reference: w.id.to_string(),
-                amount: ledger_amount(&w),
+                amount: display_amount(&w),
                 destination: Address(
                     address_bytes(&w.address)
                         .ok_or_else(|| AppError::internal("bad withdrawal address"))?,
@@ -343,6 +365,11 @@ impl UseCases {
             broadcast_at: None,
             broadcast_attempts: 0,
             mined_block: None,
+            network_id: w.network_id,
+            gas_limit: Some(gas),
+            max_priority_fee_per_gas: Some(max_priority_fee_per_gas),
+            max_fee_per_gas: Some(max_fee_per_gas),
+            replaced_tx_hashes: Vec::new(),
         };
         self.send_store.store_signed(tx.conn(), &record).await?;
         self.send_store
@@ -371,7 +398,7 @@ impl UseCases {
         let outcome = self.writer.send_raw(&s.signed_tx).await?;
         let outcome = match outcome {
             // Ours may be the one that used the nonce: then it is out.
-            SendOutcome::NonceTooLow(msg) => match self.writer.receipt(&s.tx_hash).await? {
+            SendOutcome::NonceTooLow(msg) => match self.mined_receipt(&s).await? {
                 Some(_) => SendOutcome::Sent,
                 None => {
                     tracing::error!(
@@ -411,8 +438,22 @@ impl UseCases {
         Ok(outcome == SendOutcome::Sent)
     }
 
+    /// The receipt of whichever transaction of the withdrawal mined: the current one, then the
+    /// ones a staff replacement superseded (WAL-25); `None` while none is mined.
+    pub(crate) async fn mined_receipt(
+        &self,
+        s: &SignedWithdrawal,
+    ) -> Result<Option<(String, TxReceipt)>, AppError> {
+        for hash in s.hashes() {
+            if let Some(r) = self.writer.receipt(hash).await? {
+                return Ok(Some((hash.to_owned(), r)));
+            }
+        }
+        Ok(None)
+    }
+
     /// Follows a `broadcast` withdrawal: rebroadcast while not mined, then confirm or fail once
-    /// final.
+    /// final, posting the gas it paid either way (WAL-22).
     async fn track_withdrawal(&self, id: Uuid) -> Result<Tracked, AppError> {
         let s = self
             .send_store
@@ -421,7 +462,7 @@ impl UseCases {
             .ok_or_else(|| {
                 AppError::internal("broadcast withdrawal without a signed transaction")
             })?;
-        let Some(receipt) = self.writer.receipt(&s.tx_hash).await? else {
+        let Some((hash, receipt)) = self.mined_receipt(&s).await? else {
             if rebroadcast_due(s.broadcast_at, self.clock.now()) {
                 self.broadcast_withdrawal(id).await?;
             }
@@ -433,31 +474,65 @@ impl UseCases {
                 .await?;
         }
         let head = self.writer.head().await?;
-        let w = self
-            .repo
-            .lock_withdrawal(self.db.conn(), id)
-            .await?
-            .ok_or_else(withdrawal_not_found)?;
-        let net = self
-            .registry()
-            .await?
-            .send_network(w.network_id)?
+        let registry = self.registry().await?;
+        let net = registry
+            .send_network(s.network_id)?
             .ok_or_else(|| AppError::internal("withdrawal network not found"))?;
         if !is_final(head, receipt.block_number, net.confirmations) {
             return Ok(Tracked::Waiting);
         }
+        let coin = registry
+            .gas_asset(s.chain_id)?
+            .ok_or_else(|| AppError::internal("the chain has no native network to post gas"))?;
+        let paid = gas_paid(
+            receipt.gas_used,
+            receipt.effective_gas_price,
+            s.max_fee_per_gas.unwrap_or(0),
+        );
+        let gas = MinedGas {
+            hash,
+            paid,
+            gas: ChainGas {
+                reference: format!("withdrawal:{id}"),
+                asset_id: coin.asset_id,
+                asset_code: coin.asset_code,
+                amount: ledger_amount(paid, coin.scale, coin.decimals)
+                    .ok_or_else(|| AppError::internal("gas paid out of range"))?,
+            },
+        };
         if !receipt.success {
-            self.fail_withdrawal(id, "the transaction reverted on chain")
+            self.close_failed(id, "the transaction reverted on chain", Some(&gas))
                 .await?;
             return Ok(Tracked::Failed);
         }
-        self.confirm_withdrawal(id).await?;
+        self.confirm_withdrawal(id, &gas).await?;
         Ok(Tracked::Confirmed)
     }
 
+    /// Posts the gas a mined transaction of the withdrawal paid (a `fee` entry from `fees` to
+    /// `hot_wallet:<coin>`, key `withdrawal:<id>:gas`, WAL-22) and records it on the row, in the
+    /// caller's transaction.
+    pub(crate) async fn post_withdrawal_gas(
+        &self,
+        tx: &mut oxb_kernel_db::Tx<'_>,
+        id: Uuid,
+        gas: &MinedGas,
+    ) -> Result<(), AppError> {
+        let entry = if gas.gas.amount.minor() > 0 {
+            Some(self.funds.post_gas(tx, &gas.gas).await?)
+        } else {
+            None
+        };
+        self.send_store
+            .set_gas(tx.conn(), id, &gas.hash, gas.paid, entry)
+            .await?;
+        Ok(())
+    }
+
     /// Confirms a final, successful withdrawal: its hold is captured (amount through the hot
-    /// wallet, fee to `fees`) in the transaction that closes it (WAL-21, LED-11).
-    async fn confirm_withdrawal(&self, id: Uuid) -> Result<(), AppError> {
+    /// wallet, fee to `fees`) and its gas posted in the transaction that closes it (WAL-21,
+    /// WAL-22, LED-11).
+    async fn confirm_withdrawal(&self, id: Uuid, gas: &MinedGas) -> Result<(), AppError> {
         let mut tx = self.db.begin().await?;
         let Some(mut w) = self.repo.lock_withdrawal(tx.conn(), id).await? else {
             return Ok(());
@@ -480,6 +555,7 @@ impl UseCases {
                 },
             )
             .await?;
+        self.post_withdrawal_gas(&mut tx, id, gas).await?;
         let now = self.clock.now();
         w.status = WithdrawalStatus::Confirmed;
         w.closed_at = Some(now);
@@ -510,7 +586,10 @@ enum Tracked {
 }
 
 /// The call of a withdrawal on its network.
-fn build_call(w: &Withdrawal, net: &SendNetwork) -> Result<crate::domain::TxCall, AppError> {
+pub(crate) fn build_call(
+    w: &Withdrawal,
+    net: &SendNetwork,
+) -> Result<crate::domain::TxCall, AppError> {
     let beneficiary =
         address_bytes(&w.address).ok_or_else(|| AppError::internal("bad withdrawal address"))?;
     let contract = match &net.kind {
@@ -525,7 +604,7 @@ fn build_call(w: &Withdrawal, net: &SendNetwork) -> Result<crate::domain::TxCall
 }
 
 /// The amount as the ledger shows it, with the asset (WAL-32 audit).
-fn ledger_amount(w: &Withdrawal) -> String {
+pub(crate) fn display_amount(w: &Withdrawal) -> String {
     match Scale::new(w.asset_scale) {
         Ok(scale) => format!("{} {}", to_display(w.amount, scale), w.asset_code),
         Err(_) => format!("{} minor {}", w.amount, w.asset_code),
