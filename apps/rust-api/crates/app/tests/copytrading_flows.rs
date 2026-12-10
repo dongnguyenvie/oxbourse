@@ -22,6 +22,7 @@ use copytrading_common::{Behaviour, H, USDT, dec, uuid_of};
 use oxb_mod_copytrading::app::BATCH;
 use oxb_mod_copytrading::domain::mirror::Side;
 use oxb_mod_ledger_port::Owner;
+use rust_decimal::Decimal;
 use serde_json::json;
 use uuid::Uuid;
 
@@ -916,6 +917,175 @@ async fn detach_takes_the_last_share() {
     assert_eq!(h.wallet_status(w).await.0, "closed");
     assert_eq!(h.available(&Owner::Member(lead.member.id)).await, 10 * USDT);
     assert_eq!(h.available(&Owner::Member(c.id)).await, 1_140 * USDT);
+    h.assert_ledger_balanced().await;
+}
+
+/// CPY-18, CPY-33 (OXB-15.7): a detached wallet unfollowed again with `closePositions` stays
+/// `detached`: the daily job pays nothing on what it made after the detach and its close takes no
+/// share.
+#[tokio::test]
+async fn a_detached_wallet_unfollowed_again_pays_no_share() {
+    let h = harness!();
+    let lead = h.lead(10_000).await;
+    let c = h.member(1_000).await;
+    let w = h.follow_ratio(&c, lead.portfolio, 1_000).await;
+    h.pnl(w, 100 * USDT).await;
+    sqlx::query(
+        "INSERT INTO futures_positions (member_id, symbol, size_lots, entry_value, margin, leverage) \
+         VALUES ($1, $2, 10, 500000000, 50000000, 10)",
+    )
+    .bind(w)
+    .bind(&h.symbol)
+    .execute(h.pool())
+    .await
+    .unwrap();
+    let path = format!("/v1/copy/follows/{}/unfollow", lead.portfolio);
+    let unfollow = |close: bool| {
+        h.call(
+            "POST",
+            &path,
+            &c.token,
+            Some(json!({"closePositions": close})),
+        )
+    };
+    let r = unfollow(false).await;
+    assert_eq!(r.body["status"], "detached", "{:?}", r.body);
+    assert_eq!(h.available(&Owner::Member(lead.member.id)).await, 10 * USDT);
+    h.pnl(w, 50 * USDT).await;
+    // the position does not close at once: the wallet waits, still detached
+    let r = unfollow(true).await;
+    assert_eq!(r.status, 200, "{:?}", r.body);
+    assert_eq!(r.body["status"], "detached", "{:?}", r.body);
+    h.clock.set(Utc::now() + Duration::days(1));
+    h.cases.run_settle_profit_shares().await.unwrap();
+    assert_eq!(
+        h.available(&Owner::Member(lead.member.id)).await,
+        10 * USDT,
+        "no daily share after the detach"
+    );
+    sqlx::query("DELETE FROM futures_positions WHERE member_id = $1")
+        .bind(w)
+        .execute(h.pool())
+        .await
+        .unwrap();
+    h.engine.housekeep().await.unwrap();
+    assert_eq!(h.wallet_status(w).await.0, "closed");
+    assert_eq!(
+        h.available(&Owner::Member(lead.member.id)).await,
+        10 * USDT,
+        "no close share"
+    );
+    assert_eq!(h.available(&Owner::Member(c.id)).await, 1_140 * USDT);
+    h.assert_ledger_balanced().await;
+}
+
+/// CPY-26, CPY-50 (OXB-15.7): a suspended portfolio's opening fills are not copied; its
+/// reducing fills still are, up to the lead's close (a fill crossing zero is copied as its
+/// closing part); restored, it is copied again. The wallet stays `active`.
+#[tokio::test]
+async fn a_suspended_portfolio_mirrors_only_its_reductions() {
+    let h = harness!();
+    let lead = h.lead(10_000).await;
+    h.venue
+        .lead_leverage
+        .lock()
+        .unwrap()
+        .insert(lead.portfolio, 10);
+    let c = h.member(2_000).await;
+    let w = h.follow_ratio(&c, lead.portfolio, 1_000).await;
+    h.lead_fill(lead.portfolio, "buy", "1", "50000").await;
+    assert_eq!(h.mirror(lead.portfolio).await, vec![w]);
+    assert_eq!(h.venue.position(w, &h.symbol), dec("0.1"));
+    let status = |s: &'static str| {
+        sqlx::query("UPDATE copy_lead_portfolios SET status = $2 WHERE id = $1")
+            .bind(lead.portfolio)
+            .bind(s)
+            .execute(h.pool())
+    };
+    status("suspended").await.unwrap();
+
+    // an opening fill: no copy
+    h.lead_fill(lead.portfolio, "buy", "1", "50000").await;
+    assert!(h.fan_out(lead.portfolio).await.is_empty(), "no new copy");
+    assert_eq!(h.copies(w).await.len(), 1);
+    // the lead goes from 2 long to 1 short: the copy closes and opens nothing
+    h.lead_fill(lead.portfolio, "sell", "3", "50000").await;
+    assert_eq!(h.mirror(lead.portfolio).await, vec![w]);
+    let copies = h.copies(w).await;
+    assert_eq!(copies[1].status, "placed", "{copies:?}");
+    assert_eq!(
+        copies[1].reduce_quantity.as_deref().map(dec),
+        Some(dec("0.1"))
+    );
+    assert_eq!(copies[1].open_quantity, None);
+    assert_eq!(h.venue.position(w, &h.symbol), Decimal::ZERO);
+    assert!(h.venue.orders_of(w).iter().skip(1).all(|o| o.reduce_only));
+    assert_eq!(h.wallet_status(w).await.0, "active");
+
+    // restored: the next opening fill is copied
+    status("active").await.unwrap();
+    h.lead_fill(lead.portfolio, "sell", "1", "50000").await;
+    assert_eq!(h.mirror(lead.portfolio).await, vec![w]);
+    assert!(h.venue.position(w, &h.symbol) < Decimal::ZERO);
+    h.assert_ledger_balanced().await;
+}
+
+/// CPY-27, CPY-28, CPY-33 (OXB-15.7): while a copy is in flight (its margin moved, its outcome not
+/// written), neither the daily settlement nor an unfollow sweeps that margin back: the settlement
+/// of the wallet waits for the retry and the unfollow leaves the wallet `unfollowing`.
+#[tokio::test]
+async fn no_sweep_takes_the_margin_of_a_copy_in_flight() {
+    let h = harness!();
+    let lead = h.lead(10_000).await;
+    h.venue
+        .lead_leverage
+        .lock()
+        .unwrap()
+        .insert(lead.portfolio, 10);
+    let c = h.member(2_000).await;
+    let w = h.follow_ratio(&c, lead.portfolio, 1_000).await;
+    h.pnl(w, 100 * USDT).await;
+    h.venue.behave(w, Behaviour::AcceptThenHang);
+    h.lead_fill(lead.portfolio, "buy", "1", "50000").await;
+    assert_eq!(h.fan_out(lead.portfolio).await, vec![w]);
+    let cancelled = tokio::time::timeout(
+        std::time::Duration::from_millis(500),
+        h.engine.work_chunk(&[w], &|_| {}),
+    )
+    .await;
+    assert!(cancelled.is_err(), "the batch was cancelled in flight");
+    assert_eq!(h.copies(w).await[0].status, "pending");
+    let margin = h.available(&Owner::Member(w)).await;
+    assert!(margin > 0, "the copy's margin is in the futures account");
+
+    h.clock.set(Utc::now() + Duration::days(1));
+    assert!(
+        h.cases.run_settle_profit_shares().await.is_err(),
+        "the wallet settles on the retry"
+    );
+    assert_eq!(h.available(&Owner::Member(w)).await, margin, "not swept");
+    assert_eq!(h.available(&Owner::Member(lead.member.id)).await, 0);
+
+    let r = h
+        .call(
+            "POST",
+            &format!("/v1/copy/follows/{}/unfollow", lead.portfolio),
+            &c.token,
+            Some(json!({"closePositions": false})),
+        )
+        .await;
+    assert_eq!(r.status, 200, "{:?}", r.body);
+    assert_eq!(r.body["status"], "unfollowing", "{:?}", r.body);
+    assert_eq!(h.available(&Owner::Member(w)).await, margin, "not swept");
+
+    // the copy lands; the settlement and the unfollow go on
+    h.venue.behave(w, Behaviour::Fill);
+    h.work(&[w]).await;
+    assert_ne!(h.copies(w).await[0].status, "pending");
+    h.cases.run_settle_profit_shares().await.unwrap();
+    assert!(h.available(&Owner::Member(lead.member.id)).await > 0);
+    h.engine.housekeep().await.unwrap();
+    assert_eq!(h.wallet_status(w).await.0, "closed");
     h.assert_ledger_balanced().await;
 }
 
