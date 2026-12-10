@@ -60,7 +60,8 @@
       "settings": "Settings",
       "wallet": "Wallet",
       "copy": "Copy trading",
-      "binary": "Binary"
+      "binary": "Binary",
+      "futures": "Futures"
     },
     "admin": {
       "label": "Admin",
@@ -1565,6 +1566,21 @@
       },
       "signIn": "Sign in to trade.",
       "placed": "Order sent.",
+      "rejected": "The order was rejected: {reason}",
+      "rejectReasons": {
+        "duplicate_order": "An order with this client id is already open.",
+        "zero_size": "The quantity is too small.",
+        "zero_price": "The price must be above zero.",
+        "overflow": "The order is too large to place.",
+        "post_only_would_take": "A post-only order would take liquidity at this price.",
+        "fok_unfillable": "A fill-or-kill order could not be filled in full.",
+        "no_liquidity": "There is no liquidity for a market order.",
+        "deadline_passed": "The order arrived after its deadline.",
+        "unknown_symbol": "This market is not available.",
+        "malformed": "The order could not be read.",
+        "engine_unavailable": "The market is unavailable right now. Try again.",
+        "unknown": "The order was rejected."
+      },
       "issues": {
         "PRICE_REQUIRED": "Enter a price.",
         "QUANTITY_REQUIRED": "Enter a quantity.",
@@ -1834,6 +1850,21 @@
           "LONG": "Close long {asset}",
           "SHORT": "Close short {asset}"
         }
+      },
+      "rejected": "Order rejected: {reason}",
+      "rejectReasons": {
+        "duplicate_order": "An order with this client id is already open.",
+        "zero_size": "The quantity is too small.",
+        "zero_price": "The price must be above zero.",
+        "overflow": "The order is too large to place.",
+        "post_only_would_take": "A post-only order would take liquidity at this price.",
+        "fok_unfillable": "A fill-or-kill order could not be filled in full.",
+        "no_liquidity": "There is no liquidity for a market order.",
+        "deadline_passed": "The order arrived after its deadline.",
+        "unknown_symbol": "This market is not available.",
+        "malformed": "The order could not be read.",
+        "engine_unavailable": "The market is unavailable right now. Try again.",
+        "unknown": "The order was rejected."
       }
     },
     "errors": {
@@ -1848,7 +1879,16 @@
       "ENGINE_UNAVAILABLE": "The market is not reachable. Try again in a moment.",
       "IDEMPOTENCY_CONFLICT": "This order key was already used for a different order. Try again.",
       "REDUCE_ONLY_REJECTED": "There is no position on this side to close or reduce.",
-      "MARGIN_TYPE_LOCKED": "Close your position and cancel your open orders on this market before changing the margin type."
+      "MARGIN_TYPE_LOCKED": "Close your position and cancel your open orders on this market before changing the margin type.",
+      "INSUFFICIENT_MARGIN": "Not enough margin for this order or change.",
+      "LEVERAGE_TOO_HIGH": "This leverage is above what a position of this size allows. Lower the leverage or the size.",
+      "NO_MARK_PRICE": "There is no mark price for this market right now. Try again in a moment.",
+      "WOULD_IMMEDIATELY_TRIGGER": "The stop price is already reached, so the order would trigger at once. Move the stop price.",
+      "MARKET_REDUCE_ONLY": "This market only accepts orders that reduce a position right now.",
+      "MARGIN_TYPE_CROSS": "A cross position has no margin of its own to add or remove.",
+      "NO_POSITION": "You have no position on this market.",
+      "ORDER_NOT_OPEN": "This order is already filled or cancelled.",
+      "VALIDATION_FAILED": "The order was refused. Check its type, prices and quantity."
     },
     "modes": {
       "title": "Margin and position mode",
@@ -1879,6 +1919,43 @@
       },
       "range": "{floor} – {cap}",
       "above": "Above {floor}"
+    },
+    "orders": {
+      "title": "Open orders",
+      "empty": "No open orders",
+      "time": "Time",
+      "side": "Side",
+      "type": "Type",
+      "price": "Price",
+      "stopPrice": "Stop price",
+      "quantity": "Quantity",
+      "filled": "Filled",
+      "status": "Status",
+      "wholePosition": "Whole position",
+      "cancel": "Cancel",
+      "cancelAll": "Cancel all",
+      "cancelOrder": "Cancel {side} order of {quantity} on {symbol}",
+      "cancelled": "Order cancelled.",
+      "cancelledAll": "All orders cancelled.",
+      "more": "Load more",
+      "types": {
+        "LIMIT": "Limit",
+        "MARKET": "Market",
+        "STOP_MARKET": "Stop market",
+        "STOP_LIMIT": "Stop limit",
+        "TAKE_PROFIT": "Take profit",
+        "STOP_LOSS": "Stop loss"
+      },
+      "statuses": {
+        "UNTRIGGERED": "Waiting for trigger",
+        "PENDING": "Pending",
+        "NEW": "Open",
+        "PARTIALLY_FILLED": "Partly filled",
+        "FILLED": "Filled",
+        "CANCELED": "Cancelled",
+        "EXPIRED": "Expired",
+        "REJECTED": "Rejected"
+      }
     }
   },
   "futuresPositions": {
@@ -2105,8 +2182,10 @@
       "noShares": "No profit share earned yet.",
       "applied": "Applied on {date}",
       "reason": "Staff note:",
-      "none": "You are not a lead trader.",
-      "noneHint": "Apply to become a lead trader to open a portfolio."
+      "sideType": "Side and type",
+      "filled": "Filled / quantity",
+      "entry": "Entry price",
+      "actions": "Actions"
     },
     "errors": {
       "LEAD_NOT_ELIGIBLE": "Your account does not meet the lead trader requirements yet.",
@@ -2128,6 +2207,32 @@
       "VALIDATION_FAILED": "Check the values: amounts, percents and the risk notice.",
       "IDEMPOTENCY_CONFLICT": "This request was already sent with other values. Reload and try again.",
       "NOT_FOUND": "Nothing to show here."
+    },
+    "apply": {
+      "title": "Apply to become a lead trader",
+      "requirements": "You need an account at least {days} days old, at least {balance} USDT in your futures wallet and {trades} closed futures trades. Staff review each application.",
+      "nickname": "Nickname",
+      "nicknameHint": "{min} to {max} characters. Other members see it.",
+      "bio": "About you (optional)",
+      "submit": "Send application",
+      "done": "Your application was sent."
+    },
+    "orderType": {
+      "LIMIT": "Limit",
+      "MARKET": "Market",
+      "STOP_MARKET": "Stop market",
+      "STOP_LIMIT": "Stop limit",
+      "TAKE_PROFIT": "Take profit",
+      "STOP_LOSS": "Stop loss"
+    },
+    "positionDirection": {
+      "LONG": "Long",
+      "SHORT": "Short",
+      "FLAT": "Flat"
+    },
+    "stopReason": {
+      "max_loss": "Max loss stop reached",
+      "unknown": "Copying was stopped"
     }
   },
   "copyLeaderboard": {

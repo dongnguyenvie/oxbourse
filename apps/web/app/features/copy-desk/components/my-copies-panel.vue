@@ -2,15 +2,16 @@
 import { ref } from 'vue';
 import { useErrorMessage } from '~/core/api/composables/use-error-message';
 import type { CopyWalletView } from '~/core/api/__generated__/member/models';
-import { errorFailure } from '~/core/api/api-errors';
 import { useFormat } from '~/shared/composables/use-format';
 import EmptyState from '~/shared/components/empty-state.vue';
 import LoadError from '~/shared/components/load-error.vue';
 import { Badge } from '~/shared/ui/badge';
+import SharedFormError from '~/shared/components/form-error.vue';
 import { Button } from '~/shared/ui/button';
 import { Card } from '~/shared/ui/card';
 import { Skeleton } from '~/shared/ui/skeleton';
 import { percent, trend, usdt } from '../copy-desk-format';
+import { stopReasonKey } from '../lead-rules';
 import type { MyCopiesState } from '../composables/use-my-copies';
 import CopyControlsDialog from './copy-controls-dialog.vue';
 import UnfollowDialog from './unfollow-dialog.vue';
@@ -27,7 +28,6 @@ const controls = ref<CopyWalletView | null>(null);
 const controlsOpen = ref(false);
 const unfollowing = ref<CopyWalletView | null>(null);
 const unfollowOpen = ref(false);
-const mirrorFailure = ref<string | null>(null);
 
 /** The colour class of a signed minor-unit amount (CPY-76). */
 const pnlClass = (minor: string | null | undefined) => {
@@ -44,14 +44,8 @@ function leave(w: CopyWalletView) {
   unfollowing.value = w;
   unfollowOpen.value = true;
 }
-async function toggleMirrors(w: CopyWalletView) {
-  mirrorFailure.value = null;
-  try {
-    await props.state.showMirrors(props.state.mirrorsFor.value === w.portfolioId ? null : w.portfolioId);
-  } catch (e) {
-    mirrorFailure.value = copyError(errorFailure(e));
-  }
-}
+const toggleMirrors = (w: CopyWalletView) =>
+  props.state.showMirrors(props.state.mirrorsFor.value === w.portfolioId ? null : w.portfolioId);
 </script>
 
 <template>
@@ -75,7 +69,9 @@ async function toggleMirrors(w: CopyWalletView) {
         <h2 class="text-lg font-bold">{{ w.portfolioNickname }}</h2>
         <Badge variant="soft" :tone="statusTone(w.status)">{{ $t(`copyDesk.status.${w.status}`) }}</Badge>
         <span v-if="w.stopReason" class="text-xs text-muted-foreground">{{
-          $t('copyDesk.mine.stopReason', { reason: w.stopReason })
+          $t('copyDesk.mine.stopReason', {
+            reason: $t(`copyDesk.stopReason.${stopReasonKey(w.stopReason)}`),
+          })
         }}</span>
         <span class="ml-auto text-xs text-muted-foreground">{{
           $t('copyDesk.mine.since', { date: fmt.date(w.createdAt) })
@@ -157,7 +153,7 @@ async function toggleMirrors(w: CopyWalletView) {
         }}</Button>
       </div>
       <div v-if="state.mirrorsFor.value === w.portfolioId" class="overflow-x-auto">
-        <p v-if="mirrorFailure" class="text-sm text-destructive" role="alert">{{ mirrorFailure }}</p>
+        <SharedFormError v-if="state.mirrorsFailure.value" :message="copyError(state.mirrorsFailure.value)" />
         <p v-else-if="!state.mirrors.value.length" class="text-sm text-muted-foreground">
           {{ $t('copyDesk.mine.noMirrors') }}
         </p>
@@ -183,6 +179,7 @@ async function toggleMirrors(w: CopyWalletView) {
             </tr>
           </tbody>
         </table>
+        <SharedFormError :message="copyError(state.mirrorsLoadMoreError.value)" />
         <Button
           v-if="state.mirrorsHasMore()"
           size="sm"
@@ -221,6 +218,7 @@ async function toggleMirrors(w: CopyWalletView) {
           </tbody>
         </table>
       </div>
+      <SharedFormError :message="copyError(state.sharesLoadMoreError.value)" />
       <Button
         v-if="state.sharesHasMore()"
         size="sm"

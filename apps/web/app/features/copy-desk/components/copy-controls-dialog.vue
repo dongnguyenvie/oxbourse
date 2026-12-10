@@ -7,7 +7,7 @@ import type {
   CopyWalletView,
   UpdateMyCopyWalletRequest,
 } from '~/core/api/__generated__/member/models';
-import { errorFailure, type ApiFailure } from '~/core/api/api-errors';
+import type { ApiFailure } from '~/core/api/api-errors';
 import { pushAlert } from '~/core/shell/alerts-store';
 import SharedFormError from '~/shared/components/form-error.vue';
 import { Button } from '~/shared/ui/button';
@@ -21,24 +21,13 @@ import {
 } from '~/shared/ui/dialog';
 import { Input } from '~/shared/ui/input';
 import { Label } from '~/shared/ui/label';
-import {
-  COPY_MODES,
-  invalid,
-  MAX_FOLLOW_LEVERAGE,
-  MAX_LOSS_BPS,
-  MAX_STOP_LOSS_BPS,
-  MAX_TAKE_PROFIT_BPS,
-  parsePercent,
-  parseUsdt,
-  percent,
-  USDT_SCALE,
-} from '../copy-desk-format';
-import { toDisplay } from '@repo/core';
+import { COPY_MODES, invalid, parsePercent, parseUsdt, percent, USDT_SCALE } from '../copy-desk-format';
+import { COPY_MAX_LEVERAGE, COPY_MAX_LOSS_BPS, COPY_MAX_TAKE_PROFIT_BPS, toDisplay } from '@repo/core';
 
 /** XUI-20: the controls of one copy wallet (`updateMyCopyWallet`, CPY-15); amounts stay minor units. */
 const props = defineProps<{
   wallet: CopyWalletView;
-  save: (body: UpdateMyCopyWalletRequest) => Promise<void>;
+  save: (body: UpdateMyCopyWalletRequest) => Promise<ApiFailure | null>;
 }>();
 const open = defineModel<boolean>('open', { required: true });
 
@@ -75,14 +64,14 @@ async function submit() {
   const f = form.value;
   const fixedMargin = f.mode === 'fixed_amount' ? parseUsdt(f.fixedMargin) : null;
   const leverage = f.leverage.trim() === '' ? 0 : Number(f.leverage);
-  const takeProfitBps = parsePercent(f.takeProfit, MAX_TAKE_PROFIT_BPS);
-  const stopLossBps = parsePercent(f.stopLoss, MAX_STOP_LOSS_BPS);
-  const maxLossBps = parsePercent(f.maxLoss, MAX_LOSS_BPS);
+  const takeProfitBps = parsePercent(f.takeProfit, COPY_MAX_TAKE_PROFIT_BPS);
+  const stopLossBps = parsePercent(f.stopLoss, COPY_MAX_LOSS_BPS);
+  const maxLossBps = parsePercent(f.maxLoss, COPY_MAX_LOSS_BPS);
   if (
     (f.mode === 'fixed_amount' && !fixedMargin) ||
     !Number.isInteger(leverage) ||
     leverage < 0 ||
-    leverage > MAX_FOLLOW_LEVERAGE ||
+    leverage > COPY_MAX_LEVERAGE ||
     takeProfitBps === null ||
     stopLossBps === null ||
     maxLossBps === null
@@ -91,22 +80,18 @@ async function submit() {
     return;
   }
   saving.value = true;
-  try {
-    await props.save({
-      mode: f.mode,
-      ...(fixedMargin ? { fixedMargin } : {}),
-      leverage,
-      takeProfitBps,
-      stopLossBps,
-      maxLossBps,
-    });
-    open.value = false;
-    pushAlert(t('copyDesk.controls.done'), { status: 'success' });
-  } catch (e) {
-    failure.value = errorFailure(e);
-  } finally {
-    saving.value = false;
-  }
+  failure.value = await props.save({
+    mode: f.mode,
+    ...(fixedMargin ? { fixedMargin } : {}),
+    leverage,
+    takeProfitBps,
+    stopLossBps,
+    maxLossBps,
+  });
+  saving.value = false;
+  if (failure.value) return;
+  open.value = false;
+  pushAlert(t('copyDesk.controls.done'), { status: 'success' });
 }
 </script>
 

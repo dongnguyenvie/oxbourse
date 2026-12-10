@@ -12,6 +12,7 @@ import { Label } from '~/shared/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~/shared/ui/select';
 import { Slider } from '~/shared/ui/slider';
 import { usePlacePerpOrder } from '../composables/use-place-perp-order';
+import { rejectReasonKey } from '../futures-rules';
 import {
   hasLimitPrice,
   isStop,
@@ -166,7 +167,13 @@ async function submit() {
   draft.takeProfit = '';
   draft.stopLoss = '';
   percent.value = [0];
-  pushAlert(t('futuresTrade.form.placed'), { status: 'success' });
+  // SPT-12: the engine answers 200 with `REJECTED` and a reason; that is not a sent order (XUI-23).
+  if (order.status === 'REJECTED') {
+    const reason = t(`futuresTrade.form.rejectReasons.${rejectReasonKey(order.rejectReason)}`);
+    pushAlert(t('futuresTrade.form.rejected', { reason }), { status: 'error' });
+  } else {
+    pushAlert(t('futuresTrade.form.placed'), { status: 'success' });
+  }
   emit('placed');
 }
 </script>
