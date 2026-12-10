@@ -851,6 +851,8 @@ pub struct ChangeRow {
     pub kind: String,
     pub amount: String,
     pub leverage: Option<i32>,
+    /// `both`, `long` or `short` (RSK-53); `both` for a leverage change.
+    pub position_side: String,
 }
 
 /// The member's change of an idempotency key.
@@ -861,7 +863,7 @@ pub async fn change_by_key(
 ) -> Result<Option<ChangeRow>, DbError> {
     let mut guard = conn.acquire().await?;
     sqlx::query_as(
-        "SELECT symbol, kind, amount::text AS amount, leverage FROM futures_margin_changes \
+        "SELECT symbol, kind, amount::text AS amount, leverage, position_side FROM futures_margin_changes \
          WHERE member_id = $1 AND idempotency_key = $2",
     )
     .bind(member)
@@ -871,29 +873,77 @@ pub async fn change_by_key(
     .map_err(DbError::from_sqlx)
 }
 
+/// A change to record (XAP-2): its kind, amount, leverage and position side.
+pub struct NewChange<'a> {
+    pub symbol: &'a str,
+    pub key: &'a str,
+    pub kind: &'a str,
+    pub amount: &'a str,
+    pub leverage: Option<i32>,
+    pub position_side: &'a str,
+}
+
+/// Records the liquidation order `order_id` (its stored two's complement) of `symbol` as applied at
+/// record
+/// `seq` of `evt.perp.<shard>` (RSK-28); false when it was applied at an earlier record.
+pub async fn record_liquidation_order(
+    tx: &mut Tx<'_>,
+    order_id: i64,
+    symbol: &str,
+    shard: i32,
+    seq: i64,
+) -> Result<bool, DbError> {
+    sqlx::query(
+        "INSERT INTO futures_liquidation_orders (order_id, symbol, shard, seq) \
+         VALUES ($1, $2, $3, $4) ON CONFLICT (symbol, order_id) DO NOTHING",
+    )
+    .bind(order_id)
+    .bind(symbol)
+    .bind(shard)
+    .bind(seq)
+    .execute(tx.executor())
+    .await
+    .map(|r| r.rows_affected() == 1)
+    .map_err(DbError::from_sqlx)
+}
+
+/// The liquidation orders of `symbol` among `order_ids` (stored two's complements) the projector
+/// applied (RSK-28).
+pub async fn applied_liquidation_orders(
+    conn: Conn<'_>,
+    symbol: &str,
+    order_ids: &[i64],
+) -> Result<Vec<i64>, DbError> {
+    let mut guard = conn.acquire().await?;
+    sqlx::query_scalar(
+        "SELECT order_id FROM futures_liquidation_orders WHERE symbol = $1 AND order_id = ANY($2)",
+    )
+    .bind(symbol)
+    .bind(order_ids)
+    .fetch_all(&mut *guard)
+    .await
+    .map_err(DbError::from_sqlx)
+}
+
 /// Records a change; false when the key was used before (a concurrent repeat).
-#[allow(clippy::too_many_arguments)]
 pub async fn insert_change(
     tx: &mut Tx<'_>,
     member: Uuid,
-    symbol: &str,
-    key: &str,
-    kind: &str,
-    amount: &str,
-    leverage: Option<i32>,
+    c: &NewChange<'_>,
     now: DateTime<Utc>,
 ) -> Result<bool, DbError> {
     sqlx::query(
         "INSERT INTO futures_margin_changes (member_id, symbol, idempotency_key, kind, amount, \
-         leverage, created_at) VALUES ($1, $2, $3, $4, $5::numeric, $6, $7) \
+         leverage, position_side, created_at) VALUES ($1, $2, $3, $4, $5::numeric, $6, $7, $8) \
          ON CONFLICT (member_id, idempotency_key) DO NOTHING",
     )
     .bind(member)
-    .bind(symbol)
-    .bind(key)
-    .bind(kind)
-    .bind(amount)
-    .bind(leverage)
+    .bind(c.symbol)
+    .bind(c.key)
+    .bind(c.kind)
+    .bind(c.amount)
+    .bind(c.leverage)
+    .bind(c.position_side)
     .bind(now)
     .execute(tx.executor())
     .await

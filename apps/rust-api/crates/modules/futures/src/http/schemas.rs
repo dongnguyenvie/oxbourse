@@ -377,7 +377,8 @@ pub struct FuturesOrderBody {
     #[schema(inline)]
     status: StatusBody,
     /// The engine's reject reason, or why an untriggered order expired (`reduce_only`, `oco`,
-    /// `parent_ended`, `position_closed`, `liquidation`)
+    /// `parent_ended`, `position_closed`, `liquidation`, `market_reduce_only`,
+    /// `insufficient_margin`)
     #[schema(required = true)]
     reject_reason: Option<String>,
     /// The trigger price of a conditional order
