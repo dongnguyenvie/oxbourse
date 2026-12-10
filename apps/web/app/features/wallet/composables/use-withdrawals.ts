@@ -1,5 +1,5 @@
 import { ErrorCode, formatMinor, fromDisplay } from '@repo/core';
-import { createWithdrawal, myWithdrawals } from '~/core/api/__generated__/member/wallet/wallet';
+import { createWithdrawal, listMyWithdrawals } from '~/core/api/__generated__/member/wallet/wallet';
 import type { Withdrawal } from '~/core/api/__generated__/member/models';
 import { apiFailure, errorFailure, type ApiFailure } from '~/core/api/api-errors';
 import { ref } from 'vue';
@@ -44,7 +44,7 @@ export function useWithdrawals() {
     loading.value = true;
     loadFailure.value = null;
     try {
-      const out = await myWithdrawals({ first: PAGE_SIZE, after });
+      const out = await listMyWithdrawals({ first: PAGE_SIZE, after });
       items.value = after ? [...items.value, ...out.data] : out.data;
       hasMore.value = out.pageInfo.hasNextPage;
       cursor = out.pageInfo.endCursor ?? undefined;

@@ -1,4 +1,4 @@
-//! `adminBinaryRounds`: `GET /v1/admin/binary/rounds` (XAD-20, XAD-23).
+//! `adminListBinaryRounds`: `GET /v1/admin/binary/rounds` (XAD-20, XAD-23).
 
 use std::sync::Arc;
 
@@ -12,10 +12,10 @@ use utoipa::{IntoParams, ToSchema};
 use super::admin_schemas::{AdminRoundBody, meta};
 use crate::app::{RoundFilter, UseCases};
 
-// The query of `adminBinaryRounds`.
+// The query of `adminListBinaryRounds`.
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
-pub struct AdminBinaryRoundsQuery {
+pub struct AdminListBinaryRoundsQuery {
     /// Page size
     #[serde(default = "default_first")]
     #[param(minimum = 1, maximum = 100, default = 20)]
@@ -33,10 +33,10 @@ pub struct AdminBinaryRoundsQuery {
 
 use oxb_kernel_core::paging::default_first;
 
-// The response of `adminBinaryRounds`: a page (ENG-61).
+// The response of `adminListBinaryRounds`: a page (ENG-61).
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct AdminBinaryRoundsResponse {
+pub struct AdminListBinaryRoundsResponse {
     data: Vec<AdminRoundBody>,
     page_info: PageInfoBody,
 }
@@ -44,23 +44,23 @@ pub struct AdminBinaryRoundsResponse {
 #[utoipa::path(
     get,
     path = "/admin/binary/rounds",
-    operation_id = "adminBinaryRounds",
+    operation_id = "adminListBinaryRounds",
     tag = "admin-binary",
     summary = "Rounds newest first with prices, totals and settlement status",
     security(("adminBearer" = [])),
-    params(AdminBinaryRoundsQuery),
-    responses((status = 200, description = "OK", body = AdminBinaryRoundsResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed)
+    params(AdminListBinaryRoundsQuery),
+    responses((status = 200, description = "OK", body = AdminListBinaryRoundsResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed)
 )]
-pub(super) async fn admin_binary_rounds(
+pub(super) async fn admin_list_binary_rounds(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
-    Query(q): Query<AdminBinaryRoundsQuery>,
-) -> HttpResult<Json<AdminBinaryRoundsResponse>> {
+    Query(q): Query<AdminListBinaryRoundsQuery>,
+) -> HttpResult<Json<AdminListBinaryRoundsResponse>> {
     cases
         .permit(
             &admin,
-            "adminBinaryRounds",
+            "adminListBinaryRounds",
             PermissionKey::MetricsRead,
             &meta(ctx),
         )
@@ -77,7 +77,7 @@ pub(super) async fn admin_binary_rounds(
             },
         )
         .await?;
-    Ok(Json(AdminBinaryRoundsResponse {
+    Ok(Json(AdminListBinaryRoundsResponse {
         data: page.data.into_iter().map(Into::into).collect(),
         page_info: page.page_info.into(),
     }))

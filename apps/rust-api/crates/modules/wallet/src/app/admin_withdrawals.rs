@@ -6,7 +6,7 @@ use super::UseCases;
 use super::my_withdrawals::IdCursor;
 use crate::domain::Withdrawal;
 
-/// What `adminWithdrawals` takes.
+/// What `adminListWithdrawals` takes.
 #[derive(Debug, Clone, Default)]
 pub struct AdminWithdrawalsInput {
     pub status: Option<WithdrawalStatus>,
@@ -37,6 +37,6 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: unit: adminWithdrawals filters by status, oldest first"]
+    #[ignore = "test ticket: unit: adminListWithdrawals filters by status, oldest first"]
     fn admin_withdrawals_rules() {}
 }

@@ -1,6 +1,6 @@
 import { BinaryRoundStatus } from '@repo/core';
 import { computed, onScopeDispose, ref, watch } from 'vue';
-import { binaryRounds } from '~/core/api/__generated__/member/binary/binary';
+import { listBinaryRounds } from '~/core/api/__generated__/member/binary/binary';
 import { errorFailure, type ApiFailure } from '~/core/api/api-errors';
 import { useRealtimeEvent, useRealtimeStream } from '~/core/api/realtime';
 import { isGapOf, mergeRound } from '../binary-merge';
@@ -12,8 +12,8 @@ const byOpensAtDesc = (a: BinaryRoundRow, b: BinaryRoundRow) => Date.parse(b.ope
 
 /**
  * XUI-3, BIN-24, BIN-25: the rounds of one binary symbol. The newest page comes from
- * `binaryRounds`, every change after it (status and stake totals) from the public
- * `binary.round.<SYMBOL>` stream (frames carry the `binaryRounds` item and are never conflated); a
+ * `listBinaryRounds`, every change after it (status and stake totals) from the public
+ * `binary.round.<SYMBOL>` stream (frames carry the `listBinaryRounds` item and are never conflated); a
  * `gap` notice or a reconnect refetches, since the stream does not replay what it missed (XUI-26).
  * The symbol may change (round-length tab): the stream and the list move with it.
  */
@@ -44,7 +44,7 @@ export function useBinaryRounds(code: () => string | null) {
     failure.value = null;
     held = [];
     try {
-      const page = await binaryRounds({ symbol, first: PAGE });
+      const page = await listBinaryRounds({ symbol, first: PAGE });
       if (mine !== generation) return;
       rounds.value = [...(page.data ?? [])].sort(byOpensAtDesc);
     } catch (e) {

@@ -34,7 +34,14 @@ pub struct AdminReplaceWithdrawalResponse {
     summary = "Re-sign a stuck withdrawal transaction with the same nonce and a higher fee",
     security(("adminBearer" = [])),
     params(AdminReplaceWithdrawalPath),
-    responses((status = 200, description = "OK", body = AdminReplaceWithdrawalResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
+    responses(
+        (status = 200, description = "OK", body = AdminReplaceWithdrawalResponse),
+        oxb_kernel_http::openapi::Unauthorized,
+        oxb_kernel_http::openapi::PermissionRequired,
+        oxb_kernel_http::openapi::NotFound,
+        (status = 409, description = "WITHDRAWAL_NOT_PENDING", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::ValidationFailed
+    )
 )]
 pub(super) async fn admin_replace_withdrawal(
     State(cases): State<Arc<UseCases>>,

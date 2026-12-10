@@ -26,7 +26,7 @@ pub fn round_stream(symbol_code: &str) -> String {
     format!("{ROUND_EVENT}.{symbol}")
 }
 
-/// The wire shape of a round: the item of `binaryRounds` and the data of `binary.round`.
+/// The wire shape of a round: the item of `listBinaryRounds` and the data of `binary.round`.
 #[must_use]
 pub fn round_json(r: &RoundView) -> Value {
     json!({
@@ -46,7 +46,7 @@ pub fn round_json(r: &RoundView) -> Value {
     })
 }
 
-/// The wire shape of an order: the item of `myBinaryOrders` and the data of `binary.order`
+/// The wire shape of an order: the item of `listMyBinaryOrders` and the data of `binary.order`
 /// (without the member's id).
 #[must_use]
 pub fn order_json(o: &OrderView) -> Value {

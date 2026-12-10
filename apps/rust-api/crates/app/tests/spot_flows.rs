@@ -11,7 +11,8 @@
 //! - a place command delivered after the sweep released its order (past its deadline) is rejected
 //!   by the engine (`deadline_passed`) and never rests on the released hold;
 //! - the market-maker bot (PAP-13) on these use cases quotes again after a restart, and once its
-//!   bids are filled up to the inventory limit it bids no more.
+//!   bids are filled up to the inventory limit it bids no more;
+//! - `adminGetMmBot` (XAD-22) sums the bot's fills per market, as maker and as taker.
 //!
 //! The memory event log stamps records with the test's clock, so a late delivery is a clock step.
 //!
@@ -45,7 +46,9 @@ use oxb_mod_ledger::{Ledger, LedgerModule};
 use oxb_mod_marketdata::MarketdataModule;
 use oxb_mod_paper::mm_bot::{self, MmConfig, MmIndex, MmTick};
 use oxb_mod_spot::app::matching_service::{MemorySnapshotStore, ShardSettings, run_shard};
-use oxb_mod_spot::app::{Answers, Engine, Matching, PlaceSpotOrderInput, UseCases};
+use oxb_mod_spot::app::{
+    Answers, Engine, Matching, MmControl, MmSettings, PlaceSpotOrderInput, UseCases,
+};
 use oxb_mod_spot::domain::{
     Answer, EngineEvent, EngineOrder, MarketSpec, OrderRequest, OrderStatus, OrderType, Outcome,
     PLACE_CLOCK_SKEW, Side, TimeInForce,
@@ -686,4 +689,107 @@ async fn the_bot_quotes_after_a_restart_and_stops_bidding_at_its_limit() {
         "the bot is at its limit and still bids: {open:?}"
     );
     second_run.abort();
+}
+
+/// A switch that reports `member` quoting `symbols`.
+struct Switch {
+    member: Uuid,
+    symbols: Vec<String>,
+}
+
+#[async_trait]
+impl MmControl for Switch {
+    fn settings(&self) -> MmSettings {
+        MmSettings {
+            enabled: true,
+            killed: false,
+            member_id: Some(self.member),
+            symbols: self.symbols.clone(),
+        }
+    }
+
+    async fn set_killed(&self, _: bool) -> Result<(), AppError> {
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn the_bot_inventory_sums_its_fills_as_maker_and_taker() {
+    let h = harness!(Mode::Healthy);
+    let (bot, other) = (Uuid::now_v7(), Uuid::now_v7());
+    // (maker, taker, taker side, quantity): the bot buys 1.5 and 0.25, sells 0.5 and 0.125
+    let fills = [
+        (other, bot, "buy", "1.5"),
+        (bot, other, "sell", "0.25"),
+        (other, bot, "sell", "0.5"),
+        (bot, other, "buy", "0.125"),
+    ];
+    let mut tx = h.deps.db.begin().await.unwrap();
+    for (i, (maker, taker, side, quantity)) in fills.into_iter().enumerate() {
+        let n = i32::try_from(i).unwrap();
+        let recorded = spot_infra::trade(
+            &mut tx,
+            &spot_infra::NewTrade {
+                shard: i32::try_from(h.shard).unwrap(),
+                seq: 1_000_000,
+                event_index: n,
+                symbol: &h.symbol,
+                maker_order_id: -1,
+                taker_order_id: -2,
+                maker_member_id: maker,
+                taker_member_id: taker,
+                taker_side: side,
+                price: "100".into(),
+                quantity: quantity.into(),
+                quote_quantity: "1".into(),
+                maker_fee: "0".into(),
+                maker_fee_asset_id: h.usdt,
+                taker_fee: "0".into(),
+                taker_fee_asset_id: h.usdt,
+                now: h.clock.now(),
+            },
+        )
+        .await
+        .unwrap();
+        assert!(recorded);
+    }
+    tx.commit().await.unwrap();
+
+    let cases = UseCases::new(
+        h.deps.db.clone(),
+        h.deps.clock.clone(),
+        h.deps.jobs.clone(),
+        h.deps.events.clone(),
+        Arc::new(SpotLedger::new(&h.deps)),
+        Arc::new(SpotNotify::new(&h.deps)),
+        Engine {
+            matching: h.matching.clone(),
+            depth: Arc::new(SpotDepth::new(MarketdataModule::new(&h.deps).depth())),
+            shards: BTreeMap::from([(h.symbol.clone(), h.shard)]),
+            max_inflight: 1_000,
+            place_ttl: TTL,
+        },
+        h.deps.guards.clone(),
+        Arc::new(SpotAssets::new(&h.deps)),
+        Arc::new(SpotAudit::new(&h.deps)),
+    )
+    .with_mm_control(Arc::new(Switch {
+        member: bot,
+        symbols: vec!["NOFILLUSDT".into(), h.symbol.clone()],
+    }));
+    let inventory: Vec<(String, String)> = cases
+        .admin_get_mm_bot()
+        .await
+        .unwrap()
+        .inventory
+        .into_iter()
+        .map(|i| (i.symbol, i.net_base))
+        .collect();
+    assert_eq!(
+        inventory,
+        [
+            ("NOFILLUSDT".to_owned(), "0".to_owned()),
+            (h.symbol.clone(), "1.125".to_owned()),
+        ]
+    );
 }

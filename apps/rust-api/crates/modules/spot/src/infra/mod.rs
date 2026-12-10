@@ -438,6 +438,27 @@ pub async fn trades(
     .map_err(DbError::from_sqlx)
 }
 
+/// The member's net base position (bought minus sold) per market of `symbols`, one row per market
+/// with a fill, as exact decimal text (XAD-22). A self-trade cannot happen (SPT-5).
+pub async fn net_base(
+    conn: Conn<'_>,
+    member: Uuid,
+    symbols: &[String],
+) -> Result<Vec<(String, String)>, DbError> {
+    let mut guard = conn.acquire().await?;
+    sqlx::query_as(
+        "SELECT symbol, trim_scale(SUM(CASE WHEN (taker_member_id = $1) = (taker_side = 'buy') \
+           THEN quantity ELSE -quantity END))::text \
+         FROM spot_trades WHERE (maker_member_id = $1 OR taker_member_id = $1) \
+         AND symbol = ANY($2) GROUP BY symbol",
+    )
+    .bind(member)
+    .bind(symbols)
+    .fetch_all(&mut *guard)
+    .await
+    .map_err(DbError::from_sqlx)
+}
+
 // ---- Projection of the engine events (SPT-13).
 
 /// Locks the cursor of `shard` (created at 0 the first time) and returns its last sequence.

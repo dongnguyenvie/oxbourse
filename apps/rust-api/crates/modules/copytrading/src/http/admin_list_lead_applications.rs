@@ -1,4 +1,4 @@
-//! `adminLeadApplications`: `GET /v1/admin/copytrading/lead-applications` (CPY-50).
+//! `adminListLeadApplications`: `GET /v1/admin/copytrading/lead-applications` (CPY-50).
 
 use std::sync::Arc;
 
@@ -14,10 +14,10 @@ use super::admin_schemas::{
 use super::schemas::ApplicationStatus;
 use crate::app::UseCases;
 
-// The query of `adminLeadApplications`.
+// The query of `adminListLeadApplications`.
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
-pub struct AdminLeadApplicationsQuery {
+pub struct AdminListLeadApplicationsQuery {
     /// Only applications of this status
     #[serde(default)]
     status: Option<ApplicationStatus>,
@@ -33,11 +33,11 @@ pub struct AdminLeadApplicationsQuery {
 #[utoipa::path(
     get,
     path = "/admin/copytrading/lead-applications",
-    operation_id = "adminLeadApplications",
+    operation_id = "adminListLeadApplications",
     tag = "admin-copytrading",
     summary = "Lead trader applications, newest first",
     security(("adminBearer" = [])),
-    params(AdminLeadApplicationsQuery),
+    params(AdminListLeadApplicationsQuery),
     responses(
         (status = 200, description = "OK", body = PageAdminLeadApplicationBody),
         (status = 400, description = "The cursor is malformed: INVALID_CURSOR", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
@@ -46,11 +46,11 @@ pub struct AdminLeadApplicationsQuery {
         oxb_kernel_http::openapi::ValidationFailed
     )
 )]
-pub(super) async fn admin_lead_applications(
+pub(super) async fn admin_list_lead_applications(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
-    Query(q): Query<AdminLeadApplicationsQuery>,
+    Query(q): Query<AdminListLeadApplicationsQuery>,
 ) -> HttpResult<Json<PageAdminLeadApplicationBody>> {
     let page = cases
         .admin_lead_applications(

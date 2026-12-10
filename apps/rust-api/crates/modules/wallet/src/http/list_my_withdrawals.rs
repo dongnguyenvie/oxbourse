@@ -1,4 +1,4 @@
-//! `myWithdrawals`: `GET /v1/wallet/withdrawals`.
+//! `listMyWithdrawals`: `GET /v1/wallet/withdrawals`.
 
 use std::sync::Arc;
 
@@ -11,10 +11,10 @@ use utoipa::{IntoParams, ToSchema};
 use super::schemas::{Withdrawal, invalid};
 use crate::app::UseCases;
 
-// The query of `myWithdrawals`.
+// The query of `listMyWithdrawals`.
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
-pub struct MyWithdrawalsQuery {
+pub struct ListMyWithdrawalsQuery {
     /// Page size
     #[serde(default = "default_first")]
     #[param(minimum = 1, maximum = 100, default = 20)]
@@ -28,10 +28,10 @@ fn default_first() -> i64 {
     20
 }
 
-// The response of `myWithdrawals`: a page (ENG-61).
+// The response of `listMyWithdrawals`: a page (ENG-61).
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct MyWithdrawalsResponse {
+pub struct ListMyWithdrawalsResponse {
     data: Vec<Withdrawal>,
     page_info: PageInfoBody,
 }
@@ -39,18 +39,18 @@ pub struct MyWithdrawalsResponse {
 #[utoipa::path(
     get,
     path = "/wallet/withdrawals",
-    operation_id = "myWithdrawals",
+    operation_id = "listMyWithdrawals",
     tag = "wallet",
     summary = "My withdrawals, newest first",
     security(("memberBearer" = [])),
-    params(MyWithdrawalsQuery),
-    responses((status = 200, description = "OK", body = MyWithdrawalsResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
+    params(ListMyWithdrawalsQuery),
+    responses((status = 200, description = "OK", body = ListMyWithdrawalsResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
 )]
-pub(super) async fn my_withdrawals(
+pub(super) async fn list_my_withdrawals(
     State(cases): State<Arc<UseCases>>,
     MemberAuth(member): MemberAuth,
-    Query(q): Query<MyWithdrawalsQuery>,
-) -> HttpResult<Json<MyWithdrawalsResponse>> {
+    Query(q): Query<ListMyWithdrawalsQuery>,
+) -> HttpResult<Json<ListMyWithdrawalsResponse>> {
     if !(1..=100).contains(&q.first) {
         return Err(invalid("query.first", "expected number between 1 and 100").into());
     }
@@ -63,7 +63,7 @@ pub(super) async fn my_withdrawals(
             },
         )
         .await?;
-    Ok(Json(MyWithdrawalsResponse {
+    Ok(Json(ListMyWithdrawalsResponse {
         data: page.data.into_iter().map(Into::into).collect(),
         page_info: page.page_info.into(),
     }))

@@ -44,7 +44,15 @@ pub struct AdminRejectWithdrawalResponse {
     security(("adminBearer" = [])),
     params(AdminRejectWithdrawalPath),
     request_body = AdminRejectWithdrawalRequest,
-    responses((status = 200, description = "OK", body = AdminRejectWithdrawalResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
+    responses(
+        (status = 200, description = "OK", body = AdminRejectWithdrawalResponse),
+        (status = 400, description = "REASON_REQUIRED", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::Unauthorized,
+        oxb_kernel_http::openapi::PermissionRequired,
+        oxb_kernel_http::openapi::NotFound,
+        (status = 409, description = "WITHDRAWAL_NOT_PENDING", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::ValidationFailed
+    )
 )]
 pub(super) async fn admin_reject_withdrawal(
     State(cases): State<Arc<UseCases>>,

@@ -1,4 +1,4 @@
-//! `myBinaryOrders`: `GET /v1/binary/orders` (BIN-16).
+//! `listMyBinaryOrders`: `GET /v1/binary/orders` (BIN-16).
 
 use std::sync::Arc;
 
@@ -40,10 +40,10 @@ impl OrderStatusChoice {
     }
 }
 
-// The query of `myBinaryOrders`; an empty string is no filter.
+// The query of `listMyBinaryOrders`; an empty string is no filter.
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
-pub struct MyBinaryOrdersQuery {
+pub struct ListMyBinaryOrdersQuery {
     /// Page size
     #[serde(default = "default_first")]
     #[param(minimum = 1, maximum = 100, default = 20)]
@@ -133,7 +133,7 @@ impl From<OrderView> for BinaryOrderBody {
     }
 }
 
-// The response of `myBinaryOrders`: a page (ENG-61).
+// The response of `listMyBinaryOrders`: a page (ENG-61).
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[schema(as = PageBinaryOrder)]
@@ -155,17 +155,17 @@ impl From<Page<OrderView>> for PageBinaryOrderBody {
 #[utoipa::path(
     get,
     path = "/binary/orders",
-    operation_id = "myBinaryOrders",
+    operation_id = "listMyBinaryOrders",
     tag = "binary",
     summary = "The member's binary orders of one book, newest first",
     security(("memberBearer" = [])),
-    params(MyBinaryOrdersQuery),
+    params(ListMyBinaryOrdersQuery),
     responses((status = 200, description = "OK", body = PageBinaryOrderBody), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
 )]
-pub(super) async fn my_binary_orders(
+pub(super) async fn list_my_binary_orders(
     State(cases): State<Arc<UseCases>>,
     MemberAuth(m): MemberAuth,
-    Query(q): Query<MyBinaryOrdersQuery>,
+    Query(q): Query<ListMyBinaryOrdersQuery>,
 ) -> HttpResult<Json<PageBinaryOrderBody>> {
     if !(1..=FIRST_MAX).contains(&q.first) {
         return Err(AppError::validation([FieldError::new(

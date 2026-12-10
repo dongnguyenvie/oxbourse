@@ -326,7 +326,7 @@ pub trait SettlementRepository: Send + Sync {
     ) -> Result<bool, DbError>;
 }
 
-/// A round as `binaryRounds` and the `binary.round` stream show it (BIN-16). Money is in minor units
+/// A round as `listBinaryRounds` and the `binary.round` stream show it (BIN-16). Money is in minor units
 /// and prices are decimal strings without trailing zeros.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RoundView {
@@ -347,7 +347,7 @@ pub struct RoundView {
     pub down_stake: String,
 }
 
-/// An order of a member as `myBinaryOrders` and the `binary.order` event show it (BIN-16), with the
+/// An order of a member as `listMyBinaryOrders` and the `binary.order` event show it (BIN-16), with the
 /// boundaries and prices of its round.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OrderView {
@@ -374,14 +374,14 @@ pub struct OrderView {
     pub close_price: Option<String>,
 }
 
-/// What narrows `binaryRounds`; `None` is no filter.
+/// What narrows `listBinaryRounds`; `None` is no filter.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RoundQuery {
     pub symbol: Option<String>,
     pub status: Option<String>,
 }
 
-/// What narrows `myBinaryOrders`.
+/// What narrows `listMyBinaryOrders`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OrderQuery {
     /// `real` or `paper`.

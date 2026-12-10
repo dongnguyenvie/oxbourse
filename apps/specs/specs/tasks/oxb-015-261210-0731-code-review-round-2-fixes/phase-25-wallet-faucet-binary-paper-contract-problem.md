@@ -3,18 +3,21 @@ title: "OXB-15.25 Wallet, faucet, binary, paper contract: problem responses and 
 id: OXB-15.25
 kind: phase
 plan: OXB-15
-status: todo
+status: done
 area: rust
 model: sonnet
 brainstorm: no
 priority: P2
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-15-25
 blocked_by: [OXB-15.23, OXB-15.24, OXB-15.9, OXB-15.12, OXB-15.13, OXB-15.20, OXB-15.22]
 specs: [ENG-58, ENG-62, ENG-592, SEC-9, FCT-10, BIN-21]
 created: 2026-12-10
-updated: 2026-12-10
+updated: "2026-12-10"
 order: 25
+started: "2026-12-10"
+finished: "2026-12-10"
+minutes: 20
 ---
 
 # OXB-15.25 Wallet, faucet, binary, paper contract: problem responses and names; schema-names gate
@@ -57,16 +60,20 @@ Problem responses from the helper sets plus each operation's codes; `CreateFauce
 
 ## Acceptance
 
-- [ ] Finding 1 no longer holds (re-check its file:line).
-- [ ] Finding 2 no longer holds (re-check its file:line).
-- [ ] Finding 3 no longer holds (re-check its file:line).
+- [x] Finding 1 no longer holds (re-check its file:line).
+- [x] Finding 2 no longer holds (re-check its file:line).
+- [x] Finding 3 no longer holds (re-check its file:line).
 
 ## Gates
 
-- [ ] `pnpm gates:rust`
-- [ ] `pnpm format:check`
-- [ ] `pnpm --filter web check-types`
-- [ ] `pnpm check:api:web`
+- [x] `pnpm gates:rust`
+- [x] `pnpm format:check`
+- [x] `pnpm --filter web check-types`
+- [x] `pnpm check:api:web`
 
 ## Notes
 
+## Log
+
+- 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 20m: Problem responses listed for wallet, faucet, binary, paper and spot place/cancel; faucet and MM-bot answers named FooBarResponse (adminGetFaucetStats and adminSetFaucetPaused now answer { stats }; start/stop answer { mmBot }); 8 list operations renamed with web callers; MM inventory from one aggregate query; check:schema-names checks operation ids, admin paths, response names and missing 4xx, and the operation generator lists them. Gates: gates:rust, gen:check, web check-types pass; cargo test of app + 7 modules with Postgres passes (app integration 174, module unit 97). Not from this ticket: node --test tools/checks.test.mjs has a failing check:enums fixture (no faucet.constant.ts).
