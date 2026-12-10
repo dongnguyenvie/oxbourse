@@ -84,7 +84,8 @@ impl BinaryLedger for BinaryLedgerAdapter {
     }
 
     async fn asset_id(&self, _conn: Conn<'_>, code: &str) -> Result<Option<Uuid>, AppError> {
-        Ok(self.assets.enabled(code).await?.map(|a| a.id))
+        // Settlement of staked orders ignores `enabled` (BIN-13, BIN-14).
+        Ok(self.assets.any(code).await?.map(|(a, _)| a.id))
     }
 
     async fn post_payout(&self, tx: &mut Tx<'_>, payout: &Payout) -> Result<(), AppError> {
