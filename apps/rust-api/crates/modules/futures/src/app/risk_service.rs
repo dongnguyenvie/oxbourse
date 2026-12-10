@@ -9,8 +9,13 @@
 //!   [`Liquidator`] with the open positions as stored, whose `CancelAll` and close commands are
 //!   appended to `cmd.perp.<shard>` under their message ids (RSK-20, RSK-24, EXC-21); the end of a
 //!   liquidation order on `evt.perp.<shard>` (filled, IOC remainder expired, rejected) frees the
-//!   member for the next stage ([`Liquidator::on_order_ended`]). Liquidation fills settle in the
-//!   futures projector (RSK-25, FUT-13); a liquidation expires the member's conditional orders.
+//!   member for the next stage ([`Liquidator::on_order_ended`]), and so does the record of any
+//!   later command, the engine having ended the IOC or market close by then. A stage whose
+//!   commands were not appended is undone ([`Liquidator::revert`]), and one whose close append
+//!   failed is appended again under its message ids on the next tick (RSK-28). The state lock is
+//!   held around the state mutation only, never across a database or log call. Liquidation fills
+//!   settle in the futures projector (RSK-25, FUT-13); a liquidation expires the member's
+//!   conditional orders.
 //! - triggers (FUT-6, FUT-7, FUT-19): on each new mark tick and on each record of
 //!   `evt.perp.<shard>` with a trade (its last price), the symbol's [`TriggerBook`] is rebuilt from
 //!   the stored untriggered orders, evaluated on the tick against the open positions, and its
@@ -46,9 +51,10 @@ use oxb_engine_matching::{
     Symbol, Ticks, TimeInForce as EngineTif,
 };
 use oxb_engine_risk::{
-    Conditional, ContractUnits, Execution, FundingConfig, Isolated, Liquidation, LiquidationConfig,
-    LiquidationStage, Liquidator, MarginTiers, MarkConfig, OrderSize, PositionBook, PriceTick,
-    ShortfallPolicy, TriggerAction, TriggerCancel, TriggerKind, WorkingType, is_liquidation_order,
+    Conditional, ContractUnits, Episode, Execution, FundingConfig, Isolated, Liquidation,
+    LiquidationConfig, LiquidationStage, Liquidator, MarginTiers, MarkConfig, OrderSize,
+    PositionBook, PriceTick, ShortfallPolicy, TriggerAction, TriggerCancel, TriggerKind,
+    WorkingType, is_liquidation_order,
 };
 use oxb_infra_eventlog::{EventLog, Subject};
 use oxb_infra_index::IndexLog;
@@ -101,9 +107,138 @@ pub(super) struct LiqSymbol {
     pub(super) last_mark: Option<cross::RecordedMark>,
     /// The liquidators of the hedge positions (RSK-53).
     pub(super) hedge: hedge::HedgeLiquidators,
+    /// The liquidation orders in flight, until their end (RSK-28).
+    pub(super) sent: BTreeMap<OrderId, Sent>,
 }
 
-type LiqState = Arc<Mutex<BTreeMap<String, LiqSymbol>>>;
+/// A liquidation order in flight (RSK-28): its side, the stage as decided, and the sequence of
+/// its close in `cmd.perp.<shard>` once an append stored it (`None`: not yet, or an append that
+/// failed, sent again on the next tick under the same message ids).
+#[derive(Debug, Clone)]
+pub(super) struct Sent {
+    pub(super) side: PositionSide,
+    pub(super) liquidation: Liquidation,
+    pub(super) close_seq: Option<u64>,
+}
+
+impl LiqSymbol {
+    fn liquidator(&self, side: PositionSide) -> Option<&Liquidator> {
+        match side {
+            PositionSide::Both => Some(&self.liquidator),
+            _ => self.hedge.side(side),
+        }
+    }
+
+    fn liquidator_mut(&mut self, side: PositionSide) -> Option<&mut Liquidator> {
+        match side {
+            PositionSide::Both => Some(&mut self.liquidator),
+            _ => self.hedge.side_mut(side),
+        }
+    }
+
+    /// The episodes as they are, by side and member: what a stage that never went out goes back
+    /// to (RSK-28).
+    pub(super) fn episodes(&self) -> BTreeMap<(PositionSide, MemberId), Episode> {
+        let mut out = BTreeMap::new();
+        for side in [PositionSide::Both, PositionSide::Long, PositionSide::Short] {
+            if let Some(l) = self.liquidator(side) {
+                out.extend(l.episodes().map(|(m, e)| ((side, m), e)));
+            }
+        }
+        out
+    }
+
+    /// Liquidation `l` of `side` was decided: in flight until its end.
+    pub(super) fn started(&mut self, side: PositionSide, l: &Liquidation) {
+        self.sent.insert(
+            l.order_id,
+            Sent {
+                side,
+                liquidation: l.clone(),
+                close_seq: None,
+            },
+        );
+    }
+
+    /// Liquidation `l` of `side` never went out: its member's episode goes back to the one in
+    /// `before`, the episodes ahead of its tick (RSK-28).
+    pub(super) fn revert(
+        &mut self,
+        side: PositionSide,
+        l: &Liquidation,
+        before: &BTreeMap<(PositionSide, MemberId), Episode>,
+    ) {
+        self.sent.remove(&l.order_id);
+        let previous = before.get(&(side, l.member)).copied();
+        if let Some(liquidator) = self.liquidator_mut(side) {
+            liquidator.revert(l.member, l.order_id, previous);
+        }
+    }
+
+    /// Liquidation order `id` ended, or was replaced by an ADL (RSK-24, RSK-52).
+    pub(super) fn end_order(&mut self, id: OrderId) {
+        self.sent.remove(&id);
+        if !self.liquidator.on_order_ended(id) {
+            self.hedge.on_order_ended(id);
+        }
+    }
+
+    /// The close of order `id` is stored at `close_seq`; `read` is how far the shard's event log
+    /// has been read: an order whose record was read already has ended (RSK-28).
+    pub(super) fn appended(&mut self, id: OrderId, close_seq: u64, read: Option<u64>) {
+        if let Some(sent) = self.sent.get_mut(&id) {
+            sent.close_seq = Some(close_seq);
+        }
+        if read.is_some_and(|r| r >= close_seq) {
+            self.end_order(id);
+        }
+    }
+
+    /// The shard's event log is read through `seq`: the engine has run every command up to it, and
+    /// an IOC or market close ends within its command, so each order whose close is at or below it
+    /// ended, its end event seen or not (RSK-28).
+    pub(super) fn read_through(&mut self, seq: u64) {
+        let done: Vec<OrderId> = self
+            .sent
+            .iter()
+            .filter(|(_, s)| s.close_seq.is_some_and(|c| c <= seq))
+            .map(|(id, _)| *id)
+            .collect();
+        for id in done {
+            self.end_order(id);
+        }
+    }
+
+    /// The orders in flight whose close no append stored yet, to append again (RSK-28).
+    pub(super) fn unsent(&self) -> Vec<Sent> {
+        self.sent
+            .values()
+            .filter(|s| s.close_seq.is_none())
+            .cloned()
+            .collect()
+    }
+}
+
+/// The liquidation state of the service (RSK-28): each symbol's, and per shard how far
+/// [`follow_ends`] has read `evt.perp.<shard>` (its cursor: a restarted follower goes on from it,
+/// so no order end is skipped).
+#[derive(Default)]
+pub(super) struct Liq {
+    pub(super) symbols: BTreeMap<String, LiqSymbol>,
+    pub(super) ends: BTreeMap<u32, u64>,
+}
+
+impl Liq {
+    /// `evt.perp.<shard>` is read through `seq` ([`LiqSymbol::read_through`]).
+    pub(super) fn read_through(&mut self, shard: u32, seq: u64) {
+        self.ends.insert(shard, seq);
+        for s in self.symbols.values_mut().filter(|s| s.shard == shard) {
+            s.read_through(seq);
+        }
+    }
+}
+
+type LiqState = Arc<Mutex<Liq>>;
 
 /// Wall clock, ms since the Unix epoch.
 fn now_ms() -> u64 {
@@ -244,9 +379,11 @@ pub async fn run_risk(
         shortfall: ShortfallPolicy::Adl,
     };
     let first_seq = now_ms().checked_shl(16).unwrap_or(0) & !oxb_engine_risk::LIQUIDATION_ORDER_BIT;
-    let mut state = BTreeMap::new();
+    let mut state = Liq::default();
     for m in &markets {
-        state.insert(m.market.symbol.clone(), liq_symbol(m, config, first_seq)?);
+        state
+            .symbols
+            .insert(m.market.symbol.clone(), liq_symbol(m, config, first_seq)?);
     }
     let state: LiqState = Arc::new(Mutex::new(state));
     for m in &markets {
@@ -314,11 +451,13 @@ fn liq_symbol(
         liquidator: Liquidator::restore(config, first_seq, []),
         last_mark: None,
         hedge: hedge::HedgeLiquidators::new(config, first_seq),
+        sent: BTreeMap::new(),
     })
 }
 
 /// Follows `symbol`'s mark log from its end: each tick runs the liquidator over the open
-/// positions and appends its commands (RSK-20, RSK-24).
+/// positions and appends its commands (RSK-20, RSK-24). The state lock is taken around each state
+/// mutation only, never across a database or log call (RSK-28).
 async fn follow_marks(
     log: &Arc<dyn EventLog>,
     cases: &UseCases,
@@ -331,113 +470,58 @@ async fn follow_marks(
     while let Some(record) = reader.next().await {
         let record = record.map_err(AppError::internal)?;
         let tick: MarkTick = serde_json::from_slice(&record.payload).map_err(AppError::internal)?;
+        // the closes an append left unknown, appended again first under their message ids
+        resend_unsent(log.as_ref(), state, symbol).await?;
         let positions = positions_of(cases, symbol).await?;
         let holders = cases.cross_accounts(symbol).await?;
         let hedged = hedge::hedge_positions(cases, symbol).await?;
         let mut triggers = trigger_books(&cases.trigger_orders(symbol).await?);
-        let mut state = state.lock().await;
-        let Some(s) = state.get_mut(symbol) else {
-            return Ok(());
-        };
-        s.last_mark = Some(cross::RecordedMark {
-            mark: tick.mark_price,
-            seq: record.seq,
-        });
-        // the cross accounts weighed as a whole (RSK-51), at the marks recorded with every
-        // decision of the tick (RSK-54)
-        let marks = cross::mark_set(&state);
-        let cross = cross::verdicts(&state, symbol, &holders, &marks)?;
-        let Some(s) = state.get_mut(symbol) else {
-            return Ok(());
-        };
         let price_tick = PriceTick {
             source: WorkingType::Mark,
             price: Ticks(tick.mark_price),
             seq: record.seq,
         };
-        let mut liquidations: Vec<(PositionSide, Liquidation)> = s
-            .liquidator
-            .on_mark_with(
-                price_tick,
-                &s.tiers,
-                s.units,
-                &positions,
-                &cross.both,
-                &mut triggers.both,
-            )
-            .map_err(AppError::internal)?
-            .into_iter()
-            .map(|l| (PositionSide::Both, l))
-            .collect();
-        liquidations.extend(s.hedge.on_mark(
+        let Some(decided) = decide_tick(
+            state,
+            symbol,
             price_tick,
-            &s.tiers,
-            s.units,
-            &hedged,
-            &cross,
+            (&positions, &hedged, &holders),
             &mut triggers,
-        )?);
-        let decisions = adl::DecisionLog { log: log.as_ref() };
-        // the fund as the tick's market closes would draw on it (RSK-52), read once if needed
+        )
+        .await?
+        else {
+            return Ok(());
+        };
+        let t = TickRun {
+            log: log.as_ref(),
+            cases,
+            state,
+            symbol,
+            decided: &decided,
+            positions: &positions,
+            hedged: &hedged,
+        };
         let mut fund: Option<i128> = None;
-        for (side, l) in &liquidations {
-            if !l.cancelled_triggers.is_empty() {
-                cases
-                    .expire_member_triggers(symbol, Uuid::from_u128(l.member.0), *side)
-                    .await?;
-            }
-            let mut weighed = None;
-            if l.stage == LiquidationStage::FullMarket {
-                let held = match fund {
-                    Some(f) => f,
-                    None => cases.insurance_balance(symbol).await?,
-                };
-                let w = adl::decide(s, &marks, *side, l, &positions, &hedged, &cross, held)?;
-                // a market close draws its deficit from the fund; an ADL nothing
-                fund = Some(if w.adl.is_some() {
-                    held
-                } else {
-                    held - w.deficit
-                });
-                weighed = Some(w);
-            }
-            let is_cross = match side {
-                PositionSide::Both => cross.both.contains_key(&l.member),
-                PositionSide::Long => cross.long.contains_key(&l.member),
-                PositionSide::Short => cross.short.contains_key(&l.member),
-            };
-            if let Some((execution, record)) = weighed.and_then(|w| w.adl) {
-                decisions.append(&record).await?;
-                append_adl_cancel(log.as_ref(), s, l).await?;
-                // no order goes to the book: the episode goes on at the next tick
-                match side {
-                    PositionSide::Both => {
-                        s.liquidator.on_order_ended(l.order_id);
+        let mut queue = decided.liquidations.iter();
+        while let Some((side, l)) = queue.next() {
+            if let Err(failed) = t.liquidate(*side, l, &mut fund).await {
+                // the stages of the tick not sent go back to the episodes before it
+                let mut liq = state.lock().await;
+                if let Some(s) = liq.symbols.get_mut(symbol) {
+                    if failed.undo {
+                        s.revert(*side, l, &decided.before);
                     }
-                    _ => s.hedge.end(*side, l.order_id),
-                }
-                match cases.apply_adl(&execution).await {
-                    Ok(applied) => {
-                        tracing::warn!(%symbol, member_id = l.member.0, side = side.as_str(),
-                        lots = applied.map_or(0, |a| a.lots), "risk: auto-deleveraged")
+                    for (side, l) in queue {
+                        s.revert(*side, l, &decided.before);
                     }
-                    // decided again on the next tick from the positions as they are then
-                    Err(e) => tracing::error!(%symbol, id = %execution.id, error = %e,
-                        "risk: ADL not applied"),
                 }
-                continue;
+                return Err(failed.error);
             }
-            decisions
-                .append(&adl::RiskDecision::liquidation(
-                    symbol, &marks, *side, l, is_cross,
-                ))
-                .await?;
-            append_liquidation(log.as_ref(), s, l).await?;
         }
         run_triggers(
             cases,
             symbol,
-            s.units,
+            decided.units,
             (&positions, &hedged),
             triggers,
             price_tick,
@@ -445,6 +529,240 @@ async fn follow_marks(
         .await?;
         if let Err(e) = cases.resend_triggered(symbol).await {
             tracing::warn!(%symbol, error = %e, "risk: fired orders not sent again");
+        }
+    }
+    Ok(())
+}
+
+/// What one mark tick decided, under the state lock (RSK-24, RSK-51, RSK-54).
+struct Decided {
+    shard: u32,
+    engine_symbol: Symbol,
+    units: ContractUnits,
+    marks: cross::MarkSet,
+    cross: cross::CrossVerdicts,
+    liquidations: Vec<(PositionSide, Liquidation)>,
+    /// The episodes ahead of the tick, for a stage that never goes out (RSK-28).
+    before: BTreeMap<(PositionSide, MemberId), Episode>,
+}
+
+/// Runs the tick through the symbol's liquidators under the state lock, with nothing awaited but
+/// the lock: each liquidation is in flight from here ([`LiqSymbol::started`]). `None` for a
+/// symbol the service does not hold.
+async fn decide_tick(
+    state: &LiqState,
+    symbol: &str,
+    price_tick: PriceTick,
+    (positions, hedged, holders): (
+        &BTreeMap<MemberId, Isolated>,
+        &hedge::HedgePositions,
+        &[super::CrossHolder],
+    ),
+    triggers: &mut hedge::SideBooks,
+) -> Result<Option<Decided>, AppError> {
+    let mut liq = state.lock().await;
+    let Some(s) = liq.symbols.get_mut(symbol) else {
+        return Ok(None);
+    };
+    s.last_mark = Some(cross::RecordedMark {
+        mark: price_tick.price.0,
+        seq: price_tick.seq,
+    });
+    // the cross accounts weighed as a whole (RSK-51), at the marks recorded with every decision
+    // of the tick (RSK-54)
+    let marks = cross::mark_set(&liq.symbols);
+    let cross = cross::verdicts(&liq.symbols, symbol, holders, &marks)?;
+    let Some(s) = liq.symbols.get_mut(symbol) else {
+        return Ok(None);
+    };
+    let before = s.episodes();
+    let mut liquidations: Vec<(PositionSide, Liquidation)> = s
+        .liquidator
+        .on_mark_with(
+            price_tick,
+            &s.tiers,
+            s.units,
+            positions,
+            &cross.both,
+            &mut triggers.both,
+        )
+        .map_err(AppError::internal)?
+        .into_iter()
+        .map(|l| (PositionSide::Both, l))
+        .collect();
+    match s
+        .hedge
+        .on_mark(price_tick, &s.tiers, s.units, hedged, &cross, triggers)
+    {
+        Ok(more) => liquidations.extend(more),
+        Err(e) => {
+            for (side, l) in &liquidations {
+                s.revert(*side, l, &before);
+            }
+            return Err(e);
+        }
+    }
+    for (side, l) in &liquidations {
+        s.started(*side, l);
+    }
+    Ok(Some(Decided {
+        shard: s.shard,
+        engine_symbol: s.symbol.clone(),
+        units: s.units,
+        marks,
+        cross,
+        liquidations,
+        before,
+    }))
+}
+
+/// A liquidation that failed: `undo` when none of its commands can have reached the book.
+struct Failed {
+    error: AppError,
+    undo: bool,
+}
+
+impl Failed {
+    fn undo(error: AppError) -> Self {
+        Self { error, undo: true }
+    }
+}
+
+/// The calls of one mark tick's liquidations.
+struct TickRun<'a> {
+    log: &'a dyn EventLog,
+    cases: &'a UseCases,
+    state: &'a LiqState,
+    symbol: &'a str,
+    decided: &'a Decided,
+    positions: &'a BTreeMap<MemberId, Isolated>,
+    hedged: &'a hedge::HedgePositions,
+}
+
+impl TickRun<'_> {
+    /// Expires the member's conditional orders, weighs a market close against the fund (RSK-52),
+    /// records the decision (RSK-54) and appends the commands (RSK-24). `fund` is the fund as the
+    /// tick's market closes draw on it, read once if needed.
+    async fn liquidate(
+        &self,
+        side: PositionSide,
+        l: &Liquidation,
+        fund: &mut Option<i128>,
+    ) -> Result<(), Failed> {
+        let (cases, symbol, d) = (self.cases, self.symbol, self.decided);
+        if !l.cancelled_triggers.is_empty() {
+            cases
+                .expire_member_triggers(symbol, Uuid::from_u128(l.member.0), side)
+                .await
+                .map_err(Failed::undo)?;
+        }
+        let mut weighed = None;
+        if l.stage == LiquidationStage::FullMarket {
+            let held = match *fund {
+                Some(f) => f,
+                None => cases
+                    .insurance_balance(symbol)
+                    .await
+                    .map_err(Failed::undo)?,
+            };
+            let w = {
+                let liq = self.state.lock().await;
+                let Some(s) = liq.symbols.get(symbol) else {
+                    return Ok(());
+                };
+                adl::decide(
+                    s,
+                    &d.marks,
+                    side,
+                    l,
+                    self.positions,
+                    self.hedged,
+                    &d.cross,
+                    held,
+                )
+                .map_err(Failed::undo)?
+            };
+            // a market close draws its deficit from the fund; an ADL nothing
+            *fund = Some(if w.adl.is_some() {
+                held
+            } else {
+                held - w.deficit
+            });
+            weighed = Some(w);
+        }
+        let is_cross = match side {
+            PositionSide::Both => d.cross.both.contains_key(&l.member),
+            PositionSide::Long => d.cross.long.contains_key(&l.member),
+            PositionSide::Short => d.cross.short.contains_key(&l.member),
+        };
+        let decisions = adl::DecisionLog { log: self.log };
+        let commands = (d.shard, &d.engine_symbol);
+        if let Some((execution, record)) = weighed.and_then(|w| w.adl) {
+            decisions.append(&record).await.map_err(Failed::undo)?;
+            append_command(self.log, commands, &l.cancel_msg_id(symbol), l.cancel)
+                .await
+                .map_err(Failed::undo)?;
+            // no order goes to the book: the episode goes on at the next tick
+            if let Some(s) = self.state.lock().await.symbols.get_mut(symbol) {
+                s.end_order(l.order_id);
+            }
+            match cases.apply_adl(&execution).await {
+                Ok(applied) => {
+                    tracing::warn!(%symbol, member_id = l.member.0, side = side.as_str(),
+                    lots = applied.map_or(0, |a| a.lots), "risk: auto-deleveraged")
+                }
+                // decided again on the next tick from the positions as they are then
+                Err(e) => tracing::error!(%symbol, id = %execution.id, error = %e,
+                    "risk: ADL not applied"),
+            }
+            return Ok(());
+        }
+        decisions
+            .append(&adl::RiskDecision::liquidation(
+                symbol, &d.marks, side, l, is_cross,
+            ))
+            .await
+            .map_err(Failed::undo)?;
+        tracing::warn!(%symbol, member_id = l.member.0, stage = ?l.stage, ratio_bps = ?l.ratio_bps,
+            order = l.order_id.0, "risk: liquidation");
+        // a CancelAll alone changes no position: a stage whose cancel failed is decided again
+        append_command(self.log, commands, &l.cancel_msg_id(symbol), l.cancel)
+            .await
+            .map_err(Failed::undo)?;
+        // a failed close append has an unknown outcome: in flight, appended again next tick
+        let close_seq = append_command(self.log, commands, &l.close_msg_id(symbol), l.close)
+            .await
+            .map_err(|error| Failed { error, undo: false })?;
+        let mut liq = self.state.lock().await;
+        let read = liq.ends.get(&d.shard).copied();
+        if let Some(s) = liq.symbols.get_mut(symbol) {
+            s.appended(l.order_id, close_seq, read);
+        }
+        Ok(())
+    }
+}
+
+/// Appends again, under their message ids, the cancel and close of every order in flight on
+/// `symbol` whose close no append stored (RSK-28); the log keeps each id once (EXC-21).
+async fn resend_unsent(log: &dyn EventLog, state: &LiqState, symbol: &str) -> Result<(), AppError> {
+    let (unsent, shard, engine_symbol) = {
+        let liq = state.lock().await;
+        let Some(s) = liq.symbols.get(symbol) else {
+            return Ok(());
+        };
+        (s.unsent(), s.shard, s.symbol.clone())
+    };
+    for sent in unsent {
+        let l = &sent.liquidation;
+        let commands = (shard, &engine_symbol);
+        append_command(log, commands, &l.cancel_msg_id(symbol), l.cancel).await?;
+        let close_seq = append_command(log, commands, &l.close_msg_id(symbol), l.close).await?;
+        tracing::warn!(%symbol, order = l.order_id.0, side = sent.side.as_str(),
+            "risk: liquidation close appended again");
+        let mut liq = state.lock().await;
+        let read = liq.ends.get(&shard).copied();
+        if let Some(s) = liq.symbols.get_mut(symbol) {
+            s.appended(l.order_id, close_seq, read);
         }
     }
     Ok(())
@@ -603,54 +921,30 @@ pub(super) fn trigger_decision(action: TriggerAction) -> Option<TriggerDecision>
     }
 }
 
-/// Appends the `CancelAll` of a liquidation an ADL replaced (RSK-52), under the liquidation's
-/// cancel message id; its close is not sent.
-async fn append_adl_cancel(
+/// Appends one book command of a liquidation to `cmd.perp.<shard>` under `msg_id` (RSK-24,
+/// EXC-21); the sequence it is stored at, earlier for a message id the log holds already.
+async fn append_command(
     log: &dyn EventLog,
-    s: &LiqSymbol,
-    l: &Liquidation,
-) -> Result<(), AppError> {
-    let subject = Subject::cmd(PERP_ENGINE, s.shard).map_err(AppError::internal)?;
+    (shard, symbol): (u32, &Symbol),
+    msg_id: &str,
+    command: Command,
+) -> Result<u64, AppError> {
+    let subject = Subject::cmd(PERP_ENGINE, shard).map_err(AppError::internal)?;
     let bytes = codec::encode_command(&ShardCommand::Book {
-        symbol: s.symbol.clone(),
-        command: l.cancel,
+        symbol: symbol.clone(),
+        command,
     })
     .map_err(AppError::internal)?;
-    log.append(&subject, &l.cancel_msg_id(s.symbol.as_str()), &bytes, None)
+    log.append(&subject, msg_id, &bytes, None)
         .await
-        .map_err(AppError::internal)?;
-    Ok(())
+        .map(|a| a.seq())
+        .map_err(AppError::internal)
 }
 
-/// Appends a liquidation's `CancelAll` then its close to `cmd.perp.<shard>` (RSK-24).
-async fn append_liquidation(
-    log: &dyn EventLog,
-    s: &LiqSymbol,
-    l: &Liquidation,
-) -> Result<(), AppError> {
-    let subject = Subject::cmd(PERP_ENGINE, s.shard).map_err(AppError::internal)?;
-    let symbol = s.symbol.as_str();
-    tracing::warn!(%symbol, member_id = l.member.0, stage = ?l.stage, ratio_bps = ?l.ratio_bps,
-        order = l.order_id.0, "risk: liquidation");
-    for (msg_id, command) in [
-        (l.cancel_msg_id(symbol), l.cancel),
-        (l.close_msg_id(symbol), l.close),
-    ] {
-        let bytes = codec::encode_command(&ShardCommand::Book {
-            symbol: s.symbol.clone(),
-            command,
-        })
-        .map_err(AppError::internal)?;
-        log.append(&subject, &msg_id, &bytes, None)
-            .await
-            .map_err(AppError::internal)?;
-    }
-    Ok(())
-}
-
-/// Follows `evt.perp.<shard>` from its end: a liquidation order that ended frees its member for
-/// the next stage (RSK-24); the last trade price of a record is a `last` tick of the symbol's
-/// trigger book (FUT-6).
+/// Follows `evt.perp.<shard>` from its cursor (the log's end at the first start, RSK-28): a
+/// liquidation order that ended, or whose close the engine has run, frees its member for the next
+/// stage (RSK-24); the last trade price of a record is a `last` tick of the symbol's trigger book
+/// (FUT-6). The lock is taken around the state mutation only.
 async fn follow_ends(
     log: &Arc<dyn EventLog>,
     cases: &UseCases,
@@ -658,66 +952,78 @@ async fn follow_ends(
     shard: u32,
 ) -> Result<(), AppError> {
     let subject = Subject::evt(PERP_ENGINE, shard).map_err(AppError::internal)?;
-    let from = log.last_seq(&subject).await.map_err(AppError::internal)? + 1;
+    let cursor = state.lock().await.ends.get(&shard).copied();
+    let from = match cursor {
+        Some(read) => read + 1,
+        None => {
+            let last = log.last_seq(&subject).await.map_err(AppError::internal)?;
+            state.lock().await.read_through(shard, last);
+            last + 1
+        }
+    };
     let mut reader = log.read(&subject, from).await.map_err(AppError::internal)?;
     while let Some(record) = reader.next().await {
         let record = record.map_err(AppError::internal)?;
         let batch = codec::decode_batch(&record.payload).map_err(AppError::internal)?;
-        let (Some(symbol), Outcome::Events(events)) = (batch.symbol, batch.outcome) else {
-            continue;
+        let (symbol, events) = match (batch.symbol, batch.outcome) {
+            (Some(symbol), Outcome::Events(events)) => (Some(symbol), events),
+            _ => (None, Vec::new()),
+        };
+        let ended = events.iter().filter_map(|e| match *e {
+            Event::OrderCancelled { id, .. }
+            | Event::OrderDone { id, .. }
+            | Event::OrderRejected { id, .. }
+                if is_liquidation_order(id) =>
+            {
+                Some(id)
+            }
+            _ => None,
+        });
+        let units = {
+            let mut liq = state.lock().await;
+            let s = symbol
+                .as_ref()
+                .and_then(|symbol| liq.symbols.get_mut(symbol.as_str()));
+            let units = s.map(|s| {
+                for id in ended {
+                    s.end_order(id);
+                }
+                s.units
+            });
+            liq.read_through(shard, record.seq);
+            units
         };
         let last = events.iter().rev().find_map(|e| match e {
             Event::Trade(t) => Some(t.price),
             _ => None,
         });
-        if let Some(price) = last {
-            let units = state.lock().await.get(symbol.as_str()).map(|s| s.units);
-            if let Some(units) = units {
-                let positions = positions_of(cases, symbol.as_str()).await?;
-                let hedged = hedge::hedge_positions(cases, symbol.as_str()).await?;
-                let triggers = trigger_books(&cases.trigger_orders(symbol.as_str()).await?);
-                let tick = PriceTick {
-                    source: WorkingType::Contract,
-                    price,
-                    seq: record.seq,
-                };
-                run_triggers(
-                    cases,
-                    symbol.as_str(),
-                    units,
-                    (&positions, &hedged),
-                    triggers,
-                    tick,
-                )
-                .await?;
-            }
-        }
-        let ended: Vec<OrderId> = events
-            .iter()
-            .filter_map(|e| match *e {
-                Event::OrderCancelled { id, .. }
-                | Event::OrderDone { id, .. }
-                | Event::OrderRejected { id, .. }
-                    if is_liquidation_order(id) =>
-                {
-                    Some(id)
-                }
-                _ => None,
-            })
-            .collect();
-        if ended.is_empty() {
-            continue;
-        }
-        let mut state = state.lock().await;
-        if let Some(s) = state.get_mut(symbol.as_str()) {
-            for id in ended {
-                if !s.liquidator.on_order_ended(id) {
-                    s.hedge.on_order_ended(id);
-                }
+        if let (Some(symbol), Some(units), Some(price)) = (symbol, units, last) {
+            let tick = PriceTick {
+                source: WorkingType::Contract,
+                price,
+                seq: record.seq,
+            };
+            // a failure skips this last-price tick, never the order ends of the log
+            if let Err(e) = last_price_triggers(cases, symbol.as_str(), units, tick).await {
+                tracing::warn!(%symbol, seq = record.seq, error = %e,
+                    "risk: last-price triggers not evaluated");
             }
         }
     }
     Ok(())
+}
+
+/// Evaluates `symbol`'s trigger books on a last-price tick (FUT-6, FUT-19).
+async fn last_price_triggers(
+    cases: &UseCases,
+    symbol: &str,
+    units: ContractUnits,
+    tick: PriceTick,
+) -> Result<(), AppError> {
+    let positions = positions_of(cases, symbol).await?;
+    let hedged = hedge::hedge_positions(cases, symbol).await?;
+    let triggers = trigger_books(&cases.trigger_orders(symbol).await?);
+    run_triggers(cases, symbol, units, (&positions, &hedged), triggers, tick).await
 }
 
 /// The futures positions as the funding feed's [`FundingPositions`] (RSK-31, RSK-34).
