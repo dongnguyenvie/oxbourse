@@ -364,10 +364,13 @@ fn uuid() -> String {
 
 #[tokio::test]
 async fn auth_flows_on_the_booted_app() {
-    let Ok(db) = std::env::var("TEST_DATABASE_URL") else {
+    // a database of its own: it sleeps through real cooldowns, so it runs beside other suites
+    // (ENG-607) and its workers must claim only its own jobs
+    let Some(own) = oxb_kernel_testkit::isolated_db().await else {
         eprintln!("TEST_DATABASE_URL is not set: skipped");
         return;
     };
+    let db = own.url().to_owned();
     let logs = Logs::default();
     tracing_subscriber::fmt()
         .with_writer(logs.clone())
@@ -391,6 +394,7 @@ async fn auth_flows_on_the_booted_app() {
     oauth_sign_in_and_link(port, &db, &logs).await;
 
     task.abort();
+    own.drop_database().await;
 }
 
 async fn sign_up(port: u16, logs: &Logs, email: &str, dev: &str) -> Value {
