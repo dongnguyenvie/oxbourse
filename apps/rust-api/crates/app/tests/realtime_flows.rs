@@ -291,9 +291,12 @@ async fn realtime_flows_on_two_instances() {
         "the subprotocol is echoed, never the token"
     );
 
-    // 2. Refusals before the upgrade: missing, malformed, expired, revoked.
-    let r = tokio_tungstenite::connect_async(format!("ws://{aa}/v1/realtime")).await;
-    assert_eq!(refused(r), 401, "no token");
+    // 2. No token opens an anonymous socket (public market streams only). A token that is
+    // malformed, expired or revoked is refused before the upgrade, never made anonymous.
+    let (_anonymous, resp) = tokio_tungstenite::connect_async(format!("ws://{aa}/v1/realtime"))
+        .await
+        .expect("no token connects anonymously");
+    assert_eq!(resp.status().as_u16(), 101);
     assert_eq!(refused(open(aa, "not-a-jwt").await), 401, "malformed token");
     let expired = mint(&jwt, &user, s1, chrono::TimeDelta::seconds(-120));
     assert_eq!(refused(open(aa, &expired).await), 401, "expired token");

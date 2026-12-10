@@ -210,7 +210,7 @@ baseline once, while it has no deployed database (§3.7).
 | `apps/specs/specs/tasks/bp-*` | Remove (old plans) |
 | `mockups/boilerplate-redesign.html`, `docs/design-guidelines.md` palette | Replace with the new design |
 | `apps/rust-api` | Keep; rename the `oxb_` crate prefix (ENG-595) in one commit (`docs/rust-api-architecture.md`) |
-| `.github/workflows/api-image.yml`, `apps/rust-api/Dockerfile`, `docker-compose.*`, `.env*.example` | Keep, rename |
+| `.github/workflows/ci.yml`, `apps/rust-api/Dockerfile`, `docker-compose.*`, `.env*.example` | Keep, rename |
 
 ## 3. Procedure
 
@@ -262,7 +262,7 @@ Gate: `pnpm task check`, `pnpm task list` (empty board).
 | Mobile identity | `app.json` (`name`, `slug`, `owner`, `scheme`, bundle id, package, colours, `extra.eas.projectId` → new EAS project), `eas.json` (API URLs), `src/core/brand.ts` (scheme, app id `com.example.boilerplate`, storage prefix `app.`), `src/shared/theme/colors.ts`; icons with `pnpm --filter mobile brand:assets` |
 | Web identity | `i18n/locales/{en,vi}.json` `brand.name`, `app/assets/css/main.css` tokens |
 | Email | `packages/email/src/theme.ts`, footer and copy in `templates/`, then `pnpm --filter @repo/email export:rust` |
-| CI | `.github/workflows/api-image.yml` image name |
+| CI | `.github/workflows/ci.yml` (no names to change; it pushes no image) |
 | Accounts | New Sentry and PostHog projects, Google client id, S3 bucket, SMTP / SES, store accounts: values in the `.env` files, never in code (ENG-75..78, ENG-591) |
 
 ```sh
