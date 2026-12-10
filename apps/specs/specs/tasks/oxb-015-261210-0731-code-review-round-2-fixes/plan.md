@@ -92,6 +92,7 @@ Wave 1 (no blockers): 15.1, 15.6, 15.8, 15.10, 15.13, 15.14, 15.17, 15.29. The d
 | [OXB-15.49](./phase-49-smooth-order-book-and-live-panels) | Smooth order book and live panels | web | sonnet | no | OXB-15.47 |
 | [OXB-15.50](./phase-50-thin-markets-chart-history-and-recent) | Thin markets: chart history and recent trades | web | sonnet | no | OXB-15.49 |
 | [OXB-15.51](./phase-51-reconciliation-drift-on-futures-margin) | Reconciliation drift on futures margin | rust | opus | no | — |
+| [OXB-15.52](./phase-52-one-buy-sell-entry-on-phone) | One Buy/Sell entry on phone trade pages | web | sonnet | no | — |
 <!-- phases:end -->
 
 ## Success criteria

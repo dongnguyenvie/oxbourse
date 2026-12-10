@@ -22,6 +22,7 @@ import { useWallet } from '~/features/wallet';
 import EmptyState from '~/shared/components/empty-state.vue';
 import LoadError from '~/shared/components/load-error.vue';
 import MarketStats24h from '~/shared/components/market-stats-24h.vue';
+import TradeOrderSheet from '~/shared/components/trade-order-sheet.vue';
 import { Badge } from '~/shared/ui/badge';
 import { Button } from '~/shared/ui/button';
 import { Skeleton } from '~/shared/ui/skeleton';
@@ -31,7 +32,8 @@ import { DIRECTION_CLASS, formatChangePct } from '~/shared/utils/change-pct';
  * XUI-4: the spot screen. Trade grid `[chart 1fr | book 288 | form 304]` with the order tabs
  * under the chart and the market trades under the form; at 1100px the book and the form share a
  * row under the chart, under 760px it is one column where tabs pick the chart, the book or the
- * trades, with a sticky buy / sell bar that jumps to the form (web-shell *Trade screen*).
+ * trades, and the order form opens in a bottom sheet from a sticky buy / sell bar
+ * (web-shell *Trade screen*).
  */
 const props = defineProps<{ symbol: string }>();
 
@@ -41,6 +43,8 @@ const markets = useSpotMarkets();
 const wallet = useWallet();
 const orders = useSpotOrders(() => props.symbol);
 const side = ref<OrderSide>('BUY');
+/** The phone's order sheet. */
+const ordering = ref(false);
 const market = computed(() => markets.market(props.symbol));
 const scale = computed(() => ({
   tickSize: market.value?.tickSize ?? '1',
@@ -110,12 +114,13 @@ useRealtimeEvent(
 );
 
 function onPlaced() {
+  ordering.value = false;
   void orders.refresh();
   void wallet.refresh();
 }
-function jumpToForm(next: OrderSide) {
+function openOrder(next: OrderSide) {
   side.value = next;
-  document.getElementById('spot-order-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  ordering.value = true;
 }
 </script>
 
@@ -187,14 +192,16 @@ function jumpToForm(next: OrderSide) {
         :load-snapshot="fetchDepthSnapshot"
       />
       <div class="area-fm flex min-w-0 flex-col">
-        <SpotOrderForm
-          v-model:side="side"
-          :market="tradeMarket ?? market"
-          :base="base"
-          :quote="quote"
-          :signed-in="true"
-          @placed="onPlaced"
-        />
+        <TradeOrderSheet v-model:open="ordering" :title="$t('spotTrade.form.title')">
+          <SpotOrderForm
+            v-model:side="side"
+            :market="tradeMarket ?? market"
+            :base="base"
+            :quote="quote"
+            :signed-in="true"
+            @placed="onPlaced"
+          />
+        </TradeOrderSheet>
       </div>
       <RecentTradesPanel
         class="area-tr"
@@ -211,11 +218,11 @@ function jumpToForm(next: OrderSide) {
       />
     </template>
 
-    <div class="area-mb mobile-bar" role="group" :aria-label="$t('spotTrade.form.title')">
-      <Button type="button" variant="buy" @click="jumpToForm('BUY')">
+    <div v-if="market" class="area-mb mobile-bar" role="group" :aria-label="$t('spotTrade.form.title')">
+      <Button type="button" variant="buy" aria-haspopup="dialog" @click="openOrder('BUY')">
         {{ $t('spotTrade.form.side.BUY') }}
       </Button>
-      <Button type="button" variant="sell" @click="jumpToForm('SELL')">
+      <Button type="button" variant="sell" aria-haspopup="dialog" @click="openOrder('SELL')">
         {{ $t('spotTrade.form.side.SELL') }}
       </Button>
     </div>
@@ -267,12 +274,13 @@ function jumpToForm(next: OrderSide) {
 @media (max-width: 760px) {
   .trade-grid {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'tk' 'tb' 'ch' 'bk' 'tr' 'fm' 'bt' 'mb';
+    grid-template-areas: 'tk' 'tb' 'ch' 'bk' 'tr' 'bt' 'mb';
   }
   .mobile-tabs {
     display: flex;
     gap: 20px;
   }
+  .area-fm,
   .mobile-off {
     display: none;
   }
