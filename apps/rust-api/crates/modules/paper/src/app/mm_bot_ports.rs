@@ -18,6 +18,8 @@ pub struct MmMarket {
 /// One fill of the bot's member.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MmFill {
+    /// Grows with every fill of a symbol: what the bot has already counted (PAP-13).
+    pub id: i64,
     pub side: QuoteSide,
     /// Base quantity.
     pub quantity: Decimal,
@@ -64,7 +66,11 @@ pub trait MmOrders: Send + Sync {
     /// Cancels every open order of the member on `symbol`.
     async fn cancel_all(&self, member_id: Uuid, symbol: &str) -> Result<(), AppError>;
 
-    /// One page of the member's fills on `symbol`.
+    /// Whether any order of the member on `symbol` is still open, as far as the fills have been
+    /// recorded: once it is `false`, every fill of those orders is readable (PAP-13).
+    async fn has_open_orders(&self, member_id: Uuid, symbol: &str) -> Result<bool, AppError>;
+
+    /// One page of the member's fills on `symbol`, newest first.
     async fn fills(
         &self,
         member_id: Uuid,

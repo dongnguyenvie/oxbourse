@@ -26,33 +26,36 @@ pub fn mm_config(cfg: &Config) -> Result<MmConfig, ConfigError> {
 
 /// Spot's use cases as the bot's [`MmOrders`].
 pub struct PaperSpotOrders {
-    cases: UseCases,
+    cases: Arc<UseCases>,
 }
 
 impl PaperSpotOrders {
     pub fn new(deps: &Deps, cfg: &Config) -> Self {
-        Self {
-            cases: UseCases::new(
-                deps.db.clone(),
-                deps.clock.clone(),
-                deps.jobs.clone(),
-                deps.events.clone(),
-                Arc::new(SpotLedger::new(deps)),
-                Arc::new(SpotNotify::new(deps)),
-                Engine {
-                    matching: Arc::new(SpotMatching::new(deps)),
-                    shards: cfg.engine.shards.clone(),
-                    max_inflight: cfg.engine.max_inflight,
-                    place_ttl: cfg.engine.spot_place_ttl,
-                    depth: Arc::new(SpotDepth::new(
-                        oxb_mod_marketdata::MarketdataModule::new(deps).depth(),
-                    )),
-                },
-                deps.guards.clone(),
-                Arc::new(SpotAssets::new(deps)),
-                Arc::new(SpotAudit::new(deps)),
-            ),
-        }
+        Self::on(Arc::new(UseCases::new(
+            deps.db.clone(),
+            deps.clock.clone(),
+            deps.jobs.clone(),
+            deps.events.clone(),
+            Arc::new(SpotLedger::new(deps)),
+            Arc::new(SpotNotify::new(deps)),
+            Engine {
+                matching: Arc::new(SpotMatching::new(deps)),
+                shards: cfg.engine.shards.clone(),
+                max_inflight: cfg.engine.max_inflight,
+                place_ttl: cfg.engine.spot_place_ttl,
+                depth: Arc::new(SpotDepth::new(
+                    oxb_mod_marketdata::MarketdataModule::new(deps).depth(),
+                )),
+            },
+            deps.guards.clone(),
+            Arc::new(SpotAssets::new(deps)),
+            Arc::new(SpotAudit::new(deps)),
+        )))
+    }
+
+    /// The bot's orders on use cases already built.
+    pub fn on(cases: Arc<UseCases>) -> Self {
+        Self { cases }
     }
 }
 
@@ -110,6 +113,18 @@ impl MmOrders for PaperSpotOrders {
         Ok(())
     }
 
+    async fn has_open_orders(&self, member_id: Uuid, symbol: &str) -> Result<bool, AppError> {
+        let input = PageInput {
+            first: 1,
+            after: None,
+        };
+        let page = self
+            .cases
+            .list_spot_open_orders(member_id, Some(symbol), &input)
+            .await?;
+        Ok(!page.data.is_empty())
+    }
+
     async fn fills(
         &self,
         member_id: Uuid,
@@ -124,15 +139,20 @@ impl MmOrders for PaperSpotOrders {
         let fills = page
             .data
             .iter()
-            .map(|t| MmFill {
-                side: if t.side == Side::Buy.as_str() {
-                    QuoteSide::Buy
-                } else {
-                    QuoteSide::Sell
-                },
-                quantity: t.quantity.parse().unwrap_or_default(),
+            .map(|t| {
+                Ok(MmFill {
+                    id: t.id,
+                    side: if t.side == Side::Buy.as_str() {
+                        QuoteSide::Buy
+                    } else {
+                        QuoteSide::Sell
+                    },
+                    quantity: t.quantity.parse().map_err(|e| {
+                        AppError::internal(format!("spot trade {}: quantity: {e}", t.id))
+                    })?,
+                })
             })
-            .collect();
+            .collect::<Result<_, AppError>>()?;
         let next = page
             .page_info
             .has_next_page
