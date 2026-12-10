@@ -61,12 +61,25 @@ const AFTER_COPY_CONCURRENCY: usize = 8;
 /// Tries of a copy that fails with a server error before it is recorded `failed`.
 const MAX_ATTEMPTS: i32 = 5;
 
-/// One fill of a lead portfolio's futures account, from the perp event stream (EXC-21).
+/// Where a lead fill comes from (CPY-26).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FillSource {
+    /// A fill of the perp event stream (EXC-21), read after the per-shard cursor.
+    Stream {
+        shard: i32,
+        seq: i64,
+        event_index: i32,
+    },
+    /// An ADL reduction (RSK-52): no engine event, so outside the cursors; applied once per
+    /// `adl_key` (`copy_mirror_adl_fills`).
+    Adl { adl_key: String },
+}
+
+/// One fill of a lead portfolio's futures account: from the perp event stream (EXC-21), or an
+/// ADL reduction (RSK-52).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VenueFill {
-    pub shard: i32,
-    pub seq: i64,
-    pub event_index: i32,
+    pub source: FillSource,
     /// True for the maker side of the fill.
     pub maker: bool,
     pub symbol: String,
@@ -79,23 +92,50 @@ pub struct VenueFill {
 }
 
 impl VenueFill {
-    /// `perp:<shard>:<seq>:<eventIndex>:<m|t>`: the lead fill id of CPY-22.
+    /// The lead fill id of CPY-22: `perp:<shard>:<seq>:<eventIndex>:<m|t>` for a stream fill,
+    /// `adl:<adlKey>` for an ADL reduction (CPY-27).
     pub fn key(&self) -> String {
-        format!(
-            "perp:{}:{}:{}:{}",
-            self.shard,
-            self.seq,
-            self.event_index,
-            if self.maker { 'm' } else { 't' }
-        )
+        match &self.source {
+            FillSource::Stream {
+                shard,
+                seq,
+                event_index,
+            } => format!(
+                "perp:{shard}:{seq}:{event_index}:{}",
+                if self.maker { 'm' } else { 't' }
+            ),
+            FillSource::Adl { adl_key } => format!("adl:{adl_key}"),
+        }
     }
 }
 
-/// A perp symbol as the sizing sees it, with its settle asset.
+/// One risk-limit bracket of a perp symbol (RSK-50): positions of notional up to `cap` (settle
+/// minor units; `None` above the last cap) trade at `max_leverage` at most.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Tier {
+    pub cap: Option<i128>,
+    pub max_leverage: u32,
+}
+
+/// A perp symbol as the sizing sees it, with its settle asset and its brackets.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VenueMarket {
+    /// `rules.max_leverage` is the first bracket's: the cap of the smallest position.
     pub rules: MarketRules,
     pub settle_asset_id: Uuid,
+    /// The brackets, bracket 1 first (RSK-50); empty: `rules.max_leverage` at any notional.
+    pub tiers: Vec<Tier>,
+}
+
+impl VenueMarket {
+    /// The max leverage of the bracket a position of `notional` (settle minor units) falls in:
+    /// the first whose cap is at least `notional`, as the risk engine picks it (RSK-50).
+    pub fn tier_leverage(&self, notional: i128) -> u32 {
+        self.tiers
+            .iter()
+            .find(|t| t.cap.is_none_or(|cap| notional <= cap))
+            .map_or(self.rules.max_leverage, |t| t.max_leverage)
+    }
 }
 
 /// A mirrored order: an IOC limit at the slippage cap on the copy wallet's futures account.
@@ -181,7 +221,11 @@ pub trait MirrorVenue: Send + Sync {
         limit: i64,
     ) -> Result<Vec<VenueFill>, AppError>;
 
-    /// The symbol's filters, `None` for an unknown symbol.
+    /// The ADL reductions of `account` (RSK-52) the portfolio's fan-out has not applied yet
+    /// (`copy_mirror_adl_fills`), oldest first, at most `limit`; a [`FillSource::Adl`] each.
+    async fn lead_adl_fills(&self, account: Uuid, limit: i64) -> Result<Vec<VenueFill>, AppError>;
+
+    /// The symbol's filters and brackets, `None` for an unknown symbol.
     async fn market(&self, symbol: &str) -> Result<Option<VenueMarket>, AppError>;
 
     /// The leverage of `account` on `symbol`, `None` before it traded it.
@@ -265,6 +309,9 @@ pub struct MirrorEngine {
     batches: Arc<Semaphore>,
     /// The portfolios a fan-out pass works at once.
     fan_outs: usize,
+    /// The last wallet each housekeeping pass of a status worked: the next pass goes on after
+    /// it, so every wallet is reached however many there are (CPY-28).
+    pages: Mutex<HashMap<&'static str, Uuid>>,
 }
 
 /// The wake set of the copiers (CPY-23): a wallet is queued at most once, so its queue is bounded
@@ -302,6 +349,7 @@ impl MirrorEngine {
             woken: Notify::new(),
             batches: Arc::new(Semaphore::new(batches)),
             fan_outs,
+            pages: Mutex::new(HashMap::new()),
         }
     }
 
@@ -382,10 +430,14 @@ impl MirrorEngine {
             return Ok(Vec::new());
         }
         let mut cursors = mirrors::cursors(tx.conn(), portfolio).await?;
-        let fills = self
+        // the ADL reductions first: a stream fill read after them is never older than one
+        let adl = self.venue.lead_adl_fills(portfolio, FILL_BATCH).await?;
+        let stream = self
             .venue
             .lead_fills(portfolio, &cursors, FILL_BATCH)
             .await?;
+        let caught_up = i64::try_from(stream.len()).unwrap_or(i64::MAX) < FILL_BATCH;
+        let fills = with_adl(stream, adl, caught_up);
         let mut woken = Vec::new();
         for fill in &fills {
             let before = dec(&mirrors::lead_position(tx.conn(), portfolio, &fill.symbol).await?)?;
@@ -427,15 +479,26 @@ impl MirrorEngine {
                 .into_iter()
                 .filter(|_| allowed),
             );
-            let cursor = CursorRow {
-                shard: fill.shard,
-                last_seq: fill.seq,
-                last_event_index: fill.event_index,
-            };
-            mirrors::set_cursor(tx.conn(), portfolio, cursor, now).await?;
-            match cursors.iter_mut().find(|c| c.shard == fill.shard) {
-                Some(c) => *c = cursor,
-                None => cursors.push(cursor),
+            match &fill.source {
+                FillSource::Stream {
+                    shard,
+                    seq,
+                    event_index,
+                } => {
+                    let cursor = CursorRow {
+                        shard: *shard,
+                        last_seq: *seq,
+                        last_event_index: *event_index,
+                    };
+                    mirrors::set_cursor(tx.conn(), portfolio, cursor, now).await?;
+                    match cursors.iter_mut().find(|c| c.shard == *shard) {
+                        Some(c) => *c = cursor,
+                        None => cursors.push(cursor),
+                    }
+                }
+                FillSource::Adl { adl_key } => {
+                    mirrors::mark_adl_fill(tx.conn(), portfolio, adl_key, now).await?;
+                }
             }
         }
         tx.commit().await?;
@@ -795,7 +858,7 @@ impl MirrorEngine {
         let mut plans = Vec::new();
         let mut sized = Vec::with_capacity(copies.len());
         for ((state, row), money) in copies.iter().zip(money) {
-            let market = markets.get(row.symbol.as_str()).copied().flatten();
+            let market = markets.get(row.symbol.as_str()).cloned().flatten();
             let (prepared, funding) = size(state, row, market, money)?;
             if let Prepared::Place(job) = &prepared {
                 plans.push((
@@ -861,7 +924,15 @@ impl MirrorEngine {
                         .set_leverage(row.wallet_id, &row.symbol, leverage, &key)
                         .await
                     {
-                        outcome.error = Some(described(&e));
+                        // never open at another leverage than the margin was sized for
+                        // (CPY-12): a server error is tried again, a refusal fails the copy
+                        // with the reduction it placed (CPY-27)
+                        if e.is_server_error() {
+                            return Err(e);
+                        }
+                        outcome.status = "failed";
+                        outcome.error = Some(format!("leverage not set: {}", described(&e)));
+                        return Ok(outcome);
                     }
                 }
                 let placed = self
@@ -963,19 +1034,26 @@ impl MirrorEngine {
         Ok(())
     }
 
-    /// The max loss stop of every active wallet that sets one, and the closing of `unfollowing`
-    /// and `detached` wallets that no longer hold a position (CPY-13, CPY-18). One wallet's error
-    /// is logged and the others go on.
+    /// One housekeeping pass (CPY-13, CPY-18, CPY-28): the max loss stop of active wallets that
+    /// set one; the closes of `stopped` wallets and of `unfollowing` ones that asked for them,
+    /// sent again while a position is left (a reduce-only market close cancelled on a thin book
+    /// is tried again, under a new key); and the closing of `unfollowing` and `detached` wallets
+    /// that no longer hold a position. Each status is read in pages of [`PASS_LIMIT`] by wallet
+    /// id, a pass going on after the last one ([`MirrorEngine::page`]). One wallet's error is
+    /// logged and the others go on.
     pub async fn housekeep(&self) -> Result<(), AppError> {
-        for state in mirrors::wallets_in(self.db.conn(), "active", true, PASS_LIMIT).await? {
+        for state in self.page(WalletStatus::Active, true).await? {
             if let Err(e) = self.check_max_loss(&state).await {
                 tracing::warn!(wallet = %state.id, error = %e, "copy mirroring: max loss check failed");
             }
         }
+        for state in self.page(WalletStatus::Stopped, false).await? {
+            if let Err(e) = self.close_left(&state).await {
+                tracing::warn!(wallet = %state.id, error = %e, "copy mirroring: close failed");
+            }
+        }
         for status in [WalletStatus::Unfollowing, WalletStatus::Detached] {
-            for state in
-                mirrors::wallets_in(self.db.conn(), status.as_str(), false, PASS_LIMIT).await?
-            {
+            for state in self.page(status, false).await? {
                 if let Err(e) = self.close_when_flat(&state, status).await {
                     tracing::warn!(wallet = %state.id, error = %e, "copy mirroring: close failed");
                 }
@@ -984,20 +1062,79 @@ impl MirrorEngine {
         Ok(())
     }
 
-    /// Closes a wallet waiting for its last position once it holds none, through
-    /// `unfollowLeadTrader` so the profit share and the refund run as at unfollow (CPY-18).
-    async fn close_when_flat(
+    /// The next page of the wallets in `status` (with a max loss stop set when `max_loss`),
+    /// after the last wallet the previous pass of that status read; past the last wallet it
+    /// starts again from the first (CPY-28).
+    async fn page(
         &self,
-        state: &WalletState,
         status: WalletStatus,
-    ) -> Result<(), AppError> {
+        max_loss: bool,
+    ) -> Result<Vec<WalletState>, AppError> {
+        let key = status.as_str();
+        let after = self
+            .pages
+            .lock()
+            .map_err(|_| AppError::internal("housekeeping pages"))?
+            .get(key)
+            .copied();
+        let page = mirrors::wallets_in(self.db.conn(), key, max_loss, after, PASS_LIMIT).await?;
+        let mut pages = self
+            .pages
+            .lock()
+            .map_err(|_| AppError::internal("housekeeping pages"))?;
+        match page.last() {
+            Some(last) if i64::try_from(page.len()).unwrap_or(i64::MAX) >= PASS_LIMIT => {
+                pages.insert(key, last.id);
+            }
+            _ => {
+                pages.remove(key);
+            }
+        }
+        Ok(page)
+    }
+
+    /// Sends the closes of a wallet's positions again while it holds one (CPY-13, CPY-14).
+    /// Returns the positions and live orders it held.
+    async fn close_left(&self, state: &WalletState) -> Result<i64, AppError> {
         let mut tx = self.db.begin().await?;
         let open = self
             .cases
             .accounts
             .open_positions(&mut tx, state.id)
             .await?;
+        if open > 0 {
+            self.cases
+                .accounts
+                .close_positions(&mut tx, state.id)
+                .await?;
+        }
         tx.commit().await?;
+        Ok(open)
+    }
+
+    /// Closes a wallet waiting for its last position once it holds none, through
+    /// `unfollowLeadTrader` so the profit share and the refund run as at unfollow (CPY-18); an
+    /// `unfollowing` wallet that asked for its positions closed sends the closes left again.
+    async fn close_when_flat(
+        &self,
+        state: &WalletState,
+        status: WalletStatus,
+    ) -> Result<(), AppError> {
+        let closes = state
+            .close_positions
+            .unwrap_or(status == WalletStatus::Unfollowing);
+        let open = if status == WalletStatus::Unfollowing && closes {
+            self.close_left(state).await?
+        } else {
+            let mut tx = self.db.begin().await?;
+            let open = self
+                .cases
+                .accounts
+                .open_positions(&mut tx, state.id)
+                .await?;
+            tx.commit().await?;
+            open
+        };
         if open > 0 {
             return Ok(());
         }
@@ -1005,13 +1142,32 @@ impl MirrorEngine {
             .unfollow_lead_trader(UnfollowLeadTraderInput {
                 copier_id: state.copier_id,
                 portfolio_id: state.portfolio_id,
-                close_positions: state
-                    .close_positions
-                    .unwrap_or(status == WalletStatus::Unfollowing),
+                close_positions: closes,
             })
             .await?;
         Ok(())
     }
+}
+
+/// The stream fills of a fan-out with the ADL reductions among them by time (CPY-26): an ADL
+/// reduction goes before the first stream fill made after it, so the lead position before each
+/// fill is the one the account had. Only fills of one symbol move one lead position, and a
+/// symbol's fills are on one shard in time order. While the stream is behind (`caught_up` false,
+/// a full batch) the ADL reductions wait: an older stream fill may still be unread.
+fn with_adl(stream: Vec<VenueFill>, adl: Vec<VenueFill>, caught_up: bool) -> Vec<VenueFill> {
+    if !caught_up {
+        return stream;
+    }
+    let mut adl = adl.into_iter().peekable();
+    let mut out = Vec::with_capacity(stream.len() + adl.len());
+    for fill in stream {
+        while let Some(a) = adl.next_if(|a| a.at < fill.at) {
+            out.push(a);
+        }
+        out.push(fill);
+    }
+    out.extend(adl);
+    out
 }
 
 /// Sizes one copy on its wallet's money (CPY-21): the copy to record or the orders to place, and
@@ -1061,7 +1217,7 @@ fn size(
         position: money.position,
         equity: money.funds + money.balance,
     };
-    let plan = mirror::plan(&fill, &copier, &market.rules);
+    let plan = plan_in_tier(&fill, &copier, &market);
     let mut job = Job {
         plan,
         margin_short: false,
@@ -1108,6 +1264,37 @@ fn size(
         }
     }
     Ok((Prepared::Place(job), funding))
+}
+
+/// The plan of a copy at a leverage the symbol's bracket allows for the position it opens to
+/// (CPY-12, RSK-50): sized at the copier's (or the lead's) leverage within the first bracket, then,
+/// while the position's notional at the IOC limit (what the wallet holds on the fill's side plus
+/// the opening quantity) falls in a bracket of lower max leverage, sized again at that one. The
+/// leverage only goes down, so it ends within the brackets.
+fn plan_in_tier(fill: &LeadFill, copier: &Copier, market: &VenueMarket) -> Plan {
+    let mut rules = market.rules;
+    loop {
+        let plan = mirror::plan(fill, copier, &rules);
+        let Ok(Some(open)) = plan.open else {
+            return plan;
+        };
+        let same_side = !copier.position.is_zero()
+            && copier.position.is_sign_positive() == (fill.side == Side::Buy);
+        let held = if same_side {
+            copier.position.abs()
+        } else {
+            Decimal::ZERO
+        };
+        let notional = (held + open.quantity)
+            .checked_mul(open.limit_price)
+            .and_then(|n| mirror::minor_ceil(n, rules.settle_scale))
+            .unwrap_or(i128::MAX);
+        let cap = market.tier_leverage(notional).max(1);
+        if open.leverage <= cap {
+            return plan;
+        }
+        rules.max_leverage = cap;
+    }
 }
 
 /// A copy of a batch, sized and funded.
