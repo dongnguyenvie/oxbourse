@@ -3,18 +3,21 @@ title: "OXB-15.22 Web shell consistency: i18n routes, home links, binary store a
 id: OXB-15.22
 kind: phase
 plan: OXB-15
-status: todo
+status: done
 area: web
 model: sonnet
 brainstorm: no
 priority: P2
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-15-22
 blocked_by: [OXB-15.21]
 specs: [ENG-385, ENG-410, ENG-140, ENG-534, XUI-8]
 created: 2026-12-10
 updated: "2026-12-10"
 order: 22
+started: "2026-12-10"
+finished: "2026-12-10"
+minutes: 15
 ---
 
 # OXB-15.22 Web shell consistency: i18n routes, home links, binary store and live totals, dependencies
@@ -53,16 +56,20 @@ The four routes in `i18n.pages`; the home page links spot, futures, binary, copy
 
 ## Acceptance
 
-- [ ] Finding 1 no longer holds (re-check its file:line).
-- [ ] Finding 2 no longer holds (re-check its file:line).
-- [ ] Finding 3 no longer holds (re-check its file:line).
-- [ ] Finding 4 no longer holds (re-check its file:line).
+- [x] Finding 1 no longer holds (re-check its file:line).
+- [x] Finding 2 no longer holds (re-check its file:line).
+- [x] Finding 3 no longer holds (re-check its file:line).
+- [x] Finding 4 no longer holds (re-check its file:line).
 
 ## Gates
 
-- [ ] `pnpm --filter web check-types`
-- [ ] `pnpm check:api:web`
-- [ ] `pnpm format:check`
+- [x] `pnpm --filter web check-types`
+- [x] `pnpm check:api:web`
+- [x] `pnpm format:check`
 
 ## Notes
 
+## Log
+
+- 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 15m: four routes unprefixed; home links the demo screens (XUI-27); binary store, gap resync, live totals published on each stake (BIN-25, XUI-26), orders loading/failure, statuses in core; exact web versions, token colours, normalised admin inputs (XUI-28), admin side label. gates:rust, gates:web, check:api:web, lint:spec ok; oxb_app DB suites 148 passed, 1 ignored; unit 49; web tests 37.

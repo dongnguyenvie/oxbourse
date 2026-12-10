@@ -1098,3 +1098,83 @@ impl CopyMode {
         }
     }
 }
+
+/// `BinaryRoundStatus` (`packages/core` `binary.enum.ts`).
+/// BIN-18: where a binary round is in its life.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum BinaryRoundStatus {
+    #[serde(rename = "scheduled")]
+    Scheduled,
+    #[serde(rename = "open")]
+    Open,
+    #[serde(rename = "locked")]
+    Locked,
+    #[serde(rename = "settling")]
+    Settling,
+    #[serde(rename = "settled")]
+    Settled,
+    #[serde(rename = "void")]
+    Void,
+}
+
+impl BinaryRoundStatus {
+    /// Every value, in declaration order.
+    pub const ALL: &'static [BinaryRoundStatus] = &[
+        BinaryRoundStatus::Scheduled,
+        BinaryRoundStatus::Open,
+        BinaryRoundStatus::Locked,
+        BinaryRoundStatus::Settling,
+        BinaryRoundStatus::Settled,
+        BinaryRoundStatus::Void,
+    ];
+
+    /// The persisted string.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            BinaryRoundStatus::Scheduled => "scheduled",
+            BinaryRoundStatus::Open => "open",
+            BinaryRoundStatus::Locked => "locked",
+            BinaryRoundStatus::Settling => "settling",
+            BinaryRoundStatus::Settled => "settled",
+            BinaryRoundStatus::Void => "void",
+        }
+    }
+}
+
+/// `BinaryOrderStatus` (`packages/core` `binary.enum.ts`).
+/// BIN-18: a stake's state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum BinaryOrderStatus {
+    #[serde(rename = "open")]
+    Open,
+    #[serde(rename = "won")]
+    Won,
+    #[serde(rename = "lost")]
+    Lost,
+    #[serde(rename = "tie")]
+    Tie,
+    #[serde(rename = "void")]
+    Void,
+}
+
+impl BinaryOrderStatus {
+    /// Every value, in declaration order.
+    pub const ALL: &'static [BinaryOrderStatus] = &[
+        BinaryOrderStatus::Open,
+        BinaryOrderStatus::Won,
+        BinaryOrderStatus::Lost,
+        BinaryOrderStatus::Tie,
+        BinaryOrderStatus::Void,
+    ];
+
+    /// The persisted string.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            BinaryOrderStatus::Open => "open",
+            BinaryOrderStatus::Won => "won",
+            BinaryOrderStatus::Lost => "lost",
+            BinaryOrderStatus::Tie => "tie",
+            BinaryOrderStatus::Void => "void",
+        }
+    }
+}

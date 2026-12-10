@@ -193,12 +193,16 @@ function jumpToForm(next: PerpSide) {
     </template>
 
     <div class="mobile-bar" role="group" :aria-label="$t('futuresTrade.form.title')">
-      <Button type="button" class="h-10 bg-success text-white hover:bg-success/90" @click="jumpToForm('BUY')">
+      <Button
+        type="button"
+        class="h-10 bg-success text-success-foreground hover:bg-success/90"
+        @click="jumpToForm('BUY')"
+      >
         {{ $t('futuresTrade.form.side.BUY') }}
       </Button>
       <Button
         type="button"
-        class="h-10 bg-destructive text-white hover:bg-destructive/90"
+        class="h-10 bg-destructive text-destructive-foreground hover:bg-destructive/90"
         @click="jumpToForm('SELL')"
       >
         {{ $t('futuresTrade.form.side.SELL') }}

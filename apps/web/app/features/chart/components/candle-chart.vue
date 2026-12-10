@@ -90,7 +90,8 @@ function applyStrike() {
   if (props.strike === null) return;
   strikeLine = candleSeries.createPriceLine({
     price: props.strike,
-    color: colors?.text ?? '#8f74ff',
+    // the library's own colour until the theme tokens are read (ENG-140)
+    ...(colors && { color: colors.text }),
     lineWidth: 1,
     lineStyle: 2,
     axisLabelVisible: true,
