@@ -1565,6 +1565,21 @@
       },
       "signIn": "Đăng nhập để giao dịch.",
       "placed": "Đã gửi lệnh.",
+      "rejected": "Lệnh bị từ chối: {reason}",
+      "rejectReasons": {
+        "duplicate_order": "Đã có lệnh mở với mã khách hàng này.",
+        "zero_size": "Khối lượng quá nhỏ.",
+        "zero_price": "Giá phải lớn hơn 0.",
+        "overflow": "Lệnh quá lớn, không thể đặt.",
+        "post_only_would_take": "Lệnh post-only sẽ khớp ngay ở mức giá này.",
+        "fok_unfillable": "Lệnh fill-or-kill không thể khớp toàn bộ.",
+        "no_liquidity": "Không có thanh khoản cho lệnh thị trường.",
+        "deadline_passed": "Lệnh đến sau thời hạn.",
+        "unknown_symbol": "Thị trường này không khả dụng.",
+        "malformed": "Không đọc được lệnh.",
+        "engine_unavailable": "Thị trường tạm thời không khả dụng. Thử lại sau.",
+        "unknown": "Lệnh bị từ chối."
+      },
       "issues": {
         "PRICE_REQUIRED": "Nhập giá.",
         "QUANTITY_REQUIRED": "Nhập khối lượng.",

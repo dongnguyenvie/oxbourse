@@ -72,6 +72,25 @@ const issueText = computed(() =>
     : null,
 );
 
+// SPT-12 reject reasons; an unknown or missing reason shows the generic text.
+const REJECT_REASONS = [
+  'duplicate_order',
+  'zero_size',
+  'zero_price',
+  'overflow',
+  'post_only_would_take',
+  'fok_unfillable',
+  'no_liquidity',
+  'deadline_passed',
+  'unknown_symbol',
+  'malformed',
+  'engine_unavailable',
+] as const;
+function rejectText(reason: string | null | undefined): string {
+  const known = REJECT_REASONS.find((r) => r === reason);
+  return t(`spotTrade.form.rejectReasons.${known ?? 'unknown'}`);
+}
+
 watch(side, (value) => {
   draft.side = value;
   percent.value = [0];
@@ -118,7 +137,12 @@ async function submit() {
   draft.quantity = '';
   draft.quoteQuantity = '';
   percent.value = [0];
-  pushAlert(t('spotTrade.form.placed'), { status: 'success' });
+  // SPT-12: the engine answers 200 with `REJECTED` and a reason; that is not a sent order (XUI-10).
+  if (order.status === 'REJECTED') {
+    pushAlert(t('spotTrade.form.rejected', { reason: rejectText(order.rejectReason) }), { status: 'error' });
+  } else {
+    pushAlert(t('spotTrade.form.placed'), { status: 'success' });
+  }
   emit('placed');
 }
 </script>
