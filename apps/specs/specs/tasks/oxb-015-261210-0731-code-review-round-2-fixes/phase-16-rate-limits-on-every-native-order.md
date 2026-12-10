@@ -10,10 +10,10 @@ brainstorm: no
 priority: P1
 owner:
 branch:
-blocked_by: [OXB-15.1, OXB-15.13]
+blocked_by: [OXB-15.1, OXB-15.13, OXB-15.35]
 specs: [XAP-4]
 created: 2026-12-10
-updated: 2026-12-10
+updated: "2026-12-10"
 order: 16
 ---
 
@@ -61,3 +61,6 @@ XAP-4 extended to every native order operation; a shared extractor counts bearer
 
 ## Notes
 
+## Log
+
+- 2026-12-10 waiting for OXB-15.35 too

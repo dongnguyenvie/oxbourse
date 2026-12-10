@@ -1,8 +1,9 @@
 //! Who calls an order operation, and the order-class rate limit (trading-api.md XAP-4, XAP-7): a
 //! request carrying `X-OXB-APIKEY` is a native signed request (`X-OXB-TIMESTAMP`,
 //! `X-OXB-RECV-WINDOW`, `X-OXB-SIGNATURE` over `timestamp + METHOD + path?query + body`) needing
-//! the `TRADE` scope; any other request is a member bearer session. Both are counted per member
-//! and per IP in the order class, the signed ones when verified, the bearer ones here.
+//! the `TRADE` scope; any other request is a member bearer session, which must hold the current
+//! consent (accounts.md ACC-27, ACC-92). Both are counted per member and per IP in the order class,
+//! the signed ones when verified, the bearer ones here.
 
 use axum::body::{Body, to_bytes};
 use axum::extract::{FromRequest, OriginalUri, Request};
@@ -100,6 +101,7 @@ pub(super) async fn caller(
         .get(AUTHORIZATION)
         .and_then(|v| v.to_str().ok());
     let me = guards.member(authorization).await?;
+    guards.require_consent(&me).await?;
     let member: Uuid = me
         .user_id
         .parse()
@@ -152,7 +154,9 @@ mod tests {
 
     use async_trait::async_trait;
     use axum::http::Request as HttpRequest;
-    use oxb_kernel_http::{Client, MemberPrincipal, MemberValidator, guard::ValidateFuture};
+    use oxb_kernel_http::{
+        Client, ConsentChecker, MemberPrincipal, MemberValidator, guard::ValidateFuture,
+    };
     use oxb_mod_apikeys_port::{ApiPrincipal, KeyRequest};
 
     use super::*;
@@ -168,6 +172,19 @@ mod tests {
                     session_id: "s".into(),
                     status: "ACTIVE".into(),
                 })
+            })
+        }
+    }
+
+    struct Consent(bool);
+    impl ConsentChecker for Consent {
+        fn require_consent<'a>(&'a self, _: &'a MemberPrincipal) -> ValidateFuture<'a, ()> {
+            Box::pin(async {
+                if self.0 {
+                    Ok(())
+                } else {
+                    Err(AppError::new(403, codes::CONSENT_REQUIRED, "consent"))
+                }
             })
         }
     }
@@ -204,8 +221,13 @@ mod tests {
     }
 
     fn guards() -> Guards {
+        guards_with_consent(true)
+    }
+
+    fn guards_with_consent(accepted: bool) -> Guards {
         let g = Guards::new();
         g.bind_member(Arc::new(Member)).ok().unwrap();
+        g.bind_consent(Arc::new(Consent(accepted))).ok().unwrap();
         g
     }
 
@@ -233,6 +255,18 @@ mod tests {
             *limited,
             vec![(member, "203.0.113.9".to_owned(), RateClass::Order)]
         );
+    }
+
+    #[tokio::test]
+    async fn bearer_order_without_consent_is_refused_before_it_is_counted() {
+        let spy = Arc::new(Spy::default());
+        let signer: Arc<dyn Signer> = spy.clone();
+        let p = parts(HttpRequest::post("/spot/orders").header("authorization", "Bearer t"));
+        let err = caller(&guards_with_consent(false), Some(&signer), &p, b"{}")
+            .await
+            .unwrap_err();
+        assert_eq!(err.status(), 403);
+        assert!(spy.limited.lock().unwrap().is_empty());
     }
 
     #[tokio::test]
