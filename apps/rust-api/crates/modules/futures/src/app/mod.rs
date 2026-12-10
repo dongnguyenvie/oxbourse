@@ -45,6 +45,7 @@ mod set_futures_leverage;
 mod set_futures_margin_type;
 mod set_futures_position_mode;
 pub mod streams;
+mod sweep_pending_orders_job;
 mod triggers;
 mod view;
 
@@ -68,6 +69,7 @@ pub use risk_feeds::LogFeeds;
 pub use risk_loop::RiskMarket;
 pub use risk_service::{RiskSettings, run_risk};
 pub use set_futures_leverage::{SetFuturesLeverage, SetFuturesLeverageInput};
+pub use sweep_pending_orders_job::Swept;
 pub use view::{FuturesBracket, FuturesMarket, FuturesOrder, FuturesPosition, FuturesTrade};
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -177,10 +179,15 @@ pub trait Matching: Send + Sync {
     /// Commands appended to `shard` and not yet answered (EXC-28).
     async fn backlog(&self, shard: u32) -> Result<u64, AppError>;
 
+    /// The sequence of the last command appended to `shard` (0 when none): every place command
+    /// stored so far is at or below it (FUT-12, the sweep of `pending` orders).
+    async fn head(&self, shard: u32) -> Result<u64, AppError>;
+
     /// Appends `Open { symbol, spec }` (zero fee rates, FUT-13); returns its sequence.
     async fn open(&self, shard: u32, symbol: &str, spec: &MarketSpec) -> Result<u64, AppError>;
 
-    /// Appends the place command of `order`; returns its sequence once durable.
+    /// Appends the place command of `order` (`PlaceUntil` its deadline, FUT-12); returns its
+    /// sequence once durable.
     async fn place(&self, shard: u32, symbol: &str, order: &EngineOrder) -> Result<u64, AppError>;
 
     /// Appends the place command of a fired conditional order under `msg_id` (FUT-7, EXC-21): a
@@ -347,7 +354,7 @@ pub struct FundingRateRow {
     pub rate: Option<String>,
     /// The mark at the funding time, ticks.
     pub mark_ticks: Option<u64>,
-    /// Why nothing was paid (`noMark`, `noSamples`).
+    /// Why nothing was paid (`noMark`, `noSamples`, `late`).
     pub skipped: Option<String>,
 }
 
@@ -392,6 +399,9 @@ pub struct Engine {
     pub max_inflight: usize,
     /// `LIQ_FEE_BPS`: the liquidation fee of a fill that closes a liquidated position (RSK-27).
     pub liq_fee_bps: u32,
+    /// `FUTURES_PLACE_TTL_S`: a place command's deadline is the order's creation plus this
+    /// (FUT-12).
+    pub place_ttl: std::time::Duration,
 }
 
 /// The audit row of a staff action, written in the caller's transaction (ENG-583; `oxb_app`

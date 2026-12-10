@@ -67,23 +67,89 @@ pub fn wallet_cover(settlement: &mut Settlement, available: i128) -> WalletCover
 }
 
 /// The effect of a funding payment on a cross position (RSK-34, RSK-51): as
-/// [`funding_effect`], but a payer whose margin cannot pay it all pays the rest from `available`
-/// (a negative [`FundingEffect::available`]), at most what the wallet holds.
+/// [`funding_effect`], but a payer on the position it was computed on owes the whole `due` the
+/// rate asked: its margin pays what it can, the rest comes from `available` (a negative
+/// [`FundingEffect::available`]), at most what the wallet holds; the fund bears what is left.
 pub fn cross_funding_effect(
     position: &PositionState,
     payment: &FundingPayment,
     available: i128,
 ) -> FundingEffect {
-    let mut effect = funding_effect(position, payment);
     let same = match position.side() {
         Some(Side::Buy) => payment.long,
         Some(Side::Sell) => !payment.long,
         None => false,
     };
-    if same && payment.amount < 0 {
-        let owed = payment.amount.saturating_neg();
-        let rest = owed.saturating_sub(effect.margin.saturating_neg()).max(0);
-        effect.available = -rest.min(available.max(0));
+    if !(same && payment.amount < 0) {
+        return funding_effect(position, payment);
     }
-    effect
+    let owed = payment.due.max(payment.amount.saturating_neg());
+    let from_margin = owed.min(position.margin.max(0));
+    let rest = owed.saturating_sub(from_margin);
+    FundingEffect {
+        margin: from_margin.saturating_neg(),
+        available: rest.min(available.max(0)).saturating_neg(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use uuid::Uuid;
+
+    use super::*;
+
+    fn long(margin: i128) -> PositionState {
+        PositionState {
+            size: 5,
+            entry_value: 1_000,
+            margin,
+            leverage: 10,
+            realized_pnl: 0,
+        }
+    }
+
+    /// A long payer's payment as the funding engine records it: `due` asked, at most the margin
+    /// at the funding time paid.
+    fn payer(due: i128, margin: i128) -> FundingPayment {
+        FundingPayment {
+            member: Uuid::nil(),
+            long: true,
+            amount: -due.min(margin),
+            due,
+        }
+    }
+
+    #[test]
+    fn a_cross_payer_pays_the_due_past_its_margin_from_available() {
+        let e = |p: PositionState, f: FundingPayment, available| {
+            let x = cross_funding_effect(&p, &f, available);
+            (x.margin, x.available)
+        };
+        // RSK-34, RSK-51: the margin pays 3, available the other 7 of the due
+        assert_eq!(e(long(3), payer(10, 3), 100), (-3, -7));
+        // at most what available holds; the fund bears the rest
+        assert_eq!(e(long(3), payer(10, 3), 4), (-3, -4));
+        assert_eq!(e(long(0), payer(10, 0), 0), (0, 0));
+        // a margin that covers it all: nothing from available
+        assert_eq!(e(long(30), payer(10, 30), 100), (-10, 0));
+        // not a payer on this position: as an isolated one
+        assert_eq!(
+            e(
+                long(3),
+                FundingPayment {
+                    long: false,
+                    ..payer(10, 3)
+                },
+                100
+            ),
+            (0, 0)
+        );
+        let receipt = FundingPayment {
+            member: Uuid::nil(),
+            long: true,
+            amount: 7,
+            due: 7,
+        };
+        assert_eq!(e(long(3), receipt, 100), (7, 0));
+    }
 }

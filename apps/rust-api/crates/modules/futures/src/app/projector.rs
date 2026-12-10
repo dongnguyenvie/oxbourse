@@ -25,17 +25,18 @@ use uuid::Uuid;
 use super::gateway::{market_of, minor, position_of, risk_spec};
 use super::risk_loop::reduce_only_excess_on;
 use super::streams::{Outbox, TradeUpdate};
-use super::triggers::{expire_armed_tp_sl, expire_unfilled_children};
+use super::triggers::{expire_armed_tp_sl, expire_unfilled_children, queue};
 use super::{
     EntryKind, Funds, FundsAccount, FundsEntry, FundsPosting, FuturesOrder, FuturesPosition,
     LedgerSide, Matching, Risk,
 };
 use crate::domain::position::fee_on;
 use crate::domain::{
-    Answer, EngineEvent, FEES_ACCOUNT, Fill, LiqAccount, LiquidationFill, MarginType, Market,
-    Outcome, PositionSide, PositionState, Settlement, Side, WalletCover, fund_shortfall,
-    hedge_split, hold_reference, initial_margin, insurance_account, is_liquidation_order,
-    liquidation_key, pnl_account, settle_fill, stored_order_id, wallet_cover,
+    Answer, ENGINE_UNAVAILABLE, EngineEvent, FEES_ACCOUNT, Fill, LiqAccount, LiquidationFill,
+    MarginType, Market, Outcome, PositionSide, PositionState, Settlement, Side, WalletCover,
+    bookless_reason, fund_shortfall, hedge_split, hold_reference, initial_margin,
+    insurance_account, is_liquidation_order, liquidation_key, pnl_account, release_key,
+    settle_fill, stored_order_id, wallet_cover,
 };
 use crate::infra::{self, NewTrade, OrderRow};
 
@@ -74,6 +75,28 @@ fn is_permanent(e: &AppError) -> bool {
 
 fn id_of(order: u64) -> Result<i64, AppError> {
     i64::try_from(order).map_err(AppError::internal)
+}
+
+/// Rejects `id` with `reason` when it is still `pending`, releases its hold, queues its frame and
+/// expires its attached TP/SL (FUT-8), in `tx` (FUT-12): the gateway, the projector and the sweep
+/// all end a bookless order here, and the second of them finds it no longer `pending`.
+pub(crate) async fn reject_and_release(
+    funds: &dyn Funds,
+    tx: &mut Tx<'_>,
+    outbox: &mut Outbox,
+    id: i64,
+    reason: &str,
+    now: chrono::DateTime<chrono::Utc>,
+) -> Result<bool, AppError> {
+    let Some(hold) = infra::reject_pending(tx, id, reason, now).await? else {
+        return Ok(false);
+    };
+    if let Some(hold) = hold {
+        funds.release(tx, hold, &release_key(id)).await?;
+    }
+    queue(tx, outbox, id).await?;
+    expire_unfilled_children(funds, tx, outbox, id, now).await?;
+    Ok(true)
 }
 
 /// One side of a fill as it settled.
@@ -218,9 +241,7 @@ impl Projector {
         hold: Option<Option<Uuid>>,
     ) -> Result<(), AppError> {
         if let Some(Some(hold)) = hold {
-            self.funds
-                .release(tx, hold, &format!("futures:order:{id}:release"))
-                .await?;
+            self.funds.release(tx, hold, &release_key(id)).await?;
         }
         Ok(())
     }
@@ -238,12 +259,11 @@ impl Projector {
         let events = match &answer.outcome {
             Outcome::Events(events) => events,
             Outcome::UnknownSymbol | Outcome::Malformed => {
-                // a place command that reached no book: no engine event closes its hold
+                // a place command that reached no book: no engine event closes its hold. An order
+                // whose `command_seq` is not stored yet is the sweep's (FUT-12).
+                let reason = bookless_reason(&answer.outcome).unwrap_or(ENGINE_UNAVAILABLE);
                 if let Some(id) = infra::pending_by_command(tx, shard, seq).await? {
-                    let hold = infra::reject_pending(tx, id, "unknown_symbol", now).await?;
-                    self.release(tx, id, hold).await?;
-                    self.queue_order(tx, outbox, id).await?;
-                    expire_unfilled_children(self.funds.as_ref(), tx, outbox, id, now).await?;
+                    reject_and_release(self.funds.as_ref(), tx, outbox, id, reason, now).await?;
                 }
                 return Ok(());
             }
@@ -274,6 +294,8 @@ impl Projector {
                     touched.insert(id_of(order)?);
                 }
                 EngineEvent::Rejected { order, reason } => {
+                    // An order the sweep already rejected and released (a place command stored
+                    // after its deadline, `deadline_passed`, FUT-12) is not open: no-op.
                     let id = id_of(order)?;
                     let hold = infra::close(tx, id, "rejected", Some(reason), now).await?;
                     self.release(tx, id, hold).await?;
