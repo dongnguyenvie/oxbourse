@@ -41,11 +41,12 @@ use crate::domain::{
 /// Open sweep-path transactions one pass follows at most.
 const OPEN_BATCH: i64 = 100;
 
-/// The gas a mined sweep-path transaction paid, in ledger minor units of the chain's coin
-/// (WAL-33).
+/// The gas a mined transaction of the exchange paid, in ledger minor units of the chain's coin:
+/// a sweep-path one (WAL-33) or a withdrawal (WAL-22). Posted under key `<reference>:gas`.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SweepGas {
-    pub sweep_id: Uuid,
+pub struct ChainGas {
+    /// `sweep:<id>` or `withdrawal:<id>`.
+    pub reference: String,
     pub asset_id: Uuid,
     pub asset_code: String,
     pub amount: Amount,
@@ -75,6 +76,8 @@ pub trait SweepStore: Send + Sync {
         chain_id: i64,
         limit: i64,
     ) -> Result<Vec<Sweep>, DbError>;
+    /// A sweep-path transaction, read without a lock.
+    async fn sweep(&self, conn: Conn<'_>, id: Uuid) -> Result<Option<Sweep>, DbError>;
     /// A sweep-path transaction locked `FOR UPDATE`.
     async fn lock_sweep(&self, conn: Conn<'_>, id: Uuid) -> Result<Option<Sweep>, DbError>;
     /// Whether the deposit address has a `signed` or `broadcast` transaction.
@@ -601,7 +604,7 @@ impl UseCases {
     async fn broadcast_sweep(&self, id: Uuid) -> Result<bool, AppError> {
         let s = self
             .sweep_store
-            .lock_sweep(self.db.conn(), id)
+            .sweep(self.db.conn(), id)
             .await?
             .ok_or_else(|| AppError::internal("sweep not found"))?;
         let outcome = match self.writer.send_raw(&s.signed_tx).await? {
@@ -651,7 +654,7 @@ impl UseCases {
     async fn track_sweep(&self, id: Uuid) -> Result<Tracked, AppError> {
         let s = self
             .sweep_store
-            .lock_sweep(self.db.conn(), id)
+            .sweep(self.db.conn(), id)
             .await?
             .ok_or_else(|| AppError::internal("sweep not found"))?;
         let Some(receipt) = self.writer.receipt(&s.tx_hash).await? else {
@@ -695,10 +698,10 @@ impl UseCases {
         let entry = if gas.minor() > 0 {
             Some(
                 self.funds
-                    .post_sweep_gas(
+                    .post_gas(
                         &mut tx,
-                        &SweepGas {
-                            sweep_id: id,
+                        &ChainGas {
+                            reference: format!("sweep:{id}"),
                             asset_id: coin.asset_id,
                             asset_code: coin.asset_code.clone(),
                             amount: gas,

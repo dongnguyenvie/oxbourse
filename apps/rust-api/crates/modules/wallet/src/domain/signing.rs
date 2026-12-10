@@ -56,6 +56,31 @@ pub struct SignedWithdrawal {
     pub broadcast_at: Option<DateTime<Utc>>,
     pub broadcast_attempts: i32,
     pub mined_block: Option<u64>,
+    /// The asset network of the withdrawal (`asset_networks.id`).
+    pub network_id: Uuid,
+    /// The gas limit, tip and fee cap it was signed with; `None` on a row signed before they were
+    /// stored (WAL-22).
+    pub gas_limit: Option<u64>,
+    pub max_priority_fee_per_gas: Option<u128>,
+    pub max_fee_per_gas: Option<u128>,
+    /// The hashes a staff replacement superseded, oldest first: any of them may be the one mined
+    /// (WAL-25).
+    pub replaced_tx_hashes: Vec<String>,
+}
+
+impl SignedWithdrawal {
+    /// Every transaction it signed: the current one first, then the replaced ones (WAL-25).
+    pub fn hashes(&self) -> impl Iterator<Item = &str> {
+        std::iter::once(self.tx_hash.as_str())
+            .chain(self.replaced_tx_hashes.iter().map(String::as_str))
+    }
+}
+
+/// A replacement's fee (tip or cap, WAL-25): the higher of the current value and 9/8 of the stored
+/// one, rounded up, so a node takes it as a replacement of the same nonce.
+pub fn replacement_fee(current: u128, stored: Option<u128>) -> u128 {
+    let bumped = stored.map_or(0, |s| s.saturating_add(s.div_ceil(8)));
+    current.max(bumped)
 }
 
 /// The call a withdrawal makes: recipient, wei value and call data.
