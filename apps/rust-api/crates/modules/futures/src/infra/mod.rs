@@ -398,6 +398,78 @@ pub async fn accept(
     .map_err(DbError::from_sqlx)
 }
 
+/// Records the record `seq` of `shard` as the one that first carried the place of order `id`
+/// (`place_seq`, FUT-22): `Some(true)` for the first record (or that record again), `Some(false)`
+/// when an earlier record carried it (this one is a replay), `None` for an id the module has no
+/// row of on the shard.
+pub async fn record_place(
+    tx: &mut Tx<'_>,
+    id: i64,
+    shard: i32,
+    seq: i64,
+) -> Result<Option<bool>, DbError> {
+    let stored: Option<Option<i64>> = sqlx::query_scalar(
+        "SELECT place_seq FROM futures_orders WHERE id = $1 AND shard = $2 FOR UPDATE",
+    )
+    .bind(id)
+    .bind(shard)
+    .fetch_optional(tx.executor())
+    .await
+    .map_err(DbError::from_sqlx)?;
+    match stored {
+        None => Ok(None),
+        Some(Some(at)) => Ok(Some(at == seq)),
+        Some(None) => {
+            sqlx::query("UPDATE futures_orders SET place_seq = $2 WHERE id = $1")
+                .bind(id)
+                .bind(seq)
+                .execute(tx.executor())
+                .await
+                .map_err(DbError::from_sqlx)?;
+            Ok(Some(true))
+        }
+    }
+}
+
+/// The orders of `ids` the module has rows of, not locked: what a transaction reads of them to
+/// know the position rows it locks first (FUT-21); a member, symbol and position side never
+/// change.
+pub async fn orders_by_ids(tx: &mut Tx<'_>, ids: &[i64]) -> Result<Vec<OrderRow>, DbError> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    sqlx::query_as(&format!(
+        "SELECT {ORDER_COLUMNS} FROM futures_orders WHERE id = ANY($1) ORDER BY id"
+    ))
+    .bind(ids)
+    .fetch_all(tx.executor())
+    .await
+    .map_err(DbError::from_sqlx)
+}
+
+/// Locks, in id order (FUT-21), the order rows of `ids` and the open orders of `members` on
+/// `symbol`, for the rest of the transaction.
+pub async fn lock_orders(
+    tx: &mut Tx<'_>,
+    ids: &[i64],
+    (members, symbol): (&[Uuid], &str),
+) -> Result<(), DbError> {
+    if ids.is_empty() && members.is_empty() {
+        return Ok(());
+    }
+    sqlx::query(&format!(
+        "SELECT id FROM futures_orders WHERE id = ANY($1) \
+         OR (member_id = ANY($2) AND symbol = $3 AND status IN {OPEN}) ORDER BY id FOR UPDATE"
+    ))
+    .bind(ids)
+    .bind(members)
+    .bind(symbol)
+    .fetch_all(tx.executor())
+    .await
+    .map(|_| ())
+    .map_err(DbError::from_sqlx)
+}
+
 /// Ends an open order in `status` (with an engine reject reason); returns its hold when it was
 /// open.
 pub async fn close(

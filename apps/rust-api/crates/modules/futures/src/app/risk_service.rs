@@ -766,8 +766,10 @@ async fn applied_unsent(
     cases.applied_liquidation_orders(symbol, &ids).await
 }
 
-/// Appends again, under their message ids, the cancel and close of every order in flight on
-/// `symbol` whose close no append stored (RSK-28); the log keeps each id once (EXC-21). An order
+/// Appends again, under its message id, the close of every order in flight on `symbol` whose
+/// close no append stored (RSK-28); the log keeps each id once (EXC-21). Its `CancelAll` is never
+/// appended again: it was stored before the close, and a copy stored past the log's duplicate
+/// window would cancel the orders the member placed since. An order
 /// the projector recorded as applied (`applied`, `futures_liquidation_orders`), or whose position
 /// side is flat as stored (`positions`, `hedged`), is not appended again but ended: its first
 /// close was stored, and a second copy past the log's duplicate window would settle nothing
@@ -803,8 +805,10 @@ pub(super) async fn resend_unsent(
             }
             continue;
         }
+        // the stage's `CancelAll` was stored before its close was appended (a failed cancel
+        // append reverts the stage): appended again past the log's duplicate window it would
+        // cancel the member's newer orders, so only the close goes again (RSK-28)
         let commands = (shard, &engine_symbol);
-        append_command(log, commands, &l.cancel_msg_id(symbol), l.cancel).await?;
         let close_seq = append_command(log, commands, &l.close_msg_id(symbol), l.close).await?;
         tracing::warn!(%symbol, order = l.order_id.0, side = sent.side.as_str(),
             "risk: liquidation close appended again");

@@ -235,6 +235,40 @@ impl UseCases {
         Ok(out)
     }
 
+    /// Locks what the decisions of a tick change in the lock order of FUT-21, before any of it:
+    /// the position row of each fired order's side (its fire is sized against it), by (member,
+    /// side), then the decided orders and the open orders of the fired orders' members on the
+    /// symbol, by id.
+    async fn lock_decisions(
+        &self,
+        tx: &mut Tx<'_>,
+        market: &Market,
+        decisions: &[TriggerDecision],
+    ) -> Result<(), AppError> {
+        let mut ids = Vec::with_capacity(decisions.len());
+        let mut fires = Vec::new();
+        for d in decisions {
+            let (TriggerDecision::Fire { id, .. } | TriggerDecision::Expire { id, .. }) = *d;
+            let id = i64::try_from(id).map_err(AppError::internal)?;
+            ids.push(id);
+            if matches!(d, TriggerDecision::Fire { .. }) {
+                fires.push(id);
+            }
+        }
+        let mut sides = super::hedge::SideLocks::new();
+        let mut members = BTreeSet::new();
+        for row in infra::orders_by_ids(tx, &fires).await? {
+            sides
+                .entry((row.member_id, super::hedge::order_side(&row.position_side)?))
+                .or_insert(row.leverage);
+            members.insert(row.member_id);
+        }
+        super::hedge::lock_sides(tx, market, &sides).await?;
+        let members: Vec<Uuid> = members.into_iter().collect();
+        infra::lock_orders(tx, &ids, (&members, &market.symbol)).await?;
+        Ok(())
+    }
+
     /// Applies the decisions of one tick of `symbol` (FUT-7, FUT-8, FUT-19): in one transaction
     /// each fired order still untriggered turns `pending` at its fired size, a market execution
     /// at the slippage cap around the tick's price (SPT-2), with the message id of FUT-7; each
@@ -261,6 +295,7 @@ impl UseCases {
         let shard = self.shard_of(symbol)?;
         let now = self.clock.now();
         let mut tx = self.db.begin().await?;
+        self.lock_decisions(&mut tx, &market, decisions).await?;
         let mut outbox = Outbox::default();
         let mut fired = Vec::new();
         // the TP/SL groups (member, parent, position side) whose order really fired here: an OCO

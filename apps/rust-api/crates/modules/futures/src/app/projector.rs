@@ -13,7 +13,7 @@
 //! After a member order's fill, the member's resting reduce-only orders the
 //! new position leaves too large are cancelled once the record is committed (FUT-10).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -23,6 +23,7 @@ use oxb_kernel_db::{Db, Tx};
 use uuid::Uuid;
 
 use super::gateway::{market_of, minor, position_of, risk_spec};
+use super::hedge::SideLocks;
 use super::risk_loop::excess_on;
 use super::streams::{Outbox, TradeUpdate};
 use super::triggers::{expire_armed_tp_sl, expire_unfilled_children, queue};
@@ -75,6 +76,14 @@ fn is_permanent(e: &AppError) -> bool {
 
 fn id_of(order: u64) -> Result<i64, AppError> {
     i64::try_from(order).map_err(AppError::internal)
+}
+
+/// True for a status of an order still working (`futures_orders` statuses before an end).
+fn is_open(status: &str) -> bool {
+    matches!(
+        status,
+        "untriggered" | "pending" | "new" | "partially_filled"
+    )
 }
 
 /// Rejects `id` with `reason` when it is still `pending`, releases its hold, queues its frame and
@@ -278,9 +287,11 @@ impl Projector {
             )));
         };
         let market = market_of(&row)?;
+        // FUT-21: the record's position rows by (member, side), then its order rows by id
+        let rows = self.lock_record(tx, &market, events).await?;
         // a liquidation order is applied once (RSK-28): a later record carrying the same order id
         // is its close stored twice, whose fills settle on neither side
-        let mut duplicates = BTreeSet::new();
+        let mut replayed = BTreeSet::new();
         for event in events {
             if let EngineEvent::Accepted { order } = *event
                 && is_liquidation_order(order)
@@ -295,7 +306,26 @@ impl Projector {
                     order = order & crate::domain::MAX_ORDER_ID,
                     "futures projector: a liquidation close stored twice; its fills are not settled"
                 );
-                duplicates.insert(order);
+                replayed.insert(order);
+            }
+        }
+        // a member order is placed once (FUT-22): a later record carrying its place again (the
+        // command stored twice, past the log's duplicate window) is a replay, none of whose
+        // events of that order applies
+        for event in events {
+            if let EngineEvent::Accepted { order } | EngineEvent::Rejected { order, .. } = *event
+                && !is_liquidation_order(order)
+                && infra::record_place(tx, id_of(order)?, shard, seq).await? == Some(false)
+            {
+                tracing::error!(
+                    alert = "futures_place_replayed",
+                    shard,
+                    seq,
+                    symbol,
+                    order,
+                    "futures projector: a place command stored twice; the copy changes nothing"
+                );
+                replayed.insert(order);
             }
         }
         let mut touched = BTreeSet::new();
@@ -309,6 +339,18 @@ impl Projector {
                 | EngineEvent::Cancelled { order, .. }
                 | EngineEvent::Done { order }
                     if is_liquidation_order(order) => {}
+                // the copy of a replayed place rests in the book: cancelled once the record is
+                // committed, its row left as the first record made it (FUT-22)
+                EngineEvent::Rested { order } if replayed.contains(&order) => {
+                    if let Some(row) = rows.get(&id_of(order)?) {
+                        cancels.push((market.symbol.clone(), order, row.member_id));
+                    }
+                }
+                EngineEvent::Accepted { order }
+                | EngineEvent::Rejected { order, .. }
+                | EngineEvent::Cancelled { order, .. }
+                | EngineEvent::Done { order }
+                    if replayed.contains(&order) => {}
                 EngineEvent::Accepted { order } => {
                     infra::accept(tx, id_of(order)?, shard, seq, now).await?;
                     touched.insert(id_of(order)?);
@@ -322,10 +364,46 @@ impl Projector {
                     expire_unfilled_children(self.funds.as_ref(), tx, outbox, id, now).await?;
                     touched.insert(id);
                 }
-                EngineEvent::Fill(f)
-                    if duplicates.contains(&f.maker_order)
-                        || duplicates.contains(&f.taker_order) => {}
                 EngineEvent::Fill(f) => {
+                    if self.unsettled(tx, &replayed, &f).await? {
+                        // settles neither side (FUT-22); a member order on the other side keeps
+                        // the size the book took from it
+                        tracing::error!(
+                            alert = "futures_fill_unsettled",
+                            shard,
+                            seq,
+                            symbol,
+                            maker = f.maker_order,
+                            taker = f.taker_order,
+                            "futures projector: a fill of a replayed order; neither side settles"
+                        );
+                        for order in [f.maker_order, f.taker_order] {
+                            if is_liquidation_order(order) || replayed.contains(&order) {
+                                continue;
+                            }
+                            let id = id_of(order)?;
+                            if infra::order_for_update(tx, id)
+                                .await?
+                                .is_some_and(|o| is_open(&o.status))
+                            {
+                                infra::add_fill(
+                                    tx,
+                                    id,
+                                    &market.quantity(f.lots).to_string(),
+                                    &market
+                                        .amount(
+                                            i128::try_from(f.quote).map_err(AppError::internal)?,
+                                        )
+                                        .to_string(),
+                                    "0",
+                                    now,
+                                )
+                                .await?;
+                                touched.insert(id);
+                            }
+                        }
+                        continue;
+                    }
                     self.fill(tx, outbox, cancels, &market, shard, seq, index, &f)
                         .await?;
                     for order in [f.maker_order, f.taker_order] {
@@ -342,8 +420,11 @@ impl Projector {
                     let id = id_of(order)?;
                     let hold = infra::close(tx, id, status.as_str(), None, now).await?;
                     self.release(tx, id, hold).await?;
-                    // the TP/SL of an order that ends unfilled go with it (FUT-8)
-                    expire_unfilled_children(self.funds.as_ref(), tx, outbox, id, now).await?;
+                    // the TP/SL of an order that ends unfilled go with it (FUT-8); an order no
+                    // longer open (the copy of a replayed place, FUT-22) ended before
+                    if hold.is_some() {
+                        expire_unfilled_children(self.funds.as_ref(), tx, outbox, id, now).await?;
+                    }
                     touched.insert(id);
                 }
                 EngineEvent::Done { order } => {
@@ -359,6 +440,116 @@ impl Projector {
             self.queue_order(tx, outbox, id).await?;
         }
         Ok(())
+    }
+
+    /// Locks what the record changes in the lock order of FUT-21, before it changes anything: the
+    /// position rows each fill side may settle on (a member order's side, and the other hedge
+    /// side a racing close may open; a liquidation order's side by its member's mode), by
+    /// (member, side), then the record's order rows and the open orders of its fill members on
+    /// the symbol, by id. Returns the record's member order rows, by id.
+    async fn lock_record(
+        &self,
+        tx: &mut Tx<'_>,
+        market: &Market,
+        events: &[EngineEvent],
+    ) -> Result<BTreeMap<i64, OrderRow>, AppError> {
+        let mut ids = BTreeSet::new();
+        for event in events {
+            match *event {
+                EngineEvent::Accepted { order }
+                | EngineEvent::Rejected { order, .. }
+                | EngineEvent::Rested { order }
+                | EngineEvent::Cancelled { order, .. }
+                | EngineEvent::Done { order } => {
+                    ids.insert(order);
+                }
+                EngineEvent::Fill(f) => {
+                    ids.insert(f.maker_order);
+                    ids.insert(f.taker_order);
+                }
+                EngineEvent::CancelRejected { .. } => {}
+            }
+        }
+        let ids = ids
+            .into_iter()
+            .filter(|&o| !is_liquidation_order(o))
+            .map(id_of)
+            .collect::<Result<Vec<_>, _>>()?;
+        let rows: BTreeMap<i64, OrderRow> = infra::orders_by_ids(tx, &ids)
+            .await?
+            .into_iter()
+            .map(|o| (o.id, o))
+            .collect();
+        let default_leverage =
+            i32::try_from(market.default_leverage()).map_err(AppError::internal)?;
+        let mut sides = SideLocks::new();
+        let mut members = BTreeSet::new();
+        for event in events {
+            let EngineEvent::Fill(f) = *event else {
+                continue;
+            };
+            for (order, member, side) in [
+                (f.maker_order, f.maker_member, f.taker_side.opposite()),
+                (f.taker_order, f.taker_member, f.taker_side),
+            ] {
+                if is_liquidation_order(order) {
+                    let position_side = super::hedge::side_of_direction(
+                        tx,
+                        member,
+                        PositionSide::closed_by(side) == PositionSide::Long,
+                    )
+                    .await?;
+                    sides
+                        .entry((member, position_side))
+                        .or_insert(default_leverage);
+                    members.insert(member);
+                    continue;
+                }
+                let Some(row) = rows.get(&id_of(order)?) else {
+                    continue;
+                };
+                let position_side = super::hedge::order_side(&row.position_side)?;
+                sides
+                    .entry((row.member_id, position_side))
+                    .or_insert(row.leverage);
+                if position_side.is_hedge() && position_side.closes(side) {
+                    sides
+                        .entry((row.member_id, position_side.opposite()))
+                        .or_insert(row.leverage);
+                }
+                members.insert(row.member_id);
+            }
+        }
+        super::hedge::lock_sides(tx, market, &sides).await?;
+        let members: Vec<Uuid> = members.into_iter().collect();
+        infra::lock_orders(tx, &ids, (&members, &market.symbol)).await?;
+        Ok(rows)
+    }
+
+    /// True when the fill settles neither side (FUT-22): one of its orders is a replay of this
+    /// record, or a member order the module has already ended (the copy of a replayed place met
+    /// in a later record, before its cancel reached the book).
+    async fn unsettled(
+        &self,
+        tx: &mut Tx<'_>,
+        replayed: &BTreeSet<u64>,
+        f: &Fill,
+    ) -> Result<bool, AppError> {
+        for order in [f.maker_order, f.taker_order] {
+            if replayed.contains(&order) {
+                return Ok(true);
+            }
+            if is_liquidation_order(order) {
+                continue;
+            }
+            if infra::order_for_update(tx, id_of(order)?)
+                .await?
+                .is_some_and(|o| !is_open(&o.status))
+            {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// Queues the `orders` frame of a member order (none for an id the module did not place).

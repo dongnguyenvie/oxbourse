@@ -2,6 +2,8 @@
 //! the side a member's order, fill, funding payment or liquidation is on. One-way mode is side
 //! `both` and goes through the same calls unchanged.
 
+use std::collections::BTreeMap;
+
 use chrono::{DateTime, Utc};
 use oxb_kernel_core::AppError;
 use oxb_kernel_db::Tx;
@@ -27,6 +29,25 @@ pub(crate) async fn lock_side(
         .await?
         .unwrap_or(default_leverage);
     Ok(infra::lock_position_side(tx, member, &market.symbol, side.as_str(), leverage).await?)
+}
+
+/// The position rows a transaction is about to change, each with the leverage its row is created
+/// at the first time (FUT-21): by (member, side) on one market, the lock order of FUT-21
+/// (`PositionSide` orders `both`, `long`, `short`, as the stored text does).
+pub(crate) type SideLocks = BTreeMap<(Uuid, PositionSide), i32>;
+
+/// Locks the position rows of `sides` on `market` in the lock order of FUT-21, before the
+/// transaction takes any order row: by member, then side, each created flat the first time as
+/// [`lock_side`] does. Later locks of these rows in the transaction are rows it already holds.
+pub(crate) async fn lock_sides(
+    tx: &mut Tx<'_>,
+    market: &Market,
+    sides: &SideLocks,
+) -> Result<(), AppError> {
+    for (&(member, side), &leverage) in sides {
+        lock_side(tx, member, market, side, leverage).await?;
+    }
+    Ok(())
 }
 
 /// Writes a locked position of `side` back.
