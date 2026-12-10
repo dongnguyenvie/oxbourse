@@ -48,6 +48,7 @@ fn futures_cases(deps: &Deps) -> Arc<FuturesCases> {
             shards: deps.config.engine.shards.clone(),
             max_inflight: deps.config.engine.max_inflight,
             liq_fee_bps: deps.config.engine.liq_fee_bps,
+            place_ttl: deps.config.engine.futures_place_ttl,
         },
         Arc::new(EngineRisk),
         Arc::new(LogFeeds::new(&deps.eventlog)),

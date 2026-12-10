@@ -63,12 +63,15 @@ pub struct LiquidationFill {
 }
 
 /// One payment of a funding event (RSK-31): the member, the side of the position it was computed
-/// on, and the signed amount (negative paid, positive received).
+/// on, the signed amount (negative paid out of the margin, at most it; positive received) and what
+/// the rate asked (`due`, not signed): a cross payer pays `due` less what its margin pays from its
+/// `available` (RSK-34, RSK-51).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FundingPayment {
     pub member: Uuid,
     pub long: bool,
     pub amount: i128,
+    pub due: i128,
 }
 
 /// A funding event to apply (RSK-34).
@@ -150,6 +153,7 @@ mod tests {
             member: Uuid::nil(),
             long,
             amount,
+            due: amount.abs(),
         }
     }
 
