@@ -1233,7 +1233,7 @@ mod send_campaign {
         let sent = h.mailer.to(&email);
         assert_eq!(sent.len(), 1);
         let m = &sent[0];
-        assert_eq!(m.from, "Boilerplate <news@test.dev>");
+        assert_eq!(m.from, "Oxbourse <news@test.dev>");
         assert_eq!(m.subject, "Hello Ann");
         let token = sign_unsubscribe_token("unsub-secret-unit-tests", &uid);
         let stored = PgStore
@@ -1415,7 +1415,7 @@ mod test_send_campaign {
         let sent = h.mailer.sent();
         assert_eq!(sent.len(), 1);
         assert_eq!(sent[0].to, vec!["boss@test.dev".to_owned()]);
-        assert_eq!(sent[0].from, "Boilerplate <news@test.dev>");
+        assert_eq!(sent[0].from, "Oxbourse <news@test.dev>");
         assert_eq!(sent[0].subject, "[TEST] Chào bạn");
         assert!(sent[0].html.contains("/vi/unsubscribe?token="));
 

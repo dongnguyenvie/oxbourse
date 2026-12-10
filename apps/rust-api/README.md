@@ -1,6 +1,6 @@
 # rust-api
 
-Rust API of the boilerplate: a Cargo workspace (it replaced the earlier Go API, now removed), one module at a
+Rust API of Oxbourse: a Cargo workspace (it replaced the earlier Go API, now removed), one module at a
 time. Layout, libraries, dependency rules (ENG-580..599) and how to add a module:
 [`docs/rust-api-architecture.md`](../../docs/rust-api-architecture.md); agent rules: `CLAUDE.md`.
 
