@@ -9,6 +9,7 @@
     "generate": "nuxt generate",
     "preview": "nuxt preview --dotenv .env",
     "lint": "eslint .",
+    "test": "node --test tests/*.test.mjs",
     "check-types": "node ../../scripts/check-web-api.mjs && node ../../scripts/check-web-structure.mjs && nuxt typecheck",
     "api:generate": "orval --config orval.config.ts"
   },

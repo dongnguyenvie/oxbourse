@@ -3,18 +3,21 @@ title: "OXB-15.18 Web futures: chart, open orders with cancel, nav link, live ma
 id: OXB-15.18
 kind: phase
 plan: OXB-15
-status: todo
+status: done
 area: web
 model: sonnet
 brainstorm: no
 priority: P1
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-15-18
 blocked_by: [OXB-15.17]
 specs: [XUI-4, XUI-5, XUI-8, MKD-30, XAP-2, ENG-96]
 created: 2026-12-10
 updated: "2026-12-10"
 order: 18
+started: "2026-12-10"
+finished: "2026-12-10"
+minutes: 6
 ---
 
 # OXB-15.18 Web futures: chart, open orders with cancel, nav link, live mark, order errors
@@ -54,16 +57,20 @@ Index candles of the underlying on the chart; an open-orders tab with cancel and
 
 ## Acceptance
 
-- [ ] Finding 1 no longer holds (re-check its file:line).
-- [ ] Finding 2 no longer holds (re-check its file:line).
-- [ ] Finding 3 no longer holds (re-check its file:line).
-- [ ] Finding 4 no longer holds (re-check its file:line).
+- [x] Finding 1 no longer holds (re-check its file:line).
+- [x] Finding 2 no longer holds (re-check its file:line).
+- [x] Finding 3 no longer holds (re-check its file:line).
+- [x] Finding 4 no longer holds (re-check its file:line).
 
 ## Gates
 
-- [ ] `pnpm --filter web check-types`
-- [ ] `pnpm check:api:web`
-- [ ] `pnpm format:check`
+- [x] `pnpm --filter web check-types`
+- [x] `pnpm check:api:web`
+- [x] `pnpm format:check`
 
 ## Notes
 
+## Log
+
+- 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 6m: Futures chart draws the underlying's index candles, open-orders tab with cancel / cancel all, Futures nav entry, spot idempotency pattern, rejected toast, EN/VI error copy, live mark/last/wallet (XUI-23). Tests: apps/web/tests/futures-screen.test.mjs (pnpm --filter web test), 8 fail before, 8 pass after. No Rust or contract change.

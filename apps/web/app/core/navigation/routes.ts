@@ -60,6 +60,8 @@ export const ROUTES = {
     /** Prefix of every spot screen: the nav item stays active on any symbol. */
     tradeSpot: '/app/trade/spot',
     tradeSpotDetail: pageWith('/app/trade/spot/:symbol()'),
+    /** Prefix of every futures screen: the nav item stays active on any symbol. */
+    tradeFutures: '/app/trade/futures',
     tradeFuturesDetail: pageWith('/app/trade/futures/:symbol()'),
     /** Copy trading home: the leaderboard (XUI-18). */
     copy: page('/app/copy'),
@@ -121,6 +123,8 @@ export const PUBLIC_FOOTER_LINKS = [
 
 /** The market the nav link opens: the seeded spot market. */
 const DEFAULT_SPOT_SYMBOL = 'BTCUSDT';
+/** The seeded perp market. */
+const DEFAULT_PERP_SYMBOL = 'BTCUSDTPERP';
 
 /**
  * The member app's tabs. Rendered as a
@@ -134,6 +138,12 @@ export const APP_NAV = [
     to: ROUTES.app.tradeSpotDetail(DEFAULT_SPOT_SYMBOL),
     match: ROUTES.app.tradeSpot,
     icon: 'CandlestickChart',
+  },
+  {
+    labelKey: 'nav.app.futures',
+    to: ROUTES.app.tradeFuturesDetail(DEFAULT_PERP_SYMBOL),
+    match: ROUTES.app.tradeFutures,
+    icon: 'TrendingUp',
   },
   { labelKey: 'nav.app.copy', to: ROUTES.app.copy, icon: 'Users' },
   { labelKey: 'nav.app.binary', to: ROUTES.app.tradeBinary('BTCUSDT'), icon: 'CandlestickChart' },

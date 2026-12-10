@@ -3,6 +3,7 @@ import { useRealtimeStream } from '~/core/api/realtime';
 import { errorFailure } from '~/core/api/api-errors';
 import type { ApiFailure } from '~/core/api/api-errors';
 import { candleStreamName, fetchCandleHistory, toChartCandle } from '../chart-api';
+import { isFrameOfKind } from '../chart-types';
 import type { CandleInterval, CandleKind, ChartCandle } from '../chart-types';
 
 interface CandleFeedSource {
@@ -73,7 +74,7 @@ export function useCandleFeed(source: CandleFeedSource, handlers: CandleFeedHand
         candleStreamName(symbol, interval),
         (data) => {
           const candle = toChartCandle(data);
-          if (!candle) return;
+          if (!candle || !isFrameOfKind(candle, source.kind())) return;
           if (held) held.push(candle);
           else apply(candle);
         },
