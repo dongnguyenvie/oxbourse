@@ -112,6 +112,11 @@ mod tests {
                     vec![("outcome", json!("upheld"))],
                     vec![("outcome", json!("overturned"))],
                 ],
+                "alert" => vec![
+                    vec![("alert", json!("deposit-reorged"))],
+                    vec![("alert", json!("hot-wallet-over-limit"))],
+                    vec![("alert", json!("chain-drift"))],
+                ],
                 "sanction" => vec![
                     vec![("sanction", json!("suspension"))],
                     vec![("sanction", json!("ban"))],

@@ -17,6 +17,7 @@ import {
   ledgerDriftAlertCopy,
   type LedgerDriftAlertProps,
 } from './templates/ledger-drift-alert';
+import { WalletAlert, walletAlertCopy, type WalletAlertProps } from './templates/wallet-alert';
 import {
   SupportRequestReceived,
   supportRequestReceivedSubject,
@@ -47,6 +48,7 @@ export interface EmailTemplates {
   'support-request-reply': SupportRequestReplyProps;
   'admin-invite': AdminInviteProps;
   'ledger-drift-alert': LedgerDriftAlertProps;
+  'wallet-alert': WalletAlertProps;
   'data-export-ready': DataExportReadyProps;
   'marketing-campaign': MarketingCampaignProps;
 }
@@ -82,6 +84,10 @@ const registry: { [K in EmailTemplateName]: TemplateEntry<EmailTemplates[K]> } =
   'ledger-drift-alert': {
     component: LedgerDriftAlert,
     subject: (p) => ledgerDriftAlertCopy[p.locale ?? 'en'].subject,
+  },
+  'wallet-alert': {
+    component: WalletAlert,
+    subject: (p) => walletAlertCopy[p.locale ?? 'en'].alerts[p.alert].subject,
   },
   'data-export-ready': {
     component: DataExportReady,
@@ -155,6 +161,7 @@ export type { EmailChangedNoticeProps } from './templates/email-changed-notice';
 export type { SupportRequestReceivedProps } from './templates/support-request-received';
 export type { AdminInviteProps } from './templates/admin-invite';
 export type { LedgerDriftAlertProps } from './templates/ledger-drift-alert';
+export type { WalletAlertProps } from './templates/wallet-alert';
 export type { DataExportReadyProps } from './templates/data-export-ready';
 export type { SupportRequestReplyProps } from './templates/support-request-reply';
 export type { MarketingCampaignProps } from './templates/marketing-campaign';
