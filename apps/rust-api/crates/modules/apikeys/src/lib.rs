@@ -110,7 +110,7 @@ impl SignedRequests {
     /// # Errors
     /// The refusals of XAP-7 (`API_KEY_INVALID`, `IP_NOT_ALLOWED`, `BAD_REQUEST`,
     /// `TIMESTAMP_OUT_OF_WINDOW`, `SIGNATURE_INVALID`, `SIGNATURE_REPLAY`, `RATE_LIMITED`,
-    /// `SCOPE_REQUIRED`), or a server error.
+    /// `SCOPE_REQUIRED`), `CONSENT_REQUIRED` (ACC-27), or a server error.
     pub async fn verify(&self, req: &SignedRequest) -> Result<ApiPrincipal, AppError> {
         self.cases.verify_signed(req).await
     }
@@ -119,7 +119,8 @@ impl SignedRequests {
     /// counts it against the rate limits; the principal it acts for.
     ///
     /// # Errors
-    /// `API_KEY_INVALID`, `IP_NOT_ALLOWED`, `RATE_LIMITED`, `SCOPE_REQUIRED`, or a server error.
+    /// `API_KEY_INVALID`, `IP_NOT_ALLOWED`, `RATE_LIMITED`, `SCOPE_REQUIRED`, `CONSENT_REQUIRED`,
+    /// or a server error.
     pub async fn verify_key(&self, req: &KeyRequest) -> Result<ApiPrincipal, AppError> {
         self.cases.verify_key(req).await
     }

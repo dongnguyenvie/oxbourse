@@ -12,7 +12,7 @@ owner: Dong Nguyen
 branch: task/oxb-15-35
 blocked_by: []
 fixes: OXB-15.16
-specs: [ACC-27, ACC-92, XAP-4, MKD-26]
+specs: [ACC-27, ACC-92, XAP-4, XAP-7, XAP-33, XAP-35, MKD-26]
 created: 2026-12-10
 updated: "2026-12-10"
 order: 35
@@ -58,9 +58,17 @@ Plan: [OXB-15](./plan) · found by [OXB-15.16](./phase-16-rate-limits-on-every-n
 - Every other module takes `MemberAuth`; `MemberAuthSkipConsent` is used by the ACC-27 operations
   only. `submitSupportRequest` reads the bearer header optionally and stays as is: the form is open
   to anonymous callers, so the member id adds no access.
-- Not changed: requests authenticated by an API key (native signed and compat, XAP-7, XAP-35) are
-  not checked for consent by any module. Whether a member's keys stop until they accept a new
-  version is a product decision.
+- Coordinator decision: requests authenticated by an API key must pass the consent check too
+  (native signed and compat, spot and futures, reads and orders). The check is the last step of the
+  API-key verification (`modules/apikeys/src/app/verify.rs`), so listen key calls are covered.
+  Compat answers 401 `-2015` with a `Consent required` message (XAP-33). Test:
+  `api_key_requests_need_the_current_consent`. The test harness now mounts the compat routers, and
+  `compat_contract_server` seeds consent for its members.
+- Not covered: a compat user data socket that is already open is not re-checked; it ends when its
+  listen key expires (at most 60 minutes, the keepalive being refused).
+- `pnpm --filter @repo/compat-contract test:contract` fails with 429 `RATE_LIMITED` with and
+  without this change (the suite sends more than XAP-4 allows); with the limits raised locally all
+  12 tests pass.
 
 ## Log
 
