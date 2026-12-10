@@ -10,6 +10,7 @@ import { accountRatioBps } from '../account-ratio';
 import type { FuturesPositionsState } from '../composables/use-futures-positions';
 import ClosePositionDialog from './close-position-dialog.vue';
 import MarginDialog from './margin-dialog.vue';
+import MobileCardList from '~/shared/components/mobile-card-list.vue';
 
 /**
  * XUI-14 (XUI-5): the positions tab of the futures screen: one row per open position with size,
@@ -83,12 +84,8 @@ function askMargin(p: FuturesPosition) {
         <span class="font-mono font-semibold tabular-nums" :class="ratioClass">{{ ratioBps / 100 }}%</span>
       </p>
       <EmptyState v-if="state.loaded.value && !rows.length" :title="$t('futuresPositions.empty')" />
-      <ul v-else class="flex flex-col gap-2 sm:hidden" data-testid="position-cards">
-        <li
-          v-for="p in rows"
-          :key="rowKey(p)"
-          class="flex flex-col gap-2 rounded-lg border border-border p-3"
-        >
+      <MobileCardList v-else :items="rows" :item-key="(p) => rowKey(p)" boxed data-testid="position-cards">
+        <template #default="{ item: p }">
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
               <p class="font-semibold">
@@ -148,8 +145,8 @@ function askMargin(p: FuturesPosition) {
               $t('futuresPositions.close.action')
             }}</Button>
           </div>
-        </li>
-      </ul>
+        </template>
+      </MobileCardList>
       <div v-if="!(state.loaded.value && !rows.length)" class="hidden overflow-x-auto sm:block">
         <Table>
           <TableHeader>

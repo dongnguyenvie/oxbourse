@@ -1873,7 +1873,11 @@
     "mode": {
       "label": "Chế độ giao dịch",
       "paper": "Giả lập",
-      "real": "Thật"
+      "real": "Thật",
+      "switchTo": {
+        "paper": "Chuyển sang Giả lập",
+        "real": "Chuyển sang Thật"
+      }
     },
     "balance": {
       "binary": "Ví nhị phân",

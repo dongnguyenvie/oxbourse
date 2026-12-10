@@ -7,6 +7,7 @@ import { Skeleton } from '~/shared/ui/skeleton';
 import { Badge } from '~/shared/ui/badge';
 import { formatPrice, formatStake } from '../binary-format';
 import type { BinaryOrderRow } from '../binary-types';
+import MobileCardList from '~/shared/components/mobile-card-list.vue';
 
 /**
  * XUI-3: my stakes and their results, newest first (BIN-24), with the read's states (XUI-26).
@@ -40,12 +41,14 @@ function tone(status: string) {
     <LoadError v-if="failure" :message="failure" @retry="$emit('retry')" />
     <Skeleton v-else-if="loading && !orders.length" class="h-16" />
     <p v-else-if="!orders.length" class="text-sm text-muted-foreground">{{ $t('binary.orders.empty') }}</p>
-    <ul v-if="orders.length" class="flex flex-col sm:hidden" data-testid="order-cards">
-      <li
-        v-for="order in orders"
-        :key="order.id"
-        class="flex flex-col gap-1 border-t border-border py-2.5 text-xs first:border-t-0"
-      >
+    <MobileCardList
+      class="text-xs"
+      v-if="orders.length"
+      :items="orders"
+      :item-key="(order) => order.id"
+      data-testid="order-cards"
+    >
+      <template #default="{ item: order }">
         <div class="flex items-center justify-between gap-2">
           <span class="flex min-w-0 items-center gap-2">
             <span
@@ -75,8 +78,8 @@ function tone(status: string) {
           <span class="num">{{ pricesText(order) }}</span>
           <span class="num shrink-0">{{ fmt.time(order.createdAt) }}</span>
         </div>
-      </li>
-    </ul>
+      </template>
+    </MobileCardList>
     <div v-if="orders.length" class="hidden overflow-x-auto sm:block">
       <table class="w-full text-xs whitespace-nowrap" data-testid="orders">
         <thead class="text-left text-muted-foreground">
