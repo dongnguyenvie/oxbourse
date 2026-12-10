@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from '#imports';
-import { toDisplay } from '@repo/core';
+import { formatAssetAmount } from '~/shared/utils/format-amount';
 import { useErrorMessage } from '~/core/api/composables/use-error-message';
 import { pushAlert } from '~/core/shell/alerts-store';
 import SharedFormError from '~/shared/components/form-error.vue';
@@ -58,7 +58,7 @@ const byQuote = computed(() => draft.kind === 'MARKET' && draft.side === 'BUY');
 const spendAsset = computed(() => (draft.side === 'BUY' ? props.quote : props.base));
 const available = computed(() => {
   const a = spendAsset.value;
-  return a ? `${toDisplay(a.availableMinor, a.scale)} ${a.code}` : '—';
+  return a ? `${formatAssetAmount(a.availableMinor, a.scale, a.code)} ${a.code}` : '—';
 });
 const total = computed(() => (isLimit.value ? notionalOf(draft.price, draft.quantity) : null));
 const message = computed(() => spotError(place.failure.value));

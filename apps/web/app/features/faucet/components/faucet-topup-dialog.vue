@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { toDisplay } from '@repo/core';
 import { useI18n } from '#imports';
 import { useErrorMessage } from '~/core/api/composables/use-error-message';
 import { pushAlert } from '~/core/shell/alerts-store';
@@ -19,6 +18,7 @@ import { Label } from '~/shared/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~/shared/ui/select';
 import { useFaucetTopup } from '../composables/use-faucet-topup';
 import { limitParams } from '../faucet-rules';
+import { formatAssetAmount } from '~/shared/utils/format-amount';
 import { useFaucetStore } from '../faucet-store';
 
 /**
@@ -41,17 +41,23 @@ const amount = ref('');
 const asset = computed(() => faucet.assets.find((a) => a.asset === code.value) ?? null);
 const scale = computed(() => (asset.value ? props.scaleOf(asset.value.assetId) : null));
 const perRequest = computed(() =>
-  asset.value && scale.value !== null ? toDisplay(BigInt(asset.value.perRequestMax), scale.value) : '',
+  asset.value && scale.value !== null
+    ? formatAssetAmount(BigInt(asset.value.perRequestMax), scale.value, asset.value.asset)
+    : '',
 );
 const daily = computed(() =>
-  asset.value && scale.value !== null ? toDisplay(BigInt(asset.value.dailyMax), scale.value) : '',
+  asset.value && scale.value !== null
+    ? formatAssetAmount(BigInt(asset.value.dailyMax), scale.value, asset.value.asset)
+    : '',
 );
 // XUI-25: the limit extras arrive in minor units and read in coins.
 const message = computed(() => {
   const failure = topup.failure.value;
   if (!failure) return null;
   const coins =
-    asset.value && scale.value !== null ? limitParams(failure.extras, scale.value, asset.value.asset) : {};
+    asset.value && scale.value !== null
+      ? limitParams(failure.extras, scale.value, asset.value.asset, formatAssetAmount)
+      : {};
   return faucetError(failure, coins);
 });
 const canSubmit = computed(

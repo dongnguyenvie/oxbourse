@@ -25,9 +25,16 @@ export function countdown(msLeft: number): string {
   return `${minutes}:${String(total % 60).padStart(2, '0')}`;
 }
 
-/** An index price as the API sends it (decimal string without trailing zeros) → grouped text. */
+/** Decimals an index price shows on the binary screen (XUI-30): every row lines up. */
+export const INDEX_PRICE_DECIMALS = 2;
+
+/**
+ * An index price as the API sends it (decimal string without trailing zeros) → grouped text at
+ * {@link INDEX_PRICE_DECIMALS}, cut, never a float: `64051.9` → `64,051.90`. Missing → `–`.
+ */
 export function formatPrice(price: string | null | undefined): string {
   if (!price) return '–';
-  const [whole = '0', frac] = price.split('.');
-  return `${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}${frac ? `.${frac}` : ''}`;
+  const [whole = '0', frac = ''] = price.split('.');
+  const fixed = frac.padEnd(INDEX_PRICE_DECIMALS, '0').slice(0, INDEX_PRICE_DECIMALS);
+  return `${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}.${fixed}`;
 }
