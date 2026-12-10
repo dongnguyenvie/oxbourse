@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use axum::extract::State;
 use axum::http::StatusCode;
-use oxb_kernel_http::{HttpResult, Json, MemberAuth, Query};
+use oxb_kernel_http::{HttpResult, Json, OrderMemberAuth, Query};
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 
@@ -40,12 +40,13 @@ pub struct CanceledBody {
     params(CancelAllMyLeadPortfolioOrdersQuery),
     responses(
         (status = 200, description = "The orders canceled", body = CanceledBody),
-        (status = 202, description = "The cancels are on the log, not answered yet (XAP-5)", body = CanceledBody)
+        (status = 202, description = "The cancels are on the log, not answered yet (XAP-5)", body = CanceledBody),
+        oxb_kernel_http::openapi::RateLimited
     )
 )]
 pub(super) async fn cancel_all_my_lead_portfolio_orders(
     State(cases): State<Arc<UseCases>>,
-    auth: MemberAuth,
+    OrderMemberAuth(auth): OrderMemberAuth,
     Query(q): Query<CancelAllMyLeadPortfolioOrdersQuery>,
 ) -> HttpResult<(StatusCode, Json<CanceledBody>)> {
     let symbol = q.symbol.map(|s| symbol("query.symbol", s)).transpose()?;

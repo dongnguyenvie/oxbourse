@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use axum::extract::State;
 use axum::http::StatusCode;
-use oxb_kernel_http::{HttpResult, Json, MemberAuth, Path};
+use oxb_kernel_http::{HttpResult, Json, OrderMemberAuth, Path};
 use serde::Deserialize;
 use utoipa::IntoParams;
 
@@ -33,12 +33,13 @@ pub struct CancelFuturesOrderPath {
         (status = 202, description = "Durable on the log, not answered yet: poll getFuturesOrder (XAP-5)", body = FuturesOrderBody),
         oxb_kernel_http::openapi::Unauthorized,
         oxb_kernel_http::openapi::ValidationFailed,
+        oxb_kernel_http::openapi::RateLimited,
         oxb_kernel_http::openapi::NotFound
     )
 )]
 pub(super) async fn cancel_futures_order(
     State(cases): State<Arc<UseCases>>,
-    auth: MemberAuth,
+    OrderMemberAuth(auth): OrderMemberAuth,
     Path(path): Path<CancelFuturesOrderPath>,
 ) -> HttpResult<(StatusCode, Json<FuturesOrderBody>)> {
     let id = order_id("path.orderId", &path.order_id)?;

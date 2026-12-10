@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
-use oxb_kernel_http::{HttpResult, Json, MemberAuth, Path};
+use oxb_kernel_http::{HttpResult, Json, OrderMemberAuth, Path};
 use serde::Deserialize;
 use utoipa::{IntoParams, ToSchema};
 
@@ -42,12 +42,13 @@ pub struct CloseMyLeadPortfolioPositionRequest {
     request_body = CloseMyLeadPortfolioPositionRequest,
     responses(
         (status = 200, description = "The reduce-only market order as it stands", body = OrderBody),
-        (status = 202, description = "Durable on the log, not answered yet (XAP-5)", body = OrderBody)
+        (status = 202, description = "Durable on the log, not answered yet (XAP-5)", body = OrderBody),
+        oxb_kernel_http::openapi::RateLimited
     )
 )]
 pub(super) async fn close_my_lead_portfolio_position(
     State(cases): State<Arc<UseCases>>,
-    auth: MemberAuth,
+    OrderMemberAuth(auth): OrderMemberAuth,
     headers: HeaderMap,
     Path(path): Path<CloseMyLeadPortfolioPositionPath>,
     Json(body): Json<CloseMyLeadPortfolioPositionRequest>,

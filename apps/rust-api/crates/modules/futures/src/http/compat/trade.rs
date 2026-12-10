@@ -376,7 +376,7 @@ pub async fn set_leverage(
     req: Request,
 ) -> Reply {
     let call = c
-        .signed(&ctx, req, RateClass::Order, ApiKeyScope::Trade)
+        .signed(&ctx, req, RateClass::Other, ApiKeyScope::Trade)
         .await?;
     let symbol = symbol_of(&call)?;
     let leverage = call
@@ -406,7 +406,7 @@ pub async fn set_leverage(
 /// on the symbol is `-4048` (`MARGIN_TYPE_LOCKED`).
 pub async fn margin_type(State(c): State<Arc<Compat>>, ctx: RequestContext, req: Request) -> Reply {
     let call = c
-        .signed(&ctx, req, RateClass::Order, ApiKeyScope::Trade)
+        .signed(&ctx, req, RateClass::Other, ApiKeyScope::Trade)
         .await?;
     let symbol = symbol_of(&call)?;
     let margin_type = match call.params.req("marginType")?.to_ascii_uppercase().as_str() {
@@ -445,7 +445,7 @@ pub async fn set_position_mode(
     req: Request,
 ) -> Reply {
     let call = c
-        .signed(&ctx, req, RateClass::Order, ApiKeyScope::Trade)
+        .signed(&ctx, req, RateClass::Other, ApiKeyScope::Trade)
         .await?;
     let dual_side_position = match call
         .params

@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
-use oxb_kernel_http::{HttpResult, Json, MemberAuth};
+use oxb_kernel_http::{HttpResult, Json, OrderMemberAuth};
 use serde::Deserialize;
 use utoipa::ToSchema;
 
@@ -88,12 +88,13 @@ pub struct PlaceFuturesOrderRequest {
         (status = 200, description = "The engine answered: the order as it stands (status rejected for an engine reject)", body = FuturesOrderBody),
         (status = 202, description = "Durable on the log, not answered yet: poll getFuturesOrder (XAP-5)", body = FuturesOrderBody),
         oxb_kernel_http::openapi::Unauthorized,
-        oxb_kernel_http::openapi::ValidationFailed
+        oxb_kernel_http::openapi::ValidationFailed,
+        oxb_kernel_http::openapi::RateLimited
     )
 )]
 pub(super) async fn place_futures_order(
     State(cases): State<Arc<UseCases>>,
-    auth: MemberAuth,
+    OrderMemberAuth(auth): OrderMemberAuth,
     headers: HeaderMap,
     Json(body): Json<PlaceFuturesOrderRequest>,
 ) -> HttpResult<(StatusCode, Json<FuturesOrderBody>)> {

@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
-use oxb_kernel_http::{HttpResult, Json, MemberAuth};
+use oxb_kernel_http::{HttpResult, Json, OrderMemberAuth};
 use serde::Deserialize;
 use utoipa::ToSchema;
 
@@ -86,12 +86,13 @@ fn decimal(
     request_body = PlaceMyLeadPortfolioOrderRequest,
     responses(
         (status = 200, description = "The engine answered: the order as it stands", body = OrderBody),
-        (status = 202, description = "Durable on the log, not answered yet: poll listMyLeadPortfolioOpenOrders (XAP-5)", body = OrderBody)
+        (status = 202, description = "Durable on the log, not answered yet: poll listMyLeadPortfolioOpenOrders (XAP-5)", body = OrderBody),
+        oxb_kernel_http::openapi::RateLimited
     )
 )]
 pub(super) async fn place_my_lead_portfolio_order(
     State(cases): State<Arc<UseCases>>,
-    auth: MemberAuth,
+    OrderMemberAuth(auth): OrderMemberAuth,
     headers: HeaderMap,
     Json(body): Json<PlaceMyLeadPortfolioOrderRequest>,
 ) -> HttpResult<(StatusCode, Json<OrderBody>)> {

@@ -9,7 +9,9 @@
 //! - when the command was stored (a lost ack), the engine books it with its hold: a fill against
 //!   it settles and the projector reaches the head (it used to stop on the released hold);
 //! - a place command delivered after the sweep released its order (past its deadline) is rejected
-//!   by the engine (`deadline_passed`) and never reaches the book.
+//!   by the engine (`deadline_passed`) and never reaches the book;
+//! - a place command stored twice (past the log's duplicate window) applies once (FUT-22): the
+//!   copy's reject never ends the order working in the book, nor releases its hold.
 //!
 //! The memory event log stamps records with the test's clock, so a late delivery is a clock step.
 //!
@@ -62,6 +64,9 @@ enum Mode {
     LoseAck,
     /// Fails now and keeps the command, for [`Faulty::deliver`] to store later (a late delivery).
     Late,
+    /// Stores the command and keeps a copy, for [`Faulty::deliver_copy`] to store again (an
+    /// append retried past the log's duplicate window).
+    Twice,
 }
 
 /// The real perp matching on the event log, its place append failing as [`Mode`] says.
@@ -77,6 +82,16 @@ impl Faulty {
     async fn deliver(&self) -> u64 {
         let (shard, symbol, order) = self.held.lock().unwrap().take().expect("a held command");
         self.inner.place(shard, &symbol, &order).await.unwrap()
+    }
+
+    /// Stores the kept copy again under another message id (past the duplicate window, EXC-21);
+    /// its sequence.
+    async fn deliver_copy(&self) -> u64 {
+        let (shard, symbol, order) = self.held.lock().unwrap().take().expect("a kept copy");
+        self.inner
+            .place_as(shard, &symbol, &order, &format!("test:copy:{}", order.id))
+            .await
+            .unwrap()
     }
 
     fn set(&self, mode: Mode) {
@@ -105,6 +120,10 @@ impl Matching for Faulty {
             }
             Mode::Late => {
                 *self.held.lock().unwrap() = Some((shard, symbol.to_owned(), *order));
+            }
+            Mode::Twice => {
+                *self.held.lock().unwrap() = Some((shard, symbol.to_owned(), *order));
+                return self.inner.place(shard, symbol, order).await;
             }
         }
         Err(AppError::new(
@@ -532,4 +551,56 @@ async fn a_place_delivered_after_the_sweep_released_it_is_rejected_never_booked(
     );
     assert_eq!(h.available(m).await, FUNDS);
     assert_eq!(h.sweep().await, 0);
+}
+
+#[tokio::test]
+async fn a_place_stored_twice_never_ends_the_working_order() {
+    // FUT-22 (OXB-15.5): the same place command stored again past the log's duplicate window is
+    // answered `duplicate_order` while the order rests, or `deadline_passed` once its deadline
+    // passed; the projector knows the copy by the order's `place_seq` and changes nothing
+    let h = harness!(Mode::Twice);
+    let buyer = h.member().await;
+    let seller = h.member().await;
+
+    let placed = h.limit(buyer, Side::Buy).await;
+    assert!(placed.answered);
+    h.settled().await;
+    assert_eq!(h.status(buyer, placed.order.id).await.0, OrderStatus::New);
+    let hold = h.hold_left(placed.order.id).await;
+    assert!(hold > 0);
+
+    h.past_deadline();
+    let seq = h.matching.deliver_copy().await;
+    let answer = h
+        .matching
+        .answer(h.shard, seq, Duration::from_secs(5))
+        .await
+        .unwrap()
+        .expect("the engine answers the copy");
+    let id = u64::try_from(placed.order.id).unwrap();
+    assert_eq!(
+        answer.outcome,
+        Outcome::Events(vec![EngineEvent::Rejected {
+            order: id,
+            reason: "deadline_passed",
+        }])
+    );
+    h.settled().await;
+    assert_eq!(
+        h.status(buyer, placed.order.id).await,
+        (OrderStatus::New, None),
+        "the copy's reject does not end the working order"
+    );
+    assert_eq!(h.hold_left(placed.order.id).await, hold, "its hold stays");
+    assert_eq!(h.available(buyer).await, FUNDS - hold);
+
+    // the order still trades in the book, on its hold
+    h.matching.set(Mode::Pass);
+    let sold = h.limit(seller, Side::Sell).await;
+    assert!(sold.answered);
+    h.settled().await;
+    assert_eq!(
+        h.status(buyer, placed.order.id).await.0,
+        OrderStatus::Filled
+    );
 }
