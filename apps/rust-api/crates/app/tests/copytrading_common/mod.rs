@@ -4,7 +4,8 @@
 //! real `CopytradingMirror` (lead fills read from `futures_trades`, the copy wallet's funds moved on
 //! the ledger, the symbol from `futures_markets`) except the order path: [`TestVenue`] fills an
 //! order at once from memory (no matching shard), so a copy's positions live in the venue.
-//! Needs a Postgres migrated by `oxb_bin_cli migrate` (`TEST_DATABASE_URL`), skipped when unset.
+//! Each test runs on a fresh migrated database of its own next to `TEST_DATABASE_URL`'s (skipped when
+//! unset), dropped with its harness.
 //! Each test makes its own members, portfolios, market symbol and perp shard, so the suites run in
 //! parallel on one database; the money checks are scoped to the test's own accounts.
 
@@ -38,7 +39,7 @@ use rust_decimal::Decimal;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use crate::admin_common::{App, Resp, app};
+use crate::admin_common::{App, Resp};
 
 /// 1 USDT in minor units (scale 6).
 pub const USDT: i64 = 1_000_000;
@@ -311,6 +312,37 @@ impl MirrorVenue for TestVenue {
 /// database, so the tests of one binary run one at a time.
 static SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
+/// Drops a test's own database when its harness goes away (a fresh database per test, so a
+/// reused `TEST_DATABASE_URL` never hands the settlement job another run's in-flight wallet).
+/// `Drop` is sync: the `DROP DATABASE … WITH (FORCE)` runs on a thread with its own runtime.
+pub struct OwnDb {
+    name: String,
+}
+
+impl Drop for OwnDb {
+    fn drop(&mut self) {
+        let name = std::mem::take(&mut self.name);
+        let Ok(admin) = std::env::var("TEST_DATABASE_URL") else {
+            return;
+        };
+        let _ = std::thread::spawn(move || {
+            let rt = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap();
+            rt.block_on(async {
+                if let Ok(pool) = sqlx::PgPool::connect(&admin).await {
+                    let _ = sqlx::query(&format!("DROP DATABASE IF EXISTS {name} WITH (FORCE)"))
+                        .execute(&pool)
+                        .await;
+                    pool.close().await;
+                }
+            });
+        })
+        .join();
+    }
+}
+
 /// The harness of one test.
 pub struct H {
     _serial: tokio::sync::MutexGuard<'static, ()>,
@@ -330,6 +362,8 @@ pub struct H {
     /// Every member and futures account (portfolio, wallet) the test made.
     pub owners: Mutex<Vec<Uuid>>,
     pub wallets: Mutex<Vec<Uuid>>,
+    /// Dropped last, after the app and its pool.
+    _own_db: OwnDb,
 }
 
 macro_rules! harness {
@@ -351,7 +385,26 @@ fn hex(n: usize) -> String {
 pub async fn start() -> Option<H> {
     std::env::var("TEST_DATABASE_URL").ok()?;
     let serial = SERIAL.lock().await;
-    let app = app().await?;
+    let own = oxb_kernel_testkit::isolated_db().await?;
+    let url = own.url().to_owned();
+    let name = url
+        .split('?')
+        .next()
+        .and_then(|base| base.rsplit('/').next())
+        .unwrap()
+        .to_owned();
+    own.pool().close().await;
+    let own_db = OwnDb { name };
+    let app = crate::admin_common::app_with(&[
+        ("DATABASE_URL", url.as_str()),
+        ("AUTH_OTP_SECRET", "otp-secret-otp-secret-otp-secret"),
+        ("SMTP_HOST", ""),
+        (
+            "APP_ENCRYPTION_KEY",
+            "MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=",
+        ),
+    ])
+    .await?;
     let clock = Arc::new(FixedClock::new(Utc::now()));
     let symbol = format!("C{}USDT", hex(7));
     let shard = 3_000_000 + i32::try_from(Uuid::new_v4().as_u128() % 1_000_000_000).unwrap();
@@ -434,6 +487,7 @@ pub async fn start() -> Option<H> {
         faucet: format!("test_faucet:{}", hex(12)),
         owners: Mutex::default(),
         wallets: Mutex::default(),
+        _own_db: own_db,
     })
 }
 
