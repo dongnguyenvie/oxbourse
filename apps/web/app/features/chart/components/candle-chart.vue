@@ -137,6 +137,9 @@ onMounted(async () => {
   volumeSeries = chart.addSeries(HistogramSeries, {
     priceFormat: { type: 'volume' },
     priceScaleId: 'volume',
+    // An overlay scale's axis tag is not moved out of the way of the price tags, so it has none.
+    lastValueVisible: false,
+    priceLineVisible: false,
   });
   chart.priceScale('volume').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
   applyColors();

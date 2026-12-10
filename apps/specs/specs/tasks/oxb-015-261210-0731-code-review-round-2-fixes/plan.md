@@ -85,6 +85,7 @@ Wave 1 (no blockers): 15.1, 15.6, 15.8, 15.10, 15.13, 15.14, 15.17, 15.29. The d
 | [OXB-15.42](./phase-42-redesign-follow-ups) | Redesign follow-ups | web | sonnet | no | OXB-15.40 |
 | [OXB-15.43](./phase-43-demo-market-data-for-every-market) | Demo market data for every market | infra | sonnet | no | — |
 | [OXB-15.44](./phase-44-mobile-ui-ux-audit-and-fixes) | Mobile UI/UX audit and fixes | web | opus | no | OXB-15.42 |
+| [OXB-15.47](./phase-47-mobile-follow-ups) | Mobile follow-ups | web | sonnet | no | OXB-15.44 |
 <!-- phases:end -->
 
 ## Success criteria
