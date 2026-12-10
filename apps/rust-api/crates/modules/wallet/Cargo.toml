@@ -21,6 +21,7 @@ serde_json.workspace = true
 utoipa.workspace = true
 oxb_infra_audit = { path = "../../infra/audit" }
 oxb_kernel_money = { path = "../../kernel/money" }
+oxb_mod_auth_port = { path = "../auth_port" }
 oxb_mod_ledger_port = { path = "../ledger_port" }
 oxb_mod_wallet_port = { path = "../wallet_port" }
 # The chain watcher (WAL-11): the read-only EVM client and its settings.

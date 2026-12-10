@@ -13,6 +13,7 @@ mod create_withdrawal;
 mod deposit_address;
 mod fail_withdrawal;
 mod my_withdrawals;
+mod password_changed;
 mod publish_chain_drifted;
 mod publish_deposit_reorged;
 mod publish_hot_wallet_over_limit;
@@ -66,6 +67,14 @@ pub trait Repository: Send + Sync {
         user_id: Uuid,
         now: DateTime<Utc>,
     ) -> Result<WithdrawSettings, DbError>;
+    /// Records a password set, change or removal of the member at `at` (WAL-26): the later of
+    /// it and the one stored, so a replayed or late event never moves the time back.
+    async fn record_password_change(
+        &self,
+        conn: Conn<'_>,
+        user_id: Uuid,
+        at: DateTime<Utc>,
+    ) -> Result<(), DbError>;
     /// Writes the whitelist flag and its change time.
     async fn set_whitelist(
         &self,

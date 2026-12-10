@@ -11,7 +11,8 @@ use super::errors::{amount_out_of_range, amount_precision, invalid_amount};
 
 /// A new whitelisted address is usable this long after it was added (WAL-29).
 pub const WHITELIST_DELAY: TimeDelta = TimeDelta::hours(24);
-/// A change of the whitelist flags withdrawals for this long (`SECURITY_CHANGE`, WAL-26).
+/// A change of the whitelist or of the password flags withdrawals for this long
+/// (`SECURITY_CHANGE`, WAL-26).
 pub const SECURITY_CHANGE_WINDOW: TimeDelta = TimeDelta::hours(24);
 /// An account younger than this is flagged `NEW_ACCOUNT` (WAL-26).
 pub const NEW_ACCOUNT_AGE: TimeDelta = TimeDelta::days(7);
@@ -179,6 +180,8 @@ pub struct RiskInputs {
     pub account_created_at: Option<DateTime<Utc>>,
     /// The last change of the member's whitelist (turned on or off, address added or removed).
     pub whitelist_changed_at: Option<DateTime<Utc>>,
+    /// The member's last password set, change or removal (ACC-204).
+    pub password_changed_at: Option<DateTime<Utc>>,
     /// A deposit of the asset the member has not traded since (WAL-26).
     pub untraded_deposit: bool,
 }
@@ -191,8 +194,10 @@ pub fn risk_flags(r: &RiskInputs) -> Vec<WithdrawalRiskFlag> {
     {
         flags.push(WithdrawalRiskFlag::NewAccount);
     }
-    if r.whitelist_changed_at
-        .is_some_and(|at| r.now - at < SECURITY_CHANGE_WINDOW)
+    if [r.whitelist_changed_at, r.password_changed_at]
+        .into_iter()
+        .flatten()
+        .any(|at| r.now - at < SECURITY_CHANGE_WINDOW)
     {
         flags.push(WithdrawalRiskFlag::SecurityChange);
     }
@@ -282,6 +287,8 @@ pub struct WhitelistAddress {
 pub struct WithdrawSettings {
     pub whitelist_enabled: bool,
     pub whitelist_changed_at: Option<DateTime<Utc>>,
+    /// The member's last password set, change or removal (ACC-204, WAL-26).
+    pub password_changed_at: Option<DateTime<Utc>>,
 }
 
 #[cfg(test)]
@@ -401,12 +408,14 @@ mod tests {
             now,
             account_created_at: Some(now - TimeDelta::days(30)),
             whitelist_changed_at: None,
+            password_changed_at: None,
             untraded_deposit: false,
         };
         assert_eq!(risk_flags(&old), vec![]);
         let fresh = RiskInputs {
             account_created_at: Some(now - TimeDelta::days(6)),
             whitelist_changed_at: Some(now - TimeDelta::hours(23)),
+            password_changed_at: None,
             untraded_deposit: true,
             ..old
         };
@@ -421,8 +430,27 @@ mod tests {
         let unknown = RiskInputs {
             account_created_at: None,
             whitelist_changed_at: Some(now - TimeDelta::hours(25)),
+            password_changed_at: None,
             ..old
         };
         assert_eq!(risk_flags(&unknown), vec![WithdrawalRiskFlag::NewAccount]);
+    }
+
+    /// WAL-26, ACC-204: a password set, change or removal flags `SECURITY_CHANGE` for 24 h.
+    #[test]
+    fn a_password_change_is_a_security_change_for_a_day() {
+        let now = Utc.with_ymd_and_hms(2026, 12, 10, 12, 0, 0).unwrap();
+        let at = |hours| RiskInputs {
+            now,
+            account_created_at: Some(now - TimeDelta::days(30)),
+            whitelist_changed_at: Some(now - TimeDelta::days(3)),
+            password_changed_at: Some(now - TimeDelta::hours(hours)),
+            untraded_deposit: false,
+        };
+        assert_eq!(
+            risk_flags(&at(23)),
+            vec![WithdrawalRiskFlag::SecurityChange]
+        );
+        assert_eq!(risk_flags(&at(25)), vec![]);
     }
 }

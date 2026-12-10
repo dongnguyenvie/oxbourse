@@ -35,7 +35,7 @@ WEB-76 (web.md).
 
 ## Files owned
 
-- Create: `apps/rust-api/migrations/20261210211501_auth_member_passwords.sql`, auth use cases and
+- Create: `apps/rust-api/migrations/20261210211503_auth_member_passwords.sql`, auth use cases and
   operations `authMethods`, `signUpWithPassword`, `signInWithPassword`, `myPassword`,
   `setPassword`, `changePassword`, `verifyStepUpPassword` (+ `app/password.rs`), web
   `features/auth/components/password-step.vue`, `features/auth/composables/use-auth-methods.ts`,
