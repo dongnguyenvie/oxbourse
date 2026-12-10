@@ -1001,6 +1001,56 @@ fn liquidation_stages_partial_full_then_market() {
     assert_eq!(out[0].stage, LiquidationStage::Partial);
 }
 
+/// RSK-28: a stage whose commands were never appended is undone, so the member is not left
+/// waiting on an order matching never saw; the next tick decides the same stage again.
+#[test]
+fn a_stage_never_appended_is_reverted_and_decided_again() {
+    let mut liq = Liquidator::new(LiquidationConfig::default());
+    let mut triggers = TriggerBook::new();
+    let m = MemberId(7);
+    let positions = BTreeMap::from([(m, iso(long(BTC, px(500_000)), 5_000, 10))]);
+    let run = |liq: &mut Liquidator, seq: u64, triggers: &mut TriggerBook| {
+        liq.on_mark(
+            mark(px(452_000), seq),
+            &tiers(),
+            units(),
+            &positions,
+            triggers,
+        )
+        .unwrap()
+    };
+    let before = liq
+        .episodes()
+        .find(|(member, _)| *member == m)
+        .map(|(_, e)| e);
+    let first = run(&mut liq, 1, &mut triggers);
+    assert_eq!(first[0].stage, LiquidationStage::Partial);
+    // in flight, the member waits
+    assert!(run(&mut liq, 2, &mut triggers).is_empty());
+    // another id or member changes nothing
+    assert!(!liq.revert(m, OrderId(1), before));
+    assert!(!liq.revert(MemberId(8), first[0].order_id, before));
+    assert!(liq.revert(m, first[0].order_id, before));
+    assert_eq!(liq.episodes().count(), 0);
+    let again = run(&mut liq, 3, &mut triggers);
+    assert_eq!(again[0].stage, LiquidationStage::Partial);
+    assert_ne!(again[0].order_id, first[0].order_id);
+
+    // a later stage goes back to the stage before it, not to a new episode
+    assert!(liq.on_order_ended(again[0].order_id));
+    let partial = liq
+        .episodes()
+        .find(|(member, _)| *member == m)
+        .map(|(_, e)| e);
+    let full = run(&mut liq, 4, &mut triggers);
+    assert_eq!(full[0].stage, LiquidationStage::Full);
+    assert!(liq.revert(m, full[0].order_id, partial));
+    assert_eq!(
+        run(&mut liq, 5, &mut triggers)[0].stage,
+        LiquidationStage::Full
+    );
+}
+
 #[test]
 fn liquidation_episode_ends_when_the_ratio_recovers() {
     let mut liq = Liquidator::new(LiquidationConfig::default());

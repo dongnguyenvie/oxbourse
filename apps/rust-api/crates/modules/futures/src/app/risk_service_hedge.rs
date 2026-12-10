@@ -87,13 +87,22 @@ impl HedgeLiquidators {
             .collect())
     }
 
-    /// A liquidation order of `side` ended or was never sent (RSK-24, RSK-52).
-    pub(super) fn end(&mut self, side: PositionSide, id: OrderId) {
+    /// The liquidator of `side`; `None` for the one-way side, which is not a hedge side.
+    pub(super) fn side(&self, side: PositionSide) -> Option<&Liquidator> {
         match side {
-            PositionSide::Long => self.long.on_order_ended(id),
-            PositionSide::Short => self.short.on_order_ended(id),
-            PositionSide::Both => false,
-        };
+            PositionSide::Long => Some(&self.long),
+            PositionSide::Short => Some(&self.short),
+            PositionSide::Both => None,
+        }
+    }
+
+    /// [`HedgeLiquidators::side`], mutable.
+    pub(super) fn side_mut(&mut self, side: PositionSide) -> Option<&mut Liquidator> {
+        match side {
+            PositionSide::Long => Some(&mut self.long),
+            PositionSide::Short => Some(&mut self.short),
+            PositionSide::Both => None,
+        }
     }
 
     /// A liquidation order ended (RSK-24); false when neither side holds it.
