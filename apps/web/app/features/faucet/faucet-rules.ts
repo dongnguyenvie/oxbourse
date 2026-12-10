@@ -8,6 +8,14 @@ export function isOverPerRequest(minor: bigint, perRequestMax: string): boolean 
 }
 
 /**
+ * FCT-10: which cap a `FAUCET_LIMIT_EXCEEDED` names. The per-top-up refusal carries the asset's
+ * `perRequestMax` as its `limit`; any other limit is the daily cap, with what is left today.
+ */
+export function limitKind(extras: Record<string, unknown>, perRequestMax: string): 'perRequest' | 'daily' {
+  return extras.limit === perRequestMax ? 'perRequest' : 'daily';
+}
+
+/**
  * XUI-25: the `limit` and `remaining` extras of `FAUCET_LIMIT_EXCEEDED` are minor units; the
  * member reads them in coins at the asset's display decimals (XUI-7, XUI-30). An extra that is missing or is not a
  * digit string reads as a dash. `format` is the screen's amount formatter (`formatAssetAmount`,

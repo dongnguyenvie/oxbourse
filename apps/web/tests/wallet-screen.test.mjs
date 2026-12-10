@@ -67,6 +67,23 @@ test('the faucet limits read in coins at the asset scale (XUI-25)', async () => 
   assert.match(read('app/features/faucet/composables/use-faucet-topup.ts'), /isOverPerRequest\(/);
 });
 
+test('the per-top-up cap and the daily cap have their own message (FCT-10)', async () => {
+  const { limitKind } = await import('../app/features/faucet/faucet-rules.ts');
+  // the per-top-up refusal carries perRequestMax as its limit; the daily one the daily cap
+  assert.equal(limitKind({ limit: '10000000000', remaining: '10000000000' }, '10000000000'), 'perRequest');
+  assert.equal(limitKind({ limit: '50000000000', remaining: '2000000000' }, '10000000000'), 'daily');
+  for (const lang of ['en', 'vi']) {
+    const errors = messages(lang).faucet.errors;
+    assert.match(errors.perRequestExceeded, /\{limit\}/, lang);
+    assert.doesNotMatch(errors.perRequestExceeded, /\{remaining\}/, lang);
+    assert.match(errors.FAUCET_LIMIT_EXCEEDED, /\{limit\}[\s\S]*\{remaining\}/, lang);
+  }
+  assert.match(
+    read('app/features/faucet/components/faucet-topup-dialog.vue'),
+    /t\('faucet\.errors\.perRequestExceeded', coins\)/,
+  );
+});
+
 test('every select of the wallet and faucet dialogs has a linked label', () => {
   for (const file of [
     'wallet/components/wallet-deposit-dialog.vue',
