@@ -25,6 +25,10 @@ Plan: [OXB-15](./plan)
 
 The spec and the gate agree on whether `app/` may call `crate::infra` functions, and the modules follow.
 
+## Owner decision (2026-12-10)
+
+Amend ENG-582 to allow infra free functions to be called inside a use-case transaction, instead of moving about 80 files.
+
 ## Spec
 
 ENG-582; behaviour the spec does not describe is written into it in the same commit (ENG-531).

@@ -25,6 +25,10 @@ Plan: [OXB-15](./plan)
 
 A fill never opens a position with less initial margin than its leverage requires, fired reduce-only orders never flip a one-way position, an OCO sibling expires only when its partner really fired, and an idempotent repeat compares every field.
 
+## Owner decision (2026-12-10)
+
+Cap the opening lots of a fill at what its hold covers; the rest of the order is cancelled.
+
 ## Spec
 
 RSK-7, FUT-4, FUT-5, FUT-8, FUT-10, FUT-13, FUT-19, RSK-53, XAP-2; behaviour the spec does not describe is written into it in the same commit (ENG-531).

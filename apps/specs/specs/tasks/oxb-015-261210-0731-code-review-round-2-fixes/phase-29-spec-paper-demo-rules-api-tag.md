@@ -25,6 +25,10 @@ Plan: [OXB-15](./plan)
 
 The spec describes the demo as built (faucet), lists every tag, and says where the binary price window lives.
 
+## Owner decision (2026-12-10)
+
+Withdraw PAP-2 and PAP-4 (paper shards, DEMO_MODE); the faucet is the demo design.
+
 ## Spec
 
 PAP-2, PAP-4, XAP-1, BIN-3, BIN-20; behaviour the spec does not describe is written into it in the same commit (ENG-531).

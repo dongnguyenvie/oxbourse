@@ -25,6 +25,10 @@ Plan: [OXB-15](./plan)
 
 A wallet's profit share is taken at most as CPY-33 says, a suspended portfolio stops copying, and no sweep takes margin a copy in flight needs.
 
+## Owner decision (2026-12-10)
+
+Suspending a lead stops new copies, but the lead's reducing and closing fills are still mirrored to existing copies; there is no mass detach.
+
 ## Spec
 
 CPY-14, CPY-27, CPY-28, CPY-33, CPY-50; behaviour the spec does not describe is written into it in the same commit (ENG-531).

@@ -3,7 +3,7 @@ title: "OXB-2.13 Test: phase 0 contract suites and gates"
 id: OXB-2.13
 kind: phase
 plan: OXB-2
-status: blocked
+status: done
 area: test
 model: sonnet
 brainstorm: no
@@ -18,6 +18,7 @@ order: 13
 started: "2026-12-09"
 minutes: 29
 rerun: yes
+finished: "2026-12-10"
 ---
 
 # OXB-2.13 Test: phase 0 contract suites and gates
@@ -62,3 +63,4 @@ EXC-21, EXC-26; rules not yet specified are written into the spec in the same co
 - 2026-12-10 done → blocked (Dong Nguyen): waiting for OXB-2.15
 - 2026-12-10 blocked → done (Dong Nguyen): campaign test-send isolated by OXB-2.15
 - 2026-12-10 done → blocked (Dong Nguyen): waiting for OXB-2.16
+- 2026-12-10 blocked → done (Dong Nguyen): Work landed since (plans 2-14 on master); closed by OXB-15 triage.
