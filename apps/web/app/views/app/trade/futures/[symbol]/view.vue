@@ -28,6 +28,7 @@ import { Button } from '~/shared/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~/shared/ui/select';
 import { Skeleton } from '~/shared/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/shared/ui/tabs';
+import { withSelected } from '~/shared/utils/with-selected';
 
 /**
  * XUI-5 / XUI-15: the futures screen at `/app/trade/futures/:symbol`. Spot's grid
@@ -48,6 +49,7 @@ const positions = useFuturesPositions();
 const modes = useFuturesModes(computed(() => props.symbol));
 const orders = useFuturesOpenOrders(() => props.symbol);
 const side = ref<PerpSide>('BUY');
+const options = computed(() => withSelected(markets.symbols.value, props.symbol));
 const tab = ref('positions');
 
 const listed = computed(() => markets.market(props.symbol));
@@ -121,8 +123,7 @@ function jumpToForm(next: PerpSide) {
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem v-for="s in markets.symbols.value" :key="s" :value="s">{{ s }}</SelectItem>
-          <SelectItem v-if="!markets.symbols.value.includes(symbol)" :value="symbol">{{ symbol }}</SelectItem>
+          <SelectItem v-for="s in options" :key="s" :value="s">{{ s }}</SelectItem>
         </SelectContent>
       </Select>
       <template v-if="market">
