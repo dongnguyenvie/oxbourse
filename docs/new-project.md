@@ -1,5 +1,7 @@
 # Start a new project from this repo
 
+<!-- check:docs absent: apps/mobile apps/specs/specs/acme -->
+
 How to start a new product from this monorepo: clone it, rename it, delete the apps you do not
 build, strip the demo modules you do not need, keep the foundation, and then plan and build the new
 business with the in-repo task system. Written
@@ -121,7 +123,7 @@ stays for the admin console alone.
 |---|---|---|
 | `files` | Keep | Presign, confirm, attach, release, orphan cleanup. Trim `FileFeatureType` in `@repo/core` and its mirror in `crates/kernel/core` enums to the features left (`SUPPORT_SCREENSHOT` stays). Read by `photos`, `chats`, `support`, `moderation` through `files_port` |
 | `appconfig` | Keep | Min app version, maintenance mode, legal documents. `auth` takes its `Legal()` |
-| `auth` | Keep | Email OTP, Google, device sessions, consent. Consumes ban list, appeals and legal ports: the first two are answered by `moderation` through `crates/app/src/adapters/auth_moderation.rs` (pitfall 1) |
+| `auth` | Keep | Email OTP, Google, device sessions, consent. Consumes ban list, appeals and legal ports: the first two are answered by `moderation`, or by the no-op in `crates/app/src/adapters/noop.rs` without it (pitfall 1) |
 | `support` | Keep | Support requests, screenshots through `files`, admin queue, mails |
 | `users` | Keep | Account, identities, email / phone change, delete + purge, data export, locale, last-active, the member directory (`GET /v1/members`), `domain/registry.rs`. Consumes photos, entitlements, admin index and export ports (`adapters/users_*.rs`) |
 | `admin` | Keep | Sign-in (password + TOTP), RBAC, admin accounts, audit log. Metrics and the member detail sections come from other modules as ports (`adapters/admin_*.rs`): drop the ones of removed modules |
@@ -453,7 +455,7 @@ Gate: `pnpm lint:spec`, `pnpm check:docs`, `pnpm check:strip apps/specs docs`, t
 
 | # | Pitfall | Fix |
 |---|---|---|
-| 1 | A consumer interface whose provider module is gone still has a field in the module's `Providers`; the wiring in `crates/app` stops the boot naming the missing port (and `oxb_bin_cli openapi` with it). The `auth` ports for ban list, appeals and legal are the case: `moderation` answers the first two (`crates/app/src/adapters/auth_moderation.rs`); `users` consumes entitlements, photos and the admin index | Bind a no-op adapter in `crates/app/src/adapters` that answers the neutral value (not banned, no appeal offer, free tier, no photos) with a `// TODO(<task id>)`, or keep a slim `moderation` (ENG-583); boot the API and the worker in the test phase |
+| 1 | A consumer interface whose provider module is gone still has a field in the module's `Providers`; the wiring in `crates/app` stops the boot naming the missing port (and `oxb_bin_cli openapi` with it). The `auth` ports for ban list, appeals and legal are the case: `moderation` answers the first two (without it, `NoSanctions` in `crates/app/src/adapters/noop.rs`); `users` consumes entitlements, photos and the admin index | Bind a no-op adapter in `crates/app/src/adapters` that answers the neutral value (not banned, no appeal offer, free tier, no photos) with a `// TODO(<task id>)`, or keep a slim `moderation` (ENG-583); boot the API and the worker in the test phase |
 | 2 | `users` export sources (the `users_*` adapters), the admin member index and detail sections, and the `AdminMetric` sources read tables of other modules | They fail to build once the module is gone; adapt user detail, the export and `AdminMetric` (keep the sources of kept modules only) |
 | 3 | `notifications` reads `chats` and `safety` through their ports for the push gate | Remove the port with the module, or bind a no-op |
 | 4 | The mailer embeds the `packages/email` templates exported to `crates/infra/mailer/templates/gen` (gitignored) at build time (ENG-601): after deleting or renaming a template, a stale or empty `gen/` builds a binary that refuses to boot, naming the templates a module sends that are missing, while `cargo check` still passes (with a build warning) | `pnpm --filter @repo/email export:rust` after every template change, then rebuild; `pnpm generate` runs it; a fresh worktree needs `pnpm generate` before any HTTP test; drop the template from the module's `mail_templates` with the template |

@@ -38,17 +38,17 @@ MKD-3, MKD-5 (unchanged with defaults).
 
 ## Files owned
 
-- Modify: the `#[cfg(test)] mod tests` of `crates/infra/feeds/src/{kraken,gate,kucoin,cryptocom,htx}.rs`
-  (as in `okx.rs`: decode of the fixture equals the expected ticks, `Server` with `After::Close`
+- Modify: the `#[cfg(test)] mod tests` of `crates/infra/feeds/src/{source4,source5,source6,source7,source8}.rs`
+  (as in `source3.rs`: decode of the fixture equals the expected ticks, `Server` with `After::Close`
   and `After::Drop`, `run_reconnects`), `crates/infra/feeds/src/contract.rs` if a driver needs a
-  pre-connect step (KuCoin token: a tiny REST stub next to `Server`; HTX: binary gzip frames).
+  pre-connect step (source 6 token: a tiny REST stub next to `Server`; source 8: binary gzip frames).
 - Modify: tests in `crates/infra/index/src/aggregate.rs` and `crates/infra/index/tests/`
   (replay with breaker), fixtures under `crates/infra/index/fixtures/` if needed.
 
 ## Steps
 
 1. Per driver: decode test on its fixture, connect and subscribe message asserted on
-   `Server::subscriptions`, keepalive answered (Crypto.com `respond-heartbeat`, HTX `pong`),
+   `Server::subscriptions`, keepalive answered (source 7 `respond-heartbeat`, source 8 `pong`),
    unknown and ack frames yield no tick, a pair-not-listed ack logs and does not reconnect, a
    silent server triggers a reconnect within the heartbeat timeout.
 2. Index tables: equal weights reproduce MKD-2/MKD-3 cases; weighted median with exact-half;
@@ -71,10 +71,10 @@ MKD-3, MKD-5 (unchanged with defaults).
 
 ## Notes
 
-- kucoin (OXB-12.3), fixture `kucoin_trades.jsonl`: expected ticks BTCUSDT 64000.1 @ 1700000000123, ETHUSDT 3200.55 @ 1700000000200, ETHUSDT 3200.60 @ 1700000000210 (ts_ms = time ns / 1 000 000); the server sends `welcome` first, then the client's subscribe is `/market/match:BTC-USDT,ETH-USDT`; the driver's own contract test is in `kucoin.rs`.
-- htx (OXB-12.5): `fixtures/htx_trades.jsonl` decodes to BTCUSDT 64000.10 @ 1700000000090, ETHUSDT 3200.55 @ 1700000000185, ETHUSDT 3200.60 @ 1700000000190; the ack, the `{"ping":..}` and the `rep` frame yield none. Subscribe is one `{"sub":"market.<pair>.trade.detail","id":"<pair>"}` per pair. The driver module already holds a contract test.
+- source6 (OXB-12.3), fixture `source6_trades.jsonl`: expected ticks BTCUSDT 64000.1 @ 1700000000123, ETHUSDT 3200.55 @ 1700000000200, ETHUSDT 3200.60 @ 1700000000210 (ts_ms = time ns / 1 000 000); the server sends `welcome` first, then the client's subscribe is `/market/match:BTC-USDT,ETH-USDT`; the driver's own contract test is in `source6.rs`.
+- source8 (OXB-12.5): `fixtures/source8_trades.jsonl` decodes to BTCUSDT 64000.10 @ 1700000000090, ETHUSDT 3200.55 @ 1700000000185, ETHUSDT 3200.60 @ 1700000000190; the ack, the `{"ping":..}` and the `rep` frame yield none. Subscribe is one `{"sub":"market.<pair>.trade.detail","id":"<pair>"}` per pair. The driver module already holds a contract test.
 
-- OXB-12.7 result: each new driver's tests gained ack/unknown frames yield none, a refused pair logged without reconnect (MKD-7), a malformed frame is `Protocol` and `run` reconnects, keepalive (kraken/gate app ping on paused time, kucoin ping at the token `pingInterval`, cryptocom `respond-heartbeat` id 42, htx `{"pong":n}` on gzip binary frames), a silent server reconnected by the heartbeat; `tests/registry.rs` (eight names, `spawn`), `tests/live.rs` (opt-in, `--ignored`: kraken, gate, kucoin, cryptocom and htx all gave a BTCUSDT trade on 2026-12-09). Index: weight, quorum and breaker tables in `aggregate.rs`, `tests/breaker_replay.rs` over `fixtures/breaker_episode.jsonl`. Bug: OXB-12.8 (an unquotable symbol stops the whole feed; `unquotable_symbol_is_skipped_not_fatal` ignored in four drivers). Readers: binary and market maker read through `IndexLog`, which skips breaker records; while frozen `latest` keeps the last pre-trip tick (not degraded, only aging), so the market maker's `index_stale_ms` withdraws, binary finds no tick in its window and voids; no mark reader exists yet (RSK-1 not built).
+- OXB-12.7 result: each new driver's tests gained ack/unknown frames yield none, a refused pair logged without reconnect (MKD-7), a malformed frame is `Protocol` and `run` reconnects, keepalive (source4/source5 app ping on paused time, source6 ping at the token `pingInterval`, source7 `respond-heartbeat` id 42, source8 `{"pong":n}` on gzip binary frames), a silent server reconnected by the heartbeat; `tests/registry.rs` (eight names, `spawn`), `tests/live.rs` (opt-in, `--ignored`: source4, source5, source6, source7 and source8 all gave a BTCUSDT trade on 2026-12-09). Index: weight, quorum and breaker tables in `aggregate.rs`, `tests/breaker_replay.rs` over `fixtures/breaker_episode.jsonl`. Bug: OXB-12.8 (an unquotable symbol stops the whole feed; `unquotable_symbol_is_skipped_not_fatal` ignored in four drivers). Readers: binary and market maker read through `IndexLog`, which skips breaker records; while frozen `latest` keeps the last pre-trip tick (not degraded, only aging), so the market maker's `index_stale_ms` withdraws, binary finds no tick in its window and voids; no mark reader exists yet (RSK-1 not built).
 
 ## Log
 
