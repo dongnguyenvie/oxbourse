@@ -10,6 +10,7 @@ import { Button } from '~/shared/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/shared/ui/table';
 import type { FuturesOpenOrdersState } from '../composables/use-futures-open-orders';
 import { isCancellable } from '../futures-rules';
+import MobileCardList from '~/shared/components/mobile-card-list.vue';
 
 /**
  * XUI-23: the open orders tab of the futures screen, with cancel and cancel all as on spot. An
@@ -59,30 +60,31 @@ async function cancelAll() {
         </Button>
       </div>
       <!-- XUI-30: a card per order below `sm`, the table from `sm` up. -->
-      <ul class="flex flex-col sm:hidden" data-testid="order-cards">
-        <li
-          v-for="o in orders.rows.value"
-          :key="o.orderId"
-          class="flex items-center justify-between gap-3 border-t border-border py-2 text-xs first:border-t-0"
-        >
-          <div class="flex min-w-0 flex-col gap-0.5">
-            <p>
-              <span class="font-semibold" :class="o.side === 'BUY' ? 'text-success' : 'text-destructive'">{{
-                $t(`futuresTrade.form.side.${o.side}`)
-              }}</span>
-              {{ $t(`futuresTrade.orders.types.${o.type}`) }}
-              <span v-if="o.reduceOnly || o.closePosition" class="text-muted-foreground">
-                · {{ $t('futuresTrade.form.reduceOnly') }}
-              </span>
-            </p>
-            <p class="num">
-              {{ o.closePosition ? $t('futuresTrade.orders.wholePosition') : o.quantity }}
-              <span class="text-muted-foreground">@</span> {{ o.price ?? o.stopPrice ?? '—' }}
-            </p>
-            <p class="text-muted-foreground">
-              {{ fmt.dateTime(o.createdAt) }} · {{ $t(`futuresTrade.orders.statuses.${o.status}`) }}
-            </p>
-          </div>
+      <MobileCardList
+        class="text-xs"
+        :items="orders.rows.value"
+        :item-key="(o) => o.orderId"
+        data-testid="order-cards"
+      >
+        <template #default="{ item: o }">
+          <p>
+            <span class="font-semibold" :class="o.side === 'BUY' ? 'text-success' : 'text-destructive'">{{
+              $t(`futuresTrade.form.side.${o.side}`)
+            }}</span>
+            {{ $t(`futuresTrade.orders.types.${o.type}`) }}
+            <span v-if="o.reduceOnly || o.closePosition" class="text-muted-foreground">
+              · {{ $t('futuresTrade.form.reduceOnly') }}
+            </span>
+          </p>
+          <p class="num">
+            {{ o.closePosition ? $t('futuresTrade.orders.wholePosition') : o.quantity }}
+            <span class="text-muted-foreground">@</span> {{ o.price ?? o.stopPrice ?? '—' }}
+          </p>
+          <p class="text-muted-foreground">
+            {{ fmt.dateTime(o.createdAt) }} · {{ $t(`futuresTrade.orders.statuses.${o.status}`) }}
+          </p>
+        </template>
+        <template #action="{ item: o }">
           <Button
             v-if="isCancellable(o.status)"
             type="button"
@@ -101,8 +103,8 @@ async function cancelAll() {
           >
             {{ $t('futuresTrade.orders.cancel') }}
           </Button>
-        </li>
-      </ul>
+        </template>
+      </MobileCardList>
       <div class="hidden overflow-x-auto sm:block">
         <Table>
           <TableHeader>

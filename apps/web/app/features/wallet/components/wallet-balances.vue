@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Card } from '~/shared/ui/card';
 import type { WalletBalanceRow, WalletType } from '../wallet-types';
+import MobileCardList from '~/shared/components/mobile-card-list.vue';
 
 /**
  * XUI-6 / XUI-7 / XUI-30: balances grouped per wallet type, at the asset's display decimals.
@@ -16,21 +17,19 @@ defineProps<{ groups: { walletType: WalletType; rows: WalletBalanceRow[] }[] }>(
       <h2 class="text-base font-semibold">{{ $t(`wallet.types.${group.walletType}`) }}</h2>
       <p v-if="!group.rows.length" class="text-sm text-muted-foreground">{{ $t('wallet.noBalances') }}</p>
       <template v-else>
-        <ul class="flex flex-col sm:hidden" data-testid="balance-cards">
-          <li
-            v-for="row in group.rows"
-            :key="row.assetId"
-            class="flex items-start justify-between gap-3 border-t border-border py-2 first:border-t-0"
-          >
-            <span class="font-semibold">{{ row.code }}</span>
-            <span class="flex min-w-0 flex-col items-end text-right">
-              <span class="num text-sm font-semibold break-all">{{ row.available }}</span>
-              <span v-if="row.lockedMinor !== '0'" class="text-xs text-muted-foreground">
-                {{ $t('wallet.locked') }} <span class="num">{{ row.locked }}</span>
+        <MobileCardList :items="group.rows" :item-key="(row) => row.assetId" data-testid="balance-cards">
+          <template #default="{ item: row }">
+            <div class="flex items-start justify-between gap-3">
+              <span class="font-semibold">{{ row.code }}</span>
+              <span class="flex min-w-0 flex-col items-end text-right">
+                <span class="num text-sm font-semibold break-all">{{ row.available }}</span>
+                <span v-if="row.lockedMinor !== '0'" class="text-xs text-muted-foreground">
+                  {{ $t('wallet.locked') }} <span class="num">{{ row.locked }}</span>
+                </span>
               </span>
-            </span>
-          </li>
-        </ul>
+            </div>
+          </template>
+        </MobileCardList>
         <table class="hidden w-full table-fixed text-sm sm:table" data-testid="balance-table">
           <thead>
             <tr class="text-left text-xs text-muted-foreground">

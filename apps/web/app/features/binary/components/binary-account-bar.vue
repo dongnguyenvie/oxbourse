@@ -5,7 +5,6 @@ import { Badge } from '~/shared/ui/badge';
 import SharedFormError from '~/shared/components/form-error.vue';
 import { useErrorMessage } from '~/core/api/composables/use-error-message';
 import { formatStake } from '../binary-format';
-import { BINARY_BOOKS } from '../binary-types';
 import type { useBinaryAccount } from '../composables/use-binary-account';
 
 /**
@@ -14,6 +13,7 @@ import type { useBinaryAccount } from '../composables/use-binary-account';
  */
 const props = defineProps<{ account: ReturnType<typeof useBinaryAccount> }>();
 const errorMessage = useErrorMessage('binary');
+const otherBook = computed(() => (props.account.book.value === 'paper' ? 'real' : 'paper'));
 const canClaim = computed(() => {
   const { book, paper } = props.account;
   const next = paper.value?.nextClaimAt;
@@ -25,25 +25,24 @@ const canClaim = computed(() => {
   <div class="flex flex-col gap-3 rounded-xl border border-border bg-card p-3">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3">
-        <Badge v-if="account.book.value === 'paper'" variant="soft" tone="warning" data-testid="mode-badge">
-          {{ $t('binary.mode.paper') }}
+        <Badge
+          v-if="account.opened.value"
+          variant="soft"
+          :tone="account.book.value === 'paper' ? 'warning' : 'success'"
+          data-testid="mode-badge"
+        >
+          {{ $t(`binary.mode.${account.book.value}`) }}
         </Badge>
-        <Badge v-else variant="soft" tone="success" data-testid="mode-badge">{{
-          $t('binary.mode.real')
-        }}</Badge>
-        <div class="flex gap-1" role="group" :aria-label="$t('binary.mode.label')">
-          <Button
-            v-for="item in BINARY_BOOKS"
-            :key="item"
-            type="button"
-            size="sm"
-            :variant="item === account.book.value ? 'default' : 'ghost'"
-            :aria-pressed="item === account.book.value"
-            @click="account.setBook(item)"
-          >
-            {{ $t(`binary.mode.${item}`) }}
-          </Button>
-        </div>
+        <Button
+          v-if="account.opened.value"
+          type="button"
+          size="sm"
+          variant="outline"
+          data-testid="switch-book"
+          @click="account.setBook(otherBook)"
+        >
+          {{ $t(`binary.mode.switchTo.${otherBook}`) }}
+        </Button>
       </div>
       <div class="text-right">
         <p class="text-xs text-muted-foreground">{{ $t('binary.balance.binary') }}</p>
@@ -56,7 +55,7 @@ const canClaim = computed(() => {
 
     <div class="flex flex-wrap items-center gap-2">
       <Button
-        v-if="account.book.value === 'paper'"
+        v-if="account.opened.value && account.book.value === 'paper'"
         type="button"
         size="sm"
         variant="outline"
