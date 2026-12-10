@@ -78,6 +78,12 @@ impl Module for MarketdataModule {
     fn background(&self) -> Vec<BackgroundTask> {
         self.books.feeds()
     }
+
+    /// The same books for an `api` that runs no workers: rebuilt from the log, published by the
+    /// workers' feeds (FUT-20, MKD-31).
+    fn views(&self) -> Vec<BackgroundTask> {
+        self.books.view_feeds()
+    }
 }
 
 // The operations and their tags are checked in `crates/app/tests/module_router_tags.rs`

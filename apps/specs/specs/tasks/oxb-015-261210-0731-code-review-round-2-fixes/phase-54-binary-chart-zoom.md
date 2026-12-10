@@ -1,6 +1,6 @@
 ---
-title: OXB-15.53 Binary chart zoom
-id: OXB-15.53
+title: OXB-15.54 Binary chart zoom
+id: OXB-15.54
 kind: phase
 plan: OXB-15
 status: done
@@ -14,13 +14,13 @@ blocked_by: []
 specs: [MKD-10, MKD-11, MKD-30, XUI-3]
 created: 2026-12-10
 updated: "2026-12-11"
-order: 53
+order: 54
 started: "2026-12-10"
 finished: "2026-12-11"
 minutes: 34
 ---
 
-# OXB-15.53 Binary chart zoom
+# OXB-15.54 Binary chart zoom
 
 Plan: [OXB-15](./plan)
 

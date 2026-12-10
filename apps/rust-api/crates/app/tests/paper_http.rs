@@ -131,13 +131,23 @@ async fn reset_paper_account_http() {
     // claim, add paper USDT in the binary wallet, reset: funding = faucet, binary = 0
     let r = a.call("POST", "/v1/paper/claim", t, None).await;
     assert_eq!(r.status, 200);
-    let next = r.body["nextClaimAt"].clone();
+    let next: DateTime<Utc> = r.body["nextClaimAt"].as_str().unwrap().parse().unwrap();
     fund(&a, &id, Book::Paper, 1_234).await;
     let r = a.call("POST", "/v1/paper/reset", t, None).await;
     assert_eq!(r.status, 200, "{:?}", r.body);
     assert_eq!(available(&r.body, "funding"), FAUCET);
     assert_eq!(available(&r.body, "binary"), "0");
-    assert_eq!(r.body["nextClaimAt"], next, "the cooldown stays (PAP-6)");
+    assert_eq!(
+        r.body["nextClaimAt"]
+            .as_str()
+            .unwrap()
+            .parse::<DateTime<Utc>>()
+            .unwrap(),
+        // read back from Postgres, which keeps microseconds; the claim answer has the clock's
+        // finer digits (nanoseconds on Linux)
+        next.trunc_subsecs(6),
+        "the cooldown stays (PAP-6)"
+    );
     // the real book is untouched (PAP-7)
     fund(&a, &id, Book::Real, 55).await;
     let r = a.call("POST", "/v1/paper/reset", t, None).await;

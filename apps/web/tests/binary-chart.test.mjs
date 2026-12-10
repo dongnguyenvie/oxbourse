@@ -1,4 +1,4 @@
-// OXB-15.53: the binary chart is zoomed to the round length (XUI-3).
+// OXB-15.54: the binary chart is zoomed to the round length (XUI-3).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
