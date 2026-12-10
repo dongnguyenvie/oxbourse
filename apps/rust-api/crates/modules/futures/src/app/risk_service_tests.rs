@@ -670,6 +670,54 @@ fn a_stage_not_sent_is_reverted_and_an_unknown_close_is_sent_again() {
     );
 }
 
+/// RSK-28 (OXB-15.3): a close whose append left it unknown is not appended again once its
+/// position is flat as stored: its first copy was stored and settled, and a second copy past the
+/// log's duplicate window would close a position that is already closed.
+#[tokio::test]
+async fn an_unknown_close_of_a_closed_position_is_not_appended_again() {
+    use oxb_infra_eventlog::{EventLog, Subject, memory::MemoryEventLog};
+
+    let log = MemoryEventLog::new();
+    let cmd = Subject::cmd(super::risk_service::PERP_ENGINE, 0).unwrap();
+    let mut liq = liq_state();
+    let (_, m) = member(1);
+    let positions = BTreeMap::from([(m, iso(&state_of(1_500, 50_000, 7_500, 10)))]);
+    let (full, _) = run_tick(&mut liq, &positions, 10);
+    assert_eq!(
+        liq.symbols[AAA].unsent().len(),
+        1,
+        "the close append failed"
+    );
+    let state = std::sync::Arc::new(tokio::sync::Mutex::new(liq));
+
+    // still open as stored: appended again (cancel and close)
+    super::risk_service::resend_unsent(&log, &state, AAA, (&positions, &HedgePositions::default()))
+        .await
+        .unwrap();
+    assert_eq!(log.last_seq(&cmd).await.unwrap(), 2);
+    assert!(state.lock().await.symbols[AAA].unsent().is_empty());
+
+    // the same close unknown again, its position now flat as stored: ended, nothing appended
+    state
+        .lock()
+        .await
+        .symbols
+        .get_mut(AAA)
+        .unwrap()
+        .started(PositionSide::Both, &full[0]);
+    super::risk_service::resend_unsent(
+        &log,
+        &state,
+        AAA,
+        (&BTreeMap::new(), &HedgePositions::default()),
+    )
+    .await
+    .unwrap();
+    assert_eq!(log.last_seq(&cmd).await.unwrap(), 2);
+    let liq = state.lock().await;
+    assert!(liq.symbols[AAA].sent.is_empty(), "the member is freed");
+}
+
 /// RSK-28, RSK-53: a hedge side's stage goes back to that side's episode, the other untouched.
 #[test]
 fn a_hedge_stage_not_sent_goes_back_on_its_own_side() {
