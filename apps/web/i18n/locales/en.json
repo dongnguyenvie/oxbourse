@@ -1656,6 +1656,7 @@
     "addresses": {
       "title": "Withdraw address book",
       "description": "Save the addresses you withdraw to. A new address can be used 24 hours after you add it, and every change is confirmed with an email code.",
+      "descriptionPassword": "Save the addresses you withdraw to. A new address can be used 24 hours after you add it, and every change is confirmed with your password.",
       "onlyListed": "Withdraw only to addresses in this list",
       "empty": "No saved addresses yet.",
       "label": "Label (optional)",
@@ -1675,6 +1676,10 @@
     "estimate": {
       "label": "Estimated total value",
       "partial": "Assets without a market price are not counted."
+    },
+    "stepUp": {
+      "passwordLabel": "Password",
+      "passwordPrompt": "Enter your password to confirm."
     }
   },
   "chart": {
