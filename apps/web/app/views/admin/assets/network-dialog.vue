@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { MAX_CONFIRMATIONS } from '@repo/core';
 import { computed, reactive, ref, watch } from 'vue';
 import { useAdminErrorMessage } from '~/features/admin';
 import { formatUnits, parseUnits, type AdminAsset } from '~/features/admin-assets';
@@ -102,7 +103,7 @@ const raw = computed(() => {
   };
 });
 const confirmations = computed(() =>
-  /^\d{1,5}$/.test(draft.confirmations) ? Number(draft.confirmations) : NaN,
+  /^\d{1,2}$/.test(draft.confirmations) ? Number(draft.confirmations) : NaN,
 );
 
 const valid = computed(() => {
@@ -113,7 +114,7 @@ const valid = computed(() => {
     r.maxWithdraw === undefined || r.maxWithdraw === null || r.minWithdraw === null
       ? true
       : BigInt(r.maxWithdraw) >= BigInt(r.minWithdraw);
-  const confs = confirmations.value >= 0 && confirmations.value <= 10000;
+  const confs = confirmations.value >= 0 && confirmations.value <= MAX_CONFIRMATIONS;
   if (editing.value) return limits && cap && confs;
   const chain = /^\d{1,18}$/.test(draft.chainId) && Number(draft.chainId) > 0;
   const contract =

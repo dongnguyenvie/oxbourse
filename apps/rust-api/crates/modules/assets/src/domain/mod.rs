@@ -57,6 +57,10 @@ impl Asset {
     }
 }
 
+/// The most confirmations a network can ask for (WAL-11): the wallet's reorg window of 64 blocks
+/// (WAL-12), so a deposit is credited while its block is still checked for reorgs.
+pub const MAX_CONFIRMATIONS: i32 = 64;
+
 /// Audit entity of an asset (XAD-12).
 pub const AUDIT_ENTITY_ASSET: &str = "Asset";
 /// Audit entity of an asset network (XAD-12).
@@ -196,8 +200,8 @@ impl NewNetwork {
         if self.max_withdraw.as_deref().is_some_and(|v| !is_amount(v)) {
             out.push(("body.maxWithdraw", "expected digits, at most 39"));
         }
-        if !(0..=10_000).contains(&self.confirmations) {
-            out.push(("body.confirmations", "expected 0..10000"));
+        if !(0..=MAX_CONFIRMATIONS).contains(&self.confirmations) {
+            out.push(("body.confirmations", "expected 0..64"));
         }
         out
     }
@@ -223,9 +227,9 @@ impl NetworkChanges {
         }
         if self
             .confirmations
-            .is_some_and(|c| !(0..=10_000).contains(&c))
+            .is_some_and(|c| !(0..=MAX_CONFIRMATIONS).contains(&c))
         {
-            out.push(("body.confirmations", "expected 0..10000"));
+            out.push(("body.confirmations", "expected 0..64"));
         }
         out
     }
@@ -255,6 +259,30 @@ mod tests {
         assert!(n.invalid().is_empty());
         n.kind = "native".into();
         assert_eq!(n.invalid().len(), 1);
+    }
+
+    #[test]
+    fn confirmations_stop_at_the_reorg_window() {
+        let mut n = NewNetwork {
+            chain_id: 11155111,
+            kind: "native".into(),
+            contract_address: None,
+            decimals: 18,
+            min_deposit: "1".into(),
+            min_withdraw: "1".into(),
+            max_withdraw: None,
+            withdraw_fee: "0".into(),
+            confirmations: 64,
+        };
+        assert!(n.invalid().is_empty());
+        n.confirmations = 65;
+        assert_eq!(n.invalid(), vec![("body.confirmations", "expected 0..64")]);
+        let changes = |c| NetworkChanges {
+            confirmations: Some(c),
+            ..NetworkChanges::default()
+        };
+        assert!(changes(64).invalid().is_empty());
+        assert_eq!(changes(10_000).invalid().len(), 1);
     }
 
     #[test]
