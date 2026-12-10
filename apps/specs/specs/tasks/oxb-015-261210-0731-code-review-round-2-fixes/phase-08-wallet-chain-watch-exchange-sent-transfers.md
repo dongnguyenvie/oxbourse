@@ -3,18 +3,21 @@ title: "OXB-15.8 Wallet chain watch: exchange-sent transfers are not deposits; r
 id: OXB-15.8
 kind: phase
 plan: OXB-15
-status: todo
+status: done
 area: rust
 model: opus
 brainstorm: no
 priority: P0
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-15-8
 blocked_by: []
 specs: [WAL-11, WAL-12, WAL-24, WAL-33, LED-20]
 created: 2026-12-10
-updated: 2026-12-10
+updated: "2026-12-10"
 order: 8
+started: "2026-12-10"
+finished: "2026-12-10"
+minutes: 7
 ---
 
 # OXB-15.8 Wallet chain watch: exchange-sent transfers are not deposits; reorg-stable deposit keys
@@ -63,3 +66,7 @@ Skip transfers whose sender is the hot wallet, a deposit address or a stored swe
 
 ## Notes
 
+## Log
+
+- 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 7m: exchange-sent transfers skipped (hot wallet, deposit address, stored sweep tx); ERC-20 deposit key uses the log position in its tx; confirmations capped at 64 (API, watcher, admin dialog); DB regression test wallet_chain_watch
