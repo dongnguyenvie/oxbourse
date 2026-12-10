@@ -56,3 +56,14 @@ test('a select of the form opens above the sheet', () => {
   // the form mounts before the sheet, so its dropdown is earlier in the body than the overlay
   assert.match(read('app/shared/ui/select/SelectContent.vue'), /z-\(--z-popover\)/);
 });
+
+test('the futures type and time-in-force row stacks on a phone like spot', () => {
+  const src = readFileSync(
+    new URL('../app/features/futures-trade/components/futures-order-form.vue', import.meta.url),
+    'utf8',
+  );
+  assert.match(
+    src,
+    /grid-cols-\[repeat\(auto-fit,minmax\(12rem,1fr\)\)\][^"]*">\s*<div class="flex flex-col gap-1">\s*<Label for="perp-kind">/,
+  );
+});
