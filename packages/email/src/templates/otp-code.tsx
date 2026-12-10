@@ -29,22 +29,22 @@ interface OtpCopy {
 
 export const otpCodeCopy: Record<EmailLocale, OtpCopy> = {
   en: {
-    subject: (code) => `${code} is your Boilerplate code`,
+    subject: (code) => `${code} is your Oxbourse code`,
     preview: (code) => `Your sign-in code is ${code}`,
     heading: 'Your sign-in code',
     body: (minutes) =>
-      `Enter this code in Boilerplate to sign in. It expires in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`,
+      `Enter this code in Oxbourse to sign in. It expires in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`,
     ignore: "If you didn't try to sign in, you can ignore this email. Nobody can sign in without this code.",
-    footerReason: 'You are receiving this because someone entered this address to sign in to Boilerplate.',
+    footerReason: 'You are receiving this because someone entered this address to sign in to Oxbourse.',
   },
   vi: {
-    subject: (code) => `${code} là mã Boilerplate của bạn`,
+    subject: (code) => `${code} là mã Oxbourse của bạn`,
     preview: (code) => `Mã đăng nhập của bạn là ${code}`,
     heading: 'Mã đăng nhập của bạn',
-    body: (minutes) => `Nhập mã này trong Boilerplate để đăng nhập. Mã hết hạn sau ${minutes} phút.`,
+    body: (minutes) => `Nhập mã này trong Oxbourse để đăng nhập. Mã hết hạn sau ${minutes} phút.`,
     ignore:
       'Nếu bạn không yêu cầu đăng nhập, hãy bỏ qua email này. Không ai có thể đăng nhập nếu không có mã này.',
-    footerReason: 'Bạn nhận được email này vì có người đã nhập địa chỉ này để đăng nhập Boilerplate.',
+    footerReason: 'Bạn nhận được email này vì có người đã nhập địa chỉ này để đăng nhập Oxbourse.',
   },
 };
 

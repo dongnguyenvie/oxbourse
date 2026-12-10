@@ -32,7 +32,7 @@ pub use cancel_all_spot_orders::{CancelAllSpotOrders, CancelAllSpotOrdersInput};
 pub use cancel_spot_order::CancelSpotOrder;
 pub(crate) use gateway::market_of;
 pub use get_spot_order::GetSpotOrder;
-pub use list_spot_markets::ListSpotMarkets;
+pub use list_spot_markets::{ListSpotMarkets, Stats24h};
 pub use list_spot_my_trades::ListSpotMyTrades;
 pub use list_spot_open_orders::ListSpotOpenOrders;
 pub use list_spot_order_history::ListSpotOrderHistory;

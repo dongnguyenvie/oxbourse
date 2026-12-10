@@ -11,7 +11,6 @@ import type { MarketScale, TickerFrame } from '../spot-market-types';
  */
 export function useTicker(symbol: Ref<string>, scale: Ref<MarketScale>) {
   const lastTicks = ref<string | null>(null);
-  const change24hPct = ref<string | null>(null);
   let stopListening: (() => void) | null = null;
 
   const last = computed(() =>
@@ -21,10 +20,8 @@ export function useTicker(symbol: Ref<string>, scale: Ref<MarketScale>) {
   function start() {
     stopListening?.();
     lastTicks.value = null;
-    change24hPct.value = null;
     stopListening = useRealtimeStream<TickerFrame>(`ticker.${symbol.value}`, (frame) => {
       lastTicks.value = frame.last ?? lastTicks.value;
-      change24hPct.value = frame.change24hPct ?? change24hPct.value;
     });
   }
 
@@ -33,5 +30,5 @@ export function useTicker(symbol: Ref<string>, scale: Ref<MarketScale>) {
     stopListening?.();
   });
 
-  return { last, change24hPct };
+  return { last };
 }
