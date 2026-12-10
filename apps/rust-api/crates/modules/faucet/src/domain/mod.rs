@@ -81,19 +81,55 @@ pub struct AssetStats {
     pub grants: i64,
 }
 
-/// Checks `amount` against the caps (FCT-10, FCT-20): `used_today` is `None` for a staff grant,
-/// which has no daily cap. Refuses with `FAUCET_LIMIT_EXCEEDED` and the cap and what is left.
-pub fn check_caps(caps: Caps, amount: Amount, used_today: Option<Amount>) -> Result<(), AppError> {
-    if amount.minor() > caps.per_request.minor() {
-        return Err(limit_exceeded(caps.per_request, caps.per_request));
-    }
-    if let Some(used) = used_today {
-        let remaining = caps.per_day.minor().saturating_sub(used.minor()).max(0);
-        if amount.minor() > remaining {
-            return Err(limit_exceeded(caps.per_day, Amount::from_minor(remaining)));
+/// Which cap a refused amount is above.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LimitType {
+    PerRequest,
+    Daily,
+}
+
+impl LimitType {
+    /// The `limitType` of `FAUCET_LIMIT_EXCEEDED`.
+    #[must_use]
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::PerRequest => "perRequest",
+            Self::Daily => "daily",
         }
     }
-    Ok(())
+}
+
+impl Caps {
+    /// What the daily cap still allows after `used_today`, never below zero.
+    #[must_use]
+    pub fn left_today(&self, used_today: Amount) -> Amount {
+        Amount::from_minor(
+            self.per_day
+                .minor()
+                .saturating_sub(used_today.minor())
+                .max(0),
+        )
+    }
+}
+
+/// Checks `amount` against the caps (FCT-10, FCT-20): `used_today` is `None` for a staff grant,
+/// which has no daily cap. Refuses with `FAUCET_LIMIT_EXCEEDED`, the cap hit (the per-request one
+/// first) and what is left today (a staff grant: the per-request cap).
+pub fn check_caps(caps: Caps, amount: Amount, used_today: Option<Amount>) -> Result<(), AppError> {
+    let left = used_today.map(|used| caps.left_today(used));
+    if amount.minor() > caps.per_request.minor() {
+        return Err(limit_exceeded(
+            LimitType::PerRequest,
+            caps.per_request,
+            left.unwrap_or(caps.per_request),
+        ));
+    }
+    match left {
+        Some(left) if amount.minor() > left.minor() => {
+            Err(limit_exceeded(LimitType::Daily, caps.per_day, left))
+        }
+        _ => Ok(()),
+    }
 }
 
 #[cfg(test)]

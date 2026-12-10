@@ -64,7 +64,7 @@ test('the faucet limits read in coins at the asset scale (XUI-25)', async () => 
   assert.deepEqual(limitParams({}, 6, 'USDT'), { limit: '—', remaining: '—' });
   for (const lang of ['en', 'vi'])
     assert.doesNotMatch(messages(lang).faucet.errors.FAUCET_LIMIT_EXCEEDED, /smallest units|đơn vị nhỏ nhất/);
-  assert.match(read('app/features/faucet/composables/use-faucet-topup.ts'), /isOverPerRequest\(/);
+  assert.match(read('app/features/faucet/composables/use-faucet-topup.ts'), /overLimit\(/);
 });
 
 test('the per-top-up cap and the daily cap have their own message (FCT-10)', async () => {
@@ -82,6 +82,23 @@ test('the per-top-up cap and the daily cap have their own message (FCT-10)', asy
     read('app/features/faucet/components/faucet-topup-dialog.vue'),
     /t\('faucet\.errors\.perRequestExceeded', coins\)/,
   );
+});
+
+test('the faucet shows what is left today, refuses above it and fills the most allowed (FCT-25)', async () => {
+  const { limitKind, maxTopup, overLimit } = await import('../app/features/faucet/faucet-rules.ts');
+  const caps = { perRequestMax: '100', dailyMax: '500' };
+  assert.equal(overLimit(100n, caps, '400'), null);
+  assert.deepEqual(overLimit(101n, caps, '400'), { limitType: 'perRequest', limit: '100', remaining: '400' });
+  assert.deepEqual(overLimit(60n, caps, '50'), { limitType: 'daily', limit: '500', remaining: '50' });
+  // an allowance not read yet: only the per-top-up cap is checked here
+  assert.equal(overLimit(60n, caps, null), null);
+  assert.equal(maxTopup('100', '400'), 100n);
+  assert.equal(maxTopup('100', '50'), 50n);
+  // the API's limitType wins over the inference from the cap
+  assert.equal(limitKind({ limitType: 'daily', limit: '100' }, '100'), 'daily');
+  const dialog = read('app/features/faucet/components/faucet-topup-dialog.vue');
+  assert.match(dialog, /faucet\.topup\.leftToday/);
+  assert.match(dialog, /@click="fillMax"/);
 });
 
 test('every select of the wallet and faucet dialogs has a linked label', () => {

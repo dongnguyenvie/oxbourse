@@ -7,6 +7,7 @@ mod admin_grant_faucet;
 mod admin_set_faucet_paused;
 mod create_faucet_topup;
 mod faucet_status;
+mod get_faucet_allowance;
 mod issue;
 
 pub use admin_get_faucet_stats::{AdminGetFaucetStats, StatsAsset};
@@ -14,6 +15,7 @@ pub use admin_grant_faucet::AdminGrantFaucetInput;
 pub use admin_set_faucet_paused::Meta;
 pub use create_faucet_topup::CreateFaucetTopupInput;
 pub use faucet_status::{FaucetStatus, StatusAsset};
+pub use get_faucet_allowance::AllowanceAsset;
 pub use issue::Issued;
 
 use std::sync::Arc;

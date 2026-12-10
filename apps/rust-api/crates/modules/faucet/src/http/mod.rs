@@ -7,6 +7,7 @@ mod admin_grant_faucet;
 mod admin_set_faucet_paused;
 mod create_faucet_topup;
 mod faucet_status;
+mod get_faucet_allowance;
 mod schemas;
 
 use std::sync::Arc;
@@ -23,6 +24,7 @@ pub(super) const FAUCET_GRANT: PermissionKey = PermissionKey::ExchangeFaucetGran
 pub fn router(cases: Arc<UseCases>) -> ModuleRouter {
     OpenApiRouter::new()
         .routes(routes!(faucet_status::faucet_status))
+        .routes(routes!(get_faucet_allowance::get_faucet_allowance))
         .routes(routes!(create_faucet_topup::create_faucet_topup))
         .routes(routes!(admin_grant_faucet::admin_grant_faucet))
         .routes(routes!(admin_get_faucet_stats::admin_get_faucet_stats))

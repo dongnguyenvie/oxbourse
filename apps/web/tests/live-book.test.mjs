@@ -232,6 +232,11 @@ test('recent trades keep the newest first without doubles', async () => {
     mergeTrades([t(2), t(1)], [t(2), t(3), t(4)]).map((x) => x.id),
     [4, 3, 2, 1],
   );
+  // a snapshot that answers after a live trade goes under it
+  assert.deepEqual(
+    mergeTrades([t(3)], [t(1), t(2), t(3)]).map((x) => x.id),
+    [3, 2, 1],
+  );
   const many = Array.from({ length: MAX_TRADES + 5 }, (_, i) => t(i));
   assert.equal(mergeTrades([], many).length, MAX_TRADES);
 });

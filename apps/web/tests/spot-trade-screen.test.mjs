@@ -19,22 +19,31 @@ test('each market selector takes its label from the route, so it is never blank'
   );
 });
 
-test('a market with no trades charts the index candles (XUI-2)', async () => {
+test('a market chart fills the times without trades from the index (XUI-2)', async () => {
   const { loadCandleHistory } = await import('../app/features/chart/chart-history.ts');
   const from = (answers) => async (kind) => answers[kind] ?? [];
-  assert.deepEqual(await loadCandleHistory('market', from({ index: [candle(60)] })), {
-    kind: 'index',
-    candles: [candle(60)],
+  const trade = { ...candle(120), close: 2, volume: 3 };
+  const index = [candle(60), candle(120), candle(180)];
+
+  // one trade replaces its own bucket and no other: the chart never collapses to one candle
+  assert.deepEqual(await loadCandleHistory('market', from({ market: [trade], index })), {
+    candles: [candle(60), trade, candle(180)],
+    traded: new Set([120]),
+    indexFilled: true,
   });
-  assert.deepEqual(await loadCandleHistory('market', from({ market: [candle(60)], index: [candle(0)] })), {
-    kind: 'market',
-    candles: [candle(60)],
-  });
-  assert.deepEqual(await loadCandleHistory('market', from({})), { kind: 'market', candles: [] });
-  assert.deepEqual(await loadCandleHistory('index', from({ market: [candle(60)] })), {
-    kind: 'index',
-    candles: [],
-  });
+  const none = await loadCandleHistory('market', from({ index }));
+  assert.deepEqual([none.candles, none.indexFilled], [index, true]);
+  const alone = await loadCandleHistory('market', from({ market: [trade] }));
+  assert.deepEqual([alone.candles, alone.indexFilled], [[trade], false]);
+  const indexView = await loadCandleHistory('index', from({ market: [trade], index }));
+  assert.deepEqual([indexView.candles, indexView.indexFilled], [index, false]);
+});
+
+test('spot and futures list recent trades from the snapshot and the stream (XUI-32)', () => {
+  for (const screen of ['spot', 'futures']) assert.match(view(screen), /<RecentTradesPanel/);
+  const feed = read('app/features/spot-market/composables/use-recent-trades.ts');
+  assert.match(feed, /listRecentTrades\(\{ symbol: symbol\.value \}\)/);
+  assert.match(feed, /useRealtimeStream<TradeFrame>/);
 });
 
 test('the spot header shows the index price until the market has a last price (XUI-4)', () => {

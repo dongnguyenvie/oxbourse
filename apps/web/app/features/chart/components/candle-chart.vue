@@ -47,7 +47,7 @@ let volumeSeries: ISeriesApi<'Histogram'> | null = null;
 let colors: ChartColors | null = null;
 let strikeLine: IPriceLine | null = null;
 /** Held until the library is loaded, so history that arrives first is not lost. */
-let pending: { candles: ChartCandle[]; kind: CandleKind; newView: boolean } | null = null;
+let pending: { candles: ChartCandle[]; newView: boolean } | null = null;
 /** No candle yet on this symbol and interval: the chart shows its empty state, never a blank pane. */
 const empty = ref(false);
 /** XUI-31: the symbol, interval and kind of the history on screen; `''` before the first one. */
@@ -70,27 +70,27 @@ const toVolume = (c: ChartCandle): HistogramData => ({
   color: `${c.close >= c.open ? colors?.up : colors?.down}`,
 });
 
-function showHistory(candles: ChartCandle[], kind: CandleKind, newView = stale.value) {
+function showHistory(candles: ChartCandle[], newView = stale.value) {
   drawnView.value = view.value;
   empty.value = candles.length === 0;
   if (!candleSeries || !volumeSeries) {
-    pending = { candles, kind, newView };
+    pending = { candles, newView };
     return;
   }
   candleSeries.setData(candles.map(toCandle));
-  // Index candles carry no volume (MKD-11): the volume bars show for market candles only.
-  volumeSeries.setData(kind === 'market' ? candles.map(toVolume) : []);
+  // Index candles carry no volume (MKD-11): an index view has no volume bars at all.
+  volumeSeries.setData(props.kind === 'market' ? candles.map(toVolume) : []);
   // A refetch of the same view (a reconnect) keeps the member's zoom and scroll.
   if (newView) chart?.timeScale().fitContent();
 }
 
-function showCandle(candle: ChartCandle, kind: CandleKind) {
+function showCandle(candle: ChartCandle) {
   empty.value = false;
   candleSeries?.update(toCandle(candle));
-  if (kind === 'market') volumeSeries?.update(toVolume(candle));
+  if (props.kind === 'market') volumeSeries?.update(toVolume(candle));
 }
 
-const { loading, failure, refresh, shownKind } = useCandleFeed(
+const { loading, failure, refresh, indexFilled } = useCandleFeed(
   { symbol: () => props.symbol, interval: () => interval.value, kind: () => props.kind },
   { onHistory: showHistory, onCandle: showCandle },
 );
@@ -156,7 +156,7 @@ onMounted(async () => {
   applyColors();
   applyStrike();
   if (pending) {
-    showHistory(pending.candles, pending.kind, pending.newView);
+    showHistory(pending.candles, pending.newView);
     pending = null;
   }
 });
@@ -215,8 +215,8 @@ onBeforeUnmount(() => {
         <p class="text-13 text-muted-foreground">{{ $t('chart.emptyHint') }}</p>
       </div>
     </div>
-    <p v-if="!stale && shownKind !== kind" class="text-xs text-muted-foreground">
-      {{ $t('chart.indexUntilFirstTrade') }}
+    <p v-if="!stale && indexFilled" class="px-3 py-1 text-xs text-muted-foreground">
+      {{ $t('chart.indexFill') }}
     </p>
   </div>
 </template>

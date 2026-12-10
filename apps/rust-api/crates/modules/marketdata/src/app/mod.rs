@@ -20,7 +20,7 @@ pub use feed::{DEPTH_LEVELS, FeedError, MarketBoard, Sinks, follow_board, run_fe
 pub use index_service::{IndexServiceError, run_index_service};
 pub use ports::Repository;
 pub use record::{IndexSample, TradeSample};
-pub use view::{DepthDiff, DepthSnapshot, MarketView, PublicTrade, Ticker, Update};
+pub use view::{DepthDiff, DepthSnapshot, MarketView, PublicTrade, RECENT_TRADES, Ticker, Update};
 
 use std::sync::Arc;
 

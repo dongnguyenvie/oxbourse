@@ -179,12 +179,29 @@ async fn a_member_tops_up_within_the_pause_the_caps_and_the_rate_limit() {
     // 2: above the per-request cap
     let r = post(&a, path, t, "k2", usdt("101")).await;
     assert_problem(&r, 422, "FAUCET_LIMIT_EXCEEDED", "per request");
+    assert_eq!(r.body["extra"]["limitType"], "perRequest", "{:?}", r.body);
     assert_eq!(r.body["extra"]["limit"], "100", "{:?}", r.body);
+    // what is left today, not the per-request cap again (OXB-15.50)
+    assert_eq!(r.body["extra"]["remaining"], "150", "{:?}", r.body);
     // 3, 4: the day's cap of 250
     assert_eq!(post(&a, path, t, "k3", usdt("100")).await.status, 201);
     let r = post(&a, path, t, "k4", usdt("51")).await;
     assert_problem(&r, 422, "FAUCET_LIMIT_EXCEEDED", "per day");
+    assert_eq!(r.body["extra"]["limitType"], "daily", "{:?}", r.body);
+    assert_eq!(r.body["extra"]["limit"], "250", "{:?}", r.body);
     assert_eq!(r.body["extra"]["remaining"], "50", "{:?}", r.body);
+    // the member reads the same figure before asking (FCT-6)
+    let r = a.call("GET", "/v1/faucet/allowance", t, None).await;
+    assert_eq!(r.status, 200, "{:?}", r.body);
+    let left = r.body["assets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|x| x["asset"] == "USDT")
+        .unwrap();
+    assert_eq!(left["leftToday"], "50", "{:?}", r.body);
+    let r = a.call("GET", "/v1/faucet/allowance", None, None).await;
+    assert_eq!(r.status, 401);
     assert_eq!(count(&a, "SELECT count(*) FROM faucet_grants").await, 2);
     assert_eq!(
         count(

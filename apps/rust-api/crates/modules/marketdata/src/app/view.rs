@@ -1,11 +1,14 @@
 //! The state of one symbol's public market, fed by engine events (MKD-10, MKD-12).
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 
 use oxb_engine_matching::{CancelReason, Event, OrderId, Remaining, Side};
 use serde_json::json;
 
 use super::feed::levels;
+
+/// Trades a view keeps for the recent-trades read (MKD-31).
+pub const RECENT_TRADES: usize = 50;
 
 /// Depth levels: price in ticks to total lots.
 type Levels = BTreeMap<u64, u128>;
@@ -119,6 +122,8 @@ pub struct MarketView {
     orders: HashMap<OrderId, Resting>,
     update_id: u64,
     trade_id: u64,
+    /// The last [`RECENT_TRADES`] fills, oldest first.
+    recent: VecDeque<PublicTrade>,
     ticker: Ticker,
 }
 
@@ -142,6 +147,12 @@ impl MarketView {
                 .map(|(p, q)| (*p, *q))
                 .collect(),
         }
+    }
+
+    /// The last [`RECENT_TRADES`] fills, oldest first.
+    #[must_use]
+    pub fn recent_trades(&self) -> Vec<PublicTrade> {
+        self.recent.iter().cloned().collect()
     }
 
     /// The current ticker.
@@ -208,12 +219,17 @@ impl MarketView {
                     }
                     self.sub(maker_side, t.price.0, lots, &mut changed);
                     self.trade_id += 1;
-                    trades.push(PublicTrade {
+                    let trade = PublicTrade {
                         id: self.trade_id,
                         price: t.price.0,
                         size: t.size.0,
                         taker_side: t.taker_side,
-                    });
+                    };
+                    if self.recent.len() == RECENT_TRADES {
+                        self.recent.pop_front();
+                    }
+                    self.recent.push_back(trade.clone());
+                    trades.push(trade);
                 }
                 Event::OrderCancelled {
                     id,
