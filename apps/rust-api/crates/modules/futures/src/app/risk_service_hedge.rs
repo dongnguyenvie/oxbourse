@@ -5,8 +5,9 @@
 //! `LIQUIDATION_ORDER_BIT`): one-way ids from the start sequence (ms × 2¹⁶, below 2⁵⁷), the long
 //! side's with bit 61 set and the short side's with bit 62 set, so the three never meet. A
 //! liquidation order on `sell` closes a long and on `buy` a short, which is how the futures
-//! projector finds the side its fills settle (RSK-25). Hedge positions hold no conditional order
-//! (not available in hedge mode yet), so their liquidations cancel no trigger.
+//! projector finds the side its fills settle (RSK-25). Conditional orders carry a position side
+//! (FUT-7): there is one trigger book per side ([`SideBooks`]), and a side's liquidation expires
+//! that side's untriggered orders.
 
 use std::collections::BTreeMap;
 

@@ -24,7 +24,7 @@ impl UseCases {
         let opt = |v: &Option<String>| v.clone().unwrap_or_default();
         if self.inbox_email.is_empty() {
             tracing::warn!(
-                "SUPPORT_INBOX_EMAIL is not set; support request not mailed to the inbox"
+                "support: SUPPORT_INBOX_EMAIL is not set; request not mailed to the inbox"
             );
         } else {
             self.enqueue_mail(MailPayload {
@@ -78,7 +78,7 @@ impl UseCases {
             .enqueue_json(MAIL, &payload, EnqueueOptions::new())
             .await
         {
-            tracing::error!(template = %payload.template, error = %e, "could not queue support mail");
+            tracing::error!(template = %payload.template, error = %e, "support: could not queue mail");
         }
     }
 }

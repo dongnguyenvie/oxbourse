@@ -83,7 +83,7 @@ impl UseCases {
                 && let Some(fid) = &r.attachment_file_id
                 && let Err(e) = self.files.release(fid).await
             {
-                tracing::warn!(error = %e, file_id = %fid, "support attachment release failed (ENG-80)");
+                tracing::warn!(error = %e, file_id = %fid, "support: attachment release failed (ENG-80)");
             }
             return Err(e.into());
         }

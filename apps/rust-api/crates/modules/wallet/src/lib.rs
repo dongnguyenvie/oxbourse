@@ -89,7 +89,7 @@ fn deposit_keys(xpub: Option<&str>) -> Option<Arc<DepositKeys>> {
     match DepositKeys::parse(xpub?) {
         Ok(keys) => Some(Arc::new(keys)),
         Err(e) => {
-            tracing::error!(error = %e, "WALLET_DEPOSIT_XPUB is invalid: deposit addresses are off");
+            tracing::error!(error = %e, "wallet: WALLET_DEPOSIT_XPUB is invalid; deposit addresses are off");
             None
         }
     }
@@ -192,6 +192,6 @@ impl Module for WalletModule {
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: router exposes the operations of the module under tag wallet"]
+    #[ignore = "test ticket: OXB-15.37: router exposes the operations of the module under tag wallet"]
     fn router_operations() {}
 }

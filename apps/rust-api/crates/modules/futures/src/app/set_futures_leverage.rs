@@ -241,9 +241,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: setFuturesLeverage rules (RSK-10, FUT-15, FUT-16)"]
-    fn set_futures_leverage_rules() {}
-}
+// Tested through the router in `crates/app/tests/futures_flows.rs` (OXB-15.32, ENG-444).

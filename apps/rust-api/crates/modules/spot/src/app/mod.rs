@@ -51,8 +51,6 @@ pub use admin_spot_markets::AdminSpotMarkets;
 use async_trait::async_trait;
 pub use audit::Meta;
 pub use get_spot_depth::GetSpotDepth;
-use oxb_infra_events::Publisher;
-use oxb_infra_queue::Queue;
 use oxb_kernel_core::{AppError, Clock};
 use oxb_kernel_db::{Db, Tx};
 pub use oxb_mod_admin_port::StaffAction;
@@ -272,13 +270,9 @@ pub struct Engine {
 }
 
 /// The use cases of the module on their shared components.
-// The fields are read by the use cases the generators add.
-#[allow(dead_code)]
 pub struct UseCases {
     db: Db,
     clock: Arc<dyn Clock>,
-    jobs: Arc<dyn Queue>,
-    events: Arc<dyn Publisher>,
     funds: Arc<dyn Funds>,
     notify: Arc<dyn Notify>,
     engine: Engine,
@@ -304,12 +298,13 @@ impl UseCases {
     }
 
     /// Binds the use cases to their components.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "a constructor takes each shared component and port by name"
+    )]
     pub fn new(
         db: Db,
         clock: Arc<dyn Clock>,
-        jobs: Arc<dyn Queue>,
-        events: Arc<dyn Publisher>,
         funds: Arc<dyn Funds>,
         notify: Arc<dyn Notify>,
         engine: Engine,
@@ -320,8 +315,6 @@ impl UseCases {
         Self {
             db,
             clock,
-            jobs,
-            events,
             funds,
             notify,
             engine,

@@ -16,7 +16,7 @@ impl UseCases {
             .await
             .map_err(retry)?;
         if n > 0 {
-            tracing::info!(count = n, "stale push tokens purged");
+            tracing::info!(count = n, "notifications: stale push tokens purged");
         }
         Ok(())
     }

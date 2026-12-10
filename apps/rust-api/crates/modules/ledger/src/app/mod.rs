@@ -40,8 +40,6 @@ use oxb_kernel_db::{Db, Tx};
 use oxb_kernel_http::{GuardState, Guards};
 
 /// The use cases of the module on their shared components.
-// The fields are read by the use cases the generators add.
-#[allow(dead_code)]
 pub struct UseCases {
     db: Db,
     clock: Arc<dyn Clock>,

@@ -96,6 +96,6 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: unit: adminGrantFaucet flag, replay per staff key, unknown member, per-request cap, audit row"]
+    #[ignore = "test ticket: OXB-15.37: unit: adminGrantFaucet flag, replay per staff key, unknown member, per-request cap, audit row"]
     fn admin_grant_faucet_rules() {}
 }

@@ -59,6 +59,6 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: unit: addWithdrawAddress step-up, EIP-55, duplicate, cap, 24 h delay"]
+    #[ignore = "test ticket: OXB-15.37: unit: addWithdrawAddress step-up, EIP-55, duplicate, cap, 24 h delay"]
     fn add_withdraw_address_rules() {}
 }

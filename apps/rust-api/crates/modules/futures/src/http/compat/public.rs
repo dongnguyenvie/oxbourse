@@ -248,6 +248,6 @@ pub async fn funding_rate(State(c): State<Arc<Compat>>, req: Request) -> Reply {
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: compat public endpoints answer the widespread shapes (XAP-30)"]
+    #[ignore = "test ticket: OXB-15.37: compat public endpoints answer the widespread shapes (XAP-30)"]
     fn public_endpoints() {}
 }

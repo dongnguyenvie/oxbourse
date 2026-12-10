@@ -23,7 +23,7 @@ threads-required = "num-test-threads"
 [[profile.default.overrides]]
 filter = """
   (package(oxb_app) & (binary(copytrading_flows) | binary(copytrading_http)
-    | binary(files_support_notifications_flows) | binary(users_auth_flows)
+    | binary(files_support_notifications_flows) | binary(operations_http) | binary(users_auth_flows)
     | binary(wallet_chain_watch) | binary(wallet_faucet_grants) | binary(wallet_risk_alerts)
     | binary(wallet_withdrawal_gas)))
   | (package(oxb_mod_ledger) & (binary(ledger_properties) | binary(ledger_reconcile)))

@@ -42,7 +42,6 @@ impl AssetsModule {
                 Arc::new(infra::PgStore),
                 deps.db.clone(),
                 deps.cache.clone(),
-                deps.clock.clone(),
                 deps.events.clone(),
                 audit,
                 deps.guards.clone(),
@@ -91,7 +90,6 @@ mod tests {
 
     use async_trait::async_trait;
     use oxb_infra_cache::memory::MemoryCache;
-    use oxb_kernel_core::FixedClock;
     use oxb_kernel_db::{Conn, Db, DbError, DbOptions};
 
     use crate::app::{Audit, Repository, UseCases};
@@ -188,7 +186,6 @@ mod tests {
             repo,
             Db::connect_lazy(&DbOptions::new("postgres://u:p@127.0.0.1:1/none")).unwrap(),
             Arc::new(MemoryCache::new(10)),
-            Arc::new(FixedClock::new(std::time::SystemTime::now().into())),
             Arc::new(NoEvents),
             Arc::new(NoAudit),
             Arc::new(oxb_kernel_http::Guards::new()),

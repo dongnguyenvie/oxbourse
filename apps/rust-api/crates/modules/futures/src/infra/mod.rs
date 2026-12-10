@@ -819,7 +819,10 @@ pub async fn lock_position_side(
 }
 
 /// Writes a locked one-way position (side `both`) back.
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "the key and the new values of one position row"
+)]
 pub async fn set_position(
     tx: &mut Tx<'_>,
     member: Uuid,
@@ -846,7 +849,10 @@ pub async fn set_position(
 }
 
 /// Writes a locked position of `(symbol, side)` back (RSK-53).
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "the key and the new values of one position row"
+)]
 pub async fn set_position_side(
     tx: &mut Tx<'_>,
     member: Uuid,

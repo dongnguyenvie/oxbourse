@@ -10,6 +10,7 @@ use uuid::Uuid;
 use super::{NewOrder, OrderRow, StakeEntry, UseCases};
 use crate::domain::errors;
 use crate::domain::orders::{self, Side};
+use crate::domain::rounds::RoundStatus;
 
 /// What `placeBinaryOrder` takes.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -91,7 +92,10 @@ impl UseCases {
                     .await?
                     .filter(|r| r.symbol_code == input.symbol)
                     .ok_or_else(|| AppError::not_found("round not found"))?;
-                if round.status != "open" || !round.symbol_enabled || now >= round.locks_at {
+                if round.status != RoundStatus::Open.as_str()
+                    || !round.symbol_enabled
+                    || now >= round.locks_at
+                {
                     return Err(errors::round_not_open());
                 }
                 orders::check_stake(input.stake, round.min_stake, round.max_stake)?;

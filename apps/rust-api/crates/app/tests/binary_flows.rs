@@ -26,7 +26,7 @@ use oxb_kernel_config::{Config, Vars};
 use oxb_kernel_core::{AppError, FixedClock, codes};
 use oxb_kernel_db::{Conn, Tx};
 use oxb_kernel_platform::Deps;
-use oxb_mod_binary::app::{PlaceBinaryOrder, UseCases};
+use oxb_mod_binary::app::{AdminMeta, PlaceBinaryOrder, SymbolEdit, UseCases};
 use oxb_mod_binary::domain::orders::Side;
 use oxb_mod_binary::infra::{
     PgAdminRepository, PgOrderRepository, PgRoundRepository, PgSettlementRepository,
@@ -221,8 +221,6 @@ impl H {
         UseCases::new(
             d.db.clone(),
             self.clock.clone(),
-            d.jobs.clone(),
-            d.events.clone(),
             d.guards.clone(),
             Arc::new(PgRoundRepository),
             Arc::new(PgOrderRepository),
@@ -1373,8 +1371,6 @@ async fn a_failing_round_does_not_stop_the_run() {
     let failing = UseCases::new(
         h.deps.db.clone(),
         h.clock.clone(),
-        h.deps.jobs.clone(),
-        h.deps.events.clone(),
         h.deps.guards.clone(),
         Arc::new(PgRoundRepository),
         Arc::new(PgOrderRepository),
@@ -1520,4 +1516,41 @@ async fn a_stake_publishes_the_round_totals() {
         .await
         .unwrap();
     assert_eq!(sent().last(), Some(&("100".to_owned(), "40".to_owned())));
+}
+
+/// ENG-608: a staff change whose actor id is no id writes nothing, never an audit row without one.
+#[tokio::test]
+async fn a_symbol_edit_without_an_actor_is_refused() {
+    let _serial = SERIAL.lock().await;
+    let h = harness!();
+    let cases = h.cases(index_log(&h.index_symbol, h.t0).await);
+    let (symbol, _) = h.symbol(1, 1_000_000, 1_000_000, true).await;
+
+    let edit = SymbolEdit {
+        payout_rate: None,
+        min_stake: None,
+        max_stake: None,
+        max_exposure: None,
+        enabled: Some(false),
+    };
+    let meta = AdminMeta {
+        ip: String::new(),
+        user_agent: String::new(),
+        request_id: String::new(),
+    };
+    let result = cases
+        .admin_update_binary_symbol("not-an-id", symbol, edit, meta)
+        .await;
+    assert!(result.is_err(), "the edit went through with no actor");
+
+    let (enabled, audited): (bool, i64) = sqlx::query_as(
+        "SELECT enabled, (SELECT count(*) FROM admin_audit_events WHERE entity_id = $1::text) \
+         FROM binary_symbols WHERE id = $1",
+    )
+    .bind(symbol)
+    .fetch_one(h.deps.db.pool())
+    .await
+    .unwrap();
+    assert!(enabled, "the symbol is unchanged");
+    assert_eq!(audited, 0);
 }

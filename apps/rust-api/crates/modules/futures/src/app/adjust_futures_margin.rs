@@ -213,9 +213,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: adjustFuturesMargin rules (RSK-10, RSK-11, FUT-16)"]
-    fn adjust_futures_margin_rules() {}
-}
+// Tested through the router in `crates/app/tests/futures_flows.rs` (OXB-15.32, ENG-444).

@@ -259,7 +259,9 @@ impl UseCases {
     ) -> Result<AdminSymbol, AppError> {
         let now = self.clock.now();
         let (repo, audit) = (self.admin.clone(), self.audit.clone());
-        let actor = Uuid::parse_str(actor_id).ok();
+        // an audit row always names its actor (ENG-608)
+        let actor = Uuid::parse_str(actor_id)
+            .map_err(|e| AppError::internal(format!("staff id is not a uuid: {e}")))?;
         in_tx(&self.db, |tx| {
             Box::pin(async move {
                 let current = repo
@@ -276,7 +278,7 @@ impl UseCases {
                     .write(
                         tx,
                         AuditEvent {
-                            actor_id: actor,
+                            actor_id: Some(actor),
                             action: ACTION_SYMBOL_UPDATE.to_owned(),
                             entity_type: ENTITY_BINARY_SYMBOL.to_owned(),
                             entity_id: Some(id.to_string()),

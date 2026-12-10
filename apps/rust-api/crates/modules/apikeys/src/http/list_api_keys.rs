@@ -54,9 +54,4 @@ pub(super) async fn list_api_keys(
     }))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: GET /v1/api-keys answers its contract and the problem codes"]
-    fn list_api_keys_http() {}
-}
+// Tested through the router in `crates/app/tests/operations_http.rs` (OXB-15.32, ENG-444).

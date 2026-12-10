@@ -479,8 +479,8 @@ pub struct FillSettlement {
 }
 
 impl FillSettlement {
-    /// True when the fund could not cover the fill (RSK-22): under [`ShortfallPolicy::PauseReduceOnly`]
-    /// the symbol turns reduce-only for all and staff are alerted.
+    /// True when the fund could not cover the fill (RSK-22): it ends below zero and staff are
+    /// alerted ([`ShortfallPolicy::Adl`], RSK-52).
     pub fn is_shortfall(&self) -> bool {
         self.shortfall.minor() > 0
     }

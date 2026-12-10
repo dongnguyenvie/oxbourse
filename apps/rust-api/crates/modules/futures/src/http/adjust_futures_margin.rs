@@ -95,6 +95,6 @@ pub(super) async fn adjust_futures_margin(
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: http: POST /v1/futures/positions/{symbol}/margin answers its contract and the problem codes"]
+    #[ignore = "test ticket: OXB-15.37: http: POST /v1/futures/positions/{symbol}/margin answers its contract and the problem codes"]
     fn adjust_futures_margin_http() {}
 }

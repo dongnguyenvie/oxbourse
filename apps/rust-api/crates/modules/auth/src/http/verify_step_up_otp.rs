@@ -60,9 +60,4 @@ pub(super) async fn verify_step_up_otp(
     }))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: POST /v1/auth/step-up/verify answers its contract and the problem codes"]
-    fn verify_step_up_otp_http() {}
-}
+// Tested through the router in `crates/app/tests/users_auth_http.rs` (OXB-15.32, ENG-444).

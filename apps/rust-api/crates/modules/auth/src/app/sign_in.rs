@@ -142,7 +142,7 @@ impl UseCases {
         } else {
             !self.consents.has(&member.id).await?
         };
-        tracing::info!(member_id = %member.id, provider = %v.provider.as_str(), new = is_new, "member_sign_in");
+        tracing::info!(member_id = %member.id, provider = %v.provider.as_str(), new = is_new, "auth: member signed in");
         Ok(AuthPayload {
             access_token: issued.access.value,
             refresh_token: issued.refresh_token,
@@ -325,7 +325,7 @@ fn with_appeal(refusal: AppError, offer: Result<AppealOffer, AppError>) -> AppEr
             .with_extra("reasonCategory", o.reason_category)
             .with_extra("appealToken", o.appeal_token),
         Err(e) => {
-            tracing::warn!(error = %e, "appeal_offer_failed");
+            tracing::warn!(error = %e, "auth: appeal offer failed");
             refusal
         }
     }

@@ -22,7 +22,7 @@ impl UseCases {
         for (portfolio, _member) in portfolios {
             if let Err(e) = self.compute_stats_of(portfolio).await {
                 failed += 1;
-                tracing::error!(error = %e, %portfolio, "copytrading_compute_stats_failed");
+                tracing::error!(error = %e, %portfolio, "copytrading: compute stats failed");
             }
         }
         if failed > 0 {

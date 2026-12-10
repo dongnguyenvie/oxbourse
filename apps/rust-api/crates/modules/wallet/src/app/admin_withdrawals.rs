@@ -37,6 +37,6 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: unit: adminListWithdrawals filters by status, oldest first"]
+    #[ignore = "test ticket: OXB-15.37: unit: adminListWithdrawals filters by status, oldest first"]
     fn admin_withdrawals_rules() {}
 }

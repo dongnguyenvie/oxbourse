@@ -77,7 +77,7 @@ impl UseCases {
                 let parsed = parse_address(a).map(|c| c.to_lowercase());
                 if parsed.is_none() {
                     tracing::error!(
-                        "CHAIN_COLD_ADDRESS is not an address: the cold balance is not counted"
+                        "wallet: CHAIN_COLD_ADDRESS is not an address; the cold balance is not counted"
                     );
                 }
                 parsed
@@ -103,12 +103,12 @@ impl UseCases {
                         network_id = %n.network_id,
                         asset = %n.asset_code,
                         error = %e,
-                        "wallet_chain_reconcile_step_failed"
+                        "wallet: chain reconcile step failed"
                     );
                 }
             }
         }
-        tracing::info!(chain_id, ok, drifted, errors, "wallet_chain_reconcile_ok");
+        tracing::info!(chain_id, ok, drifted, errors, "wallet: chain reconcile ok");
         Ok(())
     }
 
@@ -175,7 +175,7 @@ impl UseCases {
                     on_chain = %on_chain,
                     drift = %drift,
                     alert = "wallet_chain_drift",
-                    "chain balances differ from the ledger liabilities by more than the tolerance"
+                    "wallet: chain balances differ from the ledger liabilities by more than the tolerance"
                 );
             }
         } else {

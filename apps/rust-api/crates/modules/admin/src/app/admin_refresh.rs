@@ -27,7 +27,7 @@ impl UseCases {
             // The previous token again: someone kept a copy, so the session ends (a failed revoke
             // is ignored).
             if let Err(e) = self.repo.revoke_session(self.db.conn(), &s.id, now).await {
-                tracing::warn!(error = %e, session_id = %s.id, "admin session revoke after token reuse failed (ENG-80)");
+                tracing::warn!(error = %e, session_id = %s.id, "admin: session revoke after token reuse failed (ENG-80)");
             }
             return Err(session_revoked());
         }

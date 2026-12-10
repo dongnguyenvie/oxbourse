@@ -45,7 +45,7 @@ impl UseCases {
         self.audit
             .write(
                 &mut tx,
-                audit_event(AUDIT_REJECT, admin_id, &before, &w, meta),
+                audit_event(AUDIT_REJECT, admin_id, &before, &w, meta)?,
             )
             .await
             .map_err(AppError::internal)?;
@@ -57,6 +57,6 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: unit: adminRejectWithdrawal releases the hold once, refuses a closed one"]
+    #[ignore = "test ticket: OXB-15.37: unit: adminRejectWithdrawal releases the hold once, refuses a closed one"]
     fn admin_reject_withdrawal_rules() {}
 }

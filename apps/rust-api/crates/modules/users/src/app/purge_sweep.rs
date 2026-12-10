@@ -24,7 +24,7 @@ impl UseCases {
             n += 1;
         }
         if n > 0 {
-            tracing::info!(count = n, "purges requeued");
+            tracing::info!(count = n, "users: purges requeued");
         }
         Ok(())
     }

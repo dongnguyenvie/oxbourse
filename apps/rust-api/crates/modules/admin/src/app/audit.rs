@@ -65,7 +65,7 @@ impl AuditProvider for AuditRecorder {
             created_at: Some(self.clock.now()),
         };
         self.writer.write(tx, event).await.map_err(|e| {
-            tracing::error!(action = %a.action, error = %e, "admin audit write failed");
+            tracing::error!(action = %a.action, error = %e, "admin: audit write failed");
             AppError::internal(e)
         })
     }
@@ -79,7 +79,7 @@ impl UseCases {
 
     /// Writes the audit row of an account change inside the change's transaction; an error fails
     /// the change (ADM-3).
-    #[allow(clippy::too_many_arguments)]
+    #[allow(clippy::too_many_arguments, reason = "the columns of one audit row")]
     pub(super) async fn record_account_change(
         &self,
         tx: &mut Tx<'_>,
@@ -157,7 +157,7 @@ impl UseCases {
             tx.commit().await.map_err(AppError::from)
         };
         if let Err(e) = write.await {
-            tracing::warn!(error = %e, operation = call.operation, "permission_denied audit not written");
+            tracing::warn!(error = %e, operation = call.operation, "admin: permission_denied audit not written");
         }
         Err(denied.error())
     }

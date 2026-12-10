@@ -173,8 +173,10 @@ mod str_num {
 mod opt_str_num {
     use serde::{Deserialize, Deserializer, Serializer};
 
-    // serde's `with` passes the field by reference.
-    #[allow(clippy::ref_option)]
+    #[allow(
+        clippy::ref_option,
+        reason = "serde's `with` passes the field by reference"
+    )]
     pub fn serialize<S: Serializer>(v: &Option<u64>, s: S) -> Result<S::Ok, S::Error> {
         match v {
             Some(v) => s.collect_str(v),
@@ -559,7 +561,7 @@ async fn follow(
             funding.append(&event).await?;
             positions.apply(&event).await?;
             tracing::info!(symbol = %sym.symbol, funding_time = event.funding_time,
-                rate = ?event.rate, skipped = ?event.skipped, payments = event.payments.len(), "funding");
+                rate = ?event.rate, skipped = ?event.skipped, payments = event.payments.len(), "futures: funding");
         }
     }
     Ok(())

@@ -72,7 +72,7 @@ impl UseCases {
         self.audit
             .write(
                 &mut tx,
-                audit_event(AUDIT_FAIL, admin_id, &before, &w, meta),
+                audit_event(AUDIT_FAIL, admin_id, &before, &w, meta)?,
             )
             .await
             .map_err(AppError::internal)?;

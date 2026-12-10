@@ -110,7 +110,7 @@ pub fn base() -> OpenApi {
 
 /// 401: no or an invalid access token.
 #[derive(utoipa::IntoResponses)]
-#[allow(dead_code)] // the field only types the body schema
+#[allow(dead_code, reason = "the field only types the body schema")]
 #[response(
     status = 401,
     description = "Missing or invalid credentials: UNAUTHENTICATED, SESSION_REVOKED",
@@ -120,7 +120,7 @@ pub struct Unauthorized(#[to_schema] ProblemSchema);
 
 /// 403 of a member operation.
 #[derive(utoipa::IntoResponses)]
-#[allow(dead_code)] // the field only types the body schema
+#[allow(dead_code, reason = "the field only types the body schema")]
 #[response(
     status = 403,
     description = "The account may not do this: FORBIDDEN, ACCOUNT_SUSPENDED, ACCOUNT_BANNED",
@@ -130,7 +130,7 @@ pub struct MemberForbidden(#[to_schema] ProblemSchema);
 
 /// 403 of a staff operation.
 #[derive(utoipa::IntoResponses)]
-#[allow(dead_code)] // the field only types the body schema
+#[allow(dead_code, reason = "the field only types the body schema")]
 #[response(
     status = 403,
     description = "The staff role lacks the permission: PERMISSION_REQUIRED",
@@ -140,7 +140,7 @@ pub struct PermissionRequired(#[to_schema] ProblemSchema);
 
 /// 404: the addressed resource does not exist.
 #[derive(utoipa::IntoResponses)]
-#[allow(dead_code)] // the field only types the body schema
+#[allow(dead_code, reason = "the field only types the body schema")]
 #[response(
     status = 404,
     description = "The resource does not exist: NOT_FOUND",
@@ -150,7 +150,7 @@ pub struct NotFound(#[to_schema] ProblemSchema);
 
 /// 422: the request is malformed.
 #[derive(utoipa::IntoResponses)]
-#[allow(dead_code)] // the field only types the body schema
+#[allow(dead_code, reason = "the field only types the body schema")]
 #[response(
     status = 422,
     description = "Invalid request: VALIDATION_FAILED, INVALID_REQUEST (errors lists the fields)",
@@ -160,7 +160,7 @@ pub struct ValidationFailed(#[to_schema] ProblemSchema);
 
 /// 429: a rate limit was hit.
 #[derive(utoipa::IntoResponses)]
-#[allow(dead_code)] // the field only types the body schema
+#[allow(dead_code, reason = "the field only types the body schema")]
 #[response(
     status = 429,
     description = "Rate limited: RATE_LIMITED (Retry-After says when)",

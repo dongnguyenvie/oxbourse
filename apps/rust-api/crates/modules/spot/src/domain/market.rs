@@ -188,7 +188,68 @@ impl Market {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+    use std::str::FromStr;
+
+    fn d(s: &str) -> Decimal {
+        Decimal::from_str(s).unwrap()
+    }
+
+    /// BTC/USDT with 8 and 6 decimals, tick 0.01, step 0.0001, a 10 % band.
+    fn market() -> Market {
+        Market {
+            symbol: "BTCUSDT".into(),
+            base_asset_id: Uuid::nil(),
+            quote_asset_id: Uuid::nil(),
+            base_scale: 8,
+            quote_scale: 6,
+            tick_size: d("0.01"),
+            step_size: d("0.0001"),
+            min_notional: d("5"),
+            price_band_bps: 1_000,
+            maker_fee_bps: 10,
+            taker_fee_bps: 20,
+            market_max_slippage_bps: 500,
+            status: MarketStatus::Trading,
+            last_price: Some(d("100")),
+        }
+    }
+
     #[test]
-    #[ignore = "test ticket: unit: market units and filters (SPT-3, SPT-10, SPT-11)"]
-    fn market_units_and_filters() {}
+    fn market_units_and_filters() {
+        let m = market();
+        // SPT-10: one lot is 0.0001 BTC = 10 000 sat, a lot at one tick 0.000001 USDT = 1 minor
+        let spec = m.spec().unwrap();
+        assert_eq!((spec.base_per_lot, spec.quote_per_tick_lot), (10_000, 1));
+        let mut coarse = market();
+        coarse.quote_scale = 2;
+        assert_eq!(
+            coarse.spec(),
+            Err(UnitError::NotWhole),
+            "less than one minor unit"
+        );
+        // SPT-3: prices and sizes are whole ticks and lots
+        assert_eq!(m.ticks(d("100.25")), Some(10_025));
+        assert_eq!(m.ticks(d("100.255")), None, "INVALID_TICK");
+        assert_eq!(m.ticks(d("0")), None);
+        assert_eq!(m.lots(d("0.0003")), Some(3));
+        assert_eq!(m.lots(d("0.00015")), None, "INVALID_LOT");
+        assert_eq!(m.price(10_025), d("100.25"));
+        assert_eq!(m.quantity(3), d("0.0003"));
+        assert_eq!(Market::units(150_000_000, 8), d("1.5"));
+        assert_eq!(m.quote_minor(d("1.5")), Some(1_500_000));
+        assert_eq!(m.quote_minor(d("1.0000001")), None);
+        assert_eq!(m.quote_minor(d("-1")), None);
+        // SPT-3: the band is 10 % around the last price; no reference passes
+        assert!(m.in_band(d("90")) && m.in_band(d("110")));
+        assert!(!m.in_band(d("89.99")) && !m.in_band(d("110.01")));
+        let mut fresh = market();
+        fresh.last_price = None;
+        assert!(fresh.in_band(d("1000000")));
+        // SPT-11: a market buy reaches at most reference x (1 + band) x (1 + slippage), up to a tick
+        assert_eq!(m.market_buy_cap(&spec), Some(11_550));
+        assert_eq!(fresh.market_buy_cap(&spec), None);
+        assert_eq!(MarketStatus::parse("trading"), MarketStatus::Trading);
+        assert_eq!(MarketStatus::parse("anything"), MarketStatus::Halted);
+    }
 }

@@ -79,7 +79,7 @@ impl UseCases {
             return Err(already_closed());
         }
         self.audit_close(actor_id, &input.id, &existing.status, meta)
-            .await;
+            .await?;
         if !reply_to.is_empty() {
             self.mail_reply(
                 &reply_to,
@@ -92,16 +92,19 @@ impl UseCases {
         self.load_row(&input.id).await
     }
 
-    /// Writes the audit event; a failure is logged, never fails the close.
+    /// Writes the audit event; a failed write is logged, never fails the close, but a row always
+    /// names its actor (ENG-608): a staff id that is not a uuid fails.
     async fn audit_close(
         &self,
         actor_id: &str,
         id: &str,
         before: &SupportRequestStatus,
         meta: Meta,
-    ) {
+    ) -> Result<(), AppError> {
+        let actor = Uuid::parse_str(actor_id)
+            .map_err(|e| AppError::internal(format!("staff id is not a uuid: {e}")))?;
         let event = AuditEvent {
-            actor_id: Uuid::parse_str(actor_id).ok(),
+            actor_id: Some(actor),
             action: AUDIT_ACTION_CLOSE.to_owned(),
             entity_type: AUDIT_ENTITY_SUPPORT_REQUEST.to_owned(),
             entity_id: Some(id.to_owned()),
@@ -124,5 +127,6 @@ impl UseCases {
         if let Err(e) = res {
             tracing::error!(error = %e, "support: could not audit the close");
         }
+        Ok(())
     }
 }

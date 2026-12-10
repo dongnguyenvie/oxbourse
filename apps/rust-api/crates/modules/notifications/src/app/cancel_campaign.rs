@@ -27,7 +27,7 @@ impl UseCases {
         if let Some(job_id) = &c.dispatch_job_id {
             // The dispatch re-checks the status, so a job that cannot be removed does nothing anyway.
             if let Err(e) = self.jobs.cancel(job_id).await {
-                tracing::warn!(campaign = id, error = %e, "campaign job not removed");
+                tracing::warn!(campaign = id, error = %e, "notifications: campaign job not removed");
             }
         }
         let won = self
@@ -56,7 +56,7 @@ impl UseCases {
             json!({ "status": next.as_str() }),
             &meta,
         )
-        .await;
+        .await?;
         self.campaign_view(id).await
     }
 }
