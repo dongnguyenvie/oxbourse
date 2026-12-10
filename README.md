@@ -12,24 +12,9 @@ console. On-chain deposits and withdrawals run on the **EVM Sepolia testnet** on
 
 ## Demo
 
-[![Watch the Oxbourse demo video](docs/media/oxbourse-demo-poster.jpg)](docs/media/oxbourse-demo.mp4)
-
-**[Watch the 2-minute video](docs/media/oxbourse-demo.mp4)**: sign-up, faucet, spot, futures, binary
-options, copy trading, wallet and admin. English captions are on screen; subtitles are also in
-[English](docs/media/oxbourse-demo.vtt) and [Vietnamese](docs/media/oxbourse-demo.vi.vtt). There is a
-short [phone-sized clip](docs/media/oxbourse-demo-mobile.mp4) too. Everything in it is test data.
-
 ![Spot trading preview](docs/media/oxbourse-demo.gif)
 
-| Home | Spot |
-| --- | --- |
-| ![Landing page with live markets](docs/media/screenshots/home.jpg) | ![Spot chart, order book and order form](docs/media/screenshots/spot.jpg) |
-| **Futures** | **Binary options** |
-| ![Open futures position with mark price and PnL](docs/media/screenshots/futures.jpg) | ![Binary round with a stake placed](docs/media/screenshots/binary.jpg) |
-| **Copy trading** | **Wallet** |
-| ![Lead trader leaderboard](docs/media/screenshots/copy-trading.jpg) | ![Balances per wallet](docs/media/screenshots/wallet.jpg) |
-| **Admin ledger** | **On a phone** |
-| ![A member's balances and ledger entries in the admin console](docs/media/screenshots/admin-ledger.jpg) | <img src="docs/media/screenshots/mobile-spot.jpg" alt="Spot trading on a phone" width="240"> |
+[Video, subtitles and screenshots](docs/demo.md)
 
 ## Features at a glance
 
