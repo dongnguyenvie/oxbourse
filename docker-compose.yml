@@ -97,10 +97,14 @@ services:
       TRADING_MODE: paper
       # Spot and perp symbols of the engines (EXC-23).
       ENGINE_SHARDS: BTCUSDT=0,ETHUSDT=0,BTCUSDTPERP=0,ETHUSDTPERP=0
-      # The market-maker bot (PAP-12) quotes the spot books; `seed` funds this demo member.
+      # The market-maker bot (PAP-12) quotes the spot and perp books; `seed` funds this demo
+      # member's spot and futures wallets.
       MM_ENABLED: 'true'
       MM_MEMBER_ID: 0192a000-0000-7000-8000-0000000000aa
-      MM_SYMBOLS: BTCUSDT,ETHUSDT
+      MM_SYMBOLS: BTCUSDT,ETHUSDT,BTCUSDTPERP,ETHUSDTPERP
+      # Four ladders of ten orders replaced in one second stay under the order rate (PAP-11).
+      MM_MAX_ORDERS_PER_SEC: '100'
+      # Recorded BTC and ETH index ticks, played in a loop (MKD-6).
       MARKET_FEED: replay
       MARKET_REPLAY_FILE: /replay/ticks.jsonl
       S3_BUCKET: oxbourse-files
@@ -131,7 +135,7 @@ services:
     command: ['--mm-bot']
     environment: *app-env
     ports: ['7001:7001']
-    volumes: ['./apps/rust-api/crates/infra/feeds/fixtures/btcusdt.jsonl:/replay/ticks.jsonl:ro']
+    volumes: ['./apps/rust-api/crates/infra/feeds/fixtures/demo.jsonl:/replay/ticks.jsonl:ro']
     depends_on:
       seed: { condition: service_completed_successfully }
       nats: { condition: service_healthy }

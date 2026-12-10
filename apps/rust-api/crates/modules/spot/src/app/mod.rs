@@ -234,6 +234,13 @@ pub trait MmControl: Send + Sync {
 
     /// Raises (`true`) or lowers the switch.
     async fn set_killed(&self, killed: bool) -> Result<(), AppError>;
+
+    /// The net base position of `member` on each perp market it holds one, as
+    /// `(symbol, signed decimal text)`: the bot quotes perps too (PAP-12), whose fills are not
+    /// spot's.
+    async fn perp_inventory(&self, _member: Uuid) -> Result<Vec<(String, String)>, AppError> {
+        Ok(Vec::new())
+    }
 }
 
 /// The switch of a process that has none wired: the bot is off.

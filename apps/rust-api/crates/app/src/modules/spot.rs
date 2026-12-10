@@ -12,6 +12,8 @@ use crate::adapters::{
 };
 
 pub(super) fn module(deps: &Deps, depth: Arc<dyn DepthReader>) -> Box<dyn Module> {
+    // the market-maker status reads the bot's perp positions too (XAD-22)
+    let perps = super::futures::build(deps, Arc::clone(&depth)).use_cases();
     Box::new(SpotModule::new(
         deps,
         Providers {
@@ -23,7 +25,7 @@ pub(super) fn module(deps: &Deps, depth: Arc<dyn DepthReader>) -> Box<dyn Module
             depth: Arc::new(SpotDepth::new(depth)),
             signer: Arc::new(SpotSigner::new(deps)),
             wallet: Arc::new(SpotWallet::new(deps)),
-            mm: Arc::new(SpotMmControl::new(&deps.config)),
+            mm: Arc::new(SpotMmControl::new(&deps.config).with_perps(perps)),
         },
     ))
 }

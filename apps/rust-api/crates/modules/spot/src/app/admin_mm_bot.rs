@@ -32,8 +32,8 @@ pub struct AdminMmBot {
 }
 
 impl UseCases {
-    /// The bot's settings (`MM_*`), its kill switch, and its net position per market from the
-    /// member's fills.
+    /// The bot's settings (`MM_*`), its kill switch, and its net position per market: spot from
+    /// the member's fills, perps from its positions.
     ///
     /// # Errors
     /// A database error.
@@ -110,13 +110,15 @@ impl UseCases {
     }
 
     /// The net position of `member` on each of `symbols`, in their order, from one aggregate
-    /// query; a market without a fill is 0, and a sum that is not a decimal is an error, never 0.
+    /// query for spot and the perp positions; a market without one is 0, and a sum that is not a
+    /// decimal is an error, never 0.
     async fn mm_inventory(
         &self,
         member: Uuid,
         symbols: &[String],
     ) -> Result<Vec<MmInventory>, AppError> {
-        let sums = infra::net_base(self.db.conn(), member, symbols).await?;
+        let mut sums = infra::net_base(self.db.conn(), member, symbols).await?;
+        sums.extend(self.mm.perp_inventory(member).await?);
         symbols
             .iter()
             .map(|symbol| {
