@@ -20,12 +20,11 @@ pub struct ListFuturesPositionsQuery {
     symbol: Option<String>,
 }
 
-// The response of `listFuturesPositions`.
+// The response of `listFuturesPositions`: every position the member holds, not a page (FUT-23).
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ListFuturesPositionsResponse {
-    #[schema(nullable = true)]
-    data: Vec<FuturesPositionBody>,
+    positions: Vec<FuturesPositionBody>,
 }
 
 #[utoipa::path(
@@ -36,7 +35,12 @@ pub struct ListFuturesPositionsResponse {
     summary = "The member's open futures positions at the mark, by symbol",
     security(("memberBearer" = [])),
     params(ListFuturesPositionsQuery),
-    responses((status = 200, description = "OK", body = ListFuturesPositionsResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
+    responses(
+        (status = 200, description = "OK", body = ListFuturesPositionsResponse),
+        oxb_kernel_http::openapi::Unauthorized,
+        oxb_kernel_http::openapi::ValidationFailed,
+        (status = 503, description = "The engine's or the risk service's logs are not reachable: ENGINE_UNAVAILABLE", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema)
+    )
 )]
 pub(super) async fn list_futures_positions(
     State(cases): State<Arc<UseCases>>,
@@ -48,7 +52,7 @@ pub(super) async fn list_futures_positions(
         .list_futures_positions(member_id(&auth)?, symbol.as_deref())
         .await?;
     Ok(Json(ListFuturesPositionsResponse {
-        data: out.into_iter().map(FuturesPositionBody::from).collect(),
+        positions: out.into_iter().map(FuturesPositionBody::from).collect(),
     }))
 }
 

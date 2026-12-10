@@ -91,7 +91,7 @@ export function usePlacePerpOrder() {
         ...(tp !== '' ? { takeProfitPrice: tp } : {}),
         ...(sl !== '' ? { stopLossPrice: sl } : {}),
       };
-      const order = await placeFuturesOrder(body, {
+      const { order } = await placeFuturesOrder(body, {
         headers: { 'Idempotency-Key': orderKey.keyFor(body) },
       });
       orderKey.renew();
