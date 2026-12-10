@@ -4,6 +4,7 @@ import { NuxtLink } from '#components';
 import { useTicker } from '~/features/spot-market';
 import { ROUTES } from '~/core/navigation/routes';
 import { DIRECTION_CLASS, formatChangePct } from '~/shared/utils/change-pct';
+import { formatDecimal } from '~/shared/utils/format-amount';
 import { splitSymbol } from '../market-display';
 import type { TradeMarket } from '../spot-trade-types';
 
@@ -31,7 +32,7 @@ const change = computed(() => formatChangePct(props.market.stats24h?.priceChange
     class="flex shrink-0 items-baseline gap-2 rounded-sm text-13 outline-none focus-visible:ring-2 focus-visible:ring-ring"
   >
     <span class="font-semibold">{{ pair.base }}/{{ pair.quote }}</span>
-    <span class="num">{{ last ?? '—' }}</span>
+    <span class="num">{{ formatDecimal(last) }}</span>
     <span class="num" :class="change ? DIRECTION_CLASS[change.direction] : 'text-muted-foreground'">{{
       change?.label ?? '—'
     }}</span>

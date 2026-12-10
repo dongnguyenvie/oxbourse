@@ -57,6 +57,8 @@ export const ROUTES = {
     wallet: page('/app/wallet'),
     /** The binary options screen of one index symbol, e.g. `BTCUSDT` (XUI-3). */
     tradeBinary: pageWith('/app/trade/binary/:symbol()'),
+    /** Prefix of every binary screen: the nav item stays active on any symbol. */
+    tradeBinaryPrefix: '/app/trade/binary',
     /** Prefix of every spot screen: the nav item stays active on any symbol. */
     tradeSpot: '/app/trade/spot',
     tradeSpotDetail: pageWith('/app/trade/spot/:symbol()'),
@@ -146,10 +148,28 @@ export const APP_NAV = [
     icon: 'TrendingUp',
   },
   { labelKey: 'nav.app.copy', to: ROUTES.app.copy, icon: 'Users' },
-  { labelKey: 'nav.app.binary', to: ROUTES.app.tradeBinary('BTCUSDT'), icon: 'CandlestickChart' },
+  {
+    labelKey: 'nav.app.binary',
+    to: ROUTES.app.tradeBinary('BTCUSDT'),
+    match: ROUTES.app.tradeBinaryPrefix,
+    icon: 'Timer',
+  },
   { labelKey: 'nav.app.wallet', to: ROUTES.app.wallet, icon: 'Wallet' },
   { labelKey: 'nav.app.settings', to: ROUTES.app.settings, icon: 'Settings' },
 ] as const;
+
+/** The `APP_NAV` labels in the bottom tab bar's first four cells (XUI-30, WSH-32). */
+export const APP_TAB_KEYS = ['nav.app.home', 'nav.app.trade', 'nav.app.futures', 'nav.app.wallet'] as const;
+
+/**
+ * XUI-30: the bottom tab bar holds at most five cells, so labels never wrap on a 375 px phone:
+ * four of `APP_NAV` and `More`, which opens a sheet with the rest of `APP_NAV`. `More` is active
+ * when the route sits under one of the items it holds.
+ */
+export const APP_TABS = APP_NAV.filter((item) => (APP_TAB_KEYS as readonly string[]).includes(item.labelKey));
+export const APP_MORE = APP_NAV.filter(
+  (item) => !(APP_TAB_KEYS as readonly string[]).includes(item.labelKey),
+);
 
 /**
  * Admin console sidebar. `permission` is the one the screen needs (admin.md

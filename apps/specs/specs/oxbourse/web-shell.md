@@ -66,7 +66,7 @@ A reload restores it through that cookie.
 |---|---|
 | WSH-30 | **default** — public header (logo, nav, language switcher, Sign in) and footer with the legal and support links. |
 | WSH-31 | **auth** — logo and language switcher over a centered card. |
-| WSH-32 | **app** — a bottom tab bar (Home, Settings) below `md`; from `md` up the tabs move to a left rail and content stays in a phone-width column. |
+| WSH-32 | **app** — a bottom tab bar below `md` of five cells at most, four screens and `More` (a sheet with the other screens, support, language and colour mode; XUI-30); from `md` up every screen is in a left rail and content stays in a phone-width column. |
 | WSH-33 | **admin** — collapsible sidebar with the screens the admin's permissions allow (from `adminMe`), and a header with language switcher, colour mode and the profile menu (email, role, Account, Sign out). |
 
 ## Language

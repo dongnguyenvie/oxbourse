@@ -13,6 +13,7 @@ import {
   ShieldAlert,
   Settings,
   House,
+  Timer,
   TrendingUp,
   UserCog,
   Users,
@@ -28,6 +29,7 @@ export const APP_NAV_ICONS: Record<(typeof APP_NAV)[number]['icon'], Component> 
   Settings,
   Users,
   TrendingUp,
+  Timer,
 };
 
 /** Resolves the icon names in ADMIN_NAV. */

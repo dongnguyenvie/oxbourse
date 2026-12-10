@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { DIRECTION_CLASS, formatChangePct } from '~/shared/utils/change-pct';
+import { formatDecimal } from '~/shared/utils/format-amount';
 
 /**
  * XUI-29: the last 24 hours beside a trade screen's last price: change in the up / down colour,
@@ -13,9 +14,10 @@ const props = defineProps<{
 
 const change = computed(() => formatChangePct(props.stats?.priceChangePct ?? null));
 const items = computed(() => [
-  { key: 'high', value: props.stats?.high ?? null },
-  { key: 'low', value: props.stats?.low ?? null },
-  { key: 'volume', value: props.stats ? `${props.stats.volume} ${props.base}` : null },
+  // XUI-30: grouped thousands, so a phone reads 64,126.36 at a glance.
+  { key: 'high', value: props.stats ? formatDecimal(props.stats.high) : null },
+  { key: 'low', value: props.stats ? formatDecimal(props.stats.low) : null },
+  { key: 'volume', value: props.stats ? `${formatDecimal(props.stats.volume)} ${props.base}` : null },
 ]);
 </script>
 

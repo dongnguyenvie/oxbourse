@@ -28,6 +28,7 @@ import { Badge } from '~/shared/ui/badge';
 import { Button } from '~/shared/ui/button';
 import { Skeleton } from '~/shared/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/shared/ui/tabs';
+import { formatDecimal } from '~/shared/utils/format-amount';
 
 /**
  * XUI-5 / XUI-15: the futures screen at `/app/trade/futures/:symbol`. Spot's grid
@@ -111,7 +112,9 @@ function jumpToForm(next: PerpSide) {
     <header class="area-tk flex flex-wrap items-center gap-3 rounded-lg bg-card px-2 py-1.5">
       <PerpMarketPicker :symbol="symbol" :markets="markets.markets.value" />
       <template v-if="market">
-        <span class="font-mono text-lg font-semibold tabular-nums">{{ market.lastPrice ?? '—' }}</span>
+        <span class="font-mono text-lg font-semibold tabular-nums">{{
+          formatDecimal(market.lastPrice)
+        }}</span>
         <span class="text-xs text-muted-foreground">{{ $t('futuresTrade.lastPrice') }}</span>
         <MarketStats24h :stats="market.stats24h" :base="market.baseCode" />
         <span class="num">{{ market.markPrice ?? '—' }}</span>
