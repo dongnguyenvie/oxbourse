@@ -647,6 +647,22 @@ async fn admin_binary_rounds_http() {
         .call("GET", "/v1/admin/binary/rounds?status=bogus", t, None)
         .await;
     assert_eq!((r.status, r.code()), (422, "VALIDATION_FAILED"));
+    // a page size outside 1..=100 is refused, never clamped (ENG-61)
+    for first in [0, -1, 101] {
+        let r = a
+            .call(
+                "GET",
+                &format!("/v1/admin/binary/rounds?first={first}"),
+                t,
+                None,
+            )
+            .await;
+        assert_eq!(
+            (r.status, r.code()),
+            (422, "VALIDATION_FAILED"),
+            "first={first}"
+        );
+    }
     done(&a, sym).await;
 }
 

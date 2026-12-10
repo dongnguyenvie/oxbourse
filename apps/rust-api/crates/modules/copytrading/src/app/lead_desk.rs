@@ -4,10 +4,11 @@
 //! (ENG-583); `oxb_app` implements it over the futures module and the ledger. The helpers here
 //! find the caller's portfolio and check what a suspended one may still do.
 
+use crate::domain::errors;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
+use oxb_kernel_core::AppError;
 use oxb_kernel_core::paging::{Page, PageInput};
-use oxb_kernel_core::{AppError, codes};
 use oxb_kernel_db::Tx;
 use rust_decimal::Decimal;
 use uuid::Uuid;
@@ -222,17 +223,14 @@ impl UseCases {
     pub(crate) async fn my_portfolio(&self, member_id: Uuid) -> Result<PortfolioRow, AppError> {
         infra::portfolio_of(self.db.conn(), member_id)
             .await?
-            .ok_or_else(|| AppError::not_found("no lead portfolio"))
+            .ok_or_else(errors::no_lead_portfolio)
     }
 
     /// A suspended portfolio only reduces (CPY-75): an order that may open or add to a position is
     /// 409 `COPY_PORTFOLIO_SUSPENDED`.
     pub(crate) fn ensure_may_open(portfolio: &PortfolioRow) -> Result<(), AppError> {
         if portfolio.status == "suspended" {
-            return Err(AppError::conflict(
-                codes::COPY_PORTFOLIO_SUSPENDED,
-                "the lead portfolio is suspended: only reducing orders",
-            ));
+            return Err(errors::suspended_reduces_only());
         }
         Ok(())
     }

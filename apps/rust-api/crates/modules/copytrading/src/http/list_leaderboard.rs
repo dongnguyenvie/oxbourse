@@ -1,5 +1,6 @@
 //! `listLeaderboard`: `GET /v1/copy/leaderboard`.
 
+use oxb_kernel_core::paging::first;
 use std::sync::Arc;
 
 use axum::extract::State;
@@ -13,8 +14,6 @@ use uuid::Uuid;
 use super::schemas::invalid;
 use crate::app::{LeaderboardEntry, ListLeaderboardInput, UseCases};
 use crate::domain::stats::{Period, SortColumn};
-
-const FIRST_MAX: i64 = 100;
 
 // The query of `listLeaderboard`.
 #[derive(Debug, Deserialize, IntoParams)]
@@ -35,9 +34,7 @@ pub struct ListLeaderboardQuery {
     sort: Option<String>,
 }
 
-fn default_first() -> i64 {
-    20
-}
+use oxb_kernel_core::paging::default_first;
 
 // One public portfolio on the leaderboard (CPY-40).
 #[derive(Debug, Serialize, ToSchema)]
@@ -126,9 +123,7 @@ pub(super) async fn list_leaderboard(
     _auth: MemberAuth,
     Query(q): Query<ListLeaderboardQuery>,
 ) -> HttpResult<Json<PageLeaderboardEntryBody>> {
-    if !(1..=FIRST_MAX).contains(&q.first) {
-        return Err(invalid("query.first", "expected number between 1 and 100").into());
-    }
+    first(q.first)?;
     let period = Period::parse(q.period.as_deref().unwrap_or("30d"))
         .ok_or_else(|| invalid("query.period", "expected 7d, 30d, 90d or all"))?;
     let sort = sort_of(q.sort.as_deref()).ok_or_else(|| {

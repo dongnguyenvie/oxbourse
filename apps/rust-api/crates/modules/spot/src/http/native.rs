@@ -103,10 +103,7 @@ pub(super) async fn caller(
         .and_then(|v| v.to_str().ok());
     let me = guards.member(authorization).await?;
     guards.require_consent(&me).await?;
-    let member: Uuid = me
-        .user_id
-        .parse()
-        .map_err(|_| AppError::internal("member id is not a uuid"))?;
+    let member = me.member_id()?;
     if let Some(signer) = signer {
         signer.limit(member, &ip, RateClass::Order).await?;
     }

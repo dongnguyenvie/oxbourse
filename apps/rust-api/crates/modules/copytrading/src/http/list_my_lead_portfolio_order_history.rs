@@ -1,5 +1,6 @@
 //! `listMyLeadPortfolioOrderHistory`: `GET /v1/copy/lead-portfolios/me/orders`.
 
+use oxb_kernel_core::paging::first;
 use std::sync::Arc;
 
 use axum::extract::State;
@@ -9,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 
 use super::lead_desk_schemas::{OrderBody, symbol};
-use super::schemas::{invalid, member_id};
+use super::schemas::member_id;
 use crate::app::UseCases;
 
 // The query of `listMyLeadPortfolioOrderHistory`.
@@ -28,9 +29,7 @@ pub struct ListMyLeadPortfolioOrderHistoryQuery {
     after: Option<String>,
 }
 
-fn default_first() -> i64 {
-    20
-}
+use oxb_kernel_core::paging::default_first;
 
 // The response of `listMyLeadPortfolioOrderHistory`: a page (ENG-61).
 #[derive(Debug, Serialize, ToSchema)]
@@ -63,9 +62,7 @@ pub(super) async fn list_my_lead_portfolio_order_history(
     auth: MemberAuth,
     Query(q): Query<ListMyLeadPortfolioOrderHistoryQuery>,
 ) -> HttpResult<Json<PageOrderHistoryBody>> {
-    if !(1..=100).contains(&q.first) {
-        return Err(invalid("query.first", "expected number between 1 and 100").into());
-    }
+    first(q.first)?;
     let symbol = q.symbol.map(|s| symbol("query.symbol", s)).transpose()?;
     let page = cases
         .list_my_lead_portfolio_order_history(

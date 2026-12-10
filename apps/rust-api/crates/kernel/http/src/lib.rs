@@ -6,7 +6,8 @@
 //! - [`extract`]: [`Json`], [`Query`], [`Path`] whose rejections are problems (422
 //!   `VALIDATION_FAILED` with `errors`, or the transport code of the status).
 //! - [`guard`]: [`MemberAuth`] / [`AdminAuth`] extractors over [`Guards`], whose validators are
-//!   bound after the modules are built.
+//!   bound after the modules are built, and [`member_id`].
+//! - [`idempotency`]: [`idempotency_key`], the `Idempotency-Key` header (XAP-2).
 //! - [`context`]: [`RequestContext`] (request id, client IP, user agent) and its middleware.
 //! - [`middleware`]: access log, request deadline, panic catch, CORS, the 404 / 405 fallbacks.
 //! - [`health`]: `/healthz` (in the contract) and `/readyz` ([`Readiness`], outside it).
@@ -21,6 +22,7 @@ pub mod error;
 pub mod extract;
 pub mod guard;
 pub mod health;
+pub mod idempotency;
 pub mod middleware;
 pub mod openapi;
 pub mod page_info;
@@ -35,9 +37,10 @@ pub use extract::{Json, Path, Query};
 pub use guard::{
     AdminAuth, AdminPrincipal, AdminValidator, AlreadyBound, ConsentChecker, GuardState, Guards,
     MemberAuth, MemberAuthSkipConsent, MemberPrincipal, MemberValidator, OrderLimiter,
-    OrderMemberAuth, StaffAccessChecker, StaffCall, StepUpChecker, ValidateFuture,
+    OrderMemberAuth, StaffAccessChecker, StaffCall, StepUpChecker, ValidateFuture, member_id,
 };
 pub use health::{CheckError, CheckFuture, NotReady, Readiness, ReadyCheck};
+pub use idempotency::{IDEMPOTENCY_KEY, idempotency_key};
 pub use page_info::PageInfoBody;
 pub use router::{BASE_PATH, HttpSettings, ModuleRouter, build, build_with};
 pub use server::{ShutdownBudget, serve, shutdown_signal};

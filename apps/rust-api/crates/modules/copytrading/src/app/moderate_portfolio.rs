@@ -1,5 +1,6 @@
 //! The one transaction every portfolio moderation runs: permission, lock, change, audit (CPY-50).
 
+use crate::domain::errors;
 use oxb_kernel_core::enums::PermissionKey;
 use oxb_kernel_core::{AppError, FieldError};
 use oxb_kernel_http::AdminPrincipal;
@@ -64,7 +65,7 @@ impl UseCases {
         let mut tx = self.db.begin().await?;
         let Some(before) = moderation::portfolio_by_id_for_update(tx.conn(), id).await? else {
             tx.rollback().await?;
-            return Err(AppError::not_found("no such lead portfolio"));
+            return Err(errors::portfolio_not_found());
         };
         let p = &before.portfolio;
         let after = moderation::moderate_portfolio(

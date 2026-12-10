@@ -1,5 +1,6 @@
 //! `listMyWithdrawals`: `GET /v1/wallet/withdrawals`.
 
+use oxb_kernel_core::paging::first;
 use std::sync::Arc;
 
 use axum::extract::State;
@@ -8,7 +9,7 @@ use oxb_kernel_http::{HttpResult, Json, MemberAuth, PageInfoBody, Query};
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 
-use super::schemas::{Withdrawal, invalid};
+use super::schemas::Withdrawal;
 use crate::app::UseCases;
 
 // The query of `listMyWithdrawals`.
@@ -24,9 +25,7 @@ pub struct ListMyWithdrawalsQuery {
     after: Option<String>,
 }
 
-fn default_first() -> i64 {
-    20
-}
+use oxb_kernel_core::paging::default_first;
 
 // The response of `listMyWithdrawals`: a page (ENG-61).
 #[derive(Debug, Serialize, ToSchema)]
@@ -51,9 +50,7 @@ pub(super) async fn list_my_withdrawals(
     MemberAuth(member): MemberAuth,
     Query(q): Query<ListMyWithdrawalsQuery>,
 ) -> HttpResult<Json<ListMyWithdrawalsResponse>> {
-    if !(1..=100).contains(&q.first) {
-        return Err(invalid("query.first", "expected number between 1 and 100").into());
-    }
+    first(q.first)?;
     let page = cases
         .my_withdrawals(
             &member.user_id,

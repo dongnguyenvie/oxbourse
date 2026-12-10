@@ -1,3 +1,4 @@
+use crate::domain::errors;
 use oxb_kernel_core::AppError;
 use oxb_kernel_db::Tx;
 use uuid::Uuid;
@@ -41,7 +42,7 @@ impl UseCases {
                 .await?
         else {
             tx.rollback().await?;
-            return Err(AppError::not_found("no copy wallet on this portfolio"));
+            return Err(errors::no_copy_wallet());
         };
         if input.close_positions {
             self.accounts.close_positions(&mut tx, wallet.id).await?;

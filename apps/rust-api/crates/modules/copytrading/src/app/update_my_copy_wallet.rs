@@ -1,3 +1,4 @@
+use crate::domain::errors;
 use oxb_kernel_core::AppError;
 use uuid::Uuid;
 
@@ -40,14 +41,11 @@ impl UseCases {
                 .await?
         else {
             tx.rollback().await?;
-            return Err(AppError::not_found("no copy wallet on this portfolio"));
+            return Err(errors::no_copy_wallet());
         };
         if w.status != WalletStatus::Active.as_str() {
             tx.rollback().await?;
-            return Err(AppError::conflict(
-                oxb_kernel_core::codes::COPY_NOT_ACTIVE,
-                "the copy wallet no longer copies",
-            ));
+            return Err(errors::copy_not_active());
         }
         let mode = input
             .mode

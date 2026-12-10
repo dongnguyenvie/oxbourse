@@ -2,8 +2,6 @@
 //! id and the visibility on the wire.
 
 use chrono::{DateTime, Utc};
-use oxb_kernel_core::{AppError, FieldError};
-use oxb_kernel_http::MemberAuth;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use uuid::Uuid;
@@ -212,14 +210,7 @@ impl From<Portfolio> for LeadPortfolioResponse {
 }
 
 /// A 422 on one field.
-pub fn invalid(location: &str, message: &str) -> AppError {
-    AppError::validation([FieldError::new(location, message)])
-}
+pub use oxb_kernel_core::validate::invalid;
 
 /// The caller's member id.
-pub fn member_id(auth: &MemberAuth) -> Result<Uuid, AppError> {
-    auth.0
-        .user_id
-        .parse()
-        .map_err(|_| AppError::internal("member id is not a uuid"))
-}
+pub use oxb_kernel_http::member_id;

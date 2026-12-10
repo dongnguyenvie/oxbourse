@@ -2,9 +2,10 @@
 //! status, the backpressure test, the book's `Open`, and the position and prices the margin checks
 //! read.
 
+use crate::domain::errors;
 use std::str::FromStr;
 
-use oxb_kernel_core::{AppError, codes};
+use oxb_kernel_core::AppError;
 use rust_decimal::Decimal;
 
 use chrono::{DateTime, Utc};
@@ -105,19 +106,17 @@ impl UseCases {
     pub(crate) async fn market(&self, symbol: &str) -> Result<Market, AppError> {
         let row = infra::market(self.db.conn(), symbol)
             .await?
-            .ok_or_else(|| AppError::new(404, codes::UNKNOWN_SYMBOL, "no such futures market"))?;
+            .ok_or_else(errors::unknown_symbol)?;
         market_of(&row)
     }
 
     /// The shard of `symbol` in `ENGINE_SHARDS`: a market on no shard takes no orders.
     pub(crate) fn shard_of(&self, symbol: &str) -> Result<u32, AppError> {
-        self.engine.shards.get(symbol).copied().ok_or_else(|| {
-            AppError::new(
-                404,
-                codes::UNKNOWN_SYMBOL,
-                "the market is on no engine shard",
-            )
-        })
+        self.engine
+            .shards
+            .get(symbol)
+            .copied()
+            .ok_or_else(errors::market_on_no_shard)
     }
 
     /// Refuses a new order on a halted market, and one that may open on a market paused to
@@ -126,14 +125,8 @@ impl UseCases {
         match market.status {
             MarketStatus::Trading => Ok(()),
             MarketStatus::ReduceOnly if reduce_only => Ok(()),
-            MarketStatus::ReduceOnly => Err(AppError::conflict(
-                codes::MARKET_REDUCE_ONLY,
-                "the market takes reduce-only orders only",
-            )),
-            MarketStatus::Halted => Err(AppError::conflict(
-                codes::MARKET_HALTED,
-                "the market is halted: cancels only",
-            )),
+            MarketStatus::ReduceOnly => Err(errors::market_reduce_only()),
+            MarketStatus::Halted => Err(errors::market_halted()),
         }
     }
 
@@ -141,11 +134,7 @@ impl UseCases {
     pub(crate) async fn ensure_not_busy(&self, shard: u32) -> Result<(), AppError> {
         let max = u64::try_from(self.engine.max_inflight).unwrap_or(u64::MAX);
         if self.engine.matching.backlog(shard).await? >= max {
-            return Err(AppError::new(
-                503,
-                codes::ENGINE_BUSY,
-                "the matching engine is busy; try again",
-            ));
+            return Err(errors::engine_busy());
         }
         Ok(())
     }
@@ -185,12 +174,9 @@ impl UseCases {
 
     /// [`Self::mark_ticks`], or `NO_MARK_PRICE`.
     pub(crate) async fn require_mark(&self, market: &Market) -> Result<u64, AppError> {
-        self.mark_ticks(market).await?.ok_or_else(|| {
-            AppError::conflict(
-                codes::NO_MARK_PRICE,
-                "no mark or last price for the market yet",
-            )
-        })
+        self.mark_ticks(market)
+            .await?
+            .ok_or_else(errors::no_mark_price)
     }
 
     /// A position as the operations return it, at the newest mark.

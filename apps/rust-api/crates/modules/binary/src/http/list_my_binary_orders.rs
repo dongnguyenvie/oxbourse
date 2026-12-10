@@ -1,20 +1,18 @@
 //! `listMyBinaryOrders`: `GET /v1/binary/orders` (BIN-16).
 
+use oxb_kernel_core::paging::first;
 use std::sync::Arc;
 
 use axum::extract::State;
 use chrono::{DateTime, Utc};
+use oxb_kernel_core::PageInput;
 use oxb_kernel_core::paging::Page;
-use oxb_kernel_core::{AppError, FieldError, PageInput};
 use oxb_kernel_http::{HttpResult, Json, MemberAuth, PageInfoBody, Query};
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
-use uuid::Uuid;
 
 use super::place_binary_order::{BookChoice, SideChoice};
 use crate::app::{MyBinaryOrdersFilter, OrderView, UseCases};
-
-const FIRST_MAX: i64 = 100;
 
 /// The status of an order (BIN-18).
 #[derive(Debug, Clone, Copy, Deserialize, Serialize, ToSchema)]
@@ -167,13 +165,7 @@ pub(super) async fn list_my_binary_orders(
     MemberAuth(m): MemberAuth,
     Query(q): Query<ListMyBinaryOrdersQuery>,
 ) -> HttpResult<Json<PageBinaryOrderBody>> {
-    if !(1..=FIRST_MAX).contains(&q.first) {
-        return Err(AppError::validation([FieldError::new(
-            "query.first",
-            "expected number between 1 and 100",
-        )])
-        .into());
-    }
+    first(q.first)?;
     let filter = MyBinaryOrdersFilter {
         book: match q.book.unwrap_or(BookChoice::Real) {
             BookChoice::Real => "real",
@@ -185,7 +177,7 @@ pub(super) async fn list_my_binary_orders(
     };
     let page = cases
         .my_binary_orders(
-            Uuid::parse_str(&m.user_id).map_err(AppError::internal)?,
+            m.member_id()?,
             &filter,
             &PageInput {
                 first: q.first,

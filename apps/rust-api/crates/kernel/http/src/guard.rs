@@ -42,6 +42,7 @@ use axum::http::request::Parts;
 use oxb_kernel_core::AppError;
 use oxb_kernel_core::enums::PermissionKey;
 use oxb_kernel_core::span::record_member;
+use uuid::Uuid;
 
 use crate::context::RequestContext;
 use crate::error::HttpError;
@@ -58,6 +59,21 @@ pub struct MemberPrincipal {
     pub session_id: String,
     /// The account status (`ACTIVE`, `PENDING_DELETION`, ...).
     pub status: String,
+}
+
+impl MemberPrincipal {
+    /// The user id as the uuid the modules key their rows on; a token whose id is not one is a
+    /// server fault (500).
+    pub fn member_id(&self) -> Result<Uuid, AppError> {
+        self.user_id
+            .parse()
+            .map_err(|_| AppError::internal("member id is not a uuid"))
+    }
+}
+
+/// The caller's member id ([`MemberPrincipal::member_id`]).
+pub fn member_id(auth: &MemberAuth) -> Result<Uuid, AppError> {
+    auth.0.member_id()
 }
 
 /// The signed-in staff account of a request.

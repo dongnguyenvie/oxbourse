@@ -1,3 +1,4 @@
+use crate::domain::errors;
 use oxb_kernel_core::{AppError, codes};
 use uuid::Uuid;
 
@@ -139,10 +140,7 @@ impl UseCases {
                     .await
                     .map_err(|e| {
                         if e.code() == codes::INSUFFICIENT_FUNDS {
-                            AppError::bad_request(
-                                codes::INSUFFICIENT_MARGIN,
-                                "free collateral does not cover the margin top-up",
-                            )
+                            errors::top_up_not_covered()
                         } else {
                             e
                         }
@@ -197,10 +195,7 @@ impl UseCases {
             && change.symbol == input.symbol
             && change.leverage == i32::try_from(input.leverage).ok();
         if !same {
-            return Err(AppError::conflict(
-                codes::IDEMPOTENCY_CONFLICT,
-                "this Idempotency-Key was used for another change",
-            ));
+            return Err(errors::change_key_reused());
         }
         self.current_position(input.member_id, &input.symbol)
             .await

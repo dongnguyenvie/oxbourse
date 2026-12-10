@@ -9,15 +9,26 @@ use serde::{Deserialize, Serialize};
 
 use crate::codes;
 use crate::error::AppError;
+use crate::validate::invalid;
 
 /// Page size when `first` is absent or not positive.
 pub const DEFAULT_FIRST: usize = 20;
-/// Largest page size; a bigger `first` is clamped.
+/// Largest page size.
 pub const MAX_FIRST: usize = 100;
 
 /// `#[serde(default = "default_first")]` of a `first` query parameter (ENG-61): [`DEFAULT_FIRST`].
 pub fn default_first() -> i64 {
     DEFAULT_FIRST as i64
+}
+
+/// The `first` query parameter of a list operation: within 1..=[`MAX_FIRST`], else 422
+/// `VALIDATION_FAILED` at `query.first` (ENG-61). Every list handler checks it with this; the
+/// clamp of [`PageInput::size`] is only for callers inside the API.
+pub fn first(value: i64) -> Result<i64, AppError> {
+    if !(1..=MAX_FIRST as i64).contains(&value) {
+        return Err(invalid("query.first", "expected number between 1 and 100"));
+    }
+    Ok(value)
 }
 
 /// Query parameters of a paged operation.
@@ -141,6 +152,17 @@ mod tests {
         assert_eq!(input(0, None).fetch_limit(), 21);
         assert_eq!(input(0, Some("")).after(), None);
         assert_eq!(input(0, Some("x")).after(), Some("x"));
+    }
+
+    #[test]
+    fn first_is_refused_outside_its_bounds() {
+        assert_eq!(first(1).unwrap(), 1);
+        assert_eq!(first(100).unwrap(), 100);
+        for bad in [i64::MIN, -1, 0, 101, i64::MAX] {
+            let e = first(bad).unwrap_err();
+            assert_eq!((e.status(), e.code()), (422, codes::VALIDATION_FAILED));
+            assert_eq!(e.details()[0].location.as_deref(), Some("query.first"));
+        }
     }
 
     #[test]

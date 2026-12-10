@@ -1,3 +1,4 @@
+use crate::domain::errors;
 use oxb_kernel_core::AppError;
 use uuid::Uuid;
 
@@ -21,7 +22,7 @@ impl UseCases {
         infra::order(self.db.conn(), member_id, order_id)
             .await?
             .map(FuturesOrder::from)
-            .ok_or_else(|| AppError::not_found("no such order"))
+            .ok_or_else(errors::order_not_found)
     }
 }
 

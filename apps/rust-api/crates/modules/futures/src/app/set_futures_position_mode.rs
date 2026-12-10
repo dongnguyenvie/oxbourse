@@ -1,4 +1,5 @@
-use oxb_kernel_core::{AppError, FieldError};
+use oxb_kernel_core::AppError;
+use oxb_kernel_core::validate::invalid;
 use uuid::Uuid;
 
 use super::{GetFuturesPositionMode, UseCases};
@@ -32,10 +33,10 @@ impl UseCases {
         let now_dual = infra::hedge::lock_dual_side(&mut tx, input.member_id).await?;
         if now_dual != input.dual_side_position {
             if infra::hedge::has_open_futures(&mut tx, input.member_id).await? {
-                return Err(AppError::validation([FieldError::new(
+                return Err(invalid(
                     "body.dualSidePosition",
                     "close every futures position and cancel every open futures order first (RSK-53)",
-                )]));
+                ));
             }
             infra::hedge::set_dual_side(
                 &mut tx,

@@ -109,7 +109,7 @@ impl From<PlacedBinaryOrder> for PlaceBinaryOrderResponse {
 
 use oxb_kernel_core::validate::invalid;
 
-fn parse(member_id: &str, body: PlaceBinaryOrderRequest) -> Result<PlaceBinaryOrder, AppError> {
+fn parse(member_id: Uuid, body: PlaceBinaryOrderRequest) -> Result<PlaceBinaryOrder, AppError> {
     let key = &body.idempotency_key;
     if key.is_empty() || key.len() > 128 || !key.bytes().all(|b| (0x20..0x7f).contains(&b)) {
         return Err(invalid(
@@ -124,7 +124,7 @@ fn parse(member_id: &str, body: PlaceBinaryOrderRequest) -> Result<PlaceBinaryOr
         .filter(|s| *s > 0 && body.stake.bytes().all(|b| b.is_ascii_digit()))
         .ok_or_else(|| invalid("body.stake", "expected digits, > 0"))?;
     Ok(PlaceBinaryOrder {
-        member_id: Uuid::parse_str(member_id).map_err(AppError::internal)?,
+        member_id,
         symbol: body.symbol,
         round_id: Uuid::parse_str(&body.round_id)
             .map_err(|_| invalid("body.roundId", "expected a UUID"))?,
@@ -164,7 +164,9 @@ pub(super) async fn place_binary_order(
     OrderMemberAuth(MemberAuth(m)): OrderMemberAuth,
     Json(body): Json<PlaceBinaryOrderRequest>,
 ) -> HttpResult<Json<PlaceBinaryOrderResponse>> {
-    let out = cases.place_binary_order(parse(&m.user_id, body)?).await?;
+    let out = cases
+        .place_binary_order(parse(m.member_id()?, body)?)
+        .await?;
     Ok(Json(out.into()))
 }
 
