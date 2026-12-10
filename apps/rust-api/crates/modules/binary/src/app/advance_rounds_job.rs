@@ -28,54 +28,79 @@ fn retry(e: &DbError) -> JobError {
 impl UseCases {
     /// The run of `advance-rounds`. Idempotent: a tick can run twice (ENG-588); every write is
     /// guarded on the status it leaves, and the prices come from the index log, not the run time.
+    ///
+    /// One symbol or round that fails (an index read, a write) is logged and skipped: the other
+    /// symbols and rounds are still created, moved and settled, and the run returns a retry at the
+    /// end (BIN-13, BIN-19).
     pub async fn run_advance_rounds(&self) -> JobResult {
         let now = self.clock.now();
+        let mut failed = 0_usize;
 
-        for symbol in self
-            .rounds
-            .enabled_symbols(self.db.conn())
-            .await
-            .map_err(|e| retry(&e))?
-        {
-            for times in rounds_to_ensure(now, symbol.round_seconds) {
-                self.rounds
-                    .ensure_round(self.db.conn(), Uuid::now_v7(), symbol.id, times, now)
-                    .await
-                    .map_err(|e| retry(&e))?;
+        match self.rounds.enabled_symbols(self.db.conn()).await {
+            Ok(symbols) => {
+                for symbol in symbols {
+                    for times in rounds_to_ensure(now, symbol.round_seconds) {
+                        if let Err(e) = self
+                            .rounds
+                            .ensure_round(self.db.conn(), Uuid::now_v7(), symbol.id, times, now)
+                            .await
+                        {
+                            failed += 1;
+                            tracing::error!(symbol = %symbol.id, error = %e, "binary: round not created, retried next run");
+                        }
+                    }
+                }
+            }
+            Err(e) => {
+                failed += 1;
+                tracing::error!(error = %e, "binary: symbols not read, retried next run");
             }
         }
 
-        let opened = self
-            .rounds
-            .open_due(self.db.conn(), now)
-            .await
-            .map_err(|e| retry(&e))?;
-        if !opened.is_empty() {
-            tracing::debug!(opened = opened.len(), "binary: rounds opened or voided");
-        }
-        for id in opened {
-            self.publish_round(id).await;
-        }
-
-        let due = self
-            .rounds
-            .due_to_lock(self.db.conn(), now, BATCH)
-            .await
-            .map_err(|e| retry(&e))?;
-        for round in due {
-            self.price_round(&round, Boundary::Lock, now).await?;
+        match self.rounds.open_due(self.db.conn(), now).await {
+            Ok(opened) => {
+                if !opened.is_empty() {
+                    tracing::debug!(opened = opened.len(), "binary: rounds opened or voided");
+                }
+                for id in opened {
+                    self.publish_round(id).await;
+                }
+            }
+            Err(e) => {
+                failed += 1;
+                tracing::error!(error = %e, "binary: rounds not opened, retried next run");
+            }
         }
 
-        let due = self
-            .rounds
-            .due_to_settle(self.db.conn(), now, BATCH)
-            .await
-            .map_err(|e| retry(&e))?;
-        for round in due {
-            self.price_round(&round, Boundary::Settle, now).await?;
+        for boundary in [Boundary::Lock, Boundary::Settle] {
+            let due = match boundary {
+                Boundary::Lock => self.rounds.due_to_lock(self.db.conn(), now, BATCH).await,
+                Boundary::Settle => self.rounds.due_to_settle(self.db.conn(), now, BATCH).await,
+            };
+            let due = match due {
+                Ok(due) => due,
+                Err(e) => {
+                    failed += 1;
+                    tracing::error!(?boundary, error = %e, "binary: due rounds not read, retried next run");
+                    continue;
+                }
+            };
+            for round in due {
+                if let Err(e) = self.price_round(&round, boundary, now).await {
+                    failed += 1;
+                    tracing::error!(round = %round.id, index = %round.index_symbol, ?boundary, error = %e, "binary: round not moved, retried next run");
+                }
+            }
         }
 
-        self.settle_rounds(now).await
+        // Settlement runs even when a step above failed (BIN-13).
+        let settled = self.settle_rounds(now).await;
+        if failed > 0 {
+            return Err(JobError::retry(format!(
+                "binary: {failed} step(s) of advance-rounds failed"
+            )));
+        }
+        settled
     }
 
     /// Locks or settles one round on the first index tick at or after its boundary (BIN-3), voids

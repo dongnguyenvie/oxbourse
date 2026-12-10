@@ -3,18 +3,21 @@ title: "OXB-15.13 Binary: exposure per book; one failing round does not stop set
 id: OXB-15.13
 kind: phase
 plan: OXB-15
-status: todo
+status: done
 area: rust
 model: opus
 brainstorm: no
 priority: P0
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-15-13
 blocked_by: []
 specs: [BIN-13, BIN-14, BIN-15, BIN-18, PAP-7, EXC-5]
 created: 2026-12-10
-updated: 2026-12-10
+updated: "2026-12-10"
 order: 13
+started: "2026-12-10"
+finished: "2026-12-10"
+minutes: 87
 ---
 
 # OXB-15.13 Binary: exposure per book; one failing round does not stop settlement
@@ -53,14 +56,18 @@ Exposure and stake totals per (round, book) (a migration adding paper columns or
 
 ## Acceptance
 
-- [ ] Finding 1 no longer holds (re-check its file:line).
-- [ ] Finding 2 no longer holds (re-check its file:line).
-- [ ] Finding 3 no longer holds (re-check its file:line).
+- [x] Finding 1 no longer holds (re-check its file:line).
+- [x] Finding 2 no longer holds (re-check its file:line).
+- [x] Finding 3 no longer holds (re-check its file:line).
 
 ## Gates
 
-- [ ] `pnpm gates:rust`
-- [ ] `pnpm format:check`
+- [x] `pnpm gates:rust`
+- [x] `pnpm format:check`
 
 ## Notes
 
+## Log
+
+- 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 1h 27m: Exposure and stake totals per (round, book): migration 20261210201300 adds paper_* columns to binary_rounds and backfills them, real up_*/down_* (and public upStake/downStake) hold real orders only; advance-rounds logs a failing symbol/round, continues, settles, then returns a retry; settlement looks the quote asset up whether enabled or not (LedgerAssets::any). Spec BIN-15, BIN-18, BIN-19, BIN-21, BIN-23, BIN-24, PAP-7. Tests: 3 new binary_flows DB tests (fail before, pass after); recorded_index test now asserts real-only totals. DB: oxb_mod_binary + oxb_app 178 passed, 0 failed, 1 ignored (binary_flows 10, binary_http 8, paper_http 5).
