@@ -90,6 +90,11 @@ const LAYER_RULES = [
   { layer: 'infra', re: /\bcrate::http\b/, rule: 'infra and http never import each other (ENG-582)' },
   { layer: 'http', re: /\bcrate::infra\b/, rule: 'infra and http never import each other (ENG-582)' },
 ];
+// A pub / pub(crate) fn in infra/ is what app/ may call (ENG-582 own store calls): its signature
+// names oxb_kernel_db handles, domain types and plain rows, never a sqlx type, so app stays
+// sqlx-free. Signatures are read up to the body or the `;`, across lines.
+const INFRA_PUB_FN = /^[ \t]*pub(?:\(crate\))?[ \t]+(?:async[ \t]+)?fn[ \t]+(\w+)[^{;]*/gm;
+const SQLX_TYPE = /\b(?:sqlx::|PgPool\b|PgConnection\b|PgRow\b|Postgres\b|Transaction\s*<)/;
 const HTTP_SPECIAL_FILES = ['mod', 'routes', 'schemas'];
 const SNAKE = /^[a-z][a-z0-9]*(_[a-z0-9]+)*$/;
 
@@ -266,6 +271,26 @@ for (const [name, c] of crates) {
           if (r.re.test(line)) fail(name, `${rel(f)}:${n}  ${line.trim()}`, r.rule);
         }
       }
+    }
+  }
+  // The infra functions app/ calls take no sqlx type (ENG-582 own store calls).
+  const infraDir = join(src, 'infra');
+  const infraFiles = isDir(infraDir)
+    ? rsFiles(infraDir)
+    : existsSync(`${infraDir}.rs`)
+      ? [`${infraDir}.rs`]
+      : [];
+  for (const f of infraFiles) {
+    const text = code(f)
+      .map(([, l]) => l)
+      .join('\n');
+    for (const m of text.matchAll(INFRA_PUB_FN)) {
+      if (SQLX_TYPE.test(m[0]))
+        fail(
+          name,
+          `${rel(f)} fn ${m[1]}`,
+          'an infra function app/ may call names no sqlx type, only oxb_kernel_db handles (ENG-582)',
+        );
     }
   }
   // One operation per file in http/: at most one #[utoipa::path] per file, none in the shared files.

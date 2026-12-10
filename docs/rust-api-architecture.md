@@ -52,12 +52,16 @@ modules/<m>/src/
   lib.rs        Module impl: new(deps, ...), router(), jobs(registry, outbox), openapi(), seed()
   domain/       entities, errors, events, jobs, constants; no I/O, imports no layer
   app/          one use case per file; declares the traits it needs (ports.rs and consumer traits)
-  infra/        sqlx repositories implementing the app traits
+  infra/        sqlx repositories implementing the app traits, or the module's store functions
   http/         one file per operation (named after operationId, snake_case) + routes / schemas
 ```
 
 `app` never imports axum, utoipa or sqlx; `infra` and `http` never import each other; wire types
-(`ToSchema` DTOs) live only in `http`. The reference is `crates/modules/appconfig`: read its
+(`ToSchema` DTOs) live only in `http`. A use case may call its own module's `crate::infra` free
+functions in place of a repository trait, inside the transaction it opened (`&mut Tx` or `Conn`,
+ENG-586); those functions name no sqlx type in their signature (`check:structure`). Such a use case
+is tested in the module's database suite under `TEST_DATABASE_URL`, its pure steps in `domain/` by
+unit tests; a use case that needs fakes declares a repository trait (ENG-442, ENG-582). The reference is `crates/modules/appconfig`: read its
 `lib.rs`, `app/ports.rs` (the repository trait), `infra/store.rs` (the sqlx implementation) and one
 `http/<operation>.rs` before writing a module.
 
