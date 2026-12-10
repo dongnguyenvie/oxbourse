@@ -61,6 +61,7 @@ pub struct IsolatedDb {
     db: Db,
     admin: Db,
     name: String,
+    url: String,
 }
 
 impl std::ops::Deref for IsolatedDb {
@@ -72,6 +73,11 @@ impl std::ops::Deref for IsolatedDb {
 }
 
 impl IsolatedDb {
+    /// The connection string, for a suite that boots a runtime on this database.
+    pub fn url(&self) -> &str {
+        &self.url
+    }
+
     /// Closes the pool and drops the database.
     pub async fn drop_database(self) {
         self.db.pool().close().await;
@@ -110,14 +116,19 @@ pub async fn isolated_db() -> Option<IsolatedDb> {
         &base[..cut],
         if query.is_empty() { "" } else { "?" }
     );
-    let mut opts = DbOptions::new(own);
+    let mut opts = DbOptions::new(own.clone());
     opts.min_connections = 0;
     opts.max_connections = 5;
     let db = Db::connect_lazy(&opts).expect("isolated database url");
     oxb_kernel_db::migrate_up(&db)
         .await
         .expect("migrate the isolated database");
-    Some(IsolatedDb { db, admin, name })
+    Some(IsolatedDb {
+        db,
+        admin,
+        name,
+        url: own,
+    })
 }
 
 /// A unique-constraint failure as Postgres reports it, for in-memory repositories that fake a
