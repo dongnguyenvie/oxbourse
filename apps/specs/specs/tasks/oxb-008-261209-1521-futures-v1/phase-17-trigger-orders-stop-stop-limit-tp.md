@@ -100,7 +100,7 @@ MKD ids on the branch (ENG-531).
 - A fired market execution goes as an IOC limit at the slippage cap around the firing tick's
   price; its hold stays the one placed at the cap around the stop price (settlement takes at most
   the hold, FUT-13).
-- Depth: `SpotDepth` generalized over the engine name in `adapters/spot_depth.rs`
+- Depth: `SpotDepth` generalized over the engine name in `adapters/spot_marketdata_depth.rs`
   (`FuturesDepth` on `perp`); the web reuses the spot `OrderBookPanel` with `fetchPerpDepth`.
 - New rules: FUT-18, FUT-19, FUT-20, XAP-39, XUI-16, MKD-29; edited FUT-12, FUT-17, RSK-28,
   XAP-36, XUI-15. New code `WOULD_IMMEDIATELY_TRIGGER` (compat `-2021`).

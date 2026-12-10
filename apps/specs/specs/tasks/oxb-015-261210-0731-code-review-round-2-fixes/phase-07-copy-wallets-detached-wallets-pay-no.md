@@ -42,7 +42,7 @@ From the round 2 review ([review](./review)), each checked in the code:
 
 - **P1** `apps/rust-api/crates/modules/copytrading/src/app/unfollow_lead_trader.rs:37-56` accepts any wallet not `closed` (`infra/copy_wallets.rs` `open_wallet_for_update`: `status <> 'closed'`) and with `closePositions: true` and positions open sets `Unfollowing`, including from `detached`; `close_wallet` (`:91`) tests the current status; `settle_profit_shares_job.rs:62-64` settles `Unfollowing` wallets. Unfollow `false` (detach share taken), then unfollow `true`: the daily job charges shares on post-detach profit and the close takes another `close-<id>` share. CPY-33: "a detached wallet pays no further share and its close takes none".
 - **P1** `apps/rust-api/crates/modules/copytrading/src/app/moderate_portfolio.rs:72-76` only sets the portfolio status (`:17`: "the copier side of it lands with the mirroring engine", no ticket); `infra/mirrors.rs:21-25` fans out every portfolio and filters only `w.status = 'active'` (`:166`). A suspended lead's fills keep being mirrored and wallets keep paying daily shares to it (CPY-50).
-- **P2** The batch commits the margin move in `prepare_batch` (`mirror.rs:684`) then places orders without the wallet lock; `apps/rust-api/crates/app/src/adapters/copytrading_accounts.rs:154` `refund` calls `sweep_free` with no flat/pending check, from the daily settlement and from unfollow. A settlement between commit and placement sweeps the margin back and the copy fails (CPY-27).
+- **P2** The batch commits the margin move in `prepare_batch` (`mirror.rs:684`) then places orders without the wallet lock; `apps/rust-api/crates/app/src/adapters/copytrading_ledger_accounts.rs:154` `refund` calls `sweep_free` with no flat/pending check, from the daily settlement and from unfollow. A settlement between commit and placement sweeps the margin back and the copy fails (CPY-27).
 
 ## Expected
 
@@ -50,7 +50,7 @@ A detached wallet keeps `detached` (or settlement skips it when a `detach-<id>` 
 
 ## Files owned
 
-- Modify: `apps/rust-api/crates/modules/copytrading/src/app/{unfollow_lead_trader,moderate_portfolio,settle_profit_shares_job}.rs`, `apps/rust-api/crates/modules/copytrading/src/infra/copy_wallets.rs`, `apps/rust-api/crates/modules/copytrading/src/infra/mirrors.rs` (`mirrored_portfolios`, fan-out filter), `apps/rust-api/crates/app/src/adapters/copytrading_accounts.rs`, `apps/specs/specs/oxbourse/copy-trading.md` (CPY-33, CPY-50)
+- Modify: `apps/rust-api/crates/modules/copytrading/src/app/{unfollow_lead_trader,moderate_portfolio,settle_profit_shares_job}.rs`, `apps/rust-api/crates/modules/copytrading/src/infra/copy_wallets.rs`, `apps/rust-api/crates/modules/copytrading/src/infra/mirrors.rs` (`mirrored_portfolios`, fan-out filter), `apps/rust-api/crates/app/src/adapters/copytrading_ledger_accounts.rs`, `apps/specs/specs/oxbourse/copy-trading.md` (CPY-33, CPY-50)
 
 ## Steps
 
