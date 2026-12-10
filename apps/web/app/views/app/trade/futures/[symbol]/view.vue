@@ -81,6 +81,11 @@ const funds = computed<SettleFunds | null>(() => {
 const indexSymbol = computed(() =>
   indexSymbolOf(props.symbol, market.value?.baseCode ?? '', funds.value?.code ?? null),
 );
+/** XUI-31: header prices keep the tick's decimals, so a trailing zero never changes their width. */
+function headerPrice(price: string | null | undefined) {
+  const places = scale.value.tickSize.split('.')[1]?.length ?? 0;
+  return formatDecimal(price, { decimals: places, minDecimals: places });
+}
 const positionLeverage = computed(
   () => positions.positions.value.find((p) => p.symbol === props.symbol)?.leverage ?? null,
 );
@@ -112,12 +117,12 @@ function jumpToForm(next: PerpSide) {
     <header class="area-tk flex flex-wrap items-center gap-3 rounded-lg bg-card px-2 py-1.5">
       <PerpMarketPicker :symbol="symbol" :markets="markets.markets.value" />
       <template v-if="market">
-        <span class="font-mono text-lg font-semibold tabular-nums">{{
-          formatDecimal(market.lastPrice)
+        <span class="inline-block min-w-[10ch] font-mono text-lg font-semibold tabular-nums">{{
+          headerPrice(market.lastPrice)
         }}</span>
         <span class="text-xs text-muted-foreground">{{ $t('futuresTrade.lastPrice') }}</span>
         <MarketStats24h :stats="market.stats24h" :base="market.baseCode" />
-        <span class="num">{{ market.markPrice ?? '—' }}</span>
+        <span class="inline-block min-w-[10ch] num">{{ headerPrice(market.markPrice) }}</span>
         <span class="text-xs text-muted-foreground">{{ $t('futuresTrade.markPrice') }}</span>
         <span class="num">{{ market.maxLeverage }}×</span>
         <span class="text-xs text-muted-foreground">{{ $t('futuresTrade.maxLeverage') }}</span>
