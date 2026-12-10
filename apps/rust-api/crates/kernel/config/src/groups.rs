@@ -275,6 +275,9 @@ pub struct Engine {
     /// SPOT_PLACE_TTL_S: a spot place command's deadline is the order's creation plus this; the
     /// engine rejects one the log stores later (SPT-14). Longer than the worst append latency.
     pub spot_place_ttl: Duration,
+    /// FUTURES_PLACE_TTL_S: a futures place command's deadline is the order's creation plus this;
+    /// the engine rejects one the log stores later (FUT-12). Longer than the worst append latency.
+    pub futures_place_ttl: Duration,
     /// COPY_MAX_SLIPPAGE_BPS: the slippage cap of mirrored copy orders, bps from the lead's fill
     /// price, for a lead portfolio that sets none (CPY-21, CPY-74); 1 to 1 000.
     pub copy_max_slippage_bps: u32,
@@ -778,6 +781,7 @@ impl Engine {
             liq_fee_bps: r.parse("LIQ_FEE_BPS", "50"),
             liq_partial_bps: r.parse("LIQ_PARTIAL_BPS", "5000"),
             spot_place_ttl: r.seconds("SPOT_PLACE_TTL_S", 30),
+            futures_place_ttl: r.seconds("FUTURES_PLACE_TTL_S", 30),
             copy_max_slippage_bps: r.parse("COPY_MAX_SLIPPAGE_BPS", "50"),
         }
     }
