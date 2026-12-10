@@ -58,9 +58,4 @@ pub(super) async fn admin_futures_insurance_flows(
     Ok(Json(page.into()))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: GET /v1/admin/futures/insurance-fund/flows needs exchange:risk_read"]
-    fn admin_futures_insurance_flows_http() {}
-}
+// Tested through the router in `crates/app/tests/operations_http.rs` (OXB-15.32, ENG-444).

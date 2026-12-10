@@ -190,7 +190,52 @@ pub fn gas_paid(gas_used: u64, effective_price: Option<u128>, max_fee: u128) -> 
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    const GAS: u64 = 21_000;
+    const MAX_FEE: u128 = 30_000_000_000;
+
     #[test]
-    #[ignore = "test ticket: unit: native_sweep_value keeps the gas budget, token_gas tops up the shortfall or lowers the cap, over_hot_limit, gas_paid"]
-    fn sweep_rules() {}
+    fn a_native_sweep_keeps_its_gas_budget() {
+        let budget = gas_budget(GAS, MAX_FEE);
+        assert_eq!(budget, 630_000_000_000_000);
+        assert_eq!(native_sweep_value(budget + 7, GAS, MAX_FEE), Some(7));
+        // nothing left once the gas is paid: no sweep (WAL-24)
+        assert_eq!(native_sweep_value(budget, GAS, MAX_FEE), None);
+        assert_eq!(native_sweep_value(budget - 1, GAS, MAX_FEE), None);
+        assert_eq!(gas_budget(u64::MAX, u128::MAX), u128::MAX, "saturates");
+    }
+
+    #[test]
+    fn an_erc20_sweep_lowers_its_cap_or_is_topped_up() {
+        let gas = 65_000;
+        let full = gas_budget(gas, MAX_FEE);
+        // enough coin: the full cap
+        assert_eq!(token_gas(full, gas, 10, 2, MAX_FEE), Ok(MAX_FEE));
+        // short of the full cap but over base fee + tip: the cap the coin covers (WAL-33)
+        let coin = u128::from(gas) * 20_000_000_000;
+        assert_eq!(
+            token_gas(coin, gas, 15_000_000_000, 1_000_000_000, MAX_FEE),
+            Ok(20_000_000_000)
+        );
+        // under base fee + tip: the hot wallet tops up the shortfall to the full budget
+        assert_eq!(
+            token_gas(coin, gas, 25_000_000_000, 1_000_000_000, MAX_FEE),
+            Err(full - coin)
+        );
+        assert_eq!(token_gas(0, gas, 1, 1, MAX_FEE), Err(full));
+    }
+
+    #[test]
+    fn the_hot_wallet_limit_and_the_gas_paid() {
+        let max = Amount::from_minor(100);
+        assert!(
+            !over_hot_limit(Amount::from_minor(100), max),
+            "WAL-34: at the limit"
+        );
+        assert!(over_hot_limit(Amount::from_minor(101), max));
+        assert_eq!(gas_paid(21_000, Some(2), MAX_FEE), 42_000);
+        // no price from the node: the signed cap, an upper bound
+        assert_eq!(gas_paid(21_000, None, MAX_FEE), 21_000 * MAX_FEE);
+    }
 }

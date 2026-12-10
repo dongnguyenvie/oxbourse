@@ -67,9 +67,4 @@ pub(super) async fn list_futures_order_history(
     }))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: GET /v1/futures/orders answers its contract and the problem codes"]
-    fn list_futures_order_history_http() {}
-}
+// Tested through the router in `crates/app/tests/operations_http.rs` (OXB-15.32, ENG-444).

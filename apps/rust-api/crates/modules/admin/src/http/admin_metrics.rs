@@ -47,19 +47,22 @@ pub enum MetricsPlatformChoice {
 // read), so the handler reads the raw query string; this type is the contract.
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
-#[allow(dead_code)]
 pub struct AdminMetricsQuery {
     /// First business day, inclusive (ADM-40)
     #[param(format = Date, explode = false)]
+    #[allow(dead_code, reason = "the field only types the query parameters")]
     from: Option<String>,
     /// Last business day, inclusive; not after today
     #[param(format = Date, explode = false)]
+    #[allow(dead_code, reason = "the field only types the query parameters")]
     to: Option<String>,
     /// Comma separated list of metrics
     #[param(inline, min_items = 1, explode = false, nullable = true)]
+    #[allow(dead_code, reason = "the field only types the query parameters")]
     metrics: Option<Vec<MetricChoice>>,
     /// Applies to DAU and sign-ups only (ADM-45)
     #[param(inline, explode = false)]
+    #[allow(dead_code, reason = "the field only types the query parameters")]
     platform: Option<MetricsPlatformChoice>,
 }
 

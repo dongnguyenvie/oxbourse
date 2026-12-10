@@ -34,8 +34,6 @@ impl PaperSpotOrders {
         Self::on(Arc::new(UseCases::new(
             deps.db.clone(),
             deps.clock.clone(),
-            deps.jobs.clone(),
-            deps.events.clone(),
             Arc::new(SpotLedger::new(deps)),
             Arc::new(SpotNotify::new(deps)),
             Engine {

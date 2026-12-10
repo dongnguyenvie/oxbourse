@@ -71,6 +71,6 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: unit: cancelAllFuturesOrders rules (SPT-7, SPT-8)"]
+    #[ignore = "test ticket: OXB-15.37: unit: cancelAllFuturesOrders rules (SPT-7, SPT-8)"]
     fn cancel_all_futures_orders_rules() {}
 }

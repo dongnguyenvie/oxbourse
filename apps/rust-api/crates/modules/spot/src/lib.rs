@@ -71,8 +71,6 @@ impl SpotModule {
             UseCases::new(
                 deps.db.clone(),
                 deps.clock.clone(),
-                deps.jobs.clone(),
-                deps.events.clone(),
                 providers.funds,
                 providers.notify,
                 Engine {
@@ -149,6 +147,6 @@ impl Module for SpotModule {
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: router exposes the operations of the module under tag spot"]
+    #[ignore = "test ticket: OXB-15.37: router exposes the operations of the module under tag spot"]
     fn router_operations() {}
 }

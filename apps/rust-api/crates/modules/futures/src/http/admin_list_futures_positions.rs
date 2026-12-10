@@ -96,9 +96,4 @@ pub(super) async fn admin_list_futures_positions(
     }))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: GET /v1/admin/futures/positions needs exchange:risk_read"]
-    fn admin_futures_positions_http() {}
-}
+// Tested through the router in `crates/app/tests/operations_http.rs` (OXB-15.32, ENG-444).

@@ -213,7 +213,11 @@ impl UseCases {
         }
     }
 
-    /// Writes the audit event of a campaign action; a failure is logged, never fails the action.
+    /// Writes the audit event of a campaign action; a failed write is logged, never fails the
+    /// action, but a row always names its actor (ENG-608): a staff id that is not a uuid fails.
+    ///
+    /// # Errors
+    /// `INTERNAL` when `actor_id` is not a uuid.
     pub(super) async fn audit_campaign(
         &self,
         actor_id: &str,
@@ -222,9 +226,11 @@ impl UseCases {
         before: Option<Value>,
         after: Value,
         meta: &AdminMeta,
-    ) {
+    ) -> Result<(), AppError> {
+        let actor = Uuid::parse_str(actor_id)
+            .map_err(|e| AppError::internal(format!("staff id is not a uuid: {e}")))?;
         self.write_audit(AuditEvent {
-            actor_id: Uuid::parse_str(actor_id).ok(),
+            actor_id: Some(actor),
             action: action.to_owned(),
             entity_type: AUDIT_ENTITY_CAMPAIGN.to_owned(),
             entity_id: Some(id.to_owned()),
@@ -233,6 +239,7 @@ impl UseCases {
             ..self.audit_client(meta)
         })
         .await;
+        Ok(())
     }
 
     async fn write_audit(&self, event: AuditEvent) {

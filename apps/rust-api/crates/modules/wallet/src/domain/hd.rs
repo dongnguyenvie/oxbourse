@@ -149,7 +149,70 @@ mod tests {
         }
     }
 
+    /// Base58Check of `body` (the test's own encoder: the module only decodes).
+    fn encode(body: &[u8]) -> String {
+        let mut raw = body.to_vec();
+        raw.extend_from_slice(&super::double_sha256(body)[..4]);
+        let zeros = raw.iter().take_while(|b| **b == 0).count();
+        let mut digits: Vec<u8> = Vec::new();
+        for byte in &raw {
+            let mut carry = u32::from(*byte);
+            for d in digits.iter_mut() {
+                carry += u32::from(*d) << 8;
+                *d = (carry % 58) as u8;
+                carry /= 58;
+            }
+            while carry > 0 {
+                digits.push((carry % 58) as u8);
+                carry /= 58;
+            }
+        }
+        let mut out = "1".repeat(zeros);
+        out.extend(
+            digits
+                .iter()
+                .rev()
+                .map(|d| super::BASE58[*d as usize] as char),
+        );
+        out
+    }
+
+    fn dev_body() -> Vec<u8> {
+        let raw = super::base58_decode(DEV_XPUB).unwrap();
+        raw[..78].to_vec()
+    }
+
     #[test]
-    #[ignore = "test ticket: unit: xprv, bad checksum, another depth and a hardened index are refused"]
-    fn xpub_refusals() {}
+    fn xpub_refusals() {
+        use super::{DepositKeys, HARDENED, HdError};
+        // the encoder round-trips the dev key
+        assert_eq!(encode(&dev_body()), DEV_XPUB);
+        // a private key: the xprv version bytes (SEC-5)
+        let mut xprv = dev_body();
+        xprv[..4].copy_from_slice(&[0x04, 0x88, 0xad, 0xe4]);
+        assert_eq!(
+            DepositKeys::parse(&encode(&xprv)),
+            Err(HdError("not an xpub or tpub"))
+        );
+        // a bad checksum: the last character changed
+        let mut bad = DEV_XPUB.to_owned();
+        let last = bad.pop().unwrap();
+        bad.push(if last == '1' { '2' } else { '1' });
+        assert!(DepositKeys::parse(&bad).is_err(), "bad checksum accepted");
+        // another depth than m/44'/60'/1'/0 (WAL-10)
+        let mut deep = dev_body();
+        deep[4] = 5;
+        assert_eq!(
+            DepositKeys::parse(&encode(&deep)),
+            Err(HdError("not the key of m/44'/60'/1'/0 (depth 4)"))
+        );
+        // not base58, and a hardened index
+        assert_eq!(DepositKeys::parse("0OIl"), Err(HdError("not base58")));
+        let keys = DepositKeys::parse(DEV_XPUB).unwrap();
+        assert!(keys.address(HARDENED - 1).is_ok());
+        assert_eq!(
+            keys.address(HARDENED),
+            Err(HdError("index is not below 2^31"))
+        );
+    }
 }

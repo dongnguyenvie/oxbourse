@@ -40,7 +40,7 @@ pub(super) fn spawn_replay(
 async fn play(mut feed: impl PriceFeed, repeat: bool, out: mpsc::Sender<Tick>) {
     loop {
         if let Err(e) = feed.connect().await {
-            tracing::error!(error = %e, "replay feed stopped");
+            tracing::error!(error = %e, "market-data: replay feed stopped");
             return;
         }
         let mut sent = 0_u64;
@@ -55,7 +55,7 @@ async fn play(mut feed: impl PriceFeed, repeat: bool, out: mpsc::Sender<Tick>) {
                 }
                 Ok(None) => break,
                 Err(e) => {
-                    tracing::error!(error = %e, "replay feed stopped");
+                    tracing::error!(error = %e, "market-data: replay feed stopped");
                     return;
                 }
             }

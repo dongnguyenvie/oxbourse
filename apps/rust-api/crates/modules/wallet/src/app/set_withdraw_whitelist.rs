@@ -37,6 +37,6 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: unit: setWithdrawWhitelist step-up, no-op on the same value, change time"]
+    #[ignore = "test ticket: OXB-15.37: unit: setWithdrawWhitelist step-up, no-op on the same value, change time"]
     fn set_withdraw_whitelist_rules() {}
 }

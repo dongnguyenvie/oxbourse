@@ -123,7 +123,7 @@ async fn keep_feeding(
         )
         .await;
         if let Err(e) = ended {
-            tracing::error!(engine, shard, error = %e, "market-data feed stopped; restarting");
+            tracing::error!(engine, shard, error = %e, "market-data: feed stopped; restarting");
         }
         tokio::time::sleep(RESTART_AFTER).await;
     }

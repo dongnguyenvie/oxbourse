@@ -86,7 +86,7 @@ pub async fn run(
     stop: impl std::future::Future<Output = ()>,
 ) {
     let mut bot = Bot::new(mm, orders, index);
-    tracing::info!(symbols = ?bot.mm.symbols, levels = bot.mm.params.levels, "mm-bot running");
+    tracing::info!(symbols = ?bot.mm.symbols, levels = bot.mm.params.levels, "mm-bot: running");
     tokio::pin!(stop);
     let mut tick = tokio::time::interval(bot.mm.refresh);
     loop {
@@ -443,6 +443,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "test ticket: unit: mm-bot cycle (kill switch, degraded index, rate limit; PAP-10, PAP-11)"]
+    #[ignore = "test ticket: OXB-15.37: unit: mm-bot cycle (kill switch, degraded index, rate limit; PAP-10, PAP-11)"]
     fn cycle_rules() {}
 }

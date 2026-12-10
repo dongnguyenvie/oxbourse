@@ -103,6 +103,6 @@ pub(super) async fn admin_grant_faucet(
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: http: POST /v1/admin/faucet/grants answers its contract and the problem codes"]
+    #[ignore = "test ticket: OXB-15.37: http: POST /v1/admin/faucet/grants answers its contract and the problem codes"]
     fn admin_grant_faucet_http() {}
 }

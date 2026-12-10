@@ -51,6 +51,6 @@ pub(super) async fn cancel_futures_order(
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: http: DELETE /v1/futures/orders/{orderId} answers its contract and the problem codes"]
+    #[ignore = "test ticket: OXB-15.37: http: DELETE /v1/futures/orders/{orderId} answers its contract and the problem codes"]
     fn cancel_futures_order_http() {}
 }

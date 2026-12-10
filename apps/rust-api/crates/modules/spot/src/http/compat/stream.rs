@@ -164,7 +164,10 @@ async fn run(c: Arc<Compat>, key: String, member: Uuid, mut ws: WebSocket) {
 type Closed = Box<dyn std::error::Error + Send + Sync>;
 
 /// One poll: the close reason once the key ended or the consent went stale.
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "the poll loop's state, borrowed from separate locals"
+)]
 async fn step(
     c: &Compat,
     key: &str,

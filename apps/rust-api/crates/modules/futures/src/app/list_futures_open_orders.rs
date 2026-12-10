@@ -50,9 +50,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: listFuturesOpenOrders rules (SPT-8)"]
-    fn list_futures_open_orders_rules() {}
-}
+// Tested through the router in `crates/app/tests/operations_http.rs` (OXB-15.32, ENG-444).

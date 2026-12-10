@@ -60,9 +60,4 @@ pub(super) async fn list_spot_open_orders(
     }))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: GET /v1/spot/open-orders answers its contract and the problem codes"]
-    fn list_spot_open_orders_http() {}
-}
+// Tested through the router in `crates/app/tests/operations_http.rs` (OXB-15.32, ENG-444).

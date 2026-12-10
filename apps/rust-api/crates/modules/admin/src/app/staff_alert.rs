@@ -40,7 +40,7 @@ impl UseCases {
         let mut failed = false;
         for to in alert_recipients(&accounts, permission) {
             if let Err(e) = self.mail.send(template, &to, data).await {
-                tracing::error!(error = %e, template, "staff_alert_mail_failed");
+                tracing::error!(error = %e, template, "admin: staff alert mail failed");
                 failed = true;
             }
         }

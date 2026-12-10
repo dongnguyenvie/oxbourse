@@ -22,6 +22,6 @@ pub(super) async fn set<T: Serialize>(cache: &dyn Cache, key: &str, value: &T, t
     if let Ok(bytes) = serde_json::to_vec(value)
         && let Err(e) = cache.set(key, &bytes, ttl).await
     {
-        tracing::warn!(error = %e, key, "app config cache write failed (ENG-80)");
+        tracing::warn!(error = %e, key, "appconfig: cache write failed (ENG-80)");
     }
 }

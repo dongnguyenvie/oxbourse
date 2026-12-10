@@ -27,7 +27,7 @@ impl UseCases {
             export_id: id.clone(),
         })
         .await?;
-        tracing::info!(member_id = %user_id, export_id = %id, "data_export_requested");
+        tracing::info!(member_id = %user_id, export_id = %id, "users: data export requested");
         Ok(DataExport {
             id,
             user_id: user_id.to_owned(),

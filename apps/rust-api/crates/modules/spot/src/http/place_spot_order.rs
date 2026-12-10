@@ -118,9 +118,4 @@ pub(super) async fn place_spot_order(
     Ok((answered_status(out.answered), Json(out.order.into())))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: POST /v1/spot/orders answers its contract and the problem codes"]
-    fn place_spot_order_http() {}
-}
+// Tested through the router in `crates/app/tests/spot_http.rs` (OXB-15.32, ENG-444).

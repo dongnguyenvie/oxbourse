@@ -239,8 +239,6 @@ async fn harness(mode: Mode) -> Option<H> {
     let cases = Arc::new(UseCases::new(
         deps.db.clone(),
         deps.clock.clone(),
-        deps.jobs.clone(),
-        deps.events.clone(),
         Arc::new(SpotLedger::new(&deps)),
         Arc::new(SpotNotify::new(&deps)),
         Engine {
@@ -758,8 +756,6 @@ async fn the_bot_inventory_sums_its_fills_as_maker_and_taker() {
     let cases = UseCases::new(
         h.deps.db.clone(),
         h.deps.clock.clone(),
-        h.deps.jobs.clone(),
-        h.deps.events.clone(),
         Arc::new(SpotLedger::new(&h.deps)),
         Arc::new(SpotNotify::new(&h.deps)),
         Engine {

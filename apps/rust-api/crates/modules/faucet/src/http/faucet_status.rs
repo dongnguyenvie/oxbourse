@@ -65,9 +65,4 @@ pub(super) async fn faucet_status(
     }))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: GET /v1/faucet answers its contract without a session"]
-    fn faucet_status_http() {}
-}
+// Tested through the router in `crates/app/tests/operations_http.rs` (OXB-15.32, ENG-444).

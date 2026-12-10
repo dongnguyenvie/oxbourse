@@ -250,7 +250,7 @@ impl UseCases {
             })
             .await
         {
-            tracing::warn!(account = %account, error = %e, "futures close: cancel failed");
+            tracing::warn!(member_id = %account, error = %e, "futures close: cancel failed");
         }
         // each position with its close orders: ended ones and live ones
         let positions = q::closing_positions(self.db.conn(), account, prefix).await?;
@@ -288,7 +288,7 @@ impl UseCases {
                 })
                 .await;
             if let Err(e) = placed {
-                tracing::warn!(account = %account, symbol = p.symbol, error = %e, "futures close: close failed");
+                tracing::warn!(member_id = %account, symbol = p.symbol, error = %e, "futures close: close failed");
             }
         }
         Ok(())

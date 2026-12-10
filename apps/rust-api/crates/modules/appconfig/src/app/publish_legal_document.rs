@@ -66,7 +66,7 @@ impl UseCases {
         .await?;
         tx.commit().await.map_err(AppError::internal)?;
         if let Err(e) = self.cache.delete(&[VERSIONS_KEY]).await {
-            tracing::warn!(error = %e, "legal versions cache invalidation failed (ENG-80)");
+            tracing::warn!(error = %e, "appconfig: legal versions cache invalidation failed (ENG-80)");
         }
         Ok(doc)
     }

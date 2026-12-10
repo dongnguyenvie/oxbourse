@@ -96,9 +96,4 @@ impl ListFuturesFundingRatesResponse {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: GET /v1/futures/funding-rates answers its contract and the problem codes"]
-    fn list_futures_funding_rates_http() {}
-}
+// Tested through the router in `crates/app/tests/operations_http.rs` (OXB-15.32, ENG-444).

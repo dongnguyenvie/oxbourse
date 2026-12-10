@@ -150,7 +150,7 @@ impl VerifySns {
         let key = match self.public_key(&e.signing_cert_url).await {
             Ok(k) => k,
             Err(err) => {
-                tracing::warn!(error = %err, "sns verify failed");
+                tracing::warn!(error = %err, "notifications: sns verify failed");
                 return false;
             }
         };
@@ -170,7 +170,7 @@ impl VerifySns {
             .send()
             .await
             .map_err(|err| AppError::internal(format!("confirming sns subscription: {err}")))?;
-        tracing::info!(topic = %e.topic_arn, status = res.status().as_u16(), "sns subscription confirmed");
+        tracing::info!(topic = %e.topic_arn, status = res.status().as_u16(), "notifications: sns subscription confirmed");
         Ok(())
     }
 

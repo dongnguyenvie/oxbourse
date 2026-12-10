@@ -41,6 +41,6 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: unit: listFuturesFundingRates rules (RSK-32)"]
+    #[ignore = "test ticket: OXB-15.37: unit: listFuturesFundingRates rules (RSK-32)"]
     fn list_futures_funding_rates_rules() {}
 }

@@ -99,7 +99,7 @@ impl UseCases {
         }
         .await;
         if let Err(e) = &res {
-            tracing::error!(action = a.action, error = %e, "admin audit write failed");
+            tracing::error!(action = a.action, error = %e, "admin: audit write failed");
         }
     }
 
@@ -172,7 +172,7 @@ impl UseCases {
                 },
             )
             .await;
-            tracing::warn!(admin_id = %a.id, until = %until, "admin_locked");
+            tracing::warn!(admin_id = %a.id, until = %until, "admin: account locked");
             return locked(until);
         }
         self.record_audit(
