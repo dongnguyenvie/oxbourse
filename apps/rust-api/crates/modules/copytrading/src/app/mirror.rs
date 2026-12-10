@@ -429,6 +429,9 @@ impl MirrorEngine {
             tx.rollback().await?;
             return Ok(Vec::new());
         }
+        // a suspended portfolio stops new copies; its reducing fills still reach the copies
+        // that hold a position (CPY-50)
+        let suspended = mirrors::portfolio_suspended(tx.conn(), portfolio).await?;
         let mut cursors = mirrors::cursors(tx.conn(), portfolio).await?;
         // the ADL reductions first: a stream fill read after them is never older than one
         let adl = self.venue.lead_adl_fills(portfolio, FILL_BATCH).await?;
@@ -455,30 +458,38 @@ impl MirrorEngine {
                 None => (0, 1),
             };
             let allowed = allowed_symbols.is_empty() || allowed_symbols.contains(&fill.symbol);
+            let copied = if suspended {
+                mirror::reducing_part(before, fill.side, fill.quantity)
+            } else {
+                fill.quantity
+            };
             let key = fill.key();
-            woken.extend(
-                mirrors::fan_out(
-                    tx.conn(),
-                    &FanOut {
-                        portfolio_id: portfolio,
-                        lead_fill_key: &key,
-                        symbol: &fill.symbol,
-                        lead_side: fill.side.as_str(),
-                        lead_quantity: &text(fill.quantity),
-                        lead_price: &text(fill.price),
-                        lead_position_before: &text(before),
-                        lead_equity: &equity.to_string(),
-                        lead_leverage: i32::try_from(leverage).unwrap_or(1),
-                        slippage_bps: i32::try_from(slippage_bps).unwrap_or(i32::MAX),
-                        status: if allowed { "pending" } else { "skipped_symbol" },
-                        filled_at: fill.at,
-                        now,
-                    },
-                )
-                .await?
-                .into_iter()
-                .filter(|_| allowed),
-            );
+            // nothing of an opening fill of a suspended portfolio is copied
+            if !copied.is_zero() {
+                woken.extend(
+                    mirrors::fan_out(
+                        tx.conn(),
+                        &FanOut {
+                            portfolio_id: portfolio,
+                            lead_fill_key: &key,
+                            symbol: &fill.symbol,
+                            lead_side: fill.side.as_str(),
+                            lead_quantity: &text(copied),
+                            lead_price: &text(fill.price),
+                            lead_position_before: &text(before),
+                            lead_equity: &equity.to_string(),
+                            lead_leverage: i32::try_from(leverage).unwrap_or(1),
+                            slippage_bps: i32::try_from(slippage_bps).unwrap_or(i32::MAX),
+                            status: if allowed { "pending" } else { "skipped_symbol" },
+                            filled_at: fill.at,
+                            now,
+                        },
+                    )
+                    .await?
+                    .into_iter()
+                    .filter(|_| allowed),
+                );
+            }
             match &fill.source {
                 FillSource::Stream {
                     shard,
@@ -1113,8 +1124,9 @@ impl MirrorEngine {
     }
 
     /// Closes a wallet waiting for its last position once it holds none, through
-    /// `unfollowLeadTrader` so the profit share and the refund run as at unfollow (CPY-18); an
-    /// `unfollowing` wallet that asked for its positions closed sends the closes left again.
+    /// `unfollowLeadTrader` so the profit share and the refund run as at unfollow (CPY-18); a
+    /// wallet that asked for its positions closed (`unfollowing`, or `detached` then unfollowed
+    /// with `closePositions`) sends the closes left again.
     async fn close_when_flat(
         &self,
         state: &WalletState,
@@ -1123,7 +1135,7 @@ impl MirrorEngine {
         let closes = state
             .close_positions
             .unwrap_or(status == WalletStatus::Unfollowing);
-        let open = if status == WalletStatus::Unfollowing && closes {
+        let open = if closes {
             self.close_left(state).await?
         } else {
             let mut tx = self.db.begin().await?;
@@ -1135,7 +1147,9 @@ impl MirrorEngine {
             tx.commit().await?;
             open
         };
-        if open > 0 {
+        // an `unfollowing` wallet that keeps its positions waited for a copy in flight:
+        // `unfollowLeadTrader` detaches it once the copy lands (CPY-18)
+        if open > 0 && (closes || status == WalletStatus::Detached) {
             return Ok(());
         }
         self.cases

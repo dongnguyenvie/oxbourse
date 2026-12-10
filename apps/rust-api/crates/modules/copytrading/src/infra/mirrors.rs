@@ -29,6 +29,34 @@ pub async fn mirrored_portfolios(conn: Conn<'_>) -> Result<Vec<MirroredPortfolio
     .map_err(DbError::from_sqlx)
 }
 
+/// Whether staff suspended the portfolio (CPY-50), read under its fan-out lock: a suspended
+/// portfolio's fills are copied only for the part that reduces the lead position.
+pub async fn portfolio_suspended(conn: Conn<'_>, portfolio_id: Uuid) -> Result<bool, DbError> {
+    let mut guard = conn.acquire().await?;
+    let status: Option<String> =
+        sqlx::query_scalar("SELECT status FROM copy_lead_portfolios WHERE id = $1")
+            .bind(portfolio_id)
+            .fetch_optional(&mut *guard)
+            .await
+            .map_err(DbError::from_sqlx)?;
+    Ok(status.as_deref() == Some("suspended"))
+}
+
+/// Whether a copy of the wallet is in flight (CPY-27): a `pending` copy whose plan is written,
+/// so its margin has moved to the wallet's futures account and its orders may not be placed yet.
+/// No sweep may take that margin back (CPY-28, CPY-33).
+pub async fn copy_in_flight(conn: Conn<'_>, wallet_id: Uuid) -> Result<bool, DbError> {
+    let mut guard = conn.acquire().await?;
+    sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM copy_mirrors WHERE wallet_id = $1 \
+         AND status = 'pending' AND plan IS NOT NULL)",
+    )
+    .bind(wallet_id)
+    .fetch_one(&mut *guard)
+    .await
+    .map_err(DbError::from_sqlx)
+}
+
 /// Takes the portfolio's fan-out lock for the transaction, or `false` when another process holds
 /// it: one process fans out a portfolio at a time (CPY-25).
 pub async fn try_lock_portfolio(conn: Conn<'_>, key: i64) -> Result<bool, DbError> {

@@ -14,7 +14,9 @@ use crate::infra::moderation::{self, Moderation};
 /// A staff change of a lead portfolio.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Change {
-    /// Copying stops (`suspended`); the copier side of it lands with the mirroring engine.
+    /// New copies stop (`suspended`): the fan-out copies only the part of a lead fill that
+    /// reduces the lead position, so existing copies still follow the lead's closes; no wallet
+    /// is detached (CPY-50).
     Suspend,
     /// Back to `active`.
     Restore,
