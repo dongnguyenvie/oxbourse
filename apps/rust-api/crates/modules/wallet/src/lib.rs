@@ -24,10 +24,10 @@ use std::time::Duration;
 
 use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
 
-use crate::app::{Components, ReconSettings, UseCases, WatchSettings};
 pub use crate::app::{
-    DepositCredit, Funds, Members, Providers, Staff, StepUp, SweepGas, Trades, WithdrawalCapture,
+    ChainGas, DepositCredit, Funds, Members, Providers, Staff, StepUp, Trades, WithdrawalCapture,
 };
+use crate::app::{Components, ReconSettings, UseCases, WatchSettings};
 use crate::domain::DepositKeys;
 use crate::domain::jobs::{
     CHAIN_RECONCILE, CHAIN_RECONCILE_CRON, CHAIN_RECONCILE_SCHEDULE, CHAIN_WATCH, CHAIN_WATCH_CRON,

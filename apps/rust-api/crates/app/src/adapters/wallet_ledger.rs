@@ -1,6 +1,6 @@
 //! `oxb_mod_wallet` holds withdrawal funds, captures them when a withdrawal confirms, credits
-//! deposits and posts the gas of sweeps through the ledger (LED-10, LED-11, WAL-11, WAL-21,
-//! WAL-33, ENG-583).
+//! deposits and posts the gas of sweeps and withdrawals through the ledger (LED-10, LED-11,
+//! WAL-11, WAL-21, WAL-22, WAL-33, ENG-583).
 
 use std::sync::Arc;
 
@@ -13,7 +13,7 @@ use oxb_mod_wallet::ledger_port::{
     AccountKey, Amount, Book, EntryKind, HoldStatus, NewEntry, NewHold, NewPosting, Owner, Side,
     SubBalance, Uuid, WalletType,
 };
-use oxb_mod_wallet::{DepositCredit, Funds, SweepGas, WithdrawalCapture};
+use oxb_mod_wallet::{ChainGas, DepositCredit, Funds, WithdrawalCapture};
 
 /// The ledger's [`Ledger`] as the wallet module's [`Funds`].
 pub struct WalletLedger {
@@ -161,7 +161,7 @@ impl Funds for WalletLedger {
         Ok(entry)
     }
 
-    async fn post_sweep_gas(&self, tx: &mut Tx<'_>, gas: &SweepGas) -> Result<Uuid, AppError> {
+    async fn post_gas(&self, tx: &mut Tx<'_>, gas: &ChainGas) -> Result<Uuid, AppError> {
         let key = |owner: Owner| AccountKey {
             owner,
             asset_id: gas.asset_id,
@@ -180,12 +180,13 @@ impl Funds for WalletLedger {
                 &key(Owner::System(format!("hot_wallet:{}", gas.asset_code))),
             )
             .await?;
-        // The coin burnt as gas left the addresses the exchange controls: the hot wallet
-        // (debit-normal) goes down, the expense comes out of `fees` (credit-normal).
+        // The coin burnt as gas (a sweep's, WAL-33, or a withdrawal's, WAL-22) left the addresses
+        // the exchange controls: the hot wallet (debit-normal) goes down, the expense comes out
+        // of `fees` (credit-normal).
         let entry = NewEntry {
-            idempotency_key: format!("sweep:{}:gas", gas.sweep_id),
+            idempotency_key: format!("{}:gas", gas.reference),
             kind: EntryKind::Fee,
-            reference: Some(format!("sweep:{}", gas.sweep_id)),
+            reference: Some(gas.reference.clone()),
             reverses_entry_id: None,
             postings: vec![
                 NewPosting {
