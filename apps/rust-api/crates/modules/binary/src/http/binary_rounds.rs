@@ -93,9 +93,9 @@ pub struct BinaryRoundBody {
     /// The index tick that priced the settle (MKD-4)
     #[schema(required = true)]
     close_tick_id: Option<String>,
-    /// Σ UP stakes, minor units of the quote asset
+    /// Σ UP stakes of the real book only (BIN-15), minor units of the quote asset
     up_stake: String,
-    /// Σ DOWN stakes, minor units of the quote asset
+    /// Σ DOWN stakes of the real book only (BIN-15), minor units of the quote asset
     down_stake: String,
 }
 
