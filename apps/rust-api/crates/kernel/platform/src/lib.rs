@@ -141,6 +141,14 @@ pub trait Module: Send + Sync {
         Vec::new()
     }
 
+    /// Tasks an HTTP process that does not run the workers (`oxb_bin_api --worker=false`) spawns
+    /// at boot and aborts at shutdown: they keep the in-memory views its reads are served from
+    /// (ENG-584). They publish and write nothing, since the workers' [`Module::background`] tasks
+    /// do; a process never runs both. Each must survive its own errors, as there.
+    fn views(&self) -> Vec<BackgroundTask> {
+        Vec::new()
+    }
+
     /// Writes the module's reference data (`oxb_bin_cli seed`); idempotent. Most modules have none.
     fn seed(&self) -> SeedFuture<'_> {
         Box::pin(async { Ok(()) })

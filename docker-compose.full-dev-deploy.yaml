@@ -1,127 +1,303 @@
-# Full dev deploy compose: build → push to Docker Hub → Portainer stack
+# Oxbourse as a cluster (DEPLOY_MODE=cluster, EXC-20, EXC-25): one process per service, from one
+# image (apps/rust-api/Dockerfile). No web app (deploy/Dockerfile.web).
 #
-# Usage:
-#   1. Copy .env.deploy.example to .env.deploy and fill in values
-#   2. Build:  docker compose -f docker-compose.full-dev-deploy.yaml --env-file .env.deploy build
-#   3. Push:   docker compose -f docker-compose.full-dev-deploy.yaml --env-file .env.deploy push
-#   4. Deploy: paste this file into Portainer Stack UI, set env vars there
+#   1. cp .env.deploy.example .env.deploy, then fill it in (the file says what each value is)
+#   2. docker compose -f docker-compose.full-dev-deploy.yaml --env-file .env.deploy up -d --build
+#
+# For a Portainer stack: `build` and `push` the same way, then paste this file and set the variables
+# there.
+#
+#   migrate, seed   one-shot: sqlx migrations, then reference data (markets, legal documents, admin)
+#   api             HTTP and WebSocket only (--worker=false); stateless
+#   worker          queue jobs, schedules, events relay, projections, binary rounds, copy trading,
+#                   the wallet's chain jobs
+#   matching-0, -1  one matching engine per shard group
+#   ledger-writer   spot settlement
+#   risk            mark price, funding, liquidation
+#   marketdata      price feeds into the index
+#   mm-bot          optional market maker: COMPOSE_PROFILES=mm and MM_ENABLED=true
+#
+# `oxb_bin_binary` and `oxb_bin_wallet` are not here: they only idle, their work runs in `worker`.
+# Run one `worker`, `ledger-writer`, `risk` and `marketdata`. More `api` replicas need a load
+# balancer in place of the published port.
+#
+# Shard groups (EXC-23): each matching service owns the symbols of its MATCHING_<n>_SHARDS, and
+# every other service reads the two lists joined as ENGINE_SHARDS. Change them only with the stack
+# stopped.
 
-# DEPLOY_MODE=cluster (ENG-488): `api` serves HTTP with --worker=false and only enqueues; `worker`
-# runs the queue jobs, the events relay and the schedules, all on one Redis. Scale either with
-# `docker compose up --scale api=2 --scale worker=2`. For one process instead, set DEPLOY_MODE=single,
-# drop `--worker=false` from `api` and remove the `worker` service (the memory drivers then work).
+name: oxbourse-cluster
 
-# Environment both roles read: the same config, so a job runs with what the request had.
-x-api-env: &api-env
+# Every service reads the same configuration.
+x-app-env: &app-env
   APP_ENV: ${APP_ENV:-production}
-  DATABASE_URL: ${DATABASE_URL}
   DEPLOY_MODE: cluster
+  PORT: '7001'
+  LOG_FORMAT: ${LOG_FORMAT:-json}
+  DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
   REDIS_URL: redis://${REDIS_PASSWORD:+:${REDIS_PASSWORD}@}redis:6379/${REDIS_DB:-0}
   CACHE_DRIVER: redis
   PUBSUB_DRIVER: redis
   QUEUE_DRIVER: redis
-  JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY}
-  JWT_PUBLIC_KEY: ${JWT_PUBLIC_KEY}
-  CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS}
-  PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:-}
-  S3_BUCKET: ${S3_BUCKET:-}
-  S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
-  S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+  EVENTLOG_DRIVER: jetstream
+  NATS_URL: nats://nats:4222
+  ENGINE_SHARDS: ${MATCHING_0_SHARDS:-BTCUSDT=0,BTCUSDTPERP=0},${MATCHING_1_SHARDS:-ETHUSDT=1,ETHUSDTPERP=1}
+  # Object storage: engine snapshots (EXC-24) and files. The bundled MinIO unless S3_ENDPOINT is
+  # set (set it empty for AWS S3).
+  S3_BUCKET: ${S3_BUCKET:-oxbourse-files}
+  S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?set S3_ACCESS_KEY_ID}
+  S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?set S3_SECRET_ACCESS_KEY}
   S3_REGION: ${S3_REGION:-us-east-1}
-  S3_ENDPOINT: ${S3_ENDPOINT:-}
-  S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-}
+  S3_ENDPOINT: ${S3_ENDPOINT-http://minio:9000}
+  S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-true}
   S3_PUBLIC_URL: ${S3_PUBLIC_URL:-}
+  # Secrets (required with APP_ENV=production)
+  JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:-}
+  JWT_PUBLIC_KEY: ${JWT_PUBLIC_KEY:-}
+  APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:-}
+  BAN_LIST_SECRET: ${BAN_LIST_SECRET:-}
+  MARKETING_UNSUBSCRIBE_SECRET: ${MARKETING_UNSUBSCRIBE_SECRET:-}
+  # Web
+  CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3001}
+  PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:-http://localhost:3001}
+  PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:7001}
+  TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-0}
+  # Sign-in and mail
+  AUTH_PASSWORD_ENABLED: ${AUTH_PASSWORD_ENABLED:-true}
+  AUTH_EMAIL_CODE_ENABLED: ${AUTH_EMAIL_CODE_ENABLED:-false}
+  AUTH_OTP_SECRET: ${AUTH_OTP_SECRET:-}
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  SMTP_SECURE: ${SMTP_SECURE:-false}
+  # Wallet (Sepolia)
+  SIGNER: ${SIGNER:-mock}
+  SIGNER_REMOTE_URL: ${SIGNER_REMOTE_URL:-}
+  SIGNER_REMOTE_SECRET: ${SIGNER_REMOTE_SECRET:-}
+  WALLET_DEPOSIT_XPUB: ${WALLET_DEPOSIT_XPUB:-}
+  CHAIN_RPC_URL: ${CHAIN_RPC_URL:-}
+  # Prices
+  MARKET_FEED: ${MARKET_FEED:-live}
+  MARKET_REPLAY_FILE: ${MARKET_REPLAY_FILE:-/usr/local/share/oxbourse/demo.jsonl}
+  # Demo switches (production refuses the faucet)
+  DEMO_FAUCET_ENABLED: ${DEMO_FAUCET_ENABLED:-false}
+  MM_ENABLED: ${MM_ENABLED:-false}
+  MM_ALLOW_PRODUCTION: ${MM_ALLOW_PRODUCTION:-false}
+  MM_MEMBER_ID: ${MM_MEMBER_ID:-}
+  MM_SYMBOLS: ${MM_SYMBOLS:-BTCUSDT,ETHUSDT,BTCUSDTPERP,ETHUSDTPERP}
+  MM_MAX_ORDERS_PER_SEC: ${MM_MAX_ORDERS_PER_SEC:-100}
+
+x-image: &image ${DOCKER_HUB_USERNAME:-local}/oxbourse-api:${TAG:-latest}
+
+# What a long-running service waits for.
+x-after: &after
+  seed: { condition: service_completed_successfully }
+  redis: { condition: service_healthy }
+  nats: { condition: service_healthy }
+  minio-init: { condition: service_completed_successfully }
+
+x-service: &service
+  image: *image
+  restart: unless-stopped
+  depends_on: *after
+  networks: [oxbourse-net]
+
+# The engine services answer GET /healthz on PORT.
+x-healthz: &healthz
+  test: ['CMD', 'curl', '-fs', 'http://localhost:7001/healthz']
+  interval: 5s
+  timeout: 5s
+  retries: 12
 
 services:
-  # ── Rust API (apps/rust-api/Dockerfile: oxb_bin_api, oxb_bin_worker, oxb_bin_cli) ────
-  # One-shot: applies the sqlx migrations (embedded in oxb_bin_cli), then the API starts.
   migrate:
-    image: ${DOCKER_HUB_USERNAME}/oxbourse-api:${TAG:-latest}
+    image: *image
     build:
       context: .
       dockerfile: apps/rust-api/Dockerfile
+      args:
+        # Set to 2 when the build runs out of memory.
+        CARGO_BUILD_JOBS: ${CARGO_BUILD_JOBS:-default}
     restart: 'no'
     depends_on:
-      postgres:
-        condition: service_healthy
+      postgres: { condition: service_healthy }
     entrypoint: ['/usr/local/bin/cli']
     command: ['migrate', 'up']
-    environment:
-      DATABASE_URL: ${DATABASE_URL}
-    networks:
-      - oxbourse-net
+    environment: *app-env
+    networks: [oxbourse-net]
 
-  # HTTP only (oxb_bin_api --worker=false): enqueues jobs on Redis, never runs them.
-  api:
-    image: ${DOCKER_HUB_USERNAME}/oxbourse-api:${TAG:-latest}
-    restart: unless-stopped
+  # Idempotent: nothing that exists is changed.
+  seed:
+    image: *image
+    restart: 'no'
     depends_on:
-      migrate:
-        condition: service_completed_successfully
-      redis:
-        condition: service_healthy
-    command: ['--worker=false']
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      nats: { condition: service_healthy }
+    entrypoint: ['/usr/local/bin/cli']
+    command: ['seed']
     environment:
-      <<: *api-env
-      PORT: 7001
+      <<: *app-env
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    networks: [oxbourse-net]
+
+  api:
+    <<: *service
+    command: ['--worker=false']
+    environment: *app-env
     ports:
       - '${API_PORT:-7001}:7001'
-    networks:
-      - oxbourse-net
+    healthcheck:
+      test: ['CMD', 'curl', '-fs', 'http://localhost:7001/readyz']
+      interval: 5s
+      timeout: 5s
+      retries: 12
 
-  # Queue workers, the events relay and the schedules (oxb_bin_worker), no HTTP server. Each schedule
-  # tick runs once however many workers run (ENG-486).
   worker:
-    image: ${DOCKER_HUB_USERNAME}/oxbourse-api:${TAG:-latest}
-    restart: unless-stopped
-    depends_on:
-      migrate:
-        condition: service_completed_successfully
-      redis:
-        condition: service_healthy
+    <<: *service
     entrypoint: ['/usr/local/bin/worker']
-    environment:
-      <<: *api-env
-    networks:
-      - oxbourse-net
+    environment: *app-env
+    # The worker has no HTTP server: this only says the process is up.
+    healthcheck:
+      test: ['CMD', 'grep', '-qx', 'worker', '/proc/1/comm']
+      interval: 5s
+      timeout: 5s
+      retries: 12
 
-  # ── PostgreSQL ─────────────────────────────────────────────────────────────
+  matching-0:
+    <<: *service
+    entrypoint: ['/usr/local/bin/matching']
+    environment:
+      <<: *app-env
+      ENGINE_SHARDS: ${MATCHING_0_SHARDS:-BTCUSDT=0,BTCUSDTPERP=0}
+    healthcheck: *healthz
+
+  matching-1:
+    <<: *service
+    entrypoint: ['/usr/local/bin/matching']
+    environment:
+      <<: *app-env
+      ENGINE_SHARDS: ${MATCHING_1_SHARDS:-ETHUSDT=1,ETHUSDTPERP=1}
+    healthcheck: *healthz
+
+  ledger-writer:
+    <<: *service
+    entrypoint: ['/usr/local/bin/ledger-writer']
+    environment: *app-env
+    healthcheck: *healthz
+
+  risk:
+    <<: *service
+    entrypoint: ['/usr/local/bin/risk']
+    environment: *app-env
+    healthcheck: *healthz
+
+  marketdata:
+    <<: *service
+    entrypoint: ['/usr/local/bin/marketdata']
+    environment: *app-env
+    healthcheck: *healthz
+
+  mm-bot:
+    <<: *service
+    profiles: [mm]
+    entrypoint: ['/usr/local/bin/mm-bot']
+    environment: *app-env
+    depends_on:
+      <<: *after
+      api: { condition: service_healthy }
+      worker: { condition: service_healthy }
+      matching-0: { condition: service_healthy }
+      matching-1: { condition: service_healthy }
+      ledger-writer: { condition: service_healthy }
+      marketdata: { condition: service_healthy }
+    healthcheck: *healthz
+
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB:-oxbourse}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-user} -d ${POSTGRES_DB:-oxbourse}']
-      interval: 10s
+      # over TCP: the init-time server listens on the socket only
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U ${POSTGRES_USER:-user} -d ${POSTGRES_DB:-oxbourse}']
+      interval: 5s
       timeout: 5s
-      retries: 5
-    networks:
-      - oxbourse-net
+      retries: 12
+    networks: [oxbourse-net]
 
-  # ── Redis ──────────────────────────────────────────────────────────────────
   redis:
     image: redis:7-alpine
     restart: unless-stopped
     command: >
       sh -c "redis-server ${REDIS_PASSWORD:+--requirepass $REDIS_PASSWORD}"
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:-}
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ['CMD', 'redis-cli', 'ping']
-      interval: 10s
+      test: ['CMD-SHELL', 'redis-cli ping | grep -q PONG']
+      interval: 5s
       timeout: 5s
-      retries: 5
-    networks:
-      - oxbourse-net
+      retries: 12
+    networks: [oxbourse-net]
+
+  nats:
+    image: nats:2.10-alpine
+    restart: unless-stopped
+    command: ['-js', '-sd', '/data', '-m', '8222']
+    volumes:
+      - nats_data:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:8222/healthz || exit 1']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks: [oxbourse-net]
+
+  minio:
+    image: pgsty/minio:latest
+    restart: unless-stopped
+    command: server /data
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY_ID}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_ACCESS_KEY}
+    ports:
+      - '${MINIO_PORT:-9000}:9000'
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ['CMD', 'mc', 'ready', 'local']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks: [oxbourse-net]
+
+  # One-shot: creates the bucket.
+  minio-init:
+    image: pgsty/mc:latest
+    restart: 'no'
+    depends_on:
+      minio: { condition: service_healthy }
+    entrypoint: ['sh', '-c']
+    command:
+      - mc alias set local http://minio:9000 "$$MC_USER" "$$MC_PASSWORD" && mc mb --ignore-existing "local/$$MC_BUCKET"
+    environment:
+      MC_USER: ${S3_ACCESS_KEY_ID}
+      MC_PASSWORD: ${S3_SECRET_ACCESS_KEY}
+      MC_BUCKET: ${S3_BUCKET:-oxbourse-files}
+    networks: [oxbourse-net]
 
 volumes:
   postgres_data:
   redis_data:
+  nats_data:
+  minio_data:
 
 networks:
   oxbourse-net:

@@ -1,8 +1,9 @@
 //! [`run`]: one process, one shutdown (ENG-599, ENG-584).
 //!
 //! Boot: the deploy refusals, the [`Runtime`], the modules, the job registry (every module's
-//! jobs, schedules and listeners, then the outbox sweep), then the roles: the queue workers and
-//! the events relay when `role.worker`, HTTP when `role.http`.
+//! jobs, schedules and listeners, then the outbox sweep), then the roles: the queue workers, the
+//! events relay and the module tasks when `role.worker`, HTTP when `role.http`; HTTP without the
+//! workers runs the modules' read views instead.
 //!
 //! Shutdown on SIGTERM / Ctrl-C, within `SHUTDOWN_TIMEOUT_MS`:
 //! 1. `/readyz` answers 503 and HTTP keeps serving for `SHUTDOWN_DRAIN_MS` (HTTP role only);
@@ -177,6 +178,15 @@ pub(crate) async fn run_on(
         drop(registry);
         None
     };
+    // An HTTP process without the workers keeps its own read views (ENG-584).
+    let views: Vec<tokio::task::JoinHandle<()>> = if role.http && !role.worker {
+        mods.iter()
+            .flat_map(|m| m.views())
+            .map(tokio::spawn)
+            .collect()
+    } else {
+        Vec::new()
+    };
 
     let hub = Arc::clone(&rt.deps.hub);
     let mut failure = None;
@@ -259,6 +269,9 @@ pub(crate) async fn run_on(
         relay
             .shutdown(deadline.saturating_duration_since(Instant::now()))
             .await;
+    }
+    for task in &views {
+        task.abort();
     }
     drop(mods);
     rt.close(deadline).await;

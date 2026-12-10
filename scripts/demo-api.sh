@@ -20,6 +20,9 @@ fi
 export DEMO_FAUCET_ENABLED=true
 export MM_ENABLED=true MM_MEMBER_ID=0192a000-0000-7000-8000-0000000000aa MM_MAX_ORDERS_PER_SEC=100
 export MARKET_FEED=replay MARKET_REPLAY_FILE="$PWD/crates/infra/feeds/fixtures/demo.jsonl"
+# The engine log must outlive the process, as the orders in Postgres do: with the in-memory log a
+# second run starts the books at sequence 1 again and no order is accepted (EXC-21, EXC-24).
+export EVENTLOG_DRIVER=jetstream NATS_URL="${NATS_URL:-nats://localhost:4222}"
 
 cargo run -p oxb_bin_cli -- migrate up
 cargo run -p oxb_bin_cli -- seed

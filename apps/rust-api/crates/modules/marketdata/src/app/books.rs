@@ -16,7 +16,7 @@ use oxb_mod_marketdata_port::{Book, DepthReader, DepthSnapshot};
 
 use super::UseCases;
 use super::candle_fold::{CandleFold, UnitsSource};
-use super::feed::{MarketBoard, Sinks, run_feed};
+use super::feed::{MarketBoard, Sinks, follow_board, run_feed};
 use super::view::PublicTrade;
 
 /// The engine name of the spot event subjects (`evt.spot.<shard>`).
@@ -79,6 +79,23 @@ impl Books {
         tasks
     }
 
+    /// The feeds of [`Books::feeds`] that only keep the views: no frame, no candle. For an `api`
+    /// process whose workers run elsewhere (`DEPLOY_MODE=cluster`).
+    pub fn view_feeds(&self) -> Vec<BackgroundTask> {
+        let mut tasks: Vec<BackgroundTask> = Vec::new();
+        for &shard in &self.shards {
+            for (engine, boards) in [(SPOT_ENGINE, &self.spot), (PERP_ENGINE, &self.perp)] {
+                tasks.push(Box::pin(keep_following(
+                    Arc::clone(&self.log),
+                    Arc::clone(boards),
+                    engine,
+                    shard,
+                )));
+            }
+        }
+        tasks
+    }
+
     /// The recent trades of a spot or perp symbol, oldest first (MKD-31); empty while no feed
     /// has seen the symbol. Spot and perp symbols never share a name, so one read serves both.
     #[must_use]
@@ -112,6 +129,36 @@ impl DepthReader for Books {
     }
 }
 
+/// Follows `shard` into its view, again from the first record whenever it stops.
+async fn keep_following(log: Arc<dyn EventLog>, boards: Boards, engine: &'static str, shard: u32) {
+    loop {
+        let board = fresh_board(&boards, shard);
+        let ended = follow_board(
+            Arc::clone(&log),
+            board,
+            engine,
+            shard,
+            1,
+            std::future::pending(),
+        )
+        .await;
+        if let Err(e) = ended {
+            tracing::error!(engine, shard, error = %e, "market-data: view stopped; restarting");
+        }
+        tokio::time::sleep(RESTART_AFTER).await;
+    }
+}
+
+/// An empty board for `shard`, in place of the one it had.
+fn fresh_board(boards: &Boards, shard: u32) -> MarketBoard {
+    let board = MarketBoard::new();
+    boards
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .insert(shard, board.clone());
+    board
+}
+
 /// Runs the feed of `shard`, again from the first record whenever it stops.
 async fn keep_feeding(
     log: Arc<dyn EventLog>,
@@ -121,11 +168,7 @@ async fn keep_feeding(
     shard: u32,
 ) {
     loop {
-        let board = MarketBoard::new();
-        boards
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(shard, board.clone());
+        let board = fresh_board(&boards, shard);
         let ended = run_feed(
             Arc::clone(&log),
             sinks.clone(),
