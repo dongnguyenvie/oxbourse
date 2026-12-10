@@ -13,8 +13,8 @@ use std::collections::HashMap;
 use oxb_kernel_db::{Conn, Db, DbError, Tx};
 use oxb_kernel_platform::Deps;
 use oxb_mod_copytrading::app::{
-    CopyOrder, CopyPlaced, Funding, MirrorVenue, MoneyQuery, Sweep, VenueFill, VenueMarket,
-    WalletMoney,
+    CopyOrder, CopyPlaced, FillSource, Funding, MirrorVenue, MoneyQuery, Sweep, Tier, VenueFill,
+    VenueMarket, WalletMoney,
 };
 use oxb_mod_copytrading::domain::mirror::{MarketRules, Side};
 use oxb_mod_copytrading::infra::mirrors::CursorRow;
@@ -219,6 +219,11 @@ impl CopyBook {
 
     /// Cancels the account's orders and closes each of its positions with a reduce-only market
     /// order (CPY-13, CPY-14). A position that does not close stays open; the error is logged.
+    /// The engine's housekeeping calls it again while a position is left (CPY-28): a close is
+    /// keyed `copy-close:<account>:<symbol>:<size>:<attempt>`, the attempt the number of the
+    /// account's ended close orders on the symbol, so a close cancelled on a thin book is sent
+    /// again under a new key, while one still live is left to work (a lost answer meets its
+    /// own key, XAP-2).
     pub(crate) async fn close_all(&self, account: Uuid) -> Result<(), AppError> {
         if let Err(e) = self
             .futures
@@ -230,19 +235,29 @@ impl CopyBook {
         {
             tracing::warn!(account = %account, error = %e, "copy wallet: cancel failed");
         }
-        let positions: Vec<(String, i64, String)> = {
+        // each position with its close orders: ended ones and live ones
+        let positions: Vec<(String, i64, String, i64, i64)> = {
             let mut guard = self.db.conn().acquire().await?;
             sqlx::query_as(
-                "SELECT p.symbol, p.size_lots, (abs(p.size_lots)::numeric * m.step_size)::text \
+                "SELECT p.symbol, p.size_lots, (abs(p.size_lots)::numeric * m.step_size)::text, \
+                 count(o.id) FILTER (WHERE o.status NOT IN ('pending', 'new', \
+                 'partially_filled')), \
+                 count(o.id) FILTER (WHERE o.status IN ('pending', 'new', 'partially_filled')) \
                  FROM futures_positions p JOIN futures_markets m ON m.symbol = p.symbol \
-                 WHERE p.member_id = $1 AND p.size_lots <> 0 ORDER BY p.symbol",
+                 LEFT JOIN futures_orders o ON o.member_id = p.member_id \
+                 AND o.symbol = p.symbol AND o.idempotency_key LIKE 'copy-close:%' \
+                 WHERE p.member_id = $1 AND p.size_lots <> 0 \
+                 GROUP BY p.symbol, p.size_lots, m.step_size ORDER BY p.symbol",
             )
             .bind(account)
             .fetch_all(&mut *guard)
             .await
             .map_err(db_err)?
         };
-        for (symbol, size, quantity) in positions {
+        for (symbol, size, quantity, ended, live) in positions {
+            if live > 0 {
+                continue;
+            }
             let request = OrderRequest {
                 side: if size > 0 {
                     FuturesSide::Sell
@@ -267,7 +282,7 @@ impl CopyBook {
                     symbol: symbol.clone(),
                     request,
                     client_order_id: None,
-                    idempotency_key: format!("copy-close:{account}:{symbol}:{size}"),
+                    idempotency_key: format!("copy-close:{account}:{symbol}:{size}:{ended}"),
                 })
                 .await;
             if let Err(e) = placed {
@@ -351,6 +366,17 @@ impl CopytradingMirror {
 }
 
 #[derive(sqlx::FromRow)]
+struct AdlRow {
+    adl_key: String,
+    maker: bool,
+    symbol: String,
+    side: String,
+    quantity: String,
+    price: String,
+    created_at: chrono::DateTime<chrono::Utc>,
+}
+
+#[derive(sqlx::FromRow)]
 struct FillRow {
     shard: i32,
     seq: i64,
@@ -368,7 +394,6 @@ struct MarketRow {
     tick_size: String,
     step_size: String,
     min_notional: String,
-    max_leverage: i32,
     taker_fee_bps: i32,
     settle_scale: i16,
     settle_asset_id: Uuid,
@@ -387,7 +412,8 @@ impl MirrorVenue for CopytradingMirror {
         let indexes: Vec<i32> = cursors.iter().map(|c| c.last_event_index).collect();
         let rows: Vec<FillRow> = {
             let mut guard = self.book.db.conn().acquire().await?;
-            // a fill of the account with itself moves nothing and is left out
+            // a fill of the account with itself moves nothing and is left out; an ADL row has no
+            // engine event and is read by `lead_adl_fills` (CPY-26)
             sqlx::query_as(
                 "WITH c (shard, seq, idx) AS (SELECT * FROM unnest($2::int[], $3::bigint[], \
                  $4::int[])) \
@@ -397,7 +423,7 @@ impl MirrorVenue for CopytradingMirror {
                  t.quantity::text AS quantity, t.price::text AS price, t.created_at \
                  FROM futures_trades t LEFT JOIN c ON c.shard = t.shard \
                  WHERE (t.maker_member_id = $1 OR t.taker_member_id = $1) \
-                 AND t.maker_member_id <> t.taker_member_id \
+                 AND t.maker_member_id <> t.taker_member_id AND t.adl_key IS NULL \
                  AND (c.shard IS NULL OR (t.seq, t.event_index) > (c.seq, c.idx)) \
                  ORDER BY t.shard, t.seq, t.event_index LIMIT $5",
             )
@@ -413,9 +439,49 @@ impl MirrorVenue for CopytradingMirror {
         rows.into_iter()
             .map(|r| {
                 Ok(VenueFill {
-                    shard: r.shard,
-                    seq: r.seq,
-                    event_index: r.event_index,
+                    source: FillSource::Stream {
+                        shard: r.shard,
+                        seq: r.seq,
+                        event_index: r.event_index,
+                    },
+                    maker: r.maker,
+                    symbol: r.symbol,
+                    side: Side::parse(&r.side).ok_or_else(|| AppError::internal("fill side"))?,
+                    quantity: dec(&r.quantity)?,
+                    price: dec(&r.price)?,
+                    at: r.created_at,
+                })
+            })
+            .collect()
+    }
+
+    async fn lead_adl_fills(&self, account: Uuid, limit: i64) -> Result<Vec<VenueFill>, AppError> {
+        let rows: Vec<AdlRow> = {
+            let mut guard = self.book.db.conn().acquire().await?;
+            // the ADL rows of the account (RSK-52) not yet applied to its portfolio's lead
+            // position (`copy_mirror_adl_fills`, CPY-26), oldest first
+            sqlx::query_as(
+                "SELECT t.adl_key, (t.maker_member_id = $1) AS maker, t.symbol, \
+                 CASE WHEN t.taker_member_id = $1 THEN t.taker_side \
+                 WHEN t.taker_side = 'buy' THEN 'sell' ELSE 'buy' END AS side, \
+                 t.quantity::text AS quantity, t.price::text AS price, t.created_at \
+                 FROM futures_trades t \
+                 WHERE (t.maker_member_id = $1 OR t.taker_member_id = $1) \
+                 AND t.maker_member_id <> t.taker_member_id AND t.adl_key IS NOT NULL \
+                 AND NOT EXISTS (SELECT 1 FROM copy_mirror_adl_fills a \
+                 WHERE a.portfolio_id = $1 AND a.adl_key = t.adl_key) \
+                 ORDER BY t.created_at, t.id LIMIT $2",
+            )
+            .bind(account)
+            .bind(limit)
+            .fetch_all(&mut *guard)
+            .await
+            .map_err(db_err)?
+        };
+        rows.into_iter()
+            .map(|r| {
+                Ok(VenueFill {
+                    source: FillSource::Adl { adl_key: r.adl_key },
                     maker: r.maker,
                     symbol: r.symbol,
                     side: Side::parse(&r.side).ok_or_else(|| AppError::internal("fill side"))?,
@@ -428,31 +494,52 @@ impl MirrorVenue for CopytradingMirror {
     }
 
     async fn market(&self, symbol: &str) -> Result<Option<VenueMarket>, AppError> {
-        let row: Option<MarketRow> = {
+        let (row, brackets): (Option<MarketRow>, Vec<(Option<String>, i32)>) = {
             let mut guard = self.book.db.conn().acquire().await?;
-            sqlx::query_as(
+            let row = sqlx::query_as(
                 "SELECT tick_size::text AS tick_size, step_size::text AS step_size, \
-                 min_notional::text AS min_notional, \
-                 (SELECT COALESCE(MAX(b.max_leverage), 1) FROM futures_market_brackets b \
-                  WHERE b.symbol = futures_markets.symbol) AS max_leverage, taker_fee_bps, \
-                 settle_scale, settle_asset_id FROM futures_markets WHERE symbol = $1",
+                 min_notional::text AS min_notional, taker_fee_bps, settle_scale, \
+                 settle_asset_id FROM futures_markets WHERE symbol = $1",
             )
             .bind(symbol)
             .fetch_optional(&mut *guard)
             .await
-            .map_err(db_err)?
+            .map_err(db_err)?;
+            // the brackets, bracket 1 (the lowest notional, the highest leverage) first (RSK-50)
+            let brackets = sqlx::query_as(
+                "SELECT notional_cap::text, max_leverage FROM futures_market_brackets \
+                 WHERE symbol = $1 ORDER BY bracket",
+            )
+            .bind(symbol)
+            .fetch_all(&mut *guard)
+            .await
+            .map_err(db_err)?;
+            (row, brackets)
         };
+        let tiers = brackets
+            .into_iter()
+            .map(|(cap, max_leverage)| {
+                Ok(Tier {
+                    cap: cap
+                        .map(|c| c.parse::<i128>().map_err(AppError::internal))
+                        .transpose()?,
+                    max_leverage: u32::try_from(max_leverage).unwrap_or(1).max(1),
+                })
+            })
+            .collect::<Result<Vec<Tier>, AppError>>()?;
+        let max_leverage = tiers.first().map_or(1, |t| t.max_leverage);
         row.map(|r| {
             Ok(VenueMarket {
                 rules: MarketRules {
                     tick_size: dec(&r.tick_size)?,
                     step_size: dec(&r.step_size)?,
                     min_notional: dec(&r.min_notional)?,
-                    max_leverage: u32::try_from(r.max_leverage).unwrap_or(1),
+                    max_leverage,
                     taker_fee_bps: u32::try_from(r.taker_fee_bps).unwrap_or(0),
                     settle_scale: u32::try_from(r.settle_scale).unwrap_or(0),
                 },
                 settle_asset_id: r.settle_asset_id,
+                tiers,
             })
         })
         .transpose()

@@ -3,18 +3,21 @@ title: "OXB-15.6 Copy mirroring: ADL fills, close retries, max-loss pass, levera
 id: OXB-15.6
 kind: phase
 plan: OXB-15
-status: todo
+status: done
 area: rust
 model: opus
 brainstorm: no
 priority: P0
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-15-6
 blocked_by: []
 specs: [CPY-11, CPY-12, CPY-13, CPY-14, CPY-18, CPY-20, CPY-26, CPY-28, RSK-50, RSK-52]
 created: 2026-12-10
-updated: 2026-12-10
+updated: "2026-12-10"
 order: 6
+started: "2026-12-10"
+finished: "2026-12-10"
+minutes: 17
 ---
 
 # OXB-15.6 Copy mirroring: ADL fills, close retries, max-loss pass, leverage failures
@@ -67,3 +70,7 @@ ADL rows leave the cursor stream (`t.adl_key IS NULL`) and apply to the lead pos
 
 ## Notes
 
+## Log
+
+- 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 17m: ADL rows leave the cursor stream and apply once as reducing fills (adl:<adlKey>, copy_mirror_adl_fills); housekeeping resends closes of stopped/unfollowing wallets with an attempt number; max-loss and housekeeping passes page by id; refused leverage change fails the copy without opening; copy leverage capped by the bracket of the notional; CPY-11/27 state lead equity at fan-out time
