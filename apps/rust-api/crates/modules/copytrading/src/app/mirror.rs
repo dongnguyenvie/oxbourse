@@ -75,6 +75,24 @@ pub enum FillSource {
     Adl { adl_key: String },
 }
 
+/// Where a portfolio's fan-out stands on one perp shard: the last `(seq, event index)` it read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StreamCursor {
+    pub shard: i32,
+    pub last_seq: i64,
+    pub last_event_index: i32,
+}
+
+impl From<&CursorRow> for StreamCursor {
+    fn from(c: &CursorRow) -> Self {
+        Self {
+            shard: c.shard,
+            last_seq: c.last_seq,
+            last_event_index: c.last_event_index,
+        }
+    }
+}
+
 /// One fill of a lead portfolio's futures account: from the perp event stream (EXC-21), or an
 /// ADL reduction (RSK-52).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -217,13 +235,19 @@ pub trait MirrorVenue: Send + Sync {
     async fn lead_fills(
         &self,
         account: Uuid,
-        cursors: &[CursorRow],
+        cursors: &[StreamCursor],
         limit: i64,
     ) -> Result<Vec<VenueFill>, AppError>;
 
-    /// The ADL reductions of `account` (RSK-52) the portfolio's fan-out has not applied yet
-    /// (`copy_mirror_adl_fills`), oldest first, at most `limit`; a [`FillSource::Adl`] each.
-    async fn lead_adl_fills(&self, account: Uuid, limit: i64) -> Result<Vec<VenueFill>, AppError>;
+    /// The ADL reductions of `account` (RSK-52) after `after` (`(at, adl_key)` of the last one
+    /// read; from the first without one), oldest first, at most `limit`; a [`FillSource::Adl`]
+    /// each. The engine leaves out the ones it applied (`copy_mirror_adl_fills`).
+    async fn lead_adl_fills(
+        &self,
+        account: Uuid,
+        after: Option<(chrono::DateTime<chrono::Utc>, String)>,
+        limit: i64,
+    ) -> Result<Vec<VenueFill>, AppError>;
 
     /// The symbol's filters and brackets, `None` for an unknown symbol.
     async fn market(&self, symbol: &str) -> Result<Option<VenueMarket>, AppError>;
@@ -252,8 +276,13 @@ pub trait MirrorVenue: Send + Sync {
     /// checked each wallet's funds first ([`MirrorVenue::money`]).
     async fn fund(&self, tx: &mut Tx<'_>, moves: &[Funding]) -> Result<(), AppError>;
 
-    /// The sweeps of a batch, in one transaction ([`Sweep`]).
-    async fn sweep(&self, sweeps: &[Sweep]) -> Result<(), AppError>;
+    /// The wallets of `wallets` whose futures account holds no position and no live order, read
+    /// on `tx`.
+    async fn flat(&self, tx: &mut Tx<'_>, wallets: &[Uuid]) -> Result<Vec<Uuid>, AppError>;
+
+    /// Moves each of `moves` back on `tx`: `amount` from the wallet's futures `available` to its
+    /// funds account `copy:<walletId>`, keyed `key` (LED-20).
+    async fn unfund(&self, tx: &mut Tx<'_>, moves: &[Funding]) -> Result<(), AppError>;
 
     /// Sets the leverage of the wallet's futures account on `symbol` (RSK-10).
     async fn set_leverage(
@@ -414,6 +443,44 @@ impl MirrorEngine {
             .clamp(mirror::MIN_SLIPPAGE_BPS, mirror::MAX_SLIPPAGE_BPS)
     }
 
+    /// The ADL reductions of the portfolio's account not applied yet (CPY-26), oldest first, at
+    /// most [`FILL_BATCH`]: the venue's pages, less the keys in `copy_mirror_adl_fills`.
+    async fn unapplied_adl_fills(
+        &self,
+        tx: &mut Tx<'_>,
+        portfolio: Uuid,
+    ) -> Result<Vec<VenueFill>, AppError> {
+        let mut out = Vec::new();
+        let mut after = None;
+        loop {
+            let page = self
+                .venue
+                .lead_adl_fills(portfolio, after.clone(), FILL_BATCH)
+                .await?;
+            let full = i64::try_from(page.len()).unwrap_or(i64::MAX) >= FILL_BATCH;
+            let keys: Vec<String> = page
+                .iter()
+                .filter_map(|f| match &f.source {
+                    FillSource::Adl { adl_key } => Some(adl_key.clone()),
+                    FillSource::Stream { .. } => None,
+                })
+                .collect();
+            if let (Some(last), Some(key)) = (page.last(), keys.last()) {
+                after = Some((last.at, key.clone()));
+            }
+            let applied = mirrors::applied_adl_fills(tx.conn(), portfolio, &keys).await?;
+            out.extend(page.into_iter().filter(|f| match &f.source {
+                FillSource::Adl { adl_key } => !applied.contains(adl_key),
+                FillSource::Stream { .. } => false,
+            }));
+            if !full || i64::try_from(out.len()).unwrap_or(i64::MAX) >= FILL_BATCH {
+                break;
+            }
+        }
+        out.truncate(usize::try_from(FILL_BATCH).unwrap_or(usize::MAX));
+        Ok(out)
+    }
+
     /// Fans out the new fills of a portfolio (CPY-20, CPY-25, CPY-26) with the portfolio's
     /// slippage cap at this sequence (CPY-74); returns the wallets that got a copy. Nothing when
     /// another process holds the portfolio.
@@ -434,11 +501,9 @@ impl MirrorEngine {
         let suspended = mirrors::portfolio_suspended(tx.conn(), portfolio).await?;
         let mut cursors = mirrors::cursors(tx.conn(), portfolio).await?;
         // the ADL reductions first: a stream fill read after them is never older than one
-        let adl = self.venue.lead_adl_fills(portfolio, FILL_BATCH).await?;
-        let stream = self
-            .venue
-            .lead_fills(portfolio, &cursors, FILL_BATCH)
-            .await?;
+        let adl = self.unapplied_adl_fills(&mut tx, portfolio).await?;
+        let read: Vec<StreamCursor> = cursors.iter().map(StreamCursor::from).collect();
+        let stream = self.venue.lead_fills(portfolio, &read, FILL_BATCH).await?;
         let caught_up = i64::try_from(stream.len()).unwrap_or(i64::MAX) < FILL_BATCH;
         let fills = with_adl(stream, adl, caught_up);
         let mut woken = Vec::new();
@@ -978,6 +1043,44 @@ impl MirrorEngine {
         Ok(outcome)
     }
 
+    /// The sweeps of a batch in one transaction ([`Sweep`]): the free futures funds of each wallet
+    /// that holds no position and no live order return to its funds account, keyed
+    /// `<key>:<amount>` so a repeat with another amount is its own entry.
+    async fn sweep(&self, sweeps: &[Sweep]) -> Result<(), AppError> {
+        if sweeps.is_empty() {
+            return Ok(());
+        }
+        let mut tx = self.db.begin().await?;
+        let wallets: Vec<Uuid> = sweeps.iter().map(|s| s.wallet).collect();
+        let flat = self.venue.flat(&mut tx, &wallets).await?;
+        let flat: Vec<&Sweep> = sweeps.iter().filter(|s| flat.contains(&s.wallet)).collect();
+        let queries: Vec<MoneyQuery<'_>> = flat
+            .iter()
+            .map(|s| MoneyQuery {
+                wallet: s.wallet,
+                asset: s.asset,
+                symbol: None,
+            })
+            .collect();
+        let money = self.venue.money(&mut tx, &queries).await?;
+        let moves: Vec<Funding> = flat
+            .iter()
+            .zip(money)
+            .filter(|(_, m)| m.free > 0)
+            .map(|(s, m)| Funding {
+                wallet: s.wallet,
+                asset: s.asset,
+                amount: m.free,
+                key: format!("{}:{}", s.key, m.free),
+            })
+            .collect();
+        if !moves.is_empty() {
+            self.venue.unfund(&mut tx, &moves).await?;
+        }
+        tx.commit().await?;
+        Ok(())
+    }
+
     /// After copies: each wallet's free futures funds return to its funds account once it holds
     /// nothing (one transaction for them all; when it fails, one per wallet so a wallet's error
     /// stays its own), and the max loss stop is checked (CPY-13). Errors are logged: the next
@@ -991,13 +1094,13 @@ impl MirrorEngine {
                 key: format!("copy-sweep:{}:{}", state.id, row.lead_fill_key),
             })
             .collect();
-        if let Err(e) = self.venue.sweep(&sweeps).await {
+        if let Err(e) = self.sweep(&sweeps).await {
             if sweeps.len() == 1 {
                 tracing::warn!(wallet = %sweeps[0].wallet, error = %e, "copy mirroring: sweep failed");
             } else {
                 tracing::debug!(error = %e, "copy mirroring: batch sweep failed, one by one");
                 for one in &sweeps {
-                    if let Err(e) = self.venue.sweep(std::slice::from_ref(one)).await {
+                    if let Err(e) = self.sweep(std::slice::from_ref(one)).await {
                         tracing::warn!(wallet = %one.wallet, error = %e, "copy mirroring: sweep failed");
                     }
                 }
