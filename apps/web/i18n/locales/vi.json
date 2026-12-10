@@ -67,7 +67,9 @@
       "wallet": "Ví",
       "copy": "Copy trading",
       "binary": "Nhị phân",
-      "futures": "Futures"
+      "futures": "Futures",
+      "more": "Thêm",
+      "moreDescription": "Các màn hình khác, hỗ trợ, ngôn ngữ và chế độ màu."
     },
     "admin": {
       "label": "Quản trị",
@@ -1669,6 +1671,10 @@
       "removed": "Đã xóa địa chỉ.",
       "turnedOn": "Từ giờ chỉ rút được tới địa chỉ trong danh sách.",
       "turnedOff": "Có thể rút tới mọi địa chỉ."
+    },
+    "estimate": {
+      "label": "Tổng giá trị ước tính",
+      "partial": "Tài sản chưa có giá thị trường không được tính."
     }
   },
   "chart": {
@@ -1918,7 +1924,9 @@
         "lost": "Thua",
         "tie": "Hòa",
         "void": "Hoàn tiền"
-      }
+      },
+      "awaitingOpen": "Chờ vòng khóa giá",
+      "awaitingClose": "khi đóng"
     },
     "history": {
       "title": "Lịch sử vòng",

@@ -18,7 +18,8 @@ import MarginDialog from './margin-dialog.vue';
  * position has no margin dialog, RSK-51), its hedge side (RSK-53) and its ADL queue quintile as
  * five bars (RSK-52), and the cross account's margin ratio shows above the table. Every number is
  * the API's decimal string (XUI-7). Direction, PnL sign and ADL rank are also text, never colour
- * alone.
+ * alone. XUI-30: below `sm` each position is a card (symbol, side, PnL, a two-column grid of the
+ * figures, the actions as full touch targets); from `sm` up the table.
  */
 const props = defineProps<{
   state: FuturesPositionsState;
@@ -82,7 +83,74 @@ function askMargin(p: FuturesPosition) {
         <span class="font-mono font-semibold tabular-nums" :class="ratioClass">{{ ratioBps / 100 }}%</span>
       </p>
       <EmptyState v-if="state.loaded.value && !rows.length" :title="$t('futuresPositions.empty')" />
-      <div v-else class="overflow-x-auto">
+      <ul v-else class="flex flex-col gap-2 sm:hidden" data-testid="position-cards">
+        <li
+          v-for="p in rows"
+          :key="rowKey(p)"
+          class="flex flex-col gap-2 rounded-lg border border-border p-3"
+        >
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <p class="font-semibold">
+                {{ p.symbol }}
+                <span class="text-xs font-normal text-muted-foreground"
+                  >{{ p.leverage }}× · {{ $t(`futuresPositions.marginType.${p.marginType}`) }}</span
+                >
+              </p>
+              <p class="text-xs font-semibold" :class="directionClass(p.direction)">
+                {{ $t(`futuresPositions.direction.${p.direction}`) }}
+                <span v-if="p.positionSide !== 'BOTH'" class="font-normal text-muted-foreground">{{
+                  $t('futuresPositions.hedgeSide')
+                }}</span>
+              </p>
+            </div>
+            <div class="text-right">
+              <p class="text-xs text-muted-foreground">{{ $t('futuresPositions.col.pnl') }}</p>
+              <p class="num font-semibold" :class="pnlClass(p.unrealizedPnl)">{{ p.unrealizedPnl ?? '—' }}</p>
+            </div>
+          </div>
+          <dl class="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+            <div class="flex justify-between gap-2">
+              <dt class="text-muted-foreground">{{ $t('futuresPositions.col.size') }}</dt>
+              <dd class="num">{{ p.quantity }}</dd>
+            </div>
+            <div class="flex justify-between gap-2">
+              <dt class="text-muted-foreground">{{ $t('futuresPositions.col.entry') }}</dt>
+              <dd class="num">{{ p.entryPrice ?? '—' }}</dd>
+            </div>
+            <div class="flex justify-between gap-2">
+              <dt class="text-muted-foreground">{{ $t('futuresPositions.col.mark') }}</dt>
+              <dd class="num">{{ p.markPrice ?? '—' }}</dd>
+            </div>
+            <div class="flex justify-between gap-2">
+              <dt class="text-muted-foreground">{{ $t('futuresPositions.col.liquidation') }}</dt>
+              <dd class="num">{{ p.liquidationPrice ?? '—' }}</dd>
+            </div>
+            <div class="flex justify-between gap-2">
+              <dt class="text-muted-foreground">{{ $t('futuresPositions.col.margin') }}</dt>
+              <dd class="num">{{ p.margin }}</dd>
+            </div>
+            <div class="flex justify-between gap-2">
+              <dt class="text-muted-foreground">{{ $t('futuresPositions.col.adl') }}</dt>
+              <dd class="num">{{ p.adlQuintile }}/5</dd>
+            </div>
+          </dl>
+          <div class="flex gap-2">
+            <Button
+              v-if="p.marginType !== 'CROSS'"
+              type="button"
+              variant="outline"
+              class="flex-1"
+              @click="askMargin(p)"
+              >{{ $t('futuresPositions.margin.action') }}</Button
+            >
+            <Button type="button" variant="outline" class="flex-1" @click="askClose(p)">{{
+              $t('futuresPositions.close.action')
+            }}</Button>
+          </div>
+        </li>
+      </ul>
+      <div v-if="!(state.loaded.value && !rows.length)" class="hidden overflow-x-auto sm:block">
         <Table>
           <TableHeader>
             <TableRow>

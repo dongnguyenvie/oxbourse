@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { ErrorCode, toDisplay } from '@repo/core';
+import { ErrorCode } from '@repo/core';
+import { formatAssetAmount } from '~/shared/utils/format-amount';
 import { useI18n } from '#imports';
 import { useErrorMessage } from '~/core/api/composables/use-error-message';
 import { pushAlert } from '~/core/shell/alerts-store';
@@ -43,7 +44,13 @@ const address = ref('');
 const withdrawAssets = computed(() => props.wallet.assets.value.filter((a) => a.withdrawChains.length > 0));
 const asset = computed(() => withdrawAssets.value.find((a) => a.id === assetId.value) ?? null);
 const available = computed(() =>
-  asset.value ? toDisplay(props.wallet.availableMinor(asset.value.id, 'funding'), asset.value.scale) : '',
+  asset.value
+    ? formatAssetAmount(
+        props.wallet.availableMinor(asset.value.id, 'funding'),
+        asset.value.scale,
+        asset.value.code,
+      )
+    : '',
 );
 const busy = computed(() => stepUp.pending.value || props.withdrawals.submitting.value);
 const message = computed(() => walletError(stepUp.failure.value ?? props.withdrawals.failure.value));
