@@ -43,8 +43,8 @@ use oxb_kernel_config::{Config, Vars};
 use oxb_kernel_core::{AppError, ids};
 use oxb_kernel_db::{Db, Tx};
 use oxb_mod_copytrading::app::{
-    BATCH, CopyOrder, CopyPlaced, Funding, MAX_BATCHES, MirrorEngine, MirrorVenue, MoneyQuery,
-    Sweep, UseCases, VenueFill, VenueMarket, WalletMoney,
+    BATCH, CopyOrder, CopyPlaced, FillSource, Funding, MAX_BATCHES, MirrorEngine, MirrorVenue,
+    MoneyQuery, Sweep, UseCases, VenueFill, VenueMarket, WalletMoney,
 };
 use oxb_mod_copytrading::domain::mirror::{MarketRules, Side};
 use oxb_mod_copytrading::infra::mirrors::CursorRow;
@@ -106,9 +106,11 @@ impl MirrorVenue for BenchVenue {
         let head = self.head.load(Ordering::SeqCst);
         Ok(((last + 1)..=head)
             .map(|seq| VenueFill {
-                shard: 0,
-                seq,
-                event_index: 0,
+                source: FillSource::Stream {
+                    shard: 0,
+                    seq,
+                    event_index: 0,
+                },
                 maker: false,
                 symbol: SYMBOL.to_owned(),
                 side: if seq % 2 == 1 { Side::Buy } else { Side::Sell },
@@ -117,6 +119,14 @@ impl MirrorVenue for BenchVenue {
                 at: chrono::Utc::now(),
             })
             .collect())
+    }
+
+    async fn lead_adl_fills(
+        &self,
+        _account: Uuid,
+        _limit: i64,
+    ) -> Result<Vec<VenueFill>, AppError> {
+        Ok(Vec::new())
     }
 
     async fn market(&self, _symbol: &str) -> Result<Option<VenueMarket>, AppError> {
@@ -130,6 +140,7 @@ impl MirrorVenue for BenchVenue {
                 settle_scale: 6,
             },
             settle_asset_id: self.asset,
+            tiers: Vec::new(),
         }))
     }
 
