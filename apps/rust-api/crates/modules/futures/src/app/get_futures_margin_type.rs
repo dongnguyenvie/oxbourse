@@ -34,9 +34,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: getFuturesMarginType rules (fill in with the use case)"]
-    fn get_futures_margin_type_rules() {}
-}
+// Tested through the router in `crates/app/tests/futures_flows.rs` (OXB-15.32, ENG-444).

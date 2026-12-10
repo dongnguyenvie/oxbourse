@@ -1,3 +1,4 @@
+use crate::domain::errors;
 use oxb_kernel_core::AppError;
 use oxb_kernel_db::Tx;
 use uuid::Uuid;
@@ -6,6 +7,7 @@ use super::{CopyWallet, UseCases, member_lock};
 use crate::domain::copy_wallet::WalletStatus;
 use crate::domain::profit_share;
 use crate::infra::copy_wallets::{self, CopyWalletRow};
+use crate::infra::mirrors;
 
 /// The result of `unfollowLeadTrader`.
 pub type UnfollowLeadTrader = CopyWallet;
@@ -23,7 +25,8 @@ impl UseCases {
     /// Stops copying a portfolio (CPY-14). Mirroring stops at once; with `close_positions` every
     /// position of the copy wallet closes at market. Once the wallet holds no position its funds
     /// return to the copier's futures wallet in one ledger entry and the wallet is `closed`;
-    /// until then it is `unfollowing` (closing) or `detached` (positions kept as the copier's own).
+    /// until then it is `unfollowing` (closing, or waiting for a copy in flight) or `detached`
+    /// (positions kept as the copier's own). A `detached` wallet stays `detached` (CPY-33).
     ///
     /// # Errors
     /// 404 when the copier has no open copy wallet on the portfolio, a database error.
@@ -39,17 +42,26 @@ impl UseCases {
                 .await?
         else {
             tx.rollback().await?;
-            return Err(AppError::not_found("no copy wallet on this portfolio"));
+            return Err(errors::no_copy_wallet());
         };
         if input.close_positions {
             self.accounts.close_positions(&mut tx, wallet.id).await?;
         }
         let open = self.accounts.open_positions(&mut tx, wallet.id).await?;
-        let row = if open == 0 {
+        // A copy in flight holds margin its orders still need: no refund or share sweeps it back
+        // until it lands; the wallet waits as it would for a position (CPY-27, CPY-28).
+        let in_flight = mirrors::copy_in_flight(tx.conn(), wallet.id).await?;
+        let row = if open == 0 && !in_flight {
             self.close_wallet(&mut tx, &wallet, input.close_positions, now)
                 .await?
         } else {
-            let status = if input.close_positions {
+            let status = if wallet.status == WalletStatus::Detached.as_str() {
+                // A detached wallet stays detached, also when its positions are now closed: its
+                // last share was taken and its close takes none (CPY-33).
+                WalletStatus::Detached
+            } else if input.close_positions || in_flight {
+                // Closing; or a copy in flight: the housekeeping unfollows again once it lands
+                // (CPY-18, CPY-28).
                 WalletStatus::Unfollowing
             } else {
                 // The positions become the copier's own: the last profit share is taken now
@@ -99,16 +111,15 @@ impl UseCases {
         if let Ok(amount) = i64::try_from(funds)
             && amount > 0
         {
-            self.accounts
-                .refund(
-                    tx,
-                    wallet.copier_id,
-                    wallet.id,
-                    wallet.asset_id,
-                    amount,
-                    &format!("copy-refund:{}", wallet.id),
-                )
-                .await?;
+            self.pay_out(
+                tx,
+                wallet.copier_id,
+                wallet.id,
+                wallet.asset_id,
+                amount,
+                &format!("copy-refund:{}", wallet.id),
+            )
+            .await?;
         }
         Ok(copy_wallets::set_status(
             tx.conn(),

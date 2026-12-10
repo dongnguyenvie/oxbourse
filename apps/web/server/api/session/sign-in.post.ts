@@ -1,5 +1,10 @@
 import { defineEventHandler, readBody } from 'h3';
-import { signInWithGoogle, verifyEmailOtp } from '~/core/api/__generated__/server/auth/auth';
+import {
+  signInWithGoogle,
+  signInWithPassword,
+  signUpWithPassword,
+  verifyEmailOtp,
+} from '~/core/api/__generated__/server/auth/auth';
 import { restoreAccount } from '~/core/api/__generated__/server/users/users';
 import type { SessionResponse } from '~/core/api/__generated__/server/models';
 import { WebErrorCode } from '~/core/api/api-errors';
@@ -14,11 +19,13 @@ import { SIGN_IN_METHODS, type SignInMethod, type SignInRequest } from '~/core/s
 const SIGN_IN: Record<SignInMethod, (input: never, options: RequestInit) => Promise<SessionResponse>> = {
   emailOtp: verifyEmailOtp,
   google: signInWithGoogle,
+  password: signInWithPassword,
+  passwordSignUp: signUpWithPassword,
   restore: restoreAccount,
 };
 
 /**
- * POST /api/session/sign-in — finishes a member sign-in (verified email OTP or Google token) through the matching API operation, keeps the refresh token in the cookie and
+ * POST /api/session/sign-in — finishes a member sign-in (verified email OTP, Google token or email + password, ACC-199, ACC-200) through the matching API operation, keeps the refresh token in the cookie and
  * returns the access token.
  */
 export default defineEventHandler(async (event) => {

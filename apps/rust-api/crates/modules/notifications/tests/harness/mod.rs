@@ -116,7 +116,7 @@ pub fn marketing() -> Marketing {
         unsubscribe_secret: "unsub-secret-unit-tests".into(),
         webhook_secret: "hook-secret".into(),
         sns_topics: vec!["arn:aws:sns:us-east-1:1:topic".into()],
-        from: "Boilerplate <news@test.dev>".into(),
+        from: "Oxbourse <news@test.dev>".into(),
         public_web_url: "https://app.test".into(),
         public_api_url: "https://api.test".into(),
     }

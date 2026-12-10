@@ -1,6 +1,7 @@
 import { Body, Container, Head, Hr, Html, Link, Preview, Section, Text } from '@react-email/components';
 import type { ReactNode } from 'react';
 import { theme } from '../theme';
+import { BrandMasthead } from './brand-masthead';
 
 /**
  * Carried by every template.
@@ -48,8 +49,8 @@ export function Layout({
   children,
   footNote,
   manageNotificationsUrl,
-  brand = 'Boilerplate',
-  footerReason = 'You are receiving this because you have a Boilerplate account.',
+  brand = 'Oxbourse',
+  footerReason = 'You are receiving this because you have an Oxbourse account.',
   lang = 'en',
   manageNotificationsLabel = 'Manage notifications',
 }: LayoutProps) {
@@ -76,22 +77,9 @@ export function Layout({
             overflow: 'hidden',
           }}
         >
-          <Section style={{ padding: '20px 28px 0' }}>
-            <Text
-              style={{
-                margin: 0,
-                fontSize: 13,
-                letterSpacing: '0.08em',
-                textTransform: 'uppercase',
-                color: theme.color.brand,
-                fontWeight: 700,
-              }}
-            >
-              {brand}
-            </Text>
-          </Section>
+          <BrandMasthead brand={brand} />
 
-          <Section style={{ padding: '4px 28px 24px' }}>{children}</Section>
+          <Section style={{ padding: '20px 28px 24px' }}>{children}</Section>
 
           {footNote ? (
             <>

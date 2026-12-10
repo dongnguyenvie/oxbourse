@@ -9,7 +9,7 @@ use serde::Deserialize;
 use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
 
-use super::admin_schemas::{AdminLeadApplicationBody, meta};
+use super::admin_schemas::{AdminLeadApplicationResponse, meta};
 use crate::app::{AdminRejectLeadApplicationInput, UseCases};
 
 // The path of `adminRejectLeadApplication`.
@@ -37,7 +37,14 @@ pub struct AdminRejectLeadApplicationRequest {
     security(("adminBearer" = [])),
     params(AdminRejectLeadApplicationPath),
     request_body = AdminRejectLeadApplicationRequest,
-    responses((status = 200, description = "OK", body = AdminLeadApplicationBody))
+    responses(
+        (status = 200, description = "OK", body = AdminLeadApplicationResponse),
+        oxb_kernel_http::openapi::Unauthorized,
+        oxb_kernel_http::openapi::PermissionRequired,
+        (status = 404, description = "No such application: NOT_FOUND", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        (status = 409, description = "LEAD_APPLICATION_DECIDED", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::ValidationFailed
+    )
 )]
 pub(super) async fn admin_reject_lead_application(
     State(cases): State<Arc<UseCases>>,
@@ -45,7 +52,7 @@ pub(super) async fn admin_reject_lead_application(
     ctx: RequestContext,
     Path(path): Path<AdminRejectLeadApplicationPath>,
     Json(body): Json<AdminRejectLeadApplicationRequest>,
-) -> HttpResult<Json<AdminLeadApplicationBody>> {
+) -> HttpResult<Json<AdminLeadApplicationResponse>> {
     let out = cases
         .admin_reject_lead_application(
             &admin,

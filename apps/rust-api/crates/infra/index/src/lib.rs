@@ -47,6 +47,9 @@ pub const INDEX_MAX_JUMP_BPS: u32 = 500;
 /// Default `INDEX_BREAKER_RESET_MS`: consecutive passing steps that reset a tripped breaker
 /// (MKD-14).
 pub const INDEX_BREAKER_RESET_MS: i64 = 5_000;
+/// Default `INDEX_MAX_SKEW_MS`: the live service drops a feed tick stamped further than this
+/// ahead of its clock (MKD-5).
+pub const INDEX_MAX_SKEW_MS: i64 = 5_000;
 
 /// Index failure.
 #[derive(Debug, thiserror::Error)]
@@ -85,6 +88,9 @@ pub struct IndexConfig {
     /// `INDEX_BREAKER_RESET_MS`: consecutive passing steps that reset the breaker, in ms
     /// (MKD-14).
     pub breaker_reset_ms: i64,
+    /// `INDEX_MAX_SKEW_MS`: how far a feed timestamp may be ahead of the service clock before
+    /// the live service drops the tick, in ms (MKD-5). A replay has no clock and ignores it.
+    pub max_skew_ms: i64,
 }
 
 impl IndexConfig {
@@ -105,6 +111,7 @@ impl Default for IndexConfig {
             weights: BTreeMap::new(),
             max_jump_bps: INDEX_MAX_JUMP_BPS,
             breaker_reset_ms: INDEX_BREAKER_RESET_MS,
+            max_skew_ms: INDEX_MAX_SKEW_MS,
         }
     }
 }
@@ -262,8 +269,10 @@ pub fn normalize_symbol(pair: &str) -> String {
 
 /// Where index ticks are kept and read back: binary rounds are priced (BIN-3) and the mark price
 /// is computed (RSK-1) on them.
-// async_trait on a `Result`-returning trait trips this lint (false positive).
-#[allow(clippy::double_must_use)]
+#[allow(
+    clippy::double_must_use,
+    reason = "false positive of async_trait on a method that returns a Result"
+)]
 #[async_trait]
 pub trait IndexLog: Send + Sync {
     /// Appends `tick`; a tick whose id is already stored is not added again.

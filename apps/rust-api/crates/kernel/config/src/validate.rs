@@ -18,8 +18,12 @@ impl Config {
     pub(crate) fn validate(&self) -> Vec<ConfigError> {
         let mut errs = Vec::new();
         if self.is_production() {
+            // ACC-197: the OTP secret only matters while emailed codes are on.
             let required: [(&'static str, bool); 6] = [
-                ("AUTH_OTP_SECRET", self.auth.otp_secret.is_none()),
+                (
+                    "AUTH_OTP_SECRET",
+                    self.auth.email_code_enabled && self.auth.otp_secret.is_none(),
+                ),
                 ("APP_ENCRYPTION_KEY", self.auth.encryption_key.is_none()),
                 (
                     "MARKETING_UNSUBSCRIBE_SECRET",
@@ -67,12 +71,20 @@ impl Config {
                     reason: "issues demo money; production never runs the faucet (FCT-2)".into(),
                 });
             }
-            if self.mail.smtp_host.is_empty() {
+            // With emailed codes off (ACC-197) no mail carries a code, so a deployment without
+            // email delivery may log its mails.
+            if self.auth.email_code_enabled && self.mail.smtp_host.is_empty() {
                 errs.push(ConfigError::Required {
                     var: "SMTP_HOST",
                     when: "in production (an empty one logs mails, one-time codes included)",
                 });
             }
+        }
+        if !self.auth.password_enabled && !self.auth.email_code_enabled {
+            errs.push(ConfigError::Refused {
+                var: "AUTH_PASSWORD_ENABLED",
+                reason: "is false and so is AUTH_EMAIL_CODE_ENABLED: members could not sign in; turn at least one on (ACC-197)".into(),
+            });
         }
         self.validate_runtime(&mut errs);
         if self.drivers.deploy_mode == DeployMode::Cluster {
@@ -157,6 +169,7 @@ impl Config {
             ("INDEX_QUORUM", m.index_quorum > 0),
             ("INDEX_MAX_JUMP_BPS", m.index_max_jump_bps > 0),
             ("INDEX_BREAKER_RESET_MS", m.index_breaker_reset_ms > 0),
+            ("INDEX_MAX_SKEW_MS", m.index_max_skew_ms > 0),
         ] {
             if !ok {
                 errs.push(ConfigError::Refused {
@@ -211,6 +224,11 @@ impl Config {
             "SPOT_PLACE_TTL_S",
             !self.engine.spot_place_ttl.is_zero(),
         );
+        positive(
+            errs,
+            "FUTURES_PLACE_TTL_S",
+            !self.engine.futures_place_ttl.is_zero(),
+        );
         for (var, bps) in [
             ("LIQ_FEE_BPS", self.engine.liq_fee_bps),
             ("LIQ_PARTIAL_BPS", self.engine.liq_partial_bps),
@@ -244,6 +262,16 @@ impl Config {
             self.realtime.max_sockets_per_member > 0,
         );
         positive(errs, "WS_CLIENT_QUEUE", self.realtime.client_queue > 0);
+        positive(
+            errs,
+            "API_RATE_ORDER_LIMIT",
+            self.limits.api_rate_order_limit > 0,
+        );
+        positive(
+            errs,
+            "API_RATE_OTHER_LIMIT",
+            self.limits.api_rate_other_limit > 0,
+        );
         positive(errs, "WS_SLOW_MS", !self.realtime.slow_after.is_zero());
         positive(
             errs,

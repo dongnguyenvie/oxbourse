@@ -1,5 +1,9 @@
 import { ErrorCode } from '@repo/core';
-import { requestStepUpOtp, verifyStepUpOtp } from '~/core/api/__generated__/member/auth/auth';
+import {
+  requestStepUpOtp,
+  verifyStepUpOtp,
+  verifyStepUpPassword,
+} from '~/core/api/__generated__/member/auth/auth';
 import { RequestStepUpOtpRequestLocale } from '~/core/api/__generated__/member/models';
 import { errorFailure, type ActionResult, type ApiFailure } from '~/core/api/api-errors';
 import { ref } from 'vue';
@@ -28,8 +32,9 @@ function finish(passed: boolean) {
 
 /**
  * SEC-9: money-moving and security operations (API key creation, email change, identity
- * unlink) answer `STEP_UP_REQUIRED` until this session verifies an email code. `withStepUp`
- * runs the call, and on that answer asks for the code in `AuthStepUpDialog` and runs it once more.
+ * unlink) answer `STEP_UP_REQUIRED` until this session verifies an email code, or, with codes off
+ * (ACC-197), re-enters its password (ACC-202). `withStepUp` runs the call, and on that answer asks
+ * for the proof in `AuthStepUpDialog` and runs it once more.
  */
 export function useStepUp() {
   const { locale } = useI18n();
@@ -74,5 +79,19 @@ export function useStepUp() {
     }
   }
 
-  return { open, pending, withStepUp, requestCode, verifyCode, cancel: () => finish(false) };
+  /** Re-enters the password (codes off); on success the waiting call runs again. */
+  async function verifyPassword(password: string): Promise<ApiFailure | null> {
+    pending.value = true;
+    try {
+      await verifyStepUpPassword({ password });
+      finish(true);
+      return null;
+    } catch (e) {
+      return errorFailure(e);
+    } finally {
+      pending.value = false;
+    }
+  }
+
+  return { open, pending, withStepUp, requestCode, verifyCode, verifyPassword, cancel: () => finish(false) };
 }

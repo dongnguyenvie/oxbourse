@@ -1,5 +1,6 @@
 //! `adminReconciliationRuns`: `GET /v1/admin/ledger/reconciliation-runs` (LED-50, XAD-31).
 
+use oxb_kernel_core::paging::first;
 use std::sync::Arc;
 
 use axum::extract::State;
@@ -10,7 +11,6 @@ use serde::Deserialize;
 use utoipa::IntoParams;
 
 use super::admin_schemas::{PageReconciliationRunBody, meta};
-use super::schemas::invalid;
 use crate::app::UseCases;
 
 // The query of `adminReconciliationRuns`.
@@ -52,9 +52,7 @@ pub(super) async fn admin_reconciliation_runs(
             PermissionKey::ExchangeLedgerRead,
         )
         .await?;
-    if !(1..=100).contains(&q.first) {
-        return Err(invalid("query.first", "expected number between 1 and 100").into());
-    }
+    first(q.first)?;
     let page = cases
         .reconciliation_runs(&PageInput {
             first: q.first,

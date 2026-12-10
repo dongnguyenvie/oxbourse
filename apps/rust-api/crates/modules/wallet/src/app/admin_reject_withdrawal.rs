@@ -45,7 +45,7 @@ impl UseCases {
         self.audit
             .write(
                 &mut tx,
-                audit_event(AUDIT_REJECT, admin_id, &before, &w, meta),
+                audit_event(AUDIT_REJECT, admin_id, &before, &w, meta)?,
             )
             .await
             .map_err(AppError::internal)?;
@@ -54,9 +54,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: adminRejectWithdrawal releases the hold once, refuses a closed one"]
-    fn admin_reject_withdrawal_rules() {}
-}
+// Tested in `crates/app/tests/wallet_ops_flows.rs` (OXB-15.37, ENG-442, ENG-444).

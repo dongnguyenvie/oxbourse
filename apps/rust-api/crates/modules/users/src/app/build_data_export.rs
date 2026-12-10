@@ -16,7 +16,7 @@ use crate::domain::jobs::{
 use crate::domain::{User, contact_email};
 
 /// `README.txt` of the archive, word for word (a client and support rely on it).
-const EXPORT_README: &str = "Boilerplate: a copy of your personal data
+const EXPORT_README: &str = "Oxbourse: a copy of your personal data
 
 account.json                 your account and linked sign-in methods
 consents.json                the documents you accepted
@@ -105,7 +105,7 @@ impl UseCases {
             .await
             .map_err(|e| retry(e.into()))?;
         self.notify_export_ready(&member, expires_at).await;
-        tracing::info!(export_id, bytes = body.len(), "data_export_ready");
+        tracing::info!(export_id, bytes = body.len(), "users: data export ready");
         Ok(())
     }
 
@@ -126,7 +126,7 @@ impl UseCases {
         );
         data.insert("locale".into(), json!(locale));
         if let Err(e) = self.mail.send("data-export-ready", to, &data).await {
-            tracing::warn!(member_id = %member.id, error = %e, "data_export_mail_failed");
+            tracing::warn!(member_id = %member.id, error = %e, "users: data export mail failed");
         }
     }
 

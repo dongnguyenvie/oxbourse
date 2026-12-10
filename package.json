@@ -19,6 +19,7 @@
     "gen:page": "node scripts/gen/index.mjs web:page",
     "gen:feature": "node scripts/gen/index.mjs web:feature",
     "gen:check": "node scripts/gen/check.mjs",
+    "gen:test": "node --test scripts/gen/tests/*.test.mjs",
     "task": "node packages/repo-skills/scripts/task.mjs",
     "skills:link": "node packages/repo-skills/scripts/link-skills.mjs",
     "format:check": "prettier --check .",
@@ -26,6 +27,7 @@
     "generate": "pnpm --filter @repo/core build && pnpm --filter @repo/email build && pnpm --filter @repo/email export:rust && pnpm --filter rust-api openapi && pnpm --filter web api:generate",
     "check:generated": "node scripts/check-generated.mjs",
     "check:docs": "node scripts/check-doc-anchors.mjs",
+    "test:docs": "node --test scripts/check-docs.test.mjs",
     "check:i18n": "node scripts/check-web-i18n.mjs",
     "check:api:web": "node scripts/check-web-api.mjs",
     "check:deps": "node scripts/check-web-deps.mjs",
@@ -45,7 +47,9 @@
     "gates:spec": "pnpm lint:spec && pnpm check:docs",
     "gates:docs": "pnpm check:docs && pnpm lint:spec",
     "gates:rust": "pnpm check:rust && pnpm --filter rust-api check:lint-profile && pnpm --filter rust-api check:deny && pnpm lint:names && pnpm format:check",
-    "gates:infra": "pnpm gen:check && pnpm lint:names && pnpm format:check && pnpm task check"
+    "gates:infra": "pnpm gen:test && pnpm gen:check && pnpm lint:names && pnpm format:check && pnpm task check",
+    "test:rust": "node apps/rust-api/tools/test_rust/test-rust.mjs",
+    "test:rust:full": "node apps/rust-api/tools/test_rust/test-rust.mjs --full"
   },
   "devDependencies": {
     "@ls-lint/ls-lint": "^2.3.1",

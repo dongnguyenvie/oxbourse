@@ -3,7 +3,7 @@ title: "OXB-9.10 Benchmark: mirroring latency for 1000 copiers"
 id: OXB-9.10
 kind: phase
 plan: OXB-9
-status: blocked
+status: done
 area: rust
 model: sonnet
 brainstorm: no
@@ -13,11 +13,12 @@ branch: task/oxb-9-10
 blocked_by: [OXB-9.3, OXB-9.13]
 specs: [CPY-24]
 created: 2026-12-09
-updated: "2026-12-09"
+updated: "2026-12-10"
 order: 10
 started: "2026-12-09"
 minutes: 0
 rerun: yes
+finished: "2026-12-10"
 ---
 
 # OXB-9.10 Benchmark: mirroring latency for 1000 copiers
@@ -75,3 +76,4 @@ Run: `BENCH_DATABASE_URL=postgres://postgres:pw@localhost:5432/bench cargo bench
 - 2026-12-09 todo → in-progress (Dong Nguyen)
 - 2026-12-09 in-progress → done (Dong Nguyen) in 0m: Bench binary (benches/mirror_latency.rs) with mock venue on real Postgres; CPY-24 NOT met: p99 ~410-510 ms for 1000 copiers (pool 50/20), bottleneck is DB commits across 1000 copier txs; gap and fixes in Notes.
 - 2026-12-09 done → blocked (Dong Nguyen): waiting for OXB-9.13
+- 2026-12-10 blocked → done (Dong Nguyen): Work landed since (plans 2-14 on master); closed by OXB-15 triage.

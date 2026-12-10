@@ -1,4 +1,5 @@
 use oxb_kernel_core::AppError;
+use oxb_kernel_http::MemberPrincipal;
 use uuid::Uuid;
 
 use super::{UseCases, member_uuid};
@@ -9,14 +10,14 @@ impl UseCases {
     /// the change flags the member's withdrawals `SECURITY_CHANGE` for 24 h (WAL-26).
     pub async fn remove_withdraw_address(
         &self,
-        user_id: &str,
-        session_id: &str,
+        principal: &MemberPrincipal,
         id: &str,
     ) -> Result<(), AppError> {
+        let user_id = principal.user_id.as_str();
         let member = member_uuid(user_id)?;
         let not_found = || address_not_found();
         let id = Uuid::parse_str(id).map_err(|_| not_found())?;
-        self.require_step_up(user_id, session_id).await?;
+        self.guards.require_step_up(principal).await?;
         let now = self.clock.now();
         let mut tx = self.db.begin().await?;
         self.repo.lock_settings(tx.conn(), member, now).await?;
@@ -29,9 +30,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: removeWithdrawAddress removes only the member's own address"]
-    fn remove_withdraw_address_rules() {}
-}
+// Tested in `crates/app/tests/wallet_ops_flows.rs` (OXB-15.37, ENG-442, ENG-444).

@@ -450,7 +450,12 @@ mod tests {
         assert!(c.is_production());
         assert!(c.warn_single_replica());
 
-        let err = cfg(&[("APP_ENV", "production"), ("SMTP_HOST", "")]).unwrap_err();
+        let err = cfg(&[
+            ("APP_ENV", "production"),
+            ("SMTP_HOST", ""),
+            ("AUTH_EMAIL_CODE_ENABLED", "true"),
+        ])
+        .unwrap_err();
         let v = vars_of(&err);
         for var in [
             "AUTH_OTP_SECRET",
@@ -491,6 +496,41 @@ mod tests {
     }
 
     #[test]
+    fn auth_method_flags() {
+        // ACC-197: password on, codes off by default.
+        let c = cfg(&[]).unwrap();
+        assert!(c.auth.password_enabled);
+        assert!(!c.auth.email_code_enabled);
+        // both off refuses boot, naming the variable
+        let err = cfg(&[
+            ("AUTH_PASSWORD_ENABLED", "false"),
+            ("AUTH_EMAIL_CODE_ENABLED", "false"),
+        ])
+        .unwrap_err();
+        assert_eq!(vars_of(&err), ["AUTH_PASSWORD_ENABLED"]);
+        let c = cfg(&[
+            ("AUTH_PASSWORD_ENABLED", "false"),
+            ("AUTH_EMAIL_CODE_ENABLED", "true"),
+        ])
+        .unwrap();
+        assert!(!c.auth.password_enabled && c.auth.email_code_enabled);
+        assert_eq!(
+            vars_of(&cfg(&[("AUTH_EMAIL_CODE_ENABLED", "maybe")]).unwrap_err()),
+            ["AUTH_EMAIL_CODE_ENABLED"]
+        );
+        // with codes off, production needs neither the OTP secret nor SMTP
+        let mut p = prod();
+        p.retain(|(k, _)| *k != "AUTH_OTP_SECRET" && *k != "SMTP_HOST");
+        p.push(("SMTP_HOST", ""));
+        assert!(cfg(&p).is_ok());
+        p.push(("AUTH_EMAIL_CODE_ENABLED", "true"));
+        assert_eq!(
+            vars_of(&cfg(&p).unwrap_err()),
+            ["AUTH_OTP_SECRET", "SMTP_HOST"]
+        );
+    }
+
+    #[test]
     fn production_refuses_the_sample_jwt_key() {
         let sample = "LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUlJQklqQU5CZ2txaGtpRzl3MEJBUUVGQUFPQ0FROEFNSUlCQ2dLQ0FRRUF0VjNyNEhVT3VwQ0RxRHVKUkFpRgo4TVRsWkVmbnJFQlZSYXZ4SEdncmRkYk4wOWthMnBCQmtreFd3ZG0wTE1CK1VRK0hISDdXZzFQL1FsVS9jQTRzCmo1WjdENlZKRllUWkFyYS9ULzhnQ2x4Vzg4dUdER25PWEVULzFodkpLbUhPVTdibnlLeDc5VlZwalQzdTFRRkYKQmdyeWdTbWZXUWROeXp0L0tEd1BBQmRUaSt5Y0ZDSGRSaGNHVENST2VOcEtzN3BaNHNFNXFmb2pEODcyeHRENAo4ampvZnQrTDN3NDFnVTlHMWFHNFFmZ0d1cnkwOFJOQUo1ZkpQcDVTYWhmU2EydU53dG42SytycEs3MThocVVMCmVoYUtGZTl4ZW5OaU1RRytCMXBjbDRKWHZkZmNWZSswaXMvOEs0ZlFpM0d3a0FOT213OHNrMFcvNllPMGdFM1UKVFFJREFRQUIKLS0tLS1FTkQgUFVCTElDIEtFWS0tLS0tCg==";
         let mut p = prod();
@@ -509,6 +549,13 @@ mod tests {
         assert!(cfg(&[("PASSWORD_HASH_CONCURRENCY", "-1")]).is_err());
         let c = cfg(&[("PASSWORD_HASH_CONCURRENCY", "3")]).unwrap();
         assert_eq!(c.limits.password_hash_concurrency, 3);
+        assert!(cfg(&[("API_RATE_ORDER_LIMIT", "0")]).is_err());
+        assert!(cfg(&[("API_RATE_OTHER_LIMIT", "0")]).is_err());
+        let c = cfg(&[]).unwrap();
+        assert_eq!(
+            (c.limits.api_rate_order_limit, c.limits.api_rate_other_limit),
+            (100, 20)
+        );
         assert_eq!(
             c.limits.password_hash_max_wait,
             std::time::Duration::from_secs(2)

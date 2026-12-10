@@ -21,6 +21,19 @@ pub(crate) fn trim(d: String) -> String {
     t.to_owned()
 }
 
+/// A market's last 24 hours of trades (FUT-24), decimals as text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Stats24h {
+    /// From the first trade price of the window to the last, percent with 2 decimals.
+    pub price_change_pct: String,
+    pub high: String,
+    pub low: String,
+    /// Base quantity.
+    pub volume: String,
+    /// Quote value.
+    pub quote_volume: String,
+}
+
 /// A perp market.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FuturesMarket {
@@ -39,6 +52,8 @@ pub struct FuturesMarket {
     pub status: MarketStatus,
     pub last_price: Option<String>,
     pub mark_price: Option<String>,
+    /// The last 24 hours (FUT-24); filled by `listFuturesMarkets`.
+    pub stats_24h: Option<Stats24h>,
 }
 
 /// One risk-limit tier of a perp market (RSK-6, RSK-50). Amounts are settle-asset decimals.
@@ -84,6 +99,7 @@ impl FuturesMarket {
             status: m.status,
             last_price: m.last_price.map(|p| p.normalize().to_string()),
             mark_price: mark.map(|t| m.price(t).to_string()),
+            stats_24h: None,
         }
     }
 }

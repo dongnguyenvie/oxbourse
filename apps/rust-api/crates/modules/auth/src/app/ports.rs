@@ -144,7 +144,34 @@ pub trait Repository: Send + Sync {
         email: &str,
     ) -> Result<bool, DbError>;
 
-    /// Deletes the sessions, identities and consents rows of a member.
+    /// Marks an identity's email as verified (a code sign-in proved the inbox, ACC-203).
+    async fn mark_identity_verified(
+        &self,
+        conn: Conn<'_>,
+        id: &str,
+        now: DateTime<Utc>,
+    ) -> Result<(), DbError>;
+
+    /// The member's password hash (ACC-196), or `None` when no password is set.
+    async fn find_password_hash(
+        &self,
+        conn: Conn<'_>,
+        user_id: &str,
+    ) -> Result<Option<String>, DbError>;
+
+    /// Sets or replaces the member's password hash.
+    async fn set_password_hash(
+        &self,
+        conn: Conn<'_>,
+        user_id: &str,
+        hash: &str,
+        now: DateTime<Utc>,
+    ) -> Result<(), DbError>;
+
+    /// Removes the member's password; `true` when there was one.
+    async fn delete_password_hash(&self, conn: Conn<'_>, user_id: &str) -> Result<bool, DbError>;
+
+    /// Deletes the sessions, identities, consents and password rows of a member.
     async fn purge_member(&self, conn: Conn<'_>, user_id: &str) -> Result<(), DbError>;
 }
 

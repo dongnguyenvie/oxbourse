@@ -26,9 +26,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: getSpotOrder rules (SPT-12)"]
-    fn get_spot_order_rules() {}
-}
+// Tested through the router in `crates/app/tests/spot_flows.rs` (OXB-15.32, ENG-444).

@@ -13,7 +13,7 @@
 //! After a member order's fill, the member's resting reduce-only orders the
 //! new position leaves too large are cancelled once the record is committed (FUT-10).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -23,19 +23,21 @@ use oxb_kernel_db::{Db, Tx};
 use uuid::Uuid;
 
 use super::gateway::{market_of, minor, position_of, risk_spec};
-use super::risk_loop::reduce_only_excess_on;
+use super::hedge::SideLocks;
+use super::risk_loop::excess_on;
 use super::streams::{Outbox, TradeUpdate};
-use super::triggers::{expire_armed_tp_sl, expire_unfilled_children};
+use super::triggers::{expire_armed_tp_sl, expire_unfilled_children, queue};
 use super::{
     EntryKind, Funds, FundsAccount, FundsEntry, FundsPosting, FuturesOrder, FuturesPosition,
     LedgerSide, Matching, Risk,
 };
 use crate::domain::position::fee_on;
 use crate::domain::{
-    Answer, EngineEvent, FEES_ACCOUNT, Fill, LiqAccount, LiquidationFill, MarginType, Market,
-    Outcome, PositionSide, PositionState, Settlement, Side, WalletCover, fund_shortfall,
-    hedge_split, hold_reference, initial_margin, insurance_account, is_liquidation_order,
-    liquidation_key, pnl_account, settle_fill, stored_order_id, wallet_cover,
+    Answer, ENGINE_UNAVAILABLE, EngineEvent, FEES_ACCOUNT, Fill, LiqAccount, LiquidationFill,
+    MarginType, Market, Outcome, PositionSide, PositionState, Settlement, Side, WalletCover,
+    bookless_reason, fund_shortfall, hedge_split, hold_reference, initial_margin,
+    insurance_account, is_liquidation_order, liquidation_key, pnl_account, release_key,
+    settle_fill, stored_order_id, wallet_cover,
 };
 use crate::infra::{self, NewTrade, OrderRow};
 
@@ -76,6 +78,36 @@ fn id_of(order: u64) -> Result<i64, AppError> {
     i64::try_from(order).map_err(AppError::internal)
 }
 
+/// True for a status of an order still working (`futures_orders` statuses before an end).
+fn is_open(status: &str) -> bool {
+    matches!(
+        status,
+        "untriggered" | "pending" | "new" | "partially_filled"
+    )
+}
+
+/// Rejects `id` with `reason` when it is still `pending`, releases its hold, queues its frame and
+/// expires its attached TP/SL (FUT-8), in `tx` (FUT-12): the gateway, the projector and the sweep
+/// all end a bookless order here, and the second of them finds it no longer `pending`.
+pub(crate) async fn reject_and_release(
+    funds: &dyn Funds,
+    tx: &mut Tx<'_>,
+    outbox: &mut Outbox,
+    id: i64,
+    reason: &str,
+    now: chrono::DateTime<chrono::Utc>,
+) -> Result<bool, AppError> {
+    let Some(hold) = infra::reject_pending(tx, id, reason, now).await? else {
+        return Ok(false);
+    };
+    if let Some(hold) = hold {
+        funds.release(tx, hold, &release_key(id)).await?;
+    }
+    queue(tx, outbox, id).await?;
+    expire_unfilled_children(funds, tx, outbox, id, now).await?;
+    Ok(true)
+}
+
 /// One side of a fill as it settled.
 struct SideSettled {
     fee: i128,
@@ -102,7 +134,10 @@ struct Leg {
 
 impl Projector {
     /// The projector of `shard`.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "a constructor takes each shared component and port by name"
+    )]
     pub fn new(
         db: Db,
         clock: Arc<dyn Clock>,
@@ -218,9 +253,7 @@ impl Projector {
         hold: Option<Option<Uuid>>,
     ) -> Result<(), AppError> {
         if let Some(Some(hold)) = hold {
-            self.funds
-                .release(tx, hold, &format!("futures:order:{id}:release"))
-                .await?;
+            self.funds.release(tx, hold, &release_key(id)).await?;
         }
         Ok(())
     }
@@ -238,12 +271,11 @@ impl Projector {
         let events = match &answer.outcome {
             Outcome::Events(events) => events,
             Outcome::UnknownSymbol | Outcome::Malformed => {
-                // a place command that reached no book: no engine event closes its hold
+                // a place command that reached no book: no engine event closes its hold. An order
+                // whose `command_seq` is not stored yet is the sweep's (FUT-12).
+                let reason = bookless_reason(&answer.outcome).unwrap_or(ENGINE_UNAVAILABLE);
                 if let Some(id) = infra::pending_by_command(tx, shard, seq).await? {
-                    let hold = infra::reject_pending(tx, id, "unknown_symbol", now).await?;
-                    self.release(tx, id, hold).await?;
-                    self.queue_order(tx, outbox, id).await?;
-                    expire_unfilled_children(self.funds.as_ref(), tx, outbox, id, now).await?;
+                    reject_and_release(self.funds.as_ref(), tx, outbox, id, reason, now).await?;
                 }
                 return Ok(());
             }
@@ -258,6 +290,47 @@ impl Projector {
             )));
         };
         let market = market_of(&row)?;
+        // FUT-21: the record's position rows by (member, side), then its order rows by id
+        let rows = self.lock_record(tx, &market, events).await?;
+        // a liquidation order is applied once (RSK-28): a later record carrying the same order id
+        // is its close stored twice, whose fills settle on neither side
+        let mut replayed = BTreeSet::new();
+        for event in events {
+            if let EngineEvent::Accepted { order } = *event
+                && is_liquidation_order(order)
+                && !infra::record_liquidation_order(tx, stored_order_id(order), symbol, shard, seq)
+                    .await?
+            {
+                tracing::error!(
+                    alert = "futures_liquidation_duplicate",
+                    shard,
+                    seq,
+                    symbol,
+                    order = order & crate::domain::MAX_ORDER_ID,
+                    "futures projector: a liquidation close stored twice; its fills are not settled"
+                );
+                replayed.insert(order);
+            }
+        }
+        // a member order is placed once (FUT-22): a later record carrying its place again (the
+        // command stored twice, past the log's duplicate window) is a replay, none of whose
+        // events of that order applies
+        for event in events {
+            if let EngineEvent::Accepted { order } | EngineEvent::Rejected { order, .. } = *event
+                && !is_liquidation_order(order)
+                && infra::record_place(tx, id_of(order)?, shard, seq).await? == Some(false)
+            {
+                tracing::error!(
+                    alert = "futures_place_replayed",
+                    shard,
+                    seq,
+                    symbol,
+                    order,
+                    "futures projector: a place command stored twice; the copy changes nothing"
+                );
+                replayed.insert(order);
+            }
+        }
         let mut touched = BTreeSet::new();
         for (index, event) in events.iter().enumerate() {
             match *event {
@@ -269,11 +342,25 @@ impl Projector {
                 | EngineEvent::Cancelled { order, .. }
                 | EngineEvent::Done { order }
                     if is_liquidation_order(order) => {}
+                // the copy of a replayed place rests in the book: cancelled once the record is
+                // committed, its row left as the first record made it (FUT-22)
+                EngineEvent::Rested { order } if replayed.contains(&order) => {
+                    if let Some(row) = rows.get(&id_of(order)?) {
+                        cancels.push((market.symbol.clone(), order, row.member_id));
+                    }
+                }
+                EngineEvent::Accepted { order }
+                | EngineEvent::Rejected { order, .. }
+                | EngineEvent::Cancelled { order, .. }
+                | EngineEvent::Done { order }
+                    if replayed.contains(&order) => {}
                 EngineEvent::Accepted { order } => {
                     infra::accept(tx, id_of(order)?, shard, seq, now).await?;
                     touched.insert(id_of(order)?);
                 }
                 EngineEvent::Rejected { order, reason } => {
+                    // An order the sweep already rejected and released (a place command stored
+                    // after its deadline, `deadline_passed`, FUT-12) is not open: no-op.
                     let id = id_of(order)?;
                     let hold = infra::close(tx, id, "rejected", Some(reason), now).await?;
                     self.release(tx, id, hold).await?;
@@ -281,6 +368,45 @@ impl Projector {
                     touched.insert(id);
                 }
                 EngineEvent::Fill(f) => {
+                    if self.unsettled(tx, &replayed, &f).await? {
+                        // settles neither side (FUT-22); a member order on the other side keeps
+                        // the size the book took from it
+                        tracing::error!(
+                            alert = "futures_fill_unsettled",
+                            shard,
+                            seq,
+                            symbol,
+                            maker = f.maker_order,
+                            taker = f.taker_order,
+                            "futures projector: a fill of a replayed order; neither side settles"
+                        );
+                        for order in [f.maker_order, f.taker_order] {
+                            if is_liquidation_order(order) || replayed.contains(&order) {
+                                continue;
+                            }
+                            let id = id_of(order)?;
+                            if infra::order_for_update(tx, id)
+                                .await?
+                                .is_some_and(|o| is_open(&o.status))
+                            {
+                                infra::add_fill(
+                                    tx,
+                                    id,
+                                    &market.quantity(f.lots).to_string(),
+                                    &market
+                                        .amount(
+                                            i128::try_from(f.quote).map_err(AppError::internal)?,
+                                        )
+                                        .to_string(),
+                                    "0",
+                                    now,
+                                )
+                                .await?;
+                                touched.insert(id);
+                            }
+                        }
+                        continue;
+                    }
                     self.fill(tx, outbox, cancels, &market, shard, seq, index, &f)
                         .await?;
                     for order in [f.maker_order, f.taker_order] {
@@ -297,8 +423,11 @@ impl Projector {
                     let id = id_of(order)?;
                     let hold = infra::close(tx, id, status.as_str(), None, now).await?;
                     self.release(tx, id, hold).await?;
-                    // the TP/SL of an order that ends unfilled go with it (FUT-8)
-                    expire_unfilled_children(self.funds.as_ref(), tx, outbox, id, now).await?;
+                    // the TP/SL of an order that ends unfilled go with it (FUT-8); an order no
+                    // longer open (the copy of a replayed place, FUT-22) ended before
+                    if hold.is_some() {
+                        expire_unfilled_children(self.funds.as_ref(), tx, outbox, id, now).await?;
+                    }
                     touched.insert(id);
                 }
                 EngineEvent::Done { order } => {
@@ -316,6 +445,116 @@ impl Projector {
         Ok(())
     }
 
+    /// Locks what the record changes in the lock order of FUT-21, before it changes anything: the
+    /// position rows each fill side may settle on (a member order's side, and the other hedge
+    /// side a racing close may open; a liquidation order's side by its member's mode), by
+    /// (member, side), then the record's order rows and the open orders of its fill members on
+    /// the symbol, by id. Returns the record's member order rows, by id.
+    async fn lock_record(
+        &self,
+        tx: &mut Tx<'_>,
+        market: &Market,
+        events: &[EngineEvent],
+    ) -> Result<BTreeMap<i64, OrderRow>, AppError> {
+        let mut ids = BTreeSet::new();
+        for event in events {
+            match *event {
+                EngineEvent::Accepted { order }
+                | EngineEvent::Rejected { order, .. }
+                | EngineEvent::Rested { order }
+                | EngineEvent::Cancelled { order, .. }
+                | EngineEvent::Done { order } => {
+                    ids.insert(order);
+                }
+                EngineEvent::Fill(f) => {
+                    ids.insert(f.maker_order);
+                    ids.insert(f.taker_order);
+                }
+                EngineEvent::CancelRejected { .. } => {}
+            }
+        }
+        let ids = ids
+            .into_iter()
+            .filter(|&o| !is_liquidation_order(o))
+            .map(id_of)
+            .collect::<Result<Vec<_>, _>>()?;
+        let rows: BTreeMap<i64, OrderRow> = infra::orders_by_ids(tx, &ids)
+            .await?
+            .into_iter()
+            .map(|o| (o.id, o))
+            .collect();
+        let default_leverage =
+            i32::try_from(market.default_leverage()).map_err(AppError::internal)?;
+        let mut sides = SideLocks::new();
+        let mut members = BTreeSet::new();
+        for event in events {
+            let EngineEvent::Fill(f) = *event else {
+                continue;
+            };
+            for (order, member, side) in [
+                (f.maker_order, f.maker_member, f.taker_side.opposite()),
+                (f.taker_order, f.taker_member, f.taker_side),
+            ] {
+                if is_liquidation_order(order) {
+                    let position_side = super::hedge::side_of_direction(
+                        tx,
+                        member,
+                        PositionSide::closed_by(side) == PositionSide::Long,
+                    )
+                    .await?;
+                    sides
+                        .entry((member, position_side))
+                        .or_insert(default_leverage);
+                    members.insert(member);
+                    continue;
+                }
+                let Some(row) = rows.get(&id_of(order)?) else {
+                    continue;
+                };
+                let position_side = super::hedge::order_side(&row.position_side)?;
+                sides
+                    .entry((row.member_id, position_side))
+                    .or_insert(row.leverage);
+                if position_side.is_hedge() && position_side.closes(side) {
+                    sides
+                        .entry((row.member_id, position_side.opposite()))
+                        .or_insert(row.leverage);
+                }
+                members.insert(row.member_id);
+            }
+        }
+        super::hedge::lock_sides(tx, market, &sides).await?;
+        let members: Vec<Uuid> = members.into_iter().collect();
+        infra::lock_orders(tx, &ids, (&members, &market.symbol)).await?;
+        Ok(rows)
+    }
+
+    /// True when the fill settles neither side (FUT-22): one of its orders is a replay of this
+    /// record, or a member order the module has already ended (the copy of a replayed place met
+    /// in a later record, before its cancel reached the book).
+    async fn unsettled(
+        &self,
+        tx: &mut Tx<'_>,
+        replayed: &BTreeSet<u64>,
+        f: &Fill,
+    ) -> Result<bool, AppError> {
+        for order in [f.maker_order, f.taker_order] {
+            if replayed.contains(&order) {
+                return Ok(true);
+            }
+            if is_liquidation_order(order) {
+                continue;
+            }
+            if infra::order_for_update(tx, id_of(order)?)
+                .await?
+                .is_some_and(|o| !is_open(&o.status))
+            {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     /// Queues the `orders` frame of a member order (none for an id the module did not place).
     async fn queue_order(
         &self,
@@ -330,7 +569,10 @@ impl Projector {
     }
 
     /// Records a fill and settles both of its sides (FUT-13).
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "one fill, its place in the log and the outputs the record collects"
+    )]
     async fn fill(
         &self,
         tx: &mut Tx<'_>,
@@ -342,6 +584,42 @@ impl Projector {
         index: usize,
         f: &Fill,
     ) -> Result<(), AppError> {
+        // the liquidation side settles reduce-only (RSK-25); the other side settles the same lots,
+        // so one side of a fill is never booked without the other
+        let liquidation = if is_liquidation_order(f.taker_order) {
+            Some((f.taker_member, f.taker_side))
+        } else if is_liquidation_order(f.maker_order) {
+            Some((f.maker_member, f.taker_side.opposite()))
+        } else {
+            None
+        };
+        let capped;
+        let f = match liquidation {
+            Some((member, side)) => {
+                let lots = self
+                    .liquidation_lots(tx, market, member, side, f.lots)
+                    .await?;
+                if lots == 0 {
+                    tracing::error!(alert = "futures_fill_unsettled", shard, seq, member_id = %member,
+                        symbol = %market.symbol, "futures projector: liquidation fill on a position it does not close; neither side settles");
+                    return Ok(());
+                }
+                if lots < f.lots {
+                    tracing::error!(alert = "futures_fill_unsettled", shard, seq, member_id = %member,
+                        symbol = %market.symbol, lots, "futures projector: liquidation fill larger than the position; both sides settle the position's size");
+                    let quote = market
+                        .spec()
+                        .map_err(|e| AppError::internal(format!("{}: {e}", market.symbol)))?
+                        .value(f.ticks, lots)
+                        .ok_or_else(|| AppError::internal("futures liquidation overflow"))?;
+                    capped = Fill { lots, quote, ..*f };
+                    &capped
+                } else {
+                    f
+                }
+            }
+            None => f,
+        };
         let now = self.clock.now();
         let maker = self
             .settle_any(
@@ -438,7 +716,10 @@ impl Projector {
 
     /// Settles one side of a fill: a liquidation order's by RSK-25, a member order's by FUT-13
     /// followed by the FUT-10 check of the member's resting reduce-only orders.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "one fill side, its place in the log and the outputs the record collects"
+    )]
     async fn settle_any(
         &self,
         tx: &mut Tx<'_>,
@@ -452,7 +733,7 @@ impl Projector {
     ) -> Result<Option<SideSettled>, AppError> {
         if is_liquidation_order(order) {
             return self
-                .settle_liquidation(tx, outbox, market, f, order, member, side, at)
+                .settle_liquidation(tx, (outbox, cancels), market, f, order, member, side, at)
                 .await;
         }
         let settled = self
@@ -464,7 +745,7 @@ impl Projector {
         {
             let row = super::hedge::lock_side(tx, member, market, position_side, 1).await?;
             let position = position_of(&row)?;
-            for id in reduce_only_excess_on(
+            for id in excess_on(
                 tx,
                 self.risk.as_ref(),
                 market,
@@ -490,13 +771,43 @@ impl Projector {
         Ok(Some(settled))
     }
 
+    /// The lots a liquidation order's fill side of `lots` settles (RSK-25 reduce-only): at most
+    /// the size of the position it closes (the side it trades against for a hedge member,
+    /// RSK-53); 0 on a flat position or one on the other side.
+    async fn liquidation_lots(
+        &self,
+        tx: &mut Tx<'_>,
+        market: &Market,
+        member: Uuid,
+        side: Side,
+        lots: u64,
+    ) -> Result<u64, AppError> {
+        let leverage = i32::try_from(market.default_leverage()).map_err(AppError::internal)?;
+        let position_side = super::hedge::side_of_direction(
+            tx,
+            member,
+            PositionSide::closed_by(side) == PositionSide::Long,
+        )
+        .await?;
+        let row = super::hedge::lock_side(tx, member, market, position_side, leverage).await?;
+        let before = position_of(&row)?;
+        if before.side() != Some(side.opposite()) {
+            return Ok(0);
+        }
+        Ok(lots.min(before.lots()))
+    }
+
     /// Settles one fill side of a liquidation order (RSK-25): the position and one `liquidation`
-    /// entry; a shortfall of the fund alerts staff (RSK-22).
-    #[allow(clippy::too_many_arguments)]
+    /// entry; a shortfall of the fund alerts staff (RSK-22). The member's working orders the new
+    /// position leaves too large are cancelled once the record is committed (FUT-10, RSK-7).
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "one fill side, its place in the log and the outputs the record collects"
+    )]
     async fn settle_liquidation(
         &self,
         tx: &mut Tx<'_>,
-        outbox: &mut Outbox,
+        (outbox, cancels): (&mut Outbox, &mut Vec<Cancel>),
         market: &Market,
         f: &Fill,
         order_id: u64,
@@ -624,6 +935,17 @@ impl Projector {
             )
             .await?;
         }
+        for id in excess_on(
+            tx,
+            self.risk.as_ref(),
+            market,
+            (&after, position_side),
+            member,
+        )
+        .await?
+        {
+            cancels.push((market.symbol.clone(), id, member));
+        }
         insurance_shortfall(&market.symbol, s.shortfall);
         Ok(Some(SideSettled {
             fee: trading_fee,
@@ -640,7 +962,10 @@ impl Projector {
     /// fill is never larger than the position unless two closing orders raced; then the fill
     /// closes the position and the rest opens the other side (the fill's own direction, never a
     /// flip of a hedge position), the fee on the first leg.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "one fill side, its place in the log and the outputs the record collects"
+    )]
     async fn settle_side(
         &self,
         tx: &mut Tx<'_>,
@@ -724,7 +1049,10 @@ impl Projector {
     /// One leg of a fill side on the position of `leg.position_side` (FUT-13, RSK-53): the
     /// position, the order's fill and hold, and the ledger entry. Returns the realized `PnL` and
     /// what was taken from the hold.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "one leg of a fill side and the transaction it settles in"
+    )]
     async fn settle_leg(
         &self,
         tx: &mut Tx<'_>,

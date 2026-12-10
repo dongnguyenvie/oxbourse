@@ -1,0 +1,4 @@
+# Cases per `proptest!` property in a normal run (ENG-610). A value already in the environment wins:
+# the full run is `pnpm test:rust:full`, or `PROPTEST_CASES=256 cargo test --workspace`.
+[env]
+PROPTEST_CASES = "64"

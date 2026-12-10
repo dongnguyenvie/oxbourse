@@ -4,30 +4,22 @@
 
 use std::str::FromStr;
 
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::StatusCode;
 use chrono::{DateTime, Utc};
-use oxb_kernel_core::{AppError, FieldError};
-use oxb_kernel_http::{MemberAuth, PageInfoBody};
+use oxb_kernel_core::AppError;
+use oxb_kernel_http::PageInfoBody;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
-use uuid::Uuid;
 
-use crate::app::{FuturesBracket, FuturesMarket, FuturesOrder, FuturesPosition, FuturesTrade};
+use crate::app::{
+    FuturesBracket, FuturesMarket, FuturesOrder, FuturesPosition, FuturesTrade, Stats24h,
+};
 use crate::domain::{
     MarginType, MarketStatus, OrderStatus, OrderType, PositionSide, Side, TimeInForce, WorkingType,
 };
 
-/// The `Idempotency-Key` header name (XAP-2).
-pub const IDEMPOTENCY_KEY: &str = "Idempotency-Key";
-
-/// Largest page size.
-pub const FIRST_MAX: i64 = 100;
-
-/// Default page size.
-pub fn default_first() -> i64 {
-    20
-}
+pub use oxb_kernel_core::paging::default_first;
 
 // `FuturesOrderSide` on the wire.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, ToSchema)]
@@ -264,6 +256,35 @@ pub enum DirectionBody {
     Flat,
 }
 
+// The last 24 hours of one perp market (FUT-24). Decimals are strings.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[schema(as = Futures24hStats)]
+pub struct Futures24hStatsBody {
+    /// From the window's first trade price to its last, percent with 2 decimals (`-3.08`)
+    price_change_pct: String,
+    /// Highest trade price
+    high: String,
+    /// Lowest trade price
+    low: String,
+    /// Base quantity traded
+    volume: String,
+    /// Quote value traded
+    quote_volume: String,
+}
+
+impl From<Stats24h> for Futures24hStatsBody {
+    fn from(s: Stats24h) -> Self {
+        Self {
+            price_change_pct: s.price_change_pct,
+            high: s.high,
+            low: s.low,
+            volume: s.volume,
+            quote_volume: s.quote_volume,
+        }
+    }
+}
+
 // A perp market (FUT-1, FUT-11). Decimals are strings.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -291,6 +312,11 @@ pub struct FuturesMarketBody {
     last_price: Option<String>,
     #[schema(required = true)]
     mark_price: Option<String>,
+    /// The last 24 hours (FUT-24); `null` when the market did not trade in them, and in the
+    /// staff answer
+    #[serde(rename = "stats24h")]
+    #[schema(required = true)]
+    stats_24h: Option<Futures24hStatsBody>,
 }
 
 impl From<FuturesMarket> for FuturesMarketBody {
@@ -310,6 +336,7 @@ impl From<FuturesMarket> for FuturesMarketBody {
             status: m.status.into(),
             last_price: m.last_price,
             mark_price: m.mark_price,
+            stats_24h: m.stats_24h.map(Into::into),
         }
     }
 }
@@ -377,7 +404,8 @@ pub struct FuturesOrderBody {
     #[schema(inline)]
     status: StatusBody,
     /// The engine's reject reason, or why an untriggered order expired (`reduce_only`, `oco`,
-    /// `parent_ended`, `position_closed`, `liquidation`)
+    /// `parent_ended`, `position_closed`, `liquidation`, `market_reduce_only`,
+    /// `insufficient_margin`)
     #[schema(required = true)]
     reject_reason: Option<String>,
     /// The trigger price of a conditional order
@@ -423,6 +451,19 @@ impl From<FuturesOrder> for FuturesOrderBody {
             updated_at: o.updated_at,
             position_side: o.position_side.into(),
         }
+    }
+}
+
+// A single order answer (ENG-60, FUT-23): `{ order }`.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct FuturesOrderResponse {
+    pub order: FuturesOrderBody,
+}
+
+impl From<FuturesOrder> for FuturesOrderResponse {
+    fn from(o: FuturesOrder) -> Self {
+        Self { order: o.into() }
     }
 }
 
@@ -565,6 +606,19 @@ impl From<FuturesPosition> for FuturesPositionBody {
     }
 }
 
+// A single position answer (ENG-60, FUT-23): `{ position }`.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct FuturesPositionResponse {
+    pub position: FuturesPositionBody,
+}
+
+impl From<FuturesPosition> for FuturesPositionResponse {
+    fn from(p: FuturesPosition) -> Self {
+        Self { position: p.into() }
+    }
+}
+
 // A page of orders (ENG-61).
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -595,17 +649,10 @@ pub fn answered_status(answered: bool) -> StatusCode {
 }
 
 /// A 422 on one field.
-pub fn invalid(location: &str, message: &str) -> AppError {
-    AppError::validation([FieldError::new(location, message)])
-}
+pub use oxb_kernel_core::validate::invalid;
 
 /// The caller's member id.
-pub fn member_id(auth: &MemberAuth) -> Result<Uuid, AppError> {
-    auth.0
-        .user_id
-        .parse()
-        .map_err(|_| AppError::internal("member id is not a uuid"))
-}
+pub use oxb_kernel_http::member_id;
 
 /// An order id path value: digits of a positive `i64`.
 pub fn order_id(location: &str, value: &str) -> Result<i64, AppError> {
@@ -646,31 +693,11 @@ pub fn required_symbol(location: &str, value: String) -> Result<String, AppError
     symbol(location, Some(value))?.ok_or_else(|| invalid(location, "required"))
 }
 
-/// The page size within 1..=100.
-pub fn first(value: i64) -> Result<i64, AppError> {
-    if !(1..=FIRST_MAX).contains(&value) {
-        return Err(invalid("query.first", "expected number between 1 and 100"));
-    }
-    Ok(value)
-}
+/// The page size within 1..=100 (ENG-61).
+pub use oxb_kernel_core::paging::first;
 
-/// The `Idempotency-Key` header: present, 1..=128 printable ASCII characters (XAP-2).
-pub fn idempotency_key(headers: &HeaderMap) -> Result<String, AppError> {
-    let location = "header.Idempotency-Key";
-    let value = headers
-        .get(IDEMPOTENCY_KEY)
-        .ok_or_else(|| invalid(location, "required"))?
-        .to_str()
-        .map_err(|_| invalid(location, "expected printable ASCII"))?;
-    let ok = (1..=128).contains(&value.len()) && value.bytes().all(|b| b.is_ascii_graphic());
-    if !ok {
-        return Err(invalid(
-            location,
-            "expected 1 to 128 printable ASCII characters",
-        ));
-    }
-    Ok(value.to_owned())
-}
+/// The `Idempotency-Key` header (XAP-2).
+pub use oxb_kernel_http::idempotency_key;
 
 /// The `Meta` of a staff request, for the audit log.
 pub fn meta(ctx: oxb_kernel_http::RequestContext) -> crate::app::Meta {

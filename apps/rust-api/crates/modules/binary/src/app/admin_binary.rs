@@ -9,9 +9,8 @@ use oxb_kernel_core::AppError;
 use oxb_kernel_core::enums::PermissionKey;
 use oxb_kernel_core::paging::{self, Page, PageInput};
 use oxb_kernel_db::{Conn, DbError, Tx, in_tx};
-use oxb_kernel_http::AdminPrincipal;
+use oxb_kernel_http::{AdminPrincipal, GuardState, StaffCall};
 use oxb_kernel_money::Decimal;
-use oxb_mod_admin_port::{ACTION_PERMISSION_DENIED, ENTITY_ADMIN_ACCOUNT, require_permissions};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -215,8 +214,8 @@ pub const ROUND_STATUSES: &[&str] = &["scheduled", "open", "locked", "settling",
 pub const POOL_DAYS_DEFAULT: i64 = 30;
 
 impl UseCases {
-    /// Refuses with 403 `PERMISSION_REQUIRED` unless the role grants `perm`, and audits the refusal
-    /// as `permission_denied` (ADM-6).
+    /// Refuses with 403 `PERMISSION_REQUIRED`, audited, unless the staff role grants `perm`
+    /// (the one staff check, ADM-6, ENG-71).
     ///
     /// # Errors
     /// `PERMISSION_REQUIRED`.
@@ -227,30 +226,16 @@ impl UseCases {
         perm: PermissionKey,
         meta: &AdminMeta,
     ) -> Result<(), AppError> {
-        let Err(denied) = require_permissions(&admin.role, operation, &[perm]) else {
-            return Ok(());
-        };
-        let event = AuditEvent {
-            actor_id: Uuid::parse_str(&admin.admin_id).ok(),
-            action: ACTION_PERMISSION_DENIED.to_owned(),
-            entity_type: ENTITY_ADMIN_ACCOUNT.to_owned(),
-            entity_id: Some(admin.admin_id.clone()),
-            after_state: Some(denied.after_state()),
-            ..client(meta)
-        };
-        let res: Result<(), String> = async {
-            let mut tx = self.db.begin().await.map_err(|e| e.to_string())?;
-            self.audit
-                .write(&mut tx, event)
-                .await
-                .map_err(|e| e.to_string())?;
-            tx.commit().await.map_err(|e| e.to_string())
-        }
-        .await;
-        if let Err(e) = res {
-            tracing::error!(error = %e, "binary: could not write the audit event");
-        }
-        Err(denied.error())
+        self.guards()
+            .require_permission(StaffCall {
+                admin,
+                operation,
+                permission: perm,
+                ip: &meta.ip,
+                user_agent: &meta.user_agent,
+                request_id: &meta.request_id,
+            })
+            .await
     }
 
     /// Every symbol (XAD-23).
@@ -274,7 +259,9 @@ impl UseCases {
     ) -> Result<AdminSymbol, AppError> {
         let now = self.clock.now();
         let (repo, audit) = (self.admin.clone(), self.audit.clone());
-        let actor = Uuid::parse_str(actor_id).ok();
+        // an audit row always names its actor (ENG-608)
+        let actor = Uuid::parse_str(actor_id)
+            .map_err(|e| AppError::internal(format!("staff id is not a uuid: {e}")))?;
         in_tx(&self.db, |tx| {
             Box::pin(async move {
                 let current = repo
@@ -291,7 +278,7 @@ impl UseCases {
                     .write(
                         tx,
                         AuditEvent {
-                            actor_id: actor,
+                            actor_id: Some(actor),
                             action: ACTION_SYMBOL_UPDATE.to_owned(),
                             entity_type: ENTITY_BINARY_SYMBOL.to_owned(),
                             entity_id: Some(id.to_string()),

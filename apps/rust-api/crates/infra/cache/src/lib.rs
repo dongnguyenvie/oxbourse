@@ -33,8 +33,10 @@ pub enum CacheError {
 pub type Result<T> = std::result::Result<T, CacheError>;
 
 /// Stores bytes by key.
-// async_trait on a `Result`-returning trait trips this lint (false positive).
-#[allow(clippy::double_must_use)]
+#[allow(
+    clippy::double_must_use,
+    reason = "false positive of async_trait on a method that returns a Result"
+)]
 #[async_trait]
 pub trait Cache: Send + Sync {
     /// The value, or `None` when the key is missing or expired.

@@ -25,13 +25,11 @@ use oxb_infra_ratelimit::Limiter;
 use oxb_kernel_core::enums::{FaucetGrantSource, PermissionKey};
 use oxb_kernel_core::{AppError, Clock};
 use oxb_kernel_db::{Conn, Db, DbError, Tx};
-use oxb_kernel_http::{AdminPrincipal, GuardState, Guards};
+use oxb_kernel_http::{AdminPrincipal, GuardState, Guards, RequestContext, StaffCall};
 use oxb_kernel_money::Amount;
 use uuid::Uuid;
 
-use crate::domain::{
-    Asset, AssetStats, Caps, Grant, Settings, invalid_principal_id, permission_required,
-};
+use crate::domain::{Asset, AssetStats, Caps, Grant, Settings, invalid_principal_id};
 
 /// The tables of the module (`faucet_*`) and the asset registry it reads (WAL-2). `conn` is the
 /// pool or the open transaction.
@@ -63,6 +61,8 @@ pub trait Repository: Send + Sync {
         asset_id: Uuid,
         since: DateTime<Utc>,
     ) -> Result<Amount, DbError>;
+    /// Whether any grant was ever made, a member's or a staff one (FCT-12).
+    async fn any_grant(&self, conn: Conn<'_>) -> Result<bool, DbError>;
     /// Stores a grant.
     async fn insert_grant(&self, conn: Conn<'_>, g: &Grant) -> Result<(), DbError>;
     /// The issued totals per asset (FCT-21).
@@ -93,11 +93,6 @@ pub trait Members: Send + Sync {
     async fn exists(&self, user_id: Uuid) -> Result<bool, AppError>;
 }
 
-/// What the staff operations ask of the admin side: whether a role grants a permission.
-pub trait Staff: Send + Sync {
-    fn grants(&self, role: &str, permission: PermissionKey) -> bool;
-}
-
 /// What the module asks of the assets module: registry assets by code (WAL-2), in the faucet's
 /// words (ENG-567, ENG-583). The faucet never queries `assets`.
 #[async_trait]
@@ -111,7 +106,6 @@ pub struct Providers {
     pub assets: Arc<dyn Assets>,
     pub funds: Arc<dyn Funds>,
     pub members: Arc<dyn Members>,
-    pub staff: Arc<dyn Staff>,
 }
 
 /// The faucet's configuration (`DEMO_FAUCET_ENABLED`, `FAUCET_LIMITS`, FCT-1, FCT-3).
@@ -153,7 +147,6 @@ pub struct UseCases {
     guards: Arc<Guards>,
     funds: Arc<dyn Funds>,
     members: Arc<dyn Members>,
-    staff: Arc<dyn Staff>,
     assets: Arc<dyn Assets>,
 }
 
@@ -170,22 +163,29 @@ impl UseCases {
             guards: c.guards,
             funds: c.providers.funds,
             members: c.providers.members,
-            staff: c.providers.staff,
             assets: c.providers.assets,
         }
     }
 
-    /// Refuses with 403 `PERMISSION_REQUIRED` unless the staff role grants `permission`.
-    pub fn require(
+    /// Refuses with 403 `PERMISSION_REQUIRED`, audited, unless the staff role grants `permission`
+    /// (the one staff check, ADM-6, ENG-71).
+    pub async fn require(
         &self,
         admin: &AdminPrincipal,
+        ctx: &RequestContext,
+        operation: &str,
         permission: PermissionKey,
     ) -> Result<(), AppError> {
-        if self.staff.grants(&admin.role, permission) {
-            Ok(())
-        } else {
-            Err(permission_required())
-        }
+        self.guards
+            .require_permission(StaffCall {
+                admin,
+                operation,
+                permission,
+                ip: &ctx.client.ip,
+                user_agent: &ctx.client.user_agent,
+                request_id: &ctx.request_id,
+            })
+            .await
     }
 
     /// The registry asset of `code` and its caps, when the faucet issues it: listed in

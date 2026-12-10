@@ -3,11 +3,12 @@
 How theming works in `apps/web`. The token values and their uses are specified in
 `apps/specs/specs/oxbourse/web-shell.md` *Design tokens*; the rules components follow are
 engineering.md ENG-140..142 (tokens, sizes, base components) and ENG-143..146 (formats, errors,
-loading). The visual reference is [`mockups/boilerplate-redesign.html`](../mockups/boilerplate-redesign.html).
+loading). The visual reference is the OXB-15.40 mockup canvas (the oxbourse palette: Home,
+Sign-in and the spot Trade screen, dark and light, desktop and mobile).
 
 - **Single source of truth:** `apps/web/app/assets/css/main.css` (Tailwind v4, CSS-first: there is
   no `tailwind.config.*`; everything is declared in CSS via `@theme`). Its header comment describes
-  the palette ("Ember & Plum").
+  the palette ("the oxbourse palette": dark first, gold accent, green up / red down).
 - **Live preview:** `/design-system` (dev only) renders every token, the type scale and the ui
   components.
 
@@ -15,12 +16,12 @@ loading). The visual reference is [`mockups/boilerplate-redesign.html`](../mocku
 
 | Tier | What | Who may reference it |
 | --- | --- | --- |
-| 1. Primitives | Raw hex ramps: plum, ember, warm neutral, action and status colours | `main.css` only (the plum ramp is also exposed as `bg-plum-50 …` for chips) |
-| 2. Semantic | The shadcn set (`background`, `foreground`, `card`, `primary`, `muted`, `destructive`, `border`, `ring`, `sidebar-*`, `chart-1…5`, …) plus `success`, `warning`, `info`, the action colours (`like`, `pass`, … in `main.css`) and `soft-foreground` | **The only tier components may use** (ENG-140), via Tailwind utilities (`bg-primary`, `text-muted-foreground`, `text-like`, …), plus the gradient utilities `bg-brand`, `bg-plum`, `bg-image-scrim`, `text-brand` |
+| 1. Primitives | Raw hex values: gold, grey and night neutrals, up / down and status colours | `main.css` only |
+| 2. Semantic | The shadcn set (`background`, `foreground`, `card`, `primary`, `muted`, `destructive`, `border`, `ring`, `sidebar-*`, `chart-1…5`, …) plus `success`, `warning`, `info`, market direction `up` / `down`, `link` (text in the accent hue), `primary-hover` and `soft-foreground` | **The only tier components may use** (ENG-140), via Tailwind utilities (`bg-primary`, `text-muted-foreground`, `text-up`, …), plus `bg-brand` (the gold fill), `bg-logo-tile` / `text-logo-mark` (the logo, WSH-50), `bg-image-scrim` and `num` (tabular figures) |
 | 3. Scopes | `.theme-app` (public pages and member app) and `.theme-admin` (admin console: denser radius and controls) | Layout files only |
 
 Why three tiers: a component that names a primitive cannot follow dark mode or the admin scope, so
-a palette change would mean editing every component. Naming the role (`primary`, `like`) instead
+a palette change would mean editing every component. Naming the role (`primary`, `up`) instead
 lets `main.css` change the value once.
 
 ## Scopes
@@ -48,7 +49,7 @@ DropdownMenu and Tooltip teleport to `<body>`, outside the layout tree.
 
 | Need | Look at |
 |---|---|
-| A token's value and use (brand gradient for the one primary action, action colours as icon and fill colours only, radius map) | `web-shell.md` *Design tokens* |
+| A token's value and use (gold for the one primary action, up / down for market direction, radius map) | `web-shell.md` *Design tokens* |
 | Which classes a component may use; adding a token | ENG-140 |
 | Font sizes and control heights; adding a named step | ENG-141 |
 | Form controls and tables | ENG-142 (`shared/ui`: `Input`, `Select`, `Table`, …) |

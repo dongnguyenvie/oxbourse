@@ -22,8 +22,8 @@ export function useFuturesPositions() {
   async function refresh() {
     if (session.status !== 'signedIn') return;
     try {
-      const page = await listFuturesPositions();
-      positions.value = (page.data ?? []).filter((p) => p.direction !== 'FLAT');
+      const out = await listFuturesPositions();
+      positions.value = out.positions.filter((p) => p.direction !== 'FLAT');
       loaded.value = true;
       failure.value = null;
     } catch (e) {

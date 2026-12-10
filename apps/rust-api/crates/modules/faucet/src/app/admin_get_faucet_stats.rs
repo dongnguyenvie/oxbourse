@@ -106,9 +106,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: adminGetFaucetStats totals per asset, caps, paused by"]
-    fn admin_get_faucet_stats_rules() {}
-}
+// Tested in `crates/app/tests/faucet_ops_http.rs` (OXB-15.37, ENG-442, ENG-444).

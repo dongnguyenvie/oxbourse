@@ -16,7 +16,7 @@ import {
 import { Input } from '~/shared/ui/input';
 import { Label } from '~/shared/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~/shared/ui/select';
-import { toDisplay } from '@repo/core';
+import { formatAssetAmount } from '~/shared/utils/format-amount';
 import { useWalletTransfer } from '../composables/use-wallet-transfer';
 import type { WalletState } from '../composables/use-wallet';
 import { WALLET_TYPES, type WalletType } from '../wallet-types';
@@ -40,7 +40,13 @@ const amount = ref('');
 
 const asset = computed(() => props.wallet.assets.value.find((a) => a.id === assetId.value) ?? null);
 const available = computed(() =>
-  asset.value ? toDisplay(props.wallet.availableMinor(asset.value.id, from.value), asset.value.scale) : '',
+  asset.value
+    ? formatAssetAmount(
+        props.wallet.availableMinor(asset.value.id, from.value),
+        asset.value.scale,
+        asset.value.code,
+      )
+    : '',
 );
 const message = computed(() => walletError(transfer.failure.value));
 const canSubmit = computed(
@@ -91,9 +97,9 @@ async function submit() {
 
       <form class="flex flex-col gap-4" @submit.prevent="submit">
         <div class="flex flex-col gap-2">
-          <Label>{{ $t('wallet.asset') }}</Label>
+          <Label for="wallet-transfer-asset">{{ $t('wallet.asset') }}</Label>
           <Select v-model="assetId">
-            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectTrigger id="wallet-transfer-asset"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem v-for="a in wallet.assets.value" :key="a.id" :value="a.id">
                 {{ a.code }}
@@ -104,9 +110,9 @@ async function submit() {
 
         <div class="grid grid-cols-2 gap-3">
           <div class="flex flex-col gap-2">
-            <Label>{{ $t('wallet.transfer.from') }}</Label>
+            <Label for="wallet-transfer-from">{{ $t('wallet.transfer.from') }}</Label>
             <Select :model-value="from" @update:model-value="(v: unknown) => pickFrom(v)">
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger id="wallet-transfer-from"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem v-for="type in WALLET_TYPES" :key="type" :value="type">
                   {{ $t(`wallet.types.${type}`) }}
@@ -115,9 +121,9 @@ async function submit() {
             </Select>
           </div>
           <div class="flex flex-col gap-2">
-            <Label>{{ $t('wallet.transfer.to') }}</Label>
+            <Label for="wallet-transfer-to">{{ $t('wallet.transfer.to') }}</Label>
             <Select :model-value="to" @update:model-value="(v: unknown) => pickTo(v)">
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger id="wallet-transfer-to"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem v-for="type in WALLET_TYPES" :key="type" :value="type">
                   {{ $t(`wallet.types.${type}`) }}
@@ -139,7 +145,7 @@ async function submit() {
             v-model="amount"
             inputmode="decimal"
             autocomplete="off"
-            class="font-mono tabular-nums"
+            class="num"
             placeholder="0.00"
           />
         </div>

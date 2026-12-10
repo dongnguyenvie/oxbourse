@@ -21,10 +21,8 @@ const signedIn = computed(() => mounted.value && session.status === 'signedIn');
 </script>
 
 <template>
-  <header
-    class="sticky top-0 z-(--z-sticky) border-b border-border bg-background/80 backdrop-blur-md backdrop-saturate-150"
-  >
-    <div class="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4 sm:px-6">
+  <header class="sticky top-0 z-(--z-sticky) border-b border-border bg-popover">
+    <div class="page-container flex h-16 items-center gap-4">
       <SharedAppLogo :to="localePath({ path: ROUTES.public.home })" />
 
       <nav class="ml-4 hidden items-center gap-1 md:flex" :aria-label="$t('nav.public.label')">
@@ -32,7 +30,7 @@ const signedIn = computed(() => mounted.value && session.status === 'signedIn');
           v-for="item in PUBLIC_NAV"
           :key="item.to"
           :to="localePath({ path: item.to })"
-          class="rounded-full px-3 py-1.5 text-sm font-semibold transition-colors"
+          class="rounded-md px-3 py-2 text-sm font-medium transition-colors"
           :class="
             route.path === localePath({ path: item.to })
               ? 'text-foreground'
@@ -49,9 +47,14 @@ const signedIn = computed(() => mounted.value && session.status === 'signedIn');
         <Button v-if="signedIn" as-child variant="primary" size="sm">
           <NuxtLink :to="ROUTES.app.home">{{ $t('auth.openApp') }}</NuxtLink>
         </Button>
-        <Button v-else as-child variant="outline" size="sm">
-          <NuxtLink :to="ROUTES.auth.signIn">{{ $t('auth.signIn') }}</NuxtLink>
-        </Button>
+        <template v-else>
+          <Button as-child variant="outline" size="sm">
+            <NuxtLink :to="ROUTES.auth.signIn">{{ $t('auth.signIn') }}</NuxtLink>
+          </Button>
+          <Button as-child variant="primary" size="sm" class="hidden sm:inline-flex">
+            <NuxtLink :to="ROUTES.auth.signIn">{{ $t('marketing.getStarted') }}</NuxtLink>
+          </Button>
+        </template>
       </div>
     </div>
   </header>

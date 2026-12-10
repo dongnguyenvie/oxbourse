@@ -1,0 +1,50 @@
+# cargo-nextest (ENG-610): `pnpm test:rust`. Every test is its own process and the test binaries run
+# side by side, unlike `cargo test`, so the database suites are grouped.
+
+[profile.default]
+fail-fast = false
+slow-timeout = { period = "120s" }
+
+[test-groups]
+# Suites that give each test a database of its own: only Postgres' load and connection limit bound
+# them.
+own-db = { max-threads = 4 }
+# Suites on the shared `TEST_DATABASE_URL` database: a worker, relay or job of one test would claim
+# the rows of another, so one at a time.
+shared-db = { max-threads = 1 }
+
+# CPY-24 measures a latency percentile: nothing else runs beside it.
+[[profile.default.overrides]]
+filter = "package(oxb_app) & binary(copytrading_latency)"
+threads-required = "num-test-threads"
+
+# The first override that matches a test sets its group. A suite that moves to a database of its
+# own (`oxb_kernel_testkit::isolated_db`) is added here.
+[[profile.default.overrides]]
+filter = """
+  (package(oxb_app) & (
+    binary(apikeys_verify)
+    | binary(candles_http)
+    | binary(copytrading_flows)
+    | binary(copytrading_http)
+    | binary(engine_ops_http)
+    | binary(faucet_ops_http)
+    | binary(files_support_notifications_flows)
+    | binary(operations_http)
+    | binary(users_auth_flows)
+    | binary(wallet_chain_watch)
+    | binary(wallet_faucet_grants)
+    | binary(wallet_ops_flows)
+    | binary(wallet_risk_alerts)
+    | binary(wallet_withdrawal_gas)))
+  | (package(oxb_mod_ledger) & (binary(ledger_properties) | binary(ledger_reconcile)))
+  | (kind(lib) & (package(oxb_infra_queue) | package(oxb_infra_events)) & test(/postgres/))
+"""
+test-group = "own-db"
+
+[[profile.default.overrides]]
+filter = """
+  (kind(test) & (package(oxb_app) | package(/^oxb_mod_/) | package(oxb_infra_audit)))
+  | (kind(lib) & (package(oxb_app) | package(oxb_mod_appconfig)))
+"""
+test-group = "shared-db"

@@ -44,7 +44,15 @@ pub struct AdminRejectWithdrawalResponse {
     security(("adminBearer" = [])),
     params(AdminRejectWithdrawalPath),
     request_body = AdminRejectWithdrawalRequest,
-    responses((status = 200, description = "OK", body = AdminRejectWithdrawalResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
+    responses(
+        (status = 200, description = "OK", body = AdminRejectWithdrawalResponse),
+        (status = 400, description = "REASON_REQUIRED", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::Unauthorized,
+        oxb_kernel_http::openapi::PermissionRequired,
+        oxb_kernel_http::openapi::NotFound,
+        (status = 409, description = "WITHDRAWAL_NOT_PENDING", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::ValidationFailed
+    )
 )]
 pub(super) async fn admin_reject_withdrawal(
     State(cases): State<Arc<UseCases>>,
@@ -53,7 +61,9 @@ pub(super) async fn admin_reject_withdrawal(
     Path(path): Path<AdminRejectWithdrawalPath>,
     Json(body): Json<AdminRejectWithdrawalRequest>,
 ) -> HttpResult<Json<AdminRejectWithdrawalResponse>> {
-    cases.require(&admin, WITHDRAW_APPROVE)?;
+    cases
+        .require(&admin, &ctx, "adminRejectWithdrawal", WITHDRAW_APPROVE)
+        .await?;
     let w = cases
         .admin_reject_withdrawal(
             &admin.admin_id,
@@ -71,9 +81,4 @@ pub(super) async fn admin_reject_withdrawal(
     }))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: POST /v1/admin/wallet/withdrawals/{id}/reject answers its contract and the problem codes"]
-    fn admin_reject_withdrawal_http() {}
-}
+// Tested in `crates/app/tests/wallet_ops_flows.rs` (OXB-15.37, ENG-442, ENG-444).

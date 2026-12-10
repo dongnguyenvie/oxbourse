@@ -8,7 +8,7 @@
 export const TABLE_OWNERS = {
   admin: ['admin_*', 'daily_metrics'],
   appconfig: ['app_configs', 'legal_documents'],
-  auth: ['identities', 'sessions', 'consents'],
+  auth: ['identities', 'sessions', 'consents', 'member_passwords'],
   files: ['files'],
   notifications: [
     'push_tokens',

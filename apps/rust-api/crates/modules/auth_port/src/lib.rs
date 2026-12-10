@@ -46,6 +46,21 @@ pub struct SignedOutEverywhere {
     pub user_id: String,
 }
 
+/// Topic `auth.passwordChanged`: a member set, changed or lost their password (ACC-204), the
+/// security trail of the password lifecycle.
+pub const PASSWORD_CHANGED: &str = "auth.passwordChanged";
+
+/// The payload of `auth.passwordChanged`. Delivery is at least once.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PasswordChanged {
+    /// User id.
+    pub user_id: String,
+    /// `SET` (first password, sign-up included), `CHANGED` or `REMOVED` (a code sign-in proved
+    /// the inbox of an unverified account, ACC-203).
+    pub change: String,
+}
+
 /// The device a session belongs to. `platform` is a `DevicePlatform` string, checked by the
 /// operation that reads it.
 #[derive(Debug, Clone, PartialEq, Eq)]

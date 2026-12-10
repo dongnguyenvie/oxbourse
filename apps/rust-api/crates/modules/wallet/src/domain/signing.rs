@@ -56,6 +56,31 @@ pub struct SignedWithdrawal {
     pub broadcast_at: Option<DateTime<Utc>>,
     pub broadcast_attempts: i32,
     pub mined_block: Option<u64>,
+    /// The asset network of the withdrawal (`asset_networks.id`).
+    pub network_id: Uuid,
+    /// The gas limit, tip and fee cap it was signed with; `None` on a row signed before they were
+    /// stored (WAL-22).
+    pub gas_limit: Option<u64>,
+    pub max_priority_fee_per_gas: Option<u128>,
+    pub max_fee_per_gas: Option<u128>,
+    /// The hashes a staff replacement superseded, oldest first: any of them may be the one mined
+    /// (WAL-25).
+    pub replaced_tx_hashes: Vec<String>,
+}
+
+impl SignedWithdrawal {
+    /// Every transaction it signed: the current one first, then the replaced ones (WAL-25).
+    pub fn hashes(&self) -> impl Iterator<Item = &str> {
+        std::iter::once(self.tx_hash.as_str())
+            .chain(self.replaced_tx_hashes.iter().map(String::as_str))
+    }
+}
+
+/// A replacement's fee (tip or cap, WAL-25): the higher of the current value and 9/8 of the stored
+/// one, rounded up, so a node takes it as a replacement of the same nonce.
+pub fn replacement_fee(current: u128, stored: Option<u128>) -> u128 {
+    let bumped = stored.map_or(0, |s| s.saturating_add(s.div_ceil(8)));
+    current.max(bumped)
 }
 
 /// The call a withdrawal makes: recipient, wei value and call data.
@@ -151,7 +176,63 @@ pub fn address_bytes(address: &str) -> Option<[u8; 20]> {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[test]
-    #[ignore = "test ticket: unit: withdrawal_call ERC-20 encoding, fee_caps floor, is_final, next_nonce"]
-    fn signing_rules() {}
+    fn signing_rules() {
+        let to = [0x11; 20];
+        let token = [0x22; 20];
+        // native: the value itself, no data
+        let call = withdrawal_call(&NetworkKind::Native, to, None, 5).unwrap();
+        assert_eq!((call.to, call.value, call.data.len()), (to, 5, 0));
+        // ERC-20: transfer(address, uint256) on the contract, no value (WAL-22)
+        let erc20 = NetworkKind::Erc20 {
+            contract: "0x22".into(),
+        };
+        let call = withdrawal_call(&erc20, to, Some(token), 1_000).unwrap();
+        assert_eq!((call.to, call.value), (token, 0));
+        assert_eq!(call.data.len(), 68);
+        assert_eq!(call.data[..4], [0xa9, 0x05, 0x9c, 0xbb]);
+        assert_eq!(call.data[4..16], [0u8; 12]);
+        assert_eq!(call.data[16..36], to);
+        assert_eq!(
+            u128::from_be_bytes(call.data[52..68].try_into().unwrap()),
+            1_000
+        );
+        assert_eq!(call.data[36..52], [0u8; 16]);
+        assert_eq!(withdrawal_call(&erc20, to, None, 1), None, "no contract");
+        // fee caps: the tip never under the floor, max fee = 2 x base + tip
+        assert_eq!(fee_caps(10, 0), (MIN_PRIORITY_FEE, 20 + MIN_PRIORITY_FEE));
+        assert_eq!(
+            fee_caps(10, 2 * MIN_PRIORITY_FEE),
+            (2 * MIN_PRIORITY_FEE, 20 + 2 * MIN_PRIORITY_FEE)
+        );
+        // WAL-25: a replacement pays 9/8 of the stored fee, rounded up, or the current one
+        assert_eq!(replacement_fee(100, Some(80)), 100);
+        assert_eq!(replacement_fee(0, Some(81)), 81 + 11);
+        assert_eq!(replacement_fee(7, None), 7);
+        // gas limit: estimate + 1/5, at least a transfer, at most the cap
+        assert_eq!(gas_limit(50_000), Some(60_000));
+        assert_eq!(gas_limit(1), Some(NATIVE_TRANSFER_GAS));
+        assert_eq!(gas_limit(MAX_TRANSFER_GAS), None);
+        // finality counts the mined block as the first confirmation
+        assert!(is_final(100, 100, 1));
+        assert!(is_final(100, 100, 0), "at least one");
+        assert!(!is_final(100, 100, 2));
+        assert!(is_final(111, 100, 12));
+        assert!(!is_final(99, 100, 1), "a head behind the block");
+        // the nonce never goes below the node's pending count
+        assert_eq!(next_nonce(None, 4), 4);
+        assert_eq!(next_nonce(Some(9), 4), 9);
+        assert_eq!(next_nonce(Some(3), 4), 4);
+        let now = chrono::Utc::now();
+        assert!(rebroadcast_due(None, now));
+        assert!(!rebroadcast_due(Some(now - TimeDelta::seconds(59)), now));
+        assert!(rebroadcast_due(Some(now - REBROADCAST_AFTER), now));
+        assert_eq!(
+            address_bytes(&format!("0x{}", "ab".repeat(20))),
+            Some([0xab; 20])
+        );
+        assert_eq!(address_bytes("0xzz"), None);
+    }
 }

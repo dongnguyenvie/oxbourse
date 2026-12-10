@@ -147,7 +147,8 @@ export const TARGETS = {
     example: 'pnpm gen core:enum BadgeKind --values GOLD,SILVER --area badge',
     what: [
       'A value set clients need (ENG-104, ENG-127): packages/core/src/enums/<area>.enum.ts (+ enums/index.ts)',
-      'and its Rust mirror with the same strings (check:enums, ENG-596).',
+      'and its Rust mirror with the same strings (check:enums, ENG-596). A value is kept as written; its',
+      'member name is derived from it (winRate → WIN_RATE, 7d → D7).',
     ],
   },
 };

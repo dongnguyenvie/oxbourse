@@ -129,6 +129,11 @@ pub struct Auth {
     pub max_sessions: u32,
     /// Otp secret.
     pub otp_secret: Sec,
+    /// AUTH_PASSWORD_ENABLED (default true): email + password sign-up and sign-in (ACC-196).
+    pub password_enabled: bool,
+    /// AUTH_EMAIL_CODE_ENABLED (default false): emailed codes for sign-in, step-up and email
+    /// change (ACC-1..11, SEC-9, ACC-197).
+    pub email_code_enabled: bool,
     /// Google client id ios.
     pub google_client_id_ios: Option<String>,
     /// Google client id android.
@@ -275,6 +280,9 @@ pub struct Engine {
     /// SPOT_PLACE_TTL_S: a spot place command's deadline is the order's creation plus this; the
     /// engine rejects one the log stores later (SPT-14). Longer than the worst append latency.
     pub spot_place_ttl: Duration,
+    /// FUTURES_PLACE_TTL_S: a futures place command's deadline is the order's creation plus this;
+    /// the engine rejects one the log stores later (FUT-12). Longer than the worst append latency.
+    pub futures_place_ttl: Duration,
     /// COPY_MAX_SLIPPAGE_BPS: the slippage cap of mirrored copy orders, bps from the lead's fill
     /// price, for a lead portfolio that sets none (CPY-21, CPY-74); 1 to 1 000.
     pub copy_max_slippage_bps: u32,
@@ -289,9 +297,10 @@ pub struct MmBot {
 
 impl MmBot {
     pub(crate) fn read(r: &mut Reader) -> Self {
-        Self {
-            vars: r.with_prefix("MM_"),
-        }
+        // empty is unset (PAP-12): a compose file passes an unset `MM_*` through as ""
+        let mut vars = r.with_prefix("MM_");
+        vars.retain(|_, v| !v.trim().is_empty());
+        Self { vars }
     }
 
     /// The raw value of an `MM_*` variable.
@@ -408,6 +417,9 @@ pub struct Market {
     pub index_max_jump_bps: u32,
     /// INDEX_BREAKER_RESET_MS: consecutive passing steps that reset the breaker, in ms (MKD-14).
     pub index_breaker_reset_ms: i64,
+    /// INDEX_MAX_SKEW_MS: a feed tick stamped further than this ahead of the clock is dropped,
+    /// in ms (MKD-5).
+    pub index_max_skew_ms: i64,
     /// MARKET_FEED: `live` (the public exchange feeds of `INDEX_FEEDS`) or `replay` (the recorded
     /// ticks of `MARKET_REPLAY_FILE`, the offline demo, MKD-1, OSS-10).
     pub feed: MarketFeed,
@@ -455,6 +467,11 @@ pub struct Limits {
     pub password_hash_concurrency: usize,
     /// `PASSWORD_HASH_MAX_WAIT_MS`: wait for a hashing slot before 503 (ENG-602).
     pub password_hash_max_wait: Duration,
+    /// `API_RATE_ORDER_LIMIT`: order calls per member and per IP in one 2 s window (XAP-4).
+    pub api_rate_order_limit: u32,
+    /// `API_RATE_OTHER_LIMIT`: other API-key calls per member and per IP in one 1 s window
+    /// (XAP-4).
+    pub api_rate_other_limit: u32,
 }
 
 impl App {
@@ -567,6 +584,8 @@ impl Auth {
             refresh_ttl: r.days("AUTH_REFRESH_TTL_DAYS", 30),
             max_sessions: r.parse("AUTH_MAX_SESSIONS", "10"),
             otp_secret: r.secret("AUTH_OTP_SECRET"),
+            password_enabled: r.bool("AUTH_PASSWORD_ENABLED", true),
+            email_code_enabled: r.bool("AUTH_EMAIL_CODE_ENABLED", false),
             google_client_id_ios: r.opt("GOOGLE_CLIENT_ID_IOS"),
             google_client_id_android: r.opt("GOOGLE_CLIENT_ID_ANDROID"),
             google_client_id_web: r.opt("GOOGLE_CLIENT_ID_WEB"),
@@ -740,7 +759,10 @@ impl Engine {
                 EventLogDriver::Memory
             }
         };
-        let raw = r.string("ENGINE_SHARDS", "BTCUSDT=0,ETHUSDT=0");
+        let raw = r.string(
+            "ENGINE_SHARDS",
+            "BTCUSDT=0,ETHUSDT=0,BTCUSDTPERP=0,ETHUSDTPERP=0",
+        );
         let mut shards = std::collections::BTreeMap::new();
         for entry in raw.split(',').map(str::trim).filter(|e| !e.is_empty()) {
             let parsed = entry.split_once('=').and_then(|(name, shard)| {
@@ -778,6 +800,7 @@ impl Engine {
             liq_fee_bps: r.parse("LIQ_FEE_BPS", "50"),
             liq_partial_bps: r.parse("LIQ_PARTIAL_BPS", "5000"),
             spot_place_ttl: r.seconds("SPOT_PLACE_TTL_S", 30),
+            futures_place_ttl: r.seconds("FUTURES_PLACE_TTL_S", 30),
             copy_max_slippage_bps: r.parse("COPY_MAX_SLIPPAGE_BPS", "50"),
         }
     }
@@ -825,6 +848,7 @@ impl Market {
             index_quorum: r.parse("INDEX_QUORUM", "2"),
             index_max_jump_bps: r.parse("INDEX_MAX_JUMP_BPS", "500"),
             index_breaker_reset_ms: r.parse("INDEX_BREAKER_RESET_MS", "5000"),
+            index_max_skew_ms: r.parse("INDEX_MAX_SKEW_MS", "5000"),
             feed: r.parse("MARKET_FEED", "live"),
             replay_file: r.string("MARKET_REPLAY_FILE", ""),
             replay_speed: r.parse("MARKET_REPLAY_SPEED", "1"),
@@ -867,6 +891,8 @@ impl Limits {
             shutdown_drain: r.millis("SHUTDOWN_DRAIN_MS", 5_000),
             password_hash_concurrency: r.parse("PASSWORD_HASH_CONCURRENCY", "0"),
             password_hash_max_wait: r.millis("PASSWORD_HASH_MAX_WAIT_MS", 2_000),
+            api_rate_order_limit: r.parse("API_RATE_ORDER_LIMIT", "100"),
+            api_rate_other_limit: r.parse("API_RATE_OTHER_LIMIT", "20"),
         }
     }
 }

@@ -1,7 +1,7 @@
 //! Funding of the `risk` service (RSK-30..33): the premium of each symbol sampled each minute from
 //! the recorded mark ticks (`evt.mark_<symbol>.0`, RSK-8), the rate at each 8 h funding time and the
 //! payments between longs and shorts, recorded once per (symbol, funding time) on the event log and
-//! posted to the ledger by the ledger-writer (LED-20, LED-21).
+//! applied with their ledger entries by the risk service (RSK-34; no ledger-writer posts funding).
 //!
 //! - [`FundingFeed`]: the symbols and their [`PremiumSampler`]s; [`FundingFeed::on_mark`] is pure and
 //!   driven by the mark log in order, so the samples and rates follow from the recorded marks and a
@@ -10,9 +10,6 @@
 //! - [`FundingLog`]: the funding events on `evt.funding_<symbol>.0`, id
 //!   `funding.<SYMBOL>.<fundingTime>` (EXC-26), so a funding time is recorded once; the history and
 //!   the restore point of the feed (RSK-32).
-//! - [`FundingDecoder`]: the ledger entries of a funding event, one per position, as the event
-//!   records them (RSK-31); the risk service posts the payments through [`FundingPositions`]
-//!   instead, with the margin change in one transaction (RSK-34), so no ledger-writer runs it.
 //! - [`run_funding`]: the live driver on the mark log tail, over the risk service's positions
 //!   ([`FundingPositions`]).
 
@@ -26,9 +23,6 @@ use oxb_engine_risk::{
     Isolated, PremiumSampler, RATE_SCALE, RiskError, funding_payments, funding_residual,
 };
 use oxb_infra_eventlog::{Appended, EventLog, EventLogError, Subject};
-use oxb_kernel_core::AppError;
-use oxb_mod_ledger_port::{AccountKey, Book, EntryKind, Owner, Side, SubBalance, WalletType};
-use oxb_mod_ledger_port::{EngineAccount, EngineEntry, EngineOp, EnginePosting, EventDecoder};
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -66,7 +60,14 @@ pub enum SkipReason {
     NoMark,
     /// No premium sample in the interval.
     NoSamples,
+    /// The feed reached the funding time more than [`FUNDING_SETTLE_MAX_DELAY_MS`] after it (a
+    /// catch-up after downtime): the positions as held then are not known, so nothing is paid.
+    Late,
 }
+
+/// How long after a funding time its event may still pay the positions as held (RSK-33): longer
+/// than the mark's close window (one sample interval) plus the feed's restart wait.
+pub const FUNDING_SETTLE_MAX_DELAY_MS: i64 = 120_000;
 
 /// One position's payment on a funding event (RSK-31); amounts in settle minor units.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -172,8 +173,10 @@ mod str_num {
 mod opt_str_num {
     use serde::{Deserialize, Deserializer, Serializer};
 
-    // serde's `with` passes the field by reference.
-    #[allow(clippy::ref_option)]
+    #[allow(
+        clippy::ref_option,
+        reason = "serde's `with` passes the field by reference"
+    )]
     pub fn serialize<S: Serializer>(v: &Option<u64>, s: S) -> Result<S::Ok, S::Error> {
         match v {
             Some(v) => s.collect_str(v),
@@ -236,6 +239,13 @@ impl FundingFeed {
         self.config
     }
 
+    /// Whether a funding time reached at wall-clock `now_ms` is past
+    /// [`FUNDING_SETTLE_MAX_DELAY_MS`] (RSK-33): the positions held now are not those held then.
+    #[must_use]
+    pub const fn is_late(funding_ms: i64, now_ms: i64) -> bool {
+        now_ms.saturating_sub(funding_ms) > FUNDING_SETTLE_MAX_DELAY_MS
+    }
+
     /// The symbols funded.
     pub fn symbols(&self) -> impl Iterator<Item = &FundingSymbol> {
         self.symbols.iter().map(|(s, _)| s)
@@ -264,9 +274,11 @@ impl FundingFeed {
     }
 
     /// Feeds the mark tick `tick` (sequence `seq` of the symbol's mark log) to symbol number `i`,
-    /// in log order. Every funding time the tick reaches closes its interval: at the tick's own
-    /// time with this mark, a funding time the log has no tick at with none (skipped, RSK-33).
-    /// Then the tick is sampled into the open interval when it falls on a sample time.
+    /// in log order. Every funding time the tick reaches closes its interval on this tick (RSK-33):
+    /// with this mark when the tick is less than one sample interval after the funding time (a
+    /// step at the funding time that was late or failed does not skip the interval), else with
+    /// none (no mark around the funding time: skipped `noMark`). Then the tick is sampled into the
+    /// open interval when it falls on a sample time.
     ///
     /// # Errors
     /// [`FundingFeedError::Funding`] for a tick out of order or a zero index; the sampler may have
@@ -290,8 +302,8 @@ impl FundingFeed {
         while at >= sampler.next_funding_ms() {
             let funding_ms = sampler.next_funding_ms();
             let interval = sampler.close(funding_ms)?;
-            let mark =
-                (at == funding_ms).then_some((Ticks(tick.mark_price), Ticks(tick.index_price)));
+            let mark = (at.saturating_sub(funding_ms) < config.sample_ms())
+                .then_some((Ticks(tick.mark_price), Ticks(tick.index_price)));
             due.push(FundingDue {
                 interval,
                 mark,
@@ -305,14 +317,15 @@ impl FundingFeed {
 
 /// The funding event of `due` for `sym` over its isolated positions in member order (RSK-31): no
 /// mark or no sample → skipped with its reason and no payment; else the rate's payments, payers
-/// first, and the insurance fund's residual.
+/// first, and the insurance fund's residual. `positions` is `None` when the feed reached the
+/// funding time too late to know them ([`FundingFeed::is_late`]): skipped `late` (RSK-33).
 ///
 /// # Errors
 /// [`FundingFeedError::Risk`] for a zero mark or an overflow.
 pub fn settle(
     sym: &FundingSymbol,
     due: &FundingDue,
-    positions: impl IntoIterator<Item = (MemberId, Isolated)>,
+    positions: Option<Vec<(MemberId, Isolated)>>,
 ) -> Result<FundingEvent, FundingFeedError> {
     let symbol = sym.symbol.as_str();
     let funding_time = due.interval.funding_ms;
@@ -338,6 +351,10 @@ pub fn settle(
     };
     let Some(rate) = due.interval.rate else {
         event.skipped = Some(SkipReason::NoSamples);
+        return Ok(event);
+    };
+    let Some(positions) = positions else {
+        event.skipped = Some(SkipReason::Late);
         return Ok(event);
     };
     let mut payments = funding_payments(sym.units, mark, rate, positions)?;
@@ -438,67 +455,6 @@ fn decode(payload: &[u8]) -> Result<FundingEvent, FundingFeedError> {
     serde_json::from_slice(payload).map_err(|e| FundingFeedError::Codec(e.to_string()))
 }
 
-/// The ledger entries of a funding event (RSK-31): one `funding` entry per payment, payers first,
-/// between the member's futures margin (`futures` / `locked`, the isolated margin) and the
-/// insurance fund (`insurance:<asset>`), which passes the payers' money to the receivers and keeps
-/// or covers the residual. The ledger-writer keys them `<engine>:<shard>:<seq>:<index>` (LED-20)
-/// and the event is stored once per (symbol, funding time), so each position is paid once.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct FundingDecoder;
-
-impl EventDecoder for FundingDecoder {
-    fn ops(&self, payload: &[u8]) -> Result<Vec<EngineOp>, AppError> {
-        let event = decode(payload).map_err(AppError::internal)?;
-        let account = |owner: Owner, sub_balance| AccountKey {
-            owner,
-            asset_id: event.asset_id,
-            book: Book::Real,
-            wallet_type: WalletType::Futures,
-            sub_balance,
-        };
-        let fund = account(
-            Owner::System(format!("insurance:{}", event.asset)),
-            SubBalance::Available,
-        );
-        let mut out = Vec::with_capacity(event.payments.len());
-        for p in &event.payments {
-            let amount = p.amount.minor();
-            if amount == 0 {
-                continue;
-            }
-            let member = account(Owner::Member(p.member_id), SubBalance::Locked);
-            let abs = Amount::from_minor(
-                amount
-                    .unsigned_abs()
-                    .try_into()
-                    .map_err(AppError::internal)?,
-            );
-            let (member_side, fund_side) = if amount < 0 {
-                (Side::Debit, Side::Credit)
-            } else {
-                (Side::Credit, Side::Debit)
-            };
-            out.push(EngineOp::Post(EngineEntry {
-                kind: EntryKind::Funding,
-                reference: Some(event.reference(p.member_id)),
-                postings: vec![
-                    EnginePosting {
-                        account: EngineAccount::Key(member),
-                        side: member_side,
-                        amount: abs,
-                    },
-                    EnginePosting {
-                        account: EngineAccount::Key(fund.clone()),
-                        side: fund_side,
-                        amount: abs,
-                    },
-                ],
-            }));
-        }
-        Ok(out)
-    }
-}
-
 /// The isolated positions the risk service holds, and where it takes a funding event's payments.
 #[async_trait]
 pub trait FundingPositions: Send + Sync {
@@ -595,13 +551,109 @@ async fn follow(
         let tick: MarkTick = serde_json::from_slice(&record.payload)
             .map_err(|e| FundingFeedError::Codec(e.to_string()))?;
         for due in feed.on_mark(0, &tick, record.seq)? {
-            let held = positions.positions(&sym.symbol).await?;
+            // the positions as held at the funding time: only while the feed is on time (RSK-33)
+            let held = if FundingFeed::is_late(due.interval.funding_ms, now_ms()) {
+                None
+            } else {
+                Some(positions.positions(&sym.symbol).await?)
+            };
             let event = settle(&sym, &due, held)?;
             funding.append(&event).await?;
             positions.apply(&event).await?;
             tracing::info!(symbol = %sym.symbol, funding_time = event.funding_time,
-                rate = ?event.rate, skipped = ?event.skipped, payments = event.payments.len(), "funding");
+                rate = ?event.rate, skipped = ?event.skipped, payments = event.payments.len(), "futures: funding");
         }
     }
     Ok(())
+}
+
+/// Wall clock, ms since the Unix epoch.
+fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
+        .unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const H8: i64 = 8 * 3_600_000;
+
+    fn tick(at_ms: i64) -> MarkTick {
+        MarkTick {
+            id: MarkTick::event_id("BTCUSDTPERP", at_ms),
+            symbol: "BTCUSDTPERP".into(),
+            at_ms,
+            mark_price: 500_100,
+            index_price: 500_000,
+            basis: 0,
+            basis_ema: 0,
+            source: "none".into(),
+            index_id: String::new(),
+            degraded: false,
+        }
+    }
+
+    fn feed() -> FundingFeed {
+        FundingFeed::new(
+            FundingConfig::default(),
+            vec![FundingSymbol {
+                symbol: Symbol::new("BTCUSDTPERP").unwrap(),
+                units: ContractUnits::new(100).unwrap(),
+                asset: "USDT".into(),
+                asset_id: Uuid::nil(),
+            }],
+        )
+    }
+
+    /// The funding times `ticks` close, with whether each had a mark.
+    fn closes(ticks: &[i64]) -> Vec<(i64, bool)> {
+        let mut f = feed();
+        let mut out = Vec::new();
+        for (seq, at) in (1_u64..).zip(ticks) {
+            for due in f.on_mark(0, &tick(*at), seq).unwrap() {
+                out.push((due.interval.funding_ms, due.mark.is_some()));
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn a_late_or_failed_step_at_the_funding_time_never_skips_the_interval() {
+        // RSK-33: the step at 08:00:00 is late (08:00:00.250) or failed; the first tick after it
+        // closes the interval with its mark
+        assert_eq!(closes(&[H8 - 60_000, H8]), vec![(H8, true)]);
+        assert_eq!(closes(&[H8 - 60_000, H8 + 250]), vec![(H8, true)]);
+        assert_eq!(closes(&[H8 - 60_000, H8 + 59_750]), vec![(H8, true)]);
+        // no mark in the minute after the funding time: noMark
+        assert_eq!(closes(&[H8 - 60_000, H8 + 60_000]), vec![(H8, false)]);
+        // a gap over two funding times: the earlier one had no mark around it
+        assert_eq!(
+            closes(&[H8 - 60_000, 2 * H8 + 250]),
+            vec![(H8, false), (2 * H8, true)]
+        );
+    }
+
+    #[test]
+    fn a_funding_time_reached_too_late_pays_nothing() {
+        // RSK-33: a catch-up does not pay today's positions for a past funding time
+        assert!(!FundingFeed::is_late(H8, H8 + FUNDING_SETTLE_MAX_DELAY_MS));
+        assert!(FundingFeed::is_late(
+            H8,
+            H8 + FUNDING_SETTLE_MAX_DELAY_MS + 1
+        ));
+        let mut f = feed();
+        let mut sampled = f.on_mark(0, &tick(H8 - 60_000), 1).unwrap();
+        sampled.extend(f.on_mark(0, &tick(H8), 2).unwrap());
+        let due = sampled.pop().unwrap();
+        let sym = f.symbols().next().unwrap().clone();
+        let event = settle(&sym, &due, None).unwrap();
+        assert_eq!(event.skipped, Some(SkipReason::Late));
+        assert!(event.payments.is_empty());
+        assert!(event.rate.is_some(), "the rate is still recorded");
+        let on_time = settle(&sym, &due, Some(Vec::new())).unwrap();
+        assert_eq!(on_time.skipped, None);
+    }
 }

@@ -2,30 +2,18 @@
 //! staff views of an application and a portfolio.
 
 use chrono::{DateTime, Utc};
-use oxb_kernel_core::AppError;
 use oxb_kernel_http::PageInfoBody;
 use serde::Serialize;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use super::schemas::{ApplicationStatus, PortfolioStatus, VisibilityChoice, invalid};
+use super::schemas::{ApplicationStatus, PortfolioStatus, VisibilityChoice};
 use crate::app::{AdminLeadApplication, AdminLeadPortfolio, Meta};
 
-/// Largest page size.
-const FIRST_MAX: i64 = 100;
+pub use oxb_kernel_core::paging::default_first;
 
-/// Page size when `first` is absent.
-pub fn default_first() -> i64 {
-    20
-}
-
-/// The page size within 1..=100.
-pub fn first(value: i64) -> Result<i64, AppError> {
-    if !(1..=FIRST_MAX).contains(&value) {
-        return Err(invalid("query.first", "expected number between 1 and 100"));
-    }
-    Ok(value)
-}
+/// The page size within 1..=100 (ENG-61).
+pub use oxb_kernel_core::paging::first;
 
 /// The `Meta` of a staff request, for the audit log.
 pub fn meta(ctx: oxb_kernel_http::RequestContext) -> Meta {
@@ -73,6 +61,21 @@ impl From<AdminLeadApplication> for AdminLeadApplicationBody {
             created_at: x.created_at,
             decided_at: x.decided_at,
             decided_by: a.decided_by,
+        }
+    }
+}
+
+// A single application answer of staff (ENG-60, CPY-77): `{ application }`.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AdminLeadApplicationResponse {
+    pub application: AdminLeadApplicationBody,
+}
+
+impl From<AdminLeadApplication> for AdminLeadApplicationResponse {
+    fn from(v: AdminLeadApplication) -> Self {
+        Self {
+            application: v.into(),
         }
     }
 }
@@ -136,6 +139,21 @@ impl From<AdminLeadPortfolio> for AdminLeadPortfolioBody {
             moderation_reason: a.moderation_reason,
             created_at: p.created_at,
             updated_at: p.updated_at,
+        }
+    }
+}
+
+// A single portfolio answer of staff (ENG-60, CPY-77): `{ portfolio }`.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AdminLeadPortfolioResponse {
+    pub portfolio: AdminLeadPortfolioBody,
+}
+
+impl From<AdminLeadPortfolio> for AdminLeadPortfolioResponse {
+    fn from(v: AdminLeadPortfolio) -> Self {
+        Self {
+            portfolio: v.into(),
         }
     }
 }

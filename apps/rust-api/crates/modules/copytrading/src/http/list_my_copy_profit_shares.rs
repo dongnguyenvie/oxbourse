@@ -1,5 +1,6 @@
 //! `listMyCopyProfitShares`: `GET /v1/copy/profit-shares/me`.
 
+use oxb_kernel_core::paging::first;
 use std::sync::Arc;
 
 use axum::extract::State;
@@ -30,9 +31,7 @@ pub struct ListMyCopyProfitSharesQuery {
     role: Option<String>,
 }
 
-fn default_first() -> i64 {
-    20
-}
+use oxb_kernel_core::paging::default_first;
 
 // One profit-share settlement of a copy wallet (CPY-31, CPY-33).
 #[derive(Debug, Serialize, ToSchema)]
@@ -87,16 +86,19 @@ pub struct PageCopyProfitShareBody {
     summary = "My profit shares paid or earned, newest first",
     security(("memberBearer" = [])),
     params(ListMyCopyProfitSharesQuery),
-    responses((status = 200, description = "OK", body = PageCopyProfitShareBody))
+    responses(
+        (status = 200, description = "OK", body = PageCopyProfitShareBody),
+        (status = 400, description = "The cursor is malformed: INVALID_CURSOR", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::Unauthorized,
+        oxb_kernel_http::openapi::ValidationFailed
+    )
 )]
 pub(super) async fn list_my_copy_profit_shares(
     State(cases): State<Arc<UseCases>>,
     auth: MemberAuth,
     Query(q): Query<ListMyCopyProfitSharesQuery>,
 ) -> HttpResult<Json<PageCopyProfitShareBody>> {
-    if !(1..=100).contains(&q.first) {
-        return Err(invalid("query.first", "expected number between 1 and 100").into());
-    }
+    first(q.first)?;
     let as_lead = match q.role.as_deref().unwrap_or("copier") {
         "copier" => false,
         "lead" => true,

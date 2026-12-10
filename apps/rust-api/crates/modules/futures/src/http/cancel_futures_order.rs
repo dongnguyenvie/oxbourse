@@ -4,11 +4,11 @@ use std::sync::Arc;
 
 use axum::extract::State;
 use axum::http::StatusCode;
-use oxb_kernel_http::{HttpResult, Json, MemberAuth, Path};
+use oxb_kernel_http::{HttpResult, Json, OrderMemberAuth, Path};
 use serde::Deserialize;
 use utoipa::IntoParams;
 
-use super::schemas::{FuturesOrderBody, answered_status, member_id, order_id};
+use super::schemas::{FuturesOrderResponse, answered_status, member_id, order_id};
 use crate::app::UseCases;
 
 // The path of `cancelFuturesOrder`.
@@ -29,26 +29,25 @@ pub struct CancelFuturesOrderPath {
     security(("memberBearer" = [])),
     params(CancelFuturesOrderPath),
     responses(
-        (status = 200, description = "Cancelled", body = FuturesOrderBody),
-        (status = 202, description = "Durable on the log, not answered yet: poll getFuturesOrder (XAP-5)", body = FuturesOrderBody),
+        (status = 200, description = "Cancelled", body = FuturesOrderResponse),
+        (status = 202, description = "Durable on the log, not answered yet: poll getFuturesOrder (XAP-5)", body = FuturesOrderResponse),
         oxb_kernel_http::openapi::Unauthorized,
+        (status = 409, description = "The order is filled, cancelled or unknown: ORDER_NOT_OPEN", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
         oxb_kernel_http::openapi::ValidationFailed,
-        oxb_kernel_http::openapi::NotFound
+        oxb_kernel_http::openapi::RateLimited,
+        (status = 503, description = "The matching engine is not reachable: ENGINE_UNAVAILABLE", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema)
     )
 )]
 pub(super) async fn cancel_futures_order(
     State(cases): State<Arc<UseCases>>,
-    auth: MemberAuth,
+    OrderMemberAuth(auth): OrderMemberAuth,
     Path(path): Path<CancelFuturesOrderPath>,
-) -> HttpResult<(StatusCode, Json<FuturesOrderBody>)> {
+) -> HttpResult<(StatusCode, Json<FuturesOrderResponse>)> {
     let id = order_id("path.orderId", &path.order_id)?;
     let out = cases.cancel_futures_order(member_id(&auth)?, id).await?;
     Ok((answered_status(out.answered), Json(out.order.into())))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: DELETE /v1/futures/orders/{orderId} answers its contract and the problem codes"]
-    fn cancel_futures_order_http() {}
-}
+// Tested through the router with a running matching shard in
+// `crates/app/tests/engine_ops_http.rs`
+// (`futures_orders_are_placed_cancelled_and_their_margin_adjusted`, OXB-15.37, ENG-444).

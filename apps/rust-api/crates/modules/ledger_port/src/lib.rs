@@ -364,4 +364,9 @@ pub trait AccountReader: Send + Sync {
         after: Option<(DateTime<Utc>, Uuid)>,
         limit: i64,
     ) -> Read<'a, Vec<AccountFlow>>;
+
+    /// Whether the member traded the asset at or after `since` (WAL-26): a `trade` entry posts to
+    /// one of the member's real accounts of the asset. The entry that places an order's hold is
+    /// of kind `trade` too and does not count, so an order that never fills is no trade.
+    fn traded_since(&self, member: Uuid, asset_id: Uuid, since: DateTime<Utc>) -> Read<'_, bool>;
 }

@@ -6,7 +6,7 @@ use axum::extract::State;
 use oxb_kernel_core::enums::PermissionKey;
 use oxb_kernel_http::{AdminAuth, HttpResult, Json, RequestContext};
 
-use super::admin_get_mm_bot::MmBotBody;
+use super::admin_get_mm_bot::MmBotResponse;
 use super::schemas::meta;
 use crate::app::UseCases;
 
@@ -17,13 +17,13 @@ use crate::app::UseCases;
     tag = "admin-spot",
     summary = "Start the market-maker bot: lower the kill switch",
     security(("adminBearer" = [])),
-    responses((status = 200, description = "OK", body = MmBotBody), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired)
+    responses((status = 200, description = "OK", body = MmBotResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired)
 )]
 pub(super) async fn admin_start_mm_bot(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
-) -> HttpResult<Json<MmBotBody>> {
+) -> HttpResult<Json<MmBotResponse>> {
     let meta = meta(ctx);
     cases
         .require(
@@ -41,9 +41,4 @@ pub(super) async fn admin_start_mm_bot(
     ))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: POST /v1/admin/spot/mm-bot/start answers its contract (XAD-22)"]
-    fn admin_start_mm_bot_http() {}
-}
+// Tested through the router in `crates/app/tests/operations_http.rs` (OXB-15.32, ENG-444).

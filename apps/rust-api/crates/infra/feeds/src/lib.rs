@@ -80,8 +80,10 @@ pub struct Tick {
 
 /// A source of ticks. Drivers only open the stream and read it; reconnect, heartbeat and backoff
 /// are the job of [`run`].
-// async_trait on a `Result`-returning trait trips this lint (false positive).
-#[allow(clippy::double_must_use)]
+#[allow(
+    clippy::double_must_use,
+    reason = "false positive of async_trait on a method that returns a Result"
+)]
 #[async_trait]
 pub trait PriceFeed: Send {
     /// Name of the source, used in logs and metrics.

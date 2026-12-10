@@ -52,10 +52,10 @@ export function useLeadPortfolios() {
   }
 
   /** Runs a write and merges the portfolio it answers into the page; the failure, if any. */
-  async function write(run: () => Promise<CopyLeadPortfolio>): Promise<ApiFailure | null> {
+  async function write(run: () => Promise<{ portfolio: CopyLeadPortfolio }>): Promise<ApiFailure | null> {
     const result = await adminCall(run);
     if (result.failure) return result.failure;
-    const next = result.data;
+    const next = result.data.portfolio;
     const at = rows.value.findIndex((p) => p.id === next.id);
     if (at >= 0) rows.value.splice(at, 1, next);
     return null;

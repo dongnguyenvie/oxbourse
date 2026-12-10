@@ -8,12 +8,12 @@ use oxb_infra_audit::{AuditEvent, AuditWriter};
 use oxb_kernel_core::enums::PermissionKey;
 use oxb_kernel_core::{AppError, Clock, ids};
 use oxb_kernel_db::Tx;
-use oxb_kernel_http::AdminPrincipal;
-use oxb_mod_admin_port::{ACTION_PERMISSION_DENIED, StaffAction, require_permissions};
+use oxb_kernel_http::{AdminPrincipal, StaffAccessChecker, StaffCall, ValidateFuture};
+use oxb_mod_admin_port::{ACTION_PERMISSION_DENIED, StaffAction};
 use serde_json::Value;
 
 use super::UseCases;
-use crate::domain::{Caller, ENTITY_ADMIN_ACCOUNT, non_empty};
+use crate::domain::{Caller, ENTITY_ADMIN_ACCOUNT, non_empty, require_permissions};
 
 /// Audit actions of the staff account changes.
 pub const ACTION_CREATE: &str = "admin.create";
@@ -65,7 +65,7 @@ impl AuditProvider for AuditRecorder {
             created_at: Some(self.clock.now()),
         };
         self.writer.write(tx, event).await.map_err(|e| {
-            tracing::error!(action = %a.action, error = %e, "admin audit write failed");
+            tracing::error!(action = %a.action, error = %e, "admin: audit write failed");
             AppError::internal(e)
         })
     }
@@ -79,7 +79,7 @@ impl UseCases {
 
     /// Writes the audit row of an account change inside the change's transaction; an error fails
     /// the change (ADM-3).
-    #[allow(clippy::too_many_arguments)]
+    #[allow(clippy::too_many_arguments, reason = "the columns of one audit row")]
     pub(super) async fn record_account_change(
         &self,
         tx: &mut Tx<'_>,
@@ -109,8 +109,8 @@ impl UseCases {
             .await
     }
 
-    /// Refuses with 403 `PERMISSION_REQUIRED` unless the role of `admin` grants `perm`, and writes
-    /// the `permission_denied` row first; a failed write never changes the answer.
+    /// Refuses with 403 `PERMISSION_REQUIRED` unless the role of `admin` grants `perm`, and
+    /// audits the refusal (ADM-6): the check of this module's own operations.
     pub async fn require(
         &self,
         admin: &AdminPrincipal,
@@ -118,36 +118,64 @@ impl UseCases {
         operation: &str,
         perm: PermissionKey,
     ) -> Result<(), AppError> {
-        let Err(denied) = require_permissions(&admin.role, operation, &[perm]) else {
+        self.check_staff_call(StaffCall {
+            admin,
+            operation,
+            permission: perm,
+            ip: &caller.ip,
+            user_agent: &caller.user_agent,
+            request_id: &caller.request_id,
+        })
+        .await
+    }
+
+    /// The staff-access check of every module (ENG-71): a refusal writes the `permission_denied`
+    /// row first; a failed write never changes the answer.
+    async fn check_staff_call(&self, call: StaffCall<'_>) -> Result<(), AppError> {
+        let Err(denied) = require_permissions(&call.admin.role, call.operation, &[call.permission])
+        else {
             return Ok(());
         };
         let write = async {
             let mut tx = self.db.begin().await?;
-            let r = self
-                .recorder
+            self.recorder
                 .record(
                     &mut tx,
                     StaffAction {
-                        actor_id: admin.admin_id.clone(),
+                        actor_id: call.admin.admin_id.clone(),
                         action: ACTION_PERMISSION_DENIED.to_owned(),
                         entity_type: ENTITY_ADMIN_ACCOUNT.to_owned(),
-                        entity_id: Some(admin.admin_id.clone()),
+                        entity_id: Some(call.admin.admin_id.clone()),
                         after: Some(denied.after_state()),
-                        request_id: non_empty(&caller.request_id),
-                        ip: non_empty(&caller.ip),
-                        user_agent: non_empty(&caller.user_agent),
+                        request_id: non_empty(call.request_id),
+                        ip: non_empty(call.ip),
+                        user_agent: non_empty(call.user_agent),
                         ..StaffAction::default()
                     },
                 )
-                .await;
-            match r {
-                Ok(()) => tx.commit().await.map_err(AppError::from),
-                Err(e) => Err(e),
-            }
+                .await?;
+            tx.commit().await.map_err(AppError::from)
         };
         if let Err(e) = write.await {
-            tracing::warn!(error = %e, "admin: permission_denied audit not written");
+            tracing::warn!(error = %e, operation = call.operation, "admin: permission_denied audit not written");
         }
         Err(denied.error())
+    }
+}
+
+/// The [`StaffAccessChecker`] bound into the guards.
+pub struct StaffAccess {
+    cases: Arc<UseCases>,
+}
+
+impl StaffAccess {
+    pub(crate) fn new(cases: Arc<UseCases>) -> Self {
+        Self { cases }
+    }
+}
+
+impl StaffAccessChecker for StaffAccess {
+    fn require_permission<'a>(&'a self, call: StaffCall<'a>) -> ValidateFuture<'a, ()> {
+        Box::pin(self.cases.check_staff_call(call))
     }
 }

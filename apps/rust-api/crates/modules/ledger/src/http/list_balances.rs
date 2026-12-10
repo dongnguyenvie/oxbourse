@@ -1,5 +1,6 @@
 //! `listBalances`: `GET /v1/ledger/balances`.
 
+use oxb_kernel_core::paging::first;
 use std::sync::Arc;
 
 use axum::extract::State;
@@ -10,10 +11,8 @@ use oxb_mod_ledger_port::Book;
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 
-use super::schemas::{BookChoice, WalletChoice, given, invalid, member_id, uuid};
+use super::schemas::{BookChoice, WalletChoice, given, member_id, uuid};
 use crate::app::{ListBalances, ListBalancesFilter, UseCases};
-
-const FIRST_MAX: i64 = 100;
 
 // The query of `listBalances`; an empty string is no filter.
 #[derive(Debug, Deserialize, IntoParams)]
@@ -102,9 +101,7 @@ pub(super) async fn list_balances(
     auth: MemberAuth,
     Query(q): Query<ListBalancesQuery>,
 ) -> HttpResult<Json<PageLedgerBalanceBody>> {
-    if !(1..=FIRST_MAX).contains(&q.first) {
-        return Err(invalid("query.first", "expected number between 1 and 100").into());
-    }
+    first(q.first)?;
     let asset_id = given(q.asset_id)
         .map(|a| uuid("query.assetId", &a))
         .transpose()?;

@@ -30,6 +30,15 @@ pub struct VerifyStepUpOtpResponse {
     step_up_expires_at: DateTime<Utc>,
 }
 
+impl VerifyStepUpOtpResponse {
+    /// The response of a step-up that holds until `until`.
+    pub(super) fn new(until: DateTime<Utc>) -> Self {
+        Self {
+            step_up_expires_at: until,
+        }
+    }
+}
+
 #[utoipa::path(
     post,
     path = "/auth/step-up/verify",
@@ -60,9 +69,4 @@ pub(super) async fn verify_step_up_otp(
     }))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: POST /v1/auth/step-up/verify answers its contract and the problem codes"]
-    fn verify_step_up_otp_http() {}
-}
+// Tested through the router in `crates/app/tests/users_auth_http.rs` (OXB-15.32, ENG-444).

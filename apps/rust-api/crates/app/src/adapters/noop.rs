@@ -36,22 +36,3 @@ impl SanctionAppeals for NoSanctions {
         Ok(no_appeal())
     }
 }
-
-/// No trading engine yet: nothing is traded, so a credited deposit stays untraded and its asset's
-/// withdrawals are flagged `UNTRADED_DEPOSIT` for staff review (WAL-26). The trading engines
-/// replace it.
-// TODO(WAL-26): the wallet's withdrawal risk flag asks this port (ENG-583); no module provides the
-// member's trades to it yet.
-pub struct NoTrades;
-
-#[async_trait]
-impl oxb_mod_wallet::Trades for NoTrades {
-    async fn traded_since(
-        &self,
-        _: oxb_mod_wallet::ledger_port::Uuid,
-        _: oxb_mod_wallet::ledger_port::Uuid,
-        _: chrono::DateTime<chrono::Utc>,
-    ) -> Result<bool, AppError> {
-        Ok(false)
-    }
-}

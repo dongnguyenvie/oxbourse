@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use axum::extract::State;
 use axum::http::StatusCode;
-use oxb_kernel_http::{HttpResult, Json, MemberAuth};
+use oxb_kernel_http::{HttpResult, Json, OrderMemberAuth};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -41,12 +41,15 @@ pub struct CancelAllFuturesOrdersResponse {
         (status = 200, description = "Every market answered", body = CancelAllFuturesOrdersResponse),
         (status = 202, description = "Durable on the log, a market not answered yet: list the open orders (XAP-5)", body = CancelAllFuturesOrdersResponse),
         oxb_kernel_http::openapi::Unauthorized,
-        oxb_kernel_http::openapi::ValidationFailed
+        (status = 404, description = "No such perp market: UNKNOWN_SYMBOL", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::ValidationFailed,
+        oxb_kernel_http::openapi::RateLimited,
+        (status = 503, description = "The matching engine is not reachable: ENGINE_UNAVAILABLE", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema)
     )
 )]
 pub(super) async fn cancel_all_futures_orders(
     State(cases): State<Arc<UseCases>>,
-    auth: MemberAuth,
+    OrderMemberAuth(auth): OrderMemberAuth,
     Json(body): Json<CancelAllFuturesOrdersRequest>,
 ) -> HttpResult<(StatusCode, Json<CancelAllFuturesOrdersResponse>)> {
     let out = cases
@@ -67,9 +70,6 @@ pub(super) async fn cancel_all_futures_orders(
     ))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: POST /v1/futures/orders/cancel-all answers its contract and the problem codes"]
-    fn cancel_all_futures_orders_http() {}
-}
+// Tested through the router with a running matching shard in
+// `crates/app/tests/engine_ops_http.rs`
+// (`futures_orders_are_placed_cancelled_and_their_margin_adjusted`, OXB-15.37, ENG-444).

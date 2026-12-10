@@ -26,7 +26,7 @@ impl UseCases {
         if let Ok(bytes) = serde_json::to_vec(&assets)
             && let Err(e) = self.cache.set(REGISTRY_KEY, &bytes, REGISTRY_TTL).await
         {
-            tracing::warn!(error = %e, "asset registry cache write failed (ENG-80)");
+            tracing::warn!(error = %e, "assets: registry cache write failed (ENG-80)");
         }
         Ok(assets)
     }
@@ -34,7 +34,7 @@ impl UseCases {
     /// Drops the snapshot; the next read reloads it.
     pub(super) async fn invalidate_registry(&self) {
         if let Err(e) = self.cache.delete(&[REGISTRY_KEY]).await {
-            tracing::warn!(error = %e, "asset registry cache invalidation failed (ENG-80)");
+            tracing::warn!(error = %e, "assets: registry cache invalidation failed (ENG-80)");
         }
     }
 }

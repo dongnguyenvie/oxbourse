@@ -1,5 +1,5 @@
 //! The check of a signed request (trading-api.md XAP-3, XAP-4, XAP-7), in the order of XAP-7: key,
-//! allow-list, `recvWindow`, timestamp, signature, replay, rate limits, scope.
+//! allow-list, `recvWindow`, timestamp, signature, replay, rate limits, scope, consent.
 
 use std::time::Duration;
 
@@ -8,6 +8,7 @@ use oxb_infra_security::{equal_hex, hmac_sha256_hex};
 use oxb_kernel_core::enums::ApiKeyScope;
 use oxb_kernel_core::span::record_member;
 use oxb_kernel_core::{AppError, codes};
+use oxb_kernel_http::MemberPrincipal;
 use oxb_mod_apikeys_port::{ApiPrincipal, KeyRequest, RateClass, SignedRequest};
 
 use super::{UseCases, cache, crypto, scopes_of};
@@ -15,18 +16,37 @@ use crate::domain::errors::{self, unauthenticated};
 use crate::domain::{self, LAST_USED_EVERY};
 use crate::infra::{self, KeyRow};
 
-/// The fixed-window rule of a class (XAP-4): orders 100 per 2 s (50/s, burst 100), others 20 per
-/// 1 s.
-pub fn rule(class: RateClass) -> Rule {
-    match class {
-        RateClass::Order => Rule {
-            limit: 100,
-            window: Duration::from_secs(2),
-        },
-        RateClass::Other => Rule {
-            limit: 20,
-            window: Duration::from_secs(1),
-        },
+/// The calls a member, and an IP, may make in one window of each class (XAP-4): `order` per 2 s,
+/// `other` per 1 s. The module takes them from `API_RATE_ORDER_LIMIT` / `API_RATE_OTHER_LIMIT`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RateLimits {
+    pub order: u32,
+    pub other: u32,
+}
+
+impl Default for RateLimits {
+    /// Orders 100 per 2 s (50/s, burst 100), others 20 per 1 s.
+    fn default() -> Self {
+        Self {
+            order: 100,
+            other: 20,
+        }
+    }
+}
+
+impl RateLimits {
+    /// The fixed-window rule of a class.
+    pub fn rule(self, class: RateClass) -> Rule {
+        match class {
+            RateClass::Order => Rule {
+                limit: self.order,
+                window: Duration::from_secs(2),
+            },
+            RateClass::Other => Rule {
+                limit: self.other,
+                window: Duration::from_secs(1),
+            },
+        }
     }
 }
 
@@ -51,7 +71,8 @@ impl UseCases {
     /// # Errors
     /// 401 `API_KEY_INVALID`, 403 `IP_NOT_ALLOWED`, 400 `BAD_REQUEST`, 401
     /// `TIMESTAMP_OUT_OF_WINDOW`, 401 `SIGNATURE_INVALID`, 401 `SIGNATURE_REPLAY`, 429
-    /// `RATE_LIMITED` with `Retry-After`, 403 `SCOPE_REQUIRED`, a database, cache or cipher error.
+    /// `RATE_LIMITED` with `Retry-After`, 403 `SCOPE_REQUIRED`, 403 `CONSENT_REQUIRED`, a database,
+    /// cache or cipher error.
     pub async fn verify_signed(&self, req: &SignedRequest) -> Result<ApiPrincipal, AppError> {
         let row = self.key_row(&req.api_key, &req.client_ip).await?;
         let window = domain::recv_window(req.recv_window)?;
@@ -93,11 +114,11 @@ impl UseCases {
 
     /// Authenticates a request by its API key header alone, with no signature (XAP-35: the listen
     /// key calls of the compat user data stream), and counts it against the rate limits: key,
-    /// allow-list, rate limits, scope.
+    /// allow-list, rate limits, scope, consent.
     ///
     /// # Errors
     /// 401 `API_KEY_INVALID`, 403 `IP_NOT_ALLOWED`, 429 `RATE_LIMITED` with `Retry-After`, 403
-    /// `SCOPE_REQUIRED`, a database or cache error.
+    /// `SCOPE_REQUIRED`, 403 `CONSENT_REQUIRED`, a database or cache error.
     pub async fn verify_key(&self, req: &KeyRequest) -> Result<ApiPrincipal, AppError> {
         let row = self.key_row(&req.api_key, &req.client_ip).await?;
         let now = self.clock.now();
@@ -135,7 +156,7 @@ impl UseCases {
         client_ip: &str,
         class: RateClass,
     ) -> Result<(), AppError> {
-        let rule = rule(class);
+        let rule = self.rate_limits.rule(class);
         let class = class_name(class);
         for key in [
             format!("apikeys:{class}:member:{member_id}"),
@@ -150,7 +171,7 @@ impl UseCases {
     }
 
     /// The last checks of an authenticated key: the rate limits of `class` per member and per IP,
-    /// then `scope`; marks the key used.
+    /// then `scope`, then the member's consent (ACC-27, ACC-92); marks the key used.
     async fn admit(
         &self,
         row: KeyRow,
@@ -167,6 +188,15 @@ impl UseCases {
         if !grants(&scopes, scope) {
             return Err(errors::scope_required());
         }
+
+        // The consent guard reads the member id only: a key has no session.
+        self.guards
+            .require_consent(&MemberPrincipal {
+                user_id: row.member_id.to_string(),
+                session_id: String::new(),
+                status: String::new(),
+            })
+            .await?;
 
         self.mark_used(row.id, now).await;
         Ok(ApiPrincipal {
@@ -194,9 +224,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: signed request checks in XAP-7 order, replay, limits, scope"]
-    fn verify_signed_rules() {}
-}
+// Tested in `crates/app/tests/apikeys_verify.rs` (OXB-15.37, XAP-7, ENG-442).

@@ -24,6 +24,7 @@ impl UseCases {
         code: &str,
         sc: &SignInContext,
     ) -> Result<AuthPayload, AppError> {
+        self.require_email_codes()?;
         let email = self.verify_email_code(challenge_id, code).await?;
         let v = VerifiedSignIn {
             provider: AuthProvider::Email,
@@ -31,6 +32,7 @@ impl UseCases {
             email: Some(email),
             email_verified: true,
             name: None,
+            password_hash: None,
         };
         self.sign_in(&v, sc).await
     }

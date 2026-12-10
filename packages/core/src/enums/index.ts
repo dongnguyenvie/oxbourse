@@ -10,3 +10,5 @@ export * from './wallet.enum';
 export * from './faucet.enum';
 export * from './spot.enum';
 export * from './api-key.enum';
+export * from './copy.enum';
+export * from './binary.enum';

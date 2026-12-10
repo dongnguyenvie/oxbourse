@@ -1,4 +1,4 @@
-//! `myBinaryOrders` (BIN-16): the member's orders of one book, newest first, paged (ENG-61).
+//! `listMyBinaryOrders` (BIN-16): the member's orders of one book, newest first, paged (ENG-61).
 
 use chrono::{DateTime, Utc};
 use oxb_kernel_core::AppError;
@@ -8,7 +8,7 @@ use uuid::Uuid;
 
 use super::{OrderQuery, OrderView, UseCases};
 
-/// What narrows `myBinaryOrders`.
+/// What narrows `listMyBinaryOrders`.
 pub type MyBinaryOrdersFilter = OrderQuery;
 
 /// The keyset of an orders page.

@@ -33,7 +33,14 @@ pub struct AdminFuturesFundingRatesQuery {
     summary = "The funding history of a perp market for the risk pages, newest first",
     security(("adminBearer" = [])),
     params(AdminFuturesFundingRatesQuery),
-    responses((status = 200, description = "OK", body = ListFuturesFundingRatesResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed)
+    responses(
+        (status = 200, description = "OK", body = ListFuturesFundingRatesResponse),
+        oxb_kernel_http::openapi::Unauthorized,
+        oxb_kernel_http::openapi::PermissionRequired,
+        (status = 404, description = "No such perp market: UNKNOWN_SYMBOL", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::ValidationFailed,
+        (status = 503, description = "The engine's or the risk service's logs are not reachable: ENGINE_UNAVAILABLE", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema)
+    )
 )]
 pub(super) async fn admin_futures_funding_rates(
     State(cases): State<Arc<UseCases>>,
@@ -55,9 +62,4 @@ pub(super) async fn admin_futures_funding_rates(
     Ok(Json(ListFuturesFundingRatesResponse::of(out)))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: GET /v1/admin/futures/funding-rates needs exchange:risk_read"]
-    fn admin_futures_funding_rates_http() {}
-}
+// Tested through the router in `crates/app/tests/operations_http.rs` (OXB-15.32, ENG-444).

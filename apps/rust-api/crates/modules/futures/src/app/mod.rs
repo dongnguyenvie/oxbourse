@@ -4,12 +4,14 @@
 //! XAP-5) is in `gateway`, the projection and settlement of the perp events (FUT-13) in
 //! [`projector`], the private streams (XAP-20, XAP-21, FUT-17) in [`streams`].
 
+pub mod accounts;
 mod adjust_futures_margin;
 mod adl;
 mod admin_futures_funding_rates;
 mod admin_futures_insurance_flows;
 mod admin_futures_insurance_fund;
 mod admin_futures_liquidations;
+mod admin_futures_markets;
 mod admin_futures_positions;
 mod audit;
 mod cancel_all_futures_orders;
@@ -45,6 +47,7 @@ mod set_futures_leverage;
 mod set_futures_margin_type;
 mod set_futures_position_mode;
 pub mod streams;
+mod sweep_pending_orders_job;
 mod triggers;
 mod view;
 
@@ -60,7 +63,6 @@ pub use list_futures_my_trades::ListFuturesMyTrades;
 pub use list_futures_open_orders::ListFuturesOpenOrders;
 pub use list_futures_order_history::ListFuturesOrderHistory;
 pub use list_futures_positions::ListFuturesPositions;
-pub use oxb_mod_admin_port::StaffAction;
 pub use place_futures_order::{PlaceFuturesOrder, PlaceFuturesOrderInput};
 pub use projector::Projector;
 pub use risk_engine::EngineRisk;
@@ -68,7 +70,10 @@ pub use risk_feeds::LogFeeds;
 pub use risk_loop::RiskMarket;
 pub use risk_service::{RiskSettings, run_risk};
 pub use set_futures_leverage::{SetFuturesLeverage, SetFuturesLeverageInput};
-pub use view::{FuturesBracket, FuturesMarket, FuturesOrder, FuturesPosition, FuturesTrade};
+pub use sweep_pending_orders_job::Swept;
+pub use view::{
+    FuturesBracket, FuturesMarket, FuturesOrder, FuturesPosition, FuturesTrade, Stats24h,
+};
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
@@ -77,6 +82,7 @@ pub use admin_futures_funding_rates::AdminFuturesFundingRates;
 pub use admin_futures_insurance_flows::AdminFuturesInsuranceFlows;
 pub use admin_futures_insurance_fund::AdminFuturesInsuranceFund;
 pub use admin_futures_liquidations::AdminFuturesLiquidations;
+pub use admin_futures_markets::AdminFuturesMarkets;
 pub use admin_futures_positions::AdminFuturesPositions;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -177,10 +183,15 @@ pub trait Matching: Send + Sync {
     /// Commands appended to `shard` and not yet answered (EXC-28).
     async fn backlog(&self, shard: u32) -> Result<u64, AppError>;
 
+    /// The sequence of the last command appended to `shard` (0 when none): every place command
+    /// stored so far is at or below it (FUT-12, the sweep of `pending` orders).
+    async fn head(&self, shard: u32) -> Result<u64, AppError>;
+
     /// Appends `Open { symbol, spec }` (zero fee rates, FUT-13); returns its sequence.
     async fn open(&self, shard: u32, symbol: &str, spec: &MarketSpec) -> Result<u64, AppError>;
 
-    /// Appends the place command of `order`; returns its sequence once durable.
+    /// Appends the place command of `order` (`PlaceUntil` its deadline, FUT-12); returns its
+    /// sequence once durable.
     async fn place(&self, shard: u32, symbol: &str, order: &EngineOrder) -> Result<u64, AppError>;
 
     /// Appends the place command of a fired conditional order under `msg_id` (FUT-7, EXC-21): a
@@ -347,7 +358,7 @@ pub struct FundingRateRow {
     pub rate: Option<String>,
     /// The mark at the funding time, ticks.
     pub mark_ticks: Option<u64>,
-    /// Why nothing was paid (`noMark`, `noSamples`).
+    /// Why nothing was paid (`noMark`, `noSamples`, `late`).
     pub skipped: Option<String>,
 }
 
@@ -392,13 +403,9 @@ pub struct Engine {
     pub max_inflight: usize,
     /// `LIQ_FEE_BPS`: the liquidation fee of a fill that closes a liquidated position (RSK-27).
     pub liq_fee_bps: u32,
-}
-
-/// The audit row of a staff action, written in the caller's transaction (ENG-583; `oxb_app`
-/// forwards to the admin `AuditProvider`).
-#[async_trait]
-pub trait Audit: Send + Sync {
-    async fn record(&self, tx: &mut Tx<'_>, action: StaffAction) -> Result<(), AppError>;
+    /// `FUTURES_PLACE_TTL_S`: a place command's deadline is the order's creation plus this
+    /// (FUT-12).
+    pub place_ttl: std::time::Duration,
 }
 
 /// The settle asset of the perps and its insurance fund account (RSK-21).
@@ -451,7 +458,6 @@ pub struct UseCases {
     engine: Engine,
     risk: Arc<dyn Risk>,
     feeds: Arc<dyn Feeds>,
-    audit: Arc<dyn Audit>,
     book: Arc<dyn Book>,
     depth: Arc<dyn Depth>,
     realtime: Arc<dyn Sender>,
@@ -462,7 +468,10 @@ pub struct UseCases {
 
 impl UseCases {
     /// Binds the use cases to their components.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "a constructor takes each shared component and port by name"
+    )]
     pub fn new(
         db: Db,
         clock: Arc<dyn Clock>,
@@ -470,7 +479,6 @@ impl UseCases {
         engine: Engine,
         risk: Arc<dyn Risk>,
         feeds: Arc<dyn Feeds>,
-        audit: Arc<dyn Audit>,
         book: Arc<dyn Book>,
         depth: Arc<dyn Depth>,
         realtime: Arc<dyn Sender>,
@@ -483,7 +491,6 @@ impl UseCases {
             engine,
             risk,
             feeds,
-            audit,
             book,
             depth,
             realtime,

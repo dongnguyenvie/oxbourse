@@ -6,6 +6,7 @@
 mod admin_create_spot_market;
 mod admin_mm_bot;
 mod admin_set_status;
+mod admin_spot_markets;
 mod audit;
 mod cancel_all_spot_orders;
 mod cancel_spot_order;
@@ -17,6 +18,7 @@ mod list_spot_markets;
 mod list_spot_my_trades;
 mod list_spot_open_orders;
 mod list_spot_order_history;
+mod market_sizes;
 pub mod matching_ledger;
 pub mod matching_service;
 mod matching_shard;
@@ -30,10 +32,11 @@ pub use cancel_all_spot_orders::{CancelAllSpotOrders, CancelAllSpotOrdersInput};
 pub use cancel_spot_order::CancelSpotOrder;
 pub(crate) use gateway::market_of;
 pub use get_spot_order::GetSpotOrder;
-pub use list_spot_markets::ListSpotMarkets;
+pub use list_spot_markets::{ListSpotMarkets, Stats24h};
 pub use list_spot_my_trades::ListSpotMyTrades;
 pub use list_spot_open_orders::ListSpotOpenOrders;
 pub use list_spot_order_history::ListSpotOrderHistory;
+pub use market_sizes::{MarketSizes, SpotMarketSizes};
 pub use place_spot_order::{PlaceSpotOrder, PlaceSpotOrderInput};
 pub use projector::Projector;
 pub use sweep_pending_orders_job::Swept;
@@ -44,11 +47,10 @@ use std::sync::{Arc, Mutex};
 
 pub use admin_create_spot_market::{AdminCreateSpotMarket, AdminCreateSpotMarketInput};
 pub use admin_mm_bot::{AdminMmBot, MmInventory};
+pub use admin_spot_markets::AdminSpotMarkets;
 use async_trait::async_trait;
 pub use audit::Meta;
 pub use get_spot_depth::GetSpotDepth;
-use oxb_infra_events::Publisher;
-use oxb_infra_queue::Queue;
 use oxb_kernel_core::{AppError, Clock};
 use oxb_kernel_db::{Db, Tx};
 pub use oxb_mod_admin_port::StaffAction;
@@ -232,6 +234,13 @@ pub trait MmControl: Send + Sync {
 
     /// Raises (`true`) or lowers the switch.
     async fn set_killed(&self, killed: bool) -> Result<(), AppError>;
+
+    /// The net base position of `member` on each perp market it holds one, as
+    /// `(symbol, signed decimal text)`: the bot quotes perps too (PAP-12), whose fills are not
+    /// spot's.
+    async fn perp_inventory(&self, _member: Uuid) -> Result<Vec<(String, String)>, AppError> {
+        Ok(Vec::new())
+    }
 }
 
 /// The switch of a process that has none wired: the bot is off.
@@ -268,13 +277,9 @@ pub struct Engine {
 }
 
 /// The use cases of the module on their shared components.
-// The fields are read by the use cases the generators add.
-#[allow(dead_code)]
 pub struct UseCases {
     db: Db,
     clock: Arc<dyn Clock>,
-    jobs: Arc<dyn Queue>,
-    events: Arc<dyn Publisher>,
     funds: Arc<dyn Funds>,
     notify: Arc<dyn Notify>,
     engine: Engine,
@@ -300,12 +305,13 @@ impl UseCases {
     }
 
     /// Binds the use cases to their components.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "a constructor takes each shared component and port by name"
+    )]
     pub fn new(
         db: Db,
         clock: Arc<dyn Clock>,
-        jobs: Arc<dyn Queue>,
-        events: Arc<dyn Publisher>,
         funds: Arc<dyn Funds>,
         notify: Arc<dyn Notify>,
         engine: Engine,
@@ -316,8 +322,6 @@ impl UseCases {
         Self {
             db,
             clock,
-            jobs,
-            events,
             funds,
             notify,
             engine,

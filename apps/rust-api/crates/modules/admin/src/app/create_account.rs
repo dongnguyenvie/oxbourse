@@ -75,7 +75,7 @@ impl UseCases {
         let queued = match self.send_invite(&email, role.as_str(), &temporary).await {
             Ok(()) => true,
             Err(e) => {
-                tracing::warn!(reason = %e, "admin_invite_not_queued");
+                tracing::warn!(reason = %e, "admin: invite not queued");
                 false
             }
         };

@@ -4,7 +4,9 @@
 pub mod adl;
 pub mod cross;
 pub mod engine;
+pub mod errors;
 pub mod hedge;
+pub mod jobs;
 pub mod market;
 pub mod order;
 pub mod position;
@@ -35,6 +37,25 @@ pub use trigger::{TriggerDecision, TriggerExpiry, TriggerOrder, TriggerTick};
 /// How long an order operation waits for the engine's answer before 202 (XAP-5).
 pub const ANSWER_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(1);
 
+/// How far the clocks of the api processes and of the event log may disagree (FUT-12, SPT-14). The
+/// sweep resolves a `pending` order only once its place deadline plus this margin is past: a place
+/// command the log stores after that has a log time past the deadline, so the engine rejects it
+/// (`deadline_passed`) and it never fills on a released hold.
+pub const PLACE_CLOCK_SKEW: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// The stored reason of an order whose place command reached no book (FUT-12).
+pub const ENGINE_UNAVAILABLE: &str = "engine_unavailable";
+
+/// The stored reject reason of an outcome that reached no book (FUT-12, SPT-12): `None` for one
+/// that did (`Events`) or concerns no order (`Open`).
+pub fn bookless_reason(outcome: &Outcome) -> Option<&'static str> {
+    match outcome {
+        Outcome::UnknownSymbol => Some("unknown_symbol"),
+        Outcome::Malformed => Some("malformed"),
+        Outcome::Events(_) | Outcome::Open => None,
+    }
+}
+
 /// Highest engine order id of a member order: liquidation orders use the ids at and above bit 63
 /// (RSK-24), so the gateway's ids stay below it.
 pub const MAX_ORDER_ID: u64 = (1 << 63) - 1;
@@ -62,6 +83,12 @@ pub const DEFAULT_LEVERAGE: u32 = 10;
 /// The ledger reference of an order's hold (FUT-12).
 pub fn hold_reference(order_id: u64) -> String {
     format!("futures:order:{order_id}")
+}
+
+/// The idempotency key of the release of an order's hold (FUT-12, FUT-13): one release per order,
+/// whoever ends it first (the gateway, the projector or the sweep).
+pub fn release_key(order_id: i64) -> String {
+    format!("futures:order:{order_id}:release")
 }
 
 /// The system ledger account of the realized `PnL` of `symbol` (FUT-13): the counterparty of every
@@ -96,4 +123,20 @@ pub const FEES_ACCOUNT: &str = "fees";
 /// The system ledger account of the insurance fund of a settle asset (RSK-21, RSK-31).
 pub fn insurance_account(asset_code: &str) -> String {
     format!("insurance:{asset_code}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Outcome, bookless_reason};
+
+    #[test]
+    fn each_bookless_outcome_keeps_its_own_reason() {
+        assert_eq!(
+            bookless_reason(&Outcome::UnknownSymbol),
+            Some("unknown_symbol")
+        );
+        assert_eq!(bookless_reason(&Outcome::Malformed), Some("malformed"));
+        assert_eq!(bookless_reason(&Outcome::Events(Vec::new())), None);
+        assert_eq!(bookless_reason(&Outcome::Open), None);
+    }
 }

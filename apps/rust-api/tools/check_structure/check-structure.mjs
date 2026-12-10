@@ -90,6 +90,11 @@ const LAYER_RULES = [
   { layer: 'infra', re: /\bcrate::http\b/, rule: 'infra and http never import each other (ENG-582)' },
   { layer: 'http', re: /\bcrate::infra\b/, rule: 'infra and http never import each other (ENG-582)' },
 ];
+// A pub / pub(crate) fn in infra/ is what app/ may call (ENG-582 own store calls): its signature
+// names oxb_kernel_db handles, domain types and plain rows, never a sqlx type, so app stays
+// sqlx-free. Signatures are read up to the body or the `;`, across lines.
+const INFRA_PUB_FN = /^[ \t]*pub(?:\(crate\))?[ \t]+(?:async[ \t]+)?fn[ \t]+(\w+)[^{;]*/gm;
+const SQLX_TYPE = /\b(?:sqlx::|PgPool\b|PgConnection\b|PgRow\b|Postgres\b|Transaction\s*<)/;
 const HTTP_SPECIAL_FILES = ['mod', 'routes', 'schemas'];
 const SNAKE = /^[a-z][a-z0-9]*(_[a-z0-9]+)*$/;
 
@@ -268,6 +273,26 @@ for (const [name, c] of crates) {
       }
     }
   }
+  // The infra functions app/ calls take no sqlx type (ENG-582 own store calls).
+  const infraDir = join(src, 'infra');
+  const infraFiles = isDir(infraDir)
+    ? rsFiles(infraDir)
+    : existsSync(`${infraDir}.rs`)
+      ? [`${infraDir}.rs`]
+      : [];
+  for (const f of infraFiles) {
+    const text = code(f)
+      .map(([, l]) => l)
+      .join('\n');
+    for (const m of text.matchAll(INFRA_PUB_FN)) {
+      if (SQLX_TYPE.test(m[0]))
+        fail(
+          name,
+          `${rel(f)} fn ${m[1]}`,
+          'an infra function app/ may call names no sqlx type, only oxb_kernel_db handles (ENG-582)',
+        );
+    }
+  }
   // One operation per file in http/: at most one #[utoipa::path] per file, none in the shared files.
   const http = join(src, 'http');
   for (const f of isDir(http) ? rsFiles(http) : []) {
@@ -386,6 +411,49 @@ if (existsSync(migrationsDir)) {
             `a module reads another module's table through its *_port and a consumer trait, never its sqlx (ENG-567, ENG-583)`,
           );
       }
+    }
+  }
+  // crates/app is wiring only (ENG-580): its adapters map types and forward to a provider's `app`
+  // functions, so its src/ names no migrated table at all (ENG-567, ENG-583).
+  for (const [name, c] of crates) {
+    if (c.kind !== 'app') continue;
+    for (const f of rsFiles(join(c.dir, 'src'))) {
+      const lines = code(f);
+      const text = lines
+        .map(([, l]) => l)
+        .join('\n')
+        .split('#[cfg(test)]')[0];
+      const lineOf = (i) => lines[text.slice(0, i).split('\n').length - 1]?.[0] ?? 0;
+      const seen = new Set();
+      for (const m of text.matchAll(TABLE_USE)) {
+        const t = m[1];
+        if (!tables.has(t) || seen.has(t)) continue;
+        seen.add(t);
+        fail(
+          name,
+          `${rel(f)}:${lineOf(m.index)} queries table ${t}, owned by ${ownerOf(t) ?? 'no module'}`,
+          'an oxb_app adapter forwards to the owning module and runs no SQL of its own (ENG-567, ENG-583)',
+        );
+      }
+    }
+  }
+}
+
+// ---- Rule: oxb_app never reaches a module's infra (ENG-580, ENG-583) -------------------------
+
+// An adapter forwards to the provider's `app` functions; `oxb_mod_<m>::infra` in crates/app/src
+// is a provider's repository used from the wiring.
+const MODULE_INFRA = /\boxb_mod_\w+::infra\b/g;
+for (const [name, c] of crates) {
+  if (c.kind !== 'app') continue;
+  for (const f of rsFiles(join(c.dir, 'src'))) {
+    for (const [n, l] of code(f)) {
+      for (const m of l.matchAll(MODULE_INFRA))
+        fail(
+          name,
+          `${rel(f)}:${n}  ${m[0]}`,
+          "an oxb_app adapter calls the provider's `app` layer, never its `infra` (ENG-580, ENG-583)",
+        );
     }
   }
 }

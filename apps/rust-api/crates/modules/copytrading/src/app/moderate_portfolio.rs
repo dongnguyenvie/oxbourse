@@ -1,5 +1,6 @@
 //! The one transaction every portfolio moderation runs: permission, lock, change, audit (CPY-50).
 
+use crate::domain::errors;
 use oxb_kernel_core::enums::PermissionKey;
 use oxb_kernel_core::{AppError, FieldError};
 use oxb_kernel_http::AdminPrincipal;
@@ -14,7 +15,9 @@ use crate::infra::moderation::{self, Moderation};
 /// A staff change of a lead portfolio.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Change {
-    /// Copying stops (`suspended`); the copier side of it lands with the mirroring engine.
+    /// New copies stop (`suspended`): the fan-out copies only the part of a lead fill that
+    /// reduces the lead position, so existing copies still follow the lead's closes; no wallet
+    /// is detached (CPY-50).
     Suspend,
     /// Back to `active`.
     Restore,
@@ -62,7 +65,7 @@ impl UseCases {
         let mut tx = self.db.begin().await?;
         let Some(before) = moderation::portfolio_by_id_for_update(tx.conn(), id).await? else {
             tx.rollback().await?;
-            return Err(AppError::not_found("no such lead portfolio"));
+            return Err(errors::portfolio_not_found());
         };
         let p = &before.portfolio;
         let after = moderation::moderate_portfolio(

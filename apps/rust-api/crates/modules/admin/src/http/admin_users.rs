@@ -1,19 +1,18 @@
 //! `adminUsers`: `GET /v1/admin/users`, the member search of the console (ADM-8).
 
+use oxb_kernel_core::paging::first;
 use std::sync::Arc;
 
 use axum::extract::State;
 use chrono::{DateTime, Utc};
+use oxb_kernel_core::PageInput;
 use oxb_kernel_core::enums::MemberStatus;
-use oxb_kernel_core::{AppError, FieldError, PageInput};
 use oxb_kernel_http::{AdminAuth, HttpResult, Json, PageInfoBody, Query, RequestContext};
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 
 use super::schemas::caller;
 use crate::app::{UseCases, UserListItem, UserSearch};
-
-const FIRST_MAX: i64 = 100;
 
 // `MemberStatus` on the wire.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, ToSchema)]
@@ -138,13 +137,7 @@ pub(super) async fn admin_users(
     AdminAuth(admin): AdminAuth,
     Query(q): Query<AdminUsersQuery>,
 ) -> HttpResult<Json<PageUserListItem>> {
-    if !(1..=FIRST_MAX).contains(&q.first) {
-        return Err(AppError::validation([FieldError::new(
-            "query.first",
-            "expected number between 1 and 100",
-        )])
-        .into());
-    }
+    first(q.first)?;
     let page = cases
         .admin_users(
             &caller(&ctx),

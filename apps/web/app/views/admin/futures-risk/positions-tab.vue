@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SharedSpinner from '~/shared/components/spinner.vue';
 import { ratioTone, useRiskMarkets, useRiskPositions } from '~/features/admin-futures-risk';
 import { useAdminErrorMessage, useAdminFormat } from '~/features/admin';
 import { computed, onMounted } from 'vue';
@@ -52,6 +53,7 @@ onMounted(() => {
       }}</Button>
     </div>
     <p v-if="failure" class="text-sm text-destructive">{{ errorMessage(failure) }}</p>
+    <SharedSpinner v-else-if="loading && rows.length === 0" pane />
     <p v-else-if="!loading && rows.length === 0" class="text-sm text-muted-foreground">
       {{ $t('admin.futuresRisk.positions.empty') }}
     </p>
@@ -61,6 +63,7 @@ onMounted(() => {
           <TableHead>{{ $t('admin.futuresRisk.columns.member') }}</TableHead>
           <TableHead>{{ $t('admin.futuresRisk.columns.symbol') }}</TableHead>
           <TableHead>{{ $t('admin.futuresRisk.columns.direction') }}</TableHead>
+          <TableHead>{{ $t('admin.futuresRisk.columns.marginType') }}</TableHead>
           <TableHead class="text-right">{{ $t('admin.futuresRisk.columns.quantity') }}</TableHead>
           <TableHead class="text-right">{{ $t('admin.futuresRisk.columns.entry') }}</TableHead>
           <TableHead class="text-right">{{ $t('admin.futuresRisk.columns.mark') }}</TableHead>
@@ -71,18 +74,21 @@ onMounted(() => {
         </TableRow>
       </TableHeader>
       <TableBody>
-        <TableRow v-for="r in rows" :key="`${r.memberId}:${r.position.symbol}`">
+        <!-- hedge mode: a long and a short row per member and symbol (RSK-53) -->
+        <TableRow v-for="r in rows" :key="`${r.memberId}:${r.position.symbol}:${r.position.positionSide}`">
           <TableCell class="font-mono text-xs">{{ r.memberId }}</TableCell>
           <TableCell>{{ r.position.symbol }}</TableCell>
-          <TableCell>{{ formatEnum('admin.futuresRisk.enums.direction', r.position.direction) }}</TableCell>
-          <TableCell class="text-right font-mono tabular-nums">{{ r.position.quantity }}</TableCell>
-          <TableCell class="text-right font-mono tabular-nums">{{ r.position.entryPrice ?? '—' }}</TableCell>
-          <TableCell class="text-right font-mono tabular-nums">{{ r.position.markPrice ?? '—' }}</TableCell>
-          <TableCell class="text-right font-mono tabular-nums">{{
-            r.position.liquidationPrice ?? '—'
+          <!-- the label keys are upper case, whatever case the value comes in -->
+          <TableCell>{{
+            formatEnum('admin.futuresRisk.enums.direction', r.position.direction.toUpperCase())
           }}</TableCell>
-          <TableCell class="text-right font-mono tabular-nums">{{ r.position.margin }}</TableCell>
-          <TableCell class="text-right font-mono tabular-nums">{{ r.position.leverage }}×</TableCell>
+          <TableCell>{{ formatEnum('admin.futuresRisk.enums.marginType', r.position.marginType) }}</TableCell>
+          <TableCell class="text-right num">{{ r.position.quantity }}</TableCell>
+          <TableCell class="text-right num">{{ r.position.entryPrice ?? '—' }}</TableCell>
+          <TableCell class="text-right num">{{ r.position.markPrice ?? '—' }}</TableCell>
+          <TableCell class="text-right num">{{ r.position.liquidationPrice ?? '—' }}</TableCell>
+          <TableCell class="text-right num">{{ r.position.margin }}</TableCell>
+          <TableCell class="text-right num">{{ r.position.leverage }}×</TableCell>
           <TableCell class="text-right">
             <Badge variant="soft" :tone="ratioTone(r.position.marginRatio)">{{
               r.position.marginRatio ?? '—'

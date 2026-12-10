@@ -53,7 +53,7 @@ impl UseCases {
             name_and_segment(&campaign.name, campaign.segment),
             &meta,
         )
-        .await;
+        .await?;
         self.campaign_view(&campaign.id).await
     }
 }

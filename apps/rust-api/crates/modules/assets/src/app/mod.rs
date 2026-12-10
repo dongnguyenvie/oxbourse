@@ -33,7 +33,6 @@ use std::sync::Arc;
 
 use oxb_infra_cache::Cache;
 use oxb_infra_events::Publisher;
-use oxb_kernel_core::Clock;
 use oxb_kernel_db::Db;
 use oxb_kernel_http::{GuardState, Guards};
 
@@ -42,8 +41,6 @@ pub struct UseCases {
     repo: Arc<dyn Repository>,
     db: Db,
     cache: Arc<dyn Cache>,
-    #[allow(dead_code)]
-    clock: Arc<dyn Clock>,
     events: Arc<dyn Publisher>,
     audit: Arc<dyn Audit>,
     guards: Arc<Guards>,
@@ -55,7 +52,6 @@ impl UseCases {
         repo: Arc<dyn Repository>,
         db: Db,
         cache: Arc<dyn Cache>,
-        clock: Arc<dyn Clock>,
         events: Arc<dyn Publisher>,
         audit: Arc<dyn Audit>,
         guards: Arc<Guards>,
@@ -64,7 +60,6 @@ impl UseCases {
             repo,
             db,
             cache,
-            clock,
             events,
             audit,
             guards,

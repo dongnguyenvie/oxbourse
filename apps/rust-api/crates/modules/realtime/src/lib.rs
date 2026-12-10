@@ -104,7 +104,10 @@ pub(crate) mod testutil {
     use async_trait::async_trait;
     use oxb_infra_pubsub::memory::MemoryPubSub;
     use oxb_infra_realtime::{Closer, Hub, HubConfig, Result};
-    use oxb_kernel_http::{Guards, MemberPrincipal, MemberValidator, ValidateFuture};
+    use oxb_kernel_core::{AppError, codes};
+    use oxb_kernel_http::{
+        ConsentChecker, Guards, MemberPrincipal, MemberValidator, ValidateFuture,
+    };
 
     use crate::app::UseCases;
 
@@ -138,7 +141,8 @@ pub(crate) mod testutil {
         }
     }
 
-    /// Accepts the token `good` as member `u1` on session `s1`; refuses every other.
+    /// Accepts the token `good` as member `u1` on session `s1`, and `stale` as member `u2`, who
+    /// has not accepted the current consent; refuses every other.
     pub struct OneToken;
 
     impl MemberValidator for OneToken {
@@ -147,14 +151,27 @@ pub(crate) mod testutil {
             token: &'a str,
         ) -> ValidateFuture<'a, MemberPrincipal> {
             Box::pin(async move {
-                if token == "good" {
-                    Ok(MemberPrincipal {
-                        user_id: "u1".into(),
-                        session_id: "s1".into(),
-                        status: "ACTIVE".into(),
-                    })
+                let user_id = match token {
+                    "good" => "u1",
+                    "stale" => "u2",
+                    _ => return Err(crate::domain::errors::invalid_token()),
+                };
+                Ok(MemberPrincipal {
+                    user_id: user_id.into(),
+                    session_id: "s1".into(),
+                    status: "ACTIVE".into(),
+                })
+            })
+        }
+    }
+
+    impl ConsentChecker for OneToken {
+        fn require_consent<'a>(&'a self, member: &'a MemberPrincipal) -> ValidateFuture<'a, ()> {
+            Box::pin(async move {
+                if member.user_id == "u2" {
+                    Err(AppError::new(403, codes::CONSENT_REQUIRED, "consent"))
                 } else {
-                    Err(crate::domain::errors::invalid_token())
+                    Ok(())
                 }
             })
         }
@@ -163,6 +180,7 @@ pub(crate) mod testutil {
     pub fn cases() -> (Arc<UseCases>, Arc<RecordingCloser>) {
         let guards = Arc::new(Guards::new());
         guards.bind_member(Arc::new(OneToken)).unwrap();
+        guards.bind_consent(Arc::new(OneToken)).unwrap();
         let hub = Hub::new(
             Arc::new(MemoryPubSub::new(0)),
             HubConfig {
@@ -301,6 +319,8 @@ mod tests {
         for (protocol, status) in [
             (None, 400),
             (Some("oxb.realtime.v1, bearer.bad"), 401),
+            // A member without the current consent is refused too (ACC-27).
+            (Some("oxb.realtime.v1, bearer.stale"), 403),
             (Some("oxb.realtime.v1"), 400),
         ] {
             let mut req = Request::builder().uri("/v1/realtime");

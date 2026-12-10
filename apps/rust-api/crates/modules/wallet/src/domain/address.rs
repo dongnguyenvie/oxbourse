@@ -47,7 +47,48 @@ pub fn parse_address(raw: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    /// The mixed-case vectors of EIP-55.
+    const VECTORS: [&str; 4] = [
+        "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed",
+        "0xfB6916095ca1df60bB79Ce92cE3Ea74c37c5d359",
+        "0xdbF03B407c01E7cD3CBea99509d93f8DDDC8C6FB",
+        "0xD1220A0cf47c7B9Be7A2E6BA89F429762e7b9aDb",
+    ];
+
     #[test]
-    #[ignore = "test ticket: unit: EIP-55 vectors (mixed case valid / invalid, single case, zero address)"]
-    fn eip55_vectors() {}
+    fn eip55_vectors() {
+        for v in VECTORS {
+            // a valid checksum is kept as it is
+            assert_eq!(parse_address(v).as_deref(), Some(v), "{v}");
+            // a single-case address carries no checksum: accepted, answered in EIP-55 form
+            let lower = format!("0x{}", v[2..].to_lowercase());
+            let upper = format!("0x{}", v[2..].to_uppercase());
+            assert_eq!(parse_address(&lower).as_deref(), Some(v), "{lower}");
+            assert_eq!(parse_address(&upper).as_deref(), Some(v), "{upper}");
+        }
+    }
+
+    #[test]
+    fn a_bad_checksum_and_malformed_addresses_are_refused() {
+        // one letter of a valid vector with its case flipped
+        let flipped = VECTORS[0].replacen("aA", "AA", 1);
+        assert_eq!(parse_address(&flipped), None, "WAL-20: a wrong mixed case");
+        for raw in [
+            "5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed",
+            "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAe",
+            "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAedd",
+            "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAeg",
+            "",
+            "0x",
+        ] {
+            assert_eq!(parse_address(raw), None, "{raw:?}");
+        }
+    }
+
+    #[test]
+    fn the_zero_address_is_refused() {
+        assert_eq!(parse_address(&format!("0x{}", "0".repeat(40))), None);
+    }
 }

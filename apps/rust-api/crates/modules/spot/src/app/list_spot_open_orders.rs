@@ -50,9 +50,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: listSpotOpenOrders rules (SPT-8)"]
-    fn list_spot_open_orders_rules() {}
-}
+// Tested through the router in `crates/app/tests/spot_flows.rs` (OXB-15.32, ENG-444).

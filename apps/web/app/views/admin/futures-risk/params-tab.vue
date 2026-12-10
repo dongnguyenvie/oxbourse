@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SharedSpinner from '~/shared/components/spinner.vue';
 import { useRiskMarkets } from '~/features/admin-futures-risk';
 import { useAdminErrorMessage, useAdminFormat } from '~/features/admin';
 import { onMounted } from 'vue';
@@ -27,6 +28,7 @@ onMounted(refresh);
       }}</Button>
     </div>
     <p v-if="failure" class="text-sm text-destructive">{{ errorMessage(failure) }}</p>
+    <SharedSpinner v-else-if="loading && markets.length === 0" pane />
     <p v-else-if="!loading && markets.length === 0" class="text-sm text-muted-foreground">
       {{ $t('admin.futuresRisk.params.empty') }}
     </p>
@@ -50,13 +52,13 @@ onMounted(refresh);
               formatEnum('admin.futuresRisk.enums.marketStatus', m.status)
             }}</Badge>
           </TableCell>
-          <TableCell class="text-right font-mono tabular-nums">{{ m.maxLeverage }}×</TableCell>
-          <TableCell class="text-right font-mono tabular-nums">{{ percent(m.mmrBps) }}</TableCell>
-          <TableCell class="text-right font-mono tabular-nums"
+          <TableCell class="text-right num">{{ m.maxLeverage }}×</TableCell>
+          <TableCell class="text-right num">{{ percent(m.mmrBps) }}</TableCell>
+          <TableCell class="text-right num"
             >{{ percent(m.makerFeeBps) }} / {{ percent(m.takerFeeBps) }}</TableCell
           >
-          <TableCell class="text-right font-mono tabular-nums">{{ m.markPrice ?? '—' }}</TableCell>
-          <TableCell class="text-right font-mono tabular-nums">{{ m.lastPrice ?? '—' }}</TableCell>
+          <TableCell class="text-right num">{{ m.markPrice ?? '—' }}</TableCell>
+          <TableCell class="text-right num">{{ m.lastPrice ?? '—' }}</TableCell>
         </TableRow>
       </TableBody>
     </Table>

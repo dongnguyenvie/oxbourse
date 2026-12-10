@@ -29,6 +29,8 @@ impl UseCases {
         locale: Locale,
         ip: &str,
     ) -> Result<OtpChallenge, AppError> {
+        // ACC-197: off, no code is ever mailed (sign-in and email change alike).
+        self.require_email_codes()?;
         let email = validate::normalize_email(raw_email);
         if !validate::email(&email) {
             return Err(invalid_email());

@@ -36,7 +36,7 @@ impl UseCases {
         self.after_deletion(user_id, purge_after).await;
         self.analytics
             .capture(user_id, "account_deleted", serde_json::Map::new());
-        tracing::info!(member_id = %user_id, "account_deleted");
+        tracing::info!(member_id = %user_id, "users: account deleted");
         Ok(AccountDeletion {
             deleted_at: now,
             purge_at: purge_after,

@@ -45,7 +45,7 @@ pub struct AdminCreateAssetNetworkRequest {
     max_withdraw: Option<String>,
     #[schema(pattern = r"^[0-9]{1,39}$")]
     withdraw_fee: String,
-    #[schema(minimum = 0, maximum = 10000)]
+    #[schema(minimum = 0, maximum = 64)]
     confirmations: i32,
 }
 

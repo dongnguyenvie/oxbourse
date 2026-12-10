@@ -1,4 +1,5 @@
-use oxb_kernel_core::{AppError, codes};
+use crate::domain::errors;
+use oxb_kernel_core::AppError;
 use uuid::Uuid;
 
 use super::{FuturesOrder, UseCases};
@@ -11,10 +12,6 @@ use crate::infra;
 pub struct CancelFuturesOrder {
     pub order: FuturesOrder,
     pub answered: bool,
-}
-
-fn not_open() -> AppError {
-    AppError::conflict(codes::ORDER_NOT_OPEN, "the order is not open")
 }
 
 impl UseCases {
@@ -32,16 +29,16 @@ impl UseCases {
     ) -> Result<CancelFuturesOrder, AppError> {
         let row = infra::order(self.db.conn(), member_id, order_id)
             .await?
-            .ok_or_else(not_open)?;
+            .ok_or_else(errors::order_not_open)?;
         let order = FuturesOrder::from(row.clone());
         if !order.status.is_open() {
-            return Err(not_open());
+            return Err(errors::order_not_open());
         }
         if order.status == OrderStatus::Untriggered {
             let order = self
                 .cancel_untriggered(member_id, order_id)
                 .await?
-                .ok_or_else(not_open)?;
+                .ok_or_else(errors::order_not_open)?;
             return Ok(CancelFuturesOrder {
                 order,
                 answered: true,
@@ -58,11 +55,13 @@ impl UseCases {
             });
         };
         let Outcome::Events(events) = batch.outcome else {
-            return Err(not_open());
+            return Err(errors::order_not_open());
         };
         for e in events {
             match e {
-                EngineEvent::CancelRejected { order: o } if o == id => return Err(not_open()),
+                EngineEvent::CancelRejected { order: o } if o == id => {
+                    return Err(errors::order_not_open());
+                }
                 EngineEvent::Cancelled {
                     order: o, status, ..
                 } if o == id => {
@@ -88,9 +87,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: cancelFuturesOrder rules (SPT-8, SPT-9)"]
-    fn cancel_futures_order_rules() {}
-}
+// Tested through the router in `crates/app/tests/futures_flows.rs` (OXB-15.32, ENG-444).

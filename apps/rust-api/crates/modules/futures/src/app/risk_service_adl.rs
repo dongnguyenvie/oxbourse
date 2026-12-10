@@ -185,7 +185,10 @@ pub(super) struct Weighed {
 ///
 /// # Errors
 /// An internal error on overflow.
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "the state of one symbol at a mark, borrowed from separate fields of the loop"
+)]
 pub(super) fn decide(
     s: &LiqSymbol,
     marks: &MarkSet,

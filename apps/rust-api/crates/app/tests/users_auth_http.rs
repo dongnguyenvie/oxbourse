@@ -31,13 +31,19 @@ impl Resp {
     }
 }
 
+/// The app with emailed codes on (the flows of ACC-1..11 and SEC-9 these tests drive).
 pub async fn app() -> Option<App> {
+    app_with(&[("AUTH_EMAIL_CODE_ENABLED", "true")]).await
+}
+
+/// The app with `extra` variables over the test defaults (ACC-197 switches).
+pub async fn app_with(extra: &[(&str, &str)]) -> Option<App> {
     let _ = tracing_subscriber::fmt()
         .with_test_writer()
         .with_env_filter("warn,oxb_=debug")
         .try_init();
     let url = std::env::var("TEST_DATABASE_URL").ok()?;
-    let pairs = [
+    let mut pairs = vec![
         ("DATABASE_URL", url.as_str()),
         ("AUTH_OTP_SECRET", "otp-secret-otp-secret-otp-secret"),
         ("SMTP_HOST", ""),
@@ -46,6 +52,7 @@ pub async fn app() -> Option<App> {
             "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
         ),
     ];
+    pairs.extend_from_slice(extra);
     let cfg = Config::from_vars(&Vars::from_pairs(pairs)).unwrap();
     let rt = Runtime::build(cfg).await.unwrap();
     let mods = modules::build(&rt.deps).unwrap();
@@ -271,7 +278,11 @@ fn ok(r: &Resp) -> &Value {
     &r.body
 }
 
-const MEMBER_OPS: [(&str, &str); 19] = [
+const MEMBER_OPS: [(&str, &str); 23] = [
+    ("GET", "/v1/auth/password"),
+    ("PUT", "/v1/auth/password"),
+    ("POST", "/v1/auth/password/change"),
+    ("POST", "/v1/auth/step-up/password"),
     ("POST", "/v1/auth/consent"),
     ("GET", "/v1/auth/sessions"),
     ("DELETE", "/v1/auth/sessions/x"),
@@ -1005,4 +1016,297 @@ async fn a_deleted_account_is_restored_with_its_token() {
             None,
         )
         .await);
+}
+
+// ---- Email + password (ACC-196..ACC-205, SEC-9; OXB-15.45)
+
+impl App {
+    /// Signs a new member up with a password; the response body.
+    async fn sign_up_password(&self, email: &str, password: &str) -> Resp {
+        let device_id = oxb_kernel_core::ids::new_string();
+        self.call(
+            "POST",
+            "/v1/auth/password/sign-up",
+            None,
+            Some(json!({"email": email, "password": password, "device": device(&device_id), "consent": {"termsVersion": "1", "privacyVersion": "1"}})),
+        )
+        .await
+    }
+
+    async fn sign_in_password(&self, email: &str, password: &str) -> Resp {
+        let device_id = oxb_kernel_core::ids::new_string();
+        self.call(
+            "POST",
+            "/v1/auth/password/sign-in",
+            None,
+            Some(json!({"email": email, "password": password, "device": device(&device_id)})),
+        )
+        .await
+    }
+}
+
+fn access_of(r: &Resp) -> String {
+    ok(r)["session"]["accessToken"].as_str().unwrap().to_owned()
+}
+
+/// The demo deployment: passwords on, emailed codes off (the defaults).
+#[tokio::test]
+async fn password_sign_up_sign_in_and_step_up_with_codes_off() {
+    let Some(app) = app_with(&[]).await else {
+        return;
+    };
+    // ACC-197: the web reads which methods are on
+    let r = app.call("GET", "/v1/auth/methods", None, None).await;
+    assert_eq!(
+        ok(&r),
+        &json!({"password": true, "emailCode": false, "google": false})
+    );
+    // no code is ever mailed
+    refused(
+        &app.call(
+            "POST",
+            "/v1/auth/email-otp",
+            None,
+            Some(json!({"email": "a@example.test"})),
+        )
+        .await,
+        403,
+        "AUTH_METHOD_DISABLED",
+    );
+    let email = oxb_kernel_testkit::email("pw-demo");
+    // ACC-198: 8 characters at least
+    refused(
+        &app.sign_up_password(&email, "short").await,
+        422,
+        "WEAK_PASSWORD",
+    );
+    // ACC-200: the account is active at once (onboarding next), signed in
+    let r = app.sign_up_password(&email, "password-1").await;
+    let s = &ok(&r)["session"];
+    assert_eq!(s["isNewUser"], json!(true));
+    assert_eq!(s["needsConsent"], json!(false));
+    assert_eq!(s["user"]["status"], json!("ONBOARDING"));
+    let first = access_of(&r);
+    // the same address again: EMAIL_IN_USE
+    refused(
+        &app.sign_up_password(&email.to_uppercase(), "password-2")
+            .await,
+        409,
+        "EMAIL_IN_USE",
+    );
+    // ACC-199: sign-in; wrong password and unknown email answer alike
+    let r = app.sign_in_password(&email, "password-1").await;
+    assert_eq!(ok(&r)["session"]["isNewUser"], json!(false));
+    let token = access_of(&r);
+    let wrong = app.sign_in_password(&email, "password-2").await;
+    let unknown = app
+        .sign_in_password(&oxb_kernel_testkit::email("pw-nobody"), "password-1")
+        .await;
+    refused(&wrong, 401, "INVALID_CREDENTIALS");
+    refused(&unknown, 401, "INVALID_CREDENTIALS");
+    assert_eq!(wrong.body["detail"], unknown.body["detail"]);
+    let t = Some(token.as_str());
+    let r = app.call("GET", "/v1/auth/password", t, None).await;
+    assert_eq!(ok(&r), &json!({"hasPassword": true}));
+    // a first password is set already: setPassword refuses with codes off
+    refused(
+        &app.call(
+            "PUT",
+            "/v1/auth/password",
+            t,
+            Some(json!({"password": "password-9"})),
+        )
+        .await,
+        409,
+        "PASSWORD_ALREADY_SET",
+    );
+    // SEC-9 with codes off: the password re-entry is the step-up
+    let key = json!({"label": "bot", "scopes": ["READ"]});
+    refused(
+        &app.call("POST", "/v1/api-keys", t, Some(key.clone())).await,
+        403,
+        "STEP_UP_REQUIRED",
+    );
+    refused(
+        &app.call("POST", "/v1/auth/step-up/otp", t, Some(json!({})))
+            .await,
+        403,
+        "AUTH_METHOD_DISABLED",
+    );
+    refused(
+        &app.call(
+            "POST",
+            "/v1/auth/step-up/password",
+            t,
+            Some(json!({"password": "password-2"})),
+        )
+        .await,
+        403,
+        "INVALID_CREDENTIALS",
+    );
+    let r = app
+        .call(
+            "POST",
+            "/v1/auth/step-up/password",
+            t,
+            Some(json!({"password": "password-1"})),
+        )
+        .await;
+    assert!(ok(&r)["stepUpExpiresAt"].is_string(), "{:?}", r.body);
+    let r = app.call("POST", "/v1/api-keys", t, Some(key.clone())).await;
+    assert_eq!(r.status, 201, "{:?}", r.body);
+    // the mark is this session's only
+    refused(
+        &app.call("POST", "/v1/api-keys", Some(&first), Some(key))
+            .await,
+        403,
+        "STEP_UP_REQUIRED",
+    );
+    // ACC-202: change with the current password; the other sessions end, this one stays
+    refused(
+        &app.call(
+            "POST",
+            "/v1/auth/password/change",
+            t,
+            Some(json!({"currentPassword": "nope-nope", "newPassword": "password-3"})),
+        )
+        .await,
+        403,
+        "INVALID_CREDENTIALS",
+    );
+    let r = app
+        .call(
+            "POST",
+            "/v1/auth/password/change",
+            t,
+            Some(json!({"currentPassword": "password-1", "newPassword": "password-3"})),
+        )
+        .await;
+    assert_eq!(ok(&r), &json!({"ok": true}));
+    eventually_unauthenticated(&app, &first).await;
+    assert_eq!(app.call("GET", "/v1/me", t, None).await.status, 200);
+    refused(
+        &app.sign_in_password(&email, "password-1").await,
+        401,
+        "INVALID_CREDENTIALS",
+    );
+    ok(&app.sign_in_password(&email, "password-3").await);
+    // ACC-204: the password lifecycle is on the outbox
+    let n: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM outbox_events WHERE topic = 'auth.passwordChanged' AND payload->>'userId' = $1",
+    )
+    .bind(s["user"]["id"].as_str().unwrap())
+    .fetch_one(app.rt.deps.db.pool())
+    .await
+    .unwrap();
+    assert_eq!(n, 2, "SET then CHANGED");
+}
+
+/// ACC-199: 20 password checks per address and hour, then RATE_LIMITED even when right.
+#[tokio::test]
+async fn password_sign_in_is_rate_limited_per_address() {
+    // each call comes from its own address, so only the per-address limit counts
+    let Some(app) = app_with(&[("TRUST_PROXY_HOPS", "1")]).await else {
+        return;
+    };
+    let email = oxb_kernel_testkit::email("pw-limit");
+    ok(&app.sign_up_password(&email, "password-1").await);
+    for _ in 0..20 {
+        refused(
+            &app.sign_in_password(&email, "wrong-password").await,
+            401,
+            "INVALID_CREDENTIALS",
+        );
+    }
+    let r = app.sign_in_password(&email, "password-1").await;
+    refused(&r, 429, "RATE_LIMITED");
+    assert!(
+        r.body["extra"]["retryAfterSeconds"].as_u64().unwrap() > 0,
+        "{:?}",
+        r.body
+    );
+}
+
+/// ACC-197: with passwords off the password operations are refused and the code flow works.
+#[tokio::test]
+async fn password_operations_refused_when_switched_off() {
+    let Some(app) = app_with(&[
+        ("AUTH_PASSWORD_ENABLED", "false"),
+        ("AUTH_EMAIL_CODE_ENABLED", "true"),
+    ])
+    .await
+    else {
+        return;
+    };
+    let r = app.call("GET", "/v1/auth/methods", None, None).await;
+    assert_eq!(ok(&r)["password"], json!(false));
+    assert_eq!(ok(&r)["emailCode"], json!(true));
+    let email = oxb_kernel_testkit::email("pw-off");
+    refused(
+        &app.sign_up_password(&email, "password-1").await,
+        403,
+        "AUTH_METHOD_DISABLED",
+    );
+    refused(
+        &app.sign_in_password(&email, "password-1").await,
+        403,
+        "AUTH_METHOD_DISABLED",
+    );
+    let m = app.sign_in_as(email).await;
+    refused(
+        &app.call(
+            "PUT",
+            "/v1/auth/password",
+            Some(&m.access),
+            Some(json!({"password": "password-1"})),
+        )
+        .await,
+        403,
+        "AUTH_METHOD_DISABLED",
+    );
+}
+
+/// ACC-201, ACC-205: with codes on, a code-flow member sets (or resets) a password after a
+/// step-up code; the password step-up is not offered.
+#[tokio::test]
+async fn code_member_sets_a_password_after_a_step_up() {
+    let Some(app) = app_with(&[("AUTH_EMAIL_CODE_ENABLED", "true")]).await else {
+        return;
+    };
+    let m = app.sign_in("pw-code").await;
+    let t = Some(m.access.as_str());
+    let r = app.call("GET", "/v1/auth/password", t, None).await;
+    assert_eq!(ok(&r), &json!({"hasPassword": false}));
+    let body = json!({"password": "password-1"});
+    refused(
+        &app.call("PUT", "/v1/auth/password", t, Some(body.clone()))
+            .await,
+        403,
+        "STEP_UP_REQUIRED",
+    );
+    app.step_up(&m).await;
+    ok(&app.call("PUT", "/v1/auth/password", t, Some(body)).await);
+    ok(&app.sign_in_password(&m.email, "password-1").await);
+    // a reset: the code proves the inbox again and the password is replaced
+    let r = app
+        .call(
+            "PUT",
+            "/v1/auth/password",
+            t,
+            Some(json!({"password": "password-2"})),
+        )
+        .await;
+    ok(&r);
+    ok(&app.sign_in_password(&m.email, "password-2").await);
+    refused(
+        &app.call(
+            "POST",
+            "/v1/auth/step-up/password",
+            t,
+            Some(json!({"password": "password-2"})),
+        )
+        .await,
+        403,
+        "AUTH_METHOD_DISABLED",
+    );
 }

@@ -99,8 +99,9 @@ pub struct Candle {
 }
 
 impl Candle {
-    /// The candle as a `candles.<symbol>.<interval>` frame `data` and as an item of the REST
-    /// `candles` answer (MKD-25).
+    /// The candle as the `data` of a `candles.<symbol>.<interval>` or
+    /// `candles.index.<symbol>.<interval>` frame and as an item of the REST `candles` answer
+    /// (MKD-25).
     #[must_use]
     pub fn to_json(&self) -> serde_json::Value {
         serde_json::json!({

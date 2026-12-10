@@ -20,9 +20,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: integration: publish_chain_drifted writes one outbox row that rolls back with the transaction"]
-    fn publish_chain_drifted_outbox() {}
-}
+// Tested in `crates/app/tests/wallet_ops_flows.rs` (OXB-15.37, ENG-442, ENG-444).

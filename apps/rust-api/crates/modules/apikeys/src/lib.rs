@@ -25,10 +25,12 @@ use std::sync::Arc;
 
 use oxb_infra_events::{Delivery, listen};
 use oxb_kernel_core::AppError;
+use oxb_kernel_http::{MemberPrincipal, OrderLimiter, guard::ValidateFuture};
 use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
-use oxb_mod_apikeys_port::{ApiPrincipal, KeyRequest, SignedRequest};
+use oxb_mod_apikeys_port::{ApiPrincipal, KeyRequest, RateClass, SignedRequest};
 use oxb_mod_users_port::{DELETED, Deleted, PURGED, Purged};
 
+use crate::app::verify::RateLimits;
 use crate::app::{Members, UseCases};
 
 /// The module name: the tag of its operations and its job lane.
@@ -44,6 +46,10 @@ fn cases(deps: &Deps, members: Arc<dyn Members>) -> UseCases {
         deps.guards.clone(),
         members,
     )
+    .with_rate_limits(RateLimits {
+        order: deps.config.limits.api_rate_order_limit,
+        other: deps.config.limits.api_rate_other_limit,
+    })
 }
 
 /// The apikeys module, built once at boot by `oxb_app::modules::apikeys`.
@@ -110,7 +116,7 @@ impl SignedRequests {
     /// # Errors
     /// The refusals of XAP-7 (`API_KEY_INVALID`, `IP_NOT_ALLOWED`, `BAD_REQUEST`,
     /// `TIMESTAMP_OUT_OF_WINDOW`, `SIGNATURE_INVALID`, `SIGNATURE_REPLAY`, `RATE_LIMITED`,
-    /// `SCOPE_REQUIRED`), or a server error.
+    /// `SCOPE_REQUIRED`), `CONSENT_REQUIRED` (ACC-27), or a server error.
     pub async fn verify(&self, req: &SignedRequest) -> Result<ApiPrincipal, AppError> {
         self.cases.verify_signed(req).await
     }
@@ -119,7 +125,8 @@ impl SignedRequests {
     /// counts it against the rate limits; the principal it acts for.
     ///
     /// # Errors
-    /// `API_KEY_INVALID`, `IP_NOT_ALLOWED`, `RATE_LIMITED`, `SCOPE_REQUIRED`, or a server error.
+    /// `API_KEY_INVALID`, `IP_NOT_ALLOWED`, `RATE_LIMITED`, `SCOPE_REQUIRED`, `CONSENT_REQUIRED`,
+    /// or a server error.
     pub async fn verify_key(&self, req: &KeyRequest) -> Result<ApiPrincipal, AppError> {
         self.cases.verify_key(req).await
     }
@@ -134,15 +141,29 @@ impl SignedRequests {
         &self,
         member_id: uuid::Uuid,
         client_ip: &str,
-        class: oxb_mod_apikeys_port::RateClass,
+        class: RateClass,
     ) -> Result<(), AppError> {
         self.cases.limit(member_id, client_ip, class).await
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: router exposes the operations of the module under tag apikeys"]
-    fn router_operations() {}
+/// The order class of a bearer session on the order operations that take
+/// [`oxb_kernel_http::OrderMemberAuth`] (XAP-4).
+impl OrderLimiter for SignedRequests {
+    fn count_order<'a>(
+        &'a self,
+        member: &'a MemberPrincipal,
+        client_ip: &'a str,
+    ) -> ValidateFuture<'a, ()> {
+        Box::pin(async move {
+            let id = member
+                .user_id
+                .parse()
+                .map_err(|_| AppError::internal("member id is not a uuid"))?;
+            self.limit(id, client_ip, RateClass::Order).await
+        })
+    }
 }
+
+// The operations and their tags are checked in `crates/app/tests/module_router_tags.rs`
+// (OXB-15.37, ENG-585).

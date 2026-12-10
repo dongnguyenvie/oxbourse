@@ -6,17 +6,21 @@
 //! order cancelled or expired with its hold released, the TP/SL of an order that ended unfilled,
 //! and the armed TP/SL of a position that went flat.
 
+use std::collections::BTreeSet;
+
 use chrono::{DateTime, Utc};
 use oxb_kernel_core::AppError;
 use oxb_kernel_db::Tx;
 use uuid::Uuid;
 
-use super::risk_loop::lots_of;
+use super::gateway::{minor, position_of, risk_spec};
+use super::risk_loop::{lots_of, remaining_lots};
 use super::streams::Outbox;
 use super::{Funds, FuturesOrder, UseCases};
 use crate::domain::{
-    EngineOrder, Market, MarketStatus, OrderKind, OrderType, PositionSide, Side, TimeInForce,
-    TriggerDecision, TriggerExpiry, TriggerOrder, TriggerTick, WorkingType,
+    EngineOrder, MarginOrder, Market, MarketStatus, OrderKind, OrderType, PositionSide,
+    PositionState, Side, TimeInForce, TriggerDecision, TriggerExpiry, TriggerOrder, TriggerTick,
+    WorkingType,
 };
 use crate::infra::{self, OrderRow};
 
@@ -115,6 +119,39 @@ pub(crate) async fn expire_armed_tp_sl(
     Ok(())
 }
 
+/// The OCO group of a TP/SL row (FUT-8, RSK-53): its member, parent order (none for a TP/SL on the
+/// position) and position side, as the trigger book groups them.
+fn oco_group(row: &OrderRow) -> (Uuid, Option<i64>, String) {
+    (
+        row.member_id,
+        row.parent_order_id,
+        row.position_side.clone(),
+    )
+}
+
+/// The largest `lots` ≤ `max` whose order margin `required(lots)` is at most `budget` (RSK-7: the
+/// margin grows with the lots).
+fn covered_lots(
+    max: u64,
+    budget: i128,
+    required: impl Fn(u64) -> Result<i128, AppError>,
+) -> Result<u64, AppError> {
+    if required(max)? <= budget {
+        return Ok(max);
+    }
+    let (mut lo, mut hi) = (0_u64, max);
+    // invariant: required(lo) ≤ budget (or lo = 0), required(hi) > budget
+    while hi - lo > 1 {
+        let mid = lo + (hi - lo) / 2;
+        if required(mid)? <= budget {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    Ok(lo)
+}
+
 /// The engine order of a fired row: its stored size, margin price (its limit price, or the
 /// slippage cap at the firing tick) and time in force.
 fn engine_order(market: &Market, row: &OrderRow) -> Result<EngineOrder, AppError> {
@@ -134,6 +171,8 @@ fn engine_order(market: &Market, row: &OrderRow) -> Result<EngineOrder, AppError
             lots: lots_of(market, &row.quantity)?,
             tif,
         },
+        // sent again under its message id until it is on the log (FUT-19)
+        deadline_ms: None,
     })
 }
 
@@ -196,6 +235,40 @@ impl UseCases {
         Ok(out)
     }
 
+    /// Locks what the decisions of a tick change in the lock order of FUT-21, before any of it:
+    /// the position row of each fired order's side (its fire is sized against it), by (member,
+    /// side), then the decided orders and the open orders of the fired orders' members on the
+    /// symbol, by id.
+    async fn lock_decisions(
+        &self,
+        tx: &mut Tx<'_>,
+        market: &Market,
+        decisions: &[TriggerDecision],
+    ) -> Result<(), AppError> {
+        let mut ids = Vec::with_capacity(decisions.len());
+        let mut fires = Vec::new();
+        for d in decisions {
+            let (TriggerDecision::Fire { id, .. } | TriggerDecision::Expire { id, .. }) = *d;
+            let id = i64::try_from(id).map_err(AppError::internal)?;
+            ids.push(id);
+            if matches!(d, TriggerDecision::Fire { .. }) {
+                fires.push(id);
+            }
+        }
+        let mut sides = super::hedge::SideLocks::new();
+        let mut members = BTreeSet::new();
+        for row in infra::orders_by_ids(tx, &fires).await? {
+            sides
+                .entry((row.member_id, super::hedge::order_side(&row.position_side)?))
+                .or_insert(row.leverage);
+            members.insert(row.member_id);
+        }
+        super::hedge::lock_sides(tx, market, &sides).await?;
+        let members: Vec<Uuid> = members.into_iter().collect();
+        infra::lock_orders(tx, &ids, (&members, &market.symbol)).await?;
+        Ok(())
+    }
+
     /// Applies the decisions of one tick of `symbol` (FUT-7, FUT-8, FUT-19): in one transaction
     /// each fired order still untriggered turns `pending` at its fired size, a market execution
     /// at the slippage cap around the tick's price (SPT-2), with the message id of FUT-7; each
@@ -222,12 +295,24 @@ impl UseCases {
         let shard = self.shard_of(symbol)?;
         let now = self.clock.now();
         let mut tx = self.db.begin().await?;
+        self.lock_decisions(&mut tx, &market, decisions).await?;
         let mut outbox = Outbox::default();
         let mut fired = Vec::new();
+        // the TP/SL groups (member, parent, position side) whose order really fired here: an OCO
+        // sibling expires only for one of them (FUT-8)
+        let mut fired_groups = BTreeSet::new();
         for d in decisions {
             match *d {
                 TriggerDecision::Expire { id, reason } => {
                     let id = i64::try_from(id).map_err(AppError::internal)?;
+                    if reason == TriggerExpiry::Oco {
+                        let Some(row) = infra::order_for_update(&mut tx, id).await? else {
+                            continue;
+                        };
+                        if !fired_groups.contains(&oco_group(&row)) {
+                            continue;
+                        }
+                    }
                     end_untriggered(
                         self.funds.as_ref(),
                         &mut tx,
@@ -274,6 +359,25 @@ impl UseCases {
                             .market_cap(side, market.price(tick.ticks))
                             .ok_or_else(|| bad("slippage cap"))?
                     };
+                    let lots = match self
+                        .fire_size(&mut tx, &market, &row, (side, ticks), lots)
+                        .await?
+                    {
+                        Ok(lots) => lots,
+                        Err(expiry) => {
+                            end_untriggered(
+                                self.funds.as_ref(),
+                                &mut tx,
+                                &mut outbox,
+                                id,
+                                "expired",
+                                Some(expiry.as_str()),
+                                now,
+                            )
+                            .await?;
+                            continue;
+                        }
+                    };
                     let msg_id = tick.msg_id(
                         &market.symbol,
                         u64::try_from(id).map_err(AppError::internal)?,
@@ -290,6 +394,9 @@ impl UseCases {
                     else {
                         continue;
                     };
+                    if order_type.is_tp_sl() {
+                        fired_groups.insert(oco_group(&row));
+                    }
                     outbox
                         .order(&mut tx, &FuturesOrder::from(row.clone()))
                         .await?;
@@ -307,6 +414,83 @@ impl UseCases {
                 .await;
         }
         Ok(())
+    }
+
+    /// The size a fired order goes to the book with (FUT-4, FUT-10, RSK-7, FUT-19), sized under
+    /// the lock of the member's position of its side, so the mark and last-price passes of one
+    /// symbol size their fires one after the other against what the other fired:
+    /// - a reduce-only order: at most the position less the unfilled lots of the member's other
+    ///   working reduce-only orders on that side (fired, on their way or resting), else it expires
+    ///   `reduce_only`;
+    /// - an order that may open: at most the lots whose order margin at the fire's margin price
+    ///   and the order's leverage, against the position now (a hedge order opens its side in
+    ///   full), the hold it has left covers, else it expires `insufficient_margin`.
+    async fn fire_size(
+        &self,
+        tx: &mut Tx<'_>,
+        market: &Market,
+        row: &OrderRow,
+        (side, ticks): (Side, u64),
+        lots: u64,
+    ) -> Result<Result<u64, TriggerExpiry>, AppError> {
+        let position_side = super::hedge::order_side(&row.position_side)?;
+        let lock =
+            super::hedge::lock_side(tx, row.member_id, market, position_side, row.leverage).await?;
+        let position = position_of(&lock)?;
+        if row.reduce_only {
+            if position.side() != Some(side.opposite()) {
+                return Ok(Err(TriggerExpiry::ReduceOnly));
+            }
+            let mut working = 0_u64;
+            for o in infra::open_orders_for_update(tx, row.member_id, &market.symbol).await? {
+                if o.id == row.id
+                    || !o.reduce_only
+                    || o.status == "untriggered"
+                    || o.position_side != row.position_side
+                {
+                    continue;
+                }
+                working = working.saturating_add(remaining_lots(market, &o)?);
+            }
+            let lots = lots.min(position.lots().saturating_sub(working));
+            return Ok(if lots == 0 {
+                Err(TriggerExpiry::ReduceOnly)
+            } else {
+                Ok(lots)
+            });
+        }
+        let spec = risk_spec(market)?;
+        let leverage = u32::try_from(row.leverage).map_err(AppError::internal)?;
+        let flat = PositionState::flat(leverage);
+        let against = if position_side.is_hedge() {
+            &flat
+        } else {
+            &position
+        };
+        let budget =
+            minor(&row.hold_amount, "hold_amount")? - minor(&row.hold_taken, "hold_taken")?;
+        let required = |lots: u64| {
+            if lots == 0 {
+                return Ok(0);
+            }
+            self.risk.order_margin(
+                &spec,
+                against,
+                &MarginOrder {
+                    side,
+                    ticks,
+                    lots,
+                    reduce_only: false,
+                },
+                leverage,
+            )
+        };
+        let lots = covered_lots(lots, budget, required)?;
+        Ok(if lots == 0 {
+            Err(TriggerExpiry::Margin)
+        } else {
+            Ok(lots)
+        })
     }
 
     /// Appends the place command of a fired order under its message id and records its sequence;
@@ -455,5 +639,21 @@ impl UseCases {
         tx.commit().await?;
         outbox.send(&self.realtime).await;
         Ok(out)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::covered_lots;
+
+    #[test]
+    fn covered_lots_is_the_largest_size_the_budget_pays() {
+        // 10 per lot plus a fee of 1 on the whole order (RSK-7)
+        let required = |lots: u64| Ok(i128::from(lots) * 10 + i128::from(lots > 0));
+        assert_eq!(covered_lots(150, 10_000, required).unwrap(), 150);
+        assert_eq!(covered_lots(150, 51, required).unwrap(), 5);
+        assert_eq!(covered_lots(150, 50, required).unwrap(), 4);
+        assert_eq!(covered_lots(150, 0, required).unwrap(), 0);
+        assert_eq!(covered_lots(1, 10, required).unwrap(), 0);
     }
 }

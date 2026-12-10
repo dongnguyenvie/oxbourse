@@ -41,7 +41,15 @@ pub struct AddWithdrawAddressResponse {
     summary = "Whitelist an address, usable after 24 h (needs a fresh step-up)",
     security(("memberBearer" = [])),
     request_body = AddWithdrawAddressRequest,
-    responses((status = 201, description = "Created", body = AddWithdrawAddressResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
+    responses(
+        (status = 201, description = "Created", body = AddWithdrawAddressResponse),
+        (status = 400, description = "INVALID_ADDRESS", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::Unauthorized,
+        (status = 403, description = "STEP_UP_REQUIRED (no email step-up of the session in the last 5 minutes, SEC-9), CONSENT_REQUIRED", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        (status = 404, description = "No network on that chain: NOT_FOUND", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        (status = 409, description = "ADDRESS_EXISTS", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        (status = 422, description = "VALIDATION_FAILED, WHITELIST_FULL", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema)
+    )
 )]
 pub(super) async fn add_withdraw_address(
     State(cases): State<Arc<UseCases>>,
@@ -54,8 +62,7 @@ pub(super) async fn add_withdraw_address(
     }
     let row = cases
         .add_withdraw_address(
-            &member.user_id,
-            &member.session_id,
+            &member,
             AddWithdrawAddressInput {
                 chain_id: body.chain_id,
                 address: body.address,
@@ -71,9 +78,4 @@ pub(super) async fn add_withdraw_address(
     ))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: POST /v1/wallet/withdraw-addresses answers its contract and the problem codes"]
-    fn add_withdraw_address_http() {}
-}
+// Tested in `crates/app/tests/wallet_ops_flows.rs` (OXB-15.37, ENG-442, ENG-444).

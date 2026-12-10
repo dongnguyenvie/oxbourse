@@ -1,6 +1,6 @@
 import {
   adminApproveLeadApplication,
-  adminLeadApplications,
+  adminListLeadApplications,
   adminRejectLeadApplication,
 } from '~/core/api/__generated__/admin/admin-copytrading/admin-copytrading';
 import type { ApiFailure } from '~/core/api/api-errors';
@@ -22,7 +22,7 @@ export function useLeadApplications() {
   async function load() {
     busy.value = true;
     const result = await adminCall(() =>
-      adminLeadApplications({
+      adminListLeadApplications({
         first: PAGE_SIZE,
         ...(status.value ? { status: status.value } : {}),
         ...(pages.after.value ? { after: pages.after.value } : {}),

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SharedSpinner from '~/shared/components/spinner.vue';
 import { useRiskFunding, useRiskMarkets } from '~/features/admin-futures-risk';
 import { useAdminErrorMessage, useAdminFormat } from '~/features/admin';
 import { computed, onMounted } from 'vue';
@@ -47,6 +48,7 @@ onMounted(async () => {
       </p>
     </div>
     <p v-if="failure" class="text-sm text-destructive">{{ errorMessage(failure) }}</p>
+    <SharedSpinner v-else-if="loading && symbol && rows.length === 0" pane />
     <p v-else-if="!loading && symbol && rows.length === 0" class="text-sm text-muted-foreground">
       {{ $t('admin.futuresRisk.funding.empty') }}
     </p>
@@ -62,8 +64,8 @@ onMounted(async () => {
       <TableBody>
         <TableRow v-for="r in rows" :key="r.fundingTime">
           <TableCell class="whitespace-nowrap">{{ at(r.fundingTime) }}</TableCell>
-          <TableCell class="text-right font-mono tabular-nums">{{ r.rate ?? '—' }}</TableCell>
-          <TableCell class="text-right font-mono tabular-nums">{{ r.markTicks ?? '—' }}</TableCell>
+          <TableCell class="text-right num">{{ r.rate ?? '—' }}</TableCell>
+          <TableCell class="text-right num">{{ r.markTicks ?? '—' }}</TableCell>
           <TableCell>{{
             r.skipped ? formatEnum('admin.futuresRisk.enums.skipped', r.skipped) : '—'
           }}</TableCell>

@@ -4,13 +4,16 @@
 
 mod add_withdraw_address;
 mod admin_approve_withdrawal;
+mod admin_fail_withdrawal;
 mod admin_reject_withdrawal;
+mod admin_replace_withdrawal;
 mod admin_withdrawals;
 mod chain_watch_job;
 mod create_withdrawal;
 mod deposit_address;
 mod fail_withdrawal;
 mod my_withdrawals;
+mod password_changed;
 mod publish_chain_drifted;
 mod publish_deposit_reorged;
 mod publish_hot_wallet_over_limit;
@@ -28,7 +31,7 @@ pub use chain_watch_job::{ChainReader, ChainWatchStore, DepositCredit};
 pub use create_withdrawal::CreateWithdrawalInput;
 pub use deposit_address::{DepositAddress, DepositRepository};
 pub use recon_job::{ReconFigures, ReconStore};
-pub use sweep_job::{SweepGas, SweepMark, SweepStore};
+pub use sweep_job::{ChainGas, SweepMark, SweepStore};
 pub use withdrawal_send_job::{ChainWriter, SendOutcome, SendStore, TxReceipt, WithdrawalCapture};
 
 use std::sync::Arc;
@@ -37,19 +40,18 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use oxb_infra_audit::AuditWriter;
 use oxb_infra_events::Publisher;
-use oxb_infra_queue::Queue;
 use oxb_infra_signer::Signer;
 use oxb_kernel_core::enums::{PermissionKey, WithdrawalStatus};
 use oxb_kernel_core::{AppError, Clock};
 use oxb_kernel_db::{Conn, Db, DbError, Tx};
-use oxb_kernel_http::{AdminPrincipal, GuardState, Guards};
+use oxb_kernel_http::{AdminPrincipal, GuardState, Guards, RequestContext, StaffCall};
 use oxb_kernel_money::Amount;
 use oxb_mod_ledger_port::NewHold;
 use uuid::Uuid;
 
 use crate::domain::{
     DepositKeys, Registry, RegistryAsset, WhitelistAddress, WithdrawSettings, Withdrawal,
-    invalid_member_id, permission_required,
+    invalid_member_id,
 };
 
 /// The tables of the module (`wallet_*`). `conn` is the pool or the open transaction.
@@ -65,6 +67,14 @@ pub trait Repository: Send + Sync {
         user_id: Uuid,
         now: DateTime<Utc>,
     ) -> Result<WithdrawSettings, DbError>;
+    /// Records a password set, change or removal of the member at `at` (WAL-26): the later of
+    /// it and the one stored, so a replayed or late event never moves the time back.
+    async fn record_password_change(
+        &self,
+        conn: Conn<'_>,
+        user_id: Uuid,
+        at: DateTime<Utc>,
+    ) -> Result<(), DbError>;
     /// Writes the whitelist flag and its change time.
     async fn set_whitelist(
         &self,
@@ -178,20 +188,14 @@ pub trait Funds: Send + Sync {
         tx: &mut Tx<'_>,
         capture: &WithdrawalCapture,
     ) -> Result<Uuid, AppError>;
-    /// Posts the gas a mined sweep-path transaction paid (WAL-33) in one `fee` entry from the
-    /// `fees` system account to `hot_wallet:<coin>` (the coin left the addresses the exchange
-    /// controls); returns the entry id. Idempotent on `sweep:<id>:gas` (LED-20).
-    async fn post_sweep_gas(&self, tx: &mut Tx<'_>, gas: &SweepGas) -> Result<Uuid, AppError>;
+    /// Posts the gas a mined transaction paid, a sweep-path one (WAL-33) or a withdrawal
+    /// (WAL-22), in one `fee` entry from the `fees` system account to `hot_wallet:<coin>` (the
+    /// coin left the addresses the exchange controls); returns the entry id. Idempotent on
+    /// `<reference>:gas` (LED-20).
+    async fn post_gas(&self, tx: &mut Tx<'_>, gas: &ChainGas) -> Result<Uuid, AppError>;
     /// What the exchange owes in an asset on the real book (WAL-27): members' available and
     /// locked (pending withdrawals included) and system liabilities, ledger minor units.
     async fn liabilities(&self, conn: Conn<'_>, asset_id: Uuid) -> Result<Amount, AppError>;
-}
-
-/// What the module asks of the auth module: the step-up mark of SEC-9.
-#[async_trait]
-pub trait StepUp: Send + Sync {
-    /// Whether the member verified a step-up code within the last 5 minutes.
-    async fn is_fresh(&self, user_id: &str, session_id: &str) -> Result<bool, AppError>;
 }
 
 /// What the module asks of the users module: the account age risk flag (WAL-26).
@@ -214,9 +218,12 @@ pub trait Trades: Send + Sync {
     ) -> Result<bool, AppError>;
 }
 
-/// What the staff operations ask of the admin side: whether a role grants a permission.
-pub trait Staff: Send + Sync {
-    fn grants(&self, role: &str, permission: PermissionKey) -> bool;
+/// What the module asks of the demo faucet: whether this deploy ever issued faucet money, which
+/// stops every withdrawal for good (FCT-12).
+#[async_trait]
+pub trait Faucet: Send + Sync {
+    /// Whether any faucet grant exists.
+    async fn has_issued(&self) -> Result<bool, AppError>;
 }
 
 /// What the module asks of the assets module: the asset registry with its networks (WAL-2), in
@@ -231,10 +238,9 @@ pub trait AssetRegistry: Send + Sync {
 pub struct Providers {
     pub assets: Arc<dyn AssetRegistry>,
     pub funds: Arc<dyn Funds>,
-    pub step_up: Arc<dyn StepUp>,
     pub members: Arc<dyn Members>,
     pub trades: Arc<dyn Trades>,
-    pub staff: Arc<dyn Staff>,
+    pub faucet: Arc<dyn Faucet>,
 }
 
 /// The chain watcher's settings (`CHAIN_WATCH_*`, WAL-11).
@@ -276,13 +282,13 @@ pub struct Components {
     /// The chain reconciliation's tables (`wallet_reconciliation_alerts`, WAL-27, WAL-35).
     pub recon_store: Arc<dyn ReconStore>,
     pub recon: ReconSettings,
-    /// `DEMO_FAUCET_ENABLED`: every withdrawal request is refused (FCT-12).
+    /// `DEMO_FAUCET_ENABLED`: every withdrawal request is refused (FCT-12), as it is once any
+    /// faucet grant exists.
     pub demo_faucet: bool,
     /// The transaction signer of `Deps` (WAL-30).
     pub signer: Arc<dyn Signer>,
     pub db: Db,
     pub clock: Arc<dyn Clock>,
-    pub jobs: Arc<dyn Queue>,
     pub events: Arc<dyn Publisher>,
     pub audit: Arc<dyn AuditWriter>,
     pub guards: Arc<Guards>,
@@ -306,17 +312,13 @@ pub struct UseCases {
     signer: Arc<dyn Signer>,
     db: Db,
     clock: Arc<dyn Clock>,
-    // The signing path (OXB-6.6) enqueues through it.
-    #[allow(dead_code)]
-    jobs: Arc<dyn Queue>,
     events: Arc<dyn Publisher>,
     audit: Arc<dyn AuditWriter>,
     guards: Arc<Guards>,
     funds: Arc<dyn Funds>,
-    step_up: Arc<dyn StepUp>,
     members: Arc<dyn Members>,
     trades: Arc<dyn Trades>,
-    staff: Arc<dyn Staff>,
+    faucet: Arc<dyn Faucet>,
     assets: Arc<dyn AssetRegistry>,
 }
 
@@ -339,15 +341,13 @@ impl UseCases {
             signer: c.signer,
             db: c.db,
             clock: c.clock,
-            jobs: c.jobs,
             events: c.events,
             audit: c.audit,
             guards: c.guards,
             funds: c.providers.funds,
-            step_up: c.providers.step_up,
             members: c.providers.members,
             trades: c.providers.trades,
-            staff: c.providers.staff,
+            faucet: c.providers.faucet,
             assets: c.providers.assets,
         }
     }
@@ -357,32 +357,25 @@ impl UseCases {
         Ok(Registry(self.assets.assets().await?))
     }
 
-    /// Refuses with 403 `PERMISSION_REQUIRED` unless the staff role grants `permission`.
-    pub fn require(
+    /// Refuses with 403 `PERMISSION_REQUIRED`, audited, unless the staff role grants `permission`
+    /// (the one staff check, ADM-6, ENG-71).
+    pub async fn require(
         &self,
         admin: &AdminPrincipal,
+        ctx: &RequestContext,
+        operation: &str,
         permission: PermissionKey,
     ) -> Result<(), AppError> {
-        if self.staff.grants(&admin.role, permission) {
-            Ok(())
-        } else {
-            Err(permission_required())
-        }
-    }
-
-    /// Refuses with 403 `STEP_UP_REQUIRED` unless this session of the member stepped up in the
-    /// last 5 minutes (SEC-9: the proof is per session, so another session of the member, a
-    /// hijacked one included, does not pass on it).
-    pub(crate) async fn require_step_up(
-        &self,
-        user_id: &str,
-        session_id: &str,
-    ) -> Result<(), AppError> {
-        if self.step_up.is_fresh(user_id, session_id).await? {
-            Ok(())
-        } else {
-            Err(crate::domain::step_up_required())
-        }
+        self.guards
+            .require_permission(StaffCall {
+                admin,
+                operation,
+                permission,
+                ip: &ctx.client.ip,
+                user_agent: &ctx.client.user_agent,
+                request_id: &ctx.request_id,
+            })
+            .await
     }
 }
 

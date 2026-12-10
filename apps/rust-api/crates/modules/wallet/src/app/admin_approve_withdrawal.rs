@@ -42,15 +42,21 @@ pub(crate) fn audit_state(w: &Withdrawal) -> serde_json::Value {
 }
 
 /// An audit row of a staff action on a withdrawal.
+///
+/// # Errors
+/// `INTERNAL` when `admin_id` is not a uuid.
 pub(crate) fn audit_event(
     action: &str,
     admin_id: &str,
     before: &Withdrawal,
     after: &Withdrawal,
     meta: Meta,
-) -> AuditEvent {
-    AuditEvent {
-        actor_id: Uuid::parse_str(admin_id).ok(),
+) -> Result<AuditEvent, AppError> {
+    // an audit row always names its actor (ENG-608)
+    let actor = Uuid::parse_str(admin_id)
+        .map_err(|e| AppError::internal(format!("staff id is not a uuid: {e}")))?;
+    Ok(AuditEvent {
+        actor_id: Some(actor),
         action: action.to_owned(),
         entity_type: AUDIT_ENTITY.to_owned(),
         entity_id: Some(after.id.to_string()),
@@ -61,7 +67,7 @@ pub(crate) fn audit_event(
         actor_ip: Some(meta.ip).filter(|v| !v.is_empty()),
         user_agent: Some(meta.user_agent).filter(|v| !v.is_empty()),
         ..AuditEvent::default()
-    }
+    })
 }
 
 impl UseCases {
@@ -104,7 +110,7 @@ impl UseCases {
         w.updated_at = now;
         self.repo.update_withdrawal(tx.conn(), &w).await?;
         self.audit
-            .write(&mut tx, audit_event(action, admin_id, &before, &w, meta))
+            .write(&mut tx, audit_event(action, admin_id, &before, &w, meta)?)
             .await
             .map_err(AppError::internal)?;
         tx.commit().await?;
@@ -112,9 +118,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: adminApproveWithdrawal single and four-eyes approval, same approver refused"]
-    fn admin_approve_withdrawal_rules() {}
-}
+// Tested in `crates/app/tests/wallet_ops_flows.rs` (OXB-15.37, ENG-442, ENG-444).

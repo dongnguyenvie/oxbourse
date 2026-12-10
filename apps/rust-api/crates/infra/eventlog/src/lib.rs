@@ -201,8 +201,10 @@ impl Reader {
 }
 
 /// The event log (EXC-21): one ordered, append-only log per [`Subject`].
-// async_trait on a `Result`-returning trait trips this lint (false positive).
-#[allow(clippy::double_must_use)]
+#[allow(
+    clippy::double_must_use,
+    reason = "false positive of async_trait on a method that returns a Result"
+)]
 #[async_trait]
 pub trait EventLog: Send + Sync {
     /// Appends `payload` under `msg_id`. A `msg_id` already stored returns

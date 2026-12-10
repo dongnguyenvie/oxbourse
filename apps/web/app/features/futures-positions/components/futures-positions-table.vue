@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Skeleton } from '~/shared/ui/skeleton';
 import { computed, ref } from 'vue';
 import { useErrorMessage } from '~/core/api/composables/use-error-message';
 import type { FuturesPosition } from '~/core/api/__generated__/member/models';
@@ -10,6 +11,7 @@ import { accountRatioBps } from '../account-ratio';
 import type { FuturesPositionsState } from '../composables/use-futures-positions';
 import ClosePositionDialog from './close-position-dialog.vue';
 import MarginDialog from './margin-dialog.vue';
+import MobileCardList from '~/shared/components/mobile-card-list.vue';
 
 /**
  * XUI-14 (XUI-5): the positions tab of the futures screen: one row per open position with size,
@@ -18,7 +20,8 @@ import MarginDialog from './margin-dialog.vue';
  * position has no margin dialog, RSK-51), its hedge side (RSK-53) and its ADL queue quintile as
  * five bars (RSK-52), and the cross account's margin ratio shows above the table. Every number is
  * the API's decimal string (XUI-7). Direction, PnL sign and ADL rank are also text, never colour
- * alone.
+ * alone. XUI-30: below `sm` each position is a card (symbol, side, PnL, a two-column grid of the
+ * figures, the actions as full touch targets); from `sm` up the table.
  */
 const props = defineProps<{
   state: FuturesPositionsState;
@@ -81,8 +84,72 @@ function askMargin(p: FuturesPosition) {
         {{ $t('futuresPositions.accountRatio') }}
         <span class="font-mono font-semibold tabular-nums" :class="ratioClass">{{ ratioBps / 100 }}%</span>
       </p>
-      <EmptyState v-if="state.loaded.value && !rows.length" :title="$t('futuresPositions.empty')" />
-      <div v-else class="overflow-x-auto">
+      <Skeleton v-if="!state.loaded.value && !state.failure.value" class="h-40 w-full" />
+      <EmptyState v-else-if="state.loaded.value && !rows.length" :title="$t('futuresPositions.empty')" />
+      <MobileCardList v-else :items="rows" :item-key="(p) => rowKey(p)" boxed data-testid="position-cards">
+        <template #default="{ item: p }">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <p class="font-semibold">
+                {{ p.symbol }}
+                <span class="text-xs font-normal text-muted-foreground"
+                  >{{ p.leverage }}× · {{ $t(`futuresPositions.marginType.${p.marginType}`) }}</span
+                >
+              </p>
+              <p class="text-xs font-semibold" :class="directionClass(p.direction)">
+                {{ $t(`futuresPositions.direction.${p.direction}`) }}
+                <span v-if="p.positionSide !== 'BOTH'" class="font-normal text-muted-foreground">{{
+                  $t('futuresPositions.hedgeSide')
+                }}</span>
+              </p>
+            </div>
+            <div class="text-right">
+              <p class="text-xs text-muted-foreground">{{ $t('futuresPositions.col.pnl') }}</p>
+              <p class="num font-semibold" :class="pnlClass(p.unrealizedPnl)">{{ p.unrealizedPnl ?? '—' }}</p>
+            </div>
+          </div>
+          <dl class="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+            <div class="flex justify-between gap-2">
+              <dt class="text-muted-foreground">{{ $t('futuresPositions.col.size') }}</dt>
+              <dd class="num">{{ p.quantity }}</dd>
+            </div>
+            <div class="flex justify-between gap-2">
+              <dt class="text-muted-foreground">{{ $t('futuresPositions.col.entry') }}</dt>
+              <dd class="num">{{ p.entryPrice ?? '—' }}</dd>
+            </div>
+            <div class="flex justify-between gap-2">
+              <dt class="text-muted-foreground">{{ $t('futuresPositions.col.mark') }}</dt>
+              <dd class="num">{{ p.markPrice ?? '—' }}</dd>
+            </div>
+            <div class="flex justify-between gap-2">
+              <dt class="text-muted-foreground">{{ $t('futuresPositions.col.liquidation') }}</dt>
+              <dd class="num">{{ p.liquidationPrice ?? '—' }}</dd>
+            </div>
+            <div class="flex justify-between gap-2">
+              <dt class="text-muted-foreground">{{ $t('futuresPositions.col.margin') }}</dt>
+              <dd class="num">{{ p.margin }}</dd>
+            </div>
+            <div class="flex justify-between gap-2">
+              <dt class="text-muted-foreground">{{ $t('futuresPositions.col.adl') }}</dt>
+              <dd class="num">{{ p.adlQuintile }}/5</dd>
+            </div>
+          </dl>
+          <div class="flex gap-2">
+            <Button
+              v-if="p.marginType !== 'CROSS'"
+              type="button"
+              variant="outline"
+              class="flex-1"
+              @click="askMargin(p)"
+              >{{ $t('futuresPositions.margin.action') }}</Button
+            >
+            <Button type="button" variant="outline" class="flex-1" @click="askClose(p)">{{
+              $t('futuresPositions.close.action')
+            }}</Button>
+          </div>
+        </template>
+      </MobileCardList>
+      <div v-if="rows.length" class="hidden overflow-x-auto sm:block">
         <Table>
           <TableHeader>
             <TableRow>
@@ -117,16 +184,12 @@ function askMargin(p: FuturesPosition) {
                   $t('futuresPositions.hedgeSide')
                 }}</span>
               </TableCell>
-              <TableCell class="text-right font-mono tabular-nums">{{ p.quantity }}</TableCell>
-              <TableCell class="text-right font-mono tabular-nums">{{ p.entryPrice ?? '—' }}</TableCell>
-              <TableCell class="max-[760px]:hidden text-right font-mono tabular-nums">{{
-                p.markPrice ?? '—'
-              }}</TableCell>
-              <TableCell class="text-right font-mono tabular-nums">{{ p.liquidationPrice ?? '—' }}</TableCell>
-              <TableCell class="max-[760px]:hidden text-right font-mono tabular-nums">{{
-                p.margin
-              }}</TableCell>
-              <TableCell class="text-right font-mono tabular-nums" :class="pnlClass(p.unrealizedPnl)">{{
+              <TableCell class="text-right num">{{ p.quantity }}</TableCell>
+              <TableCell class="text-right num">{{ p.entryPrice ?? '—' }}</TableCell>
+              <TableCell class="max-[760px]:hidden text-right num">{{ p.markPrice ?? '—' }}</TableCell>
+              <TableCell class="text-right num">{{ p.liquidationPrice ?? '—' }}</TableCell>
+              <TableCell class="max-[760px]:hidden text-right num">{{ p.margin }}</TableCell>
+              <TableCell class="text-right num" :class="pnlClass(p.unrealizedPnl)">{{
                 p.unrealizedPnl ?? '—'
               }}</TableCell>
               <TableCell class="text-center">

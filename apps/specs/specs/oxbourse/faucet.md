@@ -1,9 +1,9 @@
 ---
 title: Demo faucet
-description: Testnet demo top-ups of the real book from a system faucet account, behind a deploy flag and a staff pause switch, with limits, and no on-chain withdrawal while it is on.
+description: Testnet demo top-ups of the real book from a system faucet account, behind a deploy flag and a staff pause switch, with limits, and no on-chain withdrawal once it issued money.
 order: 33
 prefixes: [FCT]
-covers: 'DEMO_FAUCET_ENABLED flag and its production refusal, faucetStatus, createFaucetTopup with caps and rate limit, system:faucet ledger account and faucet entries, withdrawals refused in demo, chain reconciliation, adminGrantFaucet, adminGetFaucetStats, adminSetFaucetPaused'
+covers: 'DEMO_FAUCET_ENABLED flag and its production refusal, faucetStatus, createFaucetTopup with caps and rate limit, system:faucet ledger account and faucet entries, withdrawals refused in demo and after any grant, chain reconciliation, adminGrantFaucet, adminGetFaucetStats, adminSetFaucetPaused'
 ---
 
 # Demo faucet
@@ -13,7 +13,8 @@ Phase: 🔵 Post-MVP (OXB-11).
 A testnet demo deploy lets members top up their **real** book (LED-1) funding wallet from a
 system account, so the trading screens can be tried without a Sepolia deposit. It is not the
 paper book's faucet (PAP-1): faucet money sits on the real book next to deposited money, so the
-deploy refuses every on-chain withdrawal while the flag is on (FCT-12). Crate
+deploy refuses every on-chain withdrawal while the flag is on, and for good once any grant was
+made (FCT-12). Crate
 `crates/modules/faucet` (`oxb_mod_faucet`, tag `faucet`, staff tag `admin-faucet`); it posts
 through the ledger only (ENG-583).
 
@@ -33,7 +34,7 @@ through the ledger only (ENG-583).
 |---|---|
 | FCT-10 | `createFaucetTopup` (`POST /v1/faucet/topups`, tag `faucet`, member session) takes `{ asset, amount }` (`asset` the code such as `USDT`, `amount` minor units as digits, > 0) and the required `Idempotency-Key` header (XAP-2, 1 to 128 printable ASCII characters). Checks in order: flag on (`FAUCET_DISABLED`), not paused (`FAUCET_PAUSED`), a repeat of the member's key returns the first grant (`replayed: true`; another asset or amount → 409 `IDEMPOTENCY_CONFLICT`), the asset can be topped up (FCT-3, else 422 `FAUCET_ASSET_UNAVAILABLE`), the rate limit (429 `RATE_LIMITED` with `retryAfterSeconds`), `amount ≤ perRequest` and the member's top-ups of the asset since 00:00 UTC + `amount ≤ perDay` (else 422 `FAUCET_LIMIT_EXCEEDED` with `limit` and `remaining` as digit strings). A member's top-ups run one at a time (a transaction lock per member), so two concurrent requests cannot pass the daily cap together. Answers 201 `{ grant, replayed }`, the grant `{ id, asset, assetId, amount, source, entryId, createdAt }`. |
 | FCT-11 | **Ledger**: a grant is one balanced entry (LED-3) of kind `faucet` (LED-2), reference `faucet:<grantId>`, idempotency key `faucet:<grantId>` (LED-20), posted in the same transaction as its `faucet_grants` row: debit the system account `system:faucet` (owner `faucet`, the asset, real book, `funding`, `available`), credit the member's real `funding` `available` account. Nothing credits a member from the faucet without both rows (never a silent mint). `system:faucet` is credit-normal (LED-12) and may go negative (LED-6): its balance is minus the total issued. Member ledger history (`listLedgerEntries`, LED-33) shows these postings with kind `faucet` and filters on it. |
-| FCT-12 | **Withdrawals in demo**: while `DEMO_FAUCET_ENABLED` is true, `createWithdrawal` (WAL-20) refuses every request first, before any other check, with 403 `WITHDRAWALS_DISABLED_DEMO`, so faucet money never leaves on chain. Deposits, internal transfers and trading are unchanged. |
+| FCT-12 | **Withdrawals in demo**: `createWithdrawal` (WAL-20) refuses every request first, before any other check, with 403 `WITHDRAWALS_DISABLED_DEMO`, while `DEMO_FAUCET_ENABLED` is true **or any `faucet_grants` row exists** (a member top-up or a staff grant, FCT-24). So once a deploy issued faucet money it never withdraws again, also after the flag is off: faucet money is fungible once traded, so it cannot be told apart from deposited money. An operator who wants real withdrawals starts from a fresh database. With the flag off and grants present, the API logs a warning at boot that says so. A withdrawal requested before the first grant is processed as usual. Deposits, internal transfers and trading are unchanged. |
 | FCT-13 | **Chain reconciliation**: faucet money is not an on-chain liability. The liabilities of WAL-35 sum the cached balances of the real book's credit-normal accounts, `system:faucet` included; its negative balance (FCT-11) cancels the faucet credits held by members, so faucet issuance adds nothing to liabilities and raises no false drift (WAL-27). The ledger reconciliation (LED-50) still sees every faucet entry balance to zero. |
 
 ## Staff
@@ -41,7 +42,7 @@ through the ledger only (ENG-583).
 | ID | Rule |
 |---|---|
 | FCT-20 | `adminGrantFaucet` (`POST /v1/admin/faucet/grants`, tag `admin-faucet`, permission `exchange:faucet_grant`) takes `{ memberId, asset, amount }` and the required `Idempotency-Key` header (a repeat by the same staff member returns the first grant, another payload → `IDEMPOTENCY_CONFLICT`). It needs the flag on (`FAUCET_DISABLED`) but not unpaused; the asset as FCT-3 (`FAUCET_ASSET_UNAVAILABLE`); an unknown member → 404 `NOT_FOUND`; `amount ≤ perRequest` of the asset (`FAUCET_LIMIT_EXCEEDED`), and no daily cap. It posts like FCT-11 with source `STAFF` and the staff id, is not counted in the member's daily cap, and writes the audit row `faucet.grant` (entity `faucet_grant`, the member as target, after state: member, asset, amount, entry id). Answers 201 `{ grant, replayed }`. |
-| FCT-21 | `adminGetFaucetStats` (`GET /v1/admin/faucet/stats`, tag `admin-faucet`, permission `exchange:faucet_grant`) returns `{ enabled, paused, pausedBy, pausedAt, assets }`: one item per asset with grants or a cap, `{ asset, assetId, issued, memberIssued, staffIssued, grants, perRequestMax, dailyMax }` (amounts as digit strings; the caps null for an asset not in `FAUCET_LIMITS`), from the `faucet_grants` rows, ordered by code. |
+| FCT-21 | `adminGetFaucetStats` (`GET /v1/admin/faucet/stats`, tag `admin-faucet`, permission `exchange:faucet_grant`) returns `{ stats }`, `stats` being `{ enabled, paused, pausedBy, pausedAt, assets }`: `assets` has one item per asset with grants or a cap, `{ asset, assetId, issued, memberIssued, staffIssued, grants, perRequestMax, dailyMax }` (amounts as digit strings; the caps null for an asset not in `FAUCET_LIMITS`), from the `faucet_grants` rows, ordered by code. |
 | FCT-22 | `adminSetFaucetPaused` (`PUT /v1/admin/faucet/paused`, tag `admin-faucet`, permission `exchange:faucet_grant`) takes `{ paused }`, writes the setting (FCT-4) with the staff id and time, and the audit row `faucet.pause` or `faucet.resume` (entity `faucet_settings`, before and after state) when the value changes; setting the current value again changes nothing. Returns what `adminGetFaucetStats` returns. |
 | FCT-23 | Permission `exchange:faucet_grant` (`PermissionKey.EXCHANGE_FAUCET_GRANT`, XAD-1) is granted to the `admin` role only (`packages/core` `ROLE_PERMISSIONS`, mirrored in the admin port table). Grant sources are the core enum `FaucetGrantSource` (`MEMBER`, `STAFF`). |
 | FCT-24 | `faucet_grants` (id, member `user_id`, asset id, amount `numeric(39,0)` > 0, source, staff id, idempotency key, ledger entry id, created at; one row per member key for `MEMBER`, per staff key for `STAFF`) is listed in the user-data registry (ENG-129): a purged member's grants are kept with the ledger they mirror (LED-42). |

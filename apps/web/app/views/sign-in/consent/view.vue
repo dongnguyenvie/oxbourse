@@ -51,7 +51,7 @@ async function leave() {
 </script>
 
 <template>
-  <AuthCard :title="$t('auth.consent.title')" :subtitle="$t('auth.consent.subtitle')" mark="plum">
+  <AuthCard :title="$t('auth.consent.title')" :subtitle="$t('auth.consent.subtitle')">
     <div class="flex flex-col gap-3">
       <label class="flex items-start gap-3 rounded-lg border border-border bg-secondary px-4 py-3.5 text-sm">
         <Checkbox v-model="terms" class="mt-0.5" />
@@ -60,7 +60,7 @@ async function leave() {
             <NuxtLink
               :to="ROUTES.public.terms"
               target="_blank"
-              class="font-bold text-primary underline underline-offset-2"
+              class="font-bold text-link underline underline-offset-2"
             >
               {{ $t('nav.public.terms') }}
             </NuxtLink>
@@ -74,7 +74,7 @@ async function leave() {
             <NuxtLink
               :to="ROUTES.public.privacy"
               target="_blank"
-              class="font-bold text-primary underline underline-offset-2"
+              class="font-bold text-link underline underline-offset-2"
             >
               {{ $t('nav.public.privacy') }}
             </NuxtLink>

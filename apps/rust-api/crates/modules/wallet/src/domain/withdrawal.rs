@@ -11,7 +11,8 @@ use super::errors::{amount_out_of_range, amount_precision, invalid_amount};
 
 /// A new whitelisted address is usable this long after it was added (WAL-29).
 pub const WHITELIST_DELAY: TimeDelta = TimeDelta::hours(24);
-/// A change of the whitelist flags withdrawals for this long (`SECURITY_CHANGE`, WAL-26).
+/// A change of the whitelist or of the password flags withdrawals for this long
+/// (`SECURITY_CHANGE`, WAL-26).
 pub const SECURITY_CHANGE_WINDOW: TimeDelta = TimeDelta::hours(24);
 /// An account younger than this is flagged `NEW_ACCOUNT` (WAL-26).
 pub const NEW_ACCOUNT_AGE: TimeDelta = TimeDelta::days(7);
@@ -24,7 +25,7 @@ pub const IDEMPOTENCY_KEY_MAX: usize = 128;
 /// Characters of a rejection or failure reason.
 pub const REASON_MAX: usize = 500;
 
-/// The database label of a status (`wallet_withdrawal_status`).
+/// The database label of a status (`wallet_withdrawals.status`).
 pub fn status_label(s: WithdrawalStatus) -> &'static str {
     match s {
         WithdrawalStatus::Requested => "requested",
@@ -162,13 +163,6 @@ pub fn to_chain(amount: Amount, scale: u8, decimals: u8) -> Result<i128, AppErro
     }
 }
 
-/// The start of the UTC day of `now`: the daily limit counts withdrawals since then (WAL-28).
-pub fn day_start(now: DateTime<Utc>) -> DateTime<Utc> {
-    now.date_naive()
-        .and_hms_opt(0, 0, 0)
-        .map_or(now, |d| d.and_utc())
-}
-
 /// Whether `used` (the day's withdrawals of the asset, not rejected or failed) plus `amount`
 /// stays within the asset's daily limit (WAL-28); no limit always passes.
 pub fn within_daily_limit(limit: Option<Amount>, used: Amount, amount: Amount) -> bool {
@@ -186,6 +180,8 @@ pub struct RiskInputs {
     pub account_created_at: Option<DateTime<Utc>>,
     /// The last change of the member's whitelist (turned on or off, address added or removed).
     pub whitelist_changed_at: Option<DateTime<Utc>>,
+    /// The member's last password set, change or removal (ACC-204).
+    pub password_changed_at: Option<DateTime<Utc>>,
     /// A deposit of the asset the member has not traded since (WAL-26).
     pub untraded_deposit: bool,
 }
@@ -198,8 +194,10 @@ pub fn risk_flags(r: &RiskInputs) -> Vec<WithdrawalRiskFlag> {
     {
         flags.push(WithdrawalRiskFlag::NewAccount);
     }
-    if r.whitelist_changed_at
-        .is_some_and(|at| r.now - at < SECURITY_CHANGE_WINDOW)
+    if [r.whitelist_changed_at, r.password_changed_at]
+        .into_iter()
+        .flatten()
+        .any(|at| r.now - at < SECURITY_CHANGE_WINDOW)
     {
         flags.push(WithdrawalRiskFlag::SecurityChange);
     }
@@ -289,11 +287,170 @@ pub struct WhitelistAddress {
 pub struct WithdrawSettings {
     pub whitelist_enabled: bool,
     pub whitelist_changed_at: Option<DateTime<Utc>>,
+    /// The member's last password set, change or removal (ACC-204, WAL-26).
+    pub password_changed_at: Option<DateTime<Utc>>,
 }
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+    use WithdrawalStatus::{Approved, Broadcast, Confirmed, Failed, Rejected, Requested, Signing};
+    use chrono::TimeZone;
+
+    const ALL: [WithdrawalStatus; 7] = [
+        Requested, Approved, Signing, Broadcast, Confirmed, Rejected, Failed,
+    ];
+
+    fn net(scale: u8, decimals: u8) -> AssetNetwork {
+        AssetNetwork {
+            asset_id: Uuid::nil(),
+            network_id: Uuid::nil(),
+            code: "USDT".into(),
+            scale,
+            asset_enabled: true,
+            chain_id: 11_155_111,
+            decimals,
+            min_withdraw: Amount::from_minor(10),
+            max_withdraw: Some(Amount::from_minor(1_000)),
+            withdraw_fee: Amount::from_minor(3),
+            withdraw_enabled: true,
+            daily_limit: None,
+            review_threshold: Some(Amount::from_minor(500)),
+            dual_threshold: Some(Amount::from_minor(900)),
+        }
+    }
+
     #[test]
-    #[ignore = "test ticket: unit: WAL-21 transitions, WAL-3 conversion both ways, WAL-28 daily limit, WAL-26 flags"]
-    fn withdrawal_rules() {}
+    fn transitions_follow_wal21() {
+        let allowed = [
+            (Requested, Approved),
+            (Requested, Rejected),
+            (Approved, Signing),
+            (Approved, Failed),
+            (Signing, Broadcast),
+            (Signing, Failed),
+            (Broadcast, Confirmed),
+            (Broadcast, Failed),
+        ];
+        for from in ALL {
+            for to in ALL {
+                assert_eq!(
+                    can_move(from, to),
+                    allowed.contains(&(from, to)),
+                    "{from:?} -> {to:?}"
+                );
+            }
+        }
+        for s in ALL {
+            assert_eq!(
+                is_closed(s),
+                matches!(s, Confirmed | Rejected | Failed),
+                "{s:?}"
+            );
+            assert_eq!(parse_status(status_label(s)), Some(s), "{s:?}");
+        }
+    }
+
+    #[test]
+    fn amounts_convert_exactly_both_ways() {
+        // more chain decimals than the ledger scale: multiplied (WAL-3)
+        let a = amounts("100", &net(6, 18)).unwrap();
+        assert_eq!(a.chain, 100 * 10i128.pow(12));
+        assert_eq!(a.hold, Amount::from_minor(103), "amount + fee (LED-10)");
+        // fewer: must divide exactly
+        assert_eq!(to_chain(Amount::from_minor(1_200), 8, 6).unwrap(), 12);
+        assert_eq!(
+            to_chain(Amount::from_minor(1_201), 8, 6)
+                .unwrap_err()
+                .code(),
+            "AMOUNT_PRECISION"
+        );
+        for raw in ["", "-5", "1.5", "abc", "0"] {
+            assert_eq!(
+                amounts(raw, &net(6, 6)).unwrap_err().code(),
+                "INVALID_AMOUNT",
+                "{raw:?}"
+            );
+        }
+        for raw in ["9", "1001"] {
+            assert_eq!(
+                amounts(raw, &net(6, 6)).unwrap_err().code(),
+                "AMOUNT_OUT_OF_RANGE",
+                "{raw:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_daily_limit_and_review_thresholds() {
+        let m = Amount::from_minor;
+        assert!(within_daily_limit(None, m(1_000_000), m(1)));
+        assert!(
+            within_daily_limit(Some(m(100)), m(60), m(40)),
+            "WAL-28: up to the limit"
+        );
+        assert!(!within_daily_limit(Some(m(100)), m(60), m(41)));
+        let n = net(6, 6);
+        assert!(!review_required(&n, m(499), &[]));
+        assert!(review_required(&n, m(500), &[]));
+        assert!(review_required(&n, m(1), &[WithdrawalRiskFlag::NewAccount]));
+        assert!(!dual_required(&n, m(899)));
+        assert!(
+            dual_required(&n, m(900)),
+            "XAD-30: four eyes from the dual threshold"
+        );
+    }
+
+    #[test]
+    fn risk_flags_follow_wal26() {
+        let now = Utc.with_ymd_and_hms(2026, 12, 10, 12, 0, 0).unwrap();
+        let old = RiskInputs {
+            now,
+            account_created_at: Some(now - TimeDelta::days(30)),
+            whitelist_changed_at: None,
+            password_changed_at: None,
+            untraded_deposit: false,
+        };
+        assert_eq!(risk_flags(&old), vec![]);
+        let fresh = RiskInputs {
+            account_created_at: Some(now - TimeDelta::days(6)),
+            whitelist_changed_at: Some(now - TimeDelta::hours(23)),
+            password_changed_at: None,
+            untraded_deposit: true,
+            ..old
+        };
+        assert_eq!(
+            risk_flags(&fresh),
+            vec![
+                WithdrawalRiskFlag::NewAccount,
+                WithdrawalRiskFlag::SecurityChange,
+                WithdrawalRiskFlag::UntradedDeposit
+            ]
+        );
+        let unknown = RiskInputs {
+            account_created_at: None,
+            whitelist_changed_at: Some(now - TimeDelta::hours(25)),
+            password_changed_at: None,
+            ..old
+        };
+        assert_eq!(risk_flags(&unknown), vec![WithdrawalRiskFlag::NewAccount]);
+    }
+
+    /// WAL-26, ACC-204: a password set, change or removal flags `SECURITY_CHANGE` for 24 h.
+    #[test]
+    fn a_password_change_is_a_security_change_for_a_day() {
+        let now = Utc.with_ymd_and_hms(2026, 12, 10, 12, 0, 0).unwrap();
+        let at = |hours| RiskInputs {
+            now,
+            account_created_at: Some(now - TimeDelta::days(30)),
+            whitelist_changed_at: Some(now - TimeDelta::days(3)),
+            password_changed_at: Some(now - TimeDelta::hours(hours)),
+            untraded_deposit: false,
+        };
+        assert_eq!(
+            risk_flags(&at(23)),
+            vec![WithdrawalRiskFlag::SecurityChange]
+        );
+        assert_eq!(risk_flags(&at(25)), vec![]);
+    }
 }

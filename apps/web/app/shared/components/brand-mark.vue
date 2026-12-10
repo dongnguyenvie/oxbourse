@@ -1,10 +1,13 @@
 <template>
-  <!-- Boilerplate mark: a heart with a spark cut out of it. currentColor, so
-       it takes the colour of whatever tile or text it sits in. -->
-  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+  <!-- Oxbourse mark "Rising ox" (OXB-15.46): one colour, taken from the tile it sits in.
+       Written by mockups/oxbourse/logo-oxb-15-46/build.mjs. -->
+  <svg viewBox="0 0 32 32" aria-hidden="true">
+    <path fill="currentColor" d="M9.5 17.5C3 16 .5 9.5 2.5 1.5c2 6 5.5 8.5 11 9Z" />
+    <path fill="currentColor" d="M22.5 17.5C29 16 31.5 9.5 29.5 1.5c-2 6-5.5 8.5-11 9Z" />
     <path
+      fill="currentColor"
       fill-rule="evenodd"
-      d="M12 21.35 10.55 20.03C5.4 15.36 2 12.27 2 8.5 2 5.41 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.08C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.41 22 8.5c0 3.77-3.4 6.86-8.55 11.53L12 21.35ZM12.9 7.2 9.4 12.6h2.3l-.6 4.2 3.5-5.4h-2.3l.6-4.2Z"
+      d="M10.5 10h11q4 0 4 4v7L20 31h-8L6.5 21v-7q0-4 4-4ZM16 13.5l-6 7h3.75V27h4.5v-6.5H22Z"
     />
   </svg>
 </template>

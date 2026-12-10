@@ -26,33 +26,34 @@ pub fn mm_config(cfg: &Config) -> Result<MmConfig, ConfigError> {
 
 /// Spot's use cases as the bot's [`MmOrders`].
 pub struct PaperSpotOrders {
-    cases: UseCases,
+    cases: Arc<UseCases>,
 }
 
 impl PaperSpotOrders {
     pub fn new(deps: &Deps, cfg: &Config) -> Self {
-        Self {
-            cases: UseCases::new(
-                deps.db.clone(),
-                deps.clock.clone(),
-                deps.jobs.clone(),
-                deps.events.clone(),
-                Arc::new(SpotLedger::new(deps)),
-                Arc::new(SpotNotify::new(deps)),
-                Engine {
-                    matching: Arc::new(SpotMatching::new(deps)),
-                    shards: cfg.engine.shards.clone(),
-                    max_inflight: cfg.engine.max_inflight,
-                    place_ttl: cfg.engine.spot_place_ttl,
-                    depth: Arc::new(SpotDepth::new(
-                        oxb_mod_marketdata::MarketdataModule::new(deps).depth(),
-                    )),
-                },
-                deps.guards.clone(),
-                Arc::new(SpotAssets::new(deps)),
-                Arc::new(SpotAudit::new(deps)),
-            ),
-        }
+        Self::on(Arc::new(UseCases::new(
+            deps.db.clone(),
+            deps.clock.clone(),
+            Arc::new(SpotLedger::new(deps)),
+            Arc::new(SpotNotify::new(deps)),
+            Engine {
+                matching: Arc::new(SpotMatching::new(deps)),
+                shards: cfg.engine.shards.clone(),
+                max_inflight: cfg.engine.max_inflight,
+                place_ttl: cfg.engine.spot_place_ttl,
+                depth: Arc::new(SpotDepth::new(
+                    oxb_mod_marketdata::MarketdataModule::new(deps).depth(),
+                )),
+            },
+            deps.guards.clone(),
+            Arc::new(SpotAssets::new(deps)),
+            Arc::new(SpotAudit::new(deps)),
+        )))
+    }
+
+    /// The bot's orders on use cases already built.
+    pub fn on(cases: Arc<UseCases>) -> Self {
+        Self { cases }
     }
 }
 
@@ -66,6 +67,7 @@ impl MmOrders for PaperSpotOrders {
             .into_iter()
             .filter(|(_, served)| *served)
             .map(|(m, _)| MmMarket {
+                index_symbol: m.symbol.clone(),
                 symbol: m.symbol,
                 filters: Filters {
                     tick_size: m.tick_size,
@@ -76,12 +78,13 @@ impl MmOrders for PaperSpotOrders {
             .collect())
     }
 
-    async fn place_post_only(&self, o: MmOrder) -> Result<(), AppError> {
+    async fn place_post_only(&self, o: MmOrder) -> Result<i64, AppError> {
         let side = match o.side {
             QuoteSide::Buy => Side::Buy,
             QuoteSide::Sell => Side::Sell,
         };
-        self.cases
+        let placed = self
+            .cases
             .place_spot_order(PlaceSpotOrderInput {
                 member_id: o.member_id,
                 symbol: o.symbol,
@@ -97,7 +100,16 @@ impl MmOrders for PaperSpotOrders {
                 idempotency_key: o.idempotency_key,
             })
             .await?;
-        Ok(())
+        Ok(placed.order.id)
+    }
+
+    async fn cancel(&self, member_id: Uuid, _: &str, order_id: i64) -> Result<(), AppError> {
+        match self.cases.cancel_spot_order(member_id, order_id).await {
+            Ok(_) => Ok(()),
+            // filled, cancelled or unknown: nothing left to cancel
+            Err(e) if e.code() == oxb_kernel_core::codes::ORDER_NOT_OPEN => Ok(()),
+            Err(e) => Err(e),
+        }
     }
 
     async fn cancel_all(&self, member_id: Uuid, symbol: &str) -> Result<(), AppError> {
@@ -108,6 +120,18 @@ impl MmOrders for PaperSpotOrders {
             })
             .await?;
         Ok(())
+    }
+
+    async fn has_open_orders(&self, member_id: Uuid, symbol: &str) -> Result<bool, AppError> {
+        let input = PageInput {
+            first: 1,
+            after: None,
+        };
+        let page = self
+            .cases
+            .list_spot_open_orders(member_id, Some(symbol), &input)
+            .await?;
+        Ok(!page.data.is_empty())
     }
 
     async fn fills(
@@ -124,15 +148,20 @@ impl MmOrders for PaperSpotOrders {
         let fills = page
             .data
             .iter()
-            .map(|t| MmFill {
-                side: if t.side == Side::Buy.as_str() {
-                    QuoteSide::Buy
-                } else {
-                    QuoteSide::Sell
-                },
-                quantity: t.quantity.parse().unwrap_or_default(),
+            .map(|t| {
+                Ok(MmFill {
+                    id: t.id,
+                    side: if t.side == Side::Buy.as_str() {
+                        QuoteSide::Buy
+                    } else {
+                        QuoteSide::Sell
+                    },
+                    quantity: t.quantity.parse().map_err(|e| {
+                        AppError::internal(format!("spot trade {}: quantity: {e}", t.id))
+                    })?,
+                })
             })
-            .collect();
+            .collect::<Result<_, AppError>>()?;
         let next = page
             .page_info
             .has_next_page

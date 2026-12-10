@@ -376,7 +376,7 @@ pub async fn set_leverage(
     req: Request,
 ) -> Reply {
     let call = c
-        .signed(&ctx, req, RateClass::Order, ApiKeyScope::Trade)
+        .signed(&ctx, req, RateClass::Other, ApiKeyScope::Trade)
         .await?;
     let symbol = symbol_of(&call)?;
     let leverage = call
@@ -406,7 +406,7 @@ pub async fn set_leverage(
 /// on the symbol is `-4048` (`MARGIN_TYPE_LOCKED`).
 pub async fn margin_type(State(c): State<Arc<Compat>>, ctx: RequestContext, req: Request) -> Reply {
     let call = c
-        .signed(&ctx, req, RateClass::Order, ApiKeyScope::Trade)
+        .signed(&ctx, req, RateClass::Other, ApiKeyScope::Trade)
         .await?;
     let symbol = symbol_of(&call)?;
     let margin_type = match call.params.req("marginType")?.to_ascii_uppercase().as_str() {
@@ -445,7 +445,7 @@ pub async fn set_position_mode(
     req: Request,
 ) -> Reply {
     let call = c
-        .signed(&ctx, req, RateClass::Order, ApiKeyScope::Trade)
+        .signed(&ctx, req, RateClass::Other, ApiKeyScope::Trade)
         .await?;
     let dual_side_position = match call
         .params
@@ -530,9 +530,6 @@ pub async fn leverage_bracket(
     Ok(Json(Value::Array(out)))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: compat signed endpoints answer the widespread shapes (XAP-30)"]
-    fn signed_endpoints() {}
-}
+// Tested through the router with a running matching shard in
+// `crates/app/tests/engine_ops_http.rs`
+// (`the_futures_compat_signed_endpoints_and_user_stream`, OXB-15.37, XAP-30).

@@ -4,7 +4,8 @@
 //! real `CopytradingMirror` (lead fills read from `futures_trades`, the copy wallet's funds moved on
 //! the ledger, the symbol from `futures_markets`) except the order path: [`TestVenue`] fills an
 //! order at once from memory (no matching shard), so a copy's positions live in the venue.
-//! Needs a Postgres migrated by `oxb_bin_cli migrate` (`TEST_DATABASE_URL`), skipped when unset.
+//! Each test runs on a fresh migrated database of its own next to `TEST_DATABASE_URL`'s (skipped when
+//! unset), dropped with its harness.
 //! Each test makes its own members, portfolios, market symbol and perp shard, so the suites run in
 //! parallel on one database; the money checks are scoped to the test's own accounts.
 
@@ -26,10 +27,9 @@ use oxb_kernel_core::{AppError, FixedClock};
 use oxb_kernel_db::Tx;
 use oxb_kernel_testkit::{email, seed_session, seed_user};
 use oxb_mod_copytrading::app::{
-    CopyOrder, CopyPlaced, Funding, MirrorEngine, MirrorVenue, MoneyQuery, Sweep, UseCases,
+    CopyOrder, CopyPlaced, Funding, MirrorEngine, MirrorVenue, MoneyQuery, StreamCursor, UseCases,
     VenueFill, VenueMarket, WalletMoney,
 };
-use oxb_mod_copytrading::infra::mirrors::CursorRow;
 use oxb_mod_ledger::Ledger;
 use oxb_mod_ledger_port::{
     AccountKey, Amount, Book, EntryKind, NewEntry, NewPosting, Owner, Side, SubBalance, WalletType,
@@ -38,7 +38,7 @@ use rust_decimal::Decimal;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use crate::admin_common::{App, Resp, app};
+use crate::admin_common::{App, Resp};
 
 /// 1 USDT in minor units (scale 6).
 pub const USDT: i64 = 1_000_000;
@@ -75,6 +75,9 @@ pub struct TestVenue {
     by_key: Mutex<HashMap<(Uuid, String), (CopyOrder, CopyPlaced)>>,
     /// Leverage changes asked of the venue (wallet, symbol, leverage).
     pub leverages: Mutex<Vec<(Uuid, String, u32)>>,
+    /// Wallets whose leverage change the venue refuses (422, as `setFuturesLeverage` answers a
+    /// leverage above the bracket, RSK-10).
+    pub refuse_leverage: Mutex<HashSet<Uuid>>,
     pub behaviour: Mutex<HashMap<Uuid, Behaviour>>,
     /// Wallets whose margin transfer fails with a database error that aborts the transaction.
     pub abort_fund: Mutex<HashSet<Uuid>>,
@@ -128,10 +131,19 @@ impl MirrorVenue for TestVenue {
     async fn lead_fills(
         &self,
         account: Uuid,
-        cursors: &[CursorRow],
+        cursors: &[StreamCursor],
         limit: i64,
     ) -> Result<Vec<VenueFill>, AppError> {
         self.real.lead_fills(account, cursors, limit).await
+    }
+
+    async fn lead_adl_fills(
+        &self,
+        account: Uuid,
+        after: Option<(chrono::DateTime<chrono::Utc>, String)>,
+        limit: i64,
+    ) -> Result<Vec<VenueFill>, AppError> {
+        self.real.lead_adl_fills(account, after, limit).await
     }
 
     async fn market(&self, symbol: &str) -> Result<Option<VenueMarket>, AppError> {
@@ -194,14 +206,18 @@ impl MirrorVenue for TestVenue {
         self.real.fund(tx, moves).await
     }
 
-    async fn sweep(&self, sweeps: &[Sweep]) -> Result<(), AppError> {
-        // the positions are this venue's: a wallet holding one is not swept
-        let flat: Vec<Sweep> = sweeps
+    async fn flat(&self, tx: &mut Tx<'_>, wallets: &[Uuid]) -> Result<Vec<Uuid>, AppError> {
+        // the positions are this venue's: a wallet holding one is not flat
+        let free: Vec<Uuid> = wallets
             .iter()
-            .filter(|s| !self.holds(s.wallet))
-            .cloned()
+            .copied()
+            .filter(|w| !self.holds(*w))
             .collect();
-        self.real.sweep(&flat).await
+        self.real.flat(tx, &free).await
+    }
+
+    async fn unfund(&self, tx: &mut Tx<'_>, moves: &[Funding]) -> Result<(), AppError> {
+        self.real.unfund(tx, moves).await
     }
 
     async fn set_leverage(
@@ -211,6 +227,12 @@ impl MirrorVenue for TestVenue {
         leverage: u32,
         _key: &str,
     ) -> Result<(), AppError> {
+        if self.refuse_leverage.lock().unwrap().contains(&wallet) {
+            return Err(AppError::bad_request(
+                "LEVERAGE_TOO_HIGH",
+                "the leverage is above the bracket",
+            ));
+        }
         self.leverages
             .lock()
             .unwrap()
@@ -298,6 +320,37 @@ impl MirrorVenue for TestVenue {
 /// database, so the tests of one binary run one at a time.
 static SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
+/// Drops a test's own database when its harness goes away (a fresh database per test, so a
+/// reused `TEST_DATABASE_URL` never hands the settlement job another run's in-flight wallet).
+/// `Drop` is sync: the `DROP DATABASE … WITH (FORCE)` runs on a thread with its own runtime.
+pub struct OwnDb {
+    name: String,
+}
+
+impl Drop for OwnDb {
+    fn drop(&mut self) {
+        let name = std::mem::take(&mut self.name);
+        let Ok(admin) = std::env::var("TEST_DATABASE_URL") else {
+            return;
+        };
+        let _ = std::thread::spawn(move || {
+            let rt = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap();
+            rt.block_on(async {
+                if let Ok(pool) = sqlx::PgPool::connect(&admin).await {
+                    let _ = sqlx::query(&format!("DROP DATABASE IF EXISTS {name} WITH (FORCE)"))
+                        .execute(&pool)
+                        .await;
+                    pool.close().await;
+                }
+            });
+        })
+        .join();
+    }
+}
+
 /// The harness of one test.
 pub struct H {
     _serial: tokio::sync::MutexGuard<'static, ()>,
@@ -317,6 +370,8 @@ pub struct H {
     /// Every member and futures account (portfolio, wallet) the test made.
     pub owners: Mutex<Vec<Uuid>>,
     pub wallets: Mutex<Vec<Uuid>>,
+    /// Dropped last, after the app and its pool.
+    _own_db: OwnDb,
 }
 
 macro_rules! harness {
@@ -338,16 +393,47 @@ fn hex(n: usize) -> String {
 pub async fn start() -> Option<H> {
     std::env::var("TEST_DATABASE_URL").ok()?;
     let serial = SERIAL.lock().await;
-    let app = app().await?;
+    let own = oxb_kernel_testkit::isolated_db().await?;
+    let url = own.url().to_owned();
+    let name = url
+        .split('?')
+        .next()
+        .and_then(|base| base.rsplit('/').next())
+        .unwrap()
+        .to_owned();
+    own.pool().close().await;
+    let own_db = OwnDb { name };
+    let app = crate::admin_common::app_with(&[
+        ("DATABASE_URL", url.as_str()),
+        ("AUTH_OTP_SECRET", "otp-secret-otp-secret-otp-secret"),
+        ("AUTH_EMAIL_CODE_ENABLED", "true"),
+        ("SMTP_HOST", ""),
+        (
+            "APP_ENCRYPTION_KEY",
+            "MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=",
+        ),
+    ])
+    .await?;
     let clock = Arc::new(FixedClock::new(Utc::now()));
+    let symbol = format!("C{}USDT", hex(7));
+    let shard = 3_000_000 + i32::try_from(Uuid::new_v4().as_u128() % 1_000_000_000).unwrap();
     let mut deps = app.rt.deps.clone();
     deps.clock = clock.clone();
+    // the test's market is on the test's engine shard (EXC-23): the closes the copy wallets'
+    // futures accounts send through `placeFuturesOrder` (CPY-13, CPY-14) are stored
+    let mut config = (*deps.config).clone();
+    config
+        .engine
+        .shards
+        .insert(symbol.clone(), u32::try_from(shard).unwrap());
+    deps.config = Arc::new(config);
     let venue = Arc::new(TestVenue {
         real: CopytradingMirror::new(&deps),
         positions: Mutex::default(),
         orders: Mutex::default(),
         by_key: Mutex::default(),
         leverages: Mutex::default(),
+        refuse_leverage: Mutex::default(),
         behaviour: Mutex::default(),
         abort_fund: Mutex::default(),
         lead_leverage: Mutex::default(),
@@ -377,7 +463,6 @@ pub async fn start() -> Option<H> {
         .fetch_one(app.pool())
         .await
         .unwrap();
-    let symbol = format!("C{}USDT", hex(7));
     sqlx::query(
         "INSERT INTO futures_markets (symbol, base_code, settle_asset_id, settle_code, settle_scale, \
          tick_size, step_size, min_notional, taker_fee_bps) \
@@ -397,7 +482,6 @@ pub async fn start() -> Option<H> {
     .execute(app.pool())
     .await
     .unwrap();
-    let shard = 3_000_000 + i32::try_from(Uuid::new_v4().as_u128() % 1_000_000_000).unwrap();
     Some(H {
         _serial: serial,
         app,
@@ -412,6 +496,7 @@ pub async fn start() -> Option<H> {
         faucet: format!("test_faucet:{}", hex(12)),
         owners: Mutex::default(),
         wallets: Mutex::default(),
+        _own_db: own_db,
     })
 }
 
@@ -575,10 +660,10 @@ impl H {
             .call("POST", "/v1/copy/follows", &copier.token, Some(b))
             .await;
         assert_eq!(r.status, 201, "{:?}", r.body);
-        let id = Uuid::parse_str(r.body["id"].as_str().unwrap()).unwrap();
+        let id = Uuid::parse_str(r.body["wallet"]["id"].as_str().unwrap()).unwrap();
         self.wallets.lock().unwrap().push(id);
         self.owners.lock().unwrap().push(id);
-        r.body
+        r.body["wallet"].clone()
     }
 
     /// A fixed-ratio follow of `usdt`; the wallet id.

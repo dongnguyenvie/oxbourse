@@ -86,3 +86,39 @@ pub fn account_pending_deletion() -> AppError {
 pub fn email_required() -> AppError {
     AppError::bad_request(codes::EMAIL_REQUIRED, "the account has no email")
 }
+
+/// 403 `AUTH_METHOD_DISABLED`: the method is switched off on this deployment (ACC-197).
+pub fn auth_method_disabled() -> AppError {
+    AppError::forbidden(codes::AUTH_METHOD_DISABLED, "sign-in method disabled")
+}
+
+/// 401 `INVALID_CREDENTIALS`: unknown email or wrong password, one answer for both (ACC-199).
+pub fn invalid_credentials() -> AppError {
+    AppError::new(401, codes::INVALID_CREDENTIALS, "invalid email or password")
+}
+
+/// 403 `INVALID_CREDENTIALS`: a wrong password re-entered by a signed-in member (ACC-201,
+/// SEC-9); 403, not 401, so the client does not read it as an ended session.
+pub fn wrong_password() -> AppError {
+    AppError::forbidden(codes::INVALID_CREDENTIALS, "wrong password")
+}
+
+/// 422 `WEAK_PASSWORD`: shorter or longer than ACC-198 allows.
+pub fn weak_password() -> AppError {
+    AppError::new(422, codes::WEAK_PASSWORD, "password length out of bounds")
+}
+
+/// 409 `EMAIL_IN_USE`: a password sign-up for an address an account holds (ACC-200).
+pub fn email_in_use() -> AppError {
+    AppError::conflict(codes::EMAIL_IN_USE, "email in use")
+}
+
+/// 409 `PASSWORD_ALREADY_SET` (ACC-201).
+pub fn password_already_set() -> AppError {
+    AppError::conflict(codes::PASSWORD_ALREADY_SET, "password already set")
+}
+
+/// 409 `PASSWORD_NOT_SET` (ACC-202, SEC-9).
+pub fn password_not_set() -> AppError {
+    AppError::conflict(codes::PASSWORD_NOT_SET, "no password set")
+}

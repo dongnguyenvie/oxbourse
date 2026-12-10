@@ -1,9 +1,11 @@
 use chrono::{DateTime, Utc};
 use oxb_kernel_core::AppError;
+use oxb_kernel_core::enums::PermissionKey;
 use oxb_kernel_core::paging::{self, Page, PageInput};
+use oxb_kernel_http::AdminPrincipal;
 use uuid::Uuid;
 
-use super::{Application, UseCases};
+use super::{Application, Meta, UseCases};
 use crate::infra::moderation::{self, AdminApplicationRow, Position};
 
 /// One lead application in the staff queue (CPY-50).
@@ -25,7 +27,7 @@ impl From<AdminApplicationRow> for AdminLeadApplication {
     }
 }
 
-/// What `adminLeadApplications` returns.
+/// What `adminListLeadApplications` returns.
 pub type AdminLeadApplications = Page<AdminLeadApplication>;
 
 pub(crate) fn position(cursor: &str) -> Result<Position, AppError> {
@@ -36,12 +38,21 @@ impl UseCases {
     /// The applications, newest first, of one status or all (CPY-50).
     ///
     /// # Errors
-    /// `INVALID_CURSOR`, a database error.
+    /// 403 `PERMISSION_REQUIRED`, `INVALID_CURSOR`, a database error.
     pub async fn admin_lead_applications(
         &self,
+        admin: &AdminPrincipal,
+        meta: &Meta,
         status: Option<&str>,
         input: &PageInput,
     ) -> Result<AdminLeadApplications, AppError> {
+        self.require(
+            admin,
+            meta,
+            "adminListLeadApplications",
+            PermissionKey::ExchangeCopyWrite,
+        )
+        .await?;
         let after = input.after().map(position).transpose()?;
         let rows = moderation::list_applications(
             self.db.conn(),

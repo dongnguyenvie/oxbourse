@@ -3,7 +3,7 @@
 use std::sync::Mutex;
 use std::time::Duration;
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveTime, Utc};
 
 /// Returns the current instant in UTC.
 pub trait Clock: Send + Sync {
@@ -19,6 +19,12 @@ impl Clock for SystemClock {
     fn now(&self) -> DateTime<Utc> {
         Utc::now()
     }
+}
+
+/// 00:00 UTC of `now`'s day: where a per-day limit starts counting (WAL-28, FCT-10).
+#[must_use]
+pub fn day_start(now: DateTime<Utc>) -> DateTime<Utc> {
+    now.date_naive().and_time(NaiveTime::MIN).and_utc()
 }
 
 /// A settable clock for tests.
@@ -71,6 +77,14 @@ mod tests {
         let later = Utc.with_ymd_and_hms(2030, 1, 1, 0, 0, 0).unwrap();
         clock.set(later);
         assert_eq!(clock.now(), later);
+    }
+
+    #[test]
+    fn day_starts_at_utc_midnight() {
+        let at = Utc.with_ymd_and_hms(2026, 1, 2, 23, 59, 59).unwrap();
+        let start = Utc.with_ymd_and_hms(2026, 1, 2, 0, 0, 0).unwrap();
+        assert_eq!(day_start(at), start);
+        assert_eq!(day_start(start), start);
     }
 
     #[test]

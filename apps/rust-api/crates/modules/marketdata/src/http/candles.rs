@@ -88,9 +88,4 @@ pub(super) async fn candles(
     }))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: GET /v1/candles answers its contract and the problem codes"]
-    fn candles_http() {}
-}
+// Tested through the router in `crates/app/tests/candles_http.rs` (OXB-15.37, ENG-444).

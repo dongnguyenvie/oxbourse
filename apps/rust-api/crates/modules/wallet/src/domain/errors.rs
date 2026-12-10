@@ -136,11 +136,6 @@ pub fn address_not_found() -> AppError {
     AppError::not_found("address not found")
 }
 
-/// 403 `PERMISSION_REQUIRED`: the staff role does not grant the permission.
-pub fn permission_required() -> AppError {
-    AppError::forbidden(codes::PERMISSION_REQUIRED, "")
-}
-
 /// 401: a member id of a principal that does not parse is not a member.
 pub fn invalid_member_id() -> AppError {
     AppError::unauthenticated("invalid member id")

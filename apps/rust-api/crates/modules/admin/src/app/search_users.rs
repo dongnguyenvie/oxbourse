@@ -1,5 +1,5 @@
 //! What the member search and detail read of other modules (ENG-567): the consumer traits `oxb_app`
-//! adapts in `adapters/admin_users.rs`, and the staff permission check the two operations share.
+//! adapts in `adapters/admin_users.rs`.
 
 use std::sync::Arc;
 
@@ -8,12 +8,10 @@ use chrono::{DateTime, Utc};
 use oxb_kernel_core::enums::{MemberStatus, PermissionKey};
 use oxb_kernel_core::{AppError, Page, PageInput};
 use oxb_kernel_http::AdminPrincipal;
-use oxb_mod_admin_port::require_permissions;
 use serde_json::Value;
 
 use super::UseCases;
-use super::shared::Audit;
-use crate::domain::Caller;
+use crate::domain::grants;
 
 /// The filter of `adminUsers`.
 #[derive(Debug, Clone, Default)]
@@ -63,33 +61,8 @@ pub struct Consumers {
 }
 
 impl UseCases {
-    /// Refuses with 403 `PERMISSION_REQUIRED` unless the role grants `perm`, and audits the refusal
-    /// as `permission_denied`.
-    pub async fn permit(
-        &self,
-        caller: &Caller,
-        admin: &AdminPrincipal,
-        operation: &str,
-        perm: PermissionKey,
-    ) -> Result<(), AppError> {
-        let Err(denied) = require_permissions(&admin.role, operation, &[perm]) else {
-            return Ok(());
-        };
-        self.record_audit(
-            caller,
-            Audit {
-                action: oxb_mod_admin_port::ACTION_PERMISSION_DENIED,
-                actor_id: Some(admin.admin_id.clone()),
-                entity_id: Some(admin.admin_id.clone()),
-                after_state: Some(denied.after_state()),
-            },
-        )
-        .await;
-        Err(denied.error())
-    }
-
     /// Whether the role reads private member data.
     pub(super) fn can_see_private(admin: &AdminPrincipal) -> bool {
-        oxb_mod_admin_port::grants(&admin.role, PermissionKey::UserReadPrivate)
+        grants(&admin.role, PermissionKey::UserReadPrivate)
     }
 }

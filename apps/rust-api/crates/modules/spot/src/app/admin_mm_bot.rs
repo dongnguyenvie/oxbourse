@@ -2,13 +2,12 @@
 //! inventory and kill switch.
 
 use oxb_kernel_core::AppError;
-use oxb_kernel_core::paging::PageInput;
 use rust_decimal::Decimal;
 use serde_json::json;
 use uuid::Uuid;
 
 use super::{Meta, MmSettings, UseCases};
-use crate::domain::Side;
+use crate::infra;
 
 /// The audit entity of the bot.
 pub const AUDIT_ENTITY_MM_BOT: &str = "MmBot";
@@ -33,22 +32,17 @@ pub struct AdminMmBot {
 }
 
 impl UseCases {
-    /// The bot's settings (`MM_*`), its kill switch, and its net position per market from the
-    /// member's fills.
+    /// The bot's settings (`MM_*`), its kill switch, and its net position per market: spot from
+    /// the member's fills, perps from its positions.
     ///
     /// # Errors
     /// A database error.
     pub async fn admin_get_mm_bot(&self) -> Result<AdminMmBot, AppError> {
         let settings = self.mm.settings();
-        let mut inventory = Vec::new();
-        if let Some(member) = settings.member_id {
-            for symbol in &settings.symbols {
-                inventory.push(MmInventory {
-                    symbol: symbol.clone(),
-                    net_base: self.mm_net(member, symbol).await?.normalize().to_string(),
-                });
-            }
-        }
+        let inventory = match settings.member_id {
+            Some(member) => self.mm_inventory(member, &settings.symbols).await?,
+            None => Vec::new(),
+        };
         Ok(AdminMmBot {
             settings,
             inventory,
@@ -115,35 +109,33 @@ impl UseCases {
         self.admin_get_mm_bot().await
     }
 
-    async fn mm_net(&self, member: Uuid, symbol: &str) -> Result<Decimal, AppError> {
-        let mut net = Decimal::ZERO;
-        let mut input = PageInput {
-            first: 100,
-            after: None,
-        };
-        loop {
-            let page = self
-                .list_spot_my_trades(member, Some(symbol), &input)
-                .await?;
-            for t in &page.data {
-                let q: Decimal = t.quantity.parse().unwrap_or_default();
-                if t.side == Side::Buy.as_str() {
-                    net += q;
-                } else {
-                    net -= q;
-                }
-            }
-            if !page.page_info.has_next_page {
-                return Ok(net);
-            }
-            input.after = page.page_info.end_cursor;
-        }
+    /// The net position of `member` on each of `symbols`, in their order, from one aggregate
+    /// query for spot and the perp positions; a market without one is 0, and a sum that is not a
+    /// decimal is an error, never 0.
+    async fn mm_inventory(
+        &self,
+        member: Uuid,
+        symbols: &[String],
+    ) -> Result<Vec<MmInventory>, AppError> {
+        let mut sums = infra::net_base(self.db.conn(), member, symbols).await?;
+        sums.extend(self.mm.perp_inventory(member).await?);
+        symbols
+            .iter()
+            .map(|symbol| {
+                let net = match sums.iter().find(|(s, _)| s == symbol) {
+                    Some((_, text)) => Decimal::from_str_exact(text).map_err(|e| {
+                        AppError::internal(format!("mm bot inventory of {symbol}: {text}: {e}"))
+                    })?,
+                    None => Decimal::ZERO,
+                };
+                Ok(MmInventory {
+                    symbol: symbol.clone(),
+                    net_base: net.normalize().to_string(),
+                })
+            })
+            .collect()
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: the kill switch is audited once per change (XAD-22)"]
-    fn admin_mm_bot_rules() {}
-}
+// Tested through the router in `crates/app/tests/operations_http.rs`
+// (`staff_switch_the_market_maker_and_the_faucet`, OXB-15.37, XAD-22, ENG-444).

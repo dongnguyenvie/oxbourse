@@ -21,6 +21,7 @@ oxb_infra_ratelimit = { path = "../../infra/ratelimit", default-features = false
 oxb_infra_security = { path = "../../infra/security" }
 oxb_mod_admin_port = { path = "../admin_port" }
 oxb_mod_ledger_port = { path = "../ledger_port" }
+oxb_mod_wallet_port = { path = "../wallet_port" }
 async-trait.workspace = true
 axum.workspace = true
 base64.workspace = true

@@ -1,10 +1,10 @@
 ---
 title: Accounts
-description: Sign-in with email OTP and Google; linked identities, consent, device sessions, name-only onboarding, member directory, recovery, change email, delete account, data export, ban list, admin accounts.
+description: Sign-in with email + password, email OTP (switchable) and Google; linked identities, consent, device sessions, name-only onboarding, member directory, recovery, change email, delete account, data export, ban list, admin accounts.
 order: 11
 depends_on: ['boilerplate/_index']
 prefixes: [ACC]
-covers: 'Email OTP, Google sign-in, identities, consent, sessions, onboarding (name), recovery, change email, delete account, data export, ban list, admin accounts'
+covers: 'Email + password, email OTP, Google sign-in, identities, consent, sessions, onboarding (name), recovery, change email, delete account, data export, ban list, admin accounts'
 ---
 
 # Accounts
@@ -43,6 +43,25 @@ one or more **sessions** (one per device), a **name** (set in onboarding, ACC-18
 | ACC-10 | A correct code is single-use. `verifyEmailOtp(challengeId, code, consent?, device)` then signs in to the user owning that email identity, or creates a user in status `onboarding` if none exists (consent required, ACC-25). |
 | ACC-11 | The OTP email is sent in the `locale` passed in ACC-1 (`en` or `vi`, default `en`), subject and body from translation keys, and contains no link. |
 | ACC-11a | Delivery: the OTP mail, the support inbox copy, the member acknowledgement and the support reply are sent by queued jobs, never inside the request, over SMTP by `component/mailer` (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_SECURE`, `MAIL_FROM`), so an SMTP outage delays a code and never fails `requestEmailOtp` (the response of ACC-2 is unchanged). The OTP mail is the job `auth.otp-mail` on its own `auth` lane (5 attempts, 2 s backoff doubling, 30 s per attempt, so a code arrives well inside ACC-4); its payload is the challenge id and the locale only. The code waits in the cache beside the challenge, sealed with AES-256-GCM under a key derived from the OTP secret (ACC-5), and goes with it: a job for an expired, used or replaced challenge (ACC-8) sends nothing, a transport failure is retried, a template failure is not. The support mails are the job `support.mail` (3 attempts, exponential backoff). Logs carry the message id, never the code. Dev uses Mailpit (SMTP 1025, UI 8025). |
+
+## Email + password
+
+The open-source demo must run without email delivery (owner decision 2026-12-10), so a member can
+sign up and sign in with an email and a password, and the emailed codes of the section above are a
+switch.
+
+| ID | Rule |
+|---|---|
+| ACC-196 | Email + password is a member sign-in method on the one session model (ACC-30..): `signUpWithPassword` and `signInWithPassword` return the `AuthPayload` of ACC-90, like `verifyEmailOtp`. A member's password is one Argon2id hash (PHC string, the API's bounded hashing pool, ENG-602: 64 MiB, 3 passes, 4 lanes, 16-byte salt) in the auth module's `member_passwords` table, purged with the member (ACC-61); the password itself is never stored, logged or returned. |
+| ACC-197 | Two switches of the auth module (`.env`): `AUTH_PASSWORD_ENABLED` (default `true`) and `AUTH_EMAIL_CODE_ENABLED` (default `false`). Boot refuses both off, naming `AUTH_PASSWORD_ENABLED`. With codes off, `requestEmailOtp`, `verifyEmailOtp`, `requestStepUpOtp`, `verifyStepUpOtp` and the email change of ACC-47 (which mails a code) answer 403 `AUTH_METHOD_DISABLED`, nothing is mailed, and production needs neither `AUTH_OTP_SECRET` nor `SMTP_HOST`. With passwords off, every password operation answers 403 `AUTH_METHOD_DISABLED`. The public `authMethods` (`GET /v1/auth/methods`) returns `{ password, emailCode, google }` and the web shows only the methods that are on. |
+| ACC-198 | A password has 8 to 128 characters (Unicode scalar values) and nothing else is asked; outside the bounds → 422 `WEAK_PASSWORD` with `minLength` and `maxLength`. The bounds are `MEMBER_PASSWORD_MIN_LENGTH` / `MEMBER_PASSWORD_MAX_LENGTH` in `packages/core` and the auth domain (`check:enums` compares them). A request field holds at most 1024 characters (422 `VALIDATION_FAILED` beyond). |
+| ACC-199 | `signInWithPassword { email, password, consent?, device }` (`POST /v1/auth/password/sign-in`, public) trims and lower-cases the email, finds its account (the EMAIL identity, else an identity holding the address as verified, so a Google member who set a password signs in too), checks the password in constant time and opens a session after the ban list (ACC-94) and the status rules (suspended, banned, deleted → ACC-62) of every sign-in. An unknown email, an account without a password and a wrong password answer the same 401 `INVALID_CREDENTIALS` after the same Argon2id work (an unknown email is checked against a dummy hash). Rate limits: 10 calls per client address and 10 minutes (as the code operations), 20 password checks per email address and rolling hour, right or wrong → 429 `RATE_LIMITED` with `retryAfterSeconds`. A refused check is logged on the `security` target without the password. |
+| ACC-200 | `signUpWithPassword { email, password, consent, device }` (`POST /v1/auth/password/sign-up`, public, 10 per client address and 10 minutes) creates the member in status `onboarding` with the current consent (ACC-25, ACC-180 onboarding next), an EMAIL identity whose address is **not verified** (no code is sent) and the password, in one transaction with `auth.signedUp` (`method = password`), and signs it in (`isNewUser = true`). Invalid email → `INVALID_EMAIL` (ACC-1); an address any account holds (an EMAIL identity, or a member row with it, e.g. a Google account) → 409 `EMAIL_IN_USE`: a sign-up never signs in to an existing account. An unverified address is never linked to another identity (ACC-15 links verified emails only). |
+| ACC-201 | Settings: `myPassword` (`GET /v1/auth/password`) → `{ hasPassword }`. `setPassword { password }` (`PUT /v1/auth/password`): with codes on it needs the SEC-9 step-up of the calling session, like other security changes, and sets or replaces the password; with codes off no step-up is possible for a member without a password, so the session alone sets a **first** password and a member who has one answers 409 `PASSWORD_ALREADY_SET`. |
+| ACC-202 | `changePassword { currentPassword, newPassword }` (`POST /v1/auth/password/change`): the re-entered password is the proof (no step-up); none set → 409 `PASSWORD_NOT_SET`, wrong → 403 `INVALID_CREDENTIALS` (403, not 401: a signed-in re-entry must not read as an ended session), 10 re-entries per member and rolling hour → `RATE_LIMITED`. On success every other session of the member ends; the calling one stays. With codes off, `verifyStepUpPassword { password }` (`POST /v1/auth/step-up/password`) is the step-up of SEC-9 under the same refusals and limit. |
+| ACC-203 | An unverified address can be claimed by its owner: when codes are on and a code sign-in (ACC-10) lands on an EMAIL identity a password sign-up left unverified, the address becomes verified, the password whoever signed up chose is removed (`auth.passwordChanged` `REMOVED`) and every earlier session of the account ends, so a squatter keeps no way in. |
+| ACC-204 | `auth.passwordChanged { userId, change }` (`SET` at sign-up or `setPassword`, `CHANGED`, `REMOVED`) is published on the outbox with each password write (ENG-589), the security trail of the password lifecycle; the write and the event commit together. |
+| ACC-205 | Password reset: with codes off there is **no** self-service reset (no email can prove the inbox); a member who forgot it can still sign in with a linked Google identity (ACC-45) but cannot replace the password there (`setPassword` answers `PASSWORD_ALREADY_SET`, `changePassword` needs the current one); otherwise Support (ACC-46). This is documented for the demo deployment, which runs with codes off. With codes on, the reset is the code flow: sign in with an emailed code, step up with a code (SEC-9) and `setPassword`. |
 
 ## Google
 
@@ -90,7 +109,7 @@ Withdrawn by plan OXB-1: the screens this section described were removed with th
 |---|---|
 | ACC-25 | Creating a user requires `consent = { tosVersion, privacyVersion }` equal to the current versions in app config (a document nobody has published yet is at version `1`). Missing → `CONSENT_REQUIRED`; stale → `CONSENT_OUTDATED`. No user row is created in either case. The client shows the ToS / Privacy checkbox before it requests a code or opens the Google / Apple sheet, so the consent is always sent. |
 | ACC-26 | Each acceptance is an append-only row: `user_id`, `document` (`tos` \| `privacy`), `version`, `accepted_at` (server time, UTC), `ip`, `platform` (`ios` \| `android` \| `web`), `app_version`. |
-| ACC-27 | When a new ToS or Privacy version is published, every member must accept it again: all API calls except `acceptConsent`, `signOut`, `signOutEverywhere`, `deleteAccount`, the step-up operations `requestStepUpOtp` / `verifyStepUpOtp` (SEC-9) and the legal-document queries return `CONSENT_REQUIRED` until they do. |
+| ACC-27 | When a new ToS or Privacy version is published, every member must accept it again: all API calls except `acceptConsent`, `signOut`, `signOutEverywhere`, `deleteAccount`, the step-up operations `requestStepUpOtp` / `verifyStepUpOtp` (SEC-9) and the legal-document queries return `CONSENT_REQUIRED` until they do. Requests made with the member's API keys count too, reads and orders alike (XAP-7): a key stops until the member accepts in the app, then works again unchanged. |
 
 ## Sessions
 
@@ -144,7 +163,7 @@ Withdrawn by plan OXB-1: the screens this section described were removed with th
 |---|---|
 | ACC-45 | A member who lost access to their email signs in with a linked Google identity and lands in the same account. |
 | ACC-46 | A member with no other identity has no self-service recovery; the sign-in screen links to Support. |
-| ACC-47 | Change email: the signed-in member enters a new email, receives an OTP there (ACC-1–ACC-10), and on success the email identity is replaced. If the new email belongs to another user → `IDENTITY_IN_USE`. A notice is sent to the old address: "Your email was changed. If this wasn't you, contact support." |
+| ACC-47 | Change email: the signed-in member enters a new email, receives an OTP there (ACC-1–ACC-10), and on success the email identity is replaced. If the new email belongs to another user → `IDENTITY_IN_USE`. A notice is sent to the old address: "Your email was changed. If this wasn't you, contact support." With emailed codes off (ACC-197) the change is refused with `AUTH_METHOD_DISABLED` and the web does not offer it. |
 | ACC-48 | A member signed in only with Google can add an email identity the same way (ACC-21). |
 
 ## Delete account
@@ -201,9 +220,9 @@ Withdrawn by plan OXB-1: the screens this section described were removed with th
 
 | ID | Rule |
 |---|---|
-| ACC-90 | Operations: `requestEmailOtp`, `verifyEmailOtp`, `signInWithGoogle`, `refreshSession`, `signOut`, `signOutEverywhere`, `mySessions`, `revokeSession`, `acceptConsent`, `requestStepUpOtp`, `verifyStepUpOtp` (SEC-9). Sign-in operations return `AuthPayload { accessToken, refreshToken, accessTokenExpiresAt, user, isNewUser, needsConsent }`. |
+| ACC-90 | Operations: `authMethods`, `signUpWithPassword`, `signInWithPassword`, `myPassword`, `setPassword`, `changePassword` (ACC-196..ACC-205), `requestEmailOtp`, `verifyEmailOtp`, `signInWithGoogle`, `refreshSession`, `signOut`, `signOutEverywhere`, `mySessions`, `revokeSession`, `acceptConsent`, `requestStepUpOtp`, `verifyStepUpOtp`, `verifyStepUpPassword` (SEC-9). Sign-in operations return `AuthPayload { accessToken, refreshToken, accessTokenExpiresAt, user, isNewUser, needsConsent }`. |
 | ACC-91 | Errors are problem+json bodies (ENG-585) carrying `{ code, ...extra }` with the codes below (`attemptsLeft`, `retryAfterSeconds`, `until`, `purgeAt` as named in the rules). |
-| ACC-92 | Existing members whose accepted versions are stale get `needsConsent = true` on sign-in and refresh; the member auth middleware then answers every call except the ACC-27 list with `CONSENT_REQUIRED`. `MemberAuth` itself runs the consent check after the token and session (the auth module binds the checker into the shared guards, ENG-68), so every operation of every module, trading, transfers and API keys included, answers 403 `CONSENT_REQUIRED` on stale consent and a new module cannot forget it; only the ACC-27 operations (`acceptConsent`, `signOut`, `signOutEverywhere`, `deleteAccount`, `requestStepUpOtp`, `verifyStepUp`) take `MemberAuthSkipConsent`. A guard with no checker bound answers 500, never an open door. |
+| ACC-92 | Existing members whose accepted versions are stale get `needsConsent = true` on sign-in and refresh; the member auth middleware then answers every call except the ACC-27 list with `CONSENT_REQUIRED`. `MemberAuth` itself runs the consent check after the token and session (the auth module binds the checker into the shared guards, ENG-68), so every operation of every module, trading, transfers and API keys included, answers 403 `CONSENT_REQUIRED` on stale consent and a new module cannot forget it; only the ACC-27 operations (`acceptConsent`, `signOut`, `signOutEverywhere`, `deleteAccount`, `requestStepUpOtp`, `verifyStepUp`) take `MemberAuthSkipConsent`. A handler that reads the bearer header itself runs the same check right after the member guard: the bearer session of the native spot order operations (XAP-4) and a member socket on `GET /v1/realtime`, which is also re-checked on every ping and closed with `4001` once a new version is published (an anonymous socket needs no consent, MKD-26). The API-key check runs it as well, so every signed request (native and compat, spot and futures) and every listen key call of a member with stale consent is refused (XAP-7, XAP-35; compat answers in its own error shape, XAP-33), and an open compat user data socket is closed (XAP-33). A guard with no checker bound answers 500, never an open door. |
 | ACC-93 | A verified email shared by two identities links them (ACC-15) in both directions: an OTP for an address a Google identity already verified signs in to that user. |
 | ACC-94 | The ban list is read through the `BAN_LIST_CHECKER` hook with the canonical email (ACC-73) and `google:<sub>`, before any user or session is created and on every sign-in. Until the admin module binds the real implementation nobody is banned. |
 | ACC-95 | Member and staff tokens share the RS256 key pair; `typ = member` tokens are rejected by the staff guard and tokens without it by the member guard. |
@@ -268,13 +287,19 @@ A member can ask for a copy of their personal data and gets a download link by e
 
 | Code | Rule |
 |---|---|
-| `INVALID_EMAIL` | ACC-1 |
+| `INVALID_EMAIL` | ACC-1, ACC-200 |
+| `AUTH_METHOD_DISABLED` | ACC-197 |
+| `INVALID_CREDENTIALS` | ACC-199, ACC-202 |
+| `WEAK_PASSWORD` | ACC-198 |
+| `EMAIL_IN_USE` | ACC-200 |
+| `PASSWORD_ALREADY_SET` | ACC-201 |
+| `PASSWORD_NOT_SET` | ACC-202 |
 | `OTP_EXPIRED` | ACC-4 |
 | `OTP_INVALID` | ACC-6 |
 | `OTP_LOCKED` | ACC-6 |
 | `OTP_COOLDOWN` | ACC-7 |
 | `STEP_UP_REQUIRED` | SEC-9, ACC-101, ACC-102 |
-| `RATE_LIMITED` | ACC-9 |
+| `RATE_LIMITED` | ACC-9, ACC-199, ACC-202 |
 | `INVALID_ID_TOKEN` | ACC-13 |
 | `INVALID_FIRST_NAME` | ACC-181 |
 | `ONBOARDING_INCOMPLETE` | ACC-182 |

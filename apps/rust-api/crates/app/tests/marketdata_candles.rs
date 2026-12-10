@@ -1,5 +1,5 @@
 //! `record_index_tick` of `oxb_mod_marketdata` returns the candle of each interval as it is after
-//! the tick (MKD-11), which the `marketdata` service sends on `candles.<symbol>.<interval>`
+//! the tick (MKD-11), which the `marketdata` service sends on `candles.index.<symbol>.<interval>`
 //! (MKD-25). Needs `TEST_DATABASE_URL` (migrated); skipped when unset.
 
 #![allow(clippy::unwrap_used)]
@@ -17,6 +17,7 @@ async fn an_index_tick_returns_its_candle_of_every_interval() {
     let cfg = Config::from_vars(&Vars::from_pairs([
         ("DATABASE_URL", url.as_str()),
         ("AUTH_OTP_SECRET", "otp-secret-otp-secret-otp-secret"),
+        ("AUTH_EMAIL_CODE_ENABLED", "true"),
         ("SMTP_HOST", ""),
         (
             "APP_ENCRYPTION_KEY",

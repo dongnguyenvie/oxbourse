@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SharedSpinner from '~/shared/components/spinner.vue';
 import {
   useLeadPortfolios,
   type CopyLeadPortfolio,
@@ -75,6 +76,7 @@ onMounted(list.refresh);
       }}</Button>
     </div>
     <p v-if="failure" class="text-sm text-destructive">{{ errorMessage(failure) }}</p>
+    <SharedSpinner v-else-if="loading && rows.length === 0" pane />
     <p v-else-if="!loading && rows.length === 0" class="text-sm text-muted-foreground">
       {{ $t('admin.copyTrading.portfolios.empty') }}
     </p>
@@ -102,9 +104,7 @@ onMounted(list.refresh);
               $t('admin.copyTrading.hiddenBadge')
             }}</Badge>
           </TableCell>
-          <TableCell class="text-right font-mono tabular-nums"
-            >{{ p.maxCopiers }} / {{ p.staffMaxCopiers }}</TableCell
-          >
+          <TableCell class="text-right num">{{ p.maxCopiers }} / {{ p.staffMaxCopiers }}</TableCell>
           <TableCell class="max-w-xs truncate">{{ p.moderationReason ?? '—' }}</TableCell>
           <TableCell class="whitespace-nowrap">{{ formatDateTime(p.updatedAt) }}</TableCell>
           <TableCell class="whitespace-nowrap text-right">

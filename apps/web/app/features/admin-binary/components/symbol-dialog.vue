@@ -16,7 +16,7 @@ import {
 import { Input } from '~/shared/ui/input';
 import { Label } from '~/shared/ui/label';
 import { Switch } from '~/shared/ui/switch';
-import { formatMinor, formatRate, parseMinor } from '../composables/binary-money';
+import { formatDecimal, formatMinor, parseMinor } from '../composables/binary-money';
 import type { BinarySymbolEdit, BinarySymbolRow } from '../composables/use-binary-admin';
 
 /** Edit one symbol (XAD-24): payout rate, stake limits, exposure, enabled. Amounts in USDT. */
@@ -41,7 +41,7 @@ watch(
   () => props.symbol,
   (symbol) => {
     if (!symbol) return;
-    payoutRate.value = formatRate(symbol.payoutRate);
+    payoutRate.value = formatDecimal(symbol.payoutRate);
     minStake.value = formatMinor(symbol.minStake).replaceAll(',', '');
     maxStake.value = formatMinor(symbol.maxStake).replaceAll(',', '');
     maxExposure.value = formatMinor(symbol.maxExposure).replaceAll(',', '');

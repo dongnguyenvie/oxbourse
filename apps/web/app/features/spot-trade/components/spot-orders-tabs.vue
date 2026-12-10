@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Skeleton } from '~/shared/ui/skeleton';
 import { computed, ref } from 'vue';
 import { useI18n } from '#imports';
 import { useErrorMessage } from '~/core/api/composables/use-error-message';
@@ -12,6 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/shared/ui/tabs';
 import type { SpotOrdersState } from '../composables/use-spot-orders';
 import type { TradeBalanceRow } from '../spot-trade-types';
+import MobileCardList from '~/shared/components/mobile-card-list.vue';
 
 /**
  * XUI-4: the tabs under the chart (mockup): open orders with cancel, order history, trade history
@@ -54,8 +56,8 @@ async function cancelAll() {
 <template>
   <Card class="flex min-w-0 flex-col gap-2 p-3" :aria-label="$t('spotTrade.orders.title')">
     <Tabs v-model="tab">
-      <div class="flex items-center justify-between gap-2">
-        <TabsList>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <TabsList class="max-w-full overflow-x-auto">
           <TabsTrigger value="open">{{ $t('spotTrade.orders.open') }}</TabsTrigger>
           <TabsTrigger value="history">{{ $t('spotTrade.orders.history') }}</TabsTrigger>
           <TabsTrigger value="trades">{{ $t('spotTrade.orders.trades') }}</TabsTrigger>
@@ -76,6 +78,7 @@ async function cancelAll() {
       <p v-if="!signedIn" class="py-6 text-center text-sm text-muted-foreground">
         {{ $t('spotTrade.orders.signIn') }}
       </p>
+      <Skeleton v-else-if="!orders.loaded.value && !loadError" class="h-40 w-full" />
       <template v-else>
         <SharedFormError :message="cancelError ?? loadError" />
 
@@ -84,7 +87,55 @@ async function cancelAll() {
             v-if="orders.loaded.value && !orders.open.value.rows.length"
             :title="$t('spotTrade.orders.emptyOpen')"
           />
-          <div v-else class="overflow-x-auto">
+          <MobileCardList
+            class="text-xs"
+            v-else
+            :items="orders.open.value.rows"
+            :item-key="(o) => o.orderId"
+            data-testid="open-cards"
+          >
+            <template #default="{ item: o }">
+              <p>
+                <span class="font-semibold" :class="sideClass(o.side)">{{
+                  $t(`spotTrade.form.side.${o.side}`)
+                }}</span>
+                {{ $t(`spotTrade.form.kind.${o.type}`) }}
+                <span class="text-muted-foreground">· {{ $t(`spotTrade.orders.statuses.${o.status}`) }}</span>
+              </p>
+              <p class="num">
+                {{ o.quantity ?? o.quoteQuantity ?? '—' }} <span class="text-muted-foreground">@</span>
+                {{ o.price ?? '—' }}
+                <span class="text-muted-foreground"
+                  >({{ $t('spotTrade.orders.filled') }} {{ o.executedQuantity }})</span
+                >
+              </p>
+              <p class="text-muted-foreground">{{ fmt.dateTime(o.createdAt) }}</p>
+            </template>
+            <template #action="{ item: o }">
+              <Button
+                v-if="cancellable(o.status)"
+                type="button"
+                variant="outline"
+                size="sm"
+                class="shrink-0"
+                :disabled="orders.cancelling.value !== null"
+                :aria-label="
+                  $t('spotTrade.orders.cancelOrder', {
+                    side: $t(`spotTrade.form.side.${o.side}`),
+                    symbol: o.symbol,
+                    quantity: o.quantity ?? o.quoteQuantity ?? '',
+                  })
+                "
+                @click="cancel(o.orderId)"
+              >
+                {{ $t('spotTrade.orders.cancel') }}
+              </Button>
+            </template>
+          </MobileCardList>
+          <div
+            v-if="orders.loaded.value ? orders.open.value.rows.length : true"
+            class="hidden overflow-x-auto sm:block"
+          >
             <Table>
               <TableHeader>
                 <TableRow>
@@ -105,13 +156,11 @@ async function cancelAll() {
                   <TableCell class="whitespace-nowrap">{{ fmt.dateTime(o.createdAt) }}</TableCell>
                   <TableCell :class="sideClass(o.side)">{{ $t(`spotTrade.form.side.${o.side}`) }}</TableCell>
                   <TableCell class="max-[760px]:hidden">{{ $t(`spotTrade.form.kind.${o.type}`) }}</TableCell>
-                  <TableCell class="text-right font-mono tabular-nums">{{ o.price ?? '—' }}</TableCell>
-                  <TableCell class="text-right font-mono tabular-nums">
+                  <TableCell class="text-right num">{{ o.price ?? '—' }}</TableCell>
+                  <TableCell class="text-right num">
                     {{ o.quantity ?? o.quoteQuantity ?? '—' }}
                   </TableCell>
-                  <TableCell class="max-[760px]:hidden text-right font-mono tabular-nums">{{
-                    o.executedQuantity
-                  }}</TableCell>
+                  <TableCell class="max-[760px]:hidden text-right num">{{ o.executedQuantity }}</TableCell>
                   <TableCell class="max-[760px]:hidden">{{
                     $t(`spotTrade.orders.statuses.${o.status}`)
                   }}</TableCell>
@@ -154,7 +203,35 @@ async function cancelAll() {
             v-if="orders.loaded.value && !orders.history.value.rows.length"
             :title="$t('spotTrade.orders.emptyHistory')"
           />
-          <div v-else class="overflow-x-auto">
+          <MobileCardList
+            class="text-xs"
+            v-else
+            :items="orders.history.value.rows"
+            :item-key="(o) => o.orderId"
+            data-testid="history-cards"
+          >
+            <template #default="{ item: o }">
+              <p>
+                <span class="font-semibold" :class="sideClass(o.side)">{{
+                  $t(`spotTrade.form.side.${o.side}`)
+                }}</span>
+                {{ $t(`spotTrade.form.kind.${o.type}`) }}
+                <span class="text-muted-foreground">· {{ $t(`spotTrade.orders.statuses.${o.status}`) }}</span>
+              </p>
+              <p class="num">
+                {{ o.quantity ?? o.quoteQuantity ?? '—' }} <span class="text-muted-foreground">@</span>
+                {{ o.price ?? '—' }}
+                <span class="text-muted-foreground"
+                  >({{ $t('spotTrade.orders.filled') }} {{ o.executedQuantity }})</span
+                >
+              </p>
+              <p class="text-muted-foreground">{{ fmt.dateTime(o.createdAt) }}</p>
+            </template>
+          </MobileCardList>
+          <div
+            v-if="orders.loaded.value ? orders.history.value.rows.length : true"
+            class="hidden overflow-x-auto sm:block"
+          >
             <Table>
               <TableHeader>
                 <TableRow>
@@ -174,13 +251,11 @@ async function cancelAll() {
                   <TableCell class="whitespace-nowrap">{{ fmt.dateTime(o.createdAt) }}</TableCell>
                   <TableCell :class="sideClass(o.side)">{{ $t(`spotTrade.form.side.${o.side}`) }}</TableCell>
                   <TableCell class="max-[760px]:hidden">{{ $t(`spotTrade.form.kind.${o.type}`) }}</TableCell>
-                  <TableCell class="text-right font-mono tabular-nums">{{ o.price ?? '—' }}</TableCell>
-                  <TableCell class="text-right font-mono tabular-nums">
+                  <TableCell class="text-right num">{{ o.price ?? '—' }}</TableCell>
+                  <TableCell class="text-right num">
                     {{ o.quantity ?? o.quoteQuantity ?? '—' }}
                   </TableCell>
-                  <TableCell class="max-[760px]:hidden text-right font-mono tabular-nums">{{
-                    o.executedQuantity
-                  }}</TableCell>
+                  <TableCell class="max-[760px]:hidden text-right num">{{ o.executedQuantity }}</TableCell>
                   <TableCell>{{ $t(`spotTrade.orders.statuses.${o.status}`) }}</TableCell>
                 </TableRow>
               </TableBody>
@@ -202,7 +277,40 @@ async function cancelAll() {
             v-if="orders.loaded.value && !orders.trades.value.rows.length"
             :title="$t('spotTrade.orders.emptyTrades')"
           />
-          <div v-else class="overflow-x-auto">
+          <MobileCardList
+            class="text-xs"
+            v-else
+            :items="orders.trades.value.rows"
+            :item-key="(tr) => tr.id"
+            data-testid="trade-cards"
+          >
+            <template #default="{ item: tr }">
+              <p class="flex justify-between gap-2">
+                <span>
+                  <span class="font-semibold" :class="sideClass(tr.side)">{{
+                    $t(`spotTrade.form.side.${tr.side}`)
+                  }}</span>
+                  <span class="num"> {{ tr.quantity }}</span>
+                  <span class="text-muted-foreground"> @</span>
+                  <span class="num"> {{ tr.price }}</span>
+                </span>
+                <span class="text-muted-foreground">{{
+                  tr.isMaker ? $t('spotTrade.orders.maker') : $t('spotTrade.orders.taker')
+                }}</span>
+              </p>
+              <p class="flex justify-between gap-2 text-muted-foreground">
+                <span>{{ fmt.dateTime(tr.createdAt) }}</span>
+                <span class="num"
+                  >{{ $t('spotTrade.orders.fee') }}
+                  {{ `${tr.fee} ${assetCodes[tr.feeAssetId] ?? ''}`.trim() }}</span
+                >
+              </p>
+            </template>
+          </MobileCardList>
+          <div
+            v-if="orders.loaded.value ? orders.trades.value.rows.length : true"
+            class="hidden overflow-x-auto sm:block"
+          >
             <Table>
               <TableHeader>
                 <TableRow>
@@ -225,12 +333,10 @@ async function cancelAll() {
                   <TableCell :class="sideClass(tr.side)">{{
                     $t(`spotTrade.form.side.${tr.side}`)
                   }}</TableCell>
-                  <TableCell class="text-right font-mono tabular-nums">{{ tr.price }}</TableCell>
-                  <TableCell class="text-right font-mono tabular-nums">{{ tr.quantity }}</TableCell>
-                  <TableCell class="max-[760px]:hidden text-right font-mono tabular-nums">{{
-                    tr.quoteQuantity
-                  }}</TableCell>
-                  <TableCell class="max-[760px]:hidden text-right font-mono tabular-nums">{{
+                  <TableCell class="text-right num">{{ tr.price }}</TableCell>
+                  <TableCell class="text-right num">{{ tr.quantity }}</TableCell>
+                  <TableCell class="max-[760px]:hidden text-right num">{{ tr.quoteQuantity }}</TableCell>
+                  <TableCell class="max-[760px]:hidden text-right num">{{
                     `${tr.fee} ${assetCodes[tr.feeAssetId] ?? ''}`.trim()
                   }}</TableCell>
                   <TableCell class="max-[760px]:hidden">
@@ -253,7 +359,7 @@ async function cancelAll() {
 
         <TabsContent value="balances">
           <div class="overflow-x-auto">
-            <Table>
+            <Table class="table-fixed">
               <TableHeader>
                 <TableRow>
                   <TableHead>{{ $t('spotTrade.orders.asset') }}</TableHead>
@@ -264,8 +370,8 @@ async function cancelAll() {
               <TableBody>
                 <TableRow v-for="b in balances" :key="b.code">
                   <TableCell>{{ b.code }}</TableCell>
-                  <TableCell class="text-right font-mono tabular-nums">{{ b.available }}</TableCell>
-                  <TableCell class="text-right font-mono tabular-nums">{{ b.locked }}</TableCell>
+                  <TableCell class="text-right num">{{ b.available }}</TableCell>
+                  <TableCell class="text-right num">{{ b.locked }}</TableCell>
                 </TableRow>
               </TableBody>
             </Table>

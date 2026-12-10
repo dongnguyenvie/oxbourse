@@ -2,15 +2,16 @@
 import { ref } from 'vue';
 import { useErrorMessage } from '~/core/api/composables/use-error-message';
 import type { CopyWalletView } from '~/core/api/__generated__/member/models';
-import { errorFailure } from '~/core/api/api-errors';
 import { useFormat } from '~/shared/composables/use-format';
 import EmptyState from '~/shared/components/empty-state.vue';
 import LoadError from '~/shared/components/load-error.vue';
 import { Badge } from '~/shared/ui/badge';
+import SharedFormError from '~/shared/components/form-error.vue';
 import { Button } from '~/shared/ui/button';
 import { Card } from '~/shared/ui/card';
 import { Skeleton } from '~/shared/ui/skeleton';
 import { percent, trend, usdt } from '../copy-desk-format';
+import { stopReasonKey } from '../lead-rules';
 import type { MyCopiesState } from '../composables/use-my-copies';
 import CopyControlsDialog from './copy-controls-dialog.vue';
 import UnfollowDialog from './unfollow-dialog.vue';
@@ -27,7 +28,6 @@ const controls = ref<CopyWalletView | null>(null);
 const controlsOpen = ref(false);
 const unfollowing = ref<CopyWalletView | null>(null);
 const unfollowOpen = ref(false);
-const mirrorFailure = ref<string | null>(null);
 
 /** The colour class of a signed minor-unit amount (CPY-76). */
 const pnlClass = (minor: string | null | undefined) => {
@@ -44,14 +44,8 @@ function leave(w: CopyWalletView) {
   unfollowing.value = w;
   unfollowOpen.value = true;
 }
-async function toggleMirrors(w: CopyWalletView) {
-  mirrorFailure.value = null;
-  try {
-    await props.state.showMirrors(props.state.mirrorsFor.value === w.portfolioId ? null : w.portfolioId);
-  } catch (e) {
-    mirrorFailure.value = copyError(errorFailure(e));
-  }
-}
+const toggleMirrors = (w: CopyWalletView) =>
+  props.state.showMirrors(props.state.mirrorsFor.value === w.portfolioId ? null : w.portfolioId);
 </script>
 
 <template>
@@ -69,13 +63,15 @@ async function toggleMirrors(w: CopyWalletView) {
     :title="$t('copyDesk.mine.empty')"
     :description="$t('copyDesk.mine.emptyHint')"
   />
-  <div v-else class="flex flex-col gap-4">
+  <div v-else class="grid items-start gap-4 xl:grid-cols-2">
     <Card v-for="w in state.wallets.value" :key="w.id" class="flex flex-col gap-4 p-4">
       <div class="flex flex-wrap items-center gap-3">
         <h2 class="text-lg font-bold">{{ w.portfolioNickname }}</h2>
         <Badge variant="soft" :tone="statusTone(w.status)">{{ $t(`copyDesk.status.${w.status}`) }}</Badge>
         <span v-if="w.stopReason" class="text-xs text-muted-foreground">{{
-          $t('copyDesk.mine.stopReason', { reason: w.stopReason })
+          $t('copyDesk.mine.stopReason', {
+            reason: $t(`copyDesk.stopReason.${stopReasonKey(w.stopReason)}`),
+          })
         }}</span>
         <span class="ml-auto text-xs text-muted-foreground">{{
           $t('copyDesk.mine.since', { date: fmt.date(w.createdAt) })
@@ -157,7 +153,7 @@ async function toggleMirrors(w: CopyWalletView) {
         }}</Button>
       </div>
       <div v-if="state.mirrorsFor.value === w.portfolioId" class="overflow-x-auto">
-        <p v-if="mirrorFailure" class="text-sm text-destructive" role="alert">{{ mirrorFailure }}</p>
+        <SharedFormError v-if="state.mirrorsFailure.value" :message="copyError(state.mirrorsFailure.value)" />
         <p v-else-if="!state.mirrors.value.length" class="text-sm text-muted-foreground">
           {{ $t('copyDesk.mine.noMirrors') }}
         </p>
@@ -176,13 +172,14 @@ async function toggleMirrors(w: CopyWalletView) {
               <td class="py-1 pr-3">{{ fmt.dateTime(m.createdAt) }}</td>
               <td class="py-1 pr-3 font-mono">{{ m.symbol }}</td>
               <td class="py-1 pr-3">{{ $t(`copyDesk.side.${m.leadSide}`) }}</td>
-              <td class="py-1 pr-3 font-mono tabular-nums">
+              <td class="py-1 pr-3 num">
                 {{ m.openQuantity ?? m.reduceQuantity ?? '-' }}
               </td>
               <td class="py-1">{{ $t(`copyDesk.mirror.statuses.${m.status}`) }}</td>
             </tr>
           </tbody>
         </table>
+        <SharedFormError :message="copyError(state.mirrorsLoadMoreError.value)" />
         <Button
           v-if="state.mirrorsHasMore()"
           size="sm"
@@ -214,13 +211,14 @@ async function toggleMirrors(w: CopyWalletView) {
             <tr v-for="s in state.shares.value" :key="s.id" class="border-t">
               <td class="py-1 pr-3">{{ fmt.date(s.createdAt) }}</td>
               <td class="py-1 pr-3">{{ s.portfolioNickname }}</td>
-              <td class="py-1 pr-3 font-mono tabular-nums">{{ percent(s.rateBps) }}%</td>
-              <td class="py-1 pr-3 font-mono tabular-nums">{{ usdt(s.profit) }}</td>
-              <td class="py-1 font-mono tabular-nums">{{ usdt(s.share) }}</td>
+              <td class="py-1 pr-3 num">{{ percent(s.rateBps) }}%</td>
+              <td class="py-1 pr-3 num">{{ usdt(s.profit) }}</td>
+              <td class="py-1 num">{{ usdt(s.share) }}</td>
             </tr>
           </tbody>
         </table>
       </div>
+      <SharedFormError :message="copyError(state.sharesLoadMoreError.value)" />
       <Button
         v-if="state.sharesHasMore()"
         size="sm"

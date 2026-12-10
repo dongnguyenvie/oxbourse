@@ -1,6 +1,6 @@
-//! The realtime side of the module (BIN-16, XAP-20, XAP-21, MKD-20): `binary.round.<SYMBOL>`, a
-//! public stream with every change of a round's status and prices, and `binary.order`, the private
-//! event of a member's order when it is placed and when it is settled. Sent after the commit; a
+//! The realtime side of the module (BIN-16, BIN-25, XAP-20, XAP-21, MKD-20): `binary.round.<SYMBOL>`,
+//! a public stream with every change of a round's status, prices and stake totals, and
+//! `binary.order`, the private event of a member's order when it is placed and when it is settled. Sent after the commit; a
 //! failed send is logged, never an error of the use case: a client refetches over REST.
 
 use serde_json::{Value, json};
@@ -26,7 +26,7 @@ pub fn round_stream(symbol_code: &str) -> String {
     format!("{ROUND_EVENT}.{symbol}")
 }
 
-/// The wire shape of a round: the item of `binaryRounds` and the data of `binary.round`.
+/// The wire shape of a round: the item of `listBinaryRounds` and the data of `binary.round`.
 #[must_use]
 pub fn round_json(r: &RoundView) -> Value {
     json!({
@@ -46,7 +46,7 @@ pub fn round_json(r: &RoundView) -> Value {
     })
 }
 
-/// The wire shape of an order: the item of `myBinaryOrders` and the data of `binary.order`
+/// The wire shape of an order: the item of `listMyBinaryOrders` and the data of `binary.order`
 /// (without the member's id).
 #[must_use]
 pub fn order_json(o: &OrderView) -> Value {

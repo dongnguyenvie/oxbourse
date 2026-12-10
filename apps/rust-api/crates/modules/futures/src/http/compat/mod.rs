@@ -23,9 +23,10 @@ use axum::Router;
 use axum::body::to_bytes;
 use axum::extract::Request;
 use axum::routing::{any, get, post};
+use oxb_kernel_core::signing::compat_payload;
 use oxb_kernel_http::RequestContext;
 use oxb_mod_apikeys_port::{
-    ApiKeyScope, ApiPrincipal, HEADER_API_KEY, KeyRequest, RateClass, SignedRequest, compat_payload,
+    ApiKeyScope, ApiPrincipal, HEADER_API_KEY, KeyRequest, RateClass, SignedRequest,
 };
 use serde_json::Value;
 
@@ -199,9 +200,6 @@ pub fn router(compat: Arc<Compat>) -> Router {
         .with_state(compat)
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: compat contract with a ccxt client (XAP-30, XAP-31)"]
-    fn compat_contract() {}
-}
+// Tested through the router with a running matching shard in
+// `crates/app/tests/engine_ops_http.rs`
+// (`the_futures_compat_signed_endpoints_and_user_stream`, OXB-15.37, XAP-30, XAP-31).

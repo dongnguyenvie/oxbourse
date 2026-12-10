@@ -24,10 +24,10 @@ use std::time::Duration;
 
 use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
 
-use crate::app::{Components, ReconSettings, UseCases, WatchSettings};
 pub use crate::app::{
-    DepositCredit, Funds, Members, Providers, Staff, StepUp, SweepGas, Trades, WithdrawalCapture,
+    ChainGas, DepositCredit, Faucet, Funds, Members, Providers, Trades, WithdrawalCapture,
 };
+use crate::app::{Components, ReconSettings, UseCases, WatchSettings};
 use crate::domain::DepositKeys;
 use crate::domain::jobs::{
     CHAIN_RECONCILE, CHAIN_RECONCILE_CRON, CHAIN_RECONCILE_SCHEDULE, CHAIN_WATCH, CHAIN_WATCH_CRON,
@@ -74,7 +74,6 @@ impl WalletModule {
                 signer: deps.signer.clone(),
                 db: deps.db.clone(),
                 clock: deps.clock.clone(),
-                jobs: deps.jobs.clone(),
                 events: deps.events.clone(),
                 audit: deps.audit.clone(),
                 guards: deps.guards.clone(),
@@ -90,7 +89,7 @@ fn deposit_keys(xpub: Option<&str>) -> Option<Arc<DepositKeys>> {
     match DepositKeys::parse(xpub?) {
         Ok(keys) => Some(Arc::new(keys)),
         Err(e) => {
-            tracing::error!(error = %e, "WALLET_DEPOSIT_XPUB is invalid: deposit addresses are off");
+            tracing::error!(error = %e, "wallet: WALLET_DEPOSIT_XPUB is invalid; deposit addresses are off");
             None
         }
     }
@@ -105,7 +104,21 @@ impl Module for WalletModule {
         http::router(self.cases.clone())
     }
 
-    fn jobs(&self, jobs: &mut JobRegistry, _outbox: &dyn EventRouter) -> Result<(), QueueError> {
+    fn jobs(&self, jobs: &mut JobRegistry, outbox: &dyn EventRouter) -> Result<(), QueueError> {
+        {
+            // WAL-26: a password change flags withdrawals `SECURITY_CHANGE` for 24 h
+            let cases = self.cases.clone();
+            oxb_infra_events::listen(
+                jobs,
+                outbox,
+                NAME,
+                oxb_mod_auth_port::PASSWORD_CHANGED,
+                move |e: oxb_mod_auth_port::PasswordChanged, d| {
+                    let cases = cases.clone();
+                    async move { cases.record_password_change(e, d).await }
+                },
+            )?;
+        }
         {
             let cases = self.cases.clone();
             jobs.register_typed(
@@ -190,9 +203,5 @@ impl Module for WalletModule {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: router exposes the operations of the module under tag wallet"]
-    fn router_operations() {}
-}
+// The operations and their tags are checked in `crates/app/tests/module_router_tags.rs`
+// (OXB-15.37, ENG-585).

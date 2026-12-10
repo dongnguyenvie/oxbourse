@@ -5,7 +5,7 @@ use std::sync::Arc;
 use axum::extract::State;
 use oxb_kernel_http::{HttpResult, Json, MemberAuth};
 
-use super::schemas::{ApplicationBody, member_id};
+use super::schemas::{LeadApplicationResponse, member_id};
 use crate::app::UseCases;
 
 #[utoipa::path(
@@ -15,12 +15,16 @@ use crate::app::UseCases;
     tag = "copytrading",
     summary = "My latest lead trader application",
     security(("memberBearer" = [])),
-    responses((status = 200, description = "OK", body = ApplicationBody))
+    responses(
+        (status = 200, description = "OK", body = LeadApplicationResponse),
+        oxb_kernel_http::openapi::Unauthorized,
+        (status = 404, description = "I never applied: NOT_FOUND", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema)
+    )
 )]
 pub(super) async fn get_my_lead_application(
     State(cases): State<Arc<UseCases>>,
     auth: MemberAuth,
-) -> HttpResult<Json<ApplicationBody>> {
+) -> HttpResult<Json<LeadApplicationResponse>> {
     let out = cases.get_my_lead_application(member_id(&auth)?).await?;
     Ok(Json(out.into()))
 }

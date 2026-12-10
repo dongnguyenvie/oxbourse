@@ -230,6 +230,7 @@ fn config_with(port: u16, db: &str, idp: bool) -> Config {
         ("JWT_PRIVATE_KEY", private.as_str()),
         ("JWT_PUBLIC_KEY", public.as_str()),
         ("AUTH_OTP_SECRET", "rb-3-11-otp-secret-0123456789abcdef"),
+        ("AUTH_EMAIL_CODE_ENABLED", "true"),
         ("SMTP_HOST", ""),
         ("TRUST_PROXY_HOPS", "1"),
         ("S3_BUCKET", "oxb-test"),
@@ -364,10 +365,13 @@ fn uuid() -> String {
 
 #[tokio::test]
 async fn auth_flows_on_the_booted_app() {
-    let Ok(db) = std::env::var("TEST_DATABASE_URL") else {
+    // a database of its own: it sleeps through real cooldowns, so it runs beside other suites
+    // (ENG-610) and its workers must claim only its own jobs
+    let Some(own) = oxb_kernel_testkit::isolated_db().await else {
         eprintln!("TEST_DATABASE_URL is not set: skipped");
         return;
     };
+    let db = own.url().to_owned();
     let logs = Logs::default();
     tracing_subscriber::fmt()
         .with_writer(logs.clone())
@@ -391,6 +395,7 @@ async fn auth_flows_on_the_booted_app() {
     oauth_sign_in_and_link(port, &db, &logs).await;
 
     task.abort();
+    own.drop_database().await;
 }
 
 async fn sign_up(port: u16, logs: &Logs, email: &str, dev: &str) -> Value {
@@ -733,7 +738,7 @@ async fn lifecycle_events_and_jobs(port: u16, db: &str, logs: &Logs, cfg: &Confi
         assert!(names.lines().any(|n| n == f), "{f} in {names}");
     }
     until("data-export-ready mail", || {
-        logs.text().contains("data_export_ready")
+        logs.text().contains("users: data export ready")
     })
     .await;
     let dl = call(

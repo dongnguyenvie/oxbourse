@@ -2,8 +2,6 @@
 //! id and the visibility on the wire.
 
 use chrono::{DateTime, Utc};
-use oxb_kernel_core::{AppError, FieldError};
-use oxb_kernel_http::MemberAuth;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use uuid::Uuid;
@@ -181,15 +179,38 @@ impl From<Portfolio> for PortfolioBody {
     }
 }
 
-/// A 422 on one field.
-pub fn invalid(location: &str, message: &str) -> AppError {
-    AppError::validation([FieldError::new(location, message)])
+// A single application answer (ENG-60, CPY-77): `{ application }`.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct LeadApplicationResponse {
+    pub application: ApplicationBody,
 }
 
-/// The caller's member id.
-pub fn member_id(auth: &MemberAuth) -> Result<Uuid, AppError> {
-    auth.0
-        .user_id
-        .parse()
-        .map_err(|_| AppError::internal("member id is not a uuid"))
+impl From<Application> for LeadApplicationResponse {
+    fn from(v: Application) -> Self {
+        Self {
+            application: v.into(),
+        }
+    }
 }
+
+// A single portfolio answer (ENG-60, CPY-77): `{ portfolio }`.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct LeadPortfolioResponse {
+    pub portfolio: PortfolioBody,
+}
+
+impl From<Portfolio> for LeadPortfolioResponse {
+    fn from(v: Portfolio) -> Self {
+        Self {
+            portfolio: v.into(),
+        }
+    }
+}
+
+/// A 422 on one field.
+pub use oxb_kernel_core::validate::invalid;
+
+/// The caller's member id.
+pub use oxb_kernel_http::member_id;

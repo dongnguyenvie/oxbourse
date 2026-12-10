@@ -22,6 +22,7 @@ use copytrading_common::{Behaviour, H, USDT, dec, uuid_of};
 use oxb_mod_copytrading::app::BATCH;
 use oxb_mod_copytrading::domain::mirror::Side;
 use oxb_mod_ledger_port::Owner;
+use rust_decimal::Decimal;
 use serde_json::json;
 use uuid::Uuid;
 
@@ -286,6 +287,26 @@ async fn margin_entries(h: &H, wallet: Uuid) -> Vec<String> {
 
 /// Asserts the one margin entry of `wallet` for the lead fill `key` is keyed
 /// `copy-margin:<walletId>:<leadFillKey>:<amount>` (CPY-28).
+/// Works `wallet`'s chunk until the venue has accepted `orders` orders of it in all, then drops
+/// the batch in flight, as a stopped process would. It waits on the venue, not on a clock, so a
+/// loaded machine does not cancel the batch before its order is sent.
+async fn cancel_once_accepted(h: &H, wallet: Uuid, orders: usize) {
+    let chunk = [wallet];
+    let run = h.engine.work_chunk(&chunk, &|_| {});
+    tokio::pin!(run);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    while h.venue.orders_of(wallet).len() < orders {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the venue never accepted the order"
+        );
+        tokio::select! {
+            () = &mut run => panic!("the batch ended before it was cancelled"),
+            () = tokio::time::sleep(std::time::Duration::from_millis(20)) => {}
+        }
+    }
+}
+
 async fn assert_one_margin(h: &H, wallet: Uuid, key: &str) {
     let entries = margin_entries(h, wallet).await;
     assert_eq!(entries.len(), 1, "one margin move: {entries:?}");
@@ -382,12 +403,7 @@ async fn a_batch_cancelled_after_its_orders_are_accepted_replays_its_plan() {
     let seq = h.lead_fill(lead.portfolio, "buy", "1", "50000").await;
     let open_key = format!("perp:{}:{seq}:0:t", h.shard);
     assert_eq!(h.fan_out(lead.portfolio).await, vec![w]);
-    let cancelled = tokio::time::timeout(
-        std::time::Duration::from_millis(500),
-        h.engine.work_chunk(&[w], &|_| {}),
-    )
-    .await;
-    assert!(cancelled.is_err(), "the batch was cancelled in flight");
+    cancel_once_accepted(&h, w, 1).await;
     let copy = &h.copies(w).await[0];
     assert_eq!((copy.status.as_str(), copy.attempts), ("pending", 0));
     assert_eq!(h.venue.orders_of(w).len(), 1);
@@ -408,12 +424,7 @@ async fn a_batch_cancelled_after_its_orders_are_accepted_replays_its_plan() {
     h.venue.behave(w, Behaviour::AcceptThenHang);
     h.lead_fill(lead.portfolio, "sell", "0.5", "51000").await;
     assert_eq!(h.fan_out(lead.portfolio).await, vec![w]);
-    let cancelled = tokio::time::timeout(
-        std::time::Duration::from_millis(500),
-        h.engine.work_chunk(&[w], &|_| {}),
-    )
-    .await;
-    assert!(cancelled.is_err());
+    cancel_once_accepted(&h, w, 2).await;
     assert_eq!(
         h.venue.position(w, &h.symbol),
         dec("0.05"),
@@ -595,8 +606,8 @@ async fn controls_and_the_max_loss_stop() {
     assert_eq!(r.status, 200, "{:?}", r.body);
     assert_eq!(
         (
-            r.body["leverage"].as_i64(),
-            r.body["takeProfitBps"].as_i64()
+            r.body["wallet"]["leverage"].as_i64(),
+            r.body["wallet"]["takeProfitBps"].as_i64()
         ),
         (Some(20), Some(1_000))
     );
@@ -629,8 +640,8 @@ async fn controls_and_the_max_loss_stop() {
             None,
         )
         .await;
-    assert_eq!(r.body["status"], "stopped");
-    assert_eq!(r.body["stopReason"], "max_loss");
+    assert_eq!(r.body["wallet"]["status"], "stopped");
+    assert_eq!(r.body["wallet"]["stopReason"], "max_loss");
     h.work(&[w]).await;
     let last = h.copies(w).await.pop().unwrap();
     assert_eq!(last.status, "failed");
@@ -660,7 +671,7 @@ async fn controls_and_the_max_loss_stop() {
         )
         .await;
     assert_eq!(r.status, 200, "{:?}", r.body);
-    assert_eq!(r.body["status"], "closed");
+    assert_eq!(r.body["wallet"]["status"], "closed");
     assert_eq!(
         h.available(&Owner::Member(c.id)).await,
         750 * USDT,
@@ -699,7 +710,7 @@ async fn profit_share_with_a_high_water_mark() {
     let r = h
         .call(
             "PATCH",
-            "/v1/copy/lead-portfolio/me",
+            "/v1/copy/lead-portfolios/me",
             &lead.member.token,
             Some(json!({"profitShareBps": 2_000})),
         )
@@ -795,10 +806,10 @@ async fn profit_share_with_a_high_water_mark() {
         )
         .await;
     assert_eq!(r.status, 200, "{:?}", r.body);
-    assert_eq!(r.body["profitSharesPaid"], "32000000");
-    assert_eq!(r.body["equity"], "1288000000");
-    assert_eq!(r.body["realizedPnl"], "288000000");
-    assert_eq!(r.body["roiBps"], 2_880);
+    assert_eq!(r.body["wallet"]["profitSharesPaid"], "32000000");
+    assert_eq!(r.body["wallet"]["equity"], "1288000000");
+    assert_eq!(r.body["wallet"]["realizedPnl"], "288000000");
+    assert_eq!(r.body["wallet"]["roiBps"], 2_880);
     // the lead's side: both copiers' settlements, no copier identity (CPY-4)
     let r = h
         .call(
@@ -832,10 +843,10 @@ async fn profit_share_with_a_high_water_mark() {
         )
         .await;
     assert_eq!(r.status, 200, "{:?}", r.body);
-    assert_eq!(r.body["status"], "closed");
-    assert_eq!(r.body["equity"], "0");
-    assert!(r.body["realizedPnl"].is_null() && r.body["roiBps"].is_null());
-    assert_eq!(r.body["profitSharesPaid"], "32000000");
+    assert_eq!(r.body["wallet"]["status"], "closed");
+    assert_eq!(r.body["wallet"]["equity"], "0");
+    assert!(r.body["wallet"]["realizedPnl"].is_null() && r.body["wallet"]["roiBps"].is_null());
+    assert_eq!(r.body["wallet"]["profitSharesPaid"], "32000000");
     assert_eq!(
         h.available(&Owner::Member(c.id)).await,
         (1_000 + 1_288) * USDT
@@ -897,7 +908,7 @@ async fn detach_takes_the_last_share() {
         )
         .await;
     assert_eq!(r.status, 200, "{:?}", r.body);
-    assert_eq!(r.body["status"], "detached");
+    assert_eq!(r.body["wallet"]["status"], "detached");
     assert_eq!(h.available(&Owner::Member(lead.member.id)).await, 10 * USDT);
     // detached is not mirrored, and the daily job leaves it alone
     h.lead_fill(lead.portfolio, "buy", "1", "50000").await;
@@ -916,6 +927,170 @@ async fn detach_takes_the_last_share() {
     assert_eq!(h.wallet_status(w).await.0, "closed");
     assert_eq!(h.available(&Owner::Member(lead.member.id)).await, 10 * USDT);
     assert_eq!(h.available(&Owner::Member(c.id)).await, 1_140 * USDT);
+    h.assert_ledger_balanced().await;
+}
+
+/// CPY-18, CPY-33 (OXB-15.7): a detached wallet unfollowed again with `closePositions` stays
+/// `detached`: the daily job pays nothing on what it made after the detach and its close takes no
+/// share.
+#[tokio::test]
+async fn a_detached_wallet_unfollowed_again_pays_no_share() {
+    let h = harness!();
+    let lead = h.lead(10_000).await;
+    let c = h.member(1_000).await;
+    let w = h.follow_ratio(&c, lead.portfolio, 1_000).await;
+    h.pnl(w, 100 * USDT).await;
+    sqlx::query(
+        "INSERT INTO futures_positions (member_id, symbol, size_lots, entry_value, margin, leverage) \
+         VALUES ($1, $2, 10, 500000000, 50000000, 10)",
+    )
+    .bind(w)
+    .bind(&h.symbol)
+    .execute(h.pool())
+    .await
+    .unwrap();
+    let path = format!("/v1/copy/follows/{}/unfollow", lead.portfolio);
+    let unfollow = |close: bool| {
+        h.call(
+            "POST",
+            &path,
+            &c.token,
+            Some(json!({"closePositions": close})),
+        )
+    };
+    let r = unfollow(false).await;
+    assert_eq!(r.body["wallet"]["status"], "detached", "{:?}", r.body);
+    assert_eq!(h.available(&Owner::Member(lead.member.id)).await, 10 * USDT);
+    h.pnl(w, 50 * USDT).await;
+    // the position does not close at once: the wallet waits, still detached
+    let r = unfollow(true).await;
+    assert_eq!(r.status, 200, "{:?}", r.body);
+    assert_eq!(r.body["wallet"]["status"], "detached", "{:?}", r.body);
+    h.clock.set(Utc::now() + Duration::days(1));
+    h.cases.run_settle_profit_shares().await.unwrap();
+    assert_eq!(
+        h.available(&Owner::Member(lead.member.id)).await,
+        10 * USDT,
+        "no daily share after the detach"
+    );
+    sqlx::query("DELETE FROM futures_positions WHERE member_id = $1")
+        .bind(w)
+        .execute(h.pool())
+        .await
+        .unwrap();
+    h.engine.housekeep().await.unwrap();
+    assert_eq!(h.wallet_status(w).await.0, "closed");
+    assert_eq!(
+        h.available(&Owner::Member(lead.member.id)).await,
+        10 * USDT,
+        "no close share"
+    );
+    assert_eq!(h.available(&Owner::Member(c.id)).await, 1_140 * USDT);
+    h.assert_ledger_balanced().await;
+}
+
+/// CPY-26, CPY-50 (OXB-15.7): a suspended portfolio's opening fills are not copied; its
+/// reducing fills still are, up to the lead's close (a fill crossing zero is copied as its
+/// closing part); restored, it is copied again. The wallet stays `active`.
+#[tokio::test]
+async fn a_suspended_portfolio_mirrors_only_its_reductions() {
+    let h = harness!();
+    let lead = h.lead(10_000).await;
+    h.venue
+        .lead_leverage
+        .lock()
+        .unwrap()
+        .insert(lead.portfolio, 10);
+    let c = h.member(2_000).await;
+    let w = h.follow_ratio(&c, lead.portfolio, 1_000).await;
+    h.lead_fill(lead.portfolio, "buy", "1", "50000").await;
+    assert_eq!(h.mirror(lead.portfolio).await, vec![w]);
+    assert_eq!(h.venue.position(w, &h.symbol), dec("0.1"));
+    let status = |s: &'static str| {
+        sqlx::query("UPDATE copy_lead_portfolios SET status = $2 WHERE id = $1")
+            .bind(lead.portfolio)
+            .bind(s)
+            .execute(h.pool())
+    };
+    status("suspended").await.unwrap();
+
+    // an opening fill: no copy
+    h.lead_fill(lead.portfolio, "buy", "1", "50000").await;
+    assert!(h.fan_out(lead.portfolio).await.is_empty(), "no new copy");
+    assert_eq!(h.copies(w).await.len(), 1);
+    // the lead goes from 2 long to 1 short: the copy closes and opens nothing
+    h.lead_fill(lead.portfolio, "sell", "3", "50000").await;
+    assert_eq!(h.mirror(lead.portfolio).await, vec![w]);
+    let copies = h.copies(w).await;
+    assert_eq!(copies[1].status, "placed", "{copies:?}");
+    assert_eq!(
+        copies[1].reduce_quantity.as_deref().map(dec),
+        Some(dec("0.1"))
+    );
+    assert_eq!(copies[1].open_quantity, None);
+    assert_eq!(h.venue.position(w, &h.symbol), Decimal::ZERO);
+    assert!(h.venue.orders_of(w).iter().skip(1).all(|o| o.reduce_only));
+    assert_eq!(h.wallet_status(w).await.0, "active");
+
+    // restored: the next opening fill is copied
+    status("active").await.unwrap();
+    h.lead_fill(lead.portfolio, "sell", "1", "50000").await;
+    assert_eq!(h.mirror(lead.portfolio).await, vec![w]);
+    assert!(h.venue.position(w, &h.symbol) < Decimal::ZERO);
+    h.assert_ledger_balanced().await;
+}
+
+/// CPY-27, CPY-28, CPY-33 (OXB-15.7): while a copy is in flight (its margin moved, its outcome not
+/// written), neither the daily settlement nor an unfollow sweeps that margin back: the settlement
+/// of the wallet waits for the retry and the unfollow leaves the wallet `unfollowing`.
+#[tokio::test]
+async fn no_sweep_takes_the_margin_of_a_copy_in_flight() {
+    let h = harness!();
+    let lead = h.lead(10_000).await;
+    h.venue
+        .lead_leverage
+        .lock()
+        .unwrap()
+        .insert(lead.portfolio, 10);
+    let c = h.member(2_000).await;
+    let w = h.follow_ratio(&c, lead.portfolio, 1_000).await;
+    h.pnl(w, 100 * USDT).await;
+    h.venue.behave(w, Behaviour::AcceptThenHang);
+    h.lead_fill(lead.portfolio, "buy", "1", "50000").await;
+    assert_eq!(h.fan_out(lead.portfolio).await, vec![w]);
+    cancel_once_accepted(&h, w, 1).await;
+    assert_eq!(h.copies(w).await[0].status, "pending");
+    let margin = h.available(&Owner::Member(w)).await;
+    assert!(margin > 0, "the copy's margin is in the futures account");
+
+    h.clock.set(Utc::now() + Duration::days(1));
+    assert!(
+        h.cases.run_settle_profit_shares().await.is_err(),
+        "the wallet settles on the retry"
+    );
+    assert_eq!(h.available(&Owner::Member(w)).await, margin, "not swept");
+    assert_eq!(h.available(&Owner::Member(lead.member.id)).await, 0);
+
+    let r = h
+        .call(
+            "POST",
+            &format!("/v1/copy/follows/{}/unfollow", lead.portfolio),
+            &c.token,
+            Some(json!({"closePositions": false})),
+        )
+        .await;
+    assert_eq!(r.status, 200, "{:?}", r.body);
+    assert_eq!(r.body["wallet"]["status"], "unfollowing", "{:?}", r.body);
+    assert_eq!(h.available(&Owner::Member(w)).await, margin, "not swept");
+
+    // the copy lands; the settlement and the unfollow go on
+    h.venue.behave(w, Behaviour::Fill);
+    h.work(&[w]).await;
+    assert_ne!(h.copies(w).await[0].status, "pending");
+    h.cases.run_settle_profit_shares().await.unwrap();
+    assert!(h.available(&Owner::Member(lead.member.id)).await > 0);
+    h.engine.housekeep().await.unwrap();
+    assert_eq!(h.wallet_status(w).await.0, "closed");
     h.assert_ledger_balanced().await;
 }
 
@@ -1073,4 +1248,287 @@ async fn shutdown_with_batches_in_flight_cancels_them() {
         tokio::time::sleep(Wait::from_millis(20)).await;
     }
     assert!(stopped.elapsed() < Wait::from_secs(5));
+}
+
+// ---- OXB-15.6: ADL fills, close retries, max-loss pages, leverage --------------------------
+
+/// An ADL row of `futures_trades` (RSK-52): no shard, seq or event index, no orders, keyed once by
+/// `adl_key`; the reduced position (`maker`) is the maker side, the bankrupt one the taker on
+/// `taker_side`.
+async fn adl_trade(
+    h: &H,
+    maker: Uuid,
+    taker: Uuid,
+    taker_side: &str,
+    qty: &str,
+    price: &str,
+) -> String {
+    let key = format!("{}:{maker}:both", Uuid::new_v4());
+    sqlx::query(
+        "INSERT INTO futures_trades (shard, seq, event_index, symbol, maker_order_id, \
+         taker_order_id, maker_member_id, taker_member_id, taker_side, price, quantity, \
+         quote_quantity, maker_fee, taker_fee, maker_realized_pnl, taker_realized_pnl, adl_key) \
+         VALUES (NULL, NULL, NULL, $1, 0, 0, $2, $3, $4, $5::numeric, $6::numeric, \
+         $5::numeric * $6::numeric, 0, 0, 0, 0, $7)",
+    )
+    .bind(&h.symbol)
+    .bind(maker)
+    .bind(taker)
+    .bind(taker_side)
+    .bind(price)
+    .bind(qty)
+    .bind(&key)
+    .execute(h.pool())
+    .await
+    .unwrap();
+    key
+}
+
+/// CPY-26, CPY-27, RSK-52: an ADL reduction of the lead (null shard and seq) is applied once to
+/// the lead position as a reducing fill keyed `adl:<adlKey>`, and the fan-out keeps following the
+/// lead's later stream fills: its close is copied.
+#[tokio::test]
+async fn an_adl_reduction_is_mirrored_and_the_stream_goes_on() {
+    let h = harness!();
+    let lead = h.lead(10_000).await;
+    h.venue
+        .lead_leverage
+        .lock()
+        .unwrap()
+        .insert(lead.portfolio, 10);
+    let c = h.member(1_000).await;
+    let w = h.follow_ratio(&c, lead.portfolio, 1_000).await;
+    h.lead_fill(lead.portfolio, "buy", "1", "50000").await;
+    h.mirror(lead.portfolio).await;
+    assert_eq!(h.venue.position(w, &h.symbol), dec("0.1"));
+
+    // the lead's long is auto-deleveraged by half: the lead sells as the maker
+    let adl = adl_trade(&h, lead.portfolio, Uuid::new_v4(), "buy", "0.5", "49000").await;
+    assert_eq!(
+        h.mirror(lead.portfolio).await,
+        vec![w],
+        "the fan-out reads the ADL row"
+    );
+    let copies = h.copies(w).await;
+    assert_eq!(copies.len(), 2);
+    assert_eq!(copies[1].lead_fill_key, format!("adl:{adl}"));
+    assert_eq!(copies[1].status, "placed");
+    let o = h.venue.orders_of(w).pop().unwrap();
+    assert!(o.reduce_only);
+    assert_eq!((o.side, o.quantity), (Side::Sell, dec("0.05")));
+    assert_eq!(o.key, format!("copy:adl:{adl}:r"));
+    assert!(h.fan_out(lead.portfolio).await.is_empty(), "applied once");
+
+    // the lead's close after the ADL is copied: the copy closes whole
+    h.lead_fill(lead.portfolio, "sell", "0.5", "50000").await;
+    assert_eq!(h.mirror(lead.portfolio).await, vec![w]);
+    assert_eq!(h.venue.position(w, &h.symbol), dec("0"));
+    let lead_position: String = sqlx::query_scalar(
+        "SELECT quantity::text FROM copy_lead_positions WHERE portfolio_id = $1 AND symbol = $2",
+    )
+    .bind(lead.portfolio)
+    .bind(&h.symbol)
+    .fetch_one(h.pool())
+    .await
+    .unwrap();
+    assert_eq!(dec(&lead_position), dec("0"));
+    h.assert_ledger_balanced().await;
+}
+
+/// A `futures_orders` row of `member` keyed `key` with `status` (a close the engine sent).
+async fn close_order(h: &H, member: Uuid, key: &str, status: &str) {
+    sqlx::query(
+        "INSERT INTO futures_orders (id, member_id, symbol, side, type, quantity, reduce_only, \
+         leverage, margin_price_ticks, idempotency_key, status, hold_amount, shard) \
+         VALUES ($6, $1, $2, 'sell', 'market', 0.1, true, 10, 0, $3, $4, 0, $5)",
+    )
+    .bind(member)
+    .bind(&h.symbol)
+    .bind(key)
+    .bind(status)
+    .bind(h.shard)
+    // far from the ids the order path takes
+    .bind(
+        8_000_000_000_000_000_000_i64
+            + i64::try_from(Uuid::new_v4().as_u128() % 1_000_000_000_000).unwrap(),
+    )
+    .execute(h.pool())
+    .await
+    .unwrap();
+}
+
+/// The `copy-close` keys of a wallet's futures orders, sorted.
+async fn close_keys(h: &H, wallet: Uuid) -> Vec<String> {
+    sqlx::query_scalar(
+        "SELECT idempotency_key FROM futures_orders WHERE member_id = $1 \
+         AND idempotency_key LIKE 'copy-close:%' ORDER BY idempotency_key",
+    )
+    .bind(wallet)
+    .fetch_all(h.pool())
+    .await
+    .unwrap()
+}
+
+/// CPY-13, CPY-28: a `stopped` wallet whose close ended (cancelled on a thin book) with its
+/// position left gets its close sent again by the housekeeping, under the next attempt's key;
+/// while a close is live nothing more is sent.
+#[tokio::test]
+async fn a_stopped_wallet_holding_a_position_gets_its_close_again() {
+    let h = harness!();
+    let lead = h.lead(10_000).await;
+    let c = h.member(1_000).await;
+    let w = h.follow_ratio(&c, lead.portfolio, 1_000).await;
+    sqlx::query(
+        "UPDATE copy_wallets SET status = 'stopped', stop_reason = 'max_loss' WHERE id = $1",
+    )
+    .bind(w)
+    .execute(h.pool())
+    .await
+    .unwrap();
+    // a long of 0.1 (100 lots) whose first close was cancelled
+    sqlx::query(
+        "INSERT INTO futures_positions (member_id, symbol, size_lots, entry_value, margin, leverage) \
+         VALUES ($1, $2, 100, 5000000000, 500000000, 10)",
+    )
+    .bind(w)
+    .bind(&h.symbol)
+    .execute(h.pool())
+    .await
+    .unwrap();
+    // free funds on the wallet's futures account for the close's fee
+    h.deposit(Owner::Member(w), 100 * USDT).await;
+    // a last price, so a market close passes admission (RSK-8)
+    sqlx::query("UPDATE futures_markets SET last_price = 50000 WHERE symbol = $1")
+        .bind(&h.symbol)
+        .execute(h.pool())
+        .await
+        .unwrap();
+    let first = format!("copy-close:{w}:{}:100:0", h.symbol);
+    close_order(&h, w, &first, "canceled").await;
+    // while the attempt 1 is live, the housekeeping leaves it to work
+    let live = format!("copy-close:{w}:{}:100:1", h.symbol);
+    close_order(&h, w, &live, "new").await;
+    h.engine.housekeep().await.unwrap();
+    assert_eq!(close_keys(&h, w).await, vec![first.clone(), live.clone()]);
+    // it ended: the next pass sends the close again, attempt 2
+    sqlx::query("UPDATE futures_orders SET status = 'expired' WHERE idempotency_key = $1")
+        .bind(&live)
+        .execute(h.pool())
+        .await
+        .unwrap();
+    h.engine.housekeep().await.unwrap();
+    let again = format!("copy-close:{w}:{}:100:2", h.symbol);
+    assert_eq!(close_keys(&h, w).await, vec![first, live, again]);
+}
+
+/// CPY-28: the max-loss pass reads the wallets in pages by id, each page after the last one,
+/// whatever it changes (`updated_at` is not the order).
+#[tokio::test]
+async fn the_wallet_pages_go_on_by_id() {
+    use oxb_mod_copytrading::infra::mirrors::wallets_in;
+    let h = harness!();
+    let lead = h.lead(10_000).await;
+    let mut ids = Vec::new();
+    for _ in 0..3 {
+        let c = h.member(100).await;
+        let w = h
+            .follow(&c, lead.portfolio,
+                json!({"amount": (100 * USDT).to_string(), "mode": "fixed_ratio", "maxLossBps": 2_000}))
+            .await;
+        ids.push(uuid_of(&w["id"]));
+    }
+    ids.sort();
+    let db = &h.app.rt.deps.db;
+    // only this test's wallets: start just before the first of them
+    let before = Uuid::from_u128(ids[0].as_u128() - 1);
+    let page = wallets_in(db.conn(), "active", true, Some(before), 2)
+        .await
+        .unwrap();
+    let got: Vec<Uuid> = page.iter().map(|s| s.id).collect();
+    assert_eq!(got, ids[..2].to_vec());
+    // touching the wallets does not send the pass back to them
+    sqlx::query("UPDATE copy_wallets SET updated_at = now() - interval '1 day' WHERE id = ANY($1)")
+        .bind(&ids)
+        .execute(h.pool())
+        .await
+        .unwrap();
+    let page = wallets_in(db.conn(), "active", true, Some(ids[1]), 2)
+        .await
+        .unwrap();
+    assert_eq!(page.first().map(|s| s.id), Some(ids[2]));
+}
+
+/// CPY-12: a copy opening from flat whose leverage change is refused places no opening order
+/// and is recorded `failed` with the error.
+#[tokio::test]
+async fn a_refused_leverage_change_skips_the_opening_order() {
+    let h = harness!();
+    let lead = h.lead(10_000).await;
+    h.venue
+        .lead_leverage
+        .lock()
+        .unwrap()
+        .insert(lead.portfolio, 10);
+    let c = h.member(1_000).await;
+    let w = h.follow_ratio(&c, lead.portfolio, 1_000).await;
+    h.venue.refuse_leverage.lock().unwrap().insert(w);
+    h.lead_fill(lead.portfolio, "buy", "1", "50000").await;
+    h.mirror(lead.portfolio).await;
+    assert!(
+        h.venue.orders_of(w).is_empty(),
+        "no order at the old leverage"
+    );
+    let copy = h.copies(w).await.pop().unwrap();
+    assert_eq!(copy.status, "failed");
+    assert!(copy.error.unwrap().contains("LEVERAGE_TOO_HIGH"));
+    h.assert_ledger_balanced().await;
+}
+
+/// CPY-12, RSK-50: the leverage of a copy is the max of the bracket its position's notional
+/// falls in, not the symbol's highest.
+#[tokio::test]
+async fn the_copy_leverage_is_the_bracket_of_its_notional() {
+    let h = harness!();
+    sqlx::query("DELETE FROM futures_market_brackets WHERE symbol = $1")
+        .bind(&h.symbol)
+        .execute(h.pool())
+        .await
+        .unwrap();
+    // up to 1 000 USDT at 50×, above at 5×
+    sqlx::query(
+        "INSERT INTO futures_market_brackets (symbol, bracket, notional_cap, max_leverage, mmr_bps) \
+         VALUES ($1, 1, 1000000000, 50, 50), ($1, 2, NULL, 5, 1000)",
+    )
+    .bind(&h.symbol)
+    .execute(h.pool())
+    .await
+    .unwrap();
+    let lead = h.lead(15_000).await;
+    h.venue
+        .lead_leverage
+        .lock()
+        .unwrap()
+        .insert(lead.portfolio, 50);
+    let c = h.member(3_000).await;
+    let w = h.follow_ratio(&c, lead.portfolio, 3_000).await;
+    // 1 × 3 000 / 15 000 = 0.2 at 50 250: about 10 000 USDT, in the 5× bracket
+    h.lead_fill(lead.portfolio, "buy", "1", "50000").await;
+    h.mirror(lead.portfolio).await;
+    assert!(
+        h.venue
+            .leverages
+            .lock()
+            .unwrap()
+            .contains(&(w, h.symbol.clone(), 5)),
+        "{:?}",
+        h.venue.leverages.lock().unwrap()
+    );
+    let o = &h.venue.orders_of(w)[0];
+    assert_eq!(o.quantity, dec("0.2"));
+    // the margin at 5×: 0.2 × 50 250 / 5 + 5 bps fee
+    assert_eq!(
+        h.available(&Owner::Member(w)).await,
+        2_010_000_000 + 5_025_000
+    );
+    h.assert_ledger_balanced().await;
 }

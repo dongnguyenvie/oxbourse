@@ -88,7 +88,94 @@ pub fn order(o: &SpotOrder) -> Value {
 
 #[cfg(test)]
 mod tests {
+    use chrono::TimeZone;
+
+    use super::*;
+
+    fn sample() -> SpotOrder {
+        let at = Utc.timestamp_millis_opt(1_700_000_000_000).unwrap();
+        SpotOrder {
+            id: 42,
+            symbol: "BTCUSDT".into(),
+            client_order_id: None,
+            side: "buy".into(),
+            order_type: "limit".into(),
+            time_in_force: Some("gtc".into()),
+            price: Some("100.5".into()),
+            quantity: Some("2".into()),
+            quote_quantity: None,
+            executed_quantity: "0.5".into(),
+            cumulative_quote_quantity: "50.25".into(),
+            status: OrderStatus::PartiallyFilled,
+            reject_reason: None,
+            created_at: at,
+            updated_at: at,
+        }
+    }
+
     #[test]
-    #[ignore = "test ticket: unit: compat shapes (XAP-30)"]
-    fn shapes() {}
+    fn an_order_takes_the_widespread_shape() {
+        // XAP-30
+        assert_eq!(fixed("1.5"), "1.50000000");
+        assert_eq!(fixed("0.123456789"), "0.12345679");
+        assert_eq!(fixed("n/a"), "n/a");
+        assert_eq!(fixed_dec(Decimal::from(3)), "3.00000000");
+        let body = order(&sample());
+        assert_eq!(
+            body,
+            json!({
+                "symbol": "BTCUSDT",
+                "orderId": 42,
+                "orderListId": -1,
+                "clientOrderId": "oxb42",
+                "price": "100.50000000",
+                "origQty": "2.00000000",
+                "executedQty": "0.50000000",
+                "cummulativeQuoteQty": "50.25000000",
+                "status": "PARTIALLY_FILLED",
+                "timeInForce": "GTC",
+                "type": "LIMIT",
+                "side": "BUY",
+                "stopPrice": "0.00000000",
+                "icebergQty": "0.00000000",
+                "time": 1_700_000_000_000_i64,
+                "updateTime": 1_700_000_000_000_i64,
+                "isWorking": true,
+                "origQuoteOrderQty": "0.00000000",
+            })
+        );
+    }
+
+    #[test]
+    fn types_times_in_force_statuses_and_client_ids_map() {
+        let with = |order_type_: &str, tif_: Option<&str>| SpotOrder {
+            order_type: order_type_.into(),
+            time_in_force: tif_.map(str::to_owned),
+            ..sample()
+        };
+        for (kind, in_force, want_type, want_tif) in [
+            ("market", None, "MARKET", "GTC"),
+            ("limit", Some("post_only"), "LIMIT_MAKER", "GTC"),
+            ("limit", Some("ioc"), "LIMIT", "IOC"),
+            ("limit", Some("fok"), "LIMIT", "FOK"),
+        ] {
+            let o = with(kind, in_force);
+            assert_eq!((order_type(&o), tif(&o)), (want_type, want_tif));
+        }
+        for (s, want) in [
+            (OrderStatus::Pending, "NEW"),
+            (OrderStatus::New, "NEW"),
+            (OrderStatus::Filled, "FILLED"),
+            (OrderStatus::Canceled, "CANCELED"),
+            (OrderStatus::Expired, "EXPIRED"),
+            (OrderStatus::Rejected, "REJECTED"),
+        ] {
+            assert_eq!(status(s), want);
+        }
+        let named = SpotOrder {
+            client_order_id: Some("mine".into()),
+            ..sample()
+        };
+        assert_eq!(client_id(&named), "mine");
+    }
 }

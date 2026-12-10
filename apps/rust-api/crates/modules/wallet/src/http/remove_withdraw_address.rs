@@ -26,22 +26,21 @@ pub struct RemoveWithdrawAddressPath {
     summary = "Remove a whitelisted address (needs a fresh step-up)",
     security(("memberBearer" = [])),
     params(RemoveWithdrawAddressPath),
-    responses((status = 204, description = "Removed"), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
+    responses(
+        (status = 204, description = "Removed"),
+        oxb_kernel_http::openapi::Unauthorized,
+        (status = 403, description = "STEP_UP_REQUIRED (no email step-up of the session in the last 5 minutes, SEC-9), CONSENT_REQUIRED", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::NotFound,
+        oxb_kernel_http::openapi::ValidationFailed
+    )
 )]
 pub(super) async fn remove_withdraw_address(
     State(cases): State<Arc<UseCases>>,
     MemberAuth(member): MemberAuth,
     Path(path): Path<RemoveWithdrawAddressPath>,
 ) -> HttpResult<StatusCode> {
-    cases
-        .remove_withdraw_address(&member.user_id, &member.session_id, &path.id)
-        .await?;
+    cases.remove_withdraw_address(&member, &path.id).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: DELETE /v1/wallet/withdraw-addresses/{id} answers its contract and the problem codes"]
-    fn remove_withdraw_address_http() {}
-}
+// Tested in `crates/app/tests/wallet_ops_flows.rs` (OXB-15.37, ENG-442, ENG-444).
