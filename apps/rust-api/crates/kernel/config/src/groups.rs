@@ -292,9 +292,10 @@ pub struct MmBot {
 
 impl MmBot {
     pub(crate) fn read(r: &mut Reader) -> Self {
-        Self {
-            vars: r.with_prefix("MM_"),
-        }
+        // empty is unset (PAP-12): a compose file passes an unset `MM_*` through as ""
+        let mut vars = r.with_prefix("MM_");
+        vars.retain(|_, v| !v.trim().is_empty());
+        Self { vars }
     }
 
     /// The raw value of an `MM_*` variable.
@@ -751,7 +752,10 @@ impl Engine {
                 EventLogDriver::Memory
             }
         };
-        let raw = r.string("ENGINE_SHARDS", "BTCUSDT=0,ETHUSDT=0");
+        let raw = r.string(
+            "ENGINE_SHARDS",
+            "BTCUSDT=0,ETHUSDT=0,BTCUSDTPERP=0,ETHUSDTPERP=0",
+        );
         let mut shards = std::collections::BTreeMap::new();
         for entry in raw.split(',').map(str::trim).filter(|e| !e.is_empty()) {
             let parsed = entry.split_once('=').and_then(|(name, shard)| {

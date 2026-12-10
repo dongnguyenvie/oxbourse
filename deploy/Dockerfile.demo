@@ -6,6 +6,8 @@ FROM node:24.22.1-slim AS email
 RUN corepack enable && corepack prepare pnpm@10.34.8 --activate
 WORKDIR /repo
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+# The root `prepare` script runs on every install; without .git it does nothing.
+COPY scripts/install-hooks.mjs scripts/
 COPY packages/typescript-config packages/typescript-config
 COPY packages/eslint-config packages/eslint-config
 COPY packages/jest-config packages/jest-config
@@ -13,16 +15,16 @@ COPY packages/email packages/email
 RUN pnpm install --frozen-lockfile --filter "@repo/email..."
 RUN pnpm --filter @repo/email build && pnpm --filter @repo/email export:rust
 
-FROM rust:slim AS builder
-RUN apt-get update && apt-get install -y --no-install-recommends pkg-config cmake libheif-dev && rm -rf /var/lib/apt/lists/*
+FROM rust:1.99.1-slim-trixie AS builder
+RUN apt-get update && apt-get install -y --no-install-recommends pkg-config cmake && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY apps/rust-api .
 RUN rm -rf crates/infra/mailer/templates/gen
 COPY --from=email /repo/apps/rust-api/crates/infra/mailer/templates/gen crates/infra/mailer/templates/gen
-RUN cargo build --release -p oxb_bin_single -p oxb_bin_cli -p oxb_infra_imageproc --features oxb_infra_imageproc/heic
+RUN cargo build --release -p oxb_bin_single -p oxb_bin_cli
 
 FROM debian:trixie-slim
-RUN apt-get update && apt-get install -y --no-install-recommends libheif1 ca-certificates curl && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl && rm -rf /var/lib/apt/lists/*
 COPY --from=builder /app/target/release/oxb_bin_single /usr/local/bin/single
 COPY --from=builder /app/target/release/oxb_bin_cli /usr/local/bin/cli
 EXPOSE 7001
