@@ -90,7 +90,7 @@ impl TryFrom<Order> for OrderRow {
 }
 
 /// The database value of a book (LED-1).
-fn book(b: Book) -> &'static str {
+fn book_value(b: Book) -> &'static str {
     match b {
         Book::Real => "real",
         Book::Paper => "paper",
@@ -106,17 +106,24 @@ impl OrderRepository for PgOrderRepository {
         &self,
         tx: &mut Tx<'_>,
         round_id: Uuid,
+        book: Book,
     ) -> Result<Option<BetRound>, DbError> {
+        // The totals of the order's book only (BIN-15, PAP-7): `up_*` / `down_*` are the real
+        // book's, `paper_*` the paper book's.
         let row: Option<RoundRow> = sqlx::query_as(
             "SELECT r.id, r.symbol_id, s.code AS symbol_code, s.enabled AS symbol_enabled, \
              r.status::text AS status, r.locks_at, r.payout_rate::text AS payout_rate, \
              s.min_stake::text AS min_stake, s.max_stake::text AS max_stake, \
-             s.max_exposure::text AS max_exposure, r.up_potential::text AS up_potential, \
-             r.down_potential::text AS down_potential \
+             s.max_exposure::text AS max_exposure, \
+             (CASE WHEN $2 = 'paper' THEN r.paper_up_potential ELSE r.up_potential END)::text \
+               AS up_potential, \
+             (CASE WHEN $2 = 'paper' THEN r.paper_down_potential ELSE r.down_potential END)::text \
+               AS down_potential \
              FROM binary_rounds r JOIN binary_symbols s ON s.id = r.symbol_id \
              WHERE r.id = $1 FOR UPDATE OF r",
         )
         .bind(round_id)
+        .bind(book_value(book))
         .fetch_optional(tx.executor())
         .await
         .map_err(DbError::from_sqlx)?;
@@ -157,7 +164,7 @@ impl OrderRepository for PgOrderRepository {
         .bind(order.user_id)
         .bind(order.round_id)
         .bind(order.symbol_id)
-        .bind(book(order.book))
+        .bind(book_value(order.book))
         .bind(order.side.as_str())
         .bind(order.stake.to_string())
         .bind(&order.payout_rate)
@@ -172,27 +179,35 @@ impl OrderRepository for PgOrderRepository {
     async fn add_exposure(
         &self,
         tx: &mut Tx<'_>,
-        round_id: Uuid,
-        side: Side,
-        stake: i128,
+        order: &NewOrder,
         potential: i128,
-        now: DateTime<Utc>,
     ) -> Result<(), DbError> {
-        let sql = match side {
-            Side::Up => {
+        // One pair of totals per (round, book) (BIN-15, PAP-7, EXC-5).
+        let sql = match (order.book, order.side) {
+            (Book::Real, Side::Up) => {
                 "UPDATE binary_rounds SET up_stake = up_stake + $2::numeric, \
                  up_potential = up_potential + $3::numeric, updated_at = $4 WHERE id = $1"
             }
-            Side::Down => {
+            (Book::Real, Side::Down) => {
                 "UPDATE binary_rounds SET down_stake = down_stake + $2::numeric, \
                  down_potential = down_potential + $3::numeric, updated_at = $4 WHERE id = $1"
             }
+            (Book::Paper, Side::Up) => {
+                "UPDATE binary_rounds SET paper_up_stake = paper_up_stake + $2::numeric, \
+                 paper_up_potential = paper_up_potential + $3::numeric, updated_at = $4 \
+                 WHERE id = $1"
+            }
+            (Book::Paper, Side::Down) => {
+                "UPDATE binary_rounds SET paper_down_stake = paper_down_stake + $2::numeric, \
+                 paper_down_potential = paper_down_potential + $3::numeric, updated_at = $4 \
+                 WHERE id = $1"
+            }
         };
         sqlx::query(sql)
-            .bind(round_id)
-            .bind(stake.to_string())
+            .bind(order.round_id)
+            .bind(order.stake.to_string())
             .bind(potential.to_string())
-            .bind(now)
+            .bind(order.now)
             .execute(tx.executor())
             .await
             .map_err(DbError::from_sqlx)?;
