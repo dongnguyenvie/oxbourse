@@ -28,6 +28,7 @@ import type {
 } from '~/core/api/__generated__/member/models';
 import { errorFailure, type ApiFailure } from '~/core/api/api-errors';
 import { invalid, parseUsdt } from '../copy-desk-format';
+import { allPages } from '../lead-rules';
 
 const POSITIVE_DECIMAL = /^(?!0+(\.0+)?$)\d+(\.\d+)?$/;
 
@@ -89,8 +90,10 @@ export function useLeadDesk() {
       application.value = portfolio.value ? null : await orNull(getMyLeadApplication());
       if (portfolio.value) {
         await refreshAccount();
-        const s = await listMyCopyProfitShares({ first: 100, role: 'lead' });
-        shares.value = s.data ?? [];
+        // Every page: the earned total sums all of them (XUI-21).
+        shares.value = await allPages((after) =>
+          listMyCopyProfitShares({ first: 100, role: 'lead', ...(after ? { after } : {}) }),
+        );
       }
       loaded.value = true;
       failure.value = null;
@@ -99,17 +102,20 @@ export function useLeadDesk() {
     }
   }
 
-  /** Runs one write, keeps its failure for the form, refreshes the account on success. */
-  async function act(run: () => Promise<unknown>): Promise<boolean> {
+  /**
+   * Runs one write, keeps its failure for the form, refreshes the account on success; `null` on
+   * success (ENG-302).
+   */
+  async function act(run: () => Promise<unknown>): Promise<ApiFailure | null> {
     actionFailure.value = null;
     busy.value = true;
     try {
       await run();
       await refreshAccount();
-      return true;
+      return null;
     } catch (e) {
       actionFailure.value = errorFailure(e);
-      return false;
+      return actionFailure.value;
     } finally {
       busy.value = false;
     }
@@ -119,13 +125,13 @@ export function useLeadDesk() {
     const amount = parseUsdt(amountText);
     if (!amount) {
       actionFailure.value = invalid();
-      return false;
+      return actionFailure.value;
     }
-    const ok = await act(() =>
+    const refused = await act(() =>
       transferMyLeadPortfolioFunds({ direction, amount }, { headers: { 'Idempotency-Key': transferKey } }),
     );
-    if (ok) transferKey = crypto.randomUUID();
-    return ok;
+    if (!refused) transferKey = crypto.randomUUID();
+    return refused;
   }
 
   async function placeOrder(form: OrderForm) {
@@ -136,9 +142,9 @@ export function useLeadDesk() {
       (form.type === 'LIMIT' && !POSITIVE_DECIMAL.test(form.price.trim()))
     ) {
       actionFailure.value = invalid();
-      return false;
+      return actionFailure.value;
     }
-    const ok = await act(() =>
+    const refused = await act(() =>
       placeMyLeadPortfolioOrder(
         {
           symbol,
@@ -151,8 +157,8 @@ export function useLeadDesk() {
         { headers: { 'Idempotency-Key': orderKey } },
       ),
     );
-    if (ok) orderKey = crypto.randomUUID();
-    return ok;
+    if (!refused) orderKey = crypto.randomUUID();
+    return refused;
   }
 
   const cancelOrder = (orderId: string) => act(() => cancelMyLeadPortfolioOrder(orderId));

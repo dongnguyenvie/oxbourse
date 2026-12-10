@@ -2182,8 +2182,10 @@
       "noShares": "No profit share earned yet.",
       "applied": "Applied on {date}",
       "reason": "Staff note:",
-      "none": "You are not a lead trader.",
-      "noneHint": "Apply to become a lead trader to open a portfolio."
+      "sideType": "Side and type",
+      "filled": "Filled / quantity",
+      "entry": "Entry price",
+      "actions": "Actions"
     },
     "errors": {
       "LEAD_NOT_ELIGIBLE": "Your account does not meet the lead trader requirements yet.",
@@ -2205,6 +2207,32 @@
       "VALIDATION_FAILED": "Check the values: amounts, percents and the risk notice.",
       "IDEMPOTENCY_CONFLICT": "This request was already sent with other values. Reload and try again.",
       "NOT_FOUND": "Nothing to show here."
+    },
+    "apply": {
+      "title": "Apply to become a lead trader",
+      "requirements": "You need an account at least {days} days old, at least {balance} USDT in your futures wallet and {trades} closed futures trades. Staff review each application.",
+      "nickname": "Nickname",
+      "nicknameHint": "{min} to {max} characters. Other members see it.",
+      "bio": "About you (optional)",
+      "submit": "Send application",
+      "done": "Your application was sent."
+    },
+    "orderType": {
+      "LIMIT": "Limit",
+      "MARKET": "Market",
+      "STOP_MARKET": "Stop market",
+      "STOP_LIMIT": "Stop limit",
+      "TAKE_PROFIT": "Take profit",
+      "STOP_LOSS": "Stop loss"
+    },
+    "positionDirection": {
+      "LONG": "Long",
+      "SHORT": "Short",
+      "FLAT": "Flat"
+    },
+    "stopReason": {
+      "max_loss": "Max loss stop reached",
+      "unknown": "Copying was stopped"
     }
   },
   "copyLeaderboard": {
