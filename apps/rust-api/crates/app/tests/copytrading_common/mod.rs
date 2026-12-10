@@ -26,10 +26,9 @@ use oxb_kernel_core::{AppError, FixedClock};
 use oxb_kernel_db::Tx;
 use oxb_kernel_testkit::{email, seed_session, seed_user};
 use oxb_mod_copytrading::app::{
-    CopyOrder, CopyPlaced, Funding, MirrorEngine, MirrorVenue, MoneyQuery, Sweep, UseCases,
+    CopyOrder, CopyPlaced, Funding, MirrorEngine, MirrorVenue, MoneyQuery, StreamCursor, UseCases,
     VenueFill, VenueMarket, WalletMoney,
 };
-use oxb_mod_copytrading::infra::mirrors::CursorRow;
 use oxb_mod_ledger::Ledger;
 use oxb_mod_ledger_port::{
     AccountKey, Amount, Book, EntryKind, NewEntry, NewPosting, Owner, Side, SubBalance, WalletType,
@@ -131,14 +130,19 @@ impl MirrorVenue for TestVenue {
     async fn lead_fills(
         &self,
         account: Uuid,
-        cursors: &[CursorRow],
+        cursors: &[StreamCursor],
         limit: i64,
     ) -> Result<Vec<VenueFill>, AppError> {
         self.real.lead_fills(account, cursors, limit).await
     }
 
-    async fn lead_adl_fills(&self, account: Uuid, limit: i64) -> Result<Vec<VenueFill>, AppError> {
-        self.real.lead_adl_fills(account, limit).await
+    async fn lead_adl_fills(
+        &self,
+        account: Uuid,
+        after: Option<(chrono::DateTime<chrono::Utc>, String)>,
+        limit: i64,
+    ) -> Result<Vec<VenueFill>, AppError> {
+        self.real.lead_adl_fills(account, after, limit).await
     }
 
     async fn market(&self, symbol: &str) -> Result<Option<VenueMarket>, AppError> {
@@ -201,14 +205,18 @@ impl MirrorVenue for TestVenue {
         self.real.fund(tx, moves).await
     }
 
-    async fn sweep(&self, sweeps: &[Sweep]) -> Result<(), AppError> {
-        // the positions are this venue's: a wallet holding one is not swept
-        let flat: Vec<Sweep> = sweeps
+    async fn flat(&self, tx: &mut Tx<'_>, wallets: &[Uuid]) -> Result<Vec<Uuid>, AppError> {
+        // the positions are this venue's: a wallet holding one is not flat
+        let free: Vec<Uuid> = wallets
             .iter()
-            .filter(|s| !self.holds(s.wallet))
-            .cloned()
+            .copied()
+            .filter(|w| !self.holds(*w))
             .collect();
-        self.real.sweep(&flat).await
+        self.real.flat(tx, &free).await
+    }
+
+    async fn unfund(&self, tx: &mut Tx<'_>, moves: &[Funding]) -> Result<(), AppError> {
+        self.real.unfund(tx, moves).await
     }
 
     async fn set_leverage(

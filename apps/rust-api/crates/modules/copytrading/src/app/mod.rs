@@ -84,7 +84,8 @@ pub use list_my_lead_portfolio_positions::ListMyLeadPortfolioPositions;
 pub use list_my_lead_portfolio_transfers::ListMyLeadPortfolioTransfers;
 pub use mirror::{
     BATCH, CopyOrder, CopyPlaced, FillSource, Funding, MAX_BATCHES, MAX_FAN_OUTS, MirrorEngine,
-    MirrorVenue, MoneyQuery, Sweep, Tier, VenueFill, VenueMarket, WalletMoney, Worked,
+    MirrorVenue, MoneyQuery, StreamCursor, Sweep, Tier, VenueFill, VenueMarket, WalletMoney,
+    Worked,
 };
 pub use oxb_mod_admin_port::StaffAction;
 pub use place_my_lead_portfolio_order::{
@@ -154,8 +155,10 @@ pub trait StatsSource: Send + Sync {
     async fn daily_facts(&self, account: Uuid) -> Result<Vec<DayFacts>, AppError>;
     /// The equity of a futures account (the portfolio id) now (available plus locked), minor units of USDT.
     async fn equity(&self, account: Uuid) -> Result<i64, AppError>;
-    /// AUM and copier count of a portfolio.
-    async fn copier_book(&self, portfolio: Uuid) -> Result<CopierBook, AppError>;
+    /// Σ equity of `wallets` (`(wallet, asset)`): each one's funds account plus its own futures
+    /// account, available and locked, minor units (CPY-4, CPY-10), in one read whatever their
+    /// number (ENG-567).
+    async fn wallets_equity(&self, wallets: &[(Uuid, Uuid)]) -> Result<i128, AppError>;
 }
 
 /// A lead application as the member sees it (CPY-1).

@@ -52,16 +52,15 @@ impl UseCases {
         if share > 0 {
             // `refund` moves funds out of the copy wallet to a member's futures wallet: here the
             // lead trader's.
-            self.accounts
-                .refund(
-                    tx,
-                    target.lead_id,
-                    target.wallet_id,
-                    target.asset_id,
-                    share,
-                    &profit_share::entry_key(target.portfolio_id, target.copier_id, period),
-                )
-                .await?;
+            self.pay_out(
+                tx,
+                target.lead_id,
+                target.wallet_id,
+                target.asset_id,
+                share,
+                &profit_share::entry_key(target.portfolio_id, target.copier_id, period),
+            )
+            .await?;
         }
         profit_shares::insert(
             tx.conn(),
