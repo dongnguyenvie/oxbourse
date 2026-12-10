@@ -3,6 +3,6 @@
  * only from here.
  */
 export { default as AdminBinarySymbolDialog } from './components/symbol-dialog.vue';
-export { formatMinor, formatRate } from './composables/binary-money';
+export { formatDecimal, formatMinor } from './composables/binary-money';
 export { ROUND_STATUSES, useBinaryAdmin } from './composables/use-binary-admin';
 export type { BinaryPool, BinaryRoundRow, BinarySymbolRow } from './composables/use-binary-admin';

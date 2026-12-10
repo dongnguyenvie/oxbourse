@@ -6,6 +6,7 @@ mod admin_create_spot_market;
 mod admin_get_mm_bot;
 mod admin_halt_spot_market;
 mod admin_resume_spot_market;
+mod admin_spot_markets;
 mod admin_start_mm_bot;
 mod admin_stop_mm_bot;
 mod cancel_all_spot_orders;
@@ -45,6 +46,7 @@ pub fn router(cases: Arc<UseCases>) -> ModuleRouter {
         .routes(routes!(admin_stop_mm_bot::admin_stop_mm_bot))
         .routes(routes!(admin_start_mm_bot::admin_start_mm_bot))
         .routes(routes!(get_spot_depth::get_spot_depth))
+        .routes(routes!(admin_spot_markets::admin_spot_markets))
         // gen:operations
         .with_state(cases)
 }

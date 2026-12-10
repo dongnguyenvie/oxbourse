@@ -226,7 +226,9 @@
       "FAUCET_PAUSED": "The faucet is paused.",
       "FAUCET_ASSET_UNAVAILABLE": "This asset is not available for the faucet.",
       "FAUCET_LIMIT_EXCEEDED": "Over the per-top-up maximum ({limit}, smallest units).",
-      "IDEMPOTENCY_CONFLICT": "This key was already used for a different grant. Change a field and try again."
+      "IDEMPOTENCY_CONFLICT": "This key was already used for a different grant. Change a field and try again.",
+      "VALIDATION_FAILED": "The server refused these values. Check that amounts are in range (a maximum is not below its minimum) and that the code, chain or contract is not already registered.",
+      "INVALID_REQUEST": "Check the form: a value is missing or not valid."
     },
     "roles": {
       "admin": "Admin",
@@ -835,6 +837,28 @@
       "resume": {
         "button": "Resume",
         "done": "{symbol} resumed."
+      },
+      "mmBot": {
+        "title": "Market-maker bot",
+        "running": "Quoting",
+        "stopped": "Stopped",
+        "disabled": "Not enabled",
+        "disabledNote": "The bot is off on this deploy (MM_ENABLED).",
+        "member": "Member",
+        "symbols": "Markets",
+        "inventory": "Net inventory",
+        "noInventory": "No fills yet.",
+        "stop": {
+          "button": "Stop bot",
+          "title": "Stop the market-maker bot?",
+          "body": "The bot cancels all its orders and stays out until you start it again.",
+          "confirm": "Stop bot",
+          "done": "The bot is stopped."
+        },
+        "start": {
+          "button": "Start bot",
+          "done": "The kill switch is off."
+        }
       }
     },
     "binary": {
@@ -962,6 +986,11 @@
         "amount": "Amount",
         "hint": "A grant is capped by the per-top-up maximum and not by the daily cap.",
         "submit": "Grant"
+      },
+      "pauseConfirm": {
+        "title": "Pause member top-ups?",
+        "body": "No member can top up until you resume. Staff grants still work.",
+        "confirm": "Pause top-ups"
       }
     },
     "futuresRisk": {
@@ -999,7 +1028,8 @@
         "maxLeverage": "Max leverage",
         "mmr": "Maintenance margin",
         "fees": "Maker / taker fee",
-        "last": "Last price"
+        "last": "Last price",
+        "marginType": "Margin type"
       },
       "positions": {
         "hint": "Open positions, the highest margin ratio first. A ratio of 1 or more is liquidated.",
@@ -1045,6 +1075,10 @@
           "TRADING": "Trading",
           "REDUCE_ONLY": "Reduce only",
           "HALTED": "Halted"
+        },
+        "marginType": {
+          "ISOLATED": "Isolated",
+          "CROSS": "Cross"
         }
       }
     },
