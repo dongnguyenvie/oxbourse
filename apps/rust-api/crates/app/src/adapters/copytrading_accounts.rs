@@ -18,7 +18,7 @@ use oxb_mod_futures::app::accounts;
 use oxb_mod_ledger_port::{Owner, SubBalance};
 use uuid::Uuid;
 
-use super::copytrading_mirror::{CopyBook, CopytradingMirror};
+use super::copytrading_futures_mirror::{CopyBook, CopytradingMirror};
 
 /// The ledger and the futures module as the copytrading module's [`CopyAccounts`].
 pub struct CopytradingAccounts {

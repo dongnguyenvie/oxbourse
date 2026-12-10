@@ -29,7 +29,7 @@ Plan: [OXB-12](./plan) · found by [OXB-12.7](./phase-07-test-feed-contract-suit
 
 - Failing test: cargo test -p oxb_infra_feeds --all-features unquotable_symbol_is_skipped_not_fatal -- --include-ignored
 - Expected: connect subscribes the quotable pairs, logs the skipped symbol once, ticks flow
-- Actual: With a symbol the source cannot quote (BTCEUR, or BTCUSDC on htx) among INDEX_SYMBOLS, the kraken, gate, kucoin and htx drivers return FeedError::Input from connect, so run stops that feed for every symbol; MKD-7 says the symbol is skipped with a warning (cryptocom already does). Also: the kucoin error-frame log drops the refused topic, which the source puts in data.: connect returns FeedError::Input and the feed task ends
+- Actual: With a symbol the source cannot quote (BTCEUR, or BTCUSDC on source8) among INDEX_SYMBOLS, the source4, source5, source6 and source8 drivers return FeedError::Input from connect, so run stops that feed for every symbol; MKD-7 says the symbol is skipped with a warning (source7 already does). Also: the source6 error-frame log drops the refused topic, which the source puts in data.: connect returns FeedError::Input and the feed task ends
 
 ## Files owned
 
@@ -51,4 +51,4 @@ Plan: [OXB-12](./plan) · found by [OXB-12.7](./phase-07-test-feed-contract-suit
 ## Log
 
 - 2026-12-10 todo → in-progress (Dong Nguyen)
-- 2026-12-10 in-progress → done (Dong Nguyen) in 2m: kraken, gate, kucoin, htx skip and warn an unquotable symbol (Input only when none is quotable); kucoin error log carries the refused topic; 4 tests un-ignored. node_modules missing so pnpm gates:rust stopped at lint:names; clippy and fmt pass.
+- 2026-12-10 in-progress → done (Dong Nguyen) in 2m: source4, source5, source6, source8 skip and warn an unquotable symbol (Input only when none is quotable); source6 error log carries the refused topic; 4 tests un-ignored. node_modules missing so pnpm gates:rust stopped at lint:names; clippy and fmt pass.
