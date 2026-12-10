@@ -4,11 +4,15 @@
 
 mod accept_consent;
 mod accounts;
+mod auth_methods;
+mod change_password;
 mod consents;
 mod identity_tokens;
+mod my_password;
 mod my_sessions;
 mod otp;
 mod otp_mail_job;
+mod password;
 mod platform_reads;
 mod ports;
 mod publish_signed_out;
@@ -19,10 +23,13 @@ mod request_email_otp;
 mod request_step_up_otp;
 mod revoke_session;
 mod session_issuer;
+mod set_password;
 mod sign_in;
 mod sign_in_with_google;
+mod sign_in_with_password;
 mod sign_out;
 mod sign_out_everywhere;
+mod sign_up_with_password;
 mod step_up;
 #[cfg(test)]
 #[path = "../../tests/harness/mod.rs"]
@@ -30,8 +37,10 @@ pub(crate) mod testing;
 mod validator;
 mod verify_email_otp;
 mod verify_step_up_otp;
+mod verify_step_up_password;
 
 pub use accounts::AccountsProvider;
+pub use auth_methods::AuthMethods;
 pub use consents::ConsentGate;
 pub use consents::ConsentProvider;
 pub use identity_tokens::{IdentityVerifier, Idp, IdpError, IdpSettings, non_empty_ids};
@@ -55,12 +64,12 @@ use oxb_infra_mailer::TemplatedMailer;
 use oxb_infra_observability::Analytics;
 use oxb_infra_queue::Queue;
 use oxb_infra_ratelimit::Limiter;
-use oxb_infra_security::TokenProvider;
+use oxb_infra_security::{PasswordHashing, TokenProvider};
 use oxb_kernel_core::Clock;
 use oxb_kernel_db::Db;
 use oxb_kernel_http::{GuardState, Guards};
 
-/// The session lifetimes and cap and the OTP secret, from `config`.
+/// The session lifetimes and cap, the OTP secret and the sign-in methods, from `config`.
 #[derive(Clone)]
 pub struct Settings {
     pub access_ttl: Duration,
@@ -68,6 +77,10 @@ pub struct Settings {
     pub max_sessions: u32,
     /// `AUTH_OTP_SECRET`: the HMAC key of OTP codes (ACC-5); empty refuses every code.
     pub otp_secret: String,
+    /// `AUTH_PASSWORD_ENABLED`: email + password sign-up and sign-in (ACC-196).
+    pub password_enabled: bool,
+    /// `AUTH_EMAIL_CODE_ENABLED`: emailed codes for sign-in, step-up and email change (ACC-197).
+    pub email_code_enabled: bool,
 }
 
 /// What `UseCases::new` takes.
@@ -84,6 +97,8 @@ pub struct Components {
     /// Enqueues the code mails (`auth.otp-mail`).
     pub jobs: Arc<dyn Queue>,
     pub analytics: Arc<dyn Analytics>,
+    /// Argon2id on the bounded pool (ENG-602): member passwords (ACC-198).
+    pub hasher: Arc<dyn PasswordHashing>,
     pub settings: Settings,
     pub consents: Arc<ConsentProvider>,
     pub consumers: Consumers,
@@ -104,6 +119,9 @@ pub struct UseCases {
     mail: Arc<TemplatedMailer>,
     jobs: Arc<dyn Queue>,
     analytics: Arc<dyn Analytics>,
+    hasher: Arc<dyn PasswordHashing>,
+    /// The hash an unknown email is checked against, so both refusals cost the same (ACC-199).
+    dummy_hash: std::sync::OnceLock<String>,
     settings: Settings,
     consents: Arc<ConsentProvider>,
     members: Arc<dyn Members>,
@@ -127,6 +145,8 @@ impl UseCases {
             mail: c.mail,
             jobs: c.jobs,
             analytics: c.analytics,
+            hasher: c.hasher,
+            dummy_hash: std::sync::OnceLock::new(),
             settings: c.settings,
             consents: c.consents,
             members: c.consumers.members,

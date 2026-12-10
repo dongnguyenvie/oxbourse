@@ -369,6 +369,7 @@ async fn saturated_password_hashing_answers_503_without_counting_a_failure() {
     let a = app_with(&[
         ("DATABASE_URL", url.as_str()),
         ("AUTH_OTP_SECRET", "otp-secret-otp-secret-otp-secret"),
+        ("AUTH_EMAIL_CODE_ENABLED", "true"),
         ("SMTP_HOST", ""),
         (
             "APP_ENCRYPTION_KEY",
@@ -922,6 +923,7 @@ async fn create_account_mails_the_invitation() {
     let (a, mailer) = app_capturing_mail(&[
         ("DATABASE_URL", url.as_str()),
         ("AUTH_OTP_SECRET", "otp-secret-otp-secret-otp-secret"),
+        ("AUTH_EMAIL_CODE_ENABLED", "true"),
         ("SMTP_HOST", ""),
         (
             "APP_ENCRYPTION_KEY",

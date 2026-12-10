@@ -144,7 +144,12 @@
       "ACCOUNT_BANNED": "This account has been banned for breaking our Community Guidelines.",
       "ACCOUNT_PENDING_DELETION": "This account is scheduled for deletion on {purgeAt}.",
       "PROVIDER_UNAVAILABLE": "This sign-in option is unavailable right now. Try email instead.",
-      "RESTORE_UNAVAILABLE": "This account can no longer be restored. Sign in again to get a new link."
+      "RESTORE_UNAVAILABLE": "This account can no longer be restored. Sign in again to get a new link.",
+      "INVALID_CREDENTIALS": "That email and password don't match an account.",
+      "EMAIL_IN_USE": "This email already has an account. Sign in instead.",
+      "WEAK_PASSWORD": "Use 8 to 128 characters for your password.",
+      "AUTH_METHOD_DISABLED": "This sign-in option is turned off. Use another one.",
+      "PASSWORD_NOT_SET": "Set a password in Settings first."
     },
     "restore": {
       "title": "Restore your account?",
@@ -158,7 +163,8 @@
       "title": "Confirm it's you",
       "description": "We sent a 6-digit code to your email. Enter it to continue.",
       "confirm": "Confirm",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "passwordDescription": "Enter your password to continue."
     },
     "aside": {
       "title": "One sign-in for spot, futures, binary options and copy trading",
@@ -168,7 +174,21 @@
         "futures": "USDT-margined perpetual futures",
         "binary": "Binary options with a known payout",
         "copy": "Copy trading from lead traders"
-      }
+      },
+      "bodyPassword": "Create an account with your email and a password, then trade every product from one balance."
+    },
+    "password": {
+      "signInTab": "Sign in",
+      "signUpTab": "Create account",
+      "label": "Password",
+      "show": "Show password",
+      "hide": "Hide password",
+      "hint": "At least {min} characters.",
+      "signIn": "Sign in",
+      "signUp": "Create account",
+      "working": "Please wait…",
+      "useCode": "Email me a code instead",
+      "usePassword": "Use my password instead"
     }
   },
   "footer": {
@@ -1391,7 +1411,12 @@
       "EXPORT_RATE_LIMITED": "You can request your data once every 24 hours. Try again later.",
       "EXPORT_EXPIRED": "This download has expired. Request a new one.",
       "EXPORT_NOT_READY": "Your file is not ready yet.",
-      "STEP_UP_REQUIRED": "Confirm with the code from your email first."
+      "STEP_UP_REQUIRED": "Confirm with the code from your email first.",
+      "INVALID_CREDENTIALS": "That password isn't right.",
+      "WEAK_PASSWORD": "Use 8 to 128 characters for your password.",
+      "PASSWORD_ALREADY_SET": "You already have a password. Change it instead.",
+      "PASSWORD_NOT_SET": "Set a password first.",
+      "AUTH_METHOD_DISABLED": "This option is turned off on this server."
     },
     "analytics": {
       "title": "Privacy",
@@ -1413,6 +1438,22 @@
       "title": "Email",
       "label": "Tips, news and offers by email",
       "consent": "Get occasional emails from Oxbourse with tips, news and offers. At most one a week; unsubscribe at any time. Account and safety emails are always sent."
+    },
+    "password": {
+      "title": "Password",
+      "isSet": "Set",
+      "notSet": "Not set",
+      "set": "Set password",
+      "change": "Change password",
+      "setTitle": "Set a password",
+      "setBody": "Sign in with your email and this password from now on.",
+      "changeTitle": "Change password",
+      "changeBody": "Enter your current password, then the new one. Your other devices are signed out.",
+      "current": "Current password",
+      "new": "New password",
+      "save": "Save",
+      "cancel": "Cancel",
+      "saved": "Password saved."
     }
   },
   "marketing": {

@@ -19,6 +19,7 @@ impl UseCases {
         user_id: &str,
         locale: Locale,
     ) -> Result<OtpChallenge, AppError> {
+        self.require_email_codes()?;
         let email = self.step_up_email(user_id).await?;
         let limits = [OtpLimit::new(
             format!("otp-stepup:{}", hashed(user_id)),

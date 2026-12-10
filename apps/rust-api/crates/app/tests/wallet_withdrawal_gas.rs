@@ -223,6 +223,7 @@ async fn withdrawal_gas_is_posted_and_staff_replace_or_fail_a_stuck_withdrawal()
     let app = admin_common::app_with(&[
         ("DATABASE_URL", db.url()),
         ("AUTH_OTP_SECRET", "otp-secret-otp-secret-otp-secret"),
+        ("AUTH_EMAIL_CODE_ENABLED", "true"),
         ("SMTP_HOST", ""),
         (
             "APP_ENCRYPTION_KEY",

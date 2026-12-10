@@ -18,9 +18,16 @@ defineProps<{
   account: ReturnType<typeof useAccountSettings>;
   hasEmailIdentity: boolean;
   signingOut: boolean;
+  /** WEB-76: the email change mails a code, so it is offered only while codes are on. */
+  emailCode: boolean;
+  /** `null` while unknown; WEB-76 offers "Set" or "Change". */
+  hasPassword: boolean | null;
+  /** AUTH_PASSWORD_ENABLED (ACC-197). */
+  passwordEnabled: boolean;
 }>();
 const emit = defineEmits<{
   editEmail: [];
+  editPassword: [];
   signOut: [];
   signOutEverywhere: [];
   deleteAccount: [];
@@ -41,14 +48,38 @@ const emit = defineEmits<{
               {{ account.account.value.me.email ?? '—' }}
             </p>
           </div>
-          <Button variant="outline" size="sm" class="rounded-full" @click="emit('editEmail')">
+          <Button
+            v-if="emailCode"
+            variant="outline"
+            size="sm"
+            class="rounded-full"
+            @click="emit('editEmail')"
+          >
             {{ hasEmailIdentity ? $t('settings.email.change') : $t('settings.methods.addEmail') }}
+          </Button>
+        </section>
+
+        <section v-if="passwordEnabled" class="flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <p class="text-sm font-medium">{{ $t('settings.password.title') }}</p>
+            <p class="text-sm text-muted-foreground">
+              {{ hasPassword ? $t('settings.password.isSet') : $t('settings.password.notSet') }}
+            </p>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            class="rounded-full"
+            :disabled="hasPassword === null"
+            @click="emit('editPassword')"
+          >
+            {{ hasPassword ? $t('settings.password.change') : $t('settings.password.set') }}
           </Button>
         </section>
 
         <section class="flex flex-col gap-2">
           <h3 class="text-sm font-medium">{{ $t('settings.methods.title') }}</h3>
-          <SettingsSignInMethods :state="account" @add-email="emit('editEmail')" />
+          <SettingsSignInMethods :state="account" :email-code="emailCode" @add-email="emit('editEmail')" />
         </section>
 
         <section class="flex flex-col gap-2">

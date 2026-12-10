@@ -11,6 +11,14 @@ import { useSession } from '~/core/session/composables/use-session';
 import { ref } from 'vue';
 import { navigateTo, useRoute } from '#imports';
 
+/** The `method` property of `SIGN_IN_STARTED`. */
+const ANALYTICS_METHOD: Record<Exclude<SignInMethod, 'restore'>, 'email' | 'google' | 'password'> = {
+  emailOtp: 'email',
+  google: 'google',
+  password: 'password',
+  passwordSignUp: 'password',
+};
+
 /**
  * One sign-in, whatever the method: sends the current consent (WEB-24: the
  * small print on the sign-in screen is the acceptance; the API ignores it for
@@ -31,9 +39,7 @@ export function useMemberSignIn() {
   ): Promise<ApiFailure | null> {
     pending.value = true;
     failure.value = null;
-    track(AnalyticsEvent.SIGN_IN_STARTED, {
-      method: method === 'emailOtp' ? 'email' : method,
-    });
+    track(AnalyticsEvent.SIGN_IN_STARTED, { method: ANALYTICS_METHOD[method] });
     try {
       const current = await consent.get().catch((error: unknown) => {
         throw errorFailure(error);

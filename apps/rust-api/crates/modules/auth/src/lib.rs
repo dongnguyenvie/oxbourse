@@ -95,6 +95,7 @@ fn build_cases(deps: &Deps, consumers: Consumers) -> Arc<UseCases> {
         mail: deps.mail.clone(),
         jobs: deps.jobs.clone(),
         analytics: deps.analytics.clone(),
+        hasher: deps.hasher.clone(),
         settings: Settings {
             access_ttl: auth.access_ttl,
             refresh_ttl: auth.refresh_ttl,
@@ -104,6 +105,8 @@ fn build_cases(deps: &Deps, consumers: Consumers) -> Arc<UseCases> {
                 .as_ref()
                 .map(|s| s.expose().clone())
                 .unwrap_or_default(),
+            password_enabled: auth.password_enabled,
+            email_code_enabled: auth.email_code_enabled,
         },
         consents: consent_provider(deps, consumers.legal.clone()),
         consumers,
@@ -200,16 +203,23 @@ mod tests {
         ops.sort();
         let want = [
             "acceptConsent",
+            "authMethods",
+            "changePassword",
+            "myPassword",
             "mySessions",
             "refreshSession",
             "requestEmailOtp",
             "requestStepUpOtp",
             "revokeSession",
+            "setPassword",
             "signInWithGoogle",
+            "signInWithPassword",
             "signOut",
             "signOutEverywhere",
+            "signUpWithPassword",
             "verifyEmailOtp",
             "verifyStepUpOtp",
+            "verifyStepUpPassword",
         ];
         assert_eq!(ops.len(), want.len(), "{ops:?}");
         for w in want {

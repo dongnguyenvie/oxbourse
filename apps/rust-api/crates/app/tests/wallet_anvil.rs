@@ -515,6 +515,7 @@ async fn wallet_end_to_end_on_anvil() {
     let app = admin_common::app_with(&[
         ("DATABASE_URL", db_url.as_str()),
         ("AUTH_OTP_SECRET", OTP_SECRET),
+        ("AUTH_EMAIL_CODE_ENABLED", "true"),
         ("SMTP_HOST", ""),
         (
             "APP_ENCRYPTION_KEY",
