@@ -16,7 +16,7 @@ use crate::domain::jobs::{
 use crate::domain::{User, contact_email};
 
 /// `README.txt` of the archive, word for word (a client and support rely on it).
-const EXPORT_README: &str = "Boilerplate: a copy of your personal data
+const EXPORT_README: &str = "Oxbourse: a copy of your personal data
 
 account.json                 your account and linked sign-in methods
 consents.json                the documents you accepted
