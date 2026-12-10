@@ -11,7 +11,7 @@ priority: P2
 owner: Dong Nguyen
 branch: task/oxb-15-38
 blocked_by: []
-specs: [ENG-607, ENG-440]
+specs: [ENG-610, ENG-440]
 created: 2026-12-10
 updated: "2026-12-10"
 order: 38
@@ -31,7 +31,7 @@ over 30, with the same test logic and coverage.
 
 ## Spec
 
-ENG-607 (new), ENG-440.
+ENG-610 (new), ENG-440.
 
 ## Files owned
 
@@ -48,7 +48,7 @@ ENG-607 (new), ENG-440.
 3. Default `PROPTEST_CASES` to 64; document the full count.
 4. nextest config and `pnpm test:rust` with a `cargo test` fallback.
 5. Template database in the testkit.
-6. ENG-607 and the README.
+6. ENG-610 and the README.
 
 ## Acceptance
 
@@ -61,6 +61,8 @@ ENG-607 (new), ENG-440.
       full workspace run with `TEST_DATABASE_URL`.
 
 ## Notes
+
+- Measured on plan tip 24dcc26f, same machine, fresh database: before 509s (cargo test), after 296s (pnpm test:rust:full with nextest) and 376s (cargo test fallback); 1123 passed, 18 ignored. Pre-existing flake: oxb_mod_files tests/use_cases confirm_file_upload_rules races run_cleanup_orphans under cargo test (5 of 100 runs on 24dcc26f).
 
 ## Log
 

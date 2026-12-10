@@ -12,7 +12,7 @@
 //!
 //! `TEST_DATABASE_URL`; skipped when it is not set. The suite has a database of its own
 //! (`isolated_db`), because its checks filter postings by asset and would slow down as a shared
-//! append-only ledger grows (ENG-607). Each case uses two fresh assets and fresh members, so cases
+//! append-only ledger grows (ENG-610). Each case uses two fresh assets and fresh members, so cases
 //! never see each other's accounts.
 
 #![allow(

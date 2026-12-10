@@ -97,7 +97,7 @@ opt-level = 3
 [profile.dev.package.rsa]
 opt-level = 3
 
-# Crates whose tests are CPU bound (ENG-607), optimised in dev and test builds. Debug assertions and
+# Crates whose tests are CPU bound (ENG-610), optimised in dev and test builds. Debug assertions and
 # overflow checks stay on.
 # The matching engine: the replay suite runs a million commands through it (SPT-20).
 [profile.dev.package.oxb_engine_matching]
