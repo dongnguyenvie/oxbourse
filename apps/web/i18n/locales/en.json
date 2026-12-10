@@ -1444,7 +1444,10 @@
       "ADDRESS_NOT_WHITELISTED": "This address is not on your whitelist, or it is not usable yet (24 hours after adding).",
       "DEPOSIT_DISABLED": "Deposits of this asset are off right now.",
       "DEPOSIT_UNAVAILABLE": "Deposit addresses are unavailable right now. Try again later.",
-      "WITHDRAWALS_DISABLED_DEMO": "Withdrawals are disabled while demo mode is on."
+      "WITHDRAWALS_DISABLED_DEMO": "Withdrawals are disabled while demo mode is on.",
+      "ADDRESS_EXISTS": "This address is already in your list.",
+      "WHITELIST_FULL": "Your list is full. Remove an address first.",
+      "ASSET_NOT_FOUND": "This network is not available."
     },
     "deposit": {
       "open": "Deposit",
@@ -1488,6 +1491,25 @@
         "REJECTED": "Rejected",
         "FAILED": "Failed"
       }
+    },
+    "addresses": {
+      "title": "Withdraw address book",
+      "description": "Save the addresses you withdraw to. A new address can be used 24 hours after you add it, and every change is confirmed with an email code.",
+      "onlyListed": "Withdraw only to addresses in this list",
+      "empty": "No saved addresses yet.",
+      "label": "Label (optional)",
+      "add": "Add address",
+      "remove": "Remove",
+      "removeLabel": "Remove address {address}",
+      "usable": "Usable",
+      "usableFrom": "Usable from {time}",
+      "confirmTitle": "Confirm the change",
+      "codeSent": "We emailed you a 6-digit code to confirm this change.",
+      "confirm": "Confirm",
+      "added": "Address added.",
+      "removed": "Address removed.",
+      "turnedOn": "Withdrawals now go only to listed addresses.",
+      "turnedOff": "Withdrawals can go to any address."
     }
   },
   "chart": {
@@ -1754,7 +1776,7 @@
       "FAUCET_DISABLED": "The demo faucet is not available on this deploy.",
       "FAUCET_PAUSED": "The faucet is paused by staff. Try again later.",
       "FAUCET_ASSET_UNAVAILABLE": "This asset cannot be topped up right now.",
-      "FAUCET_LIMIT_EXCEEDED": "Over the limit. The limit is {limit} and {remaining} is left today (smallest units).",
+      "FAUCET_LIMIT_EXCEEDED": "Over the limit. The limit is {limit} and you can add {remaining} now.",
       "RATE_LIMITED": "Too many top-ups. Try again in {seconds} seconds.",
       "IDEMPOTENCY_CONFLICT": "This request was already used with a different amount. Close the dialog and try again.",
       "INVALID_REQUEST": "Enter an amount above zero, within the asset's decimals."

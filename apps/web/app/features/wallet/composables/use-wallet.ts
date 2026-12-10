@@ -3,6 +3,7 @@ import { listAssets } from '~/core/api/__generated__/member/assets/assets';
 import { listBalances } from '~/core/api/__generated__/member/ledger/ledger';
 import { errorFailure, type ApiFailure } from '~/core/api/api-errors';
 import { computed, ref } from 'vue';
+import { createLatest } from '../wallet-rules';
 import { WALLET_TYPES, type WalletAsset, type WalletBalanceRow, type WalletType } from '../wallet-types';
 
 const PAGE_SIZE = 100;
@@ -22,8 +23,10 @@ export function useWallet() {
   const loading = ref(false);
   const loaded = ref(false);
   const failure = ref<ApiFailure | null>(null);
+  const latest = createLatest();
 
   async function refresh() {
+    const isLatest = latest.start();
     loading.value = true;
     failure.value = null;
     try {
@@ -51,6 +54,7 @@ export function useWallet() {
         if (!page.pageInfo.hasNextPage || !page.pageInfo.endCursor) break;
         after = page.pageInfo.endCursor;
       }
+      if (!isLatest()) return;
       assets.value = registry.map((a) => ({
         id: a.id,
         code: a.code,
@@ -62,9 +66,9 @@ export function useWallet() {
       rows.value = next;
       loaded.value = true;
     } catch (e) {
-      failure.value = errorFailure(e);
+      if (isLatest()) failure.value = errorFailure(e);
     } finally {
-      loading.value = false;
+      if (isLatest()) loading.value = false;
     }
   }
 

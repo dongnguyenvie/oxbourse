@@ -63,9 +63,9 @@ async function copy() {
 
       <div class="flex flex-col gap-4">
         <div class="flex flex-col gap-2">
-          <Label>{{ $t('wallet.asset') }}</Label>
+          <Label for="wallet-deposit-asset">{{ $t('wallet.asset') }}</Label>
           <Select v-model="assetId">
-            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectTrigger id="wallet-deposit-asset"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem v-for="a in depositAssets" :key="a.id" :value="a.id">{{ a.code }}</SelectItem>
             </SelectContent>
