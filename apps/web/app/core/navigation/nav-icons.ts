@@ -13,6 +13,7 @@ import {
   ShieldAlert,
   Settings,
   House,
+  TrendingUp,
   UserCog,
   Users,
 } from 'lucide-vue-next';
@@ -26,6 +27,7 @@ export const APP_NAV_ICONS: Record<(typeof APP_NAV)[number]['icon'], Component> 
   Wallet,
   Settings,
   Users,
+  TrendingUp,
 };
 
 /** Resolves the icon names in ADMIN_NAV. */

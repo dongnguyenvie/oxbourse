@@ -999,3 +999,102 @@ impl FaucetGrantSource {
         }
     }
 }
+
+/// `LeaderboardPeriod` (`packages/core` `copy.enum.ts`).
+/// CPY-42: the period of the leaderboard and of a lead trader's stats.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum LeaderboardPeriod {
+    #[serde(rename = "7d")]
+    D7,
+    #[serde(rename = "30d")]
+    D30,
+    #[serde(rename = "90d")]
+    D90,
+    #[serde(rename = "all")]
+    AllTime,
+}
+
+impl LeaderboardPeriod {
+    /// Every value, in declaration order.
+    pub const ALL: &'static [LeaderboardPeriod] = &[
+        LeaderboardPeriod::D7,
+        LeaderboardPeriod::D30,
+        LeaderboardPeriod::D90,
+        LeaderboardPeriod::AllTime,
+    ];
+
+    /// The persisted string.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            LeaderboardPeriod::D7 => "7d",
+            LeaderboardPeriod::D30 => "30d",
+            LeaderboardPeriod::D90 => "90d",
+            LeaderboardPeriod::AllTime => "all",
+        }
+    }
+}
+
+/// `LeaderboardSort` (`packages/core` `copy.enum.ts`).
+/// CPY-42: what the leaderboard ranks by.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum LeaderboardSort {
+    #[serde(rename = "roi")]
+    Roi,
+    #[serde(rename = "pnl")]
+    Pnl,
+    #[serde(rename = "mdd")]
+    Mdd,
+    #[serde(rename = "winRate")]
+    WinRate,
+    #[serde(rename = "aum")]
+    Aum,
+    #[serde(rename = "copiers")]
+    Copiers,
+}
+
+impl LeaderboardSort {
+    /// Every value, in declaration order.
+    pub const ALL: &'static [LeaderboardSort] = &[
+        LeaderboardSort::Roi,
+        LeaderboardSort::Pnl,
+        LeaderboardSort::Mdd,
+        LeaderboardSort::WinRate,
+        LeaderboardSort::Aum,
+        LeaderboardSort::Copiers,
+    ];
+
+    /// The persisted string.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            LeaderboardSort::Roi => "roi",
+            LeaderboardSort::Pnl => "pnl",
+            LeaderboardSort::Mdd => "mdd",
+            LeaderboardSort::WinRate => "winRate",
+            LeaderboardSort::Aum => "aum",
+            LeaderboardSort::Copiers => "copiers",
+        }
+    }
+}
+
+/// `CopyMode` (`packages/core` `copy.enum.ts`).
+/// CPY-11: how mirrored orders are sized.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum CopyMode {
+    #[serde(rename = "fixed_amount")]
+    FixedAmount,
+    #[serde(rename = "fixed_ratio")]
+    FixedRatio,
+}
+
+impl CopyMode {
+    /// Every value, in declaration order.
+    pub const ALL: &'static [CopyMode] = &[CopyMode::FixedAmount, CopyMode::FixedRatio];
+
+    /// The persisted string.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            CopyMode::FixedAmount => "fixed_amount",
+            CopyMode::FixedRatio => "fixed_ratio",
+        }
+    }
+}
