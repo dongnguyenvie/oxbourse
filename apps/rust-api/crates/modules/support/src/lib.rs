@@ -27,7 +27,7 @@ use std::sync::Arc;
 
 use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
 
-use crate::app::{Components, Files, Members, Staff, UseCases};
+use crate::app::{Components, Files, Members, UseCases};
 use crate::domain::jobs::{MAIL, MailPayload};
 use oxb_infra_queue::HandlerOptions;
 
@@ -38,7 +38,6 @@ pub const NAME: &str = "support";
 pub struct Providers {
     pub files: Arc<dyn Files>,
     pub members: Arc<dyn Members>,
-    pub staff: Arc<dyn Staff>,
 }
 
 /// The support module, built once at boot by `oxb_app::modules::support`.
@@ -57,7 +56,6 @@ impl SupportModule {
                 jobs: deps.jobs.clone(),
                 files: providers.files,
                 members: providers.members,
-                staff: providers.staff,
                 audit: deps.audit.clone(),
                 mail: deps.mail.clone(),
                 limiter: deps.ratelimit.clone(),

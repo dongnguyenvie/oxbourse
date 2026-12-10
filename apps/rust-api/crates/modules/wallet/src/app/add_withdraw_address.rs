@@ -1,4 +1,5 @@
 use oxb_kernel_core::{AppError, ids};
+use oxb_kernel_http::MemberPrincipal;
 
 use super::{UseCases, member_uuid};
 use crate::domain::{
@@ -20,17 +21,17 @@ impl UseCases {
     /// added. The change flags the member's withdrawals `SECURITY_CHANGE` for 24 h (WAL-26).
     pub async fn add_withdraw_address(
         &self,
-        user_id: &str,
-        session_id: &str,
+        principal: &MemberPrincipal,
         input: AddWithdrawAddressInput,
     ) -> Result<WhitelistAddress, AppError> {
+        let user_id = principal.user_id.as_str();
         let member = member_uuid(user_id)?;
         let address = parse_address(input.address.trim()).ok_or_else(invalid_address)?;
         let label: String = input.label.trim().chars().take(LABEL_MAX).collect();
         if !self.registry().await?.chain_known(input.chain_id) {
             return Err(asset_not_found());
         }
-        self.require_step_up(user_id, session_id).await?;
+        self.guards.require_step_up(principal).await?;
         let now = self.clock.now();
         let mut tx = self.db.begin().await?;
         self.repo.lock_settings(tx.conn(), member, now).await?;

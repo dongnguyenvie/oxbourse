@@ -3,6 +3,7 @@
 
 pub mod errors;
 pub mod jobs;
+pub mod permissions;
 pub mod secrets;
 pub mod totp;
 
@@ -10,6 +11,7 @@ use chrono::{DateTime, Duration, Utc};
 use oxb_kernel_core::enums::AdminStatus;
 
 pub use errors::*;
+pub use permissions::*;
 pub use secrets::*;
 pub use totp::*;
 
@@ -165,7 +167,7 @@ impl Me {
             id: a.id.clone(),
             email: a.email.clone(),
             role: a.role.clone(),
-            permissions: oxb_mod_admin_port::permission_names(&a.role),
+            permissions: permission_names(&a.role),
             totp_enabled: a.totp_enabled_at.is_some(),
             must_change_password: a.must_change_password,
         }

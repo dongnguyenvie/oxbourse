@@ -22,7 +22,7 @@ use oxb_kernel_money::Amount;
 use oxb_kernel_platform::{Deps, Module, ModuleRouter};
 
 use crate::app::{Components, FaucetSettings, UseCases};
-pub use crate::app::{Funds, GrantPosting, Members, Providers, Staff};
+pub use crate::app::{Funds, GrantPosting, Members, Providers};
 use crate::domain::Caps;
 /// The ledger DTOs the `oxb_app` adapter of [`Funds`] builds its entry with.
 pub use oxb_mod_ledger_port as ledger_port;

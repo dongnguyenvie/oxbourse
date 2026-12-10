@@ -1,8 +1,8 @@
 //! The step-up mark of SEC-9: a verified step-up code marks the **session** that verified it as
 //! stepped up for [`STEP_UP_TTL`]. Another session of the same member, a hijacked one included,
-//! does not pass on it. Money-moving operations of other modules read the mark through
-//! [`StepUpProvider`] (adapted in `oxb_app`, ENG-583); the operations guarded in the kernel read
-//! it through [`StepUpGate`], bound into the shared guards. The mark lives in the cache.
+//! does not pass on it. Money-moving operations of every module check it through the shared guards
+//! (`Guards::require_step_up`), where [`StepUpGate`] is bound over [`StepUpProvider`]. The mark
+//! lives in the cache.
 
 use std::sync::Arc;
 use std::time::Duration;

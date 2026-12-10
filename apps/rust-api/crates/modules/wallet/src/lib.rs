@@ -25,7 +25,7 @@ use std::time::Duration;
 use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
 
 pub use crate::app::{
-    ChainGas, DepositCredit, Funds, Members, Providers, Staff, StepUp, Trades, WithdrawalCapture,
+    ChainGas, DepositCredit, Funds, Members, Providers, Trades, WithdrawalCapture,
 };
 use crate::app::{Components, ReconSettings, UseCases, WatchSettings};
 use crate::domain::DepositKeys;

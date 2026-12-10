@@ -5,7 +5,7 @@ use std::sync::Arc;
 use axum::extract::State;
 use oxb_kernel_core::PageInput;
 use oxb_kernel_core::enums::PermissionKey;
-use oxb_kernel_http::{AdminAuth, HttpResult, Json, PageInfoBody, Query};
+use oxb_kernel_http::{AdminAuth, HttpResult, Json, PageInfoBody, Query, RequestContext};
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 
@@ -60,9 +60,17 @@ pub struct AdminSupportRequestsResponse {
 pub(super) async fn admin_support_requests(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
+    ctx: RequestContext,
     Query(q): Query<AdminSupportRequestsQuery>,
 ) -> HttpResult<Json<AdminSupportRequestsResponse>> {
-    cases.require(&admin, PermissionKey::SupportRead)?;
+    cases
+        .require(
+            &admin,
+            &ctx,
+            "adminSupportRequests",
+            PermissionKey::SupportRead,
+        )
+        .await?;
     if !(1..=FIRST_MAX).contains(&q.first) {
         return Err(invalid("query.first", "expected number between 1 and 50").into());
     }
