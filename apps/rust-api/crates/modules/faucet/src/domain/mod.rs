@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use chrono::{DateTime, NaiveTime, Utc};
+use chrono::{DateTime, Utc};
 use oxb_kernel_core::AppError;
 use oxb_kernel_core::enums::FaucetGrantSource;
 use oxb_kernel_money::Amount;
@@ -81,12 +81,6 @@ pub struct AssetStats {
     pub grants: i64,
 }
 
-/// 00:00 UTC of `now`'s day: the start of the member's daily cap (FCT-10).
-#[must_use]
-pub fn day_start(now: DateTime<Utc>) -> DateTime<Utc> {
-    now.date_naive().and_time(NaiveTime::MIN).and_utc()
-}
-
 /// Checks `amount` against the caps (FCT-10, FCT-20): `used_today` is `None` for a staff grant,
 /// which has no daily cap. Refuses with `FAUCET_LIMIT_EXCEEDED` and the cap and what is left.
 pub fn check_caps(caps: Caps, amount: Amount, used_today: Option<Amount>) -> Result<(), AppError> {
@@ -105,7 +99,6 @@ pub fn check_caps(caps: Caps, amount: Amount, used_today: Option<Amount>) -> Res
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::TimeZone;
 
     const CAPS: Caps = Caps {
         per_request: Amount::from_minor(100),
@@ -129,15 +122,6 @@ mod tests {
         // staff: no daily cap, the per-request cap still holds
         assert!(check_caps(CAPS, a(100), None).is_ok());
         assert!(check_caps(CAPS, a(101), None).is_err());
-    }
-
-    #[test]
-    fn day_starts_at_utc_midnight() {
-        let now = Utc.with_ymd_and_hms(2026, 12, 9, 23, 59, 1).unwrap();
-        assert_eq!(
-            day_start(now),
-            Utc.with_ymd_and_hms(2026, 12, 9, 0, 0, 0).unwrap()
-        );
     }
 
     #[test]

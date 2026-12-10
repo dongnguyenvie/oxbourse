@@ -930,6 +930,12 @@
       "reject": "Reject",
       "approveTitle": "Approve withdrawal",
       "rejectTitle": "Reject withdrawal",
+      "replace": "Replace fee",
+      "fail": "Mark failed",
+      "replaceTitle": "Replace the transaction",
+      "failTitle": "Fail the withdrawal",
+      "replaceHint": "The same transaction is signed again with a higher fee and sent on the next pass.",
+      "failHint": "The held amount returns to the member. A signed withdrawal can be failed only once another transaction has used its nonce.",
       "reason": "Reason (shown to the member)",
       "dualHint": "a second approver is still needed",
       "columns": {
@@ -1504,7 +1510,7 @@
       "ADDRESS_NOT_WHITELISTED": "This address is not on your whitelist, or it is not usable yet (24 hours after adding).",
       "DEPOSIT_DISABLED": "Deposits of this asset are off right now.",
       "DEPOSIT_UNAVAILABLE": "Deposit addresses are unavailable right now. Try again later.",
-      "WITHDRAWALS_DISABLED_DEMO": "Withdrawals are disabled while demo mode is on.",
+      "WITHDRAWALS_DISABLED_DEMO": "Withdrawals are disabled on this demo deployment.",
       "ADDRESS_EXISTS": "This address is already in your list.",
       "WHITELIST_FULL": "Your list is full. Remove an address first.",
       "ASSET_NOT_FOUND": "This network is not available."

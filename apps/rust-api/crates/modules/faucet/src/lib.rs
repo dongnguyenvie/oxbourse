@@ -27,6 +27,31 @@ use crate::domain::Caps;
 /// The ledger DTOs the `oxb_app` adapter of [`Funds`] builds its entry with.
 pub use oxb_mod_ledger_port as ledger_port;
 
+/// Reads whether this deploy ever issued faucet money, for the wallet's withdrawal refusal
+/// (FCT-12).
+pub struct IssuedGrants {
+    db: oxb_kernel_db::Db,
+}
+
+impl IssuedGrants {
+    /// Wires the reader: no query.
+    #[must_use]
+    pub fn new(deps: &Deps) -> Self {
+        Self {
+            db: deps.db.clone(),
+        }
+    }
+
+    /// Whether any grant exists, whatever `DEMO_FAUCET_ENABLED` says now.
+    ///
+    /// # Errors
+    /// A database error.
+    pub async fn any(&self) -> Result<bool, oxb_kernel_core::AppError> {
+        use crate::app::Repository as _;
+        Ok(infra::PgStore.any_grant(self.db.conn()).await?)
+    }
+}
+
 /// The module name: the tag of its operations and its job lane.
 pub const NAME: &str = "faucet";
 

@@ -24,7 +24,7 @@ pub const IDEMPOTENCY_KEY_MAX: usize = 128;
 /// Characters of a rejection or failure reason.
 pub const REASON_MAX: usize = 500;
 
-/// The database label of a status (`wallet_withdrawal_status`).
+/// The database label of a status (`wallet_withdrawals.status`).
 pub fn status_label(s: WithdrawalStatus) -> &'static str {
     match s {
         WithdrawalStatus::Requested => "requested",
@@ -160,13 +160,6 @@ pub fn to_chain(amount: Amount, scale: u8, decimals: u8) -> Result<i128, AppErro
         }
         Ok(amount.minor() / div)
     }
-}
-
-/// The start of the UTC day of `now`: the daily limit counts withdrawals since then (WAL-28).
-pub fn day_start(now: DateTime<Utc>) -> DateTime<Utc> {
-    now.date_naive()
-        .and_hms_opt(0, 0, 0)
-        .map_or(now, |d| d.and_utc())
 }
 
 /// Whether `used` (the day's withdrawals of the asset, not rejected or failed) plus `amount`

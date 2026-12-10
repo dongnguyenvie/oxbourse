@@ -18,7 +18,7 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use chrono::{DateTime, TimeDelta, Utc};
-use oxb_app::adapters::{NoTrades, WalletAdmin, WalletAssets, WalletLedger};
+use oxb_app::adapters::{WalletAdmin, WalletAssets, WalletLedger, WalletLedgerTrades};
 use oxb_kernel_core::AppError;
 use oxb_kernel_testkit::{Arg, exec, fetch_i64, fetch_string};
 use oxb_mod_wallet::app::{
@@ -166,7 +166,6 @@ fn cases(app: &admin_common::App, node: Arc<FakeNode>) -> UseCases {
         signer: deps.signer.clone(),
         db: deps.db.clone(),
         clock: deps.clock.clone(),
-        jobs: deps.jobs.clone(),
         events: deps.events.clone(),
         audit: deps.audit.clone(),
         guards: deps.guards.clone(),
@@ -175,8 +174,9 @@ fn cases(app: &admin_common::App, node: Arc<FakeNode>) -> UseCases {
             funds: Arc::new(WalletLedger::new(deps)),
             step_up: Arc::new(Fresh),
             members: Arc::new(OldMembers),
-            trades: Arc::new(NoTrades),
+            trades: Arc::new(WalletLedgerTrades::new(deps)),
             staff: Arc::new(WalletAdmin),
+            faucet: Arc::new(oxb_app::adapters::WalletFaucet::new(deps)),
         },
     })
 }

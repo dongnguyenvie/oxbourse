@@ -196,6 +196,14 @@ impl Repository for PgStore {
         amount(&sum)
     }
 
+    async fn any_grant(&self, conn: Conn<'_>) -> Result<bool, DbError> {
+        let mut c = conn.acquire().await?;
+        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM faucet_grants)")
+            .fetch_one(&mut *c)
+            .await
+            .map_err(DbError::from_sqlx)
+    }
+
     async fn insert_grant(&self, conn: Conn<'_>, g: &Grant) -> Result<(), DbError> {
         let mut c = conn.acquire().await?;
         sqlx::query(

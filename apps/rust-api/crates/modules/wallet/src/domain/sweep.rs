@@ -10,7 +10,7 @@ use super::NetworkKind;
 /// Deposit addresses one pass of `wallet.sweep` considers, oldest unswept deposit first.
 pub const SWEEP_BATCH: i64 = 20;
 
-/// What a sweep-path transaction does (`wallet_sweep_kind`).
+/// What a sweep-path transaction does (`wallet_sweeps.kind`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SweepKind {
     /// A deposit address sends its balance of an asset to the hot wallet.
@@ -19,7 +19,7 @@ pub enum SweepKind {
     GasTopUp,
 }
 
-/// The states of a sweep-path transaction (`wallet_sweep_status`): `signed → broadcast →
+/// The states of a sweep-path transaction (`wallet_sweeps.status`): `signed → broadcast →
 /// confirmed` or `failed`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SweepStatus {
