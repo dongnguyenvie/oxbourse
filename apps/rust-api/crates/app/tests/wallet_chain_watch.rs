@@ -16,7 +16,7 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use oxb_app::adapters::{
-    NoTrades, WalletAdmin, WalletAssets, WalletAuth, WalletLedger, WalletUsers,
+    WalletAdmin, WalletAssets, WalletAuth, WalletLedger, WalletLedgerTrades, WalletUsers,
 };
 use oxb_infra_signer::KeyRef;
 use oxb_kernel_core::AppError;
@@ -177,7 +177,7 @@ fn cases(app: &admin_common::App, chain: Arc<FakeChain>) -> UseCases {
             funds: Arc::new(WalletLedger::new(deps)),
             step_up: Arc::new(WalletAuth::new(deps)),
             members: Arc::new(WalletUsers::new(deps)),
-            trades: Arc::new(NoTrades),
+            trades: Arc::new(WalletLedgerTrades::new(deps)),
             staff: Arc::new(WalletAdmin),
         },
     })
