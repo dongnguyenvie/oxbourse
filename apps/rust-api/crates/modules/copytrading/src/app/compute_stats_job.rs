@@ -4,7 +4,7 @@ use oxb_infra_queue::{JobError, JobResult};
 use oxb_kernel_core::AppError;
 use uuid::Uuid;
 
-use super::UseCases;
+use super::{CopierBook, UseCases};
 use crate::domain::stats::{self, EquityPoint, Period};
 use crate::infra::{self, StatsWrite};
 
@@ -31,13 +31,24 @@ impl UseCases {
         Ok(())
     }
 
+    /// AUM and copier count of a portfolio's active copy wallets (CPY-4).
+    async fn copier_book(&self, portfolio: Uuid) -> Result<CopierBook, AppError> {
+        let wallets = infra::copy_wallets::active_of_portfolio(self.db.conn(), portfolio).await?;
+        let aum = self.stats.wallets_equity(&wallets).await?;
+        Ok(CopierBook {
+            aum: i64::try_from(aum).map_err(|_| AppError::internal("copier AUM out of range"))?,
+            copiers: i32::try_from(wallets.len())
+                .map_err(|_| AppError::internal("copier count out of range"))?,
+        })
+    }
+
     async fn compute_stats_of(&self, portfolio: Uuid) -> Result<(), AppError> {
         let now = self.clock.now();
         let today = now.date_naive();
         let equity_now = self.stats.equity(portfolio).await?;
         infra::upsert_equity(self.db.conn(), portfolio, today, equity_now, now).await?;
         let days = self.stats.daily_facts(portfolio).await?;
-        let book = self.stats.copier_book(portfolio).await?;
+        let book = self.copier_book(portfolio).await?;
         let equity: Vec<EquityPoint> = infra::equity_since(
             self.db.conn(),
             portfolio,

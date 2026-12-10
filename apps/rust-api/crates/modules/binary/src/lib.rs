@@ -64,6 +64,28 @@ impl SettledStakes {
     }
 }
 
+/// Reads whether a member holds an open paper-book stake (PAP-6), for the paper reset; `oxb_app`
+/// forwards the paper module's `PaperStakes` here, so `binary_orders` is read only by this module
+/// (ENG-567).
+pub struct OpenPaperStakes;
+
+impl OpenPaperStakes {
+    /// Whether `member_id` has an `open` paper order, on the caller's transaction.
+    ///
+    /// # Errors
+    /// A database error.
+    pub async fn any(
+        &self,
+        tx: &mut oxb_kernel_db::Tx<'_>,
+        member_id: uuid::Uuid,
+    ) -> Result<bool, oxb_kernel_core::AppError> {
+        use crate::app::ViewRepository as _;
+        Ok(PgViewRepository
+            .open_paper_stake(tx.conn(), member_id)
+            .await?)
+    }
+}
+
 /// The module name: the tag of its operations and its job lane.
 pub const NAME: &str = "binary";
 

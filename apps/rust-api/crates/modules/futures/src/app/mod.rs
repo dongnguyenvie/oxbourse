@@ -4,6 +4,7 @@
 //! XAP-5) is in `gateway`, the projection and settlement of the perp events (FUT-13) in
 //! [`projector`], the private streams (XAP-20, XAP-21, FUT-17) in [`streams`].
 
+pub mod accounts;
 mod adjust_futures_margin;
 mod adl;
 mod admin_futures_funding_rates;

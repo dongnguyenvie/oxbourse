@@ -388,6 +388,49 @@ if (existsSync(migrationsDir)) {
       }
     }
   }
+  // crates/app is wiring only (ENG-580): its adapters map types and forward to a provider's `app`
+  // functions, so its src/ names no migrated table at all (ENG-567, ENG-583).
+  for (const [name, c] of crates) {
+    if (c.kind !== 'app') continue;
+    for (const f of rsFiles(join(c.dir, 'src'))) {
+      const lines = code(f);
+      const text = lines
+        .map(([, l]) => l)
+        .join('\n')
+        .split('#[cfg(test)]')[0];
+      const lineOf = (i) => lines[text.slice(0, i).split('\n').length - 1]?.[0] ?? 0;
+      const seen = new Set();
+      for (const m of text.matchAll(TABLE_USE)) {
+        const t = m[1];
+        if (!tables.has(t) || seen.has(t)) continue;
+        seen.add(t);
+        fail(
+          name,
+          `${rel(f)}:${lineOf(m.index)} queries table ${t}, owned by ${ownerOf(t) ?? 'no module'}`,
+          'an oxb_app adapter forwards to the owning module and runs no SQL of its own (ENG-567, ENG-583)',
+        );
+      }
+    }
+  }
+}
+
+// ---- Rule: oxb_app never reaches a module's infra (ENG-580, ENG-583) -------------------------
+
+// An adapter forwards to the provider's `app` functions; `oxb_mod_<m>::infra` in crates/app/src
+// is a provider's repository used from the wiring.
+const MODULE_INFRA = /\boxb_mod_\w+::infra\b/g;
+for (const [name, c] of crates) {
+  if (c.kind !== 'app') continue;
+  for (const f of rsFiles(join(c.dir, 'src'))) {
+    for (const [n, l] of code(f)) {
+      for (const m of l.matchAll(MODULE_INFRA))
+        fail(
+          name,
+          `${rel(f)}:${n}  ${m[0]}`,
+          "an oxb_app adapter calls the provider's `app` layer, never its `infra` (ENG-580, ENG-583)",
+        );
+    }
+  }
 }
 
 // ---- Report -----------------------------------------------------------------------------------

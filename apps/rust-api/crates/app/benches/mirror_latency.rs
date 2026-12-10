@@ -44,10 +44,9 @@ use oxb_kernel_core::{AppError, ids};
 use oxb_kernel_db::{Db, Tx};
 use oxb_mod_copytrading::app::{
     BATCH, CopyOrder, CopyPlaced, FillSource, Funding, MAX_BATCHES, MirrorEngine, MirrorVenue,
-    MoneyQuery, Sweep, UseCases, VenueFill, VenueMarket, WalletMoney,
+    MoneyQuery, StreamCursor, UseCases, VenueFill, VenueMarket, WalletMoney,
 };
 use oxb_mod_copytrading::domain::mirror::{MarketRules, Side};
-use oxb_mod_copytrading::infra::mirrors::CursorRow;
 use oxb_mod_ledger::Ledger;
 use oxb_mod_ledger_port::{
     AccountKey, Amount, Book, EntryKind, NewEntry, NewPosting, Owner, Side as LedgerSide,
@@ -99,7 +98,7 @@ impl MirrorVenue for BenchVenue {
     async fn lead_fills(
         &self,
         _account: Uuid,
-        cursors: &[CursorRow],
+        cursors: &[StreamCursor],
         _limit: i64,
     ) -> Result<Vec<VenueFill>, AppError> {
         let last = cursors.first().map_or(0, |c| c.last_seq);
@@ -124,6 +123,7 @@ impl MirrorVenue for BenchVenue {
     async fn lead_adl_fills(
         &self,
         _account: Uuid,
+        _after: Option<(chrono::DateTime<chrono::Utc>, String)>,
         _limit: i64,
     ) -> Result<Vec<VenueFill>, AppError> {
         Ok(Vec::new())
@@ -186,14 +186,18 @@ impl MirrorVenue for BenchVenue {
         self.real.fund(tx, moves).await
     }
 
-    async fn sweep(&self, sweeps: &[Sweep]) -> Result<(), AppError> {
+    async fn flat(&self, tx: &mut Tx<'_>, wallets: &[Uuid]) -> Result<Vec<Uuid>, AppError> {
         // a wallet holding a simulated position is not flat
-        let flat: Vec<Sweep> = sweeps
+        let free: Vec<Uuid> = wallets
             .iter()
-            .filter(|s| self.position(s.wallet).is_zero())
-            .cloned()
+            .copied()
+            .filter(|w| self.position(*w).is_zero())
             .collect();
-        self.real.sweep(&flat).await
+        self.real.flat(tx, &free).await
+    }
+
+    async fn unfund(&self, tx: &mut Tx<'_>, moves: &[Funding]) -> Result<(), AppError> {
+        self.real.unfund(tx, moves).await
     }
 
     async fn set_leverage(
