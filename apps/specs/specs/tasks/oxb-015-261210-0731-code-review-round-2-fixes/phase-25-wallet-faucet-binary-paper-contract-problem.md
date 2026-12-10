@@ -25,6 +25,11 @@ Plan: [OXB-15](./plan)
 
 Wallet, faucet, binary and paper operations list their refusals (step-up included), response names follow `FooBarResponse`, list operations follow `listFoo`, and the gate checks operation ids, admin paths and response names.
 
+## Notes from integration (2026-12-10)
+
+- `adminGetMmBot` answers `{ mmBot }`, but the start and stop operations answer a bare `MmBot`; wrap them the same way.
+- Spot `admin_mm_bot.rs` (`adminGetMmBot`) pages every fill and counts an unparsable quantity as 0: read the position from one aggregate query and surface parse errors instead.
+
 ## Spec
 
 ENG-58, ENG-62, ENG-592, SEC-9, FCT-10, BIN-21; behaviour the spec does not describe is written into it in the same commit (ENG-531).
