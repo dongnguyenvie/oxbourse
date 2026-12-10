@@ -171,6 +171,32 @@ fn event(e: &Event) -> EngineEvent {
     }
 }
 
+/// The place command of `order`: `PlaceUntil` its deadline when it has one (a gateway order,
+/// FUT-12: the engine rejects it `deadline_passed` when the log stores it later), else a plain
+/// `Place` (a fired conditional order, FUT-19).
+fn place_command(symbol: &str, order: &EngineOrder) -> Result<ShardCommand, AppError> {
+    let symbol = Symbol::new(symbol).map_err(AppError::internal)?;
+    let new = NewOrder {
+        id: OrderId(order.id),
+        member: member(order.member),
+        side: side(order.side),
+        kind: kind(order.kind),
+        // the record's stream sequence replaces it (SPT-23)
+        seq: Seq(0),
+    };
+    Ok(match order.deadline_ms {
+        Some(deadline_ms) => ShardCommand::PlaceUntil {
+            symbol,
+            order: new,
+            deadline_ms,
+        },
+        None => ShardCommand::Book {
+            symbol,
+            command: Command::Place(new),
+        },
+    })
+}
+
 fn answer(b: EventBatch) -> Answer {
     Answer {
         seq: b.seq,
@@ -214,6 +240,10 @@ impl Matching for FuturesMatching {
         Ok(commands.saturating_sub(events))
     }
 
+    async fn head(&self, shard: u32) -> Result<u64, AppError> {
+        self.log.last_seq(&cmd(shard)?).await.map_err(down)
+    }
+
     async fn open(&self, shard: u32, symbol: &str, spec: &MarketSpec) -> Result<u64, AppError> {
         let command = ShardCommand::Open {
             symbol: Symbol::new(symbol).map_err(AppError::internal)?,
@@ -230,15 +260,8 @@ impl Matching for FuturesMatching {
     }
 
     async fn place(&self, shard: u32, symbol: &str, order: &EngineOrder) -> Result<u64, AppError> {
-        let command = Command::Place(NewOrder {
-            id: OrderId(order.id),
-            member: member(order.member),
-            side: side(order.side),
-            kind: kind(order.kind),
-            // the record's stream sequence replaces it (SPT-23)
-            seq: Seq(0),
-        });
-        self.book(shard, &format!("perp.place.{}", order.id), symbol, command)
+        let command = place_command(symbol, order)?;
+        self.append(shard, &format!("perp.place.{}", order.id), &command)
             .await
     }
 
@@ -249,14 +272,8 @@ impl Matching for FuturesMatching {
         order: &EngineOrder,
         msg_id: &str,
     ) -> Result<u64, AppError> {
-        let command = Command::Place(NewOrder {
-            id: OrderId(order.id),
-            member: member(order.member),
-            side: side(order.side),
-            kind: kind(order.kind),
-            seq: Seq(0),
-        });
-        self.book(shard, msg_id, symbol, command).await
+        let command = place_command(symbol, order)?;
+        self.append(shard, msg_id, &command).await
     }
 
     async fn cancel(

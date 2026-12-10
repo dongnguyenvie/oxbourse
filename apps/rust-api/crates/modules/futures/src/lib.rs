@@ -21,10 +21,16 @@ pub mod infra;
 
 use std::sync::Arc;
 
-use oxb_kernel_platform::{BackgroundTask, Deps, Module, ModuleRouter};
+use oxb_infra_queue::HandlerOptions;
+use oxb_kernel_platform::{
+    BackgroundTask, Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError,
+};
 use oxb_mod_realtime_port::{Event, Source};
 
 use crate::app::{Audit, Book, Depth, Engine, Feeds, Funds, Matching, Risk, Signer, UseCases};
+use crate::domain::jobs::{
+    SWEEP_PENDING_ORDERS, SWEEP_PENDING_ORDERS_CRON, SWEEP_PENDING_ORDERS_SCHEDULE,
+};
 use crate::http::compat::Compat;
 
 /// What the module consumes of other modules, engines and services (ENG-583).
@@ -69,6 +75,7 @@ impl FuturesModule {
                 shards: deps.config.engine.shards.clone(),
                 max_inflight: deps.config.engine.max_inflight,
                 liq_fee_bps: deps.config.engine.liq_fee_bps,
+                place_ttl: deps.config.engine.futures_place_ttl,
             },
             providers.risk,
             providers.feeds,
@@ -128,6 +135,29 @@ impl Module for FuturesModule {
     /// The compat API: `/fapi/v1` and `/fapi/ws/<listenKey>` (XAP-30, XAP-31, XAP-36).
     fn extra_router(&self) -> Option<axum::Router> {
         Some(http::compat::router(self.compat.clone()))
+    }
+
+    /// `futures.sweep-pending-orders`, every minute (FUT-12).
+    fn jobs(&self, jobs: &mut JobRegistry, _outbox: &dyn EventRouter) -> Result<(), QueueError> {
+        {
+            let cases = self.cases.clone();
+            jobs.register_typed(
+                SWEEP_PENDING_ORDERS,
+                HandlerOptions::default(),
+                move |_payload: serde_json::Value, _job| {
+                    let cases = cases.clone();
+                    async move { cases.run_sweep_pending_orders().await }
+                },
+            )?;
+            jobs.schedule(
+                SWEEP_PENDING_ORDERS_SCHEDULE,
+                SWEEP_PENDING_ORDERS_CRON,
+                SWEEP_PENDING_ORDERS,
+                &serde_json::json!({}),
+            )?;
+        }
+        // gen:jobs
+        Ok(())
     }
 
     /// One projector per perp shard (FUT-13).

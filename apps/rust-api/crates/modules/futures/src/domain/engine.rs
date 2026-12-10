@@ -46,6 +46,11 @@ pub struct EngineOrder {
     pub member: Uuid,
     pub side: Side,
     pub kind: OrderKind,
+    /// The order's place deadline, ms since the Unix epoch (FUT-12, SPT-14): a gateway order's
+    /// place command carries it (`PlaceUntil`) and the engine rejects one the log stores after it
+    /// (`deadline_passed`), so it never reaches the book. `None` for a fired conditional order,
+    /// sent again under its message id until it is on the log (FUT-19).
+    pub deadline_ms: Option<u64>,
 }
 
 /// One fill (SPT-7 `Trade`), at the maker's price.
