@@ -31,157 +31,226 @@ short [phone-sized clip](docs/media/oxbourse-demo-mobile.mp4) too. Everything in
 | **Admin ledger** | **On a phone** |
 | ![A member's balances and ledger entries in the admin console](docs/media/screenshots/admin-ledger.jpg) | <img src="docs/media/screenshots/mobile-spot.jpg" alt="Spot trading on a phone" width="240"> |
 
-## Run the demo locally
+## Features at a glance
 
-Needs the [prerequisites](#prerequisites) below. The exchange runs as one process with a recorded
-price feed, the market-maker bot and the faucet, so it needs no exchange account and no chain node.
+| Area | What you get |
+| --- | --- |
+| **Spot** | Central limit order book with price-time priority; limit (GTC, IOC, FOK, post-only) and market orders, maker and taker fees |
+| **USDT-M perpetuals** | Leveraged futures with a mark price, funding and liquidation backed by an insurance fund |
+| **Binary options** | Up/Down rounds (1 or 5 minutes) with a fixed payout, locked and settled on the index price |
+| **Copy trading** | Follow a lead trader's futures positions by fixed amount or ratio, with take-profit, stop-loss and a max-loss stop |
+| **Wallet** | Spot, futures, binary and funding balances; Sepolia deposits and withdrawals; a demo faucet for test funds (while it is on, on-chain withdrawals are refused) |
+| **Admin console** | Members, markets, withdrawal approvals and the ledger; manual ledger adjustments need a second admin (four-eyes) |
+| **Accounts** | Email and password sign-in; emailed one-time codes are optional (`AUTH_EMAIL_CODE_ENABLED`) |
+| **Languages** | English (default) and Vietnamese |
 
-```bash
-pnpm install && pnpm generate
-docker compose -f docker-compose.dev.yml up -d
-cp apps/rust-api/.env.example apps/rust-api/.env
+Every balance change is a balanced, append-only journal entry in one double-entry ledger, and
+amounts are integers or decimals, never floating point.
 
-cd apps/rust-api
-export DEMO_FAUCET_ENABLED=true
-export MM_ENABLED=true MM_MEMBER_ID=0192a000-0000-7000-8000-0000000000aa MM_MAX_ORDERS_PER_SEC=100
-export MARKET_FEED=replay MARKET_REPLAY_FILE="$PWD/crates/infra/feeds/fixtures/demo.jsonl"
-export APP_ENCRYPTION_KEY="$(openssl rand -base64 32)"
-cargo run -p oxb_bin_cli -- migrate up
-cargo run -p oxb_bin_cli -- seed
-cargo run -p oxb_bin_single -- --mm-bot          # API on :7001
-```
+## Run it locally
 
-In a second terminal, from the repository root:
-
-```bash
-NUXT_PUBLIC_API_ENDPOINT=localhost:7001 pnpm --filter web dev     # :3001
-```
-
-Open <http://localhost:3001>, create an account with an email and a password, and use
-**Wallet → Top up (demo)** for test funds. For the admin console (`/admin`), set `ADMIN_EMAIL` and
-`ADMIN_PASSWORD` (12 characters or more) before the `seed` command.
-
-To record the video again (needs ffmpeg and `psql`; the steps are in
-[`scripts/demo-video`](scripts/demo-video/README.md)):
+There is no hosted site: Oxbourse runs on your machine or your own server. You need Docker,
+Node 24, pnpm 10 and Rust 1.99.1 (installed through rustup).
 
 ```bash
-pnpm demo:video
+docker compose -f docker-compose.dev.yml up -d && pnpm install && pnpm generate
+scripts/demo-api.sh                                              # API on :7001
+NUXT_PUBLIC_API_ENDPOINT=localhost:7001 pnpm --filter web dev    # second terminal, web on :3001
 ```
+
+Open <http://localhost:3001>, sign up with an email and a password, then use
+**Wallet → Top up (demo)**. The demo replays recorded prices, so it needs no exchange account, API
+key or chain node. Admin account, full setup, development and deployment:
+[`docs/getting-started.md`](docs/getting-started.md).
+
+## Market data
+
+Prices come from **free, public market data**: the trade streams of several major exchanges, over
+WebSocket, with no API key.
+
+- The **index price** of a symbol is the weighted median of the sources (equal weights by default).
+- A source that has gone quiet (**stale**) or strays too far from the others (**outlier**) is left
+  out of that tick.
+- A **circuit breaker** freezes the index when sources disagree or the price jumps; whatever depends
+  on it (binary settlement, funding, liquidation) pauses until it resets.
+- `MARKET_FEED=live` (default) reads the public streams; `MARKET_FEED=replay` plays a recorded file,
+  for offline demos.
+- The optional **market-maker bot** quotes the spot and perpetual books around the index, so a fresh
+  install has liquidity. It is meant for paper and demo use.
+
+The sources are listed in the
+[feed adapter table](apps/specs/specs/oxbourse/market-data.md#feed-adapters-feed-adapter-documentation);
+review each one's API terms before you enable it. Tuning (`INDEX_FEEDS`, `INDEX_WEIGHTS`,
+`INDEX_QUORUM`, `INDEX_STALE_MS`, `INDEX_OUTLIER_BPS`, `INDEX_MAX_JUMP_BPS`, `MARKET_FEED`) is
+documented in [`apps/rust-api/.env.example`](apps/rust-api/.env.example).
+
+## Architecture
+
+A Nuxt web app talks to a Rust API. Orders go through an event log to the matching engine; Postgres
+holds the ledger and is the system of record.
+
+```mermaid
+flowchart TB
+    web["Web app (Nuxt)<br/>trading + admin"] <-- "REST + WebSocket" --> api["API (Rust)"]
+    sources(["Public exchange trade feeds"]) --> md
+
+    api -- "order commands" --> log[("Event log<br/>NATS JetStream or in memory")]
+
+    subgraph engines["Engines"]
+        md["Market data<br/>index price"]
+        matching["Matching<br/>shards by symbol"]
+        risk["Risk<br/>mark, funding, liquidation"]
+        mm["Market-maker bot<br/>(optional)"]
+    end
+
+    subgraph writers["Background processing"]
+        ledgerw["Ledger writer<br/>spot settlement"]
+        worker["Worker<br/>jobs, projections, binary rounds,<br/>copy trading, wallet"]
+    end
+
+    log <--> engines
+    log --> writers
+
+    api --> pg[("Postgres<br/>accounts, orders, ledger")]
+    writers --> pg
+    api --> redis[("Redis<br/>cache, queue, pub/sub")]
+    matching -- snapshots --> s3[("S3 / MinIO<br/>snapshots, files")]
+    worker --> signer["Signer<br/>mock or remote"] --> chain(["EVM Sepolia"])
+```
+
+- **API**: one Rust crate per domain module (auth, spot, futures, binary, copy trading, wallet,
+  ledger, admin and more). It publishes the OpenAPI contract the web client is generated from.
+- **Matching engine**: pure and deterministic, with one order book per symbol. It reads commands
+  from the event log and writes events back, so replaying the log rebuilds the same books.
+- **Event log**: NATS JetStream, or an in-process log when everything runs in one process.
+- **Redis** is optional in a single process (in-memory drivers) and required in a cluster.
+- **Signer**: the only component that signs chain transactions. A mock with public test keys is for
+  development; production needs a remote signer or KMS.
+
+More detail: [`docs/rust-api-architecture.md`](docs/rust-api-architecture.md) and the
+[exchange spec](apps/specs/specs/oxbourse/exchange.md).
+
+## How an order flows
+
+A spot order, from the click to the updated balance:
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant A as API
+    participant P as Postgres
+    participant L as Event log
+    participant M as Matching shard
+    participant S as Ledger writer and projector
+
+    B->>A: Place order (REST)
+    A->>A: Check market rules and engine load
+    A->>P: One transaction: pending order + hold on funds
+    A->>L: Append command
+    L->>M: Command, in sequence
+    M->>M: Match (price-time priority)
+    M->>L: Events: accepted, trades, done
+    A-->>B: Accepted or rejected (or "pending" if slow)
+    L->>S: Events
+    S->>P: Post trade to ledger, release hold, update order
+    S-->>B: WebSocket: orders, trades, balances changed
+    B->>A: Re-read the new figures
+```
+
+If the funds are not there, the hold fails and nothing reaches the engine. Every ledger write has an
+idempotency key, so replaying events never pays twice. Public trades, order-book depth and candles
+are streamed over the same WebSocket.
+
+**The chain is only at the edges.** Trading, fees, funding and payouts are database entries, never
+transactions on chain. The chain is used for:
+
+- **Deposits**: each member gets an address; a watcher follows new blocks and credits the ledger
+  after enough confirmations.
+- **Withdrawals**: funds are held first, large requests wait for staff approval (two people above a
+  higher threshold), then the signer signs and the transaction is broadcast and tracked.
+- **Sweeps**: credited deposits are moved to the hot wallet.
+
+## Deploy and scale
+
+| | Single process | Cluster |
+| --- | --- | --- |
+| For | Demo, development, small install | Production |
+| Processes | `oxb_bin_single`: API, workers and engines together (`--mm-bot` adds the bot) | `oxb_bin_api --worker=false`, `oxb_bin_worker`, `oxb_bin_matching`, `oxb_bin_ledger_writer`, `oxb_bin_risk`, `oxb_bin_marketdata` |
+| Event log | In memory (default) or JetStream | JetStream (required) |
+| Cache, queue, pub/sub | In memory (default) or Redis | Redis (required) |
+| Engine snapshots | In memory, or S3 with JetStream | S3-compatible storage |
+
+```mermaid
+flowchart TB
+    lb["Load balancer"] --> a1["API"] & a2["API"] & a3["API ..."]
+    a1 & a2 & a3 --> bus[("Redis + NATS JetStream")]
+    bus --> w["Workers (one or more)"]
+    bus --> m["Matching<br/>shard 0, shard 1, ..."]
+    bus --> one["Ledger writer, risk,<br/>market data"]
+    a1 & a2 & a3 & w & one --> pg[("Postgres<br/>system of record")]
+```
+
+**Scales horizontally**
+
+- **API**: stateless; add replicas behind a load balancer. Each one fans market streams out to its
+  own WebSocket clients.
+- **Workers**: add processes; they share one queue, and a scheduled job runs once per tick.
+
+**Does not**
+
+- **One symbol's order book** has a single writer, which is what keeps matching deterministic.
+  `ENGINE_SHARDS` (for example `BTCUSDT=0,ETHUSDT=1`) assigns symbols to shards and each book runs
+  on its own thread; change the map only with the engine stopped.
+- **Ledger writer, risk and market data** are run as one process each.
+- **Postgres** is a single system of record; scale it as you would any Postgres.
+
+When the engine falls behind, the API refuses new orders (`ENGINE_BUSY`) instead of queueing without
+limit.
+
+**Docker**
+
+| File | What it is |
+| --- | --- |
+| [`docker-compose.yml`](docker-compose.yml) | `docker compose up --build`: the exchange API in one process with replayed prices and the bot, plus Postgres, Redis, NATS, MinIO, Mailpit, Prometheus and Grafana (no web app) |
+| [`docker-compose.dev.yml`](docker-compose.dev.yml) | Backing services for local development |
+| [`docker-compose.full-dev-deploy.yaml`](docker-compose.full-dev-deploy.yaml) | A starting point for a split API and worker deploy; it does not yet include JetStream or the engine processes that cluster mode needs |
+| [`deploy/Dockerfile.demo`](deploy/Dockerfile.demo) | Single-process image |
+| [`apps/rust-api/Dockerfile`](apps/rust-api/Dockerfile) | API, worker and CLI image (engine binaries are not in it yet) |
+| [`deploy/Dockerfile.web`](deploy/Dockerfile.web) | Web app image |
+
+## Repository layout
+
+```
+.
+├── apps
+│   ├── rust-api    # Rust backend: API, workers, engines (crates/{bins,engines,infra,kernel,modules})
+│   ├── web         # Nuxt member app and admin console
+│   └── specs       # Business and engineering specs, served as a site
+├── packages        # shared enums and helpers (core), email templates, tooling
+├── docs            # getting started, architecture, workflow, media
+├── deploy          # Dockerfiles, Prometheus and Grafana config
+└── scripts         # demo, setup, code generators and checks
+```
+
+## Stack
+
+| Layer | Technology |
+| --- | --- |
+| Backend | Rust · axum · utoipa (OpenAPI 3.1) · sqlx |
+| Web | Nuxt 4 (Vue 3) · shadcn-vue · Tailwind 4 · Orval |
+| Data | PostgreSQL · Redis · NATS JetStream · S3-compatible storage (MinIO in dev) |
+| Chain | EVM Sepolia testnet |
+| Observability | Prometheus · Grafana · OpenTelemetry |
+| Monorepo | Turborepo · pnpm workspaces |
 
 ## About the project
 
 Licence: [MIT](LICENSE). Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).
 Security reports: [SECURITY.md](SECURITY.md).
 
+- Run, develop and deploy: [`docs/getting-started.md`](docs/getting-started.md)
 - Product scope and releases: [`SUMMARY.md`](SUMMARY.md)
 - Exchange spec: [`apps/specs/specs/oxbourse/exchange.md`](apps/specs/specs/oxbourse/exchange.md)
-- Conventions (agent entry point): [`CLAUDE.md`](CLAUDE.md); other agents: [`AGENTS.md`](AGENTS.md)
-- How to work (setup, spec first, generators, gates, commits): [`docs/workflow.md`](docs/workflow.md)
+- How to work (spec first, generators, gates, commits): [`docs/workflow.md`](docs/workflow.md)
 - Where to find what: [`docs/codebase-summary.md`](docs/codebase-summary.md)
-
-## Stack
-
-| Layer    | Technology                                                                 |
-| -------- | -------------------------------------------------------------------------- |
-| API      | Rust · axum · utoipa (OpenAPI 3.1) · sqlx · PostgreSQL                      |
-| Web      | Nuxt 4 (Vue 3) · shadcn-vue · Tailwind 4 · Orval: web app, legal pages, admin console |
-| Specs    | Markdown spec hub (React + Vite)                                            |
-| Storage  | S3-compatible object storage for files (MinIO in dev)                      |
-| Monorepo | Turborepo · pnpm workspaces                                                 |
-
-## Structure
-
-```
-.
-├── apps
-│   ├── rust-api     # Rust REST API (port 7001)
-│   ├── web          # Nuxt: member app, legal pages, /admin (port 3001)
-│   └── specs        # Spec hub, markdown-only (port 3002)
-├── packages
-│   ├── core                 # @repo/core: enums and constants shared by api and web
-│   ├── email                # @repo/email: transactional email templates (React Email)
-│   ├── eslint-config
-│   ├── jest-config
-│   └── typescript-config
-├── docs             # architecture per app, workflow, code standards, design guidelines
-├── mockups          # boilerplate-redesign.html: visual reference for web
-└── scripts          # gen/ (pnpm gen), check-*.mjs, lint-spec.mjs, setup.mjs, worker-sync.sh
-```
-
-## Prerequisites
-
-- Node.js >= 24 (see `.nvmrc`: v24.22.1)
-- pnpm 10 (`packageManager` in `package.json`, 10.34.8); run `corepack enable` once so `pnpm` is that version
-- Rust 1.99.1 via rustup (`apps/rust-api/rust-toolchain.toml`); it is the MSRV, the same value as `rust-version` in `apps/rust-api/Cargo.toml` (OSS-8). `cargo install cargo-deny --locked` for the dependency gate (SEC-10)
-- Docker (for Postgres, Redis and Mailpit in dev; MinIO only for the offline fallback)
-
-## Setup
-
-```bash
-pnpm run setup                   # `pnpm setup` is a built-in pnpm command
-```
-
-`scripts/setup.mjs` copies the `.env.example` files, starts the dev services from
-`docker-compose.dev.yml`, installs dependencies, runs `pnpm generate` (core and email
-builds, the mail templates, `apps/rust-api/openapi.yaml`, the web service layer),
-applies the sqlx migrations and seeds the local database. Or step by step:
-
-```bash
-cp apps/rust-api/.env.example apps/rust-api/.env
-docker compose -f docker-compose.dev.yml up -d
-pnpm install
-pnpm generate
-pnpm --filter rust-api db:migrate
-pnpm --filter rust-api seed
-```
-
-Dev services:
-
-| Service  | Address                 | Credentials                     |
-| -------- | ----------------------- | ------------------------------- |
-| Postgres | `localhost:5432`        | `user` / `password`, db `oxbourse` |
-| Redis    | `localhost:6379`        | none                            |
-| Mailpit  | SMTP `localhost:1025`, inbox `localhost:8025` | none                  |
-
-Redis serves the Redis drivers: the cache, pub/sub and queue of the API run in memory unless
-`CACHE_DRIVER`, `PUBSUB_DRIVER` and `QUEUE_DRIVER` say `redis` (ENG-587, `docs/rust-api-architecture.md`). Point
-`apps/rust-api/.env` at the rest: `DATABASE_URL=postgresql://user:password@localhost:5432/oxbourse?sslmode=disable`.
-Every API variable is documented in [`apps/rust-api/.env.example`](apps/rust-api/.env.example).
-
-### Object storage (local MinIO)
-
-Files go to the local MinIO started by `docker-compose.dev.yml` (S3 API `http://localhost:9000`,
-console `http://localhost:9001`, `minioadmin` / `minioadmin`, dev only), bucket `oxbourse-files`
-(private: every read goes through a signed URL). `apps/rust-api/.env.example` already holds these
-values. Any S3-compatible store (AWS S3, Cloudflare R2, your own MinIO) works in production through
-the `S3_*` variables, whose values come from your secret store, never from the repo.
-
-## Development
-
-```bash
-pnpm dev                         # all apps
-
-pnpm --filter api dev            # :7001, API docs at /docs, contract at /openapi.yaml
-pnpm --filter web dev            # :3001
-pnpm --filter @repo/specs dev    # :3002 spec hub
-```
-
-## Checks
-
-No `build` and no tests in feature work (tests only in test tickets). Before a commit:
-
-```bash
-pnpm format && pnpm format:check
-pnpm gates:rust                  # the gates of the Rust API (fmt, clippy, check, structure, names, format)
-pnpm --filter web check-types
-pnpm typecheck:all               # all typechecks plus the lockfile, generated code, i18n, API-client, deps, errors and Rust gates
-pnpm lint:names                  # kebab-case file and folder names
-```
-
-Which other gate a change needs (i18n, spec, docs, generators): [`docs/workflow.md`](docs/workflow.md).
-
-## Deploy
-
-`docker-compose.full-dev-deploy.yaml` with `.env.deploy.example` runs the API image built from
-`apps/rust-api/Dockerfile` (a `migrate` service applies the sqlx migrations first) with Postgres and
-Redis (e.g. as a Portainer stack). The production hosting decision belongs to the launch milestone.
+- Conventions for coding agents: [`CLAUDE.md`](CLAUDE.md), [`AGENTS.md`](AGENTS.md)
