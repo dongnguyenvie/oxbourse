@@ -93,6 +93,7 @@ services:
       QUEUE_DRIVER: redis
       PORT: '7001'
       TRADING_MODE: paper
+      ENGINE_SHARDS: BTCUSDT=0,ETHUSDT=0,BTCUSDTPERP=0,ETHUSDTPERP=0
       MARKET_FEED: replay
       MARKET_REPLAY_FILE: /replay/ticks.jsonl
       S3_BUCKET: oxbourse-files
