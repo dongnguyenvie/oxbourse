@@ -1,3 +1,4 @@
+use chrono::{DateTime, Utc};
 use oxb_kernel_core::{AppError, FieldError, codes};
 use oxb_kernel_db::{ConstraintKind, DbError};
 use oxb_mod_ledger_port::{Amount, Book, EntryKind, NewHold, WalletType};
@@ -5,14 +6,14 @@ use rust_decimal::Decimal;
 use uuid::Uuid;
 
 use super::gateway::{position_of, risk_spec};
+use super::projector::reject_and_release;
 use super::streams::Outbox;
-use super::triggers::expire_unfilled_children;
 use super::{FuturesOrder, UseCases};
 use crate::domain::position::fee_on;
 use crate::domain::{
     ANSWER_TIMEOUT, Checked, EngineOrder, MAX_ORDER_ID, MarginOrder, Market, OrderKind,
     OrderRequest, OrderStatus, OrderType, Outcome, PlaceResult, PositionSide, Side, TimeInForce,
-    WorkingType, hold_reference, order_side_for_mode, place_result,
+    WorkingType, bookless_reason, hold_reference, order_side_for_mode, place_result,
 };
 use crate::infra::{self, NewOrderRow, OrderRow};
 
@@ -112,15 +113,17 @@ impl UseCases {
     /// XAP-5): the filters, then in one transaction the admission against the member's position
     /// and free collateral, the order row and its margin hold (with the rows and holds of its
     /// attached TP/SL), then for a `limit` / `market` order the place command on the symbol's perp
-    /// shard and the wait for its event record; a conditional order stays `untriggered` for the
-    /// risk service (FUT-19). A repeated key returns the order as it is now.
+    /// shard (`PlaceUntil` its deadline) and the wait for its event record; a conditional order
+    /// stays `untriggered` for the risk service (FUT-19). No answer within the timeout, or an
+    /// append whose outcome is unknown → the `pending` order with `answered = false`, its hold
+    /// kept (the projector or the sweep ends it). A repeated key returns the order as it is now.
     ///
     /// # Errors
     /// `UNKNOWN_SYMBOL`, `MARKET_HALTED`, `MARKET_REDUCE_ONLY`, `VALIDATION_FAILED`,
     /// `INVALID_TICK`, `INVALID_LOT`, `MIN_NOTIONAL`, `PRICE_BAND`, `NO_MARK_PRICE`,
     /// `REDUCE_ONLY_REJECTED`, `WOULD_IMMEDIATELY_TRIGGER`, `LEVERAGE_TOO_HIGH`,
-    /// `INSUFFICIENT_MARGIN`, `IDEMPOTENCY_CONFLICT`, `ENGINE_BUSY`, `ENGINE_UNAVAILABLE`, a
-    /// database error.
+    /// `INSUFFICIENT_MARGIN`, `IDEMPOTENCY_CONFLICT`, `ENGINE_BUSY`, `ENGINE_UNAVAILABLE` (before
+    /// the order is written), a database error.
     pub async fn place_futures_order(
         &self,
         input: PlaceFuturesOrderInput,
@@ -159,7 +162,7 @@ impl UseCases {
         }
         if r.order_type.is_conditional() {
             let (id, _) = match self
-                .insert_with_hold(&input, &market, shard, checked, (dual_side, side))
+                .insert_with_hold(&input, &market, shard, checked, (dual_side, side), None)
                 .await
             {
                 Ok(placed) => placed,
@@ -179,8 +182,16 @@ impl UseCases {
         self.ensure_not_busy(shard).await?;
         self.ensure_open(shard, &market).await?;
 
+        let deadline = self.place_deadline()?;
         let (id, lots) = match self
-            .insert_with_hold(&input, &market, shard, checked, (dual_side, side))
+            .insert_with_hold(
+                &input,
+                &market,
+                shard,
+                checked,
+                (dual_side, side),
+                Some(deadline),
+            )
             .await
         {
             Ok(placed) => placed,
@@ -197,6 +208,13 @@ impl UseCases {
                 lots,
                 tif: checked.tif,
             },
+            deadline_ms: Some(
+                u64::try_from(deadline.timestamp_millis()).map_err(AppError::internal)?,
+            ),
+        };
+        let pending = |stored: FuturesOrder| PlaceFuturesOrder {
+            order: stored,
+            answered: false,
         };
         let seq = match self
             .engine
@@ -206,40 +224,45 @@ impl UseCases {
         {
             Ok(seq) => seq,
             Err(e) => {
-                // never on the log: nobody else will release the hold
-                self.reject_unsent(id, "engine_unavailable").await?;
-                return Err(e);
+                // FUT-12: the outcome of a failed append is unknown (a lost ack may follow a stored
+                // command), so the hold stays and the order stays `pending`: the projector ends it
+                // if the command is on the log, the sweep of stale pending orders if it is not.
+                tracing::warn!(order = id, error = %e, "futures: place append outcome unknown");
+                return Ok(pending(self.stored(input.member_id, id).await?));
             }
         };
-        infra::set_command_seq(
+        // The projector stores it too (`OrderAccepted`); the sweep ends a `pending` order whose
+        // bookless record came before this write (FUT-12).
+        if let Err(e) = infra::set_command_seq(
             self.db.conn(),
             id,
             i64::try_from(seq).map_err(AppError::internal)?,
         )
-        .await?;
+        .await
+        {
+            tracing::warn!(order = id, error = %e, "futures: command sequence not stored");
+        }
 
-        let stored: FuturesOrder = infra::order(self.db.conn(), input.member_id, id)
-            .await?
-            .ok_or_else(|| AppError::internal("placed order vanished"))?
-            .into();
-        let Some(batch) = self
+        let stored = self.stored(input.member_id, id).await?;
+        let batch = match self
             .engine
             .matching
             .answer(shard, seq, ANSWER_TIMEOUT)
-            .await?
-        else {
-            return Ok(PlaceFuturesOrder {
-                order: stored,
-                answered: false,
-            });
+            .await
+        {
+            Ok(Some(batch)) => batch,
+            Ok(None) => return Ok(pending(stored)),
+            Err(e) => {
+                tracing::warn!(order = id, error = %e, "futures: answer not read");
+                return Ok(pending(stored));
+            }
         };
-        let result = match &batch.outcome {
-            Outcome::Events(events) => place_result(order_id, events),
-            other => {
-                let reason = match other {
-                    Outcome::UnknownSymbol => "unknown_symbol",
-                    _ => "malformed",
-                };
+        let result = match bookless_reason(&batch.outcome) {
+            None => match &batch.outcome {
+                Outcome::Events(events) => place_result(order_id, events),
+                _ => return Ok(pending(stored)),
+            },
+            Some(reason) => {
                 self.reject_unsent(id, reason).await?;
                 PlaceResult {
                     status: OrderStatus::Rejected,
@@ -253,6 +276,24 @@ impl UseCases {
             order: stored.answered(&market, &result, self.clock.now()),
             answered: true,
         })
+    }
+
+    /// The deadline of a place command written now (FUT-12): now plus `FUTURES_PLACE_TTL_S`, to
+    /// the millisecond the command carries, so the order row and the command hold the same
+    /// instant.
+    fn place_deadline(&self) -> Result<DateTime<Utc>, AppError> {
+        let ttl = chrono::Duration::from_std(self.engine.place_ttl).map_err(AppError::internal)?;
+        let at = (self.clock.now() + ttl).timestamp_millis();
+        DateTime::from_timestamp_millis(at)
+            .ok_or_else(|| AppError::internal("place deadline out of range"))
+    }
+
+    /// The stored order `id` of `member`.
+    async fn stored(&self, member: Uuid, id: i64) -> Result<FuturesOrder, AppError> {
+        Ok(infra::order(self.db.conn(), member, id)
+            .await?
+            .ok_or_else(|| AppError::internal("placed order vanished"))?
+            .into())
     }
 
     /// The order of a repeated key, or `IDEMPOTENCY_CONFLICT` for another payload under it.
@@ -287,6 +328,7 @@ impl UseCases {
         shard: u32,
         checked: Checked,
         (dual_side, position_side): (bool, PositionSide),
+        place_deadline: Option<DateTime<Utc>>,
     ) -> Result<(i64, u64), Insert> {
         let spec = risk_spec(market)?;
         let mut tx = self.db.begin().await.map_err(AppError::from)?;
@@ -397,6 +439,7 @@ impl UseCases {
                 parent_order_id: None,
                 position_side: position_side.as_str(),
                 now: self.clock.now(),
+                place_deadline,
             },
         )
         .await
@@ -445,19 +488,19 @@ impl UseCases {
     }
 
     /// Rejects an order whose command never reached a book and releases its hold; its attached
-    /// TP/SL expire (FUT-8).
+    /// TP/SL expire (FUT-8, FUT-12).
     pub(crate) async fn reject_unsent(&self, id: i64, reason: &str) -> Result<(), AppError> {
-        let now = self.clock.now();
         let mut tx = self.db.begin().await?;
         let mut outbox = Outbox::default();
-        if let Some(hold) = infra::reject_pending(&mut tx, id, reason, now).await? {
-            if let Some(hold_id) = hold {
-                self.funds
-                    .release(&mut tx, hold_id, &format!("futures:order:{id}:release"))
-                    .await?;
-            }
-            expire_unfilled_children(self.funds.as_ref(), &mut tx, &mut outbox, id, now).await?;
-        }
+        reject_and_release(
+            self.funds.as_ref(),
+            &mut tx,
+            &mut outbox,
+            id,
+            reason,
+            self.clock.now(),
+        )
+        .await?;
         tx.commit().await?;
         outbox.send(&self.realtime).await;
         Ok(())
@@ -586,6 +629,7 @@ impl UseCases {
                 parent_order_id: Some(parent),
                 position_side: position_side.as_str(),
                 now: self.clock.now(),
+                place_deadline: None,
             },
         )
         .await?;
