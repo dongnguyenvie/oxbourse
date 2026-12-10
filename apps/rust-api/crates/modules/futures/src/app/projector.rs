@@ -23,7 +23,7 @@ use oxb_kernel_db::{Db, Tx};
 use uuid::Uuid;
 
 use super::gateway::{market_of, minor, position_of, risk_spec};
-use super::risk_loop::reduce_only_excess_on;
+use super::risk_loop::excess_on;
 use super::streams::{Outbox, TradeUpdate};
 use super::triggers::{expire_armed_tp_sl, expire_unfilled_children, queue};
 use super::{
@@ -278,6 +278,26 @@ impl Projector {
             )));
         };
         let market = market_of(&row)?;
+        // a liquidation order is applied once (RSK-28): a later record carrying the same order id
+        // is its close stored twice, whose fills settle on neither side
+        let mut duplicates = BTreeSet::new();
+        for event in events {
+            if let EngineEvent::Accepted { order } = *event
+                && is_liquidation_order(order)
+                && !infra::record_liquidation_order(tx, stored_order_id(order), symbol, shard, seq)
+                    .await?
+            {
+                tracing::error!(
+                    alert = "futures_liquidation_duplicate",
+                    shard,
+                    seq,
+                    symbol,
+                    order = order & crate::domain::MAX_ORDER_ID,
+                    "futures projector: a liquidation close stored twice; its fills are not settled"
+                );
+                duplicates.insert(order);
+            }
+        }
         let mut touched = BTreeSet::new();
         for (index, event) in events.iter().enumerate() {
             match *event {
@@ -302,6 +322,9 @@ impl Projector {
                     expire_unfilled_children(self.funds.as_ref(), tx, outbox, id, now).await?;
                     touched.insert(id);
                 }
+                EngineEvent::Fill(f)
+                    if duplicates.contains(&f.maker_order)
+                        || duplicates.contains(&f.taker_order) => {}
                 EngineEvent::Fill(f) => {
                     self.fill(tx, outbox, cancels, &market, shard, seq, index, &f)
                         .await?;
@@ -364,6 +387,42 @@ impl Projector {
         index: usize,
         f: &Fill,
     ) -> Result<(), AppError> {
+        // the liquidation side settles reduce-only (RSK-25); the other side settles the same lots,
+        // so one side of a fill is never booked without the other
+        let liquidation = if is_liquidation_order(f.taker_order) {
+            Some((f.taker_member, f.taker_side))
+        } else if is_liquidation_order(f.maker_order) {
+            Some((f.maker_member, f.taker_side.opposite()))
+        } else {
+            None
+        };
+        let capped;
+        let f = match liquidation {
+            Some((member, side)) => {
+                let lots = self
+                    .liquidation_lots(tx, market, member, side, f.lots)
+                    .await?;
+                if lots == 0 {
+                    tracing::error!(alert = "futures_fill_unsettled", shard, seq, member_id = %member,
+                        symbol = %market.symbol, "futures projector: liquidation fill on a position it does not close; neither side settles");
+                    return Ok(());
+                }
+                if lots < f.lots {
+                    tracing::error!(alert = "futures_fill_unsettled", shard, seq, member_id = %member,
+                        symbol = %market.symbol, lots, "futures projector: liquidation fill larger than the position; both sides settle the position's size");
+                    let quote = market
+                        .spec()
+                        .map_err(|e| AppError::internal(format!("{}: {e}", market.symbol)))?
+                        .value(f.ticks, lots)
+                        .ok_or_else(|| AppError::internal("futures liquidation overflow"))?;
+                    capped = Fill { lots, quote, ..*f };
+                    &capped
+                } else {
+                    f
+                }
+            }
+            None => f,
+        };
         let now = self.clock.now();
         let maker = self
             .settle_any(
@@ -474,7 +533,7 @@ impl Projector {
     ) -> Result<Option<SideSettled>, AppError> {
         if is_liquidation_order(order) {
             return self
-                .settle_liquidation(tx, outbox, market, f, order, member, side, at)
+                .settle_liquidation(tx, (outbox, cancels), market, f, order, member, side, at)
                 .await;
         }
         let settled = self
@@ -486,7 +545,7 @@ impl Projector {
         {
             let row = super::hedge::lock_side(tx, member, market, position_side, 1).await?;
             let position = position_of(&row)?;
-            for id in reduce_only_excess_on(
+            for id in excess_on(
                 tx,
                 self.risk.as_ref(),
                 market,
@@ -512,13 +571,40 @@ impl Projector {
         Ok(Some(settled))
     }
 
+    /// The lots a liquidation order's fill side of `lots` settles (RSK-25 reduce-only): at most
+    /// the size of the position it closes (the side it trades against for a hedge member,
+    /// RSK-53); 0 on a flat position or one on the other side.
+    async fn liquidation_lots(
+        &self,
+        tx: &mut Tx<'_>,
+        market: &Market,
+        member: Uuid,
+        side: Side,
+        lots: u64,
+    ) -> Result<u64, AppError> {
+        let leverage = i32::try_from(market.default_leverage()).map_err(AppError::internal)?;
+        let position_side = super::hedge::side_of_direction(
+            tx,
+            member,
+            PositionSide::closed_by(side) == PositionSide::Long,
+        )
+        .await?;
+        let row = super::hedge::lock_side(tx, member, market, position_side, leverage).await?;
+        let before = position_of(&row)?;
+        if before.side() != Some(side.opposite()) {
+            return Ok(0);
+        }
+        Ok(lots.min(before.lots()))
+    }
+
     /// Settles one fill side of a liquidation order (RSK-25): the position and one `liquidation`
-    /// entry; a shortfall of the fund alerts staff (RSK-22).
+    /// entry; a shortfall of the fund alerts staff (RSK-22). The member's working orders the new
+    /// position leaves too large are cancelled once the record is committed (FUT-10, RSK-7).
     #[allow(clippy::too_many_arguments)]
     async fn settle_liquidation(
         &self,
         tx: &mut Tx<'_>,
-        outbox: &mut Outbox,
+        (outbox, cancels): (&mut Outbox, &mut Vec<Cancel>),
         market: &Market,
         f: &Fill,
         order_id: u64,
@@ -645,6 +731,17 @@ impl Projector {
                 now,
             )
             .await?;
+        }
+        for id in excess_on(
+            tx,
+            self.risk.as_ref(),
+            market,
+            (&after, position_side),
+            member,
+        )
+        .await?
+        {
+            cancels.push((market.symbol.clone(), id, member));
         }
         insurance_shortfall(&market.symbol, s.shortfall);
         Ok(Some(SideSettled {

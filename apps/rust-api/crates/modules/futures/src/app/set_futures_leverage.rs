@@ -80,11 +80,14 @@ impl UseCases {
         if !infra::insert_change(
             &mut tx,
             input.member_id,
-            &market.symbol,
-            &input.idempotency_key,
-            "leverage",
-            &added_total.to_string(),
-            Some(leverage),
+            &infra::NewChange {
+                symbol: &market.symbol,
+                key: &input.idempotency_key,
+                kind: "leverage",
+                amount: &added_total.to_string(),
+                leverage: Some(leverage),
+                position_side: PositionSide::Both.as_str(),
+            },
             now,
         )
         .await?

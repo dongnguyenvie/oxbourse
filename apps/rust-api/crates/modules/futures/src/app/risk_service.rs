@@ -473,7 +473,8 @@ async fn follow_marks(
         let positions = positions_of(cases, symbol).await?;
         let hedged = hedge::hedge_positions(cases, symbol).await?;
         // the closes an append left unknown, appended again first under their message ids
-        resend_unsent(log.as_ref(), state, symbol, (&positions, &hedged)).await?;
+        let applied = applied_unsent(cases, state, symbol).await?;
+        resend_unsent(log.as_ref(), state, symbol, (&positions, &hedged), &applied).await?;
         let holders = cases.cross_accounts(symbol).await?;
         let mut triggers = trigger_books(&cases.trigger_orders(symbol).await?);
         let price_tick = PriceTick {
@@ -742,16 +743,41 @@ impl TickRun<'_> {
     }
 }
 
+/// The orders in flight on `symbol` whose close no append stored that the projector recorded as
+/// applied (RSK-28): their first copy was stored after all.
+async fn applied_unsent(
+    cases: &UseCases,
+    state: &LiqState,
+    symbol: &str,
+) -> Result<BTreeSet<u64>, AppError> {
+    let ids: Vec<u64> = {
+        let liq = state.lock().await;
+        let Some(s) = liq.symbols.get(symbol) else {
+            return Ok(BTreeSet::new());
+        };
+        s.unsent()
+            .iter()
+            .map(|u| u.liquidation.order_id.0)
+            .collect()
+    };
+    if ids.is_empty() {
+        return Ok(BTreeSet::new());
+    }
+    cases.applied_liquidation_orders(symbol, &ids).await
+}
+
 /// Appends again, under their message ids, the cancel and close of every order in flight on
 /// `symbol` whose close no append stored (RSK-28); the log keeps each id once (EXC-21). An order
-/// whose position side is flat as stored (`positions`, `hedged`) is not appended again but ended:
-/// its first close was stored and settled, and a second copy past the log's duplicate window
-/// would only be refused at settlement (RSK-25 reduce-only).
+/// the projector recorded as applied (`applied`, `futures_liquidation_orders`), or whose position
+/// side is flat as stored (`positions`, `hedged`), is not appended again but ended: its first
+/// close was stored, and a second copy past the log's duplicate window would settle nothing
+/// (RSK-28).
 pub(super) async fn resend_unsent(
     log: &dyn EventLog,
     state: &LiqState,
     symbol: &str,
     (positions, hedged): (&BTreeMap<MemberId, Isolated>, &hedge::HedgePositions),
+    applied: &BTreeSet<u64>,
 ) -> Result<(), AppError> {
     let (unsent, shard, engine_symbol) = {
         let liq = state.lock().await;
@@ -768,9 +794,9 @@ pub(super) async fn resend_unsent(
             PositionSide::Short => hedged.short.get(&l.member),
         }
         .is_some_and(|p| p.position.direction().is_some());
-        if !open {
-            tracing::warn!(%symbol, order = l.order_id.0, side = sent.side.as_str(),
-                "risk: liquidation close not appended again: the position is closed");
+        if !open || applied.contains(&l.order_id.0) {
+            tracing::warn!(%symbol, order = l.order_id.0, side = sent.side.as_str(), open,
+                "risk: liquidation close not appended again: stored before, or the position is closed");
             let mut liq = state.lock().await;
             if let Some(s) = liq.symbols.get_mut(symbol) {
                 s.end_order(l.order_id);
