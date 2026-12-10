@@ -1656,6 +1656,7 @@
     "addresses": {
       "title": "Sổ địa chỉ rút",
       "description": "Lưu các địa chỉ bạn rút tới. Địa chỉ mới dùng được sau 24 giờ kể từ khi thêm, và mọi thay đổi đều được xác nhận bằng mã qua email.",
+      "descriptionPassword": "Lưu các địa chỉ bạn rút tới. Địa chỉ mới dùng được sau 24 giờ kể từ khi thêm, và mọi thay đổi đều được xác nhận bằng mật khẩu của bạn.",
       "onlyListed": "Chỉ rút tới địa chỉ trong danh sách này",
       "empty": "Chưa có địa chỉ nào được lưu.",
       "label": "Nhãn (không bắt buộc)",
@@ -1675,6 +1676,10 @@
     "estimate": {
       "label": "Tổng giá trị ước tính",
       "partial": "Tài sản chưa có giá thị trường không được tính."
+    },
+    "stepUp": {
+      "passwordLabel": "Mật khẩu",
+      "passwordPrompt": "Nhập mật khẩu của bạn để xác nhận."
     }
   },
   "chart": {

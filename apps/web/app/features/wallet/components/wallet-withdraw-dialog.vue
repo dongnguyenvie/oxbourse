@@ -22,6 +22,7 @@ import { useStepUp } from '../composables/use-step-up';
 import type { WalletState } from '../composables/use-wallet';
 import type { useWithdrawals } from '../composables/use-withdrawals';
 import WalletStepUpCode from './wallet-step-up-code.vue';
+import { useAuthMethods } from '~/features/auth';
 
 /**
  * XUI-6, WAL-20, SEC-9: withdraw from the funding wallet. Two steps: the form, then the email
@@ -34,6 +35,9 @@ const open = defineModel<boolean>('open', { required: true });
 const { t, locale } = useI18n();
 const walletError = useErrorMessage('wallet');
 const stepUp = useStepUp();
+// SEC-9: with codes off the step-up is a password re-entry
+const methods = useAuthMethods();
+const byPassword = computed(() => !methods.emailCode.value);
 
 const stage = ref<'form' | 'code'>('form');
 const assetId = ref('');
@@ -100,7 +104,7 @@ async function send(): Promise<boolean> {
 }
 
 async function askCode() {
-  if (await stepUp.request(locale.value === 'vi' ? 'vi' : 'en')) stage.value = 'code';
+  if (byPassword.value || (await stepUp.request(locale.value === 'vi' ? 'vi' : 'en'))) stage.value = 'code';
 }
 
 /** Form step: a fresh window sends at once; otherwise the member is emailed a code. */
@@ -113,8 +117,9 @@ async function next() {
   await askCode();
 }
 
-async function confirm(code: string) {
-  if (!(await stepUp.verify(code))) return;
+async function confirm(secret: string) {
+  const ok = byPassword.value ? await stepUp.verifyPassword(secret) : await stepUp.verify(secret);
+  if (!ok) return;
   await send();
 }
 </script>
@@ -125,7 +130,11 @@ async function confirm(code: string) {
       <DialogHeader>
         <DialogTitle>{{ $t('wallet.withdraw.title') }}</DialogTitle>
         <DialogDescription>
-          {{ stage === 'form' ? $t('wallet.withdraw.description') : $t('wallet.withdraw.codeSent') }}
+          {{
+            stage === 'form'
+              ? $t('wallet.withdraw.description')
+              : $t(byPassword ? 'wallet.stepUp.passwordPrompt' : 'wallet.withdraw.codeSent')
+          }}
         </DialogDescription>
       </DialogHeader>
 
@@ -199,6 +208,7 @@ async function confirm(code: string) {
       <WalletStepUpCode
         v-else
         :busy="busy"
+        :by-password="byPassword"
         :message="message"
         :submit-label="$t('wallet.withdraw.submit')"
         @submit="confirm"

@@ -18,6 +18,7 @@ import { Label } from '~/shared/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~/shared/ui/select';
 import { Skeleton } from '~/shared/ui/skeleton';
 import { Switch } from '~/shared/ui/switch';
+import { useAuthMethods } from '~/features/auth';
 import { useStepUp } from '../composables/use-step-up';
 import { useWithdrawAddresses } from '../composables/use-withdraw-addresses';
 import { isUsableAddress, isWalletAddress } from '../wallet-rules';
@@ -34,6 +35,9 @@ const { t, locale } = useI18n();
 const walletError = useErrorMessage('wallet');
 const book = useWithdrawAddresses();
 const stepUp = useStepUp();
+// SEC-9: with codes off the step-up is a password re-entry, and the copy says so
+const methods = useAuthMethods();
+const byPassword = computed(() => !methods.emailCode.value);
 const fmt = useFormat();
 
 type Change = () => Promise<ApiFailure | null>;
@@ -64,7 +68,8 @@ async function run(change: Change, done: () => void) {
   const result = await change();
   if (result?.code === ErrorCode.STEP_UP_REQUIRED) {
     stepUp.reset();
-    if (await stepUp.request(locale.value === 'vi' ? 'vi' : 'en')) waiting.value = { change, done };
+    if (byPassword.value || (await stepUp.request(locale.value === 'vi' ? 'vi' : 'en')))
+      waiting.value = { change, done };
     else failure.value = stepUp.failure.value;
     return;
   }
@@ -73,9 +78,11 @@ async function run(change: Change, done: () => void) {
   if (!result) done();
 }
 
-async function confirm(code: string) {
+async function confirm(secret: string) {
   const next = waiting.value;
-  if (!next || !(await stepUp.verify(code))) return;
+  if (!next) return;
+  const ok = byPassword.value ? await stepUp.verifyPassword(secret) : await stepUp.verify(secret);
+  if (!ok) return;
   waiting.value = null;
   await run(next.change, next.done);
 }
@@ -120,7 +127,9 @@ function remove(id: string) {
   <Card class="flex flex-col gap-4 p-4">
     <div class="flex flex-col gap-1">
       <h2 class="text-base font-semibold">{{ $t('wallet.addresses.title') }}</h2>
-      <p class="text-sm text-muted-foreground">{{ $t('wallet.addresses.description') }}</p>
+      <p class="text-sm text-muted-foreground">
+        {{ $t(byPassword ? 'wallet.addresses.descriptionPassword' : 'wallet.addresses.description') }}
+      </p>
     </div>
 
     <LoadError
@@ -222,10 +231,13 @@ function remove(id: string) {
       <DialogContent class="max-w-md rounded-xl">
         <DialogHeader>
           <DialogTitle>{{ $t('wallet.addresses.confirmTitle') }}</DialogTitle>
-          <DialogDescription>{{ $t('wallet.addresses.codeSent') }}</DialogDescription>
+          <DialogDescription>{{
+            $t(byPassword ? 'wallet.stepUp.passwordPrompt' : 'wallet.addresses.codeSent')
+          }}</DialogDescription>
         </DialogHeader>
         <WalletStepUpCode
           :busy="busy"
+          :by-password="byPassword"
           :message="codeMessage"
           :submit-label="$t('wallet.addresses.confirm')"
           @submit="confirm"
