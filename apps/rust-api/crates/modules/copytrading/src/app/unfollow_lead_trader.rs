@@ -110,16 +110,15 @@ impl UseCases {
         if let Ok(amount) = i64::try_from(funds)
             && amount > 0
         {
-            self.accounts
-                .refund(
-                    tx,
-                    wallet.copier_id,
-                    wallet.id,
-                    wallet.asset_id,
-                    amount,
-                    &format!("copy-refund:{}", wallet.id),
-                )
-                .await?;
+            self.pay_out(
+                tx,
+                wallet.copier_id,
+                wallet.id,
+                wallet.asset_id,
+                amount,
+                &format!("copy-refund:{}", wallet.id),
+            )
+            .await?;
         }
         Ok(copy_wallets::set_status(
             tx.conn(),

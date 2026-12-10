@@ -51,8 +51,28 @@ pub trait CopyAccounts: Send + Sync {
     /// A database error.
     async fn held(&self, wallet: Uuid, asset: Uuid) -> Result<(i128, i128), AppError>;
 
-    /// Moves `amount` minor units from the copy wallet back to the copier's futures wallet,
-    /// keyed `key` (LED-20).
+    /// The free funds (`available`) of the wallet's own futures account, in minor units.
+    ///
+    /// # Errors
+    /// A database error.
+    async fn free(&self, tx: &mut Tx<'_>, wallet: Uuid, asset: Uuid) -> Result<i128, AppError>;
+
+    /// Moves `amount` minor units from the wallet's futures account to its funds account
+    /// `copy:<walletId>`, keyed `key` (LED-20).
+    ///
+    /// # Errors
+    /// 422 `INSUFFICIENT_FUNDS`, a database error.
+    async fn sweep(
+        &self,
+        tx: &mut Tx<'_>,
+        wallet: Uuid,
+        asset: Uuid,
+        amount: i128,
+        key: &str,
+    ) -> Result<(), AppError>;
+
+    /// Moves `amount` minor units from the copy wallet's funds account to the futures wallet of
+    /// member `copier` (the copier, or the lead for a profit share), keyed `key` (LED-20).
     ///
     /// # Errors
     /// A database error.
@@ -157,6 +177,36 @@ impl CopyWallet {
 }
 
 impl UseCases {
+    /// Pays `amount` out of a copy wallet to `to`'s futures wallet, keyed `key` (CPY-14, CPY-15):
+    /// the free funds of the wallet's futures account join its funds account first (keyed
+    /// `copy-sweep:<walletId>:<key>:<amount>`), so the payout of `available` never takes the funds
+    /// account below zero.
+    pub(crate) async fn pay_out(
+        &self,
+        tx: &mut Tx<'_>,
+        to: Uuid,
+        wallet: Uuid,
+        asset: Uuid,
+        amount: i64,
+        key: &str,
+    ) -> Result<(), AppError> {
+        let free = self.accounts.free(tx, wallet, asset).await?;
+        if free > 0 {
+            self.accounts
+                .sweep(
+                    tx,
+                    wallet,
+                    asset,
+                    free,
+                    &format!("copy-sweep:{wallet}:{key}:{free}"),
+                )
+                .await?;
+        }
+        self.accounts
+            .refund(tx, to, wallet, asset, amount, key)
+            .await
+    }
+
     /// The view of a wallet row: its funds, what its positions hold and earn at the marks, and the
     /// profit shares paid (CPY-76). A closed wallet holds nothing.
     pub(crate) async fn wallet_view(

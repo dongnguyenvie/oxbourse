@@ -5,6 +5,7 @@ use chrono::{DateTime, Utc};
 use oxb_kernel_db::{Conn, DbError, Tx};
 use uuid::Uuid;
 
+pub mod accounts;
 pub mod compat;
 pub mod hedge;
 pub mod margin_type;
