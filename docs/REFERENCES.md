@@ -1,5 +1,7 @@
 # References for `templates/rust-app`
 
+<!-- check:docs absent: crates/goose crates/goose-cli apps/cli -->
+
 Shallow clones (2026-11-24), read only, none of their code run or copied verbatim.
 
 ## aaif-goose/goose (Rust agent, Electron UI)

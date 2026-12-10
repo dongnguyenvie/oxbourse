@@ -14,7 +14,7 @@ use oxb_mod_futures::app::accounts;
 use oxb_mod_ledger_port::{AccountKey, Owner, SubBalance};
 use uuid::Uuid;
 
-use super::copytrading_mirror::CopyBook;
+use super::copytrading_futures_mirror::CopyBook;
 
 /// The USDT asset: its id and scale, `None` when the registry has none.
 pub(crate) async fn usdt(assets: &AssetsReader) -> Result<Option<(Uuid, i16)>, AppError> {
