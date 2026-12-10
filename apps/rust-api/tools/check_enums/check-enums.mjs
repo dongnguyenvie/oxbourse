@@ -14,6 +14,25 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 const core = join(root, 'packages/core/src');
 const rustCore = join(root, 'apps/rust-api/crates/kernel/core/src');
 
+// CPY-5, CPY-6, CPY-15: the copy trading limits the web checks too.
+const COPY_LIMITS = [
+  ['COPY_MAX_LEVERAGE', 'domain/copy_wallet.rs', 'MAX_LEVERAGE'],
+  ['COPY_MAX_TAKE_PROFIT_BPS', 'domain/copy_wallet.rs', 'MAX_TAKE_PROFIT_BPS'],
+  ['COPY_MAX_LOSS_BPS', 'domain/copy_wallet.rs', 'MAX_LOSS_BPS'],
+  ['LEAD_NICKNAME_MIN', 'domain/mod.rs', 'NICKNAME_MIN'],
+  ['LEAD_NICKNAME_MAX', 'domain/mod.rs', 'NICKNAME_MAX'],
+  ['LEAD_BIO_MAX', 'domain/mod.rs', 'BIO_MAX'],
+  ['LEAD_MIN_ACCOUNT_AGE_DAYS', 'domain/mod.rs', 'LEAD_MIN_ACCOUNT_AGE_DAYS'],
+  ['LEAD_MIN_CLOSED_TRADES', 'domain/mod.rs', 'LEAD_MIN_CLOSED_TRADES'],
+  ['LEAD_MIN_BALANCE', 'domain/mod.rs', 'LEAD_MIN_BALANCE'],
+].map(([tsConst, file, rustConst]) => ({
+  name: tsConst,
+  tsFile: 'packages/core/src/constants/copy.constant.ts',
+  tsConst,
+  rustFile: `apps/rust-api/crates/modules/copytrading/src/${file}`,
+  rustConst,
+}));
+
 // { name, tsFile, tsConst, rustFile, rustConst }: a shared limit copied into Rust.
 const LIMITS = [
   {
@@ -30,6 +49,7 @@ const LIMITS = [
     rustFile: 'apps/rust-api/crates/modules/faucet/src/domain/mod.rs',
     rustConst: 'FAUCET_RATE_WINDOW_S',
   },
+  ...COPY_LIMITS,
 ];
 
 const failures = [];
@@ -100,8 +120,8 @@ for (const [, id, code] of rustCodes) {
 for (const l of LIMITS) {
   const ts = readFileSync(join(root, l.tsFile), 'utf8');
   const rs = readFileSync(join(root, l.rustFile), 'utf8');
-  const a = ts.match(new RegExp(`${l.tsConst}\\s*=\\s*([^;]+);`))?.[1];
-  const b = rs.match(new RegExp(`${l.rustConst}[^=]*=\\s*([^;]+);`))?.[1];
+  const a = ts.match(new RegExp(`\\b${l.tsConst}\\s*=\\s*([^;]+);`))?.[1];
+  const b = rs.match(new RegExp(`const ${l.rustConst}\\b[^=]*=\\s*([^;]+);`))?.[1];
   if (a === undefined || b === undefined) fail(`${l.name}: constant not found`);
   else if (Number(a.replace(/_/g, '')) !== Number(b.replace(/_/g, ''))) {
     fail(`${l.name}: core ${a.trim()}, Rust ${b.trim()}`);

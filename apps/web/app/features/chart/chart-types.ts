@@ -26,3 +26,12 @@ export interface ChartCandle {
 
 /** History loaded per view, under the 1500 candles a `candles` window may hold (MKD-11). */
 export const CANDLE_HISTORY_COUNT = 500;
+
+/**
+ * Whether a live frame belongs to a chart of `kind`: a symbol with both an index and a spot market
+ * gets both on `candles.<symbol>.<interval>`, and an index candle is the one with no volume
+ * (MKD-11, MKD-25, XUI-23).
+ */
+export function isFrameOfKind(candle: Pick<ChartCandle, 'volume'>, kind: CandleKind): boolean {
+  return kind === 'index' ? candle.volume === 0 : candle.volume > 0;
+}

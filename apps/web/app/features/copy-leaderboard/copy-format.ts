@@ -19,8 +19,3 @@ export function trend(value: string | number): 'up' | 'down' | 'flat' {
   const n = typeof value === 'number' ? value : BigInt(value);
   return n > 0 ? 'up' : n < 0 ? 'down' : 'flat';
 }
-
-export const LEADERBOARD_PERIODS = ['7d', '30d', '90d', 'all'] as const;
-export const LEADERBOARD_SORTS = ['roi', 'pnl', 'mdd', 'winRate', 'aum', 'copiers'] as const;
-export type LeaderboardPeriod = (typeof LEADERBOARD_PERIODS)[number];
-export type LeaderboardSort = (typeof LEADERBOARD_SORTS)[number];
