@@ -26,6 +26,18 @@ export const camel = (name) => {
 /** "badge-awards" → "Badge awards": a readable English default for titles and comments. */
 export const sentence = (name) => capitalize(words(name).join(' '));
 
+/**
+ * The member name of an enum value, which keeps the value itself as its wire string (ENG-512):
+ * UPPER_SNAKE (`winRate` → `WIN_RATE`, `support.read` → `SUPPORT_READ`); a count with a unit letter
+ * puts the unit first (`7d` → `D7`); any other leading digit gets a `V` (`2fa` → `V2FA`).
+ */
+export function enumMember(value) {
+  const counted = value.match(/^(\d+)([a-zA-Z])$/);
+  if (counted) return `${counted[2].toUpperCase()}${counted[1]}`;
+  const name = upperSnake(value.replace(/[^A-Za-z0-9]+/g, '_'));
+  return /^\d/.test(name) ? `V${name}` : name;
+}
+
 /** English singular of the last word, good enough for module → model names (`matches` → `match`). */
 export function singular(name) {
   const parts = words(name);
