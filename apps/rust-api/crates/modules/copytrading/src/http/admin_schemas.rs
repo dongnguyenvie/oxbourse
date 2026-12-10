@@ -2,30 +2,18 @@
 //! staff views of an application and a portfolio.
 
 use chrono::{DateTime, Utc};
-use oxb_kernel_core::AppError;
 use oxb_kernel_http::PageInfoBody;
 use serde::Serialize;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use super::schemas::{ApplicationStatus, PortfolioStatus, VisibilityChoice, invalid};
+use super::schemas::{ApplicationStatus, PortfolioStatus, VisibilityChoice};
 use crate::app::{AdminLeadApplication, AdminLeadPortfolio, Meta};
 
-/// Largest page size.
-const FIRST_MAX: i64 = 100;
+pub use oxb_kernel_core::paging::default_first;
 
-/// Page size when `first` is absent.
-pub fn default_first() -> i64 {
-    20
-}
-
-/// The page size within 1..=100.
-pub fn first(value: i64) -> Result<i64, AppError> {
-    if !(1..=FIRST_MAX).contains(&value) {
-        return Err(invalid("query.first", "expected number between 1 and 100"));
-    }
-    Ok(value)
-}
+/// The page size within 1..=100 (ENG-61).
+pub use oxb_kernel_core::paging::first;
 
 /// The `Meta` of a staff request, for the audit log.
 pub fn meta(ctx: oxb_kernel_http::RequestContext) -> Meta {

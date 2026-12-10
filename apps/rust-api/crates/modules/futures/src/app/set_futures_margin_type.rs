@@ -1,4 +1,5 @@
-use oxb_kernel_core::{AppError, codes};
+use crate::domain::errors;
+use oxb_kernel_core::AppError;
 use uuid::Uuid;
 
 use super::gateway::position_of;
@@ -69,10 +70,7 @@ impl UseCases {
                         .await?
                         .is_empty();
             if busy {
-                return Err(AppError::conflict(
-                    codes::MARGIN_TYPE_LOCKED,
-                    "close the position and cancel the open orders on this market first",
-                ));
+                return Err(errors::margin_type_locked());
             }
             infra::margin_type::set_margin_type(
                 &mut tx,

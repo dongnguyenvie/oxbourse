@@ -1,3 +1,4 @@
+use crate::domain::errors;
 use oxb_kernel_core::AppError;
 use uuid::Uuid;
 
@@ -19,7 +20,7 @@ impl UseCases {
         infra::latest_application(self.db.conn(), member_id)
             .await?
             .map(Application::from)
-            .ok_or_else(|| AppError::not_found("no lead application"))
+            .ok_or_else(errors::no_lead_application)
     }
 }
 

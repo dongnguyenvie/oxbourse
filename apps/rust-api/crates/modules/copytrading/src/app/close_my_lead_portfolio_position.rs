@@ -1,3 +1,4 @@
+use crate::domain::errors;
 use oxb_kernel_core::AppError;
 use rust_decimal::Decimal;
 use uuid::Uuid;
@@ -38,7 +39,7 @@ impl UseCases {
             .await?
             .into_iter()
             .find(|p| p.symbol == input.symbol && p.direction != "flat")
-            .ok_or_else(|| AppError::not_found("no open position on the symbol"))?;
+            .ok_or_else(errors::no_lead_position)?;
         let size = held
             .quantity
             .trim_start_matches('-')

@@ -4,6 +4,7 @@
 //! transaction, the re-hold of a member's open orders at a new leverage, and the resting
 //! reduce-only orders a position change leaves too large.
 
+use crate::domain::errors;
 use std::str::FromStr;
 
 use oxb_kernel_core::{AppError, codes};
@@ -359,10 +360,7 @@ impl UseCases {
                         .await
                         .map_err(|e| {
                             if e.code() == codes::INSUFFICIENT_FUNDS {
-                                AppError::bad_request(
-                                    codes::INSUFFICIENT_MARGIN,
-                                    "free collateral does not cover the open orders at this leverage",
-                                )
+                                errors::open_orders_not_covered()
                             } else {
                                 e
                             }

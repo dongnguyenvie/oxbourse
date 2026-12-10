@@ -3,18 +3,20 @@ title: "OXB-15.27 Shared HTTP helpers once in the kernel; module error lists; pa
 id: OXB-15.27
 kind: phase
 plan: OXB-15
-status: todo
+status: in-progress
 area: rust
 model: sonnet
 brainstorm: no
 priority: P2
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-15-27
 blocked_by: [OXB-15.25, OXB-15.26, OXB-15.2]
 specs: [ENG-61, ENG-585]
 created: 2026-12-10
-updated: 2026-12-10
+updated: "2026-12-10"
 order: 27
+started: "2026-12-10"
+started_at: "2026-12-10T06:04:58.777Z"
 ---
 
 # OXB-15.27 Shared HTTP helpers once in the kernel; module error lists; paging bounds
@@ -63,3 +65,6 @@ Helpers in `oxb_kernel_core` / `oxb_kernel_http`, call sites switched; `domain/e
 
 ## Notes
 
+## Log
+
+- 2026-12-10 todo → in-progress (Dong Nguyen)

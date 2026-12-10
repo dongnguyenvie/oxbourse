@@ -4,30 +4,20 @@
 
 use std::str::FromStr;
 
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::StatusCode;
 use chrono::{DateTime, Utc};
-use oxb_kernel_core::{AppError, FieldError};
-use oxb_kernel_http::{MemberAuth, PageInfoBody};
+use oxb_kernel_core::AppError;
+use oxb_kernel_http::PageInfoBody;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
-use uuid::Uuid;
 
 use crate::app::{FuturesBracket, FuturesMarket, FuturesOrder, FuturesPosition, FuturesTrade};
 use crate::domain::{
     MarginType, MarketStatus, OrderStatus, OrderType, PositionSide, Side, TimeInForce, WorkingType,
 };
 
-/// The `Idempotency-Key` header name (XAP-2).
-pub const IDEMPOTENCY_KEY: &str = "Idempotency-Key";
-
-/// Largest page size.
-pub const FIRST_MAX: i64 = 100;
-
-/// Default page size.
-pub fn default_first() -> i64 {
-    20
-}
+pub use oxb_kernel_core::paging::default_first;
 
 // `FuturesOrderSide` on the wire.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, ToSchema)]
@@ -622,17 +612,10 @@ pub fn answered_status(answered: bool) -> StatusCode {
 }
 
 /// A 422 on one field.
-pub fn invalid(location: &str, message: &str) -> AppError {
-    AppError::validation([FieldError::new(location, message)])
-}
+pub use oxb_kernel_core::validate::invalid;
 
 /// The caller's member id.
-pub fn member_id(auth: &MemberAuth) -> Result<Uuid, AppError> {
-    auth.0
-        .user_id
-        .parse()
-        .map_err(|_| AppError::internal("member id is not a uuid"))
-}
+pub use oxb_kernel_http::member_id;
 
 /// An order id path value: digits of a positive `i64`.
 pub fn order_id(location: &str, value: &str) -> Result<i64, AppError> {
@@ -673,31 +656,11 @@ pub fn required_symbol(location: &str, value: String) -> Result<String, AppError
     symbol(location, Some(value))?.ok_or_else(|| invalid(location, "required"))
 }
 
-/// The page size within 1..=100.
-pub fn first(value: i64) -> Result<i64, AppError> {
-    if !(1..=FIRST_MAX).contains(&value) {
-        return Err(invalid("query.first", "expected number between 1 and 100"));
-    }
-    Ok(value)
-}
+/// The page size within 1..=100 (ENG-61).
+pub use oxb_kernel_core::paging::first;
 
-/// The `Idempotency-Key` header: present, 1..=128 printable ASCII characters (XAP-2).
-pub fn idempotency_key(headers: &HeaderMap) -> Result<String, AppError> {
-    let location = "header.Idempotency-Key";
-    let value = headers
-        .get(IDEMPOTENCY_KEY)
-        .ok_or_else(|| invalid(location, "required"))?
-        .to_str()
-        .map_err(|_| invalid(location, "expected printable ASCII"))?;
-    let ok = (1..=128).contains(&value.len()) && value.bytes().all(|b| b.is_ascii_graphic());
-    if !ok {
-        return Err(invalid(
-            location,
-            "expected 1 to 128 printable ASCII characters",
-        ));
-    }
-    Ok(value.to_owned())
-}
+/// The `Idempotency-Key` header (XAP-2).
+pub use oxb_kernel_http::idempotency_key;
 
 /// The `Meta` of a staff request, for the audit log.
 pub fn meta(ctx: oxb_kernel_http::RequestContext) -> crate::app::Meta {

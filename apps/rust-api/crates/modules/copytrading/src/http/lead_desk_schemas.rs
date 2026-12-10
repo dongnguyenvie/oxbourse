@@ -2,7 +2,7 @@
 //! transfer bodies, the order choices on the wire (as in the futures operations) and the request
 //! helpers (the `Idempotency-Key` header, decimals, symbols).
 
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::StatusCode;
 use chrono::{DateTime, Utc};
 use oxb_kernel_core::AppError;
 use rust_decimal::Decimal;
@@ -403,22 +403,8 @@ pub fn answered_status(answered: bool) -> StatusCode {
     }
 }
 
-/// The `Idempotency-Key` header: required, 1 to 128 printable ASCII characters (XAP-2).
-pub fn idempotency_key(headers: &HeaderMap) -> Result<String, AppError> {
-    let location = "header.Idempotency-Key";
-    let value = headers
-        .get("idempotency-key")
-        .ok_or_else(|| invalid(location, "required"))?
-        .to_str()
-        .map_err(|_| invalid(location, "expected printable ASCII"))?;
-    if !(1..=128).contains(&value.len()) || !value.bytes().all(|b| b.is_ascii_graphic()) {
-        return Err(invalid(
-            location,
-            "expected 1 to 128 printable ASCII characters",
-        ));
-    }
-    Ok(value.to_owned())
-}
+/// The `Idempotency-Key` header (XAP-2).
+pub use oxb_kernel_http::idempotency_key;
 
 /// A decimal above zero.
 pub fn positive(location: &str, raw: &str) -> Result<Decimal, AppError> {

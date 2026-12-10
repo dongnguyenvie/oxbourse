@@ -1,7 +1,9 @@
 //! A member's perp order: the checks before the engine (FUT-11, FUT-12) and its state from the
 //! engine events (SPT-7, SPT-12).
 
-use oxb_kernel_core::{AppError, FieldError, codes};
+use super::errors::{self, order_filter as filter};
+use oxb_kernel_core::validate::invalid;
+use oxb_kernel_core::{AppError, codes};
 use rust_decimal::Decimal;
 
 use super::engine::EngineEvent;
@@ -257,14 +259,6 @@ pub struct Checked {
     pub stop_loss_ticks: Option<u64>,
 }
 
-fn filter(code: &'static str, message: &str) -> AppError {
-    AppError::bad_request(code, message.to_owned())
-}
-
-fn field(location: &str, message: &str) -> AppError {
-    AppError::validation([FieldError::new(location, message)])
-}
-
 fn tick_of(market: &Market, price: Decimal) -> Result<u64, AppError> {
     market.ticks(price).ok_or_else(|| {
         filter(
@@ -282,7 +276,7 @@ impl OrderRequest {
     /// `VALIDATION_FAILED` on `body.stopPrice`.
     pub fn require_stop_price(&self) -> Result<(), AppError> {
         if self.order_type.is_conditional() && self.stop_price.is_none() {
-            return Err(field(
+            return Err(invalid(
                 "body.stopPrice",
                 "required for a stop, stop-limit, take-profit or stop-loss order",
             ));
@@ -305,7 +299,7 @@ impl OrderRequest {
         if !conditional
             && (self.stop_price.is_some() || self.working_type.is_some() || self.close_position)
         {
-            return Err(field(
+            return Err(invalid(
                 "body.stopPrice",
                 "a limit or market order takes no stop price, working type nor closePosition",
             ));
@@ -316,27 +310,27 @@ impl OrderRequest {
                 OrderType::StopMarket | OrderType::TakeProfit | OrderType::StopLoss
             )
         {
-            return Err(field(
+            return Err(invalid(
                 "body.closePosition",
                 "a conditional market order only",
             ));
         }
         let attached = self.take_profit_price.is_some() || self.stop_loss_price.is_some();
         if attached && (self.order_type.is_tp_sl() || self.close_position) {
-            return Err(field(
+            return Err(invalid(
                 "body.takeProfitPrice",
                 "a take-profit, stop-loss or closePosition order takes no attached TP/SL",
             ));
         }
         let lots = match (self.quantity, self.close_position) {
             (Some(_), true) => {
-                return Err(field(
+                return Err(invalid(
                     "body.quantity",
                     "a closePosition order takes no quantity",
                 ));
             }
             (None, true) => 0,
-            (None, false) => return Err(field("body.quantity", "required")),
+            (None, false) => return Err(invalid("body.quantity", "required")),
             (Some(q), false) => market.lots(q).ok_or_else(|| {
                 filter(
                     codes::INVALID_LOT,
@@ -357,7 +351,7 @@ impl OrderRequest {
             OrderType::Limit | OrderType::StopLimit => {
                 let price = self
                     .price
-                    .ok_or_else(|| field("body.price", "required for a limit order"))?;
+                    .ok_or_else(|| invalid("body.price", "required for a limit order"))?;
                 let ticks = tick_of(market, price)?;
                 if price.saturating_mul(quantity) < market.min_notional {
                     return Err(filter(
@@ -389,7 +383,7 @@ impl OrderRequest {
             | OrderType::TakeProfit
             | OrderType::StopLoss => {
                 if self.price.is_some() || self.time_in_force.is_some() {
-                    return Err(field(
+                    return Err(invalid(
                         "body.price",
                         "a market order takes no price nor time in force",
                     ));
@@ -399,12 +393,7 @@ impl OrderRequest {
                 } else {
                     reference
                 };
-                let reference = reference.ok_or_else(|| {
-                    AppError::conflict(
-                        codes::NO_MARK_PRICE,
-                        "no mark or last price yet: place a limit order",
-                    )
-                })?;
+                let reference = reference.ok_or_else(errors::no_reference_price)?;
                 if !self.close_position && reference.saturating_mul(quantity) < market.min_notional
                 {
                     return Err(filter(
@@ -427,7 +416,7 @@ impl OrderRequest {
         };
         if conditional {
             let stop = self.stop_price.ok_or_else(|| {
-                field(
+                invalid(
                     "body.stopPrice",
                     "required for a stop, take-profit or stop-loss order",
                 )

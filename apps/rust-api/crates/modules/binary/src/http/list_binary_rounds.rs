@@ -1,18 +1,17 @@
 //! `listBinaryRounds`: `GET /v1/binary/rounds` (BIN-16).
 
+use oxb_kernel_core::paging::first;
 use std::sync::Arc;
 
 use axum::extract::State;
 use chrono::{DateTime, Utc};
+use oxb_kernel_core::PageInput;
 use oxb_kernel_core::paging::Page;
-use oxb_kernel_core::{AppError, FieldError, PageInput};
 use oxb_kernel_http::{HttpResult, Json, PageInfoBody, Query};
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 
 use crate::app::{BinaryRoundsFilter, RoundView, UseCases};
-
-const FIRST_MAX: i64 = 100;
 
 /// The status of a round (BIN-18).
 #[derive(Debug, Clone, Copy, Deserialize, Serialize, ToSchema)]
@@ -155,13 +154,7 @@ pub(super) async fn list_binary_rounds(
     State(cases): State<Arc<UseCases>>,
     Query(q): Query<ListBinaryRoundsQuery>,
 ) -> HttpResult<Json<PageBinaryRoundBody>> {
-    if !(1..=FIRST_MAX).contains(&q.first) {
-        return Err(AppError::validation([FieldError::new(
-            "query.first",
-            "expected number between 1 and 100",
-        )])
-        .into());
-    }
+    first(q.first)?;
     let filter = BinaryRoundsFilter {
         symbol: given(q.symbol),
         status: q.status.map(|s| s.as_str().to_owned()),

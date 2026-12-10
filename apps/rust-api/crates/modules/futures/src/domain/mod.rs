@@ -4,6 +4,7 @@
 pub mod adl;
 pub mod cross;
 pub mod engine;
+pub mod errors;
 pub mod hedge;
 pub mod jobs;
 pub mod market;

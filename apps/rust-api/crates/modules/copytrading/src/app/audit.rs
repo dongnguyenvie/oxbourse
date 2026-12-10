@@ -3,6 +3,8 @@
 use async_trait::async_trait;
 use oxb_kernel_core::AppError;
 use oxb_kernel_core::enums::PermissionKey;
+use oxb_kernel_core::validate::invalid;
+use oxb_kernel_core::validate::non_empty;
 use oxb_kernel_db::Tx;
 use oxb_kernel_http::{AdminPrincipal, GuardState, StaffCall};
 use oxb_mod_admin_port::StaffAction;
@@ -29,10 +31,6 @@ pub struct Meta {
 pub(crate) const ENTITY_APPLICATION: &str = "CopyLeadApplication";
 /// The audit `entity_type` of a lead portfolio.
 pub(crate) const ENTITY_PORTFOLIO: &str = "CopyLeadPortfolio";
-
-fn non_empty(s: &str) -> Option<String> {
-    (!s.is_empty()).then(|| s.to_owned())
-}
 
 /// The staff account id as a uuid.
 pub(crate) fn staff_id(admin: &AdminPrincipal) -> Result<Uuid, AppError> {
@@ -106,10 +104,7 @@ pub const REASON_MAX: usize = 500;
 pub(crate) fn reason(raw: &str) -> Result<String, AppError> {
     let t = raw.trim();
     if t.is_empty() || t.chars().count() > REASON_MAX {
-        return Err(AppError::validation([oxb_kernel_core::FieldError::new(
-            "body.reason",
-            "expected 1 to 500 characters",
-        )]));
+        return Err(invalid("body.reason", "expected 1 to 500 characters"));
     }
     Ok(t.to_owned())
 }

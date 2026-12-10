@@ -1,5 +1,6 @@
 //! `adminSupportRequests`: `GET /v1/admin/support-requests`.
 
+use oxb_kernel_core::paging::first;
 use std::sync::Arc;
 
 use axum::extract::State;
@@ -9,11 +10,9 @@ use oxb_kernel_http::{AdminAuth, HttpResult, Json, PageInfoBody, Query, RequestC
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 
-use super::schemas::{CategoryChoice, SupportRequest, SupportStatusChoice, invalid};
+use super::schemas::{CategoryChoice, SupportRequest, SupportStatusChoice};
 use crate::app::{RequestsPageInput, UseCases};
 use crate::domain::ListFilter;
-
-const FIRST_MAX: i64 = 100;
 
 // The query of `adminSupportRequests`.
 #[derive(Debug, Deserialize, IntoParams)]
@@ -71,9 +70,7 @@ pub(super) async fn admin_support_requests(
             PermissionKey::SupportRead,
         )
         .await?;
-    if !(1..=FIRST_MAX).contains(&q.first) {
-        return Err(invalid("query.first", "expected number between 1 and 50").into());
-    }
+    first(q.first)?;
     let page = cases
         .admin_support_requests(RequestsPageInput {
             filter: ListFilter {

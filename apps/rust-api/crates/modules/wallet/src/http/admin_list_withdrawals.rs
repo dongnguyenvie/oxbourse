@@ -1,5 +1,6 @@
 //! `adminListWithdrawals`: `GET /v1/admin/wallet/withdrawals` (XAD-30).
 
+use oxb_kernel_core::paging::first;
 use std::sync::Arc;
 
 use axum::extract::State;
@@ -9,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 
 use super::WITHDRAW_APPROVE;
-use super::schemas::{AdminWithdrawal, WithdrawalStatusChoice, invalid};
+use super::schemas::{AdminWithdrawal, WithdrawalStatusChoice};
 use crate::app::{AdminWithdrawalsInput, UseCases};
 
 // The query of `adminListWithdrawals`.
@@ -29,9 +30,7 @@ pub struct AdminListWithdrawalsQuery {
     status: Option<WithdrawalStatusChoice>,
 }
 
-fn default_first() -> i64 {
-    20
-}
+use oxb_kernel_core::paging::default_first;
 
 // The response of `adminListWithdrawals`: a page (ENG-61).
 #[derive(Debug, Serialize, ToSchema)]
@@ -60,9 +59,7 @@ pub(super) async fn admin_list_withdrawals(
     cases
         .require(&admin, &ctx, "adminListWithdrawals", WITHDRAW_APPROVE)
         .await?;
-    if !(1..=100).contains(&q.first) {
-        return Err(invalid("query.first", "expected number between 1 and 100").into());
-    }
+    first(q.first)?;
     let page = cases
         .admin_withdrawals(&AdminWithdrawalsInput {
             status: q.status.map(Into::into),

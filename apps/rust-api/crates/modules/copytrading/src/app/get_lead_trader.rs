@@ -1,5 +1,6 @@
 //! `getLeadTrader` (CPY-4, CPY-43).
 
+use crate::domain::errors;
 use chrono::{DateTime, Duration, NaiveDate, Utc};
 use oxb_kernel_core::AppError;
 use uuid::Uuid;
@@ -63,7 +64,7 @@ impl UseCases {
             .filter(|p| {
                 p.member_id == caller || (p.visibility == Visibility::Public.as_str() && !p.hidden)
             })
-            .ok_or_else(|| AppError::not_found("no such lead trader"))?;
+            .ok_or_else(errors::lead_trader_not_found)?;
         let rows = infra::stats_of(self.db.conn(), portfolio_id).await?;
         let since = self.clock.now().date_naive() - Duration::days(EQUITY_CHART_DAYS - 1);
         let equity = infra::equity_since(self.db.conn(), portfolio_id, since).await?;

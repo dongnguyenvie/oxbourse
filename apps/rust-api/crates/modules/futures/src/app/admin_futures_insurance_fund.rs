@@ -1,6 +1,7 @@
 //! `adminFuturesInsuranceFund` (XAD-32): the fund balance and the symbols paused to reduce-only
 //! (RSK-21, RSK-22).
 
+use crate::domain::errors;
 use oxb_kernel_core::AppError;
 use uuid::Uuid;
 
@@ -25,13 +26,7 @@ impl UseCases {
     /// The settle asset of the perps: the first market's, v1 settles in one asset (FUT-1).
     pub(crate) async fn fund_asset(&self) -> Result<FundAsset, AppError> {
         let rows = infra::markets(self.db.conn()).await?;
-        let first = rows.first().ok_or_else(|| {
-            AppError::new(
-                404,
-                oxb_kernel_core::codes::UNKNOWN_SYMBOL,
-                "no futures market",
-            )
-        })?;
+        let first = rows.first().ok_or_else(errors::no_market)?;
         Ok(FundAsset {
             id: first.settle_asset_id,
             code: first.settle_code.clone(),

@@ -1,5 +1,6 @@
 //! `adminLedgerEntries`: `GET /v1/admin/ledger/entries` (XAD-31).
 
+use oxb_kernel_core::paging::first;
 use std::sync::Arc;
 
 use axum::extract::State;
@@ -12,7 +13,7 @@ use utoipa::IntoParams;
 
 use super::admin_schemas::meta;
 use super::list_ledger_entries::PageLedgerHistoryItemBody;
-use super::schemas::{BookChoice, KindChoice, WalletChoice, given, invalid, uuid};
+use super::schemas::{BookChoice, KindChoice, WalletChoice, given, uuid};
 use crate::app::{ListLedgerEntriesFilter, UseCases};
 
 // The query of `adminLedgerEntries`; an empty string is no filter.
@@ -71,9 +72,7 @@ pub(super) async fn admin_ledger_entries(
             PermissionKey::ExchangeLedgerRead,
         )
         .await?;
-    if !(1..=100).contains(&q.first) {
-        return Err(invalid("query.first", "expected number between 1 and 100").into());
-    }
+    first(q.first)?;
     let member_id = uuid("query.memberId", &q.member_id)?;
     let filter = ListLedgerEntriesFilter {
         book: q.book.map_or(Book::Real, Into::into),

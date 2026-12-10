@@ -5,7 +5,7 @@ use std::sync::Arc;
 use axum::extract::State;
 use oxb_kernel_http::{HttpResult, Json, MemberAuth};
 
-use super::paper_account::{PaperAccountResponse, member_id};
+use super::paper_account::PaperAccountResponse;
 use crate::app::UseCases;
 
 #[utoipa::path(
@@ -25,7 +25,7 @@ pub(super) async fn reset_paper_account(
     State(cases): State<Arc<UseCases>>,
     MemberAuth(m): MemberAuth,
 ) -> HttpResult<Json<PaperAccountResponse>> {
-    let out = cases.reset_paper_account(member_id(&m.user_id)?).await?;
+    let out = cases.reset_paper_account(m.member_id()?).await?;
     Ok(Json(out.into()))
 }
 

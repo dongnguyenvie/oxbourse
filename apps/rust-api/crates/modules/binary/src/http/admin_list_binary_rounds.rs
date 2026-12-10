@@ -5,6 +5,7 @@ use std::sync::Arc;
 use axum::extract::State;
 use oxb_kernel_core::PageInput;
 use oxb_kernel_core::enums::PermissionKey;
+use oxb_kernel_core::paging::first;
 use oxb_kernel_http::{AdminAuth, HttpResult, Json, PageInfoBody, Query, RequestContext};
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
@@ -65,6 +66,7 @@ pub(super) async fn admin_list_binary_rounds(
             &meta(ctx),
         )
         .await?;
+    let first = first(q.first)?;
     let page = cases
         .admin_binary_rounds(
             RoundFilter {
@@ -72,7 +74,7 @@ pub(super) async fn admin_list_binary_rounds(
                 status: q.status.filter(|s| !s.is_empty()),
             },
             PageInput {
-                first: q.first,
+                first,
                 after: q.after,
             },
         )

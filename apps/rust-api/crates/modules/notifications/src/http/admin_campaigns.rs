@@ -1,10 +1,11 @@
 //! `adminCampaigns`: `GET /v1/admin/campaigns`.
 
+use oxb_kernel_core::paging::first;
 use std::sync::Arc;
 
 use axum::extract::State;
+use oxb_kernel_core::PageInput;
 use oxb_kernel_core::enums::PermissionKey;
-use oxb_kernel_core::{AppError, FieldError, PageInput};
 use oxb_kernel_http::{AdminAuth, HttpResult, Json, PageInfoBody, Query, RequestContext};
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
@@ -64,13 +65,7 @@ pub(super) async fn admin_campaigns(
             },
         )
         .await?;
-    if !(1..=100).contains(&q.first) {
-        return Err(AppError::validation([FieldError::new(
-            "query.first",
-            "expected number between 1 and 100",
-        )])
-        .into());
-    }
+    first(q.first)?;
     let page = cases
         .admin_campaigns(PageInput {
             first: q.first,

@@ -1,8 +1,10 @@
 //! Entities and rules of the paper module (no IO): the faucet amount, the cooldown and the moves
 //! that bring a member's paper USDT back to the faucet amount (PAP-1, PAP-5, PAP-6).
 
+pub mod errors;
+
 use chrono::{DateTime, Duration, Utc};
-use oxb_kernel_core::{AppError, codes};
+use oxb_kernel_core::AppError;
 use oxb_mod_ledger_port::{MemberBalance, SubBalance, WalletType};
 
 /// The asset of the paper book (PAP-5).
@@ -66,10 +68,7 @@ pub fn reset_moves(balances: &[MemberBalance], faucet: i128) -> Result<Vec<Move>
         .iter()
         .any(|b| b.sub_balance == SubBalance::Locked && b.balance.minor() != 0)
     {
-        return Err(AppError::conflict(
-            codes::OPERATION_IN_PROGRESS,
-            "paper funds are locked by open orders",
-        ));
+        return Err(errors::funds_locked());
     }
     let mut moves = Vec::new();
     let mut has_faucet_account = false;

@@ -1,5 +1,6 @@
 //! `listMyCopyWallets`: `GET /v1/copy/follows/me`.
 
+use oxb_kernel_core::paging::first;
 use std::sync::Arc;
 
 use axum::extract::State;
@@ -9,10 +10,8 @@ use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 
 use super::copy_wallet_schemas::CopyWalletBody;
-use super::schemas::{invalid, member_id};
+use super::schemas::member_id;
 use crate::app::UseCases;
-
-const FIRST_MAX: i64 = 100;
 
 // The query of `listMyCopyWallets`.
 #[derive(Debug, Deserialize, IntoParams)]
@@ -27,9 +26,7 @@ pub struct ListMyCopyWalletsQuery {
     after: Option<String>,
 }
 
-fn default_first() -> i64 {
-    20
-}
+use oxb_kernel_core::paging::default_first;
 
 // The response of `listMyCopyWallets`: a page (ENG-61).
 #[derive(Debug, Serialize, ToSchema)]
@@ -62,9 +59,7 @@ pub(super) async fn list_my_copy_wallets(
     auth: MemberAuth,
     Query(q): Query<ListMyCopyWalletsQuery>,
 ) -> HttpResult<Json<PageCopyWalletBody>> {
-    if !(1..=FIRST_MAX).contains(&q.first) {
-        return Err(invalid("query.first", "expected number between 1 and 100").into());
-    }
+    first(q.first)?;
     let page = cases
         .list_my_copy_wallets(
             member_id(&auth)?,

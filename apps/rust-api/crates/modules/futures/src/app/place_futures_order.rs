@@ -1,5 +1,7 @@
+use crate::domain::errors;
 use chrono::{DateTime, Utc};
-use oxb_kernel_core::{AppError, FieldError, codes};
+use oxb_kernel_core::validate::invalid;
+use oxb_kernel_core::{AppError, codes};
 use oxb_kernel_db::{ConstraintKind, DbError};
 use oxb_mod_ledger_port::{Amount, Book, EntryKind, NewHold, WalletType};
 use rust_decimal::Decimal;
@@ -98,19 +100,16 @@ fn hedge_request(
         } else {
             "one-way mode: absent or BOTH (RSK-53)"
         };
-        return Err(AppError::validation([FieldError::new(
-            "body.positionSide",
-            message,
-        )]));
+        return Err(invalid("body.positionSide", message));
     };
     if !side.is_hedge() {
         return Ok(side);
     }
     if request.reduce_only {
-        return Err(AppError::validation([FieldError::new(
+        return Err(invalid(
             "body.reduceOnly",
             "not used in hedge mode: an order that closes its position side is reduce-only (RSK-53)",
-        )]));
+        ));
     }
     request.reduce_only = side.closes(request.side);
     Ok(side)
@@ -326,10 +325,7 @@ impl UseCases {
                 .and_then(|p| p.parse::<Decimal>().ok());
         }
         if !same_request(&row, input, side, (attached[0], attached[1])) {
-            return Err(AppError::conflict(
-                codes::IDEMPOTENCY_CONFLICT,
-                "this Idempotency-Key was used for another order",
-            ));
+            return Err(errors::order_key_reused());
         }
         let order = FuturesOrder::from(row);
         let answered = order.status != OrderStatus::Pending;
@@ -355,10 +351,10 @@ impl UseCases {
             .map_err(AppError::from)?
             != dual_side
         {
-            return Err(AppError::validation([FieldError::new(
+            return Err(invalid(
                 "body.positionSide",
                 "the position mode changed: send the order again (RSK-53)",
-            )])
+            )
             .into());
         }
         let default_leverage =
@@ -390,10 +386,10 @@ impl UseCases {
             .await
             .map_err(AppError::from)?
         {
-            return Err(AppError::validation([FieldError::new(
+            return Err(invalid(
                 "body.type",
                 "the position already has one of this type: cancel it first (FUT-8)",
-            )])
+            )
             .into());
         }
         let admitted = self.risk.admit(
@@ -499,10 +495,10 @@ impl UseCases {
         if let Some(found) = self.repeat(input, side).await? {
             return Ok(found);
         }
-        Err(AppError::validation([FieldError::new(
+        Err(invalid(
             "body.clientOrderId",
             "already used by an open order",
-        )]))
+        ))
     }
 
     /// Rejects an order whose command never reached a book and releases its hold; its attached
@@ -540,10 +536,7 @@ impl UseCases {
             WorkingType::Last => market.last_price.and_then(|p| market.ticks(p)),
         };
         if price.is_some_and(|p| order_type.fires(side, p, stop)) {
-            return Err(AppError::bad_request(
-                codes::WOULD_IMMEDIATELY_TRIGGER,
-                "the stop price is already reached: the order would trigger at once",
-            ));
+            return Err(errors::would_immediately_trigger());
         }
         Ok(())
     }
@@ -579,10 +572,7 @@ impl UseCases {
             .await
             .map_err(|e| {
                 if e.code() == codes::INSUFFICIENT_FUNDS {
-                    AppError::bad_request(
-                        codes::INSUFFICIENT_MARGIN,
-                        "free collateral does not cover the order margin",
-                    )
+                    errors::order_margin_not_covered()
                 } else {
                     e
                 }
@@ -606,9 +596,9 @@ impl UseCases {
     ) -> Result<(), AppError> {
         let r = &input.request;
         let side = r.side.opposite();
-        let cap = market.market_cap(side, market.price(stop)).ok_or_else(|| {
-            AppError::bad_request(codes::INVALID_LOT, "the order size is too large")
-        })?;
+        let cap = market
+            .market_cap(side, market.price(stop))
+            .ok_or_else(errors::order_too_large)?;
         let value = market
             .spec()
             .map_err(|e| AppError::internal(format!("{}: {e}", market.symbol)))?

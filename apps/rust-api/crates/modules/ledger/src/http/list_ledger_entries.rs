@@ -1,5 +1,6 @@
 //! `listLedgerEntries`: `GET /v1/ledger/entries`.
 
+use oxb_kernel_core::paging::first;
 use std::sync::Arc;
 
 use axum::extract::State;
@@ -11,10 +12,8 @@ use oxb_mod_ledger_port::Book;
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 
-use super::schemas::{BookChoice, KindChoice, WalletChoice, given, invalid, member_id, uuid};
+use super::schemas::{BookChoice, KindChoice, WalletChoice, given, member_id, uuid};
 use crate::app::{ListLedgerEntries, ListLedgerEntriesFilter, UseCases};
-
-const FIRST_MAX: i64 = 100;
 
 // The query of `listLedgerEntries`; an empty string is no filter.
 #[derive(Debug, Deserialize, IntoParams)]
@@ -119,9 +118,7 @@ pub(super) async fn list_ledger_entries(
     auth: MemberAuth,
     Query(q): Query<ListLedgerEntriesQuery>,
 ) -> HttpResult<Json<PageLedgerHistoryItemBody>> {
-    if !(1..=FIRST_MAX).contains(&q.first) {
-        return Err(invalid("query.first", "expected number between 1 and 100").into());
-    }
+    first(q.first)?;
     let asset_id = given(q.asset_id)
         .map(|a| uuid("query.assetId", &a))
         .transpose()?;

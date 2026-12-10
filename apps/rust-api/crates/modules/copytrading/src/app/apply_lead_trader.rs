@@ -1,4 +1,5 @@
-use oxb_kernel_core::{AppError, FieldError, codes};
+use crate::domain::errors;
+use oxb_kernel_core::{AppError, FieldError};
 use uuid::Uuid;
 
 use super::{Application, UseCases, member_lock};
@@ -57,35 +58,22 @@ impl UseCases {
             .is_some()
         {
             tx.rollback().await?;
-            return Err(AppError::conflict(
-                codes::LEAD_ALREADY,
-                "the member already is a lead trader",
-            ));
+            return Err(errors::already_lead());
         }
         if infra::has_pending(tx.conn(), input.member_id).await? {
             tx.rollback().await?;
-            return Err(AppError::conflict(
-                codes::LEAD_APPLICATION_PENDING,
-                "an application is already waiting for staff",
-            ));
+            return Err(errors::application_pending());
         }
         if infra::nickname_taken(tx.conn(), &nickname, input.member_id).await? {
             tx.rollback().await?;
-            return Err(AppError::conflict(
-                codes::LEAD_NICKNAME_TAKEN,
-                "the nickname is taken",
-            ));
+            return Err(errors::nickname_taken());
         }
         let facts = self.eligibility.facts(input.member_id).await?;
         let age_days = (now - facts.account_created_at).num_days();
         let unmet = domain::unmet(age_days, facts.futures_balance_units, facts.closed_trades);
         if !unmet.is_empty() {
             tx.rollback().await?;
-            return Err(AppError::forbidden(
-                codes::LEAD_NOT_ELIGIBLE,
-                "the lead trader requirements are not met",
-            )
-            .with_details(unmet.into_iter().map(|m| FieldError::new("body", m))));
+            return Err(errors::not_eligible(unmet));
         }
         let row = infra::insert_application(
             tx.conn(),

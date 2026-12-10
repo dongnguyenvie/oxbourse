@@ -1,5 +1,6 @@
+use crate::domain::errors;
+use oxb_kernel_core::AppError;
 use oxb_kernel_core::enums::PermissionKey;
-use oxb_kernel_core::{AppError, codes};
 use oxb_kernel_http::AdminPrincipal;
 use uuid::Uuid;
 
@@ -53,12 +54,9 @@ impl UseCases {
                 .is_some();
             tx.rollback().await?;
             return Err(if exists {
-                AppError::conflict(
-                    codes::LEAD_APPLICATION_DECIDED,
-                    "the application is already decided",
-                )
+                errors::application_decided()
             } else {
-                AppError::not_found("no such application")
+                errors::application_not_found()
             });
         };
         self.record(

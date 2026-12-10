@@ -1,7 +1,6 @@
 //! The shapes several faucet operations share: the grant, its source and the stats; the
 //! `Idempotency-Key` header and amount parsing. Amounts are digit strings of minor units (EXC-12).
 
-use axum::http::HeaderMap;
 use chrono::{DateTime, Utc};
 use oxb_kernel_core::AppError;
 use oxb_kernel_core::enums::FaucetGrantSource;
@@ -12,29 +11,11 @@ use utoipa::ToSchema;
 use crate::app::{AdminGetFaucetStats, StatsAsset};
 use crate::domain::Grant;
 
-/// The idempotency header (XAP-2).
-pub const IDEMPOTENCY_KEY: &str = "Idempotency-Key";
-
 /// A 422 `VALIDATION_FAILED` on one field.
 pub use oxb_kernel_core::validate::invalid;
 
-/// The `Idempotency-Key` header: present, 1..=128 printable ASCII characters (XAP-2).
-pub fn idempotency_key(headers: &HeaderMap) -> Result<String, AppError> {
-    let location = "header.Idempotency-Key";
-    let value = headers
-        .get(IDEMPOTENCY_KEY)
-        .ok_or_else(|| invalid(location, "required"))?
-        .to_str()
-        .map_err(|_| invalid(location, "expected printable ASCII"))?;
-    let ok = (1..=128).contains(&value.len()) && value.bytes().all(|b| b.is_ascii_graphic());
-    if !ok {
-        return Err(invalid(
-            location,
-            "expected 1 to 128 printable ASCII characters",
-        ));
-    }
-    Ok(value.to_owned())
-}
+/// The `Idempotency-Key` header (XAP-2).
+pub use oxb_kernel_http::idempotency_key;
 
 /// A minor-unit amount in text, digits only and > 0.
 pub fn positive_amount(location: &str, text: &str) -> Result<Amount, AppError> {

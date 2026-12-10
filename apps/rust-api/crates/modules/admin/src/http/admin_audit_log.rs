@@ -1,5 +1,6 @@
 //! `adminAuditLog`: `GET /v1/admin/audit-log`.
 
+use oxb_kernel_core::paging::first;
 use std::sync::Arc;
 
 use axum::extract::State;
@@ -14,8 +15,6 @@ use utoipa::{IntoParams, ToSchema};
 use super::schemas::{caller, check_len, invalid};
 use super::staff_schemas::check_uuid;
 use crate::app::{AuditFilter, AuditRow, UseCases};
-
-const FIRST_MAX: i64 = 100;
 
 // The query of `adminAuditLog`; an empty string is no filter.
 #[derive(Debug, Deserialize, IntoParams)]
@@ -142,9 +141,7 @@ pub(super) async fn admin_audit_log(
             PermissionKey::AuditRead,
         )
         .await?;
-    if !(1..=FIRST_MAX).contains(&q.first) {
-        return Err(invalid("query.first", "expected number between 1 and 100").into());
-    }
+    first(q.first)?;
     let actor_id = given(q.actor_id);
     if let Some(id) = &actor_id {
         check_uuid("query.actorId", id)?;
