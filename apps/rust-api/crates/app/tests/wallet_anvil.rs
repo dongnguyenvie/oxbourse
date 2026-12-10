@@ -24,7 +24,7 @@ use std::time::Duration;
 
 use admin_common::{App, Resp};
 use oxb_app::adapters::{
-    NoTrades, WalletAdmin, WalletAssets, WalletAuth, WalletLedger, WalletUsers,
+    WalletAdmin, WalletAssets, WalletAuth, WalletLedger, WalletLedgerTrades, WalletUsers,
 };
 use oxb_infra_chain::{HttpTransport, RpcTransport};
 use oxb_infra_signer::KeyRef;
@@ -494,7 +494,7 @@ fn cases(app: &App, start_block: u64, tolerance: u64) -> UseCases {
             funds: Arc::new(WalletLedger::new(deps)),
             step_up: Arc::new(WalletAuth::new(deps)),
             members: Arc::new(WalletUsers::new(deps)),
-            trades: Arc::new(NoTrades),
+            trades: Arc::new(WalletLedgerTrades::new(deps)),
             staff: Arc::new(WalletAdmin),
         },
     })
