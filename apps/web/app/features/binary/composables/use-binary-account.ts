@@ -1,6 +1,6 @@
 import { formatMinor, toDisplay } from '@repo/core';
+import { storeToRefs } from 'pinia';
 import { onMounted, ref, computed } from 'vue';
-import { useState } from '#imports';
 import { createTransfer, listBalances } from '~/core/api/__generated__/member/ledger/ledger';
 import { listAssets } from '~/core/api/__generated__/member/assets/assets';
 import { claimPaperFunds, paperAccount } from '~/core/api/__generated__/member/paper/paper';
@@ -10,6 +10,7 @@ import type {
   PaperAccountResponse,
 } from '~/core/api/__generated__/member/models';
 import { errorFailure, type ApiFailure } from '~/core/api/api-errors';
+import { useBinaryStore } from '../binary-store';
 import { QUOTE_SCALE, type BinaryBook } from '../binary-types';
 
 const BOOK_KEY = 'oxb.binary.book';
@@ -20,7 +21,7 @@ const BOOK_KEY = 'oxb.binary.book';
  * and the paper faucet. Amounts are minor-unit digit strings, formatted through `bigint`.
  */
 export function useBinaryAccount() {
-  const book = useState<BinaryBook>('binary-book', () => 'paper');
+  const { book } = storeToRefs(useBinaryStore());
   const assetId = ref<string | null>(null);
   const binaryMinor = ref(0n);
   const fundingMinor = ref(0n);

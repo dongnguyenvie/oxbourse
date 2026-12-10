@@ -187,11 +187,12 @@ async function submit() {
           <Label for="net-contract">{{ $t('admin.assets.fields.contract') }}</Label>
           <Input
             id="net-contract"
-            v-model="draft.contractAddress"
+            :model-value="draft.contractAddress"
             class="font-mono text-xs"
             :disabled="editing"
             :placeholder="'0x' + '…'"
             autocomplete="off"
+            @update:model-value="draft.contractAddress = String($event).trim().toLowerCase()"
           />
           <p class="text-xs text-muted-foreground">{{ $t('admin.assets.fields.contractHint') }}</p>
         </div>

@@ -162,6 +162,8 @@ impl UseCases {
         })
         .await?;
         if let Some(seq) = placed.seq {
+            // the round's totals changed with the stake (BIN-25)
+            self.publish_round(placed.order.round_id).await;
             self.publish_order(placed.order.id, seq).await;
         }
         Ok(placed)

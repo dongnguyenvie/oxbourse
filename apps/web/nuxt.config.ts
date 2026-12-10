@@ -132,6 +132,10 @@ export default defineNuxtConfig({
       'admin/copy-trading': false,
       'app/copy/index': false,
       'app/copy/[portfolioId]': false,
+      'app/copy/me': false,
+      'app/copy/lead': false,
+      'admin/binary': false,
+      'admin/assets': false,
     },
     langDir: 'locales',
     locales: [

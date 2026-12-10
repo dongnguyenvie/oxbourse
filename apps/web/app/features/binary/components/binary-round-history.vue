@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BinaryRoundStatus } from '@repo/core';
 import { useFormat } from '~/shared/composables/use-format';
 import { Badge } from '~/shared/ui/badge';
 import { formatPrice } from '../binary-format';
@@ -10,7 +11,7 @@ const fmt = useFormat();
 
 /** `up`, `down`, `tie` or `void`, from the two prices as decimal strings (BIN-12). */
 function result(round: BinaryRoundRow): 'up' | 'down' | 'tie' | 'void' {
-  if (round.status === 'void' || !round.openPrice || !round.closePrice) return 'void';
+  if (round.status === BinaryRoundStatus.VOID || !round.openPrice || !round.closePrice) return 'void';
   const [a = '0', b = '0'] = [round.openPrice, round.closePrice];
   const scale = Math.max(a.split('.')[1]?.length ?? 0, b.split('.')[1]?.length ?? 0);
   const digits = (p: string) =>

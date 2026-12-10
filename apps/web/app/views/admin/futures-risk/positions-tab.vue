@@ -76,7 +76,10 @@ onMounted(() => {
         <TableRow v-for="r in rows" :key="`${r.memberId}:${r.position.symbol}:${r.position.positionSide}`">
           <TableCell class="font-mono text-xs">{{ r.memberId }}</TableCell>
           <TableCell>{{ r.position.symbol }}</TableCell>
-          <TableCell>{{ formatEnum('admin.futuresRisk.enums.direction', r.position.direction) }}</TableCell>
+          <!-- the label keys are upper case, whatever case the value comes in -->
+          <TableCell>{{
+            formatEnum('admin.futuresRisk.enums.direction', r.position.direction.toUpperCase())
+          }}</TableCell>
           <TableCell>{{ formatEnum('admin.futuresRisk.enums.marginType', r.position.marginType) }}</TableCell>
           <TableCell class="text-right font-mono tabular-nums">{{ r.position.quantity }}</TableCell>
           <TableCell class="text-right font-mono tabular-nums">{{ r.position.entryPrice ?? '—' }}</TableCell>

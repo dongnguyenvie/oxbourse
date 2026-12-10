@@ -1411,7 +1411,33 @@
   "app": {
     "home": {
       "title": "Trang chủ",
-      "welcome": "Chào mừng đến với Oxbourse. Tiếp tục từ nơi bạn đã dừng."
+      "welcome": "Chào mừng đến với Oxbourse. Tiếp tục từ nơi bạn đã dừng.",
+      "links": {
+        "spot": {
+          "title": "Giao dịch giao ngay",
+          "body": "Mua và bán BTC trên sổ lệnh."
+        },
+        "futures": {
+          "title": "Hợp đồng tương lai",
+          "body": "Giao dịch hợp đồng vĩnh cửu USDT có đòn bẩy."
+        },
+        "binary": {
+          "title": "Quyền chọn nhị phân",
+          "body": "Đoán Tăng hoặc Giảm trong vòng 1 và 5 phút."
+        },
+        "copy": {
+          "title": "Sao chép giao dịch",
+          "body": "Tự động theo một trader dẫn dắt."
+        },
+        "wallet": {
+          "title": "Ví",
+          "body": "Số dư, chuyển tiền, nạp và rút."
+        },
+        "faucet": {
+          "title": "Vòi thử demo",
+          "body": "Nạp tiền thử miễn phí vào ví của bạn."
+        }
+      }
     },
     "wallet": {
       "title": "Ví"
