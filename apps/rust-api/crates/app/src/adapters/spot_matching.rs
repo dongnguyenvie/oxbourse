@@ -22,7 +22,7 @@ use oxb_mod_spot::domain::{
 };
 use uuid::Uuid;
 
-use crate::matching::SPOT_ENGINE;
+use oxb_mod_spot::app::matching_service::{SPOT_ENGINE, engine_busy};
 
 /// The event log as the spot module's [`Matching`].
 pub struct SpotMatching {
@@ -130,10 +130,12 @@ fn reject_reason(r: RejectReason) -> &'static str {
     match r {
         RejectReason::DuplicateOrder => "duplicate_order",
         RejectReason::ZeroSize => "zero_size",
+        RejectReason::ZeroPrice => "zero_price",
         RejectReason::Overflow => "overflow",
         RejectReason::PostOnlyWouldTake => "post_only_would_take",
         RejectReason::FokUnfillable => "fok_unfillable",
         RejectReason::NoLiquidity => "no_liquidity",
+        RejectReason::DeadlinePassed => "deadline_passed",
     }
 }
 
@@ -219,10 +221,14 @@ impl Answers for SpotAnswers {
 
 #[async_trait]
 impl Matching for SpotMatching {
-    async fn backlog(&self, shard: u32) -> Result<u64, AppError> {
-        let commands = self.log.last_seq(&cmd(shard)?).await.map_err(down)?;
-        let events = self.log.last_seq(&evt(shard)?).await.map_err(down)?;
-        Ok(commands.saturating_sub(events))
+    async fn busy(&self, shard: u32, max_inflight: usize) -> Result<bool, AppError> {
+        engine_busy(self.log.as_ref(), SPOT_ENGINE, shard, max_inflight)
+            .await
+            .map_err(down)
+    }
+
+    async fn head(&self, shard: u32) -> Result<u64, AppError> {
+        self.log.last_seq(&cmd(shard)?).await.map_err(down)
     }
 
     async fn open(&self, shard: u32, symbol: &str, spec: &MarketSpec) -> Result<u64, AppError> {
@@ -241,15 +247,19 @@ impl Matching for SpotMatching {
     }
 
     async fn place(&self, shard: u32, symbol: &str, order: &EngineOrder) -> Result<u64, AppError> {
-        let command = Command::Place(NewOrder {
-            id: OrderId(order.id),
-            member: member(order.member),
-            side: side(order.side),
-            kind: kind(order.kind),
-            // the record's stream sequence replaces it (SPT-23)
-            seq: Seq(0),
-        });
-        self.book(shard, &format!("spot.place.{}", order.id), symbol, command)
+        let command = ShardCommand::PlaceUntil {
+            symbol: Symbol::new(symbol).map_err(AppError::internal)?,
+            order: NewOrder {
+                id: OrderId(order.id),
+                member: member(order.member),
+                side: side(order.side),
+                kind: kind(order.kind),
+                // the record's stream sequence replaces it (SPT-23)
+                seq: Seq(0),
+            },
+            deadline_ms: order.deadline_ms,
+        };
+        self.append(shard, &format!("spot.place.{}", order.id), &command)
             .await
     }
 

@@ -3,9 +3,9 @@
 use std::sync::Arc;
 
 use axum::extract::State;
-use oxb_kernel_http::{HttpResult, Json, MemberAuth};
+use oxb_kernel_http::{HttpResult, Json, MemberAuthSkipConsent};
 
-use super::schemas::OkOutputBody;
+use super::schemas::OkResponse;
 use crate::app::UseCases;
 
 #[utoipa::path(
@@ -15,12 +15,12 @@ use crate::app::UseCases;
     tag = "auth",
     summary = "Sign out every device",
     security(("memberBearer" = [])),
-    responses((status = 200, description = "OK", body = OkOutputBody))
+    responses((status = 200, description = "OK", body = OkResponse), oxb_kernel_http::openapi::Unauthorized)
 )]
 pub(super) async fn sign_out_everywhere(
     State(cases): State<Arc<UseCases>>,
-    MemberAuth(m): MemberAuth,
-) -> HttpResult<Json<OkOutputBody>> {
+    MemberAuthSkipConsent(m): MemberAuthSkipConsent,
+) -> HttpResult<Json<OkResponse>> {
     cases.sign_out_everywhere(&m.user_id).await?;
-    Ok(Json(OkOutputBody::new(true)))
+    Ok(Json(OkResponse::new(true)))
 }

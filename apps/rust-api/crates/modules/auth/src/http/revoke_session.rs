@@ -7,7 +7,7 @@ use oxb_kernel_http::{HttpResult, Json, Path};
 use serde::Deserialize;
 use utoipa::IntoParams;
 
-use super::schemas::{ConsentedMember, OkOutputBody};
+use super::schemas::{ConsentedMember, OkResponse};
 use crate::app::UseCases;
 
 #[derive(Debug, Deserialize, IntoParams)]
@@ -24,13 +24,13 @@ pub struct RevokeSessionPath {
     summary = "Sign out one of my devices",
     params(RevokeSessionPath),
     security(("memberBearer" = [])),
-    responses((status = 200, description = "OK", body = OkOutputBody))
+    responses((status = 200, description = "OK", body = OkResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
 )]
 pub(super) async fn revoke_session(
     State(cases): State<Arc<UseCases>>,
     member: ConsentedMember,
     Path(path): Path<RevokeSessionPath>,
-) -> HttpResult<Json<OkOutputBody>> {
+) -> HttpResult<Json<OkResponse>> {
     let ok = cases.revoke_session(&member.user_id, &path.id).await?;
-    Ok(Json(OkOutputBody::new(ok)))
+    Ok(Json(OkResponse::new(ok)))
 }

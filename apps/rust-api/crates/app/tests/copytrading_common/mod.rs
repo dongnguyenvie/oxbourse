@@ -380,11 +380,20 @@ pub async fn start() -> Option<H> {
     let symbol = format!("C{}USDT", hex(7));
     sqlx::query(
         "INSERT INTO futures_markets (symbol, base_code, settle_asset_id, settle_code, settle_scale, \
-         tick_size, step_size, min_notional, max_leverage, taker_fee_bps) \
-         VALUES ($1, 'BTC', $2, 'USDT', 6, 0.1, 0.001, 5, 100, 5)",
+         tick_size, step_size, min_notional, taker_fee_bps) \
+         VALUES ($1, 'BTC', $2, 'USDT', 6, 0.1, 0.001, 5, 5)",
     )
     .bind(&symbol)
     .bind(usdt)
+    .execute(app.pool())
+    .await
+    .unwrap();
+    // the leverage cap lives in the market's brackets (RSK-6): one uncapped bracket at 100x
+    sqlx::query(
+        "INSERT INTO futures_market_brackets (symbol, bracket, notional_cap, max_leverage, mmr_bps) \
+         VALUES ($1, 1, NULL, 100, 50)",
+    )
+    .bind(&symbol)
     .execute(app.pool())
     .await
     .unwrap();
@@ -442,6 +451,7 @@ impl H {
     pub async fn member(&self, usdt: i64) -> Member {
         let db = &self.app.rt.deps.db;
         let id = seed_user(db, &email("copy")).await;
+        oxb_kernel_testkit::seed_consent(db, &id).await;
         let sid = seed_session(
             db,
             &id,

@@ -27,7 +27,7 @@ impl UseCases {
             export_id: id.clone(),
         })
         .await?;
-        tracing::info!(user_id, export_id = %id, "data_export_requested");
+        tracing::info!(member_id = %user_id, export_id = %id, "data_export_requested");
         Ok(DataExport {
             id,
             user_id: user_id.to_owned(),
@@ -55,7 +55,7 @@ mod tests {
             assert_eq!(jobs.len(), 1);
             assert_eq!(jobs[0].name, "users.build-data-export");
             assert_eq!(
-                jobs[0].dedupe_id.as_deref(),
+                jobs[0].opts.dedupe_id.as_deref(),
                 Some(format!("users.build-data-export:{}", first.id).as_str())
             );
             assert_eq!(jobs[0].payload, serde_json::json!({"exportId": first.id}));

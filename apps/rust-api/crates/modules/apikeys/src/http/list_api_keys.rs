@@ -32,7 +32,7 @@ pub struct ListApiKeysQuery {
     summary = "The member's live API keys, newest first, without secret",
     security(("memberBearer" = [])),
     params(ListApiKeysQuery),
-    responses((status = 200, description = "OK", body = PageApiKeyBody))
+    responses((status = 200, description = "OK", body = PageApiKeyBody), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn list_api_keys(
     State(cases): State<Arc<UseCases>>,

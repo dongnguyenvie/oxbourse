@@ -1,6 +1,7 @@
 //! The sqlx repository (runtime queries, `FromRow`, no `query!` macros, ENG-582). Amounts cross the
-//! wire as text (`numeric(39,0)` ↔ `i128`), enums as their labels.
+//! wire as text (`numeric(39,0)` ↔ `i128`), enums as their labels (text columns).
 
+pub mod accounts_read;
 pub mod adjustments;
 pub mod history;
 pub mod metrics;
@@ -12,7 +13,7 @@ pub use partitions::{PartitionReport, ensure_partitions};
 use chrono::{DateTime, Utc};
 use oxb_kernel_db::{Conn, DbError, Tx};
 use oxb_mod_ledger_port::{
-    AccountKey, Amount, AssetRef, Balance, Book, Hold, MemberBalance, Owner, Uuid, WalletType,
+    AccountKey, Amount, Balance, Book, Hold, MemberBalance, Owner, Uuid, WalletType,
 };
 
 use crate::domain::{AccountInfo, sql};
@@ -42,8 +43,8 @@ pub async fn find_or_open_account(
     let inserted: Option<(Uuid,)> = sqlx::query_as(&format!(
         "INSERT INTO ledger_accounts \
          (id, owner_user_id, system_name, asset_id, book, wallet_type, sub_balance, normal_side, created_at) \
-         VALUES ($1, $2, $3, $4, $5::ledger_book, $6::ledger_wallet_type, $7::ledger_sub_balance, \
-         $8::ledger_side, $9) ON CONFLICT {conflict} DO NOTHING RETURNING id"
+         VALUES ($1, $2, $3, $4, $5::text, $6::text, $7::text, \
+         $8::text, $9) ON CONFLICT {conflict} DO NOTHING RETURNING id"
     ))
     .bind(new_id)
     .bind(member)
@@ -70,8 +71,8 @@ pub async fn find_or_open_account(
     }
     let (id,): (Uuid,) = sqlx::query_as(
         "SELECT id FROM ledger_accounts WHERE owner_user_id IS NOT DISTINCT FROM $1 \
-         AND system_name IS NOT DISTINCT FROM $2 AND asset_id = $3 AND book = $4::ledger_book \
-         AND wallet_type = $5::ledger_wallet_type AND sub_balance = $6::ledger_sub_balance",
+         AND system_name IS NOT DISTINCT FROM $2 AND asset_id = $3 AND book = $4::text \
+         AND wallet_type = $5::text AND sub_balance = $6::text",
     )
     .bind(member)
     .bind(system)
@@ -125,13 +126,13 @@ pub async fn find_accounts(
          LEFT JOIN LATERAL (SELECT a.id, b.balance::text AS balance FROM ledger_accounts a \
          JOIN ledger_balances b ON b.account_id = a.id \
          WHERE a.owner_user_id = k.member AND a.asset_id = k.asset \
-         AND a.book = k.book::ledger_book AND a.wallet_type = k.wallet_type::ledger_wallet_type \
-         AND a.sub_balance = k.sub_balance::ledger_sub_balance \
+         AND a.book = k.book AND a.wallet_type = k.wallet_type \
+         AND a.sub_balance = k.sub_balance \
          UNION ALL SELECT a.id, b.balance::text FROM ledger_accounts a \
          JOIN ledger_balances b ON b.account_id = a.id \
          WHERE a.system_name = k.system AND a.asset_id = k.asset \
-         AND a.book = k.book::ledger_book AND a.wallet_type = k.wallet_type::ledger_wallet_type \
-         AND a.sub_balance = k.sub_balance::ledger_sub_balance LIMIT 1) f ON true ORDER BY k.i",
+         AND a.book = k.book AND a.wallet_type = k.wallet_type \
+         AND a.sub_balance = k.sub_balance LIMIT 1) f ON true ORDER BY k.i",
     )
     .bind(&members)
     .bind(&systems)
@@ -271,7 +272,7 @@ pub async fn insert_entry(
 ) -> Result<(), DbError> {
     sqlx::query(
         "INSERT INTO ledger_entries (id, idempotency_key, kind, reference, reverses_entry_id, created_at) \
-         VALUES ($1, $2, $3::ledger_entry_kind, $4, $5, $6)",
+         VALUES ($1, $2, $3::text, $4, $5, $6)",
     )
     .bind(e.id)
     .bind(e.idempotency_key)
@@ -284,7 +285,7 @@ pub async fn insert_entry(
     .map_err(DbError::from_sqlx)?;
     sqlx::query(
         "INSERT INTO ledger_postings (id, entry_id, account_id, asset_id, side, amount, created_at) \
-         SELECT u.id, $2, u.account_id, u.asset_id, u.side::ledger_side, u.amount::numeric, $3 \
+         SELECT u.id, $2, u.account_id, u.asset_id, u.side::text, u.amount::numeric, $3 \
          FROM UNNEST($1::uuid[], $4::uuid[], $5::uuid[], $6::text[], $7::text[]) \
          AS u(id, account_id, asset_id, side, amount)",
     )
@@ -398,7 +399,7 @@ pub async fn close_hold(
     now: DateTime<Utc>,
 ) -> Result<(), DbError> {
     sqlx::query(
-        "UPDATE ledger_holds SET status = $2::ledger_hold_status, close_entry_id = $3, closed_at = $4 \
+        "UPDATE ledger_holds SET status = $2::text, close_entry_id = $3, closed_at = $4 \
          WHERE id = $1 AND status = 'open'",
     )
     .bind(id)
@@ -461,6 +462,50 @@ pub async fn lock_open_hold_by_reference(
     }))
 }
 
+#[derive(sqlx::FromRow)]
+struct ReferencedHoldRow {
+    reference: String,
+    #[sqlx(flatten)]
+    open: OpenHoldRow,
+}
+
+/// Locks the open holds of `references` in hold-id order (LED-21: holds before balances, each in
+/// id order) and returns each with its reference. The caller maps references to holds; two open
+/// holds of one reference are left to [`lock_open_hold_by_reference`] to refuse.
+pub async fn lock_open_holds_by_references(
+    tx: &mut Tx<'_>,
+    references: &[String],
+) -> Result<Vec<(String, OpenHold)>, DbError> {
+    if references.is_empty() {
+        return Ok(Vec::new());
+    }
+    let rows: Vec<ReferencedHoldRow> = sqlx::query_as(
+        "SELECT h.reference, h.id, h.available_account_id, h.locked_account_id, \
+         h.amount::text AS amount, h.captured::text AS captured, h.status::text AS status, \
+         h.place_entry_id, h.close_entry_id, \
+         a.asset_id, a.book::text AS book, a.wallet_type::text AS wallet_type \
+         FROM ledger_holds h JOIN ledger_accounts a ON a.id = h.locked_account_id \
+         WHERE h.reference = ANY($1::text[]) AND h.status = 'open' ORDER BY h.id FOR UPDATE OF h",
+    )
+    .bind(references)
+    .fetch_all(tx.executor())
+    .await
+    .map_err(DbError::from_sqlx)?;
+    rows.into_iter()
+        .map(|r| {
+            Ok((
+                r.reference,
+                OpenHold {
+                    hold: Hold::try_from(r.open.hold)?,
+                    asset_id: r.open.asset_id,
+                    book: sql::parse_book(&r.open.book),
+                    wallet_type: sql::parse_wallet_type(&r.open.wallet_type),
+                },
+            ))
+        })
+        .collect()
+}
+
 /// Records a part captured from an open hold (LED-13): `captured` becomes `captured`; when
 /// `close_entry` is given the hold closes `captured` with that entry.
 pub async fn set_hold_captured(
@@ -472,7 +517,7 @@ pub async fn set_hold_captured(
 ) -> Result<(), DbError> {
     sqlx::query(
         "UPDATE ledger_holds SET captured = $2::numeric, \
-         status = CASE WHEN $3::uuid IS NULL THEN status ELSE 'captured'::ledger_hold_status END, \
+         status = CASE WHEN $3::uuid IS NULL THEN status ELSE 'captured'::text END, \
          close_entry_id = $3, closed_at = CASE WHEN $3::uuid IS NULL THEN NULL ELSE $4 END \
          WHERE id = $1 AND status = 'open'",
     )
@@ -507,7 +552,7 @@ pub async fn insert_entries(
 ) -> Result<(), DbError> {
     sqlx::query(
         "INSERT INTO ledger_entries (id, idempotency_key, kind, reference, reverses_entry_id, created_at) \
-         SELECT u.id, u.key, u.kind::ledger_entry_kind, u.reference, u.reverses, $6 \
+         SELECT u.id, u.key, u.kind, u.reference, u.reverses, $6 \
          FROM UNNEST($1::uuid[], $2::text[], $3::text[], $4::text[], $5::uuid[]) \
          AS u(id, key, kind, reference, reverses)",
     )
@@ -522,7 +567,7 @@ pub async fn insert_entries(
     .map_err(DbError::from_sqlx)?;
     sqlx::query(
         "INSERT INTO ledger_postings (id, entry_id, account_id, asset_id, side, amount, created_at) \
-         SELECT u.id, u.entry_id, u.account_id, u.asset_id, u.side::ledger_side, u.amount::numeric, $7 \
+         SELECT u.id, u.entry_id, u.account_id, u.asset_id, u.side, u.amount::numeric, $7 \
          FROM UNNEST($1::uuid[], $2::uuid[], $3::uuid[], $4::uuid[], $5::text[], $6::text[]) \
          AS u(id, entry_id, account_id, asset_id, side, amount)",
     )
@@ -572,7 +617,7 @@ pub async fn find_keys(
 ) -> Result<Vec<(String, KeyUse)>, DbError> {
     let rows: Vec<(String, String, Uuid, DateTime<Utc>)> = sqlx::query_as(
         "SELECT idempotency_key, fingerprint, entry_id, entry_created_at FROM ledger_idempotency_keys \
-         WHERE book = $1::ledger_book AND idempotency_key = ANY($2::text[])",
+         WHERE book = $1 AND idempotency_key = ANY($2::text[])",
     )
     .bind(sql::book(book))
     .bind(keys)
@@ -606,7 +651,7 @@ pub async fn claim_keys(
 ) -> Result<usize, DbError> {
     let won: Vec<(Uuid,)> = sqlx::query_as(
         "INSERT INTO ledger_idempotency_keys (book, idempotency_key, fingerprint, entry_id, entry_created_at) \
-         SELECT $1::ledger_book, u.key, u.fingerprint, u.entry_id, $5 \
+         SELECT $1, u.key, u.fingerprint, u.entry_id, $5 \
          FROM UNNEST($2::text[], $3::text[], $4::uuid[]) AS u(key, fingerprint, entry_id) \
          ON CONFLICT (book, idempotency_key) DO NOTHING RETURNING entry_id",
     )
@@ -633,7 +678,7 @@ pub struct KeyUse {
 pub async fn find_key(tx: &mut Tx<'_>, book: Book, key: &str) -> Result<Option<KeyUse>, DbError> {
     sqlx::query_as(
         "SELECT fingerprint, entry_id, entry_created_at FROM ledger_idempotency_keys \
-         WHERE book = $1::ledger_book AND idempotency_key = $2",
+         WHERE book = $1::text AND idempotency_key = $2",
     )
     .bind(sql::book(book))
     .bind(key)
@@ -652,7 +697,7 @@ pub async fn claim_key(
 ) -> Result<Option<KeyUse>, DbError> {
     let won: Option<(Uuid,)> = sqlx::query_as(
         "INSERT INTO ledger_idempotency_keys (book, idempotency_key, fingerprint, entry_id, entry_created_at) \
-         VALUES ($1::ledger_book, $2, $3, $4, $5) ON CONFLICT (book, idempotency_key) DO NOTHING RETURNING entry_id",
+         VALUES ($1::text, $2, $3, $4, $5) ON CONFLICT (book, idempotency_key) DO NOTHING RETURNING entry_id",
     )
     .bind(sql::book(book))
     .bind(key)
@@ -717,29 +762,6 @@ pub async fn set_writer_cursor(
 }
 
 #[derive(sqlx::FromRow)]
-struct AssetRow {
-    id: Uuid,
-    code: String,
-    scale: i16,
-}
-
-/// The enabled asset with this code (WAL-2).
-pub async fn asset_by_code(conn: Conn<'_>, code: &str) -> Result<Option<AssetRef>, DbError> {
-    let mut guard = conn.acquire().await?;
-    let row: Option<AssetRow> =
-        sqlx::query_as("SELECT id, code, scale FROM assets WHERE code = $1 AND enabled")
-            .bind(code)
-            .fetch_optional(&mut *guard)
-            .await
-            .map_err(DbError::from_sqlx)?;
-    Ok(row.map(|r| AssetRef {
-        id: r.id,
-        code: r.code,
-        scale: r.scale,
-    }))
-}
-
-#[derive(sqlx::FromRow)]
 struct MemberBalanceRow {
     account_id: Uuid,
     wallet_type: String,
@@ -761,7 +783,7 @@ pub async fn member_balances(
         "SELECT a.id AS account_id, a.wallet_type::text AS wallet_type, \
          a.sub_balance::text AS sub_balance, b.balance::text AS balance \
          FROM ledger_accounts a JOIN ledger_balances b ON b.account_id = a.id \
-         WHERE a.owner_user_id = $1 AND a.asset_id = $2 AND a.book = $3::ledger_book \
+         WHERE a.owner_user_id = $1 AND a.asset_id = $2 AND a.book = $3::text \
          ORDER BY a.id{}",
         if lock { " FOR UPDATE OF b" } else { "" }
     ))

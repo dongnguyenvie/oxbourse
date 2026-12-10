@@ -1,13 +1,12 @@
 import { defineEventHandler } from 'h3';
 import { fetchStatus, HttpErrorCode } from '~/core/api/api-errors';
-import type { Session } from '~/core/api/__generated__/admin/models';
 import {
   clearAdminRefreshCookie,
   issueAdminSession,
   readAdminRefreshToken,
 } from '~/features/admin/session/server/admin-session-api';
-import { callRest, routeError } from '~/core/session/server/session-api';
-import { useRuntimeConfig } from '#imports';
+import { callApi, routeError } from '~/core/session/server/session-api';
+import { adminRefresh } from '~/core/api/__generated__/server/admin/admin';
 
 /**
  * POST /api/admin-session/refresh — rotates the admin refresh token and
@@ -21,15 +20,7 @@ export default defineEventHandler(async (event) => {
   }
 
   try {
-    const session = await callRest<Session>(
-      event,
-      useRuntimeConfig(event),
-      'POST',
-      '/v1/admin/auth/refresh',
-      {
-        refreshToken,
-      },
-    );
+    const session = await callApi(event, (options) => adminRefresh({ refreshToken }, options));
     return issueAdminSession(event, session);
   } catch (error) {
     if (fetchStatus(error) === 401) clearAdminRefreshCookie(event);

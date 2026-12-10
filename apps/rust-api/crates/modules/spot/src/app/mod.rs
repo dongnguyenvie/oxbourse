@@ -17,8 +17,13 @@ mod list_spot_markets;
 mod list_spot_my_trades;
 mod list_spot_open_orders;
 mod list_spot_order_history;
+pub mod matching_ledger;
+pub mod matching_service;
+mod matching_shard;
+mod matching_store;
 mod place_spot_order;
 pub mod projector;
+mod sweep_pending_orders_job;
 mod view;
 
 pub use cancel_all_spot_orders::{CancelAllSpotOrders, CancelAllSpotOrdersInput};
@@ -31,6 +36,7 @@ pub use list_spot_open_orders::ListSpotOpenOrders;
 pub use list_spot_order_history::ListSpotOrderHistory;
 pub use place_spot_order::{PlaceSpotOrder, PlaceSpotOrderInput};
 pub use projector::Projector;
+pub use sweep_pending_orders_job::Swept;
 pub use view::{SpotOrder, SpotTrade};
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -45,9 +51,8 @@ use oxb_infra_events::Publisher;
 use oxb_infra_queue::Queue;
 use oxb_kernel_core::{AppError, Clock};
 use oxb_kernel_db::{Db, Tx};
-use oxb_kernel_platform::BackgroundTask;
 pub use oxb_mod_admin_port::StaffAction;
-pub use oxb_mod_apikeys_port::{ApiPrincipal, KeyRequest, SignedRequest};
+pub use oxb_mod_apikeys_port::{ApiPrincipal, KeyRequest, RateClass, SignedRequest};
 pub use oxb_mod_ledger_port::NewHold;
 use uuid::Uuid;
 
@@ -104,6 +109,15 @@ pub trait Signer: Send + Sync {
     /// Authenticates `req` by its API key alone, with no signature (XAP-35: the listen key
     /// calls), and counts it against the rate limits; the principal it acts for.
     async fn verify_key(&self, req: &KeyRequest) -> Result<ApiPrincipal, AppError>;
+
+    /// Counts one request of `class` of a bearer-session member against the member's and the IP's
+    /// limits (XAP-4), the counters signed requests share.
+    async fn limit(
+        &self,
+        member_id: uuid::Uuid,
+        client_ip: &str,
+        class: RateClass,
+    ) -> Result<(), AppError>;
 }
 
 /// One asset balance of a member, in whole units as decimal text.
@@ -143,8 +157,13 @@ pub trait Notify: Send + Sync {
 /// 503 `ENGINE_UNAVAILABLE`.
 #[async_trait]
 pub trait Matching: Send + Sync {
-    /// Commands appended to `shard` and not yet answered (EXC-28).
-    async fn backlog(&self, shard: u32) -> Result<u64, AppError>;
+    /// True when `shard` lags `max_inflight` or more commands behind (EXC-28): the one busy
+    /// check, `oxb_mod_spot::app::matching_service::engine_busy`.
+    async fn busy(&self, shard: u32, max_inflight: usize) -> Result<bool, AppError>;
+
+    /// The sequence of the last command appended to `shard` (0 when none): every place command
+    /// stored so far is at or below it (SPT-14, the sweep of `pending` orders).
+    async fn head(&self, shard: u32) -> Result<u64, AppError>;
 
     /// Appends `Open { symbol, spec }`; returns its sequence.
     async fn open(&self, shard: u32, symbol: &str, spec: &MarketSpec) -> Result<u64, AppError>;
@@ -176,16 +195,12 @@ pub trait Matching: Send + Sync {
     async fn answers(&self, shard: u32, from: u64) -> Result<Box<dyn Answers>, AppError>;
 }
 
-/// The public depth of the books (MKD-12, MKD-13): the feed that reads the event records and the
-/// snapshot it serves. `oxb_app` implements it over `oxb_app::marketdata` (ENG-581, ENG-583).
+/// The public depth of the books (MKD-12, MKD-13): the snapshot the market-data feeds keep.
+/// `oxb_app` implements it over `oxb_mod_marketdata_port` (ENG-583).
 #[async_trait]
 pub trait Depth: Send + Sync {
     /// The top levels of `symbol`; `None` while the feed has not seen the symbol.
     async fn snapshot(&self, symbol: &str) -> Result<Option<GetSpotDepth>, AppError>;
-
-    /// The feed of each shard in `shards`: it builds the books from the event records and
-    /// publishes `depth.<symbol>`, `trades.<symbol>` and `ticker.<symbol>` (MKD-20).
-    fn feeds(&self, shards: &[u32]) -> Vec<BackgroundTask>;
 }
 
 /// A reader of event records ([`Matching::answers`]).
@@ -234,9 +249,7 @@ impl MmControl for NoMm {
     }
 
     async fn set_killed(&self, _killed: bool) -> Result<(), AppError> {
-        Err(AppError::not_found(
-            "the market-maker bot is not configured",
-        ))
+        Err(crate::domain::errors::mm_bot_not_configured())
     }
 }
 
@@ -250,6 +263,8 @@ pub struct Engine {
     pub shards: BTreeMap<String, u32>,
     /// `ENGINE_MAX_INFLIGHT`.
     pub max_inflight: usize,
+    /// `SPOT_PLACE_TTL_S`: a place command's deadline is the order's creation plus this (SPT-14).
+    pub place_ttl: std::time::Duration,
 }
 
 /// The use cases of the module on their shared components.
@@ -267,6 +282,8 @@ pub struct UseCases {
     assets: Arc<dyn Assets>,
     audit: Arc<dyn Audit>,
     mm: Arc<dyn MmControl>,
+    /// The check of native signed order requests and their rate limits (XAP-4, XAP-7).
+    signer: Option<Arc<dyn Signer>>,
     /// Symbols this process has sent `Open` for (SPT-14).
     opened: Mutex<BTreeSet<String>>,
 }
@@ -308,6 +325,7 @@ impl UseCases {
             assets,
             audit,
             mm: Arc::new(NoMm),
+            signer: None,
             opened: Mutex::new(BTreeSet::new()),
         }
     }
@@ -319,12 +337,17 @@ impl UseCases {
         self
     }
 
-    /// The public market-data feed of each shard of `ENGINE_SHARDS` (MKD-13).
-    pub fn feeds(&self) -> Vec<BackgroundTask> {
-        let shards: BTreeSet<u32> = self.engine.shards.values().copied().collect();
-        self.engine
-            .depth
-            .feeds(&shards.into_iter().collect::<Vec<_>>())
+    /// Wires the check of native signed order requests (XAP-4, XAP-7); without it the order
+    /// operations accept only a bearer session and count no limit.
+    #[must_use]
+    pub fn with_signer(mut self, signer: Arc<dyn Signer>) -> Self {
+        self.signer = Some(signer);
+        self
+    }
+
+    /// The signer, when wired.
+    pub(crate) fn signer(&self) -> Option<&Arc<dyn Signer>> {
+        self.signer.as_ref()
     }
 
     /// One projector per shard of `ENGINE_SHARDS` (SPT-13).

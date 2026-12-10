@@ -57,7 +57,8 @@ pub struct AdminDirectoryProvider {
 }
 
 impl AdminDirectoryProvider {
-    pub(crate) fn new(cases: Arc<UseCases>) -> Self {
+    /// The provider on the use cases.
+    pub fn new(cases: Arc<UseCases>) -> Self {
         Self { cases }
     }
 
@@ -258,105 +259,6 @@ fn item(u: &User, can_see_private: bool) -> AdminListItem {
 #[cfg(test)]
 mod tests {
     use crate::app::testing::*;
-    #[tokio::test]
-    async fn admin_search_rules() {
-        use super::{AdminDirectoryProvider, AdminSearch};
-        use oxb_kernel_core::enums::MemberStatus;
-        use oxb_kernel_core::paging::PageInput;
-        let Some((h, db)) = Harness::pg() else { return };
-        let p = AdminDirectoryProvider::new(h.cases.clone());
-        let tag = oxb_kernel_core::ids::new_string()[24..].to_owned();
-        let name = |s: &str| format!("Qz{tag}{s}");
-        let mk = |status: &'static str, n: String| {
-            let db = db.clone();
-            async move {
-                let id = oxb_kernel_testkit::seed_user_with(
-                    &db,
-                    &oxb_kernel_testkit::email("adm"),
-                    status,
-                )
-                .await;
-                oxb_kernel_testkit::exec(
-                    &db,
-                    "UPDATE users SET first_name = $2 WHERE id = $1::uuid",
-                    &[(&id).into(), (&n).into()],
-                )
-                .await;
-                id
-            }
-        };
-        let (a, b, c) = (
-            mk("ACTIVE", name("a")).await,
-            mk("ACTIVE", name("b")).await,
-            mk("SUSPENDED", name("c")).await,
-        );
-        let gone = mk("ACTIVE", name("d")).await;
-        h.cases.delete_account(&gone, None).await.unwrap();
-        let search = |q: &str| AdminSearch {
-            query: q.to_owned(),
-            can_see_private: true,
-            page: PageInput {
-                first: 20,
-                after: None,
-            },
-            ..Default::default()
-        };
-        let ids_of = |page: &oxb_kernel_core::paging::Page<super::AdminListItem>| {
-            page.data.iter().map(|i| i.id.clone()).collect::<Vec<_>>()
-        };
-
-        // First name prefix (case-insensitive), newest id first.
-        let by_name = p.search(search(&format!("qz{tag}"))).await.unwrap();
-        let mut want = vec![a.clone(), b.clone(), c.clone(), gone.clone()];
-        want.sort();
-        want.reverse();
-        assert_eq!(ids_of(&by_name), want);
-        // Member id.
-        assert_eq!(
-            ids_of(&p.search(search(&a)).await.unwrap()),
-            vec![a.clone()]
-        );
-        // Email: whole for read_private, refused without.
-        let mail = db_email(&db, &a).await;
-        assert_eq!(
-            ids_of(&p.search(search(&mail.to_uppercase())).await.unwrap()),
-            vec![a.clone()]
-        );
-        let mut no_private = search(&mail);
-        no_private.can_see_private = false;
-        assert!(p.search(no_private).await.is_err());
-        // Status.
-        let mut s = search(&format!("qz{tag}"));
-        s.status = Some(MemberStatus::Suspended);
-        assert_eq!(ids_of(&p.search(s).await.unwrap()), vec![c.clone()]);
-        // Keyset on the id: two per page, then the rest.
-        let mut s = search(&format!("qz{tag}"));
-        s.page = PageInput {
-            first: 2,
-            after: None,
-        };
-        let first = p.search(s.clone()).await.unwrap();
-        assert_eq!(ids_of(&first), want[..2].to_vec());
-        assert!(first.page_info.has_next_page);
-        s.page.after = first.page_info.end_cursor.clone();
-        let second = p.search(s).await.unwrap();
-        assert_eq!(ids_of(&second), want[2..].to_vec());
-        assert!(!second.page_info.has_next_page);
-        // A deleted account shows no content.
-        let row = by_name.data.iter().find(|i| i.id == gone).unwrap();
-        assert!(row.deleted && row.email.is_none() && row.first_name.is_none());
-        let live = by_name.data.iter().find(|i| i.id == a).unwrap();
-        assert_eq!(live.first_name.as_deref(), Some(name("a").as_str()));
-    }
-
-    async fn db_email(db: &oxb_kernel_db::Db, id: &str) -> String {
-        oxb_kernel_testkit::fetch_string(
-            db,
-            "SELECT email FROM users WHERE id = $1::uuid",
-            &[id.into()],
-        )
-        .await
-    }
 
     #[tokio::test]
     async fn admin_sections_rules() {

@@ -29,12 +29,12 @@ use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, 
 use oxb_mod_apikeys_port::{ApiPrincipal, KeyRequest, SignedRequest};
 use oxb_mod_users_port::{DELETED, Deleted, PURGED, Purged};
 
-use crate::app::UseCases;
+use crate::app::{Members, UseCases};
 
 /// The module name: the tag of its operations and its job lane.
 pub const NAME: &str = "apikeys";
 
-fn cases(deps: &Deps) -> UseCases {
+fn cases(deps: &Deps, members: Arc<dyn Members>) -> UseCases {
     UseCases::new(
         deps.db.clone(),
         deps.clock.clone(),
@@ -42,6 +42,7 @@ fn cases(deps: &Deps) -> UseCases {
         deps.cache.clone(),
         deps.ratelimit.clone(),
         deps.guards.clone(),
+        members,
     )
 }
 
@@ -52,9 +53,9 @@ pub struct ApikeysModule {
 
 impl ApikeysModule {
     /// Wires the use cases on the shared components.
-    pub fn new(deps: &Deps) -> Self {
+    pub fn new(deps: &Deps, members: Arc<dyn Members>) -> Self {
         Self {
-            cases: Arc::new(cases(deps)),
+            cases: Arc::new(cases(deps, members)),
         }
     }
 }
@@ -98,8 +99,10 @@ pub struct SignedRequests {
 
 impl SignedRequests {
     /// Wires the check on the shared components (no query, no dial).
-    pub fn new(deps: &Deps) -> Self {
-        Self { cases: cases(deps) }
+    pub fn new(deps: &Deps, members: Arc<dyn Members>) -> Self {
+        Self {
+            cases: cases(deps, members),
+        }
     }
 
     /// Verifies `req` and counts it against the rate limits; the principal it acts for.
@@ -119,6 +122,21 @@ impl SignedRequests {
     /// `API_KEY_INVALID`, `IP_NOT_ALLOWED`, `RATE_LIMITED`, `SCOPE_REQUIRED`, or a server error.
     pub async fn verify_key(&self, req: &KeyRequest) -> Result<ApiPrincipal, AppError> {
         self.cases.verify_key(req).await
+    }
+
+    /// Counts one request of `class` for a member authenticated some other way (a bearer session
+    /// on an order operation, XAP-4) against the member's and the IP's limits, the same counters
+    /// the signed requests use.
+    ///
+    /// # Errors
+    /// `RATE_LIMITED` with `Retry-After`, or a server error.
+    pub async fn limit(
+        &self,
+        member_id: uuid::Uuid,
+        client_ip: &str,
+        class: oxb_mod_apikeys_port::RateClass,
+    ) -> Result<(), AppError> {
+        self.cases.limit(member_id, client_ip, class).await
     }
 }
 

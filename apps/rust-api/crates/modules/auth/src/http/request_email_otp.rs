@@ -9,13 +9,13 @@ use oxb_kernel_http::{HttpError, Json, RequestContext};
 use serde::Deserialize;
 use utoipa::ToSchema;
 
-use super::schemas::{OtpLocale, RequestOtpOutputBody, check_max, client_meta, rate_limited};
+use super::schemas::{OtpLocale, RequestOtpResponse, check_max, client_meta, rate_limited};
 use crate::app::UseCases;
 
 // Mails a sign-in code to the address.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct RequestEmailOtpInput {
+pub struct RequestEmailOtpRequest {
     #[schema(max_length = 320)]
     email: String,
     #[serde(default)]
@@ -29,13 +29,13 @@ pub struct RequestEmailOtpInput {
     operation_id = "requestEmailOtp",
     tag = "auth",
     summary = "Email a sign-in code",
-    request_body = RequestEmailOtpInput,
-    responses((status = 200, description = "OK", body = RequestOtpOutputBody))
+    request_body = RequestEmailOtpRequest,
+    responses((status = 200, description = "OK", body = RequestOtpResponse), oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn request_email_otp(
     State(cases): State<Arc<UseCases>>,
     ctx: RequestContext,
-    Json(body): Json<RequestEmailOtpInput>,
+    Json(body): Json<RequestEmailOtpRequest>,
 ) -> Response {
     if let Some(wait) = cases
         .public_retry_after("requestEmailOtp", &ctx.client.ip)
@@ -51,7 +51,7 @@ pub(super) async fn request_email_otp(
         .request_email_otp(&body.email, body.locale.into(), &ip)
         .await
     {
-        Ok(c) => Json(RequestOtpOutputBody {
+        Ok(c) => Json(RequestOtpResponse {
             challenge: c.into(),
         })
         .into_response(),

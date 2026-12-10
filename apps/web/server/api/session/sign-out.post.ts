@@ -1,6 +1,6 @@
+import { signOut } from '~/core/api/__generated__/server/auth/auth';
 import { defineEventHandler } from 'h3';
-import { callRest, clearRefreshCookie, readRefreshToken } from '~/core/session/server/session-api';
-import { useRuntimeConfig } from '#imports';
+import { callApi, clearRefreshCookie, readRefreshToken } from '~/core/session/server/session-api';
 
 /**
  * POST /api/session/sign-out — ends this browser's session only (WEB-13,
@@ -13,7 +13,7 @@ export default defineEventHandler(async (event) => {
   if (!hadSession) return { ok: true };
 
   try {
-    await callRest(event, useRuntimeConfig(event), 'POST', '/v1/auth/sign-out');
+    await callApi(event, (options) => signOut(options));
   } catch {
     // An expired or already revoked session is signed out as far as the member is concerned.
   }

@@ -24,7 +24,7 @@ pub struct GetFuturesDepthQuery {
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[schema(as = FuturesDepth)]
-pub struct GetFuturesDepthOutputBody {
+pub struct GetFuturesDepthResponse {
     /// The id of the last `depth.<symbol>` diff the snapshot includes
     last_update_id: u64,
     bids: Vec<[String; 2]>,
@@ -44,15 +44,15 @@ fn levels(l: &[(u64, u128)]) -> Vec<[String; 2]> {
     tag = "futures",
     summary = "Top 20 levels per side of a perp book with its lastUpdateId",
     params(GetFuturesDepthQuery),
-    responses((status = 200, description = "OK", body = GetFuturesDepthOutputBody))
+    responses((status = 200, description = "OK", body = GetFuturesDepthResponse), oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn get_futures_depth(
     State(cases): State<Arc<UseCases>>,
     Query(q): Query<GetFuturesDepthQuery>,
-) -> HttpResult<Json<GetFuturesDepthOutputBody>> {
+) -> HttpResult<Json<GetFuturesDepthResponse>> {
     let symbol = required_symbol("query.symbol", q.symbol)?;
     let out = cases.get_futures_depth(&symbol).await?;
-    Ok(Json(GetFuturesDepthOutputBody {
+    Ok(Json(GetFuturesDepthResponse {
         last_update_id: out.last_update_id,
         bids: levels(&out.bids),
         asks: levels(&out.asks),

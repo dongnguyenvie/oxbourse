@@ -2,9 +2,9 @@ import { ref } from 'vue';
 import { placeFuturesOrder, setFuturesLeverage } from '~/core/api/__generated__/member/futures/futures';
 import type {
   FuturesOrder,
-  PlaceFuturesOrderInputBodyPositionSide,
-  PlaceFuturesOrderInputBodyTimeInForce,
-  PlaceFuturesOrderInputBodyWorkingType,
+  PlaceFuturesOrderRequestPositionSide,
+  PlaceFuturesOrderRequestTimeInForce,
+  PlaceFuturesOrderRequestWorkingType,
 } from '~/core/api/__generated__/member/models';
 import { errorFailure, type ApiFailure } from '~/core/api/api-errors';
 import { draftIssue, hasLimitPrice, isStop, positionSideOf } from '../order-validation';
@@ -67,18 +67,18 @@ export function usePlacePerpOrder() {
           type: draft.kind,
           quantity: draft.quantity.trim(),
           ...(hedge
-            ? { positionSide: positionSideOf(draft, true) as PlaceFuturesOrderInputBodyPositionSide }
+            ? { positionSide: positionSideOf(draft, true) as PlaceFuturesOrderRequestPositionSide }
             : { reduceOnly: draft.reduceOnly }),
           ...(limit
             ? {
-                timeInForce: draft.tif as PlaceFuturesOrderInputBodyTimeInForce,
+                timeInForce: draft.tif as PlaceFuturesOrderRequestTimeInForce,
                 price: draft.price.trim(),
               }
             : {}),
           ...(stop
             ? {
                 stopPrice: draft.stopPrice.trim(),
-                workingType: draft.workingType as PlaceFuturesOrderInputBodyWorkingType,
+                workingType: draft.workingType as PlaceFuturesOrderRequestWorkingType,
               }
             : {}),
           ...(tp !== '' ? { takeProfitPrice: tp } : {}),

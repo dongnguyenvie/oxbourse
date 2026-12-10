@@ -69,7 +69,7 @@ pub struct DueRound {
 
 /// The rounds of `binary_rounds` as the scheduler moves them (BIN-2, BIN-3, BIN-14). Every
 /// transition is guarded on the status it leaves, so a run repeated or racing another changes a
-/// round once (ENG-486).
+/// round once (ENG-588).
 #[async_trait]
 pub trait RoundRepository: Send + Sync {
     /// The enabled symbols.

@@ -10,13 +10,13 @@ use oxb_kernel_http::{HttpError, Json, RequestContext};
 use serde::Deserialize;
 use utoipa::ToSchema;
 
-use super::schemas::{SessionOutputBody, client_meta, invalid};
+use super::schemas::{SessionResponse, client_meta, invalid};
 use crate::app::UseCases;
 
 // Rotates the refresh token of the device.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct RefreshSessionInput {
+pub struct RefreshSessionRequest {
     refresh_token: String,
     #[schema(format = Uuid)]
     device_id: String,
@@ -28,13 +28,13 @@ pub struct RefreshSessionInput {
     operation_id = "refreshSession",
     tag = "auth",
     summary = "Rotate the refresh token",
-    request_body = RefreshSessionInput,
-    responses((status = 200, description = "OK", body = SessionOutputBody))
+    request_body = RefreshSessionRequest,
+    responses((status = 200, description = "OK", body = SessionResponse), oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn refresh_session(
     State(cases): State<Arc<UseCases>>,
     ctx: RequestContext,
-    Json(body): Json<RefreshSessionInput>,
+    Json(body): Json<RefreshSessionRequest>,
 ) -> Response {
     if let Some(wait) = cases.refresh_retry_after(&ctx.client.ip).await {
         return HttpError(AppError::rate_limited_for(wait)).into_response();
@@ -48,7 +48,7 @@ pub(super) async fn refresh_session(
         .refresh_session(&body.refresh_token, &body.device_id, &meta)
         .await
     {
-        Ok(out) => Json(SessionOutputBody::from(out)).into_response(),
+        Ok(out) => Json(SessionResponse::from(out)).into_response(),
         Err(e) => HttpError(e).into_response(),
     }
 }

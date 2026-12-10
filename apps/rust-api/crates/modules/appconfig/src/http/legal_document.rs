@@ -30,7 +30,7 @@ pub struct LegalDocumentQuery {
 // `document` is null while nothing is published; the contract types it as the bare object.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct LegalDocumentOutputBody {
+pub struct LegalDocumentResponse {
     #[schema(value_type = LegalDocument)]
     pub(super) document: Option<LegalDocument>,
 }
@@ -42,17 +42,17 @@ pub struct LegalDocumentOutputBody {
     tag = "appconfig",
     summary = "Current legal document (public; falls back to English)",
     params(LegalDocumentPath, LegalDocumentQuery),
-    responses((status = 200, description = "OK", body = LegalDocumentOutputBody))
+    responses((status = 200, description = "OK", body = LegalDocumentResponse), oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
 )]
 pub(super) async fn legal_document(
     State(cases): State<Arc<UseCases>>,
     Path(path): Path<LegalDocumentPath>,
     Query(q): Query<LegalDocumentQuery>,
-) -> HttpResult<Json<LegalDocumentOutputBody>> {
+) -> HttpResult<Json<LegalDocumentResponse>> {
     let document = cases
         .legal_document(path.r#type.into(), q.locale.into())
         .await?;
-    Ok(Json(LegalDocumentOutputBody {
+    Ok(Json(LegalDocumentResponse {
         document: document.map(Into::into),
     }))
 }

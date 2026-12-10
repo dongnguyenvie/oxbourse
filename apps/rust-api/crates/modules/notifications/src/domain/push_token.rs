@@ -33,6 +33,11 @@ pub fn is_expo_token(t: &str) -> bool {
     !inner.is_empty() && !inner.contains(']')
 }
 
+/// `vi` or `en`.
+pub fn normalize_locale(l: &str) -> &'static str {
+    if l == "vi" { "vi" } else { "en" }
+}
+
 #[cfg(test)]
 mod tests {
     use super::is_expo_token;

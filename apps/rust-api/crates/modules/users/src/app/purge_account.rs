@@ -42,7 +42,7 @@ impl UseCases {
     /// re-enqueues the purge (ACC-108).
     pub(super) async fn after_deletion(&self, user_id: &str, purge_at: DateTime<Utc>) {
         if let Err(e) = self.schedule_purge(user_id, purge_at).await {
-            tracing::warn!(user_id, error = %e, "users: purge not scheduled");
+            tracing::warn!(member_id = %user_id, error = %e, "users: purge not scheduled");
         }
     }
 
@@ -78,11 +78,10 @@ impl UseCases {
         // modules' rows behind.
         let mut tx = self.db.begin().await.map_err(|e| retry(e.into()))?;
         if let Err(e) = self.purge_in(&mut tx, &m.id, now).await {
-            let _ = tx.rollback().await;
             return Err(retry(e));
         }
         tx.commit().await.map_err(|e| retry(e.into()))?;
-        tracing::info!(user_id = %m.id, "account_purged");
+        tracing::info!(member_id = %m.id, "account_purged");
         Ok(())
     }
 
@@ -122,146 +121,6 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     use crate::app::testing::*;
-    #[tokio::test]
-    async fn purge_account_job() {
-        use crate::app::{DataExportRepository, Repository};
-        use crate::domain::jobs::{PURGE_ACCOUNT, PurgeAccountPayload};
-        use crate::infra::{PgDataExports, PgStore};
-        use oxb_infra_storage::ObjectStore;
-        use oxb_mod_users_port::PURGED;
-        let Some((h, db)) = Harness::pg() else { return };
-        let job = |id: &str| PurgeAccountPayload {
-            user_id: id.to_owned(),
-        };
-
-        let id = seed_member(&db, "ACTIVE").await;
-        let eid = oxb_kernel_core::ids::new_string();
-        let key = format!("exports/{id}/{eid}.zip");
-        PgDataExports
-            .create_export(db.conn(), &eid, &id, h.clock.now())
-            .await
-            .unwrap();
-        PgDataExports
-            .mark_export_ready(
-                db.conn(),
-                &eid,
-                h.clock.now(),
-                h.clock.now(),
-                &key,
-                "test-bucket",
-                3,
-            )
-            .await
-            .unwrap();
-        h.storage
-            .put(&key, b"zip".to_vec(), "application/zip")
-            .await
-            .unwrap();
-
-        // Never deleted: nothing happens.
-        h.cases.run_purge_account(job(&id)).await.unwrap();
-        assert_eq!(outbox_count(&db, PURGED, &id).await, 0);
-
-        let out = h.cases.delete_account(&id, Some("bye")).await.unwrap();
-        h.queue.jobs.lock().unwrap().clear();
-
-        // Early: the job schedules itself for the purge date and leaves the row.
-        h.cases.run_purge_account(job(&id)).await.unwrap();
-        {
-            let jobs = h.queue.jobs.lock().unwrap();
-            assert_eq!(jobs.len(), 1);
-            assert_eq!(jobs[0].name, PURGE_ACCOUNT);
-            assert_eq!(
-                jobs[0].dedupe_id.as_deref(),
-                Some(crate::domain::jobs::purge_job_id(&id, out.purge_at).as_str())
-            );
-        }
-        assert!(h.storage.contains(&key));
-        assert_eq!(outbox_count(&db, PURGED, &id).await, 0);
-
-        // Due: tombstone, export rows and files gone, one `users.purged` row, the auth data purged.
-        h.clock
-            .advance(std::time::Duration::from_secs(31 * 24 * 3600));
-        h.cases.run_purge_account(job(&id)).await.unwrap();
-        let u = PgStore.find_user(db.conn(), &id).await.unwrap().unwrap();
-        assert!(u.purged_at.is_some());
-        assert_eq!(u.email, crate::domain::purged_email(&id));
-        assert_eq!(
-            (u.first_name, u.phone, u.deletion_reason),
-            (None, None, None)
-        );
-        assert_eq!(
-            oxb_kernel_testkit::count_of(&db, "data_exports", "user_id", &id).await,
-            0
-        );
-        assert!(!h.storage.contains(&key));
-        assert_eq!(outbox_count(&db, PURGED, &id).await, 1);
-        assert_eq!(
-            h.accounts.purged_members.lock().unwrap().as_slice(),
-            std::slice::from_ref(&id)
-        );
-
-        // Purged already: a retry is a no-op.
-        h.cases.run_purge_account(job(&id)).await.unwrap();
-        assert_eq!(outbox_count(&db, PURGED, &id).await, 1);
-
-        // Restored before the job ran: a no-op.
-        let back = seed_member(&db, "ACTIVE").await;
-        h.cases.delete_account(&back, None).await.unwrap();
-        oxb_kernel_testkit::exec(
-            &db,
-            "UPDATE users SET status = 'ACTIVE', deleted_at = NULL, purge_after = NULL WHERE id = $1::uuid",
-            &[(&back).into()],
-        )
-        .await;
-        h.cases.run_purge_account(job(&back)).await.unwrap();
-        assert!(
-            PgStore
-                .find_user(db.conn(), &back)
-                .await
-                .unwrap()
-                .unwrap()
-                .purged_at
-                .is_none()
-        );
-
-        // A retry after the files went but the rows stayed (NotFound is fine) finishes the purge.
-        let half = seed_member(&db, "ACTIVE").await;
-        let (heid, hkey) = (
-            oxb_kernel_core::ids::new_string(),
-            "exports/gone.zip".to_owned(),
-        );
-        PgDataExports
-            .create_export(db.conn(), &heid, &half, h.clock.now())
-            .await
-            .unwrap();
-        PgDataExports
-            .mark_export_ready(
-                db.conn(),
-                &heid,
-                h.clock.now(),
-                h.clock.now(),
-                &hkey,
-                "test-bucket",
-                3,
-            )
-            .await
-            .unwrap();
-        h.cases.delete_account(&half, None).await.unwrap();
-        h.clock
-            .advance(std::time::Duration::from_secs(31 * 24 * 3600));
-        h.cases.run_purge_account(job(&half)).await.unwrap();
-        assert!(
-            PgStore
-                .find_user(db.conn(), &half)
-                .await
-                .unwrap()
-                .unwrap()
-                .purged_at
-                .is_some()
-        );
-        assert_eq!(outbox_count(&db, PURGED, &half).await, 1);
-    }
 
     #[tokio::test]
     async fn schedule_purge_payload() {
@@ -275,11 +134,11 @@ mod tests {
         assert_eq!(jobs[0].name, "users.purge-account");
         assert_eq!(jobs[0].payload, serde_json::json!({"userId": "u1"}));
         assert_eq!(
-            jobs[0].dedupe_id.as_deref(),
+            jobs[0].opts.dedupe_id.as_deref(),
             Some(format!("purge:u1:{}", at.timestamp_millis()).as_str())
         );
         assert_eq!(
-            jobs[0].delay,
+            jobs[0].opts.delay,
             Some(std::time::Duration::from_secs(30 * 86400))
         );
     }

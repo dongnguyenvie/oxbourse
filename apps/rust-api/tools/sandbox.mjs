@@ -29,6 +29,7 @@ export function sandbox() {
       const to = join(app, 'tools', dir);
       mkdirSync(to, { recursive: true });
       copyFileSync(join(here, dir, file), join(to, file));
+      copyFileSync(join(here, 'table-owners.mjs'), join(app, 'tools', 'table-owners.mjs'));
       const r = spawnSync('node', [join(to, file)], { cwd: root, encoding: 'utf8' });
       return { status: r.status, out: `${r.stdout}${r.stderr}` };
     },

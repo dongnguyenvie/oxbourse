@@ -70,7 +70,16 @@ onMounted(runs.refresh);
         </TableRow>
       </TableHeader>
       <TableBody>
-        <TableRow v-for="r in rows" :key="r.id" class="cursor-pointer" @click="open(r)">
+        <!-- WEB-73: a row that opens on click is reachable by Tab and opened by Enter or Space -->
+        <TableRow
+          v-for="r in rows"
+          :key="r.id"
+          class="cursor-pointer focus-visible:bg-muted focus-visible:outline-none"
+          tabindex="0"
+          @click="open(r)"
+          @keydown.enter.prevent="open(r)"
+          @keydown.space.prevent="open(r)"
+        >
           <TableCell class="whitespace-nowrap">{{ formatDateTime(r.createdAt) }}</TableCell>
           <TableCell>{{ formatEnum('admin.ledger.enums.trigger', r.trigger) }}</TableCell>
           <TableCell>

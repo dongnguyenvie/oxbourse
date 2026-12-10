@@ -174,6 +174,7 @@ pub trait Sender: Send + Sync {
 }
 
 /// Ends the sockets of a member (ENG-37), on every process.
+// async_trait on a `Result`-returning trait trips this lint (false positive).
 #[allow(clippy::double_must_use)]
 #[async_trait]
 pub trait Closer: Send + Sync {

@@ -1,6 +1,6 @@
 //! `oxb_mod_auth`: sessions (issue, refresh, list, revoke, sign out), consent to the legal
 //! documents, the member token validator every `MemberAuth` runs, and the auth events (RB-3.3,
-//! ACC-25..27, ACC-30.., ACC-90..96), email OTP sign-in (RB-3.4, ACC-1..11, ACC-70..74) and Google
+//! ACC-25..27, ACC-30.., ACC-90..96), email OTP sign-in (RB-3.4, ACC-1..11, ACC-70..73) and Google
 //! sign-in (EXC-2).
 //!
 //! Layout every module follows (RB-1 Design):
@@ -11,6 +11,10 @@
 //!
 //! `AuthModule::new` only wires structs: no query, no dial (the offline build of
 //! `oxb_bin_cli openapi` calls it).
+
+// the test harness (`tests/harness`) names the crate as the integration tests do
+#[cfg(test)]
+extern crate self as oxb_mod_auth;
 
 pub mod app;
 pub mod domain;
@@ -23,8 +27,9 @@ use oxb_kernel_http::AlreadyBound;
 use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
 
 pub use crate::app::{
-    AccountsProvider, BanListChecker, ConsentProvider, Consumers, Legal, LegalVersions,
-    MemberTokenValidator, Members, PlatformReadsProvider, SanctionAppeals, StepUpProvider,
+    AccountsProvider, BanListChecker, ConsentGate, ConsentProvider, Consumers, Legal,
+    LegalVersions, MemberTokenValidator, Members, PlatformReadsProvider, SanctionAppeals,
+    StepUpGate, StepUpProvider,
 };
 use crate::app::{Components, Settings, UseCases};
 use crate::domain::jobs::{OTP_MAIL, OtpMailPayload};
@@ -131,6 +136,12 @@ impl AuthModule {
         let cases = build_cases(deps, consumers);
         deps.guards
             .bind_member(Arc::new(MemberTokenValidator::new(cases.clone())))?;
+        deps.guards.bind_step_up(Arc::new(StepUpGate::new(
+            deps.cache.clone(),
+            deps.clock.clone(),
+        )))?;
+        deps.guards
+            .bind_consent(Arc::new(ConsentGate::new(cases.clone())))?;
         Ok(Self { cases })
     }
 

@@ -236,13 +236,6 @@ pub(crate) mod testutil {
         use_cases(repo, clock("2026-06-01T00:00:00Z"))
     }
 
-    /// The database of the integration tests, when the run has one.
-    pub(crate) fn database_url() -> Option<String> {
-        std::env::var("TEST_DATABASE_URL")
-            .ok()
-            .filter(|u| !u.is_empty())
-    }
-
     /// GETs `path` on the module router (under `/v1`, as `oxb_app` nests it) and returns the status
     /// and the JSON body.
     pub(crate) async fn get_json(

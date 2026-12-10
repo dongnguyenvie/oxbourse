@@ -136,7 +136,6 @@ mod tests {
     const DEV_XPUB: &str = "xpub6EFHUEbYV13535ChA9yg5xZTWowwFCmFoWnhLbwkd91xHoirGu89GTZwBSUBnBpFeY5EV2cgof8yuyDnkeGALcD8DgGYJSiQfkxKpunWTX1";
 
     #[tokio::test]
-    #[allow(clippy::unwrap_used)]
     async fn xpub_matches_mock_signer() {
         use oxb_infra_signer::{KeyRef, Signer, mock::MockSigner};
         let keys = super::DepositKeys::parse(DEV_XPUB).unwrap();

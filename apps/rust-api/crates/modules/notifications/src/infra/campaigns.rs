@@ -11,7 +11,7 @@ use sqlx::Row;
 
 use super::PgStore;
 use crate::app::{CampaignRepository, Transition};
-use crate::domain::campaign::{Campaign, CampaignContent, CampaignStats};
+use crate::domain::campaign::{Campaign, CampaignContentRequest, CampaignStats};
 
 const COLUMNS: &str = "id::text AS id, name, segment, status, subject_en, subject_vi, \
     preview_en, preview_vi, body_en, body_vi, cta_label_en, cta_label_vi, cta_url, \
@@ -199,7 +199,7 @@ impl CampaignRepository for PgStore {
         &self,
         conn: Conn<'_>,
         id: &str,
-        c: &CampaignContent,
+        c: &CampaignContentRequest,
         now: DateTime<Utc>,
     ) -> Result<bool, DbError> {
         let mut guard = conn.acquire().await?;

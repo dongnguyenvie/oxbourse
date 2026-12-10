@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref, toRef, watch } from 'vue';
 import { navigateTo, useHead, useI18n } from '#imports';
 import { toDisplay } from '@repo/core';
 import { useRealtimeEvent } from '~/core/api/realtime';
 import { useErrorMessage } from '~/core/api/composables/use-error-message';
 import { ROUTES } from '~/core/navigation/routes';
 import { CandleChart } from '~/features/chart';
-import { OrderBookPanel, RecentTradesPanel } from '~/features/spot-market';
+import { OrderBookPanel, RecentTradesPanel, useTicker } from '~/features/spot-market';
 import {
   SpotOrderForm,
   SpotOrdersTabs,
@@ -38,6 +38,8 @@ const markets = useSpotMarkets();
 const wallet = useWallet();
 const orders = useSpotOrders(() => props.symbol);
 const side = ref<OrderSide>('BUY');
+// The header price follows `ticker.<symbol>` (MKD-25); the REST price shows until the first frame.
+const ticker = useTicker(toRef(props, 'symbol'));
 
 const market = computed(() => markets.market(props.symbol));
 const scale = computed(() => ({
@@ -52,6 +54,11 @@ function fundsOf(assetId: string | undefined): AssetFunds | null {
 }
 const base = computed(() => fundsOf(market.value?.baseAssetId));
 const quote = computed(() => fundsOf(market.value?.quoteAssetId));
+const assetCodes = computed(() => Object.fromEntries(wallet.assets.value.map((a) => [a.id, a.code])));
+// The form's price prefill follows the live ticker too (XUI-4, XUI-8).
+const tradeMarket = computed(() =>
+  market.value && ticker.last.value ? { ...market.value, lastPrice: ticker.last.value } : market.value,
+);
 
 const balances = computed<TradeBalanceRow[]>(() => {
   const ids = [market.value?.baseAssetId, market.value?.quoteAssetId];
@@ -117,7 +124,9 @@ function jumpToForm(next: OrderSide) {
         </SelectContent>
       </Select>
       <template v-if="market">
-        <span class="font-mono text-lg font-semibold tabular-nums">{{ market.lastPrice ?? '—' }}</span>
+        <span class="font-mono text-lg font-semibold tabular-nums">{{
+          ticker.last.value ?? market.lastPrice ?? '—'
+        }}</span>
         <span class="text-xs text-muted-foreground">{{ $t('spotTrade.lastPrice') }}</span>
         <Badge v-if="market.status === 'HALTED'" variant="destructive">{{ $t('spotTrade.halted') }}</Badge>
       </template>
@@ -145,7 +154,7 @@ function jumpToForm(next: OrderSide) {
       <div class="area-fm flex min-w-0 flex-col gap-2">
         <SpotOrderForm
           v-model:side="side"
-          :market="market"
+          :market="tradeMarket ?? market"
           :base="base"
           :quote="quote"
           :signed-in="true"
@@ -153,16 +162,26 @@ function jumpToForm(next: OrderSide) {
         />
         <RecentTradesPanel :symbol="symbol" :scale="scale" />
       </div>
-      <SpotOrdersTabs class="area-bt" :orders="orders" :balances="balances" :signed-in="true" />
+      <SpotOrdersTabs
+        class="area-bt"
+        :orders="orders"
+        :balances="balances"
+        :asset-codes="assetCodes"
+        :signed-in="true"
+      />
     </template>
 
     <div class="mobile-bar" role="group" :aria-label="$t('spotTrade.form.title')">
-      <Button type="button" class="h-10 bg-success text-white hover:bg-success/90" @click="jumpToForm('BUY')">
+      <Button
+        type="button"
+        class="h-10 bg-success text-success-foreground hover:bg-success/90"
+        @click="jumpToForm('BUY')"
+      >
         {{ $t('spotTrade.form.side.BUY') }}
       </Button>
       <Button
         type="button"
-        class="h-10 bg-destructive text-white hover:bg-destructive/90"
+        class="h-10 bg-destructive text-destructive-foreground hover:bg-destructive/90"
         @click="jumpToForm('SELL')"
       >
         {{ $t('spotTrade.form.side.SELL') }}

@@ -10,7 +10,7 @@ import type {
   CopyMirrorView,
   CopyProfitShareView,
   CopyWalletView,
-  UpdateMyCopyWalletInputBody,
+  UpdateMyCopyWalletRequest,
 } from '~/core/api/__generated__/member/models';
 import { errorFailure, type ApiFailure } from '~/core/api/api-errors';
 
@@ -75,7 +75,7 @@ export function useMyCopies() {
     mirrorsMore.value = page.pageInfo.hasNextPage ? (page.pageInfo.endCursor ?? null) : null;
   }
 
-  async function update(portfolioId: string, body: UpdateMyCopyWalletInputBody) {
+  async function update(portfolioId: string, body: UpdateMyCopyWalletRequest) {
     await updateMyCopyWallet(portfolioId, body);
     await refresh();
   }

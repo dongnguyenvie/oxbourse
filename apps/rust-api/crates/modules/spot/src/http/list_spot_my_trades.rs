@@ -36,7 +36,7 @@ pub struct ListSpotMyTradesQuery {
     summary = "The member's spot fills, newest first",
     security(("memberBearer" = [])),
     params(ListSpotMyTradesQuery),
-    responses((status = 200, description = "OK", body = PageSpotTradeBody))
+    responses((status = 200, description = "OK", body = PageSpotTradeBody), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn list_spot_my_trades(
     State(cases): State<Arc<UseCases>>,

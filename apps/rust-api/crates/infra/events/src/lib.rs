@@ -1,10 +1,10 @@
-//! `oxb_infra_events`: domain events through a Postgres outbox (ENG-589, ENG-91, ENG-474).
+//! `oxb_infra_events`: domain events through a Postgres outbox (ENG-589).
 //!
 //! - [`Publisher::publish`] (or [`PublisherExt::publish_json`]) inserts one `outbox_events` row on
 //!   the caller's [`Tx`], so the event commits or rolls back with the change that caused it; a
 //!   failed insert returns its error, which fails the transaction (ENG-586).
 //! - [`listen`] registers a module's listener of a topic on its own lane: the job
-//!   [`job_name`]`(lane, topic)` (`<lane>.on-<topic-kebab>`, ENG-102) on the [`JobRegistry`],
+//!   [`job_name`]`(lane, topic)` (`<lane>.on-<topic-kebab>`, ENG-588) on the [`JobRegistry`],
 //!   routed to the relay through a [`Router`] (the outbox).
 //! - [`Relay`] runs in the worker role (ENG-584): every [`RELAY_INTERVAL`], and at once after a
 //!   publishing commit of this process (`Tx::after_commit` wakes it), it claims a batch of
@@ -85,7 +85,7 @@
 //! })
 //! .await?;
 //!
-//! // Shutdown (ENG-575): the queue drains first, then the relay stops.
+//! // Shutdown (ENG-599): the queue drains first, then the relay stops.
 //! workers.shutdown().await;
 //! relay.shutdown(Duration::from_secs(5)).await;
 //! # Ok(())
@@ -97,8 +97,6 @@ mod drivers;
 mod listen;
 mod relay;
 mod routes;
-#[cfg(test)]
-mod testutil;
 mod to_log;
 
 use std::sync::Arc;
@@ -162,7 +160,7 @@ impl EventsError {
 pub struct Event {
     /// UUID v7.
     pub id: String,
-    /// `<module>.<pastTenseCamel>` (ENG-91).
+    /// `<module>.<pastTenseCamel>` (ENG-589).
     pub topic: String,
     /// Payload.
     pub payload: serde_json::Value,
@@ -230,7 +228,7 @@ pub const BATCH_SIZE: usize = 100;
 pub const RELAY_INTERVAL: Duration = Duration::from_secs(1);
 /// How long a relayed event is kept.
 pub const RETENTION: Duration = Duration::from_secs(7 * 24 * 3600);
-/// Bounds one sweep run (ENG-486).
+/// Bounds one sweep run (ENG-588).
 pub const SWEEP_LIMIT: i64 = 10_000;
 /// The retention sweep job, on the housekeeping lane (ENG-103).
 pub const JOB_SWEEP: &str = "housekeeping.events-outbox-sweep";
@@ -239,7 +237,7 @@ pub const SCHEDULE_SWEEP: &str = "housekeeping-events-outbox-sweep";
 /// The sweep runs daily at 04:40 UTC.
 pub const CRON_SWEEP: &str = "40 4 * * *";
 
-/// The listener job of `lane` for `topic`: `<lane>.on-<topic-kebab>` (ENG-102), e.g.
+/// The listener job of `lane` for `topic`: `<lane>.on-<topic-kebab>` (ENG-588), e.g.
 /// `audit` + `ledger.entryPosted` = `audit.on-ledger-entry-posted`.
 pub fn job_name(lane: &str, topic: &str) -> String {
     let mut out = String::with_capacity(lane.len() + topic.len() + 8);
@@ -258,7 +256,7 @@ pub fn job_name(lane: &str, topic: &str) -> String {
     out
 }
 
-/// The id of `lane`'s job for one event: `<lane>:on:<eventId>` (ENG-474), so a relay that runs
+/// The id of `lane`'s job for one event: `<lane>:on:<eventId>` (ENG-589), so a relay that runs
 /// twice adds no second waiting job.
 pub fn job_id(lane: &str, event_id: &str) -> String {
     format!("{lane}:on:{event_id}")
@@ -305,7 +303,6 @@ pub fn register_sweep(
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used, clippy::expect_used)]
     use super::*;
     use oxb_kernel_core::FixedClock;
 
@@ -363,7 +360,7 @@ mod tests {
     async fn sweep_job_deletes_old_relayed_events() {
         // The registered job sweeps what was relayed more than RETENTION before the clock.
         let out = Arc::new(MemoryOutbox::new(Some(Arc::new(
-            crate::testutil::RecQueue::new(crate::testutil::Mode::Ok),
+            oxb_kernel_testkit::RecordingQueue::default(),
         ))));
         out.routes().route("l", "a.b");
         out.record("a.b", serde_json::json!(1)).unwrap();

@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 /// Topic `auth.signedUp`: a first sign-in that created the account (analytics `signed_up`).
 pub const SIGNED_UP: &str = "auth.signedUp";
 
-/// The payload of `auth.signedUp`: ids, not entities (ENG-483). Delivery is at least once.
+/// The payload of `auth.signedUp`: ids, not entities (ENG-588). Delivery is at least once.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SignedUp {
@@ -166,6 +166,21 @@ pub struct UserIdentity {
     pub updated_at: DateTime<Utc>,
 }
 
+/// A document the member accepted, as the data export lists it (ACC-140).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UserConsent {
+    /// Document.
+    pub document: String,
+    /// Version.
+    pub version: String,
+    /// Accepted at.
+    pub accepted_at: DateTime<Utc>,
+    /// Platform.
+    pub platform: Option<String>,
+    /// App version.
+    pub app_version: Option<String>,
+}
+
 /// One active session of a member as the admin detail reads it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UserSession {
@@ -225,7 +240,7 @@ pub mod schemas {
     #[derive(Debug, Deserialize, ToSchema)]
     #[schema(as = DeviceInput)]
     #[serde(rename_all = "camelCase", deny_unknown_fields)]
-    pub struct DeviceInputBody {
+    pub struct DeviceRequest {
         /// UUID generated and persisted by the client
         #[schema(format = Uuid)]
         pub device_id: String,

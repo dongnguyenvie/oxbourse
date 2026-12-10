@@ -39,7 +39,7 @@ impl ContentTypeChoice {
 // The body of `createSupportScreenshotUpload`.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct CreateSupportScreenshotUploadInputBody {
+pub struct CreateSupportScreenshotUploadRequest {
     #[schema(min_length = 1, max_length = 255)]
     filename: String,
     #[schema(inline)]
@@ -52,7 +52,7 @@ pub struct CreateSupportScreenshotUploadInputBody {
 // The response of `createSupportScreenshotUpload`.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct CreateSupportScreenshotUploadOutputBody {
+pub struct CreateSupportScreenshotUploadResponse {
     upload: UploadStruct,
 }
 
@@ -63,14 +63,14 @@ pub struct CreateSupportScreenshotUploadOutputBody {
     tag = "support",
     summary = "Presign a private screenshot upload",
     security(("memberBearer" = [])),
-    request_body = CreateSupportScreenshotUploadInputBody,
-    responses((status = 201, description = "Created", body = CreateSupportScreenshotUploadOutputBody))
+    request_body = CreateSupportScreenshotUploadRequest,
+    responses((status = 201, description = "Created", body = CreateSupportScreenshotUploadResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn create_support_screenshot_upload(
     State(cases): State<Arc<UseCases>>,
     MemberAuth(member): MemberAuth,
-    Json(body): Json<CreateSupportScreenshotUploadInputBody>,
-) -> HttpResult<(StatusCode, Json<CreateSupportScreenshotUploadOutputBody>)> {
+    Json(body): Json<CreateSupportScreenshotUploadRequest>,
+) -> HttpResult<(StatusCode, Json<CreateSupportScreenshotUploadResponse>)> {
     let n = body.filename.chars().count();
     if n < 1 {
         return Err(invalid("body.filename", "expected length >= 1").into());
@@ -96,6 +96,6 @@ pub(super) async fn create_support_screenshot_upload(
         .await?;
     Ok((
         StatusCode::CREATED,
-        Json(CreateSupportScreenshotUploadOutputBody { upload: u.into() }),
+        Json(CreateSupportScreenshotUploadResponse { upload: u.into() }),
     ))
 }

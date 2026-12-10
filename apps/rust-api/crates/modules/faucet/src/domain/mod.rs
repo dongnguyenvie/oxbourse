@@ -3,10 +3,13 @@
 use std::time::Duration;
 
 use chrono::{DateTime, NaiveTime, Utc};
+use oxb_kernel_core::AppError;
 use oxb_kernel_core::enums::FaucetGrantSource;
-use oxb_kernel_core::{AppError, codes};
 use oxb_kernel_money::Amount;
 use uuid::Uuid;
+
+mod errors;
+pub use errors::*;
 
 /// FCT-3: top-ups one member may make per window (`packages/core` `FAUCET_RATE_LIMIT`, compared by
 /// `check:enums`).
@@ -99,47 +102,8 @@ pub fn check_caps(caps: Caps, amount: Amount, used_today: Option<Amount>) -> Res
     Ok(())
 }
 
-/// 403 `FAUCET_DISABLED`: `DEMO_FAUCET_ENABLED` is off (FCT-1).
-pub fn faucet_disabled() -> AppError {
-    AppError::forbidden(codes::FAUCET_DISABLED, "the demo faucet is off")
-}
-
-/// 403 `FAUCET_PAUSED`: staff paused member top-ups (FCT-4).
-pub fn faucet_paused() -> AppError {
-    AppError::forbidden(codes::FAUCET_PAUSED, "the demo faucet is paused")
-}
-
-/// 422 `FAUCET_ASSET_UNAVAILABLE`: the asset is unknown, disabled or not in `FAUCET_LIMITS` (FCT-3).
-pub fn asset_unavailable() -> AppError {
-    AppError::new(
-        422,
-        codes::FAUCET_ASSET_UNAVAILABLE,
-        "the faucet does not issue this asset",
-    )
-}
-
-/// 422 `FAUCET_LIMIT_EXCEEDED` with the cap hit and what is left of it, as digit strings (FCT-10).
-pub fn limit_exceeded(limit: Amount, remaining: Amount) -> AppError {
-    AppError::new(
-        422,
-        codes::FAUCET_LIMIT_EXCEEDED,
-        "the amount is above the faucet limit",
-    )
-    .with_extra("limit", limit.to_string())
-    .with_extra("remaining", remaining.to_string())
-}
-
-/// 409 `IDEMPOTENCY_CONFLICT`: the key was used for another grant (LED-20).
-pub fn idempotency_conflict() -> AppError {
-    AppError::conflict(
-        codes::IDEMPOTENCY_CONFLICT,
-        "idempotency key used with another request",
-    )
-}
-
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used)]
     use super::*;
     use chrono::TimeZone;
 

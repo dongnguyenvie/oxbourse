@@ -14,7 +14,7 @@ use crate::app::{RateKey, UseCases};
 // The refresh token of the session.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct RefreshBody {
+pub struct AdminRefreshRequest {
     #[schema(min_length = 1)]
     refresh_token: String,
 }
@@ -23,15 +23,15 @@ pub struct RefreshBody {
     post,
     path = "/admin/auth/refresh",
     operation_id = "adminRefresh",
-    tag = "admin-auth",
+    tag = "admin",
     summary = "Rotate the refresh token (the session end does not move)",
-    request_body = RefreshBody,
-    responses((status = 200, description = "OK", body = SessionBody))
+    request_body = AdminRefreshRequest,
+    responses((status = 200, description = "OK", body = SessionBody), oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn admin_refresh(
     State(cases): State<Arc<UseCases>>,
     ctx: RequestContext,
-    Json(body): Json<RefreshBody>,
+    Json(body): Json<AdminRefreshRequest>,
 ) -> Response {
     if let Some(res) = limited(&cases, RateKey::Refresh, &ctx).await {
         return res;

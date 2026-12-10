@@ -16,7 +16,7 @@ use crate::app::{UpdateMyCopyWalletInput, UseCases};
 // off.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct UpdateMyCopyWalletInputBody {
+pub struct UpdateMyCopyWalletRequest {
     #[serde(default)]
     #[schema(nullable = false)]
     mode: Option<CopyModeChoice>,
@@ -50,14 +50,14 @@ pub struct UpdateMyCopyWalletInputBody {
     summary = "Change the copy controls of a copy wallet",
     security(("memberBearer" = [])),
     params(("portfolioId" = Uuid, Path, description = "The lead portfolio")),
-    request_body = UpdateMyCopyWalletInputBody,
+    request_body = UpdateMyCopyWalletRequest,
     responses((status = 200, description = "OK", body = CopyWalletBody))
 )]
 pub(super) async fn update_my_copy_wallet(
     State(cases): State<Arc<UseCases>>,
     auth: MemberAuth,
     Path(portfolio_id): Path<Uuid>,
-    Json(body): Json<UpdateMyCopyWalletInputBody>,
+    Json(body): Json<UpdateMyCopyWalletRequest>,
 ) -> HttpResult<Json<CopyWalletBody>> {
     let fixed_margin = body
         .fixed_margin

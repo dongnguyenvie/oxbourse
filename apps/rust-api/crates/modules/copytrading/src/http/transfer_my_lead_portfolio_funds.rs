@@ -15,7 +15,7 @@ use crate::app::{TransferMyLeadPortfolioFundsInput, UseCases};
 // The body of `transferMyLeadPortfolioFunds` (CPY-70).
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct TransferMyLeadPortfolioFundsInputBody {
+pub struct TransferMyLeadPortfolioFundsRequest {
     #[schema(inline)]
     direction: DirectionChoice,
     /// Minor units of USDT, an integer above 0 in a string
@@ -31,14 +31,14 @@ pub struct TransferMyLeadPortfolioFundsInputBody {
     summary = "Move funds between my futures wallet and my lead portfolio",
     security(("memberBearer" = [])),
     params(("Idempotency-Key" = String, Header, description = "1 to 128 printable ASCII characters; a repeat returns the first transfer (XAP-2)")),
-    request_body = TransferMyLeadPortfolioFundsInputBody,
+    request_body = TransferMyLeadPortfolioFundsRequest,
     responses((status = 200, description = "OK", body = TransferBody))
 )]
 pub(super) async fn transfer_my_lead_portfolio_funds(
     State(cases): State<Arc<UseCases>>,
     auth: MemberAuth,
     headers: HeaderMap,
-    Json(body): Json<TransferMyLeadPortfolioFundsInputBody>,
+    Json(body): Json<TransferMyLeadPortfolioFundsRequest>,
 ) -> HttpResult<Json<TransferBody>> {
     let key = idempotency_key(&headers)?;
     let amount = body

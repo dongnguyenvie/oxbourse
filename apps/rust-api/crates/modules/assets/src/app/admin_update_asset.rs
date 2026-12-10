@@ -1,3 +1,4 @@
+use crate::domain::errors;
 use oxb_kernel_core::AppError;
 use serde_json::json;
 
@@ -32,18 +33,15 @@ impl UseCases {
         match self.repo.update_asset(tx.conn(), asset_id, &input).await {
             Ok(true) => {}
             Ok(false) => {
-                let _ = tx.rollback().await;
-                return Err(AppError::not_found("asset not found"));
+                return Err(errors::asset_not_found());
             }
             Err(e) => {
-                let _ = tx.rollback().await;
                 return Err(AppError::internal(e));
             }
         }
         let after = match self.repo.find_asset(tx.conn(), asset_id).await {
             Ok(Some(a)) => a,
             Ok(None) | Err(_) => {
-                let _ = tx.rollback().await;
                 return Err(AppError::internal("asset vanished after update"));
             }
         };

@@ -22,7 +22,7 @@ pub struct AdminApproveWithdrawalPath {
 // The response of `adminApproveWithdrawal`.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct AdminApproveWithdrawalOutputBody {
+pub struct AdminApproveWithdrawalResponse {
     withdrawal: AdminWithdrawal,
 }
 
@@ -34,14 +34,14 @@ pub struct AdminApproveWithdrawalOutputBody {
     summary = "Approve a withdrawal waiting for review; above the dual threshold a second staff member approves",
     security(("adminBearer" = [])),
     params(AdminApproveWithdrawalPath),
-    responses((status = 200, description = "OK", body = AdminApproveWithdrawalOutputBody))
+    responses((status = 200, description = "OK", body = AdminApproveWithdrawalResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
 )]
 pub(super) async fn admin_approve_withdrawal(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
     Path(path): Path<AdminApproveWithdrawalPath>,
-) -> HttpResult<Json<AdminApproveWithdrawalOutputBody>> {
+) -> HttpResult<Json<AdminApproveWithdrawalResponse>> {
     cases.require(&admin, WITHDRAW_APPROVE)?;
     let w = cases
         .admin_approve_withdrawal(
@@ -54,7 +54,7 @@ pub(super) async fn admin_approve_withdrawal(
             },
         )
         .await?;
-    Ok(Json(AdminApproveWithdrawalOutputBody {
+    Ok(Json(AdminApproveWithdrawalResponse {
         withdrawal: w.into(),
     }))
 }

@@ -1,3 +1,4 @@
+use crate::domain::errors;
 use oxb_kernel_core::AppError;
 use serde_json::{Value, json};
 
@@ -49,7 +50,7 @@ impl UseCases {
         }
         let before = self.fetch(asset_id).await?;
         let Some(prev) = network(&before, network_id) else {
-            return Err(AppError::not_found("network not found"));
+            return Err(errors::network_not_found());
         };
         let prev = state(prev);
         let mut tx = self.db.begin().await.map_err(AppError::internal)?;
@@ -60,18 +61,15 @@ impl UseCases {
         {
             Ok(true) => {}
             Ok(false) => {
-                let _ = tx.rollback().await;
-                return Err(AppError::not_found("network not found"));
+                return Err(errors::network_not_found());
             }
             Err(e) => {
-                let _ = tx.rollback().await;
                 return Err(from_db(e));
             }
         }
         let asset = match self.repo.find_asset(tx.conn(), asset_id).await {
             Ok(Some(a)) => a,
             Ok(None) | Err(_) => {
-                let _ = tx.rollback().await;
                 return Err(AppError::internal("asset vanished after update"));
             }
         };

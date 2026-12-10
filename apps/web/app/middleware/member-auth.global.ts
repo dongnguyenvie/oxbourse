@@ -4,7 +4,7 @@ import { useSessionStore } from '~/core/session/session-store';
 import { defineNuxtRouteMiddleware, navigateTo } from '#imports';
 
 /**
- * Member routing (WEB-14, ACC-123). The api plugin has already restored
+ * Member routing (WEB-14). The api plugin has already restored
  * the session, so the status here is settled.
  *
  * - `/app/**` needs a signed-in member who accepted the current consent and

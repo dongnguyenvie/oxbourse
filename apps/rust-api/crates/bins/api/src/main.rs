@@ -1,5 +1,5 @@
 //! `oxb_bin_api`: the HTTP API, plus the queue workers, the events relay and the schedules unless
-//! `--worker=false` (ENG-488, ENG-584).
+//! `--worker=false` (ENG-584).
 //!
 //! `oxb_bin_api [--worker[=true|false]]`; `--worker` defaults to `JOBS_WORKERS`. `DEPLOY_MODE=single`
 //! runs one replica with the workers on; `DEPLOY_MODE=cluster` runs any number of

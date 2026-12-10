@@ -144,7 +144,7 @@ Code: `apps/web/app/pages/app/settings/**`, `apps/web/app/features/settings`. Sa
 | WEB-43 | (withdrawn) |
 | WEB-43a | (withdrawn) |
 | WEB-44 | `/app/settings` holds links (safety center, data export) and the notifications card on the left, and Language and Account on the right (one column on phones). |
-| WEB-44a | Settings has a Notifications card with the push toggle of NTF-13 (messages). The web sends no push itself; the toggle is per member, so it sets what the phones get. Saved at once with `updateNotificationPreferences`, rolled back with an alert on error. |
+| WEB-44a | (withdrawn) |
 | WEB-45 | (withdrawn) |
 | WEB-46 | Language EN / VI switches the i18n locale (and the cookie) immediately, then saves it with `updateLocale`; a failed save keeps the local choice and says so. |
 | WEB-46a | Privacy: the "Help improve the app" switch calls `setAnalyticsConsent` (ENG-11); the choice is stored in this browser and is off until turned on. |
@@ -205,6 +205,13 @@ Every date on the web is formatted in the current UI language (ENG-143), never i
 - A moment (a session last used, maintenance ends, a purge or suspension date) shows in the viewer's own time zone, the browser's default. The member reads "until 9:30 PM" as their local time.
 - A calendar day the API stores as UTC midnight (a legal document's publish date, a metrics day `YYYY-MM-DD`) is formatted in UTC (`calendarDate`), so it never moves to the day before west of Greenwich.
 - Day boundaries that are product rules (the daily like reset, metrics days) are computed by the API or `@repo/core` in `PRODUCT_TIME_ZONE`; the web only shows the timestamp it receives, counting down to it with `useCountdown`.
+
+## Accessibility
+
+| ID | Rule |
+|---|---|
+| WEB-73 | A table row that opens on click (an admin list row) is reachable by Tab (`tabindex="0"`) and opens with Enter or Space as with a click; the focused row shows a visible focus state. |
+| WEB-74 | A region with an accessible name (`aria-label`) carries a landmark role (`region`); a state (status, drift, open or closed) is shown by text or an icon, never by colour alone. |
 
 ## What the web does not do (MVP)
 

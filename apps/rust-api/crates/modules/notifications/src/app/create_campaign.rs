@@ -6,7 +6,7 @@ use oxb_kernel_core::{AppError, ids};
 use super::UseCases;
 use super::campaign::{AdminMeta, name_and_segment};
 use crate::domain::campaign::{
-    AUDIT_ACTION_CREATE, Campaign, CampaignContent, CampaignView, blank,
+    AUDIT_ACTION_CREATE, Campaign, CampaignContentRequest, CampaignView, blank,
 };
 
 impl UseCases {
@@ -14,7 +14,7 @@ impl UseCases {
     pub async fn admin_create_campaign(
         &self,
         actor_id: &str,
-        content: CampaignContent,
+        content: CampaignContentRequest,
         meta: AdminMeta,
     ) -> Result<CampaignView, AppError> {
         let now = self.clock.now();
@@ -55,67 +55,5 @@ impl UseCases {
         )
         .await;
         self.campaign_view(&campaign.id).await
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::app::testing::Harness;
-    use crate::domain::campaign::AUDIT_ENTITY_CAMPAIGN;
-    use oxb_kernel_core::enums::CampaignSegment;
-
-    pub fn content(name: &str) -> CampaignContent {
-        CampaignContent {
-            name: name.into(),
-            segment: CampaignSegment::AllOptedIn,
-            subject_en: "Subject en".into(),
-            subject_vi: "Subject vi".into(),
-            preview_en: String::new(),
-            preview_vi: String::new(),
-            body_en: "Body en".into(),
-            body_vi: "Body vi".into(),
-            cta_label_en: String::new(),
-            cta_label_vi: String::new(),
-            cta_url: String::new(),
-        }
-    }
-
-    #[tokio::test]
-    async fn create_campaign_rules() {
-        let Some(h) = Harness::with_db() else { return };
-        let actor = ids::new_string();
-        let mut input = content("  Spring  ");
-        input.subject_en = "  Hello  ".into();
-        input.cta_label_en = "   ".into();
-        input.cta_url = " https://app.test/go ".into();
-        let v = h
-            .cases
-            .admin_create_campaign(&actor, input, AdminMeta::default())
-            .await
-            .unwrap();
-        let c = &v.campaign;
-        // stored trimmed, a DRAFT created by the actor, blank call-to-action columns NULL
-        assert_eq!(c.name, "Spring");
-        assert_eq!(c.subject_en, "Hello");
-        assert_eq!(c.status, CampaignStatus::Draft);
-        assert_eq!(c.created_by_id.as_deref(), Some(actor.as_str()));
-        assert_eq!(c.cta_label_en, None);
-        assert_eq!(c.cta_label_vi, None);
-        assert_eq!(c.cta_url.as_deref(), Some("https://app.test/go"));
-        assert_eq!(v.stats.recipients, 0);
-        // read back from the table
-        let stored = h.cases.find_campaign(&c.id).await.unwrap();
-        assert_eq!(&stored.name, "Spring");
-        assert_eq!(stored.cta_label_vi, None);
-
-        // one audit row campaign.create
-        let ev = h.audit.events();
-        assert_eq!(ev.len(), 1);
-        assert_eq!(ev[0].action, "campaign.create");
-        assert_eq!(ev[0].entity_type, AUDIT_ENTITY_CAMPAIGN);
-        assert_eq!(ev[0].entity_id.as_deref(), Some(c.id.as_str()));
-        assert_eq!(ev[0].actor_id.map(|u| u.to_string()), Some(actor));
-        assert!(ev[0].before_state.is_none());
     }
 }

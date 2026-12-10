@@ -1,4 +1,4 @@
-//! The `files` row and its limits (ENG-342).
+//! The `files` row and its limits (ENG-606).
 
 use chrono::{DateTime, Duration, Utc};
 use oxb_kernel_core::enums::{FileFeatureType, FileStatus};

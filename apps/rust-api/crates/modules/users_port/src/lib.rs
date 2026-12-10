@@ -14,7 +14,7 @@ pub mod support;
 /// Topic `users.onboarded`: onboarding finished, the member is now ACTIVE (ACC-182).
 pub const ONBOARDED: &str = "users.onboarded";
 
-/// The payload of `users.onboarded`: ids, not entities (ENG-483). Delivery is at least once.
+/// The payload of `users.onboarded`: ids, not entities (ENG-588). Delivery is at least once.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Onboarded {
@@ -73,7 +73,7 @@ impl From<CreateAuthMemberError> for AppError {
 /// purge is scheduled.
 pub const DELETED: &str = "users.deleted";
 
-/// The payload of `users.deleted`: ids, not entities (ENG-483). Delivery is at least once.
+/// The payload of `users.deleted`: ids, not entities (ENG-588). Delivery is at least once.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Deleted {
@@ -84,7 +84,7 @@ pub struct Deleted {
 /// Topic `users.restored`: a deleted account was restored within the 30 days (ACC-62).
 pub const RESTORED: &str = "users.restored";
 
-/// The payload of `users.restored`: ids, not entities (ENG-483). Delivery is at least once.
+/// The payload of `users.restored`: ids, not entities (ENG-588). Delivery is at least once.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Restored {
@@ -96,7 +96,7 @@ pub struct Restored {
 /// listen and delete or anonymise their rows.
 pub const PURGED: &str = "users.purged";
 
-/// The payload of `users.purged`: ids, not entities (ENG-483). Delivery is at least once.
+/// The payload of `users.purged`: ids, not entities (ENG-588). Delivery is at least once.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Purged {

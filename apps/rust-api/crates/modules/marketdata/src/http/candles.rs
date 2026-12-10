@@ -40,7 +40,7 @@ pub struct CandleBody {
 // The response of `candles`.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct CandlesOutputBody {
+pub struct CandlesResponse {
     symbol: String,
     interval: String,
     kind: String,
@@ -50,16 +50,16 @@ pub struct CandlesOutputBody {
 #[utoipa::path(
     get,
     path = "/candles",
-    operation_id = "candles",
+    operation_id = "listCandles",
     tag = "marketdata",
     summary = "UTC-aligned candles of a symbol, market or index",
     params(CandlesQuery),
-    responses((status = 200, description = "OK", body = CandlesOutputBody))
+    responses((status = 200, description = "OK", body = CandlesResponse), oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn candles(
     State(cases): State<Arc<UseCases>>,
     Query(q): Query<CandlesQuery>,
-) -> HttpResult<Json<CandlesOutputBody>> {
+) -> HttpResult<Json<CandlesResponse>> {
     let out = cases
         .candles(CandlesInput {
             symbol: q.symbol,
@@ -69,7 +69,7 @@ pub(super) async fn candles(
             to: q.to,
         })
         .await?;
-    Ok(Json(CandlesOutputBody {
+    Ok(Json(CandlesResponse {
         symbol: out.symbol,
         interval: out.interval.as_str().into(),
         kind: out.kind.as_str().into(),

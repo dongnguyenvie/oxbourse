@@ -21,7 +21,7 @@ pub struct AdminSuspendLeadPortfolioPath {
 // The body of `AdminSuspendLeadPortfolio`.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct AdminSuspendLeadPortfolioInputBody {
+pub struct AdminSuspendLeadPortfolioRequest {
     /// Shown to the lead trader, 1 to 500 characters
     #[schema(min_length = 1, max_length = 500)]
     reason: String,
@@ -35,7 +35,7 @@ pub struct AdminSuspendLeadPortfolioInputBody {
     summary = "Suspend a lead trader: copying stops",
     security(("adminBearer" = [])),
     params(AdminSuspendLeadPortfolioPath),
-    request_body = AdminSuspendLeadPortfolioInputBody,
+    request_body = AdminSuspendLeadPortfolioRequest,
     responses((status = 200, description = "OK", body = AdminLeadPortfolioBody))
 )]
 pub(super) async fn admin_suspend_lead_portfolio(
@@ -43,7 +43,7 @@ pub(super) async fn admin_suspend_lead_portfolio(
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
     Path(path): Path<AdminSuspendLeadPortfolioPath>,
-    Json(body): Json<AdminSuspendLeadPortfolioInputBody>,
+    Json(body): Json<AdminSuspendLeadPortfolioRequest>,
 ) -> HttpResult<Json<AdminLeadPortfolioBody>> {
     let out = cases
         .admin_suspend_lead_portfolio(

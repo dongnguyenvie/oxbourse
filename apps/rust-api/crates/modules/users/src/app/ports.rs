@@ -2,7 +2,7 @@
 //! `oxb_kernel_db::Conn` (the pool or the open transaction) and `DbError`, never a sqlx type, so it
 //! stays object safe and testable with a fake. The consumer traits are the ones the users module
 //! needs from modules that are not ported yet or live in other crates; `oxb_app` adapts providers
-//! to them in `adapters/users_<provider>.rs` (ENG-583, ENG-570).
+//! to them in `adapters/users_<provider>.rs` (ENG-583).
 
 use std::time::Duration;
 
@@ -15,26 +15,6 @@ use oxb_mod_users_port::notifications::{MailAudienceMember, MailAudienceQuery, M
 
 use super::Accounts;
 use crate::domain::User;
-
-/// The keyset of the member directory: the JSON inside the cursor (field
-/// names `At` and `ID`).
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct DirectoryCursor {
-    #[serde(rename = "At", default)]
-    pub at: Option<DateTime<Utc>>,
-    #[serde(rename = "ID", default)]
-    pub id: String,
-}
-
-/// One page read of the directory: ACTIVE members except `viewer_id`, whose first
-/// name contains `query`, newest first after `after`.
-#[derive(Debug, Clone)]
-pub struct DirectoryQuery {
-    pub viewer_id: String,
-    pub query: String,
-    pub after: Option<(DateTime<Utc>, String)>,
-    pub limit: i64,
-}
 
 /// The member search of the console; empty fields do not filter.
 #[derive(Debug, Clone, Default)]
@@ -138,13 +118,6 @@ pub trait Repository: Send + Sync {
         now: DateTime<Utc>,
     ) -> Result<bool, DbError>;
 
-    /// The members of the query, `created_at` then `id` descending.
-    async fn list_directory(
-        &self,
-        conn: Conn<'_>,
-        q: &DirectoryQuery,
-    ) -> Result<Vec<User>, DbError>;
-
     /// One batch of the console member search, newest id first.
     async fn search_users(&self, conn: Conn<'_>, q: &AdminUserQuery) -> Result<Vec<User>, DbError>;
 
@@ -160,7 +133,7 @@ pub trait Repository: Send + Sync {
         now: DateTime<Utc>,
     ) -> Result<(), DbError>;
 
-    /// Stamps `last_active_at` unless it was stamped within `throttle` of `now` already (ENG-575).
+    /// Stamps `last_active_at` unless it was stamped within `throttle` of `now` already (ENG-599).
     async fn touch_last_active(
         &self,
         conn: Conn<'_>,

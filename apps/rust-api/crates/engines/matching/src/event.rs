@@ -12,6 +12,9 @@ pub enum RejectReason {
     DuplicateOrder,
     /// Size or quote amount is zero.
     ZeroSize,
+    /// A limit order priced at zero ticks (SPT-2): nothing to fill against, and no price to
+    /// divide a quote amount by.
+    ZeroPrice,
     /// The order's worst-case amounts overflow the engine's integers.
     Overflow,
     /// A post-only order would take (SPT-4).
@@ -20,6 +23,8 @@ pub enum RejectReason {
     FokUnfillable,
     /// A market order found no opposite order to price its slippage cap from.
     NoLiquidity,
+    /// A `PlaceUntil` record the log stored after its deadline (SPT-14): the book never saw it.
+    DeadlinePassed,
 }
 
 /// Why an order's remainder left the engine unfilled.

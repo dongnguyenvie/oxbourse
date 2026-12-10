@@ -28,13 +28,12 @@ use oxb_mod_ledger_port::{
     AccountKey, Amount, Book, EntryKind, NewEntry, NewPosting, Owner, Side as LedgerSide,
     SubBalance, WalletType,
 };
+use oxb_mod_marketdata::MarketdataModule;
 use rust_decimal::Decimal;
 use uuid::Uuid;
 
-use super::{
-    FuturesAudit, FuturesBook, FuturesDepth, FuturesFeeds, FuturesLedger, FuturesMatching,
-    FuturesRisk,
-};
+use super::{FuturesAudit, FuturesBook, FuturesDepth, FuturesLedger, FuturesMatching};
+use oxb_mod_futures::app::{EngineRisk, LogFeeds};
 
 /// The futures use cases on the shared components, for the copy wallets' orders: the same order
 /// path as a member's (CPY-20). It only wires structs; its background tasks are the futures
@@ -50,11 +49,11 @@ fn futures_cases(deps: &Deps) -> Arc<FuturesCases> {
             max_inflight: deps.config.engine.max_inflight,
             liq_fee_bps: deps.config.engine.liq_fee_bps,
         },
-        Arc::new(FuturesRisk),
-        Arc::new(FuturesFeeds::new(deps)),
+        Arc::new(EngineRisk),
+        Arc::new(LogFeeds::new(&deps.eventlog)),
         Arc::new(FuturesAudit::new(deps)),
         Arc::new(FuturesBook::new(deps)),
-        Arc::new(FuturesDepth::new(deps)),
+        Arc::new(FuturesDepth::new(MarketdataModule::new(deps).depth())),
         deps.realtime.clone(),
         deps.guards.clone(),
     ))
@@ -229,7 +228,7 @@ impl CopyBook {
             })
             .await
         {
-            tracing::warn!(account = %account, err = %e, "copy wallet: cancel failed");
+            tracing::warn!(account = %account, error = %e, "copy wallet: cancel failed");
         }
         let positions: Vec<(String, i64, String)> = {
             let mut guard = self.db.conn().acquire().await?;
@@ -272,7 +271,7 @@ impl CopyBook {
                 })
                 .await;
             if let Err(e) = placed {
-                tracing::warn!(account = %account, symbol, err = %e, "copy wallet: close failed");
+                tracing::warn!(account = %account, symbol, error = %e, "copy wallet: close failed");
             }
         }
         Ok(())
@@ -433,8 +432,10 @@ impl MirrorVenue for CopytradingMirror {
             let mut guard = self.book.db.conn().acquire().await?;
             sqlx::query_as(
                 "SELECT tick_size::text AS tick_size, step_size::text AS step_size, \
-                 min_notional::text AS min_notional, max_leverage, taker_fee_bps, settle_scale, \
-                 settle_asset_id FROM futures_markets WHERE symbol = $1",
+                 min_notional::text AS min_notional, \
+                 (SELECT COALESCE(MAX(b.max_leverage), 1) FROM futures_market_brackets b \
+                  WHERE b.symbol = futures_markets.symbol) AS max_leverage, taker_fee_bps, \
+                 settle_scale, settle_asset_id FROM futures_markets WHERE symbol = $1",
             )
             .bind(symbol)
             .fetch_optional(&mut *guard)

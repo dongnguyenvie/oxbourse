@@ -14,6 +14,10 @@
 pub use oxb_mod_files_port::{FileRef, PresignRequest, UploadRef};
 pub use oxb_mod_users_port::support::SupportMember;
 
+// the test harness (`tests/harness`) names the crate as the integration tests do
+#[cfg(test)]
+extern crate self as oxb_mod_support;
+
 pub mod app;
 pub mod domain;
 pub mod http;

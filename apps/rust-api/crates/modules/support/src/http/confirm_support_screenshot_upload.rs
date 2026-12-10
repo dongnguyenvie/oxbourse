@@ -21,7 +21,7 @@ pub struct ConfirmSupportScreenshotUploadPath {
 // The response of `confirmSupportScreenshotUpload`.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct ConfirmSupportScreenshotUploadOutputBody {
+pub struct ConfirmSupportScreenshotUploadResponse {
     file: SupportFile,
 }
 
@@ -33,17 +33,17 @@ pub struct ConfirmSupportScreenshotUploadOutputBody {
     summary = "Confirm the screenshot upload",
     security(("memberBearer" = [])),
     params(ConfirmSupportScreenshotUploadPath),
-    responses((status = 200, description = "OK", body = ConfirmSupportScreenshotUploadOutputBody))
+    responses((status = 200, description = "OK", body = ConfirmSupportScreenshotUploadResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
 )]
 pub(super) async fn confirm_support_screenshot_upload(
     State(cases): State<Arc<UseCases>>,
     MemberAuth(member): MemberAuth,
     Path(path): Path<ConfirmSupportScreenshotUploadPath>,
-) -> HttpResult<Json<ConfirmSupportScreenshotUploadOutputBody>> {
+) -> HttpResult<Json<ConfirmSupportScreenshotUploadResponse>> {
     let f = cases
         .confirm_support_screenshot_upload(&member.user_id, &path.id)
         .await?;
-    Ok(Json(ConfirmSupportScreenshotUploadOutputBody {
+    Ok(Json(ConfirmSupportScreenshotUploadResponse {
         file: f.into(),
     }))
 }

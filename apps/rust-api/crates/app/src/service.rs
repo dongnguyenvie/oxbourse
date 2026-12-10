@@ -1,7 +1,7 @@
 //! The engine services of EXC-20, one binary each in `crates/bins/` (`oxb_bin_<service>`), and
 //! the skeleton every one of them runs until its engine lands: it reports itself running, serves
-//! `GET /healthz` and `GET /metrics` on `PORT`, and stops on SIGTERM / Ctrl-C. `marketdata` runs
-//! the index engine ([`crate::index_service`]) on the shared components.
+//! `GET /healthz` on `PORT` and `GET /metrics` on `METRICS_PORT`, and stops on SIGTERM / Ctrl-C. `marketdata` runs
+//! the index engine (`oxb_mod_marketdata::app::run_index_service`) on the shared components.
 //!
 //! `api` is not here: it is [`crate::run`] with [`crate::Role::api`].
 
@@ -10,13 +10,15 @@ use std::sync::Arc;
 use oxb_kernel_config::{Config, EventLogDriver};
 use oxb_kernel_http::{ShutdownBudget, shutdown_signal};
 use oxb_kernel_platform::Deps;
+use oxb_mod_marketdata::MarketdataModule;
+use oxb_mod_marketdata::app::run_index_service;
 use tokio::sync::watch;
 use tokio::time::Instant;
 
-use crate::matching::{
+use crate::{AppRunError, MetricsSet, Runtime};
+use oxb_mod_spot::app::matching_service::{
     MemorySnapshotStore, ObjectSnapshotStore, ShardMap, ShardSettings, SnapshotStore, run_shard,
 };
-use crate::{AppRunError, MetricsSet, Runtime};
 
 /// An engine service of EXC-20.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -89,7 +91,10 @@ pub(crate) async fn engine(
     tracing::info!(service = service.name(), "running");
     match (service, deps) {
         (Service::Marketdata, Some(deps)) => {
-            crate::index_service::run(deps, metrics, stop).await?;
+            let writer = MarketdataModule::new(&deps).writer();
+            run_index_service(deps, writer, metrics, stop)
+                .await
+                .map_err(|e| AppRunError::component("marketdata", e))?;
         }
         (Service::Marketdata, None) => {
             return Err(AppRunError::component(
@@ -103,6 +108,44 @@ pub(crate) async fn engine(
     Ok(())
 }
 
+/// The market-maker bot of `oxb_mod_paper` (EXC-20, PAP-10, PAP-11) on spot's use cases and the
+/// index log. Disabled, it only waits, like the other skeleton services.
+async fn mm_bot(
+    cfg: &Config,
+    stop: impl std::future::Future<Output = ()>,
+) -> Result<(), AppRunError> {
+    let mm = crate::adapters::mm_config(cfg).map_err(|e| AppRunError::component("mm-bot", e))?;
+    if !mm.enabled {
+        tracing::info!("mm-bot disabled (MM_ENABLED is not true)");
+        stop.await;
+        return Ok(());
+    }
+    let rt = Runtime::build(cfg.clone()).await?;
+    let orders = Arc::new(crate::adapters::PaperSpotOrders::new(&rt.deps, cfg));
+    let index = Arc::new(crate::adapters::PaperIndex::new(&rt.deps));
+    oxb_mod_paper::mm_bot::run(mm, orders, index, stop).await;
+    Ok(())
+}
+
+/// The risk service of `oxb_mod_futures` (EXC-20, RSK-28) on the market-data module's perp books.
+async fn risk(
+    cfg: &Config,
+    stop: impl std::future::Future<Output = ()>,
+) -> Result<(), AppRunError> {
+    let rt = Runtime::build(cfg.clone()).await?;
+    let deps = &rt.deps;
+    // the risk service runs no depth feed: the `api` publishes the perp books (FUT-20)
+    let futures = crate::modules::futures::build(deps, MarketdataModule::new(deps).depth());
+    let board = Arc::new(crate::adapters::FuturesBoard::new(Arc::clone(
+        &deps.eventlog,
+    )));
+    let ran = futures.run_risk(deps, board, stop).await;
+    drop(futures);
+    rt.close(tokio::time::Instant::now() + std::time::Duration::from_secs(5))
+        .await;
+    ran.map_err(|e| AppRunError::component("risk", e.to_string()))
+}
+
 async fn engine_on_config(
     service: Service,
     cfg: &Config,
@@ -111,8 +154,8 @@ async fn engine_on_config(
     match service {
         Service::Matching => matching(cfg, stop).await?,
         Service::LedgerWriter => ledger_writer(cfg, stop).await?,
-        Service::MmBot => crate::mm_bot::run(cfg, stop).await?,
-        Service::Risk => crate::risk::run(cfg, stop).await?,
+        Service::MmBot => mm_bot(cfg, stop).await?,
+        Service::Risk => risk(cfg, stop).await?,
         _ => stop.await,
     }
     Ok(())
@@ -170,7 +213,7 @@ async fn matching(
                 match result {
                     Ok(report) => tracing::info!(?report, "matching shard ended"),
                     Err(e) => {
-                        tracing::error!(err = %e, "matching shard failed; stopping the others");
+                        tracing::error!(error = %e, "matching shard failed; stopping the others");
                         failure.get_or_insert(e);
                     }
                 }
@@ -179,6 +222,34 @@ async fn matching(
         }
     }
     failure.map_or(Ok(()), Err)
+}
+
+/// The spot module's `SpotWriter` over the ledger's `LedgerWriter` (ENG-583).
+struct LedgerWriters {
+    db: oxb_kernel_db::Db,
+    clock: Arc<dyn oxb_kernel_core::Clock>,
+    ledger: Arc<oxb_mod_ledger::Ledger>,
+    log: Arc<dyn oxb_infra_eventlog::EventLog>,
+}
+
+#[async_trait::async_trait]
+impl oxb_mod_spot::app::matching_service::ledger::SpotWriter for LedgerWriters {
+    async fn run(
+        &self,
+        subject: oxb_infra_eventlog::Subject,
+        decoder: Arc<dyn oxb_mod_ledger_port::EventDecoder>,
+    ) -> Result<(), oxb_kernel_core::AppError> {
+        oxb_mod_ledger::app::LedgerWriter::new(
+            self.db.clone(),
+            Arc::clone(&self.clock),
+            Arc::clone(&self.ledger),
+            Arc::clone(&self.log),
+            subject,
+            decoder,
+        )
+        .run()
+        .await
+    }
 }
 
 /// The ledger-writer service (EXC-20, LED-22, SPT-27): one writer per spot shard `ENGINE_SHARDS`
@@ -192,15 +263,23 @@ async fn ledger_writer(
     let log = crate::drivers::eventlog(cfg).await?;
     let db = crate::drivers::lazy_db(cfg)?;
     let clock: Arc<dyn oxb_kernel_core::Clock> = Arc::new(oxb_kernel_core::SystemClock);
-    let writers = crate::matching::ledger::run_spot_writers(db, clock, log, shards.shards());
+    let writer = Arc::new(LedgerWriters {
+        ledger: Arc::new(oxb_mod_ledger::Ledger::new(Arc::clone(&clock))),
+        db,
+        clock,
+        log,
+    });
+    let writers =
+        oxb_mod_spot::app::matching_service::ledger::run_spot_writers(writer, shards.shards());
     tokio::select! {
         () = stop => Ok(()),
         done = writers => done.map_err(|e| AppRunError::component("ledger-writer", e)),
     }
 }
 
-/// Runs `service` as its own process (`DEPLOY_MODE=cluster`): `GET /healthz` and `GET /metrics`
-/// on `PORT`, the engine until SIGTERM / Ctrl-C.
+/// Runs `service` as its own process (`DEPLOY_MODE=cluster`): `GET /healthz` on `PORT`,
+/// `GET /metrics` on the internal `METRICS_PORT` only (ENG-40; not served when unset), the engine
+/// until SIGTERM / Ctrl-C.
 pub async fn run_service(cfg: Config, service: Service) -> Result<(), AppRunError> {
     let metrics = MetricsSet::new(&[service.name()])?;
     let engine_metrics = metrics
@@ -217,20 +296,33 @@ pub async fn run_service(cfg: Config, service: Service) -> Result<(), AppRunErro
     };
     let deps = rt.as_ref().map(|rt| rt.deps.clone());
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await?;
+    let metrics_listener = match engine_cfg.http.metrics_port {
+        Some(p) => Some(tokio::net::TcpListener::bind(("0.0.0.0", p)).await?),
+        None => None,
+    };
     let (stop_tx, stop_rx) = watch::channel(false);
     tokio::spawn(async move {
         shutdown_signal().await;
         let _ = stop_tx.send(true);
     });
-    let app = metrics
-        .router()
-        .route("/healthz", axum::routing::get(|| async { "ok" }));
+    let app = axum::Router::new().route("/healthz", axum::routing::get(|| async { "ok" }));
     tracing::info!(service = service.name(), port, "listening");
     let http = axum::serve(listener, app)
         .with_graceful_shutdown(crate::run::stopped(stop_rx.clone()))
         .into_future();
-    let (http, engine) = tokio::join!(
+    let internal = {
+        let stop = crate::run::stopped(stop_rx.clone());
+        let router = metrics.router();
+        async move {
+            match metrics_listener {
+                Some(l) => axum::serve(l, router).with_graceful_shutdown(stop).await,
+                None => Ok(()),
+            }
+        }
+    };
+    let (http, internal, engine) = tokio::join!(
         http,
+        internal,
         engine(
             service,
             engine_cfg,
@@ -243,5 +335,84 @@ pub async fn run_service(cfg: Config, service: Service) -> Result<(), AppRunErro
         rt.close(Instant::now() + budget.timeout).await;
     }
     http?;
+    internal?;
     engine
+}
+
+#[cfg(test)]
+mod tests {
+
+    use std::time::Duration;
+
+    use oxb_kernel_config::Vars;
+    use oxb_mod_marketdata::MarketdataModule;
+    use oxb_mod_marketdata::app::CandlesInput;
+
+    use super::*;
+
+    fn now_ms() -> i64 {
+        chrono::Utc::now().timestamp_millis()
+    }
+
+    /// OXB-14.7: `marketdata` used to fall into `_ => stop.await`; it now runs the feeds and the
+    /// index and folds each index tick into the index candles (MKD-2, MKD-11).
+    #[tokio::test]
+    async fn the_marketdata_service_runs_its_feeds_index_and_candles() {
+        assert!(Service::Marketdata.needs_deps());
+        let none = Config::from_vars(&Vars::default()).unwrap();
+        let metrics = oxb_infra_observability::Metrics::new("marketdata").unwrap();
+        assert!(
+            engine(Service::Marketdata, none, metrics, None, async {})
+                .await
+                .is_err(),
+            "without the shared components it fails instead of idling"
+        );
+        let Ok(url) = std::env::var("TEST_DATABASE_URL") else {
+            eprintln!("skipped: set TEST_DATABASE_URL (after `oxb_bin_cli migrate up`)");
+            return;
+        };
+        let fixture = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../infra/feeds/fixtures/btcusdt.jsonl"
+        );
+        let cfg = Config::from_vars(&Vars::from_pairs([
+            ("DATABASE_URL", url.as_str()),
+            ("AUTH_OTP_SECRET", "otp-secret-otp-secret-otp-secret"),
+            ("SMTP_HOST", ""),
+            (
+                "APP_ENCRYPTION_KEY",
+                "MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=",
+            ),
+            ("MARKET_FEED", "replay"),
+            ("MARKET_REPLAY_FILE", fixture),
+            ("MARKET_REPLAY_SPEED", "1"),
+            ("MARKET_REPLAY_LOOP", "true"),
+            ("INDEX_SYMBOLS", "BTCUSDT"),
+        ]))
+        .unwrap();
+        let rt = Runtime::build(cfg.clone()).await.unwrap();
+        let from = now_ms() - 60_000;
+        let metrics = oxb_infra_observability::Metrics::new("marketdata").unwrap();
+        engine(
+            Service::Marketdata,
+            cfg,
+            metrics,
+            Some(rt.deps.clone()),
+            tokio::time::sleep(Duration::from_secs(3)),
+        )
+        .await
+        .unwrap();
+        let out = MarketdataModule::new(&rt.deps)
+            .writer()
+            .candles(CandlesInput {
+                symbol: "BTCUSDT".into(),
+                interval: "1m".into(),
+                kind: Some("index".into()),
+                from,
+                to: now_ms() + 60_000,
+            })
+            .await
+            .unwrap();
+        assert!(!out.candles.is_empty(), "the replayed index made candles");
+    }
 }

@@ -22,7 +22,7 @@ pub struct AdminApproveLeadApplicationPath {
 // The body of `adminApproveLeadApplication`.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct AdminApproveLeadApplicationInputBody {
+pub struct AdminApproveLeadApplicationRequest {
     /// An optional note for the applicant, 1 to 500 characters
     #[serde(default)]
     #[schema(nullable = false, min_length = 1, max_length = 500)]
@@ -37,7 +37,7 @@ pub struct AdminApproveLeadApplicationInputBody {
     summary = "Approve a lead trader application and create the portfolio",
     security(("adminBearer" = [])),
     params(AdminApproveLeadApplicationPath),
-    request_body = AdminApproveLeadApplicationInputBody,
+    request_body = AdminApproveLeadApplicationRequest,
     responses((status = 200, description = "OK", body = AdminLeadPortfolioBody))
 )]
 pub(super) async fn admin_approve_lead_application(
@@ -45,7 +45,7 @@ pub(super) async fn admin_approve_lead_application(
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
     Path(path): Path<AdminApproveLeadApplicationPath>,
-    Json(body): Json<AdminApproveLeadApplicationInputBody>,
+    Json(body): Json<AdminApproveLeadApplicationRequest>,
 ) -> HttpResult<Json<AdminLeadPortfolioBody>> {
     let out = cases
         .admin_approve_lead_application(

@@ -23,7 +23,7 @@ pub struct ListFuturesPositionsQuery {
 // The response of `listFuturesPositions`.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct ListFuturesPositionsOutputBody {
+pub struct ListFuturesPositionsResponse {
     #[schema(nullable = true)]
     data: Vec<FuturesPositionBody>,
 }
@@ -36,18 +36,18 @@ pub struct ListFuturesPositionsOutputBody {
     summary = "The member's open futures positions at the mark, by symbol",
     security(("memberBearer" = [])),
     params(ListFuturesPositionsQuery),
-    responses((status = 200, description = "OK", body = ListFuturesPositionsOutputBody))
+    responses((status = 200, description = "OK", body = ListFuturesPositionsResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn list_futures_positions(
     State(cases): State<Arc<UseCases>>,
     auth: MemberAuth,
     Query(q): Query<ListFuturesPositionsQuery>,
-) -> HttpResult<Json<ListFuturesPositionsOutputBody>> {
+) -> HttpResult<Json<ListFuturesPositionsResponse>> {
     let symbol = symbol("query.symbol", q.symbol)?;
     let out = cases
         .list_futures_positions(member_id(&auth)?, symbol.as_deref())
         .await?;
-    Ok(Json(ListFuturesPositionsOutputBody {
+    Ok(Json(ListFuturesPositionsResponse {
         data: out.into_iter().map(FuturesPositionBody::from).collect(),
     }))
 }

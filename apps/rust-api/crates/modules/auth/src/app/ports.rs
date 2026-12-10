@@ -1,7 +1,7 @@
 //! What the use cases need from storage and from other modules. The repository speaks
 //! `oxb_kernel_db::Conn` and `DbError`, never a sqlx type. The consumer traits are what auth needs
 //! from users, appconfig and moderation; `oxb_app` adapts the providers in
-//! `adapters/auth_<provider>.rs` (ENG-583, ENG-570).
+//! `adapters/auth_<provider>.rs` (ENG-583).
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -87,6 +87,8 @@ pub trait Repository: Send + Sync {
         document: &str,
         version: &str,
     ) -> Result<bool, DbError>;
+    /// The consents of a member, oldest first.
+    async fn list_consents(&self, conn: Conn<'_>, user_id: &str) -> Result<Vec<Consent>, DbError>;
     /// Inserts consent rows.
     async fn create_consents(&self, conn: Conn<'_>, rows: &[Consent]) -> Result<(), DbError>;
     /// The member ids of the identities whose provider subject is `subject`.

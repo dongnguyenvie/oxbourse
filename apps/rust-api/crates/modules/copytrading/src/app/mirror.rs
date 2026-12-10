@@ -320,7 +320,7 @@ impl MirrorEngine {
     async fn run_fan_out(self: Arc<Self>) {
         loop {
             if let Err(e) = self.fan_out_pass().await {
-                tracing::warn!(err = %e, "copy mirroring: fan-out pass failed");
+                tracing::warn!(error = %e, "copy mirroring: fan-out pass failed");
             }
             tokio::time::sleep(POLL).await;
         }
@@ -330,11 +330,11 @@ impl MirrorEngine {
         loop {
             tokio::time::sleep(HOUSEKEEPING).await;
             if let Err(e) = self.housekeep().await {
-                tracing::warn!(err = %e, "copy mirroring: housekeeping failed");
+                tracing::warn!(error = %e, "copy mirroring: housekeeping failed");
             }
             match mirrors::wallets_with_pending(self.db.conn(), PASS_LIMIT).await {
                 Ok(wallets) => wallets.into_iter().for_each(|w| self.wake(w)),
-                Err(e) => tracing::warn!(err = %e, "copy mirroring: recovery pass failed"),
+                Err(e) => tracing::warn!(error = %e, "copy mirroring: recovery pass failed"),
             }
         }
     }
@@ -351,7 +351,7 @@ impl MirrorEngine {
                 match self.fan_out(p.id, &p.allowed_symbols, slippage).await {
                     Ok(wallets) => wallets.into_iter().for_each(|w| self.wake(w)),
                     Err(e) => {
-                        tracing::warn!(portfolio = %p.id, err = %e, "copy mirroring: fan-out failed");
+                        tracing::warn!(portfolio = %p.id, error = %e, "copy mirroring: fan-out failed");
                     }
                 }
             })
@@ -463,7 +463,7 @@ impl MirrorEngine {
     /// [`MAX_BATCHES`] at once. The batch tasks live in a [`JoinSet`] owned by this loop: when the
     /// process stops it aborts this task, and dropping the set aborts every batch in flight, so
     /// no detached batch keeps a database connection and the pool closes within the shutdown
-    /// deadline (ENG-575). Finished batches are reaped as they end.
+    /// deadline (ENG-599). Finished batches are reaped as they end.
     async fn run_dispatch(self: Arc<Self>) {
         let mut batches: JoinSet<()> = JoinSet::new();
         loop {
@@ -473,7 +473,7 @@ impl MirrorEngine {
                     if let Err(e) = done
                         && e.is_panic()
                     {
-                        tracing::error!(err = %e, "copy mirroring: a batch panicked");
+                        tracing::error!(error = %e, "copy mirroring: a batch panicked");
                     }
                     continue;
                 }
@@ -526,7 +526,7 @@ impl MirrorEngine {
                         Ok(true) => worked(&[wallet]),
                         Ok(false) => break,
                         Err(e) => {
-                            tracing::warn!(wallet = %wallet, err = %e, "copy mirroring: copier failed");
+                            tracing::warn!(wallet = %wallet, error = %e, "copy mirroring: copier failed");
                             break;
                         }
                     }
@@ -568,7 +568,7 @@ impl MirrorEngine {
                     (ids, Vec::new())
                 }
                 Err(e) if group.len() > 1 => {
-                    tracing::debug!(err = %e, size = group.len(), "copy mirroring: batch splits");
+                    tracing::debug!(error = %e, size = group.len(), "copy mirroring: batch splits");
                     let mut a = group;
                     let b = a.split_off(a.len() / 2);
                     let ((mut more, mut alone), (more_b, alone_b)) = futures_util::future::join(
@@ -586,7 +586,7 @@ impl MirrorEngine {
                         Ok(true) => worked(&[wallet]),
                         Ok(false) => {}
                         Err(e) => {
-                            tracing::warn!(wallet = %wallet, err = %e, "copy mirroring: copier failed");
+                            tracing::warn!(wallet = %wallet, error = %e, "copy mirroring: copier failed");
                         }
                     }
                     (Vec::new(), vec![wallet])
@@ -613,12 +613,12 @@ impl MirrorEngine {
             .collect();
         let now = self.clock.now();
         if let Err(e) = mirrors::settle_many(self.db.conn(), &settled, now).await {
-            tracing::warn!(err = %e, "copy mirroring: batch record failed, one by one");
+            tracing::warn!(error = %e, "copy mirroring: batch record failed, one by one");
             for row in &settled {
                 if let Err(e) =
                     mirrors::settle_many(self.db.conn(), std::slice::from_ref(row), now).await
                 {
-                    tracing::warn!(copy = row.0, err = %e, "copy mirroring: record failed");
+                    tracing::warn!(copy = row.0, error = %e, "copy mirroring: record failed");
                 }
             }
         }
@@ -911,12 +911,12 @@ impl MirrorEngine {
             .collect();
         if let Err(e) = self.venue.sweep(&sweeps).await {
             if sweeps.len() == 1 {
-                tracing::warn!(wallet = %sweeps[0].wallet, err = %e, "copy mirroring: sweep failed");
+                tracing::warn!(wallet = %sweeps[0].wallet, error = %e, "copy mirroring: sweep failed");
             } else {
-                tracing::debug!(err = %e, "copy mirroring: batch sweep failed, one by one");
+                tracing::debug!(error = %e, "copy mirroring: batch sweep failed, one by one");
                 for one in &sweeps {
                     if let Err(e) = self.venue.sweep(std::slice::from_ref(one)).await {
-                        tracing::warn!(wallet = %one.wallet, err = %e, "copy mirroring: sweep failed");
+                        tracing::warn!(wallet = %one.wallet, error = %e, "copy mirroring: sweep failed");
                     }
                 }
             }
@@ -924,7 +924,7 @@ impl MirrorEngine {
         futures_util::stream::iter(copies.iter().filter(|(s, _)| s.max_loss_bps != 0))
             .for_each_concurrent(AFTER_COPY_CONCURRENCY, |(state, _)| async move {
                 if let Err(e) = self.check_max_loss(state).await {
-                    tracing::warn!(wallet = %state.id, err = %e, "copy mirroring: max loss check failed");
+                    tracing::warn!(wallet = %state.id, error = %e, "copy mirroring: max loss check failed");
                 }
             })
             .await;
@@ -969,7 +969,7 @@ impl MirrorEngine {
     pub async fn housekeep(&self) -> Result<(), AppError> {
         for state in mirrors::wallets_in(self.db.conn(), "active", true, PASS_LIMIT).await? {
             if let Err(e) = self.check_max_loss(&state).await {
-                tracing::warn!(wallet = %state.id, err = %e, "copy mirroring: max loss check failed");
+                tracing::warn!(wallet = %state.id, error = %e, "copy mirroring: max loss check failed");
             }
         }
         for status in [WalletStatus::Unfollowing, WalletStatus::Detached] {
@@ -977,7 +977,7 @@ impl MirrorEngine {
                 mirrors::wallets_in(self.db.conn(), status.as_str(), false, PASS_LIMIT).await?
             {
                 if let Err(e) = self.close_when_flat(&state, status).await {
-                    tracing::warn!(wallet = %state.id, err = %e, "copy mirroring: close failed");
+                    tracing::warn!(wallet = %state.id, error = %e, "copy mirroring: close failed");
                 }
             }
         }

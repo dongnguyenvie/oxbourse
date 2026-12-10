@@ -118,6 +118,7 @@ impl App {
     /// A member with a live session and its access token.
     async fn member(&self) -> (String, String) {
         let id = seed_user(&self.rt.deps.db, &email("http")).await;
+        oxb_kernel_testkit::seed_consent(&self.rt.deps.db, &id).await;
         let sid = seed_session(
             &self.rt.deps.db,
             &id,
@@ -189,8 +190,7 @@ macro_rules! app {
     };
 }
 
-const MEMBER_OPS: [(&str, &str); 12] = [
-    ("POST", "/v1/files/uploads"),
+const MEMBER_OPS: [(&str, &str); 7] = [
     (
         "POST",
         "/v1/files/00000000-0000-7000-8000-000000000001/confirm",
@@ -200,17 +200,18 @@ const MEMBER_OPS: [(&str, &str); 12] = [
         "POST",
         "/v1/support-requests/screenshots/00000000-0000-7000-8000-000000000001/confirm",
     ),
-    ("GET", "/v1/notification-preferences"),
-    ("PATCH", "/v1/notification-preferences"),
     ("POST", "/v1/push-tokens"),
     ("DELETE", "/v1/push-tokens?token=x"),
     ("GET", "/v1/marketing-email-consent"),
     ("PUT", "/v1/marketing-email-consent"),
-    ("POST", "/v1/files/uploads"),
-    ("GET", "/v1/notification-preferences"),
 ];
 
-const ADMIN_OPS: [(&str, &str); 11] = [
+const ADMIN_OPS: [(&str, &str); 13] = [
+    ("POST", "/v1/files/uploads"),
+    (
+        "POST",
+        "/v1/admin/files/00000000-0000-7000-8000-000000000001/confirm",
+    ),
     ("GET", "/v1/admin/support-requests"),
     (
         "GET",
@@ -278,12 +279,19 @@ async fn admin_operations_refuse_a_missing_bad_or_member_token() {
 
 #[tokio::test]
 async fn presigned_upload_and_confirm_refusals() {
+    // ENG-70: the generic upload is staff-only; a member token is refused and members upload
+    // through their feature's own operation
     let app = app!();
     let (_, tok) = app.member().await;
+    let admin = app.staff("admin").await;
     let body = json!({"filename": "a.jpg", "contentType": "image/jpeg", "fileSize": 1000,
         "featureType": "PROFILE_PHOTO", "isPublic": true});
+    unauthenticated(
+        &app.call("POST", "/v1/files/uploads", Some(&tok), Some(body.clone()))
+            .await,
+    );
     let r = app
-        .call("POST", "/v1/files/uploads", Some(&tok), Some(body))
+        .call("POST", "/v1/files/uploads", Some(&admin), Some(body))
         .await;
     assert_eq!(r.status, 201, "{:?}", r.body);
     let up = &r.body["upload"];
@@ -325,7 +333,7 @@ async fn presigned_upload_and_confirm_refusals() {
             .call(
                 "POST",
                 "/v1/files/uploads",
-                Some(&tok),
+                Some(&admin),
                 Some(json!({"filename": "a", "contentType": ct, "fileSize": size,
                     "featureType": "PROFILE_PHOTO"})),
             )
@@ -340,7 +348,7 @@ async fn presign_rate_limit_sends_retry_after() {
     // ENG-54, ENG-603: the 31st presign in the hour is 429 RATE_LIMITED with retryAfterSeconds in
     // the body and the same seconds in the Retry-After header
     let app = app!();
-    let (_, tok) = app.member().await;
+    let tok = app.staff("admin").await;
     let body = json!({"filename": "a.jpg", "contentType": "image/jpeg", "fileSize": 1000,
         "featureType": "PROFILE_PHOTO"});
     let hour = || Utc::now().timestamp() / 3600;
@@ -556,40 +564,9 @@ async fn support_queue_detail_and_close_rbac() {
 }
 
 #[tokio::test]
-async fn push_tokens_and_preferences() {
+async fn push_tokens_register_and_unregister() {
     let app = app!();
     let (_, tok) = app.member().await;
-    // defaults
-    let r = app
-        .call("GET", "/v1/notification-preferences", Some(&tok), None)
-        .await;
-    assert_eq!(r.status, 200, "{:?}", r.body);
-    assert_eq!(r.body["preferences"]["newMessage"], true);
-    // empty body keeps, false is stored
-    let r = app
-        .call(
-            "PATCH",
-            "/v1/notification-preferences",
-            Some(&tok),
-            Some(json!({"newMessage": false})),
-        )
-        .await;
-    assert_eq!(r.status, 200, "{:?}", r.body);
-    assert_eq!(r.body["preferences"]["newMessage"], false);
-    let r = app
-        .call(
-            "PATCH",
-            "/v1/notification-preferences",
-            Some(&tok),
-            Some(json!({})),
-        )
-        .await;
-    assert_eq!(r.body["preferences"]["newMessage"], false);
-    let r = app
-        .call("GET", "/v1/notification-preferences", Some(&tok), None)
-        .await;
-    assert_eq!(r.body["preferences"]["newMessage"], false);
-
     // push token
     let t = format!("ExponentPushToken[{}]", oxb_kernel_core::ids::new_string());
     let r = app

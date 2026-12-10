@@ -8,7 +8,7 @@ use oxb_kernel_http::{AdminAuth, HttpResult, Json, Path, RequestContext};
 use serde::Deserialize;
 use utoipa::{IntoParams, ToSchema};
 
-use super::admin_support_request::AdminSupportRequestOutputBody;
+use super::admin_support_request::AdminSupportRequestResponse;
 use super::schemas::invalid;
 use crate::app::{AdminCloseSupportRequestInput, Meta, UseCases};
 use crate::domain::NOTE_MAX;
@@ -24,7 +24,7 @@ pub struct AdminCloseSupportRequestPath {
 // The body of `adminCloseSupportRequest`.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct AdminCloseSupportRequestInputBody {
+pub struct AdminCloseSupportRequestRequest {
     #[serde(default)]
     #[schema(max_length = 2000, nullable = false)]
     note: Option<String>,
@@ -42,16 +42,16 @@ pub struct AdminCloseSupportRequestInputBody {
     summary = "Close a support request, optionally replying to the requester",
     security(("adminBearer" = [])),
     params(AdminCloseSupportRequestPath),
-    request_body = AdminCloseSupportRequestInputBody,
-    responses((status = 200, description = "OK", body = AdminSupportRequestOutputBody))
+    request_body = AdminCloseSupportRequestRequest,
+    responses((status = 200, description = "OK", body = AdminSupportRequestResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
 )]
 pub(super) async fn admin_close_support_request(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
     Path(path): Path<AdminCloseSupportRequestPath>,
-    Json(body): Json<AdminCloseSupportRequestInputBody>,
-) -> HttpResult<Json<AdminSupportRequestOutputBody>> {
+    Json(body): Json<AdminCloseSupportRequestRequest>,
+) -> HttpResult<Json<AdminSupportRequestResponse>> {
     cases.require(&admin, PermissionKey::SupportReply)?;
     let note = body.note.unwrap_or_default();
     if note.chars().count() > NOTE_MAX {
@@ -72,7 +72,7 @@ pub(super) async fn admin_close_support_request(
             },
         )
         .await?;
-    Ok(Json(AdminSupportRequestOutputBody {
+    Ok(Json(AdminSupportRequestResponse {
         request: row.into(),
     }))
 }

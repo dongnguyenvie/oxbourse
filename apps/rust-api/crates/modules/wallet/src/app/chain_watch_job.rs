@@ -99,8 +99,6 @@ pub trait ChainWatchStore: Send + Sync {
         chain_id: i64,
         number: u64,
     ) -> Result<(), DbError>;
-    /// Every network of the registry on the chain (WAL-2), watched or not.
-    async fn networks(&self, conn: Conn<'_>, chain_id: i64) -> Result<Vec<WatchNetwork>, DbError>;
     /// The members owning these deposit addresses, by lowercase address (WAL-10).
     async fn owners(
         &self,
@@ -179,7 +177,7 @@ fn retry(e: &impl std::fmt::Display) -> JobError {
 
 impl UseCases {
     /// The run of `wallet.chain-watch`. Idempotent: deposits are keyed by transfer and credits by
-    /// deposit, and a tick that fails rolls back whole (ENG-486).
+    /// deposit, and a tick that fails rolls back whole (ENG-588).
     pub async fn run_chain_watch(&self) -> JobResult {
         let Some(chain_id) = self.chain.chain_id().await.map_err(|e| retry(&e))? else {
             return Ok(());
@@ -229,7 +227,7 @@ impl UseCases {
             window.retain(|b| b.number <= fork);
             cursor = cursor.min(fork + 1);
         }
-        let networks = self.watch_store.networks(tx.conn(), chain).await?;
+        let networks = self.registry().await?.watch_networks(chain)?;
         if let Some((from, to)) = scan_range(cursor, head, self.watch.batch_blocks) {
             let (scanned, recorded) = self
                 .scan(
@@ -311,7 +309,7 @@ impl UseCases {
             tracing::error!(
                 alert = "wallet_deposit_reorged",
                 deposit_id = %d.id,
-                user_id = %d.user_id,
+                member_id = %d.user_id,
                 block = d.block_number,
                 "a credited deposit left the canonical chain: staff adjustment needed"
             );

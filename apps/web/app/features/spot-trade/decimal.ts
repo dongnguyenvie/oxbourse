@@ -3,9 +3,11 @@
  * with an optional fraction; `parseScaled` returns the integer of `text × 10^scale`, or `null`
  * when the text is not a number or has more fraction digits than `scale`.
  */
+import { fromDisplay, toDisplay } from '@repo/core';
+
 const NUMBER = /^\d+(\.\d+)?$/;
 
-/** Fraction digits of a decimal string such as `0.010` (3). */
+/** Fraction digits as written, `0.010` is 3: the display scale of a filter (core's counts significant digits only). */
 export function decimalsOf(size: string): number {
   const dot = size.indexOf('.');
   return dot < 0 ? 0 : size.length - dot - 1;
@@ -14,18 +16,11 @@ export function decimalsOf(size: string): number {
 export function parseScaled(text: string, scale: number): bigint | null {
   const t = text.trim();
   if (!NUMBER.test(t) || decimalsOf(t) > scale) return null;
-  const [whole = '0', frac = ''] = t.split('.');
-  return BigInt(whole + frac.padEnd(scale, '0'));
+  return fromDisplay(t, scale);
 }
 
-/** `value / 10^scale` as a decimal string with exactly `scale` fraction digits. */
-export function formatScaled(value: bigint, scale: number): string {
-  const negative = value < 0n;
-  const digits = (negative ? -value : value).toString().padStart(scale + 1, '0');
-  const whole = scale ? digits.slice(0, -scale) : digits;
-  const frac = scale ? `.${digits.slice(-scale)}` : '';
-  return `${negative ? '-' : ''}${whole}${frac}`;
-}
+/** `value / 10^scale` as a decimal string with exactly `scale` fraction digits (core `toDisplay`). */
+export const formatScaled = toDisplay;
 
 export const pow10 = (n: number): bigint => 10n ** BigInt(n);
 

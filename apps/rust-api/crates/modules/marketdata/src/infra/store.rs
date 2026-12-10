@@ -18,6 +18,17 @@ struct CandleRow {
     volume: f64,
 }
 
+#[derive(sqlx::FromRow)]
+struct FoldedRow {
+    interval: String,
+    time: i64,
+    open: f64,
+    high: f64,
+    low: f64,
+    close: f64,
+    volume: f64,
+}
+
 #[async_trait]
 impl Repository for PgStore {
     async fn insert_trade(&self, conn: Conn<'_>, t: &TradeRow<'_>) -> Result<bool, DbError> {
@@ -39,11 +50,15 @@ impl Repository for PgStore {
         Ok(done.rows_affected() == 1)
     }
 
-    async fn fold_point(&self, conn: Conn<'_>, p: &Point<'_>) -> Result<(), DbError> {
+    async fn fold_point(
+        &self,
+        conn: Conn<'_>,
+        p: &Point<'_>,
+    ) -> Result<Vec<(Interval, Candle)>, DbError> {
         let labels: Vec<&str> = Interval::ALL.iter().map(|i| i.as_str()).collect();
         let buckets: Vec<i64> = Interval::ALL.iter().map(|i| i.bucket(p.ts_ms)).collect();
         let mut guard = conn.acquire().await?;
-        sqlx::query(
+        let rows = sqlx::query_as::<_, FoldedRow>(
             "INSERT INTO candles AS c (kind, symbol, interval, open_time, open, high, low, close, \
                  volume, trades, first_ts_ms, last_ts_ms) \
              SELECT $1, $2, i.label, to_timestamp(i.bucket / 1000.0), $4::numeric, $4::numeric, \
@@ -57,7 +72,10 @@ impl Repository for PgStore {
                  high = GREATEST(c.high, EXCLUDED.high), \
                  low = LEAST(c.low, EXCLUDED.low), \
                  volume = c.volume + EXCLUDED.volume, \
-                 trades = c.trades + EXCLUDED.trades",
+                 trades = c.trades + EXCLUDED.trades \
+             RETURNING interval, (extract(epoch FROM open_time))::bigint AS time, open::float8 AS open, \
+                 high::float8 AS high, low::float8 AS low, close::float8 AS close, \
+                 volume::float8 AS volume",
         )
         .bind(p.kind.as_str())
         .bind(p.symbol)
@@ -67,10 +85,26 @@ impl Repository for PgStore {
         .bind(p.trades)
         .bind(&labels)
         .bind(&buckets)
-        .execute(&mut *guard)
+        .fetch_all(&mut *guard)
         .await
         .map_err(DbError::from_sqlx)?;
-        Ok(())
+        Ok(rows
+            .into_iter()
+            .filter_map(|r| {
+                let interval = Interval::parse(&r.interval)?;
+                Some((
+                    interval,
+                    Candle {
+                        time: r.time,
+                        open: r.open,
+                        high: r.high,
+                        low: r.low,
+                        close: r.close,
+                        volume: r.volume,
+                    },
+                ))
+            })
+            .collect())
     }
 
     async fn candles(&self, conn: Conn<'_>, q: &SeriesQuery<'_>) -> Result<Vec<Candle>, DbError> {

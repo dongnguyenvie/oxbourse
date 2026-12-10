@@ -5,7 +5,7 @@
  * (`orval.config.ts`: member tags for the member app, `admin-*` tags for the console).
  * Fails on
  *  - a direct `fetch(` / `new WebSocket(` / `$fetch('/v1…')` to the API outside `app/core/api`
- *    and `app/core/session` (the Nuxt session routes call `/api/…`, which is fine anywhere);
+ *    (the Nuxt session routes call `/api/…`, which is fine anywhere); `apps/web/server` is walked too;
  *  - an import of `__generated__` internals other than a tag module (`<app>/<tag>/<tag>`) or
  *    `<app>/models`, outside `app/core/api`;
  *  - a member tag imported from the admin output or the other way round;
@@ -16,7 +16,9 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const APP = join(REPO_ROOT, 'apps/web/app');
+const WEB = join(REPO_ROOT, 'apps/web');
+const APP = join(WEB, 'app');
+const SERVER = join(WEB, 'server');
 const SKIP_DIRS = new Set([
   'node_modules',
   '.nuxt',
@@ -49,9 +51,11 @@ const used = { member: new Set(), admin: new Set() };
 const findings = [];
 const GENERATED_IMPORT = /__generated__\/([\w/-]+?)['"]/g;
 
-for (const path of walk(APP)) {
-  const file = `app/${relative(APP, path).split(sep).join('/')}`;
-  const inApi = file.startsWith('app/core/api/') || file.startsWith('app/core/session/');
+const files = [...walk(APP), ...(existsSync(SERVER) ? walk(SERVER) : [])];
+for (const path of files) {
+  const file = relative(WEB, path).split(sep).join('/');
+  // ENG-66, ENG-131: the Nuxt server routes and their helpers (`app/core/session/server`) are checked too.
+  const inApi = file.startsWith('app/core/api/');
   const lines = readFileSync(path, 'utf8').split('\n');
   lines.forEach((line, index) => {
     const at = `${file}:${index + 1}`;
@@ -67,13 +71,15 @@ for (const path of walk(APP)) {
       );
     for (const match of line.matchAll(GENERATED_IMPORT)) {
       const rest = match[1];
-      const tag = /^(member|admin)\/([\w-]+)\/\2$/.exec(rest);
+      const tag = /^(member|admin|server)\/([\w-]+)\/\2$/.exec(rest);
       if (tag) {
         const [, app, name] = tag;
-        used[app].add(name);
-        if ((app === 'admin') !== name.startsWith('admin-'))
-          findings.push(`${at}: ${rest}: member tags come from member/, admin-* tags from admin/`);
-      } else if (!/^(member|admin)\/models$/.test(rest) && !inApi) {
+        if (app !== 'server') used[app].add(name);
+        if (app !== 'server' && (app === 'admin') !== (name === 'admin' || name.startsWith('admin-')))
+          findings.push(
+            `${at}: ${rest}: member tags come from member/, the admin tag and admin-* tags from admin/`,
+          );
+      } else if (!/^(member|admin|server)\/models$/.test(rest) && !inApi) {
         findings.push(
           `${at}: import of __generated__ internals (${rest}); use a tag module <app>/<tag>/<tag> or <app>/models`,
         );

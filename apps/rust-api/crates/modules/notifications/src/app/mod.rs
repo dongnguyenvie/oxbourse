@@ -2,48 +2,41 @@
 //! each use case is one method in its own file; the traits they need are declared in [`ports`], so
 //! a use case never sees sqlx.
 
-mod audience;
+pub mod audience;
 mod audience_size;
-mod campaign;
+pub mod campaign;
 mod campaign_finish;
-mod campaign_props;
+pub mod campaign_props;
 mod cancel_campaign;
-mod check_receipts;
 mod create_campaign;
-mod deliver_push;
 mod dispatch_campaign;
 mod get_campaign;
-mod get_consent;
+pub mod get_consent;
 mod list_campaigns;
 mod listeners;
-mod notification_preferences;
 pub mod ports;
 mod preview_campaign;
-mod provider;
 mod provider_event;
 mod purge_stale_tokens;
-mod push_gate;
 mod register_push_token;
 mod schedule_campaign;
 mod send_campaign;
-mod set_consent;
+pub mod set_consent;
 mod sns_events;
 mod test_send_campaign;
 mod unregister_push_token;
-mod unsubscribe;
+pub mod unsubscribe;
 mod update_campaign;
-mod update_notification_preferences;
 mod verify_sns;
 
 #[cfg(test)]
+#[path = "../../tests/harness/mod.rs"]
 pub(crate) mod testing;
 
 use std::sync::Arc;
 
 use oxb_infra_audit::AuditWriter;
-use oxb_infra_cache::Cache;
 use oxb_infra_mailer::{Mailer, TemplatedMailer};
-use oxb_infra_push::Sender;
 use oxb_infra_queue::{JobError, Queue};
 use oxb_infra_ratelimit::Limiter;
 use oxb_kernel_core::{AppError, Clock};
@@ -52,11 +45,8 @@ use oxb_kernel_http::{GuardState, Guards};
 
 pub use campaign::{AdminMeta, CampaignRepository, DeliveryRepository, Transition};
 pub use get_consent::{Consent, ConsentEvent, ConsentRepository, ConsentState, Suppression};
-pub use ports::{
-    Accounts, Admins, Blocks, Chats, Consumers, MailMembers, PushAccount, Repository, TokenWrite,
-};
+pub use ports::{Accounts, Admins, Consumers, MailMembers, Repository, TokenWrite};
 pub use preview_campaign::CampaignPreview;
-pub use provider::NotificationsProvider;
 pub use provider_event::{ProviderEvent, email_hash};
 pub use register_push_token::RegisterPushTokenInput;
 pub use set_consent::Meta;
@@ -81,8 +71,6 @@ pub struct UseCases {
     db: Db,
     clock: Arc<dyn Clock>,
     jobs: Arc<dyn Queue>,
-    cache: Arc<dyn Cache>,
-    push: Arc<dyn Sender>,
     guards: Arc<Guards>,
     consumers: Consumers,
 }
@@ -101,8 +89,6 @@ pub struct Components {
     pub db: Db,
     pub clock: Arc<dyn Clock>,
     pub jobs: Arc<dyn Queue>,
-    pub cache: Arc<dyn Cache>,
-    pub push: Arc<dyn Sender>,
     pub guards: Arc<Guards>,
     pub consumers: Consumers,
 }
@@ -124,8 +110,6 @@ impl UseCases {
             db: c.db,
             clock: c.clock,
             jobs: c.jobs,
-            cache: c.cache,
-            push: c.push,
             guards: c.guards,
             consumers: c.consumers,
         }
@@ -152,6 +136,6 @@ impl GuardState for UseCases {
 }
 
 /// A failure the queue retries.
-fn retry(e: impl Into<AppError>) -> JobError {
+pub fn retry(e: impl Into<AppError>) -> JobError {
     JobError::retry(e.into().to_string())
 }

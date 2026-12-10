@@ -1,11 +1,17 @@
-import type { SpotMarket } from '~/core/api/__generated__/member/models';
+import type {
+  PlaceSpotOrderRequestSide,
+  PlaceSpotOrderRequestType,
+  SpotMarket,
+  SpotOrderTimeInForce,
+} from '~/core/api/__generated__/member/models';
 
 /** A spot market as the screen needs it: the API's filters (SPT-10) plus the assets' display. */
 export type TradeMarket = SpotMarket;
 
-export type OrderSide = 'BUY' | 'SELL';
-export type OrderKind = 'LIMIT' | 'MARKET';
-export type OrderTif = 'GTC' | 'IOC' | 'FOK' | 'POST_ONLY';
+/** The generated request enums (ENG-131, ENG-230). */
+export type OrderSide = PlaceSpotOrderRequestSide;
+export type OrderKind = PlaceSpotOrderRequestType;
+export type OrderTif = NonNullable<SpotOrderTimeInForce>;
 
 /** What the member typed in the order form; every number stays a decimal string (XUI-7). */
 export interface OrderDraft {
@@ -25,7 +31,7 @@ export interface AssetFunds {
   availableMinor: bigint;
 }
 
-/** A reason the form refuses before sending; the key is under `spotTrade.form.errors`. */
+/** A reason the form refuses before sending; the key is under `spotTrade.form.issues`. */
 export type DraftIssue =
   | 'PRICE_REQUIRED'
   | 'QUANTITY_REQUIRED'

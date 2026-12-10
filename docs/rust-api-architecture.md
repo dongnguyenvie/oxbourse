@@ -62,8 +62,8 @@ modules/<m>/src/
 - A consumer declares the trait it needs in its own `app/` file, in its own types. A module others
   use has a `<m>_port` crate: DTOs, event topics and payloads, no traits, no logic (check:structure
   enforces it).
-- `oxb_app` adapts provider to consumer in `crates/app/src/adapters/<consumer>_<provider>.rs`, and a
-  provider not ported yet is a no-op adapter with `// TODO(<task id>)` (ENG-570).
+- `oxb_app` adapts provider to consumer in `crates/app/src/modules/<consumer>.rs` (`adapters/` holds only adapters of a component, such as `spot_signer`), and a
+  provider not ported yet is a no-op adapter with `// TODO(<task id>)` (ENG-583).
 - The consumer's `Providers` struct has one non-optional `Arc<dyn Trait>` per trait, so a forgotten
   provider is a compile error.
 - `oxb_kernel_platform::Deps` is what a module receives: `config`, `db`, `clock` and one

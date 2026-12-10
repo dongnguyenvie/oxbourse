@@ -1,4 +1,4 @@
-//! Job names of the admin module (`<module>.<job-kebab>`, ENG-102) and their payloads (ENG-483).
+//! Job names of the admin module (`<module>.<job-kebab>`, ENG-588) and their payloads (ENG-588).
 //! The queue allows no dot in the job part (`validate_name`), so the dot after `metrics` is a
 //! hyphen.
 

@@ -30,7 +30,10 @@ pub struct CancelFuturesOrderPath {
     params(CancelFuturesOrderPath),
     responses(
         (status = 200, description = "Cancelled", body = FuturesOrderBody),
-        (status = 202, description = "Durable on the log, not answered yet: poll getFuturesOrder (XAP-5)", body = FuturesOrderBody)
+        (status = 202, description = "Durable on the log, not answered yet: poll getFuturesOrder (XAP-5)", body = FuturesOrderBody),
+        oxb_kernel_http::openapi::Unauthorized,
+        oxb_kernel_http::openapi::ValidationFailed,
+        oxb_kernel_http::openapi::NotFound
     )
 )]
 pub(super) async fn cancel_futures_order(

@@ -27,6 +27,7 @@ uuid.workspace = true
 axum.workspace = true
 
 [dev-dependencies]
+oxb_kernel_testkit = { path = "../../kernel/testkit" }
 oxb_infra_cache = { path = "../../infra/cache", features = ["memory"] }
 tokio.workspace = true
 tower.workspace = true

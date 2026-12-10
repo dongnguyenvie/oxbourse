@@ -23,6 +23,7 @@ use crate::admin_common::App;
 pub async fn member(a: &App) -> (String, String) {
     let db = &a.rt.deps.db;
     let id = seed_user(db, &email("binary")).await;
+    oxb_kernel_testkit::seed_consent(db, &id).await;
     let sid = seed_session(
         db,
         &id,
@@ -43,8 +44,8 @@ pub async fn member(a: &App) -> (String, String) {
 pub async fn fund(a: &App, member: &str, book: Book, amount: i128) {
     let deps = &a.rt.deps;
     let ledger = LedgerModule::new(deps, Arc::new(LedgerAdmin::new(deps))).ledger();
-    let usdt = ledger
-        .asset_by_code(deps.db.conn(), "USDT")
+    let usdt = oxb_app::adapters::LedgerAssets::new(deps)
+        .enabled("USDT")
         .await
         .unwrap()
         .unwrap()

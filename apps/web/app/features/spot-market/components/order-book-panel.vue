@@ -6,6 +6,8 @@ import { useDepthBook } from '../composables/use-depth-book';
 import { useSpotMarketStore } from '../spot-market-store';
 import type { DepthSnapshot, MarketScale } from '../spot-market-types';
 import { ref } from 'vue';
+import { fromDisplay, toDisplay } from '@repo/core';
+import { decimalsOf } from '../decimal';
 
 /**
  * XUI-4 / XUI-8: order book with grouping, depth bars and the colour-blind toggle. The column is
@@ -31,6 +33,14 @@ const { bids, asks, ready, failed, resync } = useDepthBook({
 const askRows = computed(() => [...asks.value].reverse());
 const askClass = computed(() => (store.colorBlind ? 'text-warning' : 'text-destructive'));
 const bidClass = computed(() => (store.colorBlind ? 'text-info' : 'text-success'));
+/** Best ask minus best bid at the tick's decimals (exact, no float), `null` while a side is empty (XUI-4). */
+const spread = computed(() => {
+  const ask = asks.value[0];
+  const bid = bids.value[0];
+  if (!ask || !bid) return null;
+  const d = decimalsOf(props.scale.tickSize);
+  return toDisplay(fromDisplay(ask.price, d) - fromDisplay(bid.price, d), d);
+});
 const askBar = computed(() => (store.colorBlind ? 'bg-warning/15' : 'bg-destructive/15'));
 const bidBar = computed(() => (store.colorBlind ? 'bg-info/15' : 'bg-success/15'));
 </script>
@@ -51,6 +61,7 @@ const bidBar = computed(() => (store.colorBlind ? 'bg-info/15' : 'bg-success/15'
         :key="step"
         type="button"
         class="rounded-md px-2 py-0.5 font-mono tabular-nums"
+        :aria-pressed="groupTicks === step"
         :class="groupTicks === step ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'"
         @click="groupTicks = step"
       >
@@ -87,9 +98,7 @@ const bidBar = computed(() => (store.colorBlind ? 'bg-info/15' : 'bg-success/15'
       <div
         class="border-y border-border py-1 text-center font-mono text-xs tabular-nums text-muted-foreground"
       >
-        <template v-if="asks[0] && bids[0]"
-          >{{ $t('spotMarket.book.spread') }} {{ asks[0].price }} / {{ bids[0].price }}</template
-        >
+        <template v-if="spread !== null">{{ $t('spotMarket.book.spread') }} {{ spread }}</template>
         <template v-else>—</template>
       </div>
       <ol class="flex flex-col" :aria-label="$t('spotMarket.book.bids')">

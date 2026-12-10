@@ -106,7 +106,16 @@ const preview = (row: SupportRequestRow) =>
           </TableRow>
         </TableHeader>
         <TableBody>
-          <TableRow v-for="row in rows" :key="row.id" class="cursor-pointer" @click="selectedId = row.id">
+          <!-- WEB-73: a row that opens on click is reachable by Tab and opened by Enter or Space -->
+          <TableRow
+            v-for="row in rows"
+            :key="row.id"
+            class="cursor-pointer focus-visible:bg-muted focus-visible:outline-none"
+            tabindex="0"
+            @click="selectedId = row.id"
+            @keydown.enter.prevent="selectedId = row.id"
+            @keydown.space.prevent="selectedId = row.id"
+          >
             <TableCell>
               <Badge variant="soft" :tone="row.category === SupportCategory.SAFETY ? 'danger' : 'muted'">{{
                 $t(`admin.support.category.${row.category}`)

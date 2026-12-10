@@ -18,7 +18,7 @@
 //!
 //! Shard (EXC-23, EXC-24): [`ShardCommand`] and [`EventBatch`] are the records of the shard's
 //! command and event streams, [`Snapshot`] its full state, [`codec`] their bytes (SPT-23..25);
-//! [`Shard`] is the single-threaded reference of the matching service (`oxb_app::matching`).
+//! [`Shard`] is the single-threaded reference of the matching service (`oxb_mod_spot::app::matching_service`).
 
 #![deny(clippy::float_arithmetic)]
 #![deny(missing_docs)]

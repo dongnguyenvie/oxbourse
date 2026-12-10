@@ -13,7 +13,7 @@ use crate::app::UseCases;
 // The response of `adminAssets`.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct AdminAssetsOutputBody {
+pub struct AdminAssetsResponse {
     assets: Vec<AssetBody>,
 }
 
@@ -24,16 +24,16 @@ pub struct AdminAssetsOutputBody {
     tag = "admin-assets",
     summary = "List every asset with its networks, enabled or not",
     security(("adminBearer" = [])),
-    responses((status = 200, description = "OK", body = AdminAssetsOutputBody))
+    responses((status = 200, description = "OK", body = AdminAssetsResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired)
 )]
 pub(super) async fn admin_assets(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
-) -> HttpResult<Json<AdminAssetsOutputBody>> {
+) -> HttpResult<Json<AdminAssetsResponse>> {
     require(&cases, &admin, &meta(ctx), "adminAssets").await?;
     let out = cases.admin_assets().await?;
-    Ok(Json(AdminAssetsOutputBody {
+    Ok(Json(AdminAssetsResponse {
         assets: out.assets.into_iter().map(Into::into).collect(),
     }))
 }

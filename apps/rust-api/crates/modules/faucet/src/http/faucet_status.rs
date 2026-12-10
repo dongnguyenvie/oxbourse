@@ -37,7 +37,7 @@ impl From<StatusAsset> for FaucetStatusAsset {
 // The response of `faucetStatus`.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct FaucetStatusOutputBody {
+pub struct FaucetStatusResponse {
     /// DEMO_FAUCET_ENABLED: show the top-up and the demo banner only when true
     enabled: bool,
     /// Staff paused member top-ups
@@ -52,13 +52,13 @@ pub struct FaucetStatusOutputBody {
     operation_id = "faucetStatus",
     tag = "faucet",
     summary = "Whether the demo faucet is on, paused, and the assets and caps it issues",
-    responses((status = 200, description = "OK", body = FaucetStatusOutputBody))
+    responses((status = 200, description = "OK", body = FaucetStatusResponse))
 )]
 pub(super) async fn faucet_status(
     State(cases): State<Arc<UseCases>>,
-) -> HttpResult<Json<FaucetStatusOutputBody>> {
+) -> HttpResult<Json<FaucetStatusResponse>> {
     let s = cases.faucet_status().await?;
-    Ok(Json(FaucetStatusOutputBody {
+    Ok(Json(FaucetStatusResponse {
         enabled: s.enabled,
         paused: s.paused,
         assets: s.assets.into_iter().map(Into::into).collect(),

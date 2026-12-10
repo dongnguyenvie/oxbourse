@@ -13,7 +13,7 @@ use crate::app::UseCases;
 // The response of `listFuturesMarkets`.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct ListFuturesMarketsOutputBody {
+pub struct ListFuturesMarketsResponse {
     #[schema(nullable = true)]
     data: Vec<FuturesMarketBody>,
 }
@@ -24,13 +24,13 @@ pub struct ListFuturesMarketsOutputBody {
     operation_id = "listFuturesMarkets",
     tag = "futures",
     summary = "Every perp market with its filters, max leverage, status, last and mark price",
-    responses((status = 200, description = "OK", body = ListFuturesMarketsOutputBody))
+    responses((status = 200, description = "OK", body = ListFuturesMarketsResponse))
 )]
 pub(super) async fn list_futures_markets(
     State(cases): State<Arc<UseCases>>,
-) -> HttpResult<Json<ListFuturesMarketsOutputBody>> {
+) -> HttpResult<Json<ListFuturesMarketsResponse>> {
     let out = cases.list_futures_markets().await?;
-    Ok(Json(ListFuturesMarketsOutputBody {
+    Ok(Json(ListFuturesMarketsResponse {
         data: out.into_iter().map(FuturesMarketBody::from).collect(),
     }))
 }

@@ -146,9 +146,7 @@ pub struct Caller {
 }
 
 /// `None` for an empty string.
-pub fn non_empty(s: &str) -> Option<String> {
-    (!s.is_empty()).then(|| s.to_owned())
-}
+pub use oxb_kernel_core::validate::non_empty;
 
 /// What the console needs of the signed-in account.
 #[derive(Debug, Clone, PartialEq)]

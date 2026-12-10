@@ -63,9 +63,7 @@ pub struct MyBinaryOrdersQuery {
     status: Option<OrderStatusChoice>,
 }
 
-fn default_first() -> i64 {
-    20
-}
+use oxb_kernel_core::paging::default_first;
 
 /// An order of the member with its result and the prices of its round (BIN-12); with `seq` added,
 /// the data of the realtime event `binary.order` (XAP-21).
@@ -162,7 +160,7 @@ impl From<Page<OrderView>> for PageBinaryOrderBody {
     summary = "The member's binary orders of one book, newest first",
     security(("memberBearer" = [])),
     params(MyBinaryOrdersQuery),
-    responses((status = 200, description = "OK", body = PageBinaryOrderBody))
+    responses((status = 200, description = "OK", body = PageBinaryOrderBody), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn my_binary_orders(
     State(cases): State<Arc<UseCases>>,

@@ -1,4 +1,4 @@
-//! Job names of the support module (`<module>.<job-kebab>`, ENG-102) and their payloads (ENG-483).
+//! Job names of the support module (`<module>.<job-kebab>`, ENG-588) and their payloads (ENG-588).
 
 use std::collections::BTreeMap;
 

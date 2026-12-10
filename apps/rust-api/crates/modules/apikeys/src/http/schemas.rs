@@ -2,8 +2,8 @@
 //! and the page size.
 
 use chrono::{DateTime, Utc};
+use oxb_kernel_core::AppError;
 use oxb_kernel_core::enums::ApiKeyScope;
-use oxb_kernel_core::{AppError, FieldError};
 use oxb_kernel_http::{MemberAuth, PageInfoBody};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
@@ -15,9 +15,7 @@ use crate::app::ApiKey;
 pub const FIRST_MAX: i64 = 100;
 
 /// Default page size.
-pub fn default_first() -> i64 {
-    20
-}
+pub use oxb_kernel_core::paging::default_first;
 
 // `ApiKeyScope` on the wire (XAP-3): `WITHDRAW` is never granted in v1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -89,9 +87,7 @@ pub struct PageApiKeyBody {
 }
 
 /// A 422 on one field.
-pub fn invalid(location: &str, message: &str) -> AppError {
-    AppError::validation([FieldError::new(location, message)])
-}
+pub use oxb_kernel_core::validate::invalid;
 
 /// The caller's member id.
 pub fn member_id(auth: &MemberAuth) -> Result<Uuid, AppError> {

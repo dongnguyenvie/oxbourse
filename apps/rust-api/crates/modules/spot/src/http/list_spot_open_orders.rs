@@ -36,7 +36,7 @@ pub struct ListSpotOpenOrdersQuery {
     summary = "The member's open spot orders, newest first",
     security(("memberBearer" = [])),
     params(ListSpotOpenOrdersQuery),
-    responses((status = 200, description = "OK", body = PageSpotOrderBody))
+    responses((status = 200, description = "OK", body = PageSpotOrderBody), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn list_spot_open_orders(
     State(cases): State<Arc<UseCases>>,

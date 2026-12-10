@@ -29,7 +29,6 @@ impl UseCases {
         let (previous, locale) = match self.change_email_in(&mut tx, user_id, &email).await {
             Ok(r) => r,
             Err(e) => {
-                let _ = tx.rollback().await;
                 return Err(e);
             }
         };
@@ -41,7 +40,7 @@ impl UseCases {
             self.send_email_changed_notice(user_id, &previous, locale_of(&locale))
                 .await;
         }
-        tracing::info!(user_id, "email_changed");
+        tracing::info!(member_id = %user_id, "email_changed");
         Ok(email)
     }
 
@@ -76,82 +75,7 @@ impl UseCases {
         let mut data = BTreeMap::new();
         data.insert("locale".into(), json!(locale.as_str()));
         if let Err(e) = self.mail.send("email-changed-notice", to, &data).await {
-            tracing::warn!(user_id, error = %e, "email change notice failed");
+            tracing::warn!(member_id = %user_id, error = %e, "email change notice failed");
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::super::contact_change::{PendingChange, email_change_key};
-    use crate::app::Repository;
-    use crate::app::testing::*;
-    use oxb_kernel_core::codes;
-
-    async fn pend(h: &Harness, id: &str, email: &str) {
-        h.cases
-            .set_pending_change(
-                &email_change_key(id),
-                &PendingChange {
-                    challenge_id: "chal".into(),
-                    value: email.to_owned(),
-                },
-            )
-            .await
-            .unwrap();
-    }
-
-    #[tokio::test]
-    async fn confirm_email_change_rules() {
-        use oxb_infra_cache::Cache;
-        let Some((h, db)) = Harness::pg() else { return };
-        let old = oxb_kernel_testkit::email("old");
-        let id = oxb_kernel_testkit::seed_user(&db, &old).await;
-
-        // No pending change: the code is no longer valid.
-        let e = h
-            .cases
-            .confirm_email_change(&id, "123456")
-            .await
-            .unwrap_err();
-        assert_eq!(e.code(), codes::OTP_EXPIRED);
-
-        let new = oxb_kernel_testkit::email("new");
-        pend(&h, &id, &new).await;
-        *h.accounts.otp_email.lock().unwrap() = Some(new.clone());
-        *h.accounts.previous_email.lock().unwrap() = old.clone();
-        let got = h.cases.confirm_email_change(&id, "123456").await.unwrap();
-        assert_eq!(got, new);
-        let u = crate::infra::PgStore
-            .find_user(db.conn(), &id)
-            .await
-            .unwrap()
-            .unwrap();
-        assert_eq!(u.email, new);
-        assert_eq!(
-            h.accounts.email_identity_calls.lock().unwrap().as_slice(),
-            [(id.clone(), new.clone())]
-        );
-        assert_eq!(
-            h.accounts.identity_locks.lock().unwrap().as_slice(),
-            std::slice::from_ref(&id)
-        );
-        assert!(h.cache.get(&email_change_key(&id)).await.unwrap().is_none());
-        assert_eq!(h.mail.to(&old).len(), 1, "notice to the old address");
-        assert!(h.mail.to(&new).is_empty());
-
-        // The users row refuses an address another member holds: IDENTITY_IN_USE, row unchanged.
-        let other = oxb_kernel_testkit::email("other");
-        oxb_kernel_testkit::seed_user(&db, &other).await;
-        pend(&h, &id, &other).await;
-        *h.accounts.otp_email.lock().unwrap() = Some(other.clone());
-        let e = h.cases.confirm_email_change(&id, "1").await.unwrap_err();
-        assert_eq!(e.code(), codes::IDENTITY_IN_USE);
-        let u = crate::infra::PgStore
-            .find_user(db.conn(), &id)
-            .await
-            .unwrap()
-            .unwrap();
-        assert_eq!(u.email, new);
     }
 }

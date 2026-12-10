@@ -1,11 +1,11 @@
-//! `adminMetrics`: `GET /v1/admin/metrics` (ADM-44..46).
+//! `adminMetrics`: `GET /v1/admin/metrics` (ADM-45, ADM-46, ADM-50).
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use axum::extract::{RawQuery, State};
+use oxb_kernel_core::AppError;
 use oxb_kernel_core::enums::{AdminMetric, DevicePlatform, PermissionKey};
-use oxb_kernel_core::{AppError, FieldError};
 use oxb_kernel_http::{AdminAuth, HttpResult, Json};
 use oxb_mod_admin_port::require_permissions;
 use serde::{Deserialize, Serialize};
@@ -166,9 +166,7 @@ fn aggregation_str(a: oxb_kernel_core::enums::MetricAggregation) -> &'static str
     }
 }
 
-fn invalid(location: &str, message: &str) -> AppError {
-    AppError::validation([FieldError::new(location, message)])
-}
+use oxb_kernel_core::validate::invalid;
 
 /// Reads the query: `metrics` as a comma list in its first key only (later keys ignored), empty values skipped.
 fn parse_query(raw: Option<&str>) -> Result<MetricsQuery, AppError> {
@@ -242,12 +240,12 @@ fn parse_query(raw: Option<&str>) -> Result<MetricsQuery, AppError> {
     get,
     path = "/admin/metrics",
     operation_id = "adminMetrics",
-    tag = "admin-metrics",
+    tag = "admin",
     summary = "Metrics dashboard (metrics:read; revenue also needs revenue:read)",
     description = "Reads the nightly daily_metrics rows for the range and the equally long range before it.",
     security(("adminBearer" = [])),
     params(AdminMetricsQuery),
-    responses((status = 200, description = "OK", body = MetricsReportBody))
+    responses((status = 200, description = "OK", body = MetricsReportBody), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn admin_metrics(
     State(cases): State<Arc<Metrics>>,

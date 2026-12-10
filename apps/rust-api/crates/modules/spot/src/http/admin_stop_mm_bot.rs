@@ -17,7 +17,7 @@ use crate::app::UseCases;
     tag = "admin-spot",
     summary = "Stop the market-maker bot: raise the kill switch",
     security(("adminBearer" = [])),
-    responses((status = 200, description = "OK", body = MmBotBody))
+    responses((status = 200, description = "OK", body = MmBotBody), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired)
 )]
 pub(super) async fn admin_stop_mm_bot(
     State(cases): State<Arc<UseCases>>,

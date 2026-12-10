@@ -8,7 +8,7 @@ use oxb_kernel_http::{AdminAuth, HttpResult, Json, Path, Query, RequestContext};
 use serde::Deserialize;
 use utoipa::IntoParams;
 
-use super::legal_document::LegalDocumentOutputBody;
+use super::legal_document::LegalDocumentResponse;
 use super::schemas::{LegalType, LocaleQuery, meta};
 use crate::app::UseCases;
 
@@ -37,7 +37,7 @@ pub struct AdminLegalDocumentQuery {
     summary = "Current legal document in a locale, as the console edits it (falls back to English)",
     security(("adminBearer" = [])),
     params(AdminLegalDocumentPath, AdminLegalDocumentQuery),
-    responses((status = 200, description = "OK", body = LegalDocumentOutputBody))
+    responses((status = 200, description = "OK", body = LegalDocumentResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
 )]
 pub(super) async fn admin_legal_document(
     State(cases): State<Arc<UseCases>>,
@@ -45,7 +45,7 @@ pub(super) async fn admin_legal_document(
     ctx: RequestContext,
     Path(path): Path<AdminLegalDocumentPath>,
     Query(q): Query<AdminLegalDocumentQuery>,
-) -> HttpResult<Json<LegalDocumentOutputBody>> {
+) -> HttpResult<Json<LegalDocumentResponse>> {
     cases
         .require(
             &admin,
@@ -57,7 +57,7 @@ pub(super) async fn admin_legal_document(
     let document = cases
         .legal_document(path.r#type.into(), q.locale.into())
         .await?;
-    Ok(Json(LegalDocumentOutputBody {
+    Ok(Json(LegalDocumentResponse {
         document: document.map(Into::into),
     }))
 }

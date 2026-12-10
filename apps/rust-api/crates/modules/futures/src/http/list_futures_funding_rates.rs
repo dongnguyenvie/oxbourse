@@ -44,7 +44,7 @@ pub struct FundingRateBody {
 // The response of `listFuturesFundingRates`.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct ListFuturesFundingRatesOutputBody {
+pub struct ListFuturesFundingRatesResponse {
     symbol: String,
     /// The next funding time, ms since the Unix epoch
     next_funding_time: i64,
@@ -59,19 +59,19 @@ pub struct ListFuturesFundingRatesOutputBody {
     tag = "futures",
     summary = "The funding history of a perp market, newest first, and the next funding time",
     params(ListFuturesFundingRatesQuery),
-    responses((status = 200, description = "OK", body = ListFuturesFundingRatesOutputBody))
+    responses((status = 200, description = "OK", body = ListFuturesFundingRatesResponse), oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn list_futures_funding_rates(
     State(cases): State<Arc<UseCases>>,
     Query(q): Query<ListFuturesFundingRatesQuery>,
-) -> HttpResult<Json<ListFuturesFundingRatesOutputBody>> {
+) -> HttpResult<Json<ListFuturesFundingRatesResponse>> {
     let symbol = required_symbol("query.symbol", q.symbol)?;
     let n = usize::try_from(first(q.first)?).unwrap_or(20);
     let out = cases.list_futures_funding_rates(&symbol, n).await?;
-    Ok(Json(ListFuturesFundingRatesOutputBody::of(out)))
+    Ok(Json(ListFuturesFundingRatesResponse::of(out)))
 }
 
-impl ListFuturesFundingRatesOutputBody {
+impl ListFuturesFundingRatesResponse {
     /// The body of a funding history (also served by `adminFuturesFundingRates`).
     pub(super) fn of(out: crate::app::ListFuturesFundingRates) -> Self {
         Self {

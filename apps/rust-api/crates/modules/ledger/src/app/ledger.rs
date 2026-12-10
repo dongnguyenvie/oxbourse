@@ -4,11 +4,11 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use oxb_kernel_core::{AppError, Clock, codes, ids};
+use oxb_kernel_core::{AppError, Clock, ids};
 use oxb_kernel_db::{Conn, Tx};
 use oxb_mod_ledger_port::{
-    AccountKey, Amount, AssetRef, Balance, Book, EntryKind, Hold, HoldCapture, HoldStatus,
-    MemberBalance, NewEntry, NewHold, NewPosting, Owner, PostedEntry, Side, SubBalance, Uuid,
+    AccountKey, Amount, Balance, Book, EntryKind, Hold, HoldCapture, HoldStatus, MemberBalance,
+    NewEntry, NewHold, NewPosting, Owner, PostedEntry, Side, SubBalance, Uuid,
 };
 
 use crate::domain::{self, LedgerError, sql};
@@ -123,6 +123,12 @@ impl Ledger {
         }
 
         let locked = infra::lock_balances(tx, &ids_in).await?;
+        // A concurrent post of the same key may have committed while this one waited on the
+        // locks: look again before the funds check, so the repeat replays (LED-20) instead of
+        // seeing the balance the first one spent (`INSUFFICIENT_FUNDS`).
+        if let Some(first) = infra::find_key(tx, book, &entry.idempotency_key).await? {
+            return replayed(&first, &fingerprint);
+        }
         let now = self.clock.now();
         let mut next = Vec::with_capacity(locked.len());
         for b in &locked {
@@ -169,10 +175,7 @@ impl Ledger {
         infra::insert_entry(tx, &row, &rows).await?;
         for (b, balance) in next {
             if !infra::set_balance(tx, b.account_id, balance, b.version, now).await? {
-                return Err(AppError::conflict(
-                    codes::RESOURCE_VERSION_CONFLICT,
-                    "ledger balance moved under its lock",
-                ));
+                return Err(crate::domain::errors::balance_moved());
             }
         }
         Ok(PostedEntry {
@@ -184,7 +187,8 @@ impl Ledger {
 
     /// Posts `entries` on the caller's transaction as [`Ledger::post`] would post each in turn,
     /// in a few statements whatever their number (LED-21, the batch path of the ledger writer):
-    /// each entry checked (LED-3), the balance rows of them all locked once in account-id order,
+    /// each entry checked (LED-3), the balance rows of them all locked once, up front, in the global
+    /// lock order of LED-21 (account-id order; it takes no hold),
     /// each change applied in entry order (LED-6), then the entries, their postings, their keys
     /// and the balances written at once. Keys are per book (LED-20): an entry whose key was used
     /// before with the same payload is `replayed` and writes nothing, another payload is
@@ -213,6 +217,12 @@ impl Ledger {
             .collect();
         let book = domain::entry_book(&accounts);
         let (true, Ok(book), 2..) = (distinct, book, entries.len()) else {
+            // one by one, but under the global lock order (LED-21): every balance row any entry
+            // touches is locked first, in account-id order, so the posts below only take rows the
+            // transaction already holds
+            if entries.len() > 1 {
+                infra::lock_balances(tx, &ids_in).await?;
+            }
             let mut out = Vec::with_capacity(entries.len());
             for entry in entries {
                 out.push(self.post(tx, entry).await?);
@@ -297,10 +307,7 @@ impl Ledger {
         // settles who wrote first (LED-20)
         let claimed = infra::claim_keys(tx, book, &keys, &fingerprints, &entry_ids, now).await?;
         if claimed != fresh.len() {
-            return Err(AppError::conflict(
-                codes::RESOURCE_VERSION_CONFLICT,
-                "a ledger key of the batch was used meanwhile",
-            ));
+            return Err(crate::domain::errors::batch_key_taken());
         }
         let mut rows = EntryRows::default();
         let mut postings = PostingRows::default();
@@ -335,10 +342,7 @@ impl Ledger {
             .collect();
         let moved = infra::set_balances(tx, &balances, now).await?;
         if usize::try_from(moved).ok() != Some(balances.len()) {
-            return Err(AppError::conflict(
-                codes::RESOURCE_VERSION_CONFLICT,
-                "ledger balance moved under its lock",
-            ));
+            return Err(crate::domain::errors::balance_moved());
         }
         Ok(entry_ids
             .into_iter()
@@ -578,18 +582,6 @@ fn replayed(first: &KeyUse, fingerprint: &str) -> Result<PostedEntry, AppError> 
 }
 
 impl Ledger {
-    /// The enabled asset with this code (WAL-2).
-    ///
-    /// # Errors
-    /// A database error.
-    pub async fn asset_by_code(
-        &self,
-        conn: Conn<'_>,
-        code: &str,
-    ) -> Result<Option<AssetRef>, AppError> {
-        Ok(infra::asset_by_code(conn, code).await?)
-    }
-
     /// The accounts of a member for an asset in a book with their cached balances (LED-5); with
     /// `lock` (inside a transaction) the balance rows stay locked until it ends.
     ///

@@ -19,7 +19,7 @@ pub use errors::*;
 pub const ACTIVE_CACHE_TTL: Duration = Duration::from_secs(60);
 /// How long a held consent stays cached.
 pub const CONSENT_CACHE_TTL: Duration = Duration::from_secs(5 * 60);
-/// `last_active_at` is written at most once per window (ENG-575).
+/// `last_active_at` is written at most once per window (ENG-599).
 pub const LAST_ACTIVE_THROTTLE: Duration = Duration::from_secs(5 * 60);
 /// A restore token lives this long (ACC-62).
 pub const RESTORE_TOKEN_TTL: Duration = Duration::from_secs(15 * 60);
@@ -111,9 +111,7 @@ pub fn new_opaque_token() -> String {
 }
 
 /// `None` for an empty string.
-pub fn non_empty(s: &str) -> Option<String> {
-    (!s.is_empty()).then(|| s.to_owned())
-}
+pub use oxb_kernel_core::validate::non_empty;
 
 /// The user agent as stored: at most [`USER_AGENT_MAX`] bytes, cut at a character boundary.
 pub fn clip_user_agent(ua: &str) -> String {
@@ -204,7 +202,6 @@ pub fn canonical_email(raw: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used, clippy::expect_used)]
 
     use super::*;
 

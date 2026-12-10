@@ -1,4 +1,4 @@
-//! The probes, outside `/v1` (ENG-58, ENG-575, ENG-599): `/healthz` is liveness and in the contract
+//! The probes, outside `/v1` (ENG-58, ENG-599): `/healthz` is liveness and in the contract
 //! (operation `healthz`, tag `health`); `/readyz` is readiness, a plain route outside the contract:
 //! 200 when every [`ReadyCheck`] answers within a second, 503 otherwise and from the moment the
 //! shutdown starts.
@@ -24,7 +24,7 @@ use crate::extract::Json;
 /// Healthz response.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-#[schema(as = HealthOutputBody)]
+#[schema(as = HealthResponse)]
 pub struct HealthzResponse {
     /// Always ok while the process serves requests
     #[schema(examples("ok"))]
@@ -46,8 +46,31 @@ pub async fn healthz() -> Json<HealthzResponse> {
     })
 }
 
+/// Why one ping failed (ENG-585).
+#[derive(Debug, thiserror::Error)]
+pub enum CheckError {
+    /// The dependency answered with an error.
+    #[error(transparent)]
+    Down(Box<dyn std::error::Error + Send + Sync>),
+    /// No answer within the bound of a ping.
+    #[error("no answer within 1s")]
+    TimedOut,
+}
+
+impl CheckError {
+    /// The dependency's own error.
+    pub fn down(error: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> Self {
+        Self::Down(error.into())
+    }
+}
+
+/// The checks that failed in one readiness pass, as `name: reason` joined by `; `.
+#[derive(Debug, thiserror::Error)]
+#[error("{}", .0.iter().map(|(n, e)| format!("{n}: {e}")).collect::<Vec<_>>().join("; "))]
+pub struct NotReady(pub Vec<(&'static str, CheckError)>);
+
 /// What one ping returns: `Err` with the reason when the dependency does not answer.
-pub type CheckFuture<'a> = Pin<Box<dyn Future<Output = Result<(), String>> + Send + 'a>>;
+pub type CheckFuture<'a> = Pin<Box<dyn Future<Output = Result<(), CheckError>> + Send + 'a>>;
 
 /// A dependency `/readyz` pings (the database, the cache); `oxb_app` adapts each component to it.
 pub trait ReadyCheck: Send + Sync {
@@ -110,20 +133,20 @@ impl Readiness {
         self.inner.stopping.load(Ordering::SeqCst)
     }
 
-    /// Pings every check, each within a second; the failures joined.
-    pub async fn check(&self) -> Result<(), String> {
+    /// Pings every check, each within a second; every failure is reported.
+    pub async fn check(&self) -> Result<(), NotReady> {
         let mut errs = Vec::new();
         for c in &self.inner.checks {
             match tokio::time::timeout(READY_CHECK_TIMEOUT, c.ping()).await {
                 Ok(Ok(())) => {}
-                Ok(Err(e)) => errs.push(format!("{}: {e}", c.name())),
-                Err(_) => errs.push(format!("{}: no answer within 1s", c.name())),
+                Ok(Err(e)) => errs.push((c.name(), e)),
+                Err(_) => errs.push((c.name(), CheckError::TimedOut)),
             }
         }
         if errs.is_empty() {
             Ok(())
         } else {
-            Err(errs.join("; "))
+            Err(NotReady(errs))
         }
     }
 
@@ -144,7 +167,7 @@ async fn readyz(State(rd): State<Readiness>) -> Response {
         ));
     }
     if let Err(err) = rd.check().await {
-        tracing::warn!(err = %err, "not ready");
+        tracing::warn!(error = %err, "not ready");
         return quiet_problem_response(&AppError::new(
             503,
             codes::TEMPORARILY_UNAVAILABLE,
@@ -163,7 +186,7 @@ mod tests {
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::time::Duration;
 
-    use super::{CheckFuture, Readiness, ReadyCheck};
+    use super::{CheckError, CheckFuture, Readiness, ReadyCheck};
     use crate::testutil::*;
 
     struct Check {
@@ -184,7 +207,7 @@ mod tests {
                 if self.ok.load(Ordering::SeqCst) {
                     Ok(())
                 } else {
-                    Err("down".to_owned())
+                    Err(CheckError::down("down"))
                 }
             })
         }
@@ -223,12 +246,12 @@ mod tests {
         assert_eq!(status, 503);
         assert_eq!(h["content-type"], "application/problem+json");
         assert_eq!(body["code"], "TEMPORARILY_UNAVAILABLE");
-        assert_eq!(rd.check().await.unwrap_err(), "database: down");
+        assert_eq!(rd.check().await.unwrap_err().to_string(), "database: down");
 
         // A check slower than a second is not ready either.
         let (slow, _) = check("cache", true, true);
         let rd = Readiness::new(vec![slow]);
-        let err = rd.check().await.unwrap_err();
+        let err = rd.check().await.unwrap_err().to_string();
         assert!(err.contains("cache") && err.contains("1s"), "{err}");
         let app = app_with(&settings(), &rd);
         assert_eq!(call(&app, get_req("/readyz")).await.status(), 503);

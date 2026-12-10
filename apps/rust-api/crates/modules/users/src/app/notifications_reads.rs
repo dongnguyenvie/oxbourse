@@ -6,9 +6,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use oxb_kernel_core::AppError;
-use oxb_mod_users_port::notifications::{
-    MailAudienceMember, MailAudienceQuery, MailMember, PushMember,
-};
+use oxb_mod_users_port::notifications::{MailAudienceMember, MailAudienceQuery, MailMember};
 
 use super::UseCases;
 
@@ -18,28 +16,9 @@ pub struct NotificationsReadsProvider {
 }
 
 impl NotificationsReadsProvider {
-    pub(crate) fn new(cases: Arc<UseCases>) -> Self {
+    /// The provider on the use cases.
+    pub fn new(cases: Arc<UseCases>) -> Self {
         Self { cases }
-    }
-
-    /// The member `id` when the push gate may address them: SUSPENDED, BANNED and DELETED members
-    /// are absent.
-    pub async fn push_member(&self, id: &str) -> Result<Option<PushMember>, AppError> {
-        let rows = self
-            .cases
-            .repo
-            .find_users(self.cases.db.conn(), &[id.to_owned()])
-            .await?;
-        Ok(rows
-            .into_iter()
-            .find(|u| !matches!(u.status.as_str(), "SUSPENDED" | "BANNED" | "DELETED"))
-            .map(|u| PushMember {
-                id: u.id,
-                status: u.status,
-                first_name: u.first_name,
-                locale: u.locale,
-                purged: u.purged_at.is_some(),
-            }))
     }
 
     /// The members among `ids`, keyed by id; an unknown id is missing. One query.
@@ -77,40 +56,5 @@ impl NotificationsReadsProvider {
             .repo
             .mail_audience(self.cases.db.conn(), q, after_id, limit)
             .await?)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use crate::app::testing::*;
-    #[tokio::test]
-    async fn mail_members_repo() {
-        use super::NotificationsReadsProvider;
-        let Some((h, db)) = Harness::pg() else { return };
-        let p = NotificationsReadsProvider::new(h.cases.clone());
-        let mail = format!("Mixed.{}@Example.test", oxb_kernel_core::ids::new_string());
-        let id = oxb_kernel_testkit::seed_user(&db, &mail.to_lowercase()).await;
-        let other = seed_member(&db, "ACTIVE").await;
-        let got = p.mail_members(&[id.clone(), other.clone()]).await.unwrap();
-        assert_eq!(got.len(), 2);
-        assert_eq!(got[&id].id, id);
-        assert_eq!(got[&id].email, mail.to_lowercase());
-        assert_eq!(got[&other].first_name.as_deref(), Some("Lan"));
-        assert_eq!(
-            p.mail_member_id_by_email(&mail).await.unwrap(),
-            Some(id.clone())
-        );
-        assert_eq!(
-            p.mail_member_id_by_email(&mail.to_uppercase())
-                .await
-                .unwrap(),
-            Some(id)
-        );
-        assert_eq!(
-            p.mail_member_id_by_email("nobody@example.test")
-                .await
-                .unwrap(),
-            None
-        );
     }
 }

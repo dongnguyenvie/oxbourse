@@ -8,7 +8,7 @@ use oxb_kernel_http::{AdminAuth, HttpResult, Json, Path, RequestContext};
 use serde::Deserialize;
 use utoipa::IntoParams;
 
-use super::schemas::AdminCampaignOutputBody;
+use super::schemas::AdminCampaignResponse;
 use crate::app::{AdminMeta, UseCases};
 
 // The path of `adminCampaign`.
@@ -27,14 +27,14 @@ pub struct AdminCampaignPath {
     summary = "One campaign with its delivery stats",
     security(("adminBearer" = [])),
     params(AdminCampaignPath),
-    responses((status = 200, description = "OK", body = AdminCampaignOutputBody))
+    responses((status = 200, description = "OK", body = AdminCampaignResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
 )]
 pub(super) async fn admin_campaign(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
     Path(path): Path<AdminCampaignPath>,
-) -> HttpResult<Json<AdminCampaignOutputBody>> {
+) -> HttpResult<Json<AdminCampaignResponse>> {
     cases
         .permit(
             &admin,

@@ -1,14 +1,13 @@
 import { defineEventHandler, getHeader } from 'h3';
+import { refreshSession } from '~/core/api/__generated__/server/auth/auth';
 import { fetchStatus, HttpErrorCode } from '~/core/api/api-errors';
 import {
-  callRest,
+  callApi,
   clearRefreshCookie,
   issueSession,
   readRefreshToken,
   routeError,
-  type ApiAuthPayload,
 } from '~/core/session/server/session-api';
-import { useRuntimeConfig } from '#imports';
 
 /**
  * POST /api/session/refresh — rotates the refresh token in the cookie and
@@ -25,13 +24,7 @@ export default defineEventHandler(async (event) => {
   }
 
   try {
-    const result = await callRest<{ session: ApiAuthPayload }>(
-      event,
-      useRuntimeConfig(event),
-      'POST',
-      '/v1/auth/sessions/refresh',
-      { refreshToken, deviceId },
-    );
+    const result = await callApi(event, (options) => refreshSession({ refreshToken, deviceId }, options));
     return issueSession(event, result.session);
   } catch (error) {
     // Expired, revoked or already rotated (ACC-32): the cookie is dead either way.

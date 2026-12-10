@@ -21,7 +21,7 @@ pub enum Driver {
     Postgres,
 }
 
-/// DEPLOY_MODE (ENG-488).
+/// DEPLOY_MODE (ENG-584).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum DeployMode {
     /// Single.
@@ -48,7 +48,7 @@ pub struct App {
     pub node_env: String,
     /// APP_ENV, falling back to NODE_ENV.
     pub app_env: String,
-    /// TZ: the process time zone pin; cron schedules run in UTC whatever it is (ENG-486).
+    /// TZ: the process time zone pin; cron schedules run in UTC whatever it is (ENG-588).
     pub tz: String,
     /// Support inbox email.
     pub support_inbox_email: Option<String>,
@@ -59,6 +59,8 @@ pub struct App {
 pub struct Http {
     /// Port.
     pub port: u16,
+    /// Port of the internal listener that serves `GET /metrics` (ENG-40); None = not served.
+    pub metrics_port: Option<u16>,
     /// Cors allowed origins.
     pub cors_allowed_origins: Vec<String>,
     /// Public web url.
@@ -76,7 +78,7 @@ pub struct Http {
 pub struct Db {
     /// Url.
     pub url: Secret<String>,
-    /// Postgres statement_timeout of every connection (ENG-575).
+    /// Postgres statement_timeout of every connection (ENG-599).
     pub statement_timeout: Duration,
     /// Max open conns.
     pub max_open_conns: u32,
@@ -270,9 +272,47 @@ pub struct Engine {
     /// LIQ_PARTIAL_BPS: the share of the size a partial liquidation closes, bps; 0 or 10 000
     /// turns the partial stage off (RSK-24, RSK-27).
     pub liq_partial_bps: u32,
+    /// SPOT_PLACE_TTL_S: a spot place command's deadline is the order's creation plus this; the
+    /// engine rejects one the log stores later (SPT-14). Longer than the worst append latency.
+    pub spot_place_ttl: Duration,
     /// COPY_MAX_SLIPPAGE_BPS: the slippage cap of mirrored copy orders, bps from the lead's fill
     /// price, for a lead portfolio that sets none (CPY-21, CPY-74); 1 to 1 000.
     pub copy_max_slippage_bps: u32,
+}
+
+/// The market-maker bot's raw `MM_*` variables (PAP-10, ENG-591). The bot validates and types
+/// them (`MmConfig`); they are kept here so a value set only in `.env` reaches it.
+#[derive(Debug, Clone, Default)]
+pub struct MmBot {
+    vars: std::collections::BTreeMap<String, String>,
+}
+
+impl MmBot {
+    pub(crate) fn read(r: &mut Reader) -> Self {
+        Self {
+            vars: r.with_prefix("MM_"),
+        }
+    }
+
+    /// The raw value of an `MM_*` variable.
+    pub fn get(&self, name: &str) -> Option<String> {
+        self.vars.get(name).cloned()
+    }
+
+    /// Settings from pairs, for tests.
+    pub fn from_pairs<I, K, V>(pairs: I) -> Self
+    where
+        I: IntoIterator<Item = (K, V)>,
+        K: Into<String>,
+        V: Into<String>,
+    {
+        Self {
+            vars: pairs
+                .into_iter()
+                .map(|(k, v)| (k.into(), v.into()))
+                .collect(),
+        }
+    }
 }
 
 /// Observability.
@@ -280,6 +320,8 @@ pub struct Engine {
 pub struct Observability {
     /// Log level.
     pub log_level: String,
+    /// `LOG_FORMAT` (`json` or `pretty`); unset follows `APP_ENV` (OBS-1).
+    pub log_format: Option<String>,
     /// Otlp endpoint.
     pub otlp_endpoint: Option<String>,
     /// Service name.
@@ -366,9 +408,41 @@ pub struct Market {
     pub index_max_jump_bps: u32,
     /// INDEX_BREAKER_RESET_MS: consecutive passing steps that reset the breaker, in ms (MKD-14).
     pub index_breaker_reset_ms: i64,
+    /// MARKET_FEED: `live` (the public exchange feeds of `INDEX_FEEDS`) or `replay` (the recorded
+    /// ticks of `MARKET_REPLAY_FILE`, the offline demo, MKD-1, OSS-10).
+    pub feed: MarketFeed,
+    /// MARKET_REPLAY_FILE: the JSON-lines tick file of the `replay` feed.
+    pub replay_file: String,
+    /// MARKET_REPLAY_SPEED: the replay's pace, 1 = the recorded gaps, 10 = ten times faster, 0 =
+    /// every tick at once.
+    pub replay_speed: u32,
+    /// MARKET_REPLAY_LOOP: play the file again when it ends (the demo keeps a live index).
+    pub replay_loop: bool,
 }
 
-/// Deadlines and shutdown budget (ENG-575).
+/// Where the index ticks come from (MARKET_FEED).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum MarketFeed {
+    /// The public exchange feeds.
+    #[default]
+    Live,
+    /// A recorded tick file.
+    Replay,
+}
+
+impl std::str::FromStr for MarketFeed {
+    type Err = ();
+
+    fn from_str(s: &str) -> Result<Self, ()> {
+        match s {
+            "live" => Ok(Self::Live),
+            "replay" => Ok(Self::Replay),
+            _ => Err(()),
+        }
+    }
+}
+
+/// Deadlines and shutdown budget (ENG-599).
 #[derive(Debug, Clone)]
 pub struct Limits {
     /// Request timeout.
@@ -399,6 +473,7 @@ impl Http {
     pub(crate) fn read(r: &mut Reader) -> Self {
         Self {
             port: r.parse("PORT", "7001"),
+            metrics_port: r.parse_opt("METRICS_PORT"),
             cors_allowed_origins: r.list(
                 "CORS_ALLOWED_ORIGINS",
                 "http://localhost:3000,http://localhost:3001",
@@ -702,6 +777,7 @@ impl Engine {
             max_inflight: r.parse("ENGINE_MAX_INFLIGHT", "1024"),
             liq_fee_bps: r.parse("LIQ_FEE_BPS", "50"),
             liq_partial_bps: r.parse("LIQ_PARTIAL_BPS", "5000"),
+            spot_place_ttl: r.seconds("SPOT_PLACE_TTL_S", 30),
             copy_max_slippage_bps: r.parse("COPY_MAX_SLIPPAGE_BPS", "50"),
         }
     }
@@ -711,6 +787,7 @@ impl Observability {
     pub(crate) fn read(r: &mut Reader) -> Self {
         Self {
             log_level: r.string("LOG_LEVEL", "info"),
+            log_format: r.opt("LOG_FORMAT"),
             otlp_endpoint: r.opt("OTEL_EXPORTER_OTLP_ENDPOINT"),
             service_name: r.string("OTEL_SERVICE_NAME", "api"),
             sentry_dsn: r.secret("SENTRY_DSN"),
@@ -748,6 +825,10 @@ impl Market {
             index_quorum: r.parse("INDEX_QUORUM", "2"),
             index_max_jump_bps: r.parse("INDEX_MAX_JUMP_BPS", "500"),
             index_breaker_reset_ms: r.parse("INDEX_BREAKER_RESET_MS", "5000"),
+            feed: r.parse("MARKET_FEED", "live"),
+            replay_file: r.string("MARKET_REPLAY_FILE", ""),
+            replay_speed: r.parse("MARKET_REPLAY_SPEED", "1"),
+            replay_loop: r.bool("MARKET_REPLAY_LOOP", true),
         }
     }
 }

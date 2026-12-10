@@ -1,7 +1,7 @@
 import type { OtpChallenge } from '~/core/api/__generated__/member/models';
 
 /**
- * An emailed code waiting to be typed (ACC-1, ACC-122): the API's challenge
+ * An emailed code waiting to be typed (ACC-1, WEB-28): the API's challenge
  * (`resendAvailableAt` is when "Send a new code" is allowed, ACC-7) plus the address.
  */
 export type EmailChallenge = OtpChallenge & { email: string };

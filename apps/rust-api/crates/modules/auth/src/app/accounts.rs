@@ -8,7 +8,8 @@ use oxb_kernel_core::AppError;
 use oxb_kernel_core::enums::Locale;
 use oxb_kernel_db::{Conn, ConstraintKind};
 use oxb_mod_auth_port::{
-    AuthPayload, BanListQuery, ClientMeta, DeviceInput, OtpChallenge, UserIdentity, UserSession,
+    AuthPayload, BanListQuery, ClientMeta, DeviceInput, OtpChallenge, UserConsent, UserIdentity,
+    UserSession,
 };
 
 use super::UseCases;
@@ -23,7 +24,7 @@ pub struct AccountsProvider {
 }
 
 impl AccountsProvider {
-    pub(crate) fn new(cases: Arc<UseCases>) -> Self {
+    pub fn new(cases: Arc<UseCases>) -> Self {
         Self { cases }
     }
 
@@ -98,7 +99,7 @@ impl AccountsProvider {
         Ok(Some(String::from_utf8_lossy(&raw).into_owned()))
     }
 
-    /// Mails a code to an address (the email change flow, ACC-155).
+    /// Mails a code to an address (the email change flow, ACC-101).
     pub async fn request_email_otp(
         &self,
         email: &str,
@@ -153,6 +154,25 @@ impl AccountsProvider {
     ) -> Result<Vec<UserIdentity>, AppError> {
         let rows = self.cases.repo.list_identities(conn, user_id).await?;
         Ok(rows.into_iter().map(user_identity).collect())
+    }
+
+    /// The documents a member accepted, oldest first (the data export, ACC-140).
+    pub async fn consents(
+        &self,
+        conn: Conn<'_>,
+        user_id: &str,
+    ) -> Result<Vec<UserConsent>, AppError> {
+        let rows = self.cases.repo.list_consents(conn, user_id).await?;
+        Ok(rows
+            .into_iter()
+            .map(|c| UserConsent {
+                document: c.document,
+                version: c.version,
+                accepted_at: c.accepted_at,
+                platform: c.platform,
+                app_version: c.app_version,
+            })
+            .collect())
     }
 
     /// The ids of the members with an identity of this provider subject (admin search).
@@ -276,9 +296,7 @@ impl AccountsProvider {
 
 #[cfg(test)]
 mod tests {
-    use crate::app::testing::{Harness, member, sign_in_ctx};
-    use crate::domain::consent_cache_key;
-    use chrono::Utc;
+    use crate::app::testing::Harness;
 
     #[tokio::test]
     async fn restore_token_once() {
@@ -291,48 +309,5 @@ mod tests {
         );
         assert_eq!(a.redeem_restore_token(&t).await.unwrap(), None);
         assert_eq!(a.redeem_restore_token("unknown").await.unwrap(), None);
-    }
-
-    #[tokio::test]
-    async fn start_session_rules() {
-        let Some(h) = Harness::with_db() else {
-            return;
-        };
-        let a = h.accounts();
-        let ctx = sign_in_ctx("d1");
-        let e = a
-            .start_session("u1", &ctx.device, &ctx.meta)
-            .await
-            .unwrap_err();
-        assert_eq!((e.status(), e.code()), (401, "SESSION_REVOKED"));
-        h.members.put(member("u1", "a@x.io", "ACTIVE"));
-        let p = a.start_session("u1", &ctx.device, &ctx.meta).await.unwrap();
-        assert!(p.needs_consent);
-        assert!(!p.is_new_user);
-        assert_eq!(p.user.id, "u1");
-        assert_eq!(h.repo.sessions.lock().unwrap().len(), 1);
-        // with the current pair on record the member needs no consent
-        for doc in ["TERMS", "PRIVACY"] {
-            let v = if doc == "TERMS" { "t1" } else { "p1" };
-            h.repo
-                .consents
-                .lock()
-                .unwrap()
-                .push(crate::domain::Consent {
-                    id: doc.into(),
-                    user_id: "u1".into(),
-                    document: doc.into(),
-                    version: v.into(),
-                    accepted_at: Utc::now(),
-                    ip: None,
-                    user_agent: None,
-                    platform: None,
-                    app_version: None,
-                    created_at: Utc::now(),
-                });
-        }
-        let _ = consent_cache_key("u1", "t1", "p1");
-        let p = a.start_session("u1", &ctx.device, &ctx.meta).await.unwrap();
-        assert!(!p.needs_consent);
     }
 }

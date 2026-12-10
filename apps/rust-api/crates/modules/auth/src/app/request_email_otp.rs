@@ -21,7 +21,7 @@ pub(crate) fn otp_locale(l: Locale) -> Locale {
 
 impl UseCases {
     /// Mails a sign-in code (ACC-1..11): 30 per client address and hour, 10 per address and day,
-    /// then the job `auth.otp-mail` sends the template `otp-code` (ACC-12): the request never
+    /// then the job `auth.otp-mail` sends the template `otp-code` (ACC-11a): the request never
     /// waits on SMTP, and a mail server that is down delays the code instead of failing sign-in.
     pub async fn request_email_otp(
         &self,
@@ -42,23 +42,33 @@ impl UseCases {
             ),
         ];
         let locale = otp_locale(locale);
-        self.issue_otp(&email, &limits, |id, code| async move {
-            let sealed = self
-                .otp_mail_cipher()?
-                .encrypt(&code)
-                .map_err(AppError::internal)?;
-            self.cache
-                .set(&mail_code_key(&id), sealed.as_bytes(), OTP_TTL)
-                .await
-                .map_err(AppError::internal)?;
-            self.enqueue_otp_mail(&OtpMailPayload {
-                challenge_id: id,
-                locale,
-            })
-            .await
-            .map(|_| ())
+        self.issue_otp(&email, &limits, |id, code| {
+            self.queue_otp_mail(id, code, locale)
         })
         .await
+    }
+
+    /// Seals a challenge's code in the cache and enqueues `auth.otp-mail` for it (ACC-11a).
+    pub(crate) async fn queue_otp_mail(
+        &self,
+        id: String,
+        code: String,
+        locale: Locale,
+    ) -> Result<(), AppError> {
+        let sealed = self
+            .otp_mail_cipher()?
+            .encrypt(&code)
+            .map_err(AppError::internal)?;
+        self.cache
+            .set(&mail_code_key(&id), sealed.as_bytes(), OTP_TTL)
+            .await
+            .map_err(AppError::internal)?;
+        self.enqueue_otp_mail(&OtpMailPayload {
+            challenge_id: id,
+            locale,
+        })
+        .await
+        .map(|_| ())
     }
 }
 

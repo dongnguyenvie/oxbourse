@@ -15,7 +15,7 @@ use crate::app::{ApplyLeadTraderInput, UseCases};
 // The body of `applyLeadTrader` (CPY-1).
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct ApplyLeadTraderInputBody {
+pub struct ApplyLeadTraderRequest {
     /// 3 to 32 characters after trimming
     #[schema(min_length = 3, max_length = 32)]
     nickname: String,
@@ -36,13 +36,13 @@ pub struct ApplyLeadTraderInputBody {
     tag = "copytrading",
     summary = "Apply to become a lead trader",
     security(("memberBearer" = [])),
-    request_body = ApplyLeadTraderInputBody,
+    request_body = ApplyLeadTraderRequest,
     responses((status = 201, description = "Created", body = ApplicationBody))
 )]
 pub(super) async fn apply_lead_trader(
     State(cases): State<Arc<UseCases>>,
     auth: MemberAuth,
-    Json(body): Json<ApplyLeadTraderInputBody>,
+    Json(body): Json<ApplyLeadTraderRequest>,
 ) -> HttpResult<(StatusCode, Json<ApplicationBody>)> {
     let out = cases
         .apply_lead_trader(ApplyLeadTraderInput {

@@ -9,7 +9,7 @@ use oxb_kernel_http::{AdminAuth, HttpResult, Json, RequestContext};
 use serde::{Deserialize, Deserializer};
 use utoipa::ToSchema;
 
-use super::schemas::{AdminAppConfigOutputBody, meta};
+use super::schemas::{AdminAppConfigResponse, meta};
 use crate::app::UseCases;
 use crate::domain::SettingsChanges;
 
@@ -25,7 +25,7 @@ where
 // The body of `adminUpdateAppConfig`: an omitted field is left as is, an explicit null clears it.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct AdminUpdateAppConfigBody {
+pub struct AdminUpdateAppConfigRequest {
     #[serde(default, deserialize_with = "present")]
     #[schema(value_type = Option<String>)]
     latest_version_android: Option<Option<String>>,
@@ -59,8 +59,8 @@ pub struct AdminUpdateAppConfigBody {
     store_url_ios: Option<Option<String>>,
 }
 
-impl From<AdminUpdateAppConfigBody> for SettingsChanges {
-    fn from(b: AdminUpdateAppConfigBody) -> Self {
+impl From<AdminUpdateAppConfigRequest> for SettingsChanges {
+    fn from(b: AdminUpdateAppConfigRequest) -> Self {
         Self {
             min_version_ios: b.min_version_ios,
             min_version_android: b.min_version_android,
@@ -84,15 +84,15 @@ impl From<AdminUpdateAppConfigBody> for SettingsChanges {
     tag = "admin-appconfig",
     summary = "Change app settings",
     security(("adminBearer" = [])),
-    request_body = AdminUpdateAppConfigBody,
-    responses((status = 200, description = "OK", body = AdminAppConfigOutputBody))
+    request_body = AdminUpdateAppConfigRequest,
+    responses((status = 200, description = "OK", body = AdminAppConfigResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn admin_update_app_config(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
-    Json(body): Json<AdminUpdateAppConfigBody>,
-) -> HttpResult<Json<AdminAppConfigOutputBody>> {
+    Json(body): Json<AdminUpdateAppConfigRequest>,
+) -> HttpResult<Json<AdminAppConfigResponse>> {
     let meta = meta(ctx);
     cases
         .require(
@@ -105,7 +105,7 @@ pub(super) async fn admin_update_app_config(
     let settings = cases
         .update_app_config(&admin.admin_id, body.into(), meta)
         .await?;
-    Ok(Json(AdminAppConfigOutputBody {
+    Ok(Json(AdminAppConfigResponse {
         app_config: settings.into(),
     }))
 }

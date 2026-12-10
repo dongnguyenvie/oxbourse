@@ -99,6 +99,7 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     use crate::app::testing::{Harness, member, session_row};
+    use oxb_kernel_core::Clock;
     use oxb_mod_auth_port::ClientMeta;
 
     fn meta() -> ClientMeta {
@@ -168,7 +169,7 @@ mod tests {
         );
         // revoked
         let h = ready("ACTIVE");
-        h.repo.sessions.lock().unwrap()[0].revoked_at = Some(h.clock.0.lock().unwrap().to_owned());
+        h.repo.sessions.lock().unwrap()[0].revoked_at = Some(h.clock.now());
         revoked(
             h.cases
                 .refresh_session("r1", "d1", &meta())

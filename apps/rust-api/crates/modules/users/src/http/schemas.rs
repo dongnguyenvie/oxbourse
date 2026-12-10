@@ -5,20 +5,30 @@ use std::sync::Arc;
 use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
 use chrono::{DateTime, Utc};
+use oxb_kernel_core::AppError;
 use oxb_kernel_core::enums::Locale;
-use oxb_kernel_core::{AppError, FieldError};
-use oxb_kernel_http::{HttpError, MemberAuth};
+use oxb_kernel_http::{GuardState, HttpError, MemberAuth, MemberPrincipal};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 use crate::app::{
-    ContactChangeRequest as ContactChange, Me, MemberIdentity as IdentityRow, MemberRow, UseCases,
+    ContactChangeRequest as ContactChange, Me, MemberIdentity as IdentityRow, UseCases,
 };
 
-/// The signed-in member who also holds the current consent: `MemberAuth`, then the consent guard,
-/// in that order (ACC-27). Every operation of this module takes it.
+/// The signed-in member who also holds the current consent: `MemberAuth`, which runs the consent guard
+/// (ACC-27, ACC-92). Every operation of this module takes it.
 pub struct ConsentedMember {
     pub user_id: String,
+    /// The signed-in member, for the step-up guard (SEC-9).
+    pub principal: MemberPrincipal,
+}
+
+impl ConsentedMember {
+    /// SEC-9: 403 `STEP_UP_REQUIRED` unless this session passed an email OTP step-up in the last
+    /// 5 minutes (security settings: email change, identity unlink).
+    pub async fn require_step_up(&self, cases: &UseCases) -> Result<(), AppError> {
+        cases.guards().require_step_up(&self.principal).await
+    }
 }
 
 impl FromRequestParts<Arc<UseCases>> for ConsentedMember {
@@ -29,15 +39,15 @@ impl FromRequestParts<Arc<UseCases>> for ConsentedMember {
         state: &Arc<UseCases>,
     ) -> Result<Self, Self::Rejection> {
         let MemberAuth(m) = MemberAuth::from_request_parts(parts, state).await?;
-        state.require_consent(&m.user_id).await?;
-        Ok(Self { user_id: m.user_id })
+        Ok(Self {
+            user_id: m.user_id.clone(),
+            principal: m,
+        })
     }
 }
 
 /// A 422 for one refused field.
-pub fn invalid(location: &str, message: &str) -> AppError {
-    AppError::validation([FieldError::new(location, message)])
-}
+pub use oxb_kernel_core::validate::invalid;
 
 // The onboarding status of an account.
 #[derive(Debug, Serialize, ToSchema)]
@@ -88,30 +98,13 @@ impl From<Me> for MyAccount {
 // The response of `me`, `updateOnboarding`, `completeOnboarding` and `updateLocale`.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct MeOutputBody {
+pub struct MeResponse {
     me: MyAccount,
 }
 
-impl From<Me> for MeOutputBody {
+impl From<Me> for MeResponse {
     fn from(m: Me) -> Self {
         Self { me: m.into() }
-    }
-}
-
-// A member of the directory.
-#[derive(Debug, Serialize, ToSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct MemberCard {
-    id: String,
-    name: String,
-}
-
-impl From<MemberRow> for MemberCard {
-    fn from(m: MemberRow) -> Self {
-        Self {
-            id: m.id,
-            name: m.name,
-        }
     }
 }
 
@@ -158,11 +151,11 @@ impl From<IdentityRow> for MemberIdentity {
 // The linked identity.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct IdentityOutputBody {
+pub struct IdentityResponse {
     identity: MemberIdentity,
 }
 
-impl From<IdentityRow> for IdentityOutputBody {
+impl From<IdentityRow> for IdentityResponse {
     fn from(i: IdentityRow) -> Self {
         Self { identity: i.into() }
     }
@@ -179,11 +172,11 @@ pub struct ContactChangeRequest {
 // The pending change.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct ContactChangeOutputBody {
+pub struct ContactChangeResponse {
     request: ContactChangeRequest,
 }
 
-impl From<ContactChange> for ContactChangeOutputBody {
+impl From<ContactChange> for ContactChangeResponse {
     fn from(r: ContactChange) -> Self {
         Self {
             request: ContactChangeRequest {
@@ -197,12 +190,12 @@ impl From<ContactChange> for ContactChangeOutputBody {
 // The 6-digit code.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct ConfirmCodeInput {
+pub struct ConfirmCodeRequest {
     #[schema(pattern = r"^\s*\d{6}\s*$")]
     pub code: String,
 }
 
-impl ConfirmCodeInput {
+impl ConfirmCodeRequest {
     /// The code, or a 422 for a `pattern` mismatch.
     pub fn checked(self) -> Result<String, AppError> {
         let t = self.code.trim();

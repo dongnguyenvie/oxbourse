@@ -6,7 +6,7 @@ use super::metrics::{DATE_LAYOUT, Metrics};
 
 impl Metrics {
     /// Aggregates yesterday with its snapshots and rewrites the day before. Idempotent: a tick
-    /// can run twice (ENG-486).
+    /// can run twice (ENG-588).
     pub async fn run_metrics_daily(&self) -> JobResult {
         let day = self.yesterday();
         self.compute_day(&day.format(DATE_LAYOUT).to_string(), true)

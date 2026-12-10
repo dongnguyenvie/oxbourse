@@ -21,7 +21,18 @@ export interface TradeFrame {
   id: number;
   price: string;
   qty: string;
-  takerSide: 'buy' | 'sell';
+  /** The taker's side (MKD-25). */
+  side: 'buy' | 'sell';
+}
+
+/** `ticker.<symbol>` frame data (MKD-25); prices are decimal strings. */
+export interface TickerFrame {
+  symbol: string;
+  last: string | null;
+  bid: string | null;
+  ask: string | null;
+  change24hPct: string | null;
+  tsMs: number;
 }
 
 /** Sizes of one symbol: decimal strings such as `0.01` and `0.001`. */

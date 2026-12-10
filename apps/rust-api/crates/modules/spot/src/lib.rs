@@ -1,6 +1,6 @@
 //! `oxb_mod_spot`: the spot order gateway and the member's orders and trades (spot.md SPT-3,
 //! SPT-8..14, trading-api.md XAP-2, XAP-5): the market filters, the worst-case hold, the commands
-//! to the matching shards (`oxb_app::matching`) and the projection of their events.
+//! to the matching shards (`oxb_mod_spot::app::matching_service`) and the projection of their events.
 //!
 //! Layout every module follows (RB-1 Design):
 //! - [`domain`]: entities and rules, no IO.
@@ -18,10 +18,16 @@ pub mod infra;
 
 use std::sync::Arc;
 
-use oxb_kernel_platform::{BackgroundTask, Deps, Module, ModuleRouter};
+use oxb_infra_queue::HandlerOptions;
+use oxb_kernel_platform::{
+    BackgroundTask, Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError,
+};
 
 use crate::app::{
     Assets, Audit, Depth, Engine, Funds, Matching, MmControl, Notify, Signer, UseCases, Wallet,
+};
+use crate::domain::jobs::{
+    SWEEP_PENDING_ORDERS, SWEEP_PENDING_ORDERS_CRON, SWEEP_PENDING_ORDERS_SCHEDULE,
 };
 use crate::http::compat::Compat;
 
@@ -60,6 +66,7 @@ impl SpotModule {
     /// Wires the use cases on the shared components.
     pub fn new(deps: &Deps, providers: Providers) -> Self {
         let (signer, wallet, mm) = (providers.signer, providers.wallet, providers.mm);
+        let order_signer = signer.clone();
         let cases = Arc::new(
             UseCases::new(
                 deps.db.clone(),
@@ -73,12 +80,14 @@ impl SpotModule {
                     depth: providers.depth,
                     shards: deps.config.engine.shards.clone(),
                     max_inflight: deps.config.engine.max_inflight,
+                    place_ttl: deps.config.engine.spot_place_ttl,
                 },
                 deps.guards.clone(),
                 providers.assets,
                 providers.audit,
             )
-            .with_mm_control(mm),
+            .with_mm_control(mm)
+            .with_signer(order_signer),
         );
         Self {
             compat: Arc::new(Compat {
@@ -105,16 +114,35 @@ impl Module for SpotModule {
         Some(http::compat::router(self.compat.clone()))
     }
 
-    /// One projector (SPT-13) and one public market-data feed (MKD-13) per spot shard.
+    fn jobs(&self, jobs: &mut JobRegistry, _outbox: &dyn EventRouter) -> Result<(), QueueError> {
+        {
+            let cases = self.cases.clone();
+            jobs.register_typed(
+                SWEEP_PENDING_ORDERS,
+                HandlerOptions::default(),
+                move |_payload: serde_json::Value, _job| {
+                    let cases = cases.clone();
+                    async move { cases.run_sweep_pending_orders().await }
+                },
+            )?;
+            jobs.schedule(
+                SWEEP_PENDING_ORDERS_SCHEDULE,
+                SWEEP_PENDING_ORDERS_CRON,
+                SWEEP_PENDING_ORDERS,
+                &serde_json::json!({}),
+            )?;
+        }
+        // gen:jobs
+        Ok(())
+    }
+
+    /// One projector per spot shard (SPT-13).
     fn background(&self) -> Vec<BackgroundTask> {
-        let mut tasks: Vec<BackgroundTask> = self
-            .cases
+        self.cases
             .projectors()
             .into_iter()
             .map(|p| Box::pin(p.run()) as BackgroundTask)
-            .collect();
-        tasks.extend(self.cases.feeds());
-        tasks
+            .collect()
     }
 }
 

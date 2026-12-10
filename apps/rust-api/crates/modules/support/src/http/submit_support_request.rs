@@ -18,7 +18,7 @@ use crate::app::{SubmitSupportRequestInput, UseCases};
 // The body of `submitSupportRequest`.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct SubmitSupportRequestInputBody {
+pub struct SubmitSupportRequestRequest {
     #[schema(inline)]
     category: CategoryChoice,
     /// 10 to 2000 characters after trimming
@@ -45,7 +45,7 @@ pub struct SubmitSupportRequestInputBody {
 // The response of `submitSupportRequest`.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-pub struct SubmitSupportRequestOutputBody {
+pub struct SubmitSupportRequestResponse {
     request: SupportRequest,
 }
 
@@ -55,14 +55,14 @@ pub struct SubmitSupportRequestOutputBody {
     operation_id = "submitSupportRequest",
     tag = "support",
     summary = "Send a support or feedback request (signed in or anonymous)",
-    request_body = SubmitSupportRequestInputBody,
-    responses((status = 201, description = "Created", body = SubmitSupportRequestOutputBody))
+    request_body = SubmitSupportRequestRequest,
+    responses((status = 201, description = "Created", body = SubmitSupportRequestResponse), oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn submit_support_request(
     State(cases): State<Arc<UseCases>>,
     ctx: RequestContext,
     headers: HeaderMap,
-    Json(body): Json<SubmitSupportRequestInputBody>,
+    Json(body): Json<SubmitSupportRequestRequest>,
 ) -> Response {
     let auth = headers
         .get(header::AUTHORIZATION)
@@ -83,8 +83,8 @@ pub(super) async fn submit_support_request(
 async fn run(
     cases: &UseCases,
     user_id: Option<String>,
-    body: SubmitSupportRequestInputBody,
-) -> Result<SubmitSupportRequestOutputBody, AppError> {
+    body: SubmitSupportRequestRequest,
+) -> Result<SubmitSupportRequestResponse, AppError> {
     if let Some(e) = &body.email
         && e.chars().count() > 254
     {
@@ -120,7 +120,7 @@ async fn run(
             },
         )
         .await?;
-    Ok(SubmitSupportRequestOutputBody {
+    Ok(SubmitSupportRequestResponse {
         request: row.into(),
     })
 }

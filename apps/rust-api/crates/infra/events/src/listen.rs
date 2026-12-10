@@ -1,4 +1,4 @@
-//! [`listen`]: a module's listener of a topic, as a queue job routed by the relay (ENG-474).
+//! [`listen`]: a module's listener of a topic, as a queue job routed by the relay (ENG-589).
 
 use std::future::Future;
 use std::sync::Arc;
@@ -86,7 +86,6 @@ where
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used, clippy::expect_used)]
     use super::*;
     use crate::MemoryOutbox;
     use serde::Deserialize;

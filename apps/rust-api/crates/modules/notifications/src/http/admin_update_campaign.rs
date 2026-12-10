@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use super::schemas::{AdminCampaignOutputBody, CampaignContent};
+use super::schemas::{AdminCampaignResponse, CampaignContentRequest};
 use crate::app::{AdminMeta, UseCases};
 use axum::extract::State;
 use oxb_kernel_core::enums::PermissionKey;
@@ -26,16 +26,16 @@ pub struct AdminUpdateCampaignPath {
     summary = "Change a draft campaign",
     security(("adminBearer" = [])),
     params(AdminUpdateCampaignPath),
-    request_body = CampaignContent,
-    responses((status = 200, description = "OK", body = AdminCampaignOutputBody))
+    request_body = CampaignContentRequest,
+    responses((status = 200, description = "OK", body = AdminCampaignResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::NotFound)
 )]
 pub(super) async fn admin_update_campaign(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
     Path(path): Path<AdminUpdateCampaignPath>,
-    Json(body): Json<CampaignContent>,
-) -> HttpResult<Json<AdminCampaignOutputBody>> {
+    Json(body): Json<CampaignContentRequest>,
+) -> HttpResult<Json<AdminCampaignResponse>> {
     let meta = AdminMeta {
         ip: ctx.client.ip,
         user_agent: ctx.client.user_agent,

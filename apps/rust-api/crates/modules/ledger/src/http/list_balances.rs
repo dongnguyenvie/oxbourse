@@ -38,9 +38,7 @@ pub struct ListBalancesQuery {
     asset_id: Option<String>,
 }
 
-fn default_first() -> i64 {
-    20
-}
+use oxb_kernel_core::paging::default_first;
 
 // One balance: an asset in a wallet, in minor units.
 #[derive(Debug, Serialize, ToSchema)]
@@ -97,7 +95,7 @@ impl PageLedgerBalanceBody {
     summary = "The member's balances per asset and wallet",
     security(("memberBearer" = [])),
     params(ListBalancesQuery),
-    responses((status = 200, description = "OK", body = PageLedgerBalanceBody))
+    responses((status = 200, description = "OK", body = PageLedgerBalanceBody), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn list_balances(
     State(cases): State<Arc<UseCases>>,

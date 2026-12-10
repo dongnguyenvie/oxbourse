@@ -10,6 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ownerOf } from '../table-owners.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -42,8 +43,8 @@ const EDGE_RULES = [
   },
   {
     from: 'module',
-    to: ['own-port', 'other-port', 'kernel', 'infra'],
-    why: "a module depends on kernel/*, infra/* and other modules' *_port, never on another module, app or bins",
+    to: ['own-port', 'other-port', 'kernel', 'infra', 'engine'],
+    why: "a module depends on kernel/*, infra/*, engines/* and other modules' *_port, never on another module, app or bins",
   },
   {
     from: 'port',
@@ -330,6 +331,62 @@ for (const [name, c] of crates) {
         `${rel(f)}:${lineOf(m.index)}  ${m[0]}`,
         'bind a typed array (`col = ANY($1::uuid[])`, oxb_kernel_db::uuids) so the index serves it (ENG-600)',
       );
+  }
+}
+
+// ---- Rule: table ownership (ENG-567, ENG-581, ENG-129) ---------------------------------------
+
+// Known breaches, each one a follow-up that removes its line (the check fails on any other).
+// None stands: ledger, wallet and faucet read the asset registry through the assets reader
+// (OXB-14.20, OXB-14.37).
+const TABLE_EXCEPTIONS = new Set([]);
+const CREATE_TABLE = /CREATE TABLE (?:IF NOT EXISTS )?(?:"?public"?\.)?"?(\w+)"?\s*\(/gi;
+const PARTITION_OF = /CREATE TABLE (?:IF NOT EXISTS )?(?:"?public"?\.)?"?\w+"?\s+PARTITION OF/i;
+const TABLE_USE =
+  /\b(?:FROM|JOIN|INTO|UPDATE|TRUNCATE(?:\s+TABLE)?|REFERENCES)\s+(?:ONLY\s+)?(?:"?public"?\.)?"?([a-z_]\w*)\b/gi;
+
+const migrationsDir = join(root, 'migrations');
+if (existsSync(migrationsDir)) {
+  const tables = new Set();
+  for (const f of list(migrationsDir)
+    .filter((n) => n.endsWith('.sql'))
+    .sort()) {
+    for (const m of readFileSync(join(migrationsDir, f), 'utf8').matchAll(CREATE_TABLE)) {
+      if (
+        !PARTITION_OF.test(
+          m[0] + readFileSync(join(migrationsDir, f), 'utf8').slice(m.index + m[0].length - 1, m.index + 120),
+        )
+      )
+        tables.add(m[1]);
+    }
+  }
+  for (const t of [...tables].sort()) {
+    if (!ownerOf(t))
+      fail('migrations', `table ${t} has no owner`, 'list it under its module in TABLE_OWNERS (ENG-567)');
+  }
+  for (const [name, c] of crates) {
+    if (c.kind !== 'module') continue;
+    for (const f of rsFiles(join(c.dir, 'src'))) {
+      if (/(^|\/)(testing|tests?)(\.rs|\/)/.test(posixPath(rel(f)))) continue;
+      // Test code after `#[cfg(test)]` and comment lines are not queries.
+      const text = code(f)
+        .map(([, l]) => l)
+        .join('\n')
+        .split('#[cfg(test)]')[0];
+      const seen = new Set();
+      for (const m of text.matchAll(TABLE_USE)) {
+        const t = m[1];
+        if (!tables.has(t) || seen.has(t)) continue;
+        seen.add(t);
+        const owner = ownerOf(t);
+        if (owner && owner !== c.folder && !TABLE_EXCEPTIONS.has(`${name}:${t}`))
+          fail(
+            name,
+            `${rel(f)} queries table ${t}, owned by ${owner}`,
+            `a module reads another module's table through its *_port and a consumer trait, never its sqlx (ENG-567, ENG-583)`,
+          );
+      }
+    }
   }
 }
 

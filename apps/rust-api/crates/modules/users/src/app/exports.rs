@@ -49,25 +49,7 @@ impl ExportFile {
     }
 }
 
-/// A sign-in method of the member (`account.json` `signInMethods`).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ExportIdentity {
-    pub provider: String,
-    pub email: Option<String>,
-    pub created_at: DateTime<Utc>,
-}
-
-/// A document the member accepted (`consents.json`).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ExportConsent {
-    pub document: String,
-    pub version: String,
-    pub accepted_at: DateTime<Utc>,
-    pub platform: Option<String>,
-    pub app_version: Option<String>,
-}
-
-/// The `data_exports` table, plus the member's identities and consents the archive lists.
+/// The `data_exports` table.
 #[async_trait]
 pub trait DataExportRepository: Send + Sync {
     /// The newest request (ACC-145).
@@ -120,18 +102,6 @@ pub trait DataExportRepository: Send + Sync {
 
     /// EXPIRED, with the storage key and bucket cleared.
     async fn mark_export_expired(&self, conn: Conn<'_>, id: &str) -> Result<(), DbError>;
-
-    async fn identities_of(
-        &self,
-        conn: Conn<'_>,
-        user_id: &str,
-    ) -> Result<Vec<ExportIdentity>, DbError>;
-
-    async fn consents_of(
-        &self,
-        conn: Conn<'_>,
-        user_id: &str,
-    ) -> Result<Vec<ExportConsent>, DbError>;
 }
 
 /// 400 `EXPORT_RATE_LIMITED` with `retryAt` (RFC 3339, UTC).

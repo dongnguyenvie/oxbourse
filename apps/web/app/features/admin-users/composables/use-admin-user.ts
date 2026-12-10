@@ -6,7 +6,7 @@ import type {
   AdminUserSections,
   AuditEntry,
 } from '~/core/api/__generated__/admin/models';
-import { adminAuditLog } from '~/core/api/__generated__/admin/admin-audit/admin-audit';
+import { adminAuditLog } from '~/core/api/__generated__/admin/admin/admin';
 import { adminUser } from '~/core/api/__generated__/admin/admin-users/admin-users';
 import type { ApiFailure } from '~/core/api/api-errors';
 import { adminCall } from '~/features/admin';
@@ -51,7 +51,7 @@ function toDetail(id: string, sections: AdminUserSections, history: AuditEntry[]
   };
 }
 
-/** One member's detail (ADM-17, ADM-19). `reload` runs after every action so the page shows the new state. */
+/** One member's detail (admin.md Screens). `reload` runs after every action so the page shows the new state. */
 export function useAdminUser(id: MaybeRefOrGetter<string>) {
   const user = ref<AdminUserDetail | null>(null);
   const loading = ref(true);

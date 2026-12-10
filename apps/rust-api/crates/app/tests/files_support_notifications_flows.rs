@@ -2,6 +2,8 @@
 //! webhooks, support mail, campaigns, push delivery and the listeners. The real modules on a
 //! Postgres migrated by `oxb_bin_cli migrate` (`TEST_DATABASE_URL`, skipped when unset), the object
 //! store, the push sender and the mailer replaced by the testkit doubles, driven in process.
+//! Each test has a database of its own: a relay claims any row of the outbox, so on a shared one a
+//! neighbour can take a test's event into its queue and end before the job runs.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -17,7 +19,9 @@ use oxb_infra_queue::QueueExt;
 use oxb_infra_security::{AUDIENCE_ADMIN, AUDIENCE_MEMBER, Claims};
 use oxb_kernel_config::{Config, Vars};
 use oxb_kernel_http::{HttpSettings, Readiness};
-use oxb_kernel_testkit::{CaptureMailer, FakePush, MemoryStore, email, seed_session, seed_user};
+use oxb_kernel_testkit::{
+    CaptureMailer, IsolatedDb, MemoryStore, email, isolated_db, seed_session, seed_user,
+};
 use oxb_mod_notifications::app::{email_hash, sign_unsubscribe_token};
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -30,10 +34,10 @@ struct Rig {
     router: Router,
     rt: Runtime,
     store: Arc<MemoryStore>,
-    push: Arc<FakePush>,
     mailer: Arc<CaptureMailer>,
-    _workers: oxb_infra_queue::Workers,
-    _relay: oxb_infra_events::RelayHandle,
+    workers: oxb_infra_queue::Workers,
+    relay: oxb_infra_events::RelayHandle,
+    own_db: IsolatedDb,
 }
 
 struct Resp {
@@ -46,9 +50,9 @@ async fn rig() -> Option<Rig> {
         .with_test_writer()
         .with_env_filter("warn")
         .try_init();
-    let url = std::env::var("TEST_DATABASE_URL").ok()?;
+    let own_db = isolated_db().await?;
     let pairs = [
-        ("DATABASE_URL", url.as_str()),
+        ("DATABASE_URL", own_db.url()),
         ("AUTH_OTP_SECRET", "otp-secret-otp-secret-otp-secret"),
         ("SMTP_HOST", ""),
         ("S3_BUCKET", "test-bucket"),
@@ -63,11 +67,9 @@ async fn rig() -> Option<Rig> {
     let cfg = Config::from_vars(&Vars::from_pairs(pairs)).unwrap();
     let rt = Runtime::build(cfg).await.unwrap();
     let store = Arc::new(MemoryStore::new());
-    let push = Arc::new(FakePush::new());
     let mailer = Arc::new(CaptureMailer::new());
     let mut deps = rt.deps.clone();
     deps.storage = store.clone();
-    deps.push = push.clone();
     deps.mailer = mailer.clone();
     deps.mail = Arc::new(oxb_infra_mailer::TemplatedMailer::new(
         oxb_infra_mailer::Renderer::embedded(),
@@ -98,10 +100,10 @@ async fn rig() -> Option<Rig> {
         router,
         rt,
         store,
-        push,
         mailer,
-        _workers: workers,
-        _relay: relay,
+        workers,
+        relay,
+        own_db,
     })
 }
 
@@ -122,6 +124,14 @@ fn octet() -> u8 {
 }
 
 impl Rig {
+    /// Stops the background tasks and drops the test's database.
+    async fn close(self) {
+        self.relay.shutdown(Duration::from_secs(2)).await;
+        self.workers.shutdown().await;
+        self.rt.deps.db.pool().close().await;
+        self.own_db.drop_database().await;
+    }
+
     async fn raw(
         &self,
         method: &str,
@@ -180,6 +190,7 @@ impl Rig {
     async fn member(&self) -> (String, String, String) {
         let addr = email("flows");
         let id = seed_user(&self.rt.deps.db, &addr).await;
+        oxb_kernel_testkit::seed_consent(&self.rt.deps.db, &id).await;
         let sid = seed_session(
             &self.rt.deps.db,
             &id,
@@ -234,12 +245,14 @@ where
 
 // ---- uploads ------------------------------------------------------------------------------
 
-async fn presign(r: &Rig, tok: &str, size: i64, ct: &str) -> (String, String) {
+/// A PENDING upload presigned by the staff member holding `staff` (ENG-70): the staff member owns
+/// the row and confirms it with `adminConfirmUpload` (ENG-605).
+async fn presign(r: &Rig, staff: &str, size: i64, ct: &str) -> (String, String) {
     let resp = r
         .call(
             "POST",
             "/v1/files/uploads",
-            Some(tok),
+            Some(staff),
             Some(
                 json!({"filename": "a.jpg", "contentType": ct, "fileSize": size,
                 "featureType": "PROFILE_PHOTO", "isPublic": false}),
@@ -247,50 +260,92 @@ async fn presign(r: &Rig, tok: &str, size: i64, ct: &str) -> (String, String) {
         )
         .await;
     assert_eq!(resp.status, 201, "{:?}", resp.body);
-    let f = &resp.body["upload"]["file"];
+    let id = resp.body["upload"]["file"]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
     let key = r
-        .text(
-            "SELECT storage_key FROM files WHERE id=$1::uuid",
-            f["id"].as_str().unwrap(),
-        )
+        .text("SELECT storage_key FROM files WHERE id=$1::uuid", &id)
         .await
         .unwrap();
-    (f["id"].as_str().unwrap().to_owned(), key)
+    (id, key)
 }
 
 #[tokio::test]
 async fn upload_confirm_happy_path() {
     let r = rig!();
-    let (_, tok, _) = r.member().await;
+    let tok = r.staff("admin").await;
     let (id, key) = presign(&r, &tok, 4, "image/jpeg").await;
     // not uploaded yet: the object is missing
     let c = r
-        .call("POST", &format!("/v1/files/{id}/confirm"), Some(&tok), None)
+        .call(
+            "POST",
+            &format!("/v1/admin/files/{id}/confirm"),
+            Some(&tok),
+            None,
+        )
         .await;
     assert_eq!(c.status, 400, "{:?}", c.body);
     assert_eq!(c.body["code"], "FILE_MISMATCH");
     r.store.upload(&key, vec![1, 2, 3, 4], "image/jpeg");
     let c = r
-        .call("POST", &format!("/v1/files/{id}/confirm"), Some(&tok), None)
+        .call(
+            "POST",
+            &format!("/v1/admin/files/{id}/confirm"),
+            Some(&tok),
+            None,
+        )
         .await;
     assert_eq!(c.status, 200, "{:?}", c.body);
     assert_eq!(c.body["file"]["status"], "UPLOADED");
     // idempotent
     let c = r
-        .call("POST", &format!("/v1/files/{id}/confirm"), Some(&tok), None)
+        .call(
+            "POST",
+            &format!("/v1/admin/files/{id}/confirm"),
+            Some(&tok),
+            None,
+        )
         .await;
     assert_eq!(c.status, 200, "{:?}", c.body);
     assert_eq!(c.body["file"]["status"], "UPLOADED");
+    // another staff member and a member see 404
+    let other = r.staff("admin").await;
+    let c = r
+        .call(
+            "POST",
+            &format!("/v1/admin/files/{id}/confirm"),
+            Some(&other),
+            None,
+        )
+        .await;
+    assert_eq!(c.status, 404, "{:?}", c.body);
+    let (_, mtok, _) = r.member().await;
+    let c = r
+        .call(
+            "POST",
+            &format!("/v1/admin/files/{id}/confirm"),
+            Some(&mtok),
+            None,
+        )
+        .await;
+    assert_eq!(c.status, 401, "{:?}", c.body);
+    r.close().await;
 }
 
 #[tokio::test]
 async fn upload_confirm_rejects_size_and_type_mismatch() {
     let r = rig!();
-    let (_, tok, _) = r.member().await;
+    let tok = r.staff("admin").await;
     let (id, key) = presign(&r, &tok, 4, "image/jpeg").await;
     r.store.upload(&key, vec![0; 9], "image/jpeg");
     let c = r
-        .call("POST", &format!("/v1/files/{id}/confirm"), Some(&tok), None)
+        .call(
+            "POST",
+            &format!("/v1/admin/files/{id}/confirm"),
+            Some(&tok),
+            None,
+        )
         .await;
     assert_eq!(c.body["code"], "FILE_MISMATCH", "{:?}", c.body);
     let (id2, key2) = presign(&r, &tok, 4, "image/jpeg").await;
@@ -298,7 +353,7 @@ async fn upload_confirm_rejects_size_and_type_mismatch() {
     let c = r
         .call(
             "POST",
-            &format!("/v1/files/{id2}/confirm"),
+            &format!("/v1/admin/files/{id2}/confirm"),
             Some(&tok),
             None,
         )
@@ -310,12 +365,13 @@ async fn upload_confirm_rejects_size_and_type_mismatch() {
         .await
         .unwrap();
     assert_eq!(st, "PENDING");
+    r.close().await;
 }
 
 #[tokio::test]
 async fn cleanup_retires_old_orphans_and_their_objects() {
     let r = rig!();
-    let (uid, tok, _) = r.member().await;
+    let tok = r.staff("admin").await;
     let (old, old_key) = presign(&r, &tok, 4, "image/jpeg").await;
     let (fresh, fresh_key) = presign(&r, &tok, 4, "image/jpeg").await;
     r.store.upload(&old_key, vec![0; 4], "image/jpeg");
@@ -347,7 +403,7 @@ async fn cleanup_retires_old_orphans_and_their_objects() {
         1
     );
     assert!(r.store.contains(&fresh_key));
-    let _ = uid;
+    r.close().await;
 }
 
 // ---- webhooks -----------------------------------------------------------------------------
@@ -400,6 +456,7 @@ async fn one_click_unsubscribe_opts_out() {
         .unwrap(),
         "ONE_CLICK"
     );
+    r.close().await;
 }
 
 #[tokio::test]
@@ -487,6 +544,7 @@ async fn provider_events_webhook() {
         .await,
         1
     );
+    r.close().await;
 }
 
 #[tokio::test]
@@ -504,29 +562,27 @@ async fn ses_webhook_refuses_without_topic_or_signature() {
         )
         .await;
     assert_eq!(resp.status, 401);
-    let _ = (&r.push, &r.mailer);
+    let _ = &r.mailer;
+    r.close().await;
 }
 
 // ---- campaigns ----------------------------------------------------------------------------
 
 impl Rig {
     async fn staff(&self, role: &str) -> String {
-        self.staff_with_email(role).await.0
+        self.staff_with_id(role).await.1
     }
 
-    /// A staff account and its access token, and the address it was created with (a test that
-    /// needs the address reads it from here, never from the newest row of a table the other
-    /// suites of the process write to as well).
-    async fn staff_with_email(&self, role: &str) -> (String, String) {
+    /// A staff account of `role`: its id and an access token.
+    async fn staff_with_id(&self, role: &str) -> (String, String) {
         let db = &self.rt.deps.db;
         let id = oxb_kernel_core::ids::new_string();
-        let address = email("staff");
         sqlx::query(
             "INSERT INTO admin_accounts (id, email, password_hash, role, status, totp_enabled_at, \
              created_at, updated_at) VALUES ($1::uuid, $2, 'x', $3, 'ACTIVE', now(), now(), now())",
         )
         .bind(&id)
-        .bind(&address)
+        .bind(email("staff"))
         .bind(role)
         .execute(db.pool())
         .await
@@ -552,7 +608,7 @@ impl Rig {
             )
             .unwrap()
             .value;
-        (token, address)
+        (id, token)
     }
 
     async fn opt(&self, uid: &str, opt_in: bool) {
@@ -657,6 +713,7 @@ async fn campaign_schedule_dispatch_and_send_reach_consenting_members_only() {
         )
         .await;
     assert_eq!(u.status, 200);
+    r.close().await;
 }
 
 #[tokio::test]
@@ -695,6 +752,7 @@ async fn cancel_of_a_scheduled_campaign_stops_its_dispatch() {
             .unwrap(),
         "DRAFT"
     );
+    r.close().await;
 }
 
 // ---- listeners ----------------------------------------------------------------------------
@@ -761,24 +819,13 @@ async fn listeners_drop_tokens_and_are_idempotent_on_replay() {
         count(uid.clone()).await == 0
     })
     .await;
-    // users.purged: tokens, preferences, marketing
+    // users.purged: tokens, marketing
     token_row(&r, &uid, "d4", &tok()).await;
     r.opt(&uid, true).await;
-    sqlx::query("INSERT INTO notification_preferences (user_id, new_message, updated_at) VALUES ($1::uuid, false, now())")
-        .bind(&uid)
-        .execute(r.rt.deps.db.pool())
-        .await
-        .unwrap();
     emit(&r, "users.purged", json!({"userId": uid})).await;
     emit(&r, "users.purged", json!({"userId": uid})).await; // replay
     until("purge cleans up", || async {
         count(uid.clone()).await == 0
-            && r.scalar(
-                "SELECT count(*) FROM notification_preferences WHERE user_id=$1::uuid",
-                &uid,
-            )
-            .await
-                == 0
             && r.scalar(
                 "SELECT count(*) FROM marketing_consents WHERE user_id=$1::uuid",
                 &uid,
@@ -787,416 +834,55 @@ async fn listeners_drop_tokens_and_are_idempotent_on_replay() {
                 == 0
     })
     .await;
+    r.close().await;
 }
 
-// ---- push delivery ------------------------------------------------------------------------
+// ---- push tokens --------------------------------------------------------------------------
 
-mod pushrig {
-    use super::*;
-    use async_trait::async_trait;
-    use oxb_kernel_core::AppError;
-    use oxb_kernel_platform::Module;
-    use oxb_mod_notifications::app::{Accounts, Admins, Blocks, Chats, MailMembers, PushAccount};
-    use oxb_mod_notifications::{
-        Consumers, MailAudienceMember, MailAudienceQuery, MailMember, NotificationsModule,
-    };
-    use std::collections::{HashMap, HashSet};
-    use std::sync::Mutex;
-
-    #[derive(Default)]
-    pub struct World {
-        pub accounts: Mutex<HashMap<String, PushAccount>>,
-        pub blocked: Mutex<HashSet<String>>,
-        pub open: Mutex<Option<bool>>,
-        pub viewing: Mutex<bool>,
-        pub unread: Mutex<i64>,
+#[tokio::test]
+async fn stale_tokens_are_purged_after_90_days() {
+    let r = rig!();
+    let uid = oxb_kernel_core::ids::new_string();
+    let (old, fresh) = (tok(), tok());
+    for (token, days) in [(&old, 91), (&fresh, 89)] {
+        sqlx::query(
+            "INSERT INTO push_tokens (id, user_id, device_id, token, platform, locale, last_seen_at) \
+             VALUES ($1::uuid, $2::uuid, $3, $4, 'ios', 'en', now() - make_interval(days => $5))",
+        )
+        .bind(oxb_kernel_core::ids::new_string())
+        .bind(&uid)
+        .bind(oxb_kernel_core::ids::new_string())
+        .bind(token)
+        .bind(days)
+        .execute(r.rt.deps.db.pool())
+        .await
+        .unwrap();
     }
-
-    pub struct Fake(pub Arc<World>);
-
-    #[async_trait]
-    impl Accounts for Fake {
-        async fn account(&self, id: &str) -> Result<Option<PushAccount>, AppError> {
-            Ok(self.0.accounts.lock().unwrap().get(id).cloned())
-        }
-        async fn locale(&self, id: &str) -> Result<Option<String>, AppError> {
-            Ok(self
-                .0
-                .accounts
-                .lock()
-                .unwrap()
-                .get(id)
-                .map(|a| a.locale.clone()))
-        }
-    }
-    #[async_trait]
-    impl Blocks for Fake {
-        async fn blocked_among(
-            &self,
-            _v: &str,
-            ids: &[String],
-        ) -> Result<HashSet<String>, AppError> {
-            let b = self.0.blocked.lock().unwrap();
-            Ok(ids.iter().filter(|i| b.contains(*i)).cloned().collect())
-        }
-    }
-    #[async_trait]
-    impl Chats for Fake {
-        async fn conversation_open(&self, _c: &str) -> Result<Option<bool>, AppError> {
-            Ok(*self.0.open.lock().unwrap())
-        }
-        async fn is_viewing(&self, _u: &str, _c: &str) -> bool {
-            *self.0.viewing.lock().unwrap()
-        }
-        async fn unread_messages(&self, _u: &str) -> Result<i64, AppError> {
-            Ok(*self.0.unread.lock().unwrap())
-        }
-    }
-    #[async_trait]
-    impl MailMembers for Fake {
-        async fn mail_members(
-            &self,
-            _i: &[String],
-        ) -> Result<HashMap<String, MailMember>, AppError> {
-            Ok(HashMap::new())
-        }
-        async fn mail_member_id_by_email(&self, _e: &str) -> Result<Option<String>, AppError> {
-            Ok(None)
-        }
-        async fn mail_audience(
-            &self,
-            _q: &MailAudienceQuery,
-            _a: &str,
-            _l: i64,
-        ) -> Result<Vec<MailAudienceMember>, AppError> {
-            Ok(vec![])
-        }
-    }
-    #[async_trait]
-    impl Admins for Fake {
-        async fn admin_email(&self, _a: &str) -> Result<Option<String>, AppError> {
-            Ok(None)
-        }
-    }
-
-    pub struct Push {
-        pub rt: Runtime,
-        pub push: Arc<FakePush>,
-        pub world: Arc<World>,
-        pub _workers: oxb_infra_queue::Workers,
-    }
-
-    pub async fn build() -> Option<Push> {
-        let url = std::env::var("TEST_DATABASE_URL").ok()?;
-        let pairs = [
-            ("DATABASE_URL", url.as_str()),
-            ("AUTH_OTP_SECRET", "otp-secret-otp-secret-otp-secret"),
-            ("SMTP_HOST", ""),
-            ("S3_BUCKET", "test-bucket"),
-            ("S3_ACCESS_KEY_ID", "test"),
-            ("S3_SECRET_ACCESS_KEY", "test-secret"),
-            ("S3_ENDPOINT", "http://127.0.0.1:9"),
-            ("S3_FORCE_PATH_STYLE", "true"),
-        ];
-        let cfg = Config::from_vars(&Vars::from_pairs(pairs)).unwrap();
-        let rt = Runtime::build(cfg).await.unwrap();
-        let push = Arc::new(FakePush::new());
-        let mut deps = rt.deps.clone();
-        deps.push = push.clone();
-        let world = Arc::new(World::default());
-        *world.open.lock().unwrap() = Some(true);
-        let fake = || Fake(world.clone());
-        let module = NotificationsModule::new(
-            &deps,
-            Consumers {
-                members: Arc::new(fake()),
-                accounts: Arc::new(fake()),
-                blocks: Arc::new(fake()),
-                chats: Arc::new(fake()),
-                admins: Arc::new(fake()),
-            },
-        );
-        let mut registry = oxb_infra_queue::JobRegistry::new();
-        module.jobs(&mut registry, &*rt.outbox).unwrap();
-        let workers = rt
-            .queue
-            .start(
-                registry,
-                oxb_infra_queue::WorkerConfig {
-                    concurrency: 2,
-                    shutdown_timeout: Duration::from_secs(2),
-                },
-            )
-            .unwrap();
-        Some(Push {
-            rt,
-            push,
-            world,
-            _workers: workers,
-        })
-    }
-
-    impl Push {
-        pub fn active(&self, id: &str, locale: &str) {
-            self.world.accounts.lock().unwrap().insert(
-                id.to_owned(),
-                PushAccount {
-                    status: "ACTIVE".into(),
-                    first_name: Some("Ann".into()),
-                    locale: locale.into(),
-                    purged: false,
-                },
-            );
-        }
-
-        pub async fn job(&self, name: &str, payload: Value) {
-            self.rt
-                .queue
-                .enqueue_json(name, &payload, oxb_infra_queue::EnqueueOptions::default())
-                .await
-                .unwrap();
-        }
-
-        pub async fn token(&self, uid: &str, token: &str, last_seen_days: i32) {
-            sqlx::query(
-                "INSERT INTO push_tokens (id, user_id, device_id, token, platform, locale, last_seen_at) \
-                 VALUES ($1::uuid, $2::uuid, $3, $4, 'ios', 'en', now() - make_interval(days => $5))",
-            )
-            .bind(oxb_kernel_core::ids::new_string())
-            .bind(uid)
-            .bind(oxb_kernel_core::ids::new_string())
-            .bind(token)
-            .bind(last_seen_days)
-            .execute(self.rt.deps.db.pool())
-            .await
-            .unwrap();
-        }
-
-        pub async fn disabled(&self, token: &str) -> bool {
-            sqlx::query_scalar::<_, bool>(
-                "SELECT disabled_at IS NOT NULL FROM push_tokens WHERE token=$1",
-            )
-            .bind(token)
-            .fetch_one(self.rt.deps.db.pool())
-            .await
-            .unwrap()
-        }
-
-        pub async fn exists(&self, token: &str) -> bool {
+    r.rt.queue
+        .enqueue_json(
+            "notifications.purge-stale-tokens",
+            &json!({}),
+            oxb_infra_queue::EnqueueOptions::default(),
+        )
+        .await
+        .unwrap();
+    let exists = |token: String| {
+        let pool = r.rt.deps.db.pool().clone();
+        async move {
             sqlx::query_scalar::<_, i64>("SELECT count(*) FROM push_tokens WHERE token=$1")
                 .bind(token)
-                .fetch_one(self.rt.deps.db.pool())
+                .fetch_one(&pool)
                 .await
                 .unwrap()
                 == 1
         }
-    }
-}
-
-fn push_job(recipient: &str, actor: &str, conv: &str) -> Value {
-    json!({"type": "new_message", "recipientId": recipient, "actorId": actor,
-        "conversationId": conv, "text": "hello there"})
-}
-
-macro_rules! push_rig {
-    () => {
-        match pushrig::build().await {
-            Some(p) => p,
-            None => {
-                eprintln!("TEST_DATABASE_URL unset: skipped");
-                return;
-            }
-        }
     };
-}
-
-#[tokio::test]
-async fn push_is_delivered_then_receipts_disable_dead_tokens() {
-    let p = push_rig!();
-    let recipient = oxb_kernel_core::ids::new_string();
-    let actor = oxb_kernel_core::ids::new_string();
-    let conv = oxb_kernel_core::ids::new_string();
-    p.active(&recipient, "vi");
-    p.active(&actor, "en");
-    *p.world.unread.lock().unwrap() = 3;
-    let (good, dead, late) = (tok(), tok(), tok());
-    for t in [&good, &dead, &late] {
-        p.token(&recipient, t, 0).await;
-    }
-    p.push.dead.lock().unwrap().insert(dead.clone());
-    p.job("notifications.push", push_job(&recipient, &actor, &conv))
-        .await;
-    until("pushed", || async { p.push.sent().len() >= 2 }).await;
-    let sent: Vec<_> = p.push.sent().into_iter().filter(|m| m.to == good).collect();
-    assert_eq!(sent.len(), 1);
-    let m = &sent[0];
-    assert_eq!(m.badge, Some(3));
-    assert_eq!(m.collapse_id, conv);
-    assert_eq!(m.data["conversationId"], conv.as_str());
-    assert_eq!(m.data["type"], "new_message");
-    assert!(m.body.contains("hello there"), "{}", m.body);
-    // DeviceNotRegistered at send disables the token at once
-    until("dead token disabled", || async { p.disabled(&dead).await }).await;
-    assert!(!p.disabled(&good).await);
-    // receipts: a bad receipt disables its token, an ok one keeps it
-    p.push
-        .bad_receipts
-        .lock()
-        .unwrap()
-        .insert(format!("ticket-{late}"));
-    p.job(
-        "notifications.receipts",
-        json!({"tickets": [{"id": format!("ticket-{good}"), "token": good},
-                            {"id": format!("ticket-{late}"), "token": late}]}),
-    )
-    .await;
-    until("late token disabled by receipt", || async {
-        p.disabled(&late).await
+    until("the stale token is purged", || async {
+        !exists(old.clone()).await
     })
     .await;
-    assert!(!p.disabled(&good).await);
-}
-
-#[tokio::test]
-async fn push_gate_skips_unwanted_notifications() {
-    let p = push_rig!();
-    let recipient = oxb_kernel_core::ids::new_string();
-    let actor = oxb_kernel_core::ids::new_string();
-    let conv = oxb_kernel_core::ids::new_string();
-    let t = tok();
-    p.token(&recipient, &t, 0).await;
-    let run = |label: &'static str| {
-        let p = &p;
-        let (r, a, c) = (recipient.clone(), actor.clone(), conv.clone());
-        async move {
-            let before = p.push.calls.load(std::sync::atomic::Ordering::SeqCst);
-            p.job("notifications.push", push_job(&r, &a, &c)).await;
-            tokio::time::sleep(Duration::from_millis(1200)).await;
-            assert_eq!(
-                p.push.calls.load(std::sync::atomic::Ordering::SeqCst),
-                before,
-                "{label}: no push expected"
-            );
-        }
-    };
-    // unknown recipient and actor
-    run("unknown members").await;
-    p.active(&recipient, "en");
-    run("unknown actor").await;
-    p.active(&actor, "en");
-    // blocked
-    p.world.blocked.lock().unwrap().insert(actor.clone());
-    run("blocked actor").await;
-    p.world.blocked.lock().unwrap().clear();
-    // closed conversation
-    *p.world.open.lock().unwrap() = Some(false);
-    run("closed conversation").await;
-    *p.world.open.lock().unwrap() = None;
-    run("unknown conversation").await;
-    *p.world.open.lock().unwrap() = Some(true);
-    // viewing it
-    *p.world.viewing.lock().unwrap() = true;
-    run("viewing").await;
-    *p.world.viewing.lock().unwrap() = false;
-    // purged / suspended recipient
-    p.world
-        .accounts
-        .lock()
-        .unwrap()
-        .get_mut(&recipient)
-        .unwrap()
-        .purged = true;
-    run("purged recipient").await;
-    p.world
-        .accounts
-        .lock()
-        .unwrap()
-        .get_mut(&recipient)
-        .unwrap()
-        .purged = false;
-    p.world
-        .accounts
-        .lock()
-        .unwrap()
-        .get_mut(&recipient)
-        .unwrap()
-        .status = "SUSPENDED".into();
-    run("suspended recipient").await;
-    p.world
-        .accounts
-        .lock()
-        .unwrap()
-        .get_mut(&recipient)
-        .unwrap()
-        .status = "ACTIVE".into();
-    // the preference off
-    sqlx::query("INSERT INTO notification_preferences (user_id, new_message, updated_at) VALUES ($1::uuid, false, now())")
-        .bind(&recipient)
-        .execute(p.rt.deps.db.pool())
-        .await
-        .unwrap();
-    run("preference off").await;
-    sqlx::query("UPDATE notification_preferences SET new_message = true WHERE user_id=$1::uuid")
-        .bind(&recipient)
-        .execute(p.rt.deps.db.pool())
-        .await
-        .unwrap();
-    // everything allowed: it goes out
-    p.job("notifications.push", push_job(&recipient, &actor, &conv))
-        .await;
-    until("pushed once allowed", || async {
-        p.push.sent().iter().any(|m| m.to == t)
-    })
-    .await;
-}
-
-#[tokio::test]
-async fn push_send_failure_is_retried_with_backoff() {
-    let p = push_rig!();
-    let recipient = oxb_kernel_core::ids::new_string();
-    let actor = oxb_kernel_core::ids::new_string();
-    let conv = oxb_kernel_core::ids::new_string();
-    p.active(&recipient, "en");
-    p.active(&actor, "en");
-    let t = tok();
-    p.token(&recipient, &t, 0).await;
-    p.push.fail.store(true, std::sync::atomic::Ordering::SeqCst);
-    p.job("notifications.push", push_job(&recipient, &actor, &conv))
-        .await;
-    until("first attempt", || async {
-        p.push.calls.load(std::sync::atomic::Ordering::SeqCst) >= 1
-    })
-    .await;
-    p.push
-        .fail
-        .store(false, std::sync::atomic::Ordering::SeqCst);
-    // the retry (10 s backoff) delivers it
-    for _ in 0..300 {
-        if p.push.sent().iter().any(|m| m.to == t) {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
-    assert!(p.push.sent().iter().any(|m| m.to == t), "never retried");
-    assert!(p.push.calls.load(std::sync::atomic::Ordering::SeqCst) >= 2);
-}
-
-#[tokio::test]
-async fn stale_tokens_are_purged_after_90_days() {
-    let p = push_rig!();
-    let uid = oxb_kernel_core::ids::new_string();
-    let (old, fresh) = (tok(), tok());
-    p.token(&uid, &old, 91).await;
-    p.token(&uid, &fresh, 89).await;
-    p.job("notifications.purge-stale-tokens", json!({})).await;
-    for _ in 0..100 {
-        if !p.exists(&old).await {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
-    assert!(!p.exists(&old).await);
-    assert!(p.exists(&fresh).await);
+    assert!(exists(fresh).await);
+    r.close().await;
 }
 
 // ---- support mail ---------------------------------------------------------------------------
@@ -1239,12 +925,18 @@ async fn support_request_mails_the_inbox_and_the_requester_and_the_close_reply()
     until("reply mailed", || async { r.mailer.to(&addr).len() == 2 }).await;
     // closing without replyToMember sends nothing more
     assert_eq!(r.mailer.to(INBOX).len(), 1);
+    r.close().await;
 }
 
 #[tokio::test]
 async fn campaign_test_send_goes_to_the_admins_own_address() {
     let r = rig!();
-    let (admin, to) = r.staff_with_email("admin").await;
+    let (admin_id, admin) = r.staff_with_id("admin").await;
+    let to: String = sqlx::query_scalar("SELECT email FROM admin_accounts WHERE id = $1::uuid")
+        .bind(&admin_id)
+        .fetch_one(r.rt.deps.db.pool())
+        .await
+        .unwrap();
     let id = r.campaign(&admin, "test-send").await;
     let resp = r
         .call(
@@ -1267,4 +959,5 @@ async fn campaign_test_send_goes_to_the_admins_own_address() {
         .await,
         0
     );
+    r.close().await;
 }

@@ -1,4 +1,4 @@
-//! `oxb_kernel_db`: the database kernel of the Rust API (ENG-586, ENG-489).
+//! `oxb_kernel_db`: the database kernel of the Rust API (ENG-586).
 //!
 //! - [`Db`]: the sqlx Postgres pool, built lazily from [`DbOptions`] so a process that never
 //!   queries (`/healthz`, `oxb_bin_cli openapi`) needs no database.
@@ -84,7 +84,6 @@ pub use tx::{Tx, TxFuture, in_tx};
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used, clippy::expect_used)]
     //! Transaction tests need Postgres: they run when `DATABASE_URL` is set (`scripts/test-stack.sh`)
     //! and skip with a note otherwise. Each test owns a table named after itself.
 

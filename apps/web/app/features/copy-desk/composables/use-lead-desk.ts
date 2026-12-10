@@ -22,9 +22,9 @@ import type {
   LeadPortfolioOrder,
   LeadPortfolioPosition,
   LeadPortfolioTransfer,
-  PlaceMyLeadPortfolioOrderInputBodySide,
-  PlaceMyLeadPortfolioOrderInputBodyType,
-  TransferMyLeadPortfolioFundsInputBodyDirection,
+  PlaceMyLeadPortfolioOrderRequestSide,
+  PlaceMyLeadPortfolioOrderRequestType,
+  TransferMyLeadPortfolioFundsRequestDirection,
 } from '~/core/api/__generated__/member/models';
 import { errorFailure, type ApiFailure } from '~/core/api/api-errors';
 import { invalid, parseUsdt } from '../copy-desk-format';
@@ -33,8 +33,8 @@ const POSITIVE_DECIMAL = /^(?!0+(\.0+)?$)\d+(\.\d+)?$/;
 
 export interface OrderForm {
   symbol: string;
-  side: PlaceMyLeadPortfolioOrderInputBodySide;
-  type: Extract<PlaceMyLeadPortfolioOrderInputBodyType, 'MARKET' | 'LIMIT'>;
+  side: PlaceMyLeadPortfolioOrderRequestSide;
+  type: Extract<PlaceMyLeadPortfolioOrderRequestType, 'MARKET' | 'LIMIT'>;
   quantity: string;
   price: string;
   reduceOnly: boolean;
@@ -115,7 +115,7 @@ export function useLeadDesk() {
     }
   }
 
-  async function transfer(direction: TransferMyLeadPortfolioFundsInputBodyDirection, amountText: string) {
+  async function transfer(direction: TransferMyLeadPortfolioFundsRequestDirection, amountText: string) {
     const amount = parseUsdt(amountText);
     if (!amount) {
       actionFailure.value = invalid();

@@ -32,9 +32,7 @@ pub struct AdminLedgerAdjustmentsQuery {
     member_id: Option<String>,
 }
 
-fn default_first() -> i64 {
-    20
-}
+use oxb_kernel_core::paging::default_first;
 
 #[utoipa::path(
     get,
@@ -44,7 +42,7 @@ fn default_first() -> i64 {
     summary = "Four-eyes adjustments, newest first",
     security(("adminBearer" = [])),
     params(AdminLedgerAdjustmentsQuery),
-    responses((status = 200, description = "OK", body = PageAdjustmentBody))
+    responses((status = 200, description = "OK", body = PageAdjustmentBody), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed)
 )]
 pub(super) async fn admin_ledger_adjustments(
     State(cases): State<Arc<UseCases>>,

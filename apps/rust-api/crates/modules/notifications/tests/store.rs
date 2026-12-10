@@ -13,7 +13,7 @@ use oxb_mod_notifications::app::{
     CampaignRepository, Consent, ConsentEvent, ConsentRepository, DeliveryRepository, Repository,
     Suppression, TokenWrite, Transition,
 };
-use oxb_mod_notifications::domain::campaign::{Campaign, CampaignContent, Delivery};
+use oxb_mod_notifications::domain::campaign::{Campaign, CampaignContentRequest, Delivery};
 use oxb_mod_notifications::infra::PgStore;
 
 async fn user(db: &Db) -> String {
@@ -37,7 +37,7 @@ fn tok() -> String {
 }
 
 #[tokio::test]
-async fn push_tokens_upsert_free_delete_disable() {
+async fn push_tokens_upsert_free_delete() {
     let Some(db) = db() else { return };
     let (s, u, other) = (PgStore, user(&db).await, user(&db).await);
     let (t1, t2) = (tok(), tok());
@@ -54,18 +54,6 @@ async fn push_tokens_upsert_free_delete_disable() {
     let rows = s.active_tokens(db.conn(), &u).await.unwrap();
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].token, t2);
-
-    // a disabled token is re-enabled by the next upsert
-    s.disable_tokens(db.conn(), std::slice::from_ref(&t2), Utc::now())
-        .await
-        .unwrap();
-    assert!(s.active_tokens(db.conn(), &u).await.unwrap().is_empty());
-    s.upsert_token(db.conn(), &tw(&u, "dev1", &t2))
-        .await
-        .unwrap();
-    let rows = s.active_tokens(db.conn(), &u).await.unwrap();
-    assert_eq!(rows.len(), 1);
-    assert!(rows[0].disabled_at.is_none());
 
     // free_token drops the token held by another (user, device) only
     s.free_token(db.conn(), &t2, &u, "dev1").await.unwrap();
@@ -116,48 +104,6 @@ async fn delete_tokens_by_device_or_all_and_stale_purge() {
     assert!(n >= 1);
     assert!(s.active_tokens(db.conn(), &old).await.unwrap().is_empty());
     assert_eq!(s.active_tokens(db.conn(), &fresh).await.unwrap().len(), 1);
-}
-
-#[tokio::test]
-async fn preferences_upsert() {
-    let Some(db) = db() else { return };
-    let (s, u) = (PgStore, user(&db).await);
-    assert!(s.preferences(db.conn(), &u).await.unwrap().is_none());
-    // an empty body inserts the default (on)
-    s.save_preferences(db.conn(), &u, None, Utc::now())
-        .await
-        .unwrap();
-    assert!(
-        s.preferences(db.conn(), &u)
-            .await
-            .unwrap()
-            .unwrap()
-            .new_message
-    );
-    s.save_preferences(db.conn(), &u, Some(false), Utc::now())
-        .await
-        .unwrap();
-    assert!(
-        !s.preferences(db.conn(), &u)
-            .await
-            .unwrap()
-            .unwrap()
-            .new_message
-    );
-    // an empty body keeps the toggle
-    s.save_preferences(db.conn(), &u, None, Utc::now())
-        .await
-        .unwrap();
-    assert!(
-        !s.preferences(db.conn(), &u)
-            .await
-            .unwrap()
-            .unwrap()
-            .new_message
-    );
-    s.delete_preferences(db.conn(), &u).await.unwrap();
-    assert!(s.preferences(db.conn(), &u).await.unwrap().is_none());
-    assert!(s.preferences(db.conn(), "nope").await.unwrap().is_none());
 }
 
 fn consent(u: &str, opt_in: bool, source: &str) -> (Consent, ConsentEvent) {
@@ -300,8 +246,8 @@ fn campaign(name: &str) -> Campaign {
     }
 }
 
-fn content(name: &str) -> CampaignContent {
-    CampaignContent {
+fn content(name: &str) -> CampaignContentRequest {
+    CampaignContentRequest {
         name: name.to_owned(),
         segment: CampaignSegment::Inactive30Days,
         subject_en: "S".into(),

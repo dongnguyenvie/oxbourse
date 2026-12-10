@@ -4,6 +4,7 @@
 //! subject `evt.<engine>.<shard>`. Every subject is its own ordered log whose sequence (from 1)
 //! is the engine sequence. Appends are idempotent on a message id (EXC-26) and may require the
 //! current last sequence, so a second writer of a shard is refused instead of interleaving.
+//! Every record carries the time the log stored it ([`Record::at_ms`]).
 //! Drivers behind cargo features (ENG-587): `memory` (single mode, default) and `jetstream`
 //! (NATS JetStream, cluster mode). Both pass the shared suite of the `contract` feature.
 #![deny(missing_docs)]
@@ -149,6 +150,9 @@ pub struct Record {
     pub msg_id: String,
     /// The bytes appended.
     pub payload: Vec<u8>,
+    /// When the log stored the record, ms since the Unix epoch: set once at append and read back
+    /// unchanged, so a consumer that decides on it decides the same on every replay (SPT-14).
+    pub at_ms: u64,
 }
 
 /// Outcome of an append.

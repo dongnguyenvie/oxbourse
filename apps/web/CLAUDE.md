@@ -21,7 +21,7 @@ app, the public legal pages and the admin console. Map, reasons and worked examp
    `features/<x>/components/`; without a domain, in `shared/` (ENG-462).
 6. The API is called only through the service layer Orval generates from `apps/rust-api/openapi.yaml`
    into `core/api/__generated__/{member,admin}/<tag>/` (`pnpm --filter web api:generate`); no
-   hand-written URL, `fetch` or payload type outside `core/api` (ENG-131, ENG-430).
+   hand-written URL, `fetch` or payload type outside `core/api` (ENG-131).
 7. Only composables, `*-api.ts` topic files, stores, plugins and server routes call services
    (ENG-386): generated hooks / services in the member app, `adminCall` over the admin services in
    the console (ENG-431). No client cache beyond vue-query; composables expose `refresh()` /

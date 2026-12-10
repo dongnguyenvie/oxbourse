@@ -10,10 +10,11 @@ impl UseCases {
     pub async fn set_withdraw_whitelist(
         &self,
         user_id: &str,
+        session_id: &str,
         enabled: bool,
     ) -> Result<WithdrawSettings, AppError> {
         let member = member_uuid(user_id)?;
-        self.require_step_up(user_id).await?;
+        self.require_step_up(user_id, session_id).await?;
         let now = self.clock.now();
         let mut tx = self.db.begin().await?;
         let current = self.repo.lock_settings(tx.conn(), member, now).await?;

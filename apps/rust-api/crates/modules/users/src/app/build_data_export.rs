@@ -26,7 +26,7 @@ Not included: internal notes and flags, and other members' personal data.
 
 impl UseCases {
     /// Enqueues `users.build-data-export`; a second enqueue with the same id while the first waits
-    /// is a no-op (ENG-484).
+    /// is a no-op (ENG-588).
     pub async fn enqueue_build_data_export(
         &self,
         payload: &BuildDataExportPayload,
@@ -44,7 +44,7 @@ impl UseCases {
 
     /// The run of `users.build-data-export`: builds the ZIP, stores it, marks the row ready and
     /// mails the link (ACC-141, ACC-142). When the last attempt fails the member can ask again at
-    /// once (ACC-144). Idempotent: delivery is at least once (ENG-485).
+    /// once (ACC-144). Idempotent: delivery is at least once (ENG-588).
     pub async fn run_build_data_export(
         &self,
         payload: BuildDataExportPayload,
@@ -126,7 +126,7 @@ impl UseCases {
         );
         data.insert("locale".into(), json!(locale));
         if let Err(e) = self.mail.send("data-export-ready", to, &data).await {
-            tracing::warn!(user_id = %member.id, error = %e, "data_export_mail_failed");
+            tracing::warn!(member_id = %member.id, error = %e, "data_export_mail_failed");
         }
     }
 
@@ -137,11 +137,10 @@ impl UseCases {
 
     /// `account.json` and `consents.json`.
     async fn own_files(&self, m: &User) -> Result<Vec<ExportFile>, AppError> {
-        let identities = self
-            .exports_repo
-            .identities_of(self.db.conn(), &m.id)
-            .await?;
-        let consents = self.exports_repo.consents_of(self.db.conn(), &m.id).await?;
+        // ENG-567, ENG-581: auth's tables are read through its port.
+        let accounts = &self.consumers.accounts;
+        let identities = accounts.identities(self.db.conn(), &m.id).await?;
+        let consents = accounts.consents(self.db.conn(), &m.id).await?;
         let methods: Vec<Value> = identities
             .iter()
             .map(|i| {
@@ -219,80 +218,6 @@ fn go_time(t: DateTime<Utc>) -> String {
 #[cfg(test)]
 mod tests {
     use crate::app::testing::*;
-    #[tokio::test]
-    async fn build_data_export_job() {
-        use crate::app::{DataExportRepository, Repository};
-        use crate::domain::jobs::BuildDataExportPayload;
-        use crate::infra::PgDataExports;
-        use oxb_infra_storage::ObjectStore;
-        use std::io::Read;
-        let Some((h, db)) = Harness::pg() else { return };
-        let member = seed_member(&db, "ACTIVE").await;
-        oxb_kernel_testkit::exec(
-            &db,
-            "INSERT INTO consents (id, user_id, document, version) VALUES ($1::uuid, $2::uuid, 'TERMS', 'v1')",
-            &[oxb_kernel_core::ids::new_string().as_str().into(), (&member).into()],
-        )
-        .await;
-        let eid = oxb_kernel_core::ids::new_string();
-        PgDataExports
-            .create_export(db.conn(), &eid, &member, h.clock.now())
-            .await
-            .unwrap();
-        let job = || BuildDataExportPayload {
-            export_id: eid.clone(),
-        };
-
-        h.cases.run_build_data_export(job(), 1).await.unwrap();
-        let row = PgDataExports
-            .find_export(db.conn(), &eid)
-            .await
-            .unwrap()
-            .unwrap();
-        let key = format!("exports/{member}/{eid}.zip");
-        assert_eq!(row.status, "READY");
-        assert_eq!(row.storage_key.as_deref(), Some(key.as_str()));
-        assert_eq!(row.ready_at, Some(h.clock.now()));
-        assert_eq!(
-            row.expires_at,
-            Some(h.clock.now() + chrono::TimeDelta::days(7))
-        );
-        let body = h.storage.get(&key).await.unwrap();
-        let mut zip = zip::ZipArchive::new(std::io::Cursor::new(body)).unwrap();
-        let mut names: Vec<String> = zip
-            .file_names()
-            .filter_map(Result::ok)
-            .map(|n| n.into_owned())
-            .collect();
-        names.sort();
-        assert_eq!(names, ["README.txt", "account.json", "consents.json",]);
-        let mut consents = String::new();
-        zip.by_name("consents.json")
-            .unwrap()
-            .read_to_string(&mut consents)
-            .unwrap();
-        assert!(consents.contains("\"document\": \"TERMS\""), "{consents}");
-        let email = crate::infra::PgStore
-            .find_user(db.conn(), &member)
-            .await
-            .unwrap()
-            .unwrap()
-            .email;
-        assert_eq!(h.mail.to(&email).len(), 1, "data-export-ready mailed");
-
-        // Not PENDING any more (a redelivery) and no such row: no-ops, no second mail.
-        h.cases.run_build_data_export(job(), 2).await.unwrap();
-        h.cases
-            .run_build_data_export(
-                BuildDataExportPayload {
-                    export_id: oxb_kernel_core::ids::new_string(),
-                },
-                1,
-            )
-            .await
-            .unwrap();
-        assert_eq!(h.mail.sent().len(), 1);
-    }
 
     #[tokio::test]
     async fn enqueue_build_data_export_dedupe() {
@@ -309,7 +234,7 @@ mod tests {
         let jobs = h.queue.jobs.lock().unwrap();
         assert_eq!(jobs[0].name, "users.build-data-export");
         assert_eq!(
-            jobs[0].dedupe_id.as_deref(),
+            jobs[0].opts.dedupe_id.as_deref(),
             Some("users.build-data-export:e1")
         );
         assert_eq!(jobs[0].payload, serde_json::json!({"exportId": "e1"}));

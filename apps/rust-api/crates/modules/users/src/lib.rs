@@ -17,6 +17,10 @@ pub use oxb_mod_auth_port::{
     VerifiedIdentity,
 };
 
+// the test harness (`tests/harness`) names the crate as the integration tests do
+#[cfg(test)]
+extern crate self as oxb_mod_users;
+
 pub mod app;
 pub mod domain;
 pub mod http;
@@ -205,8 +209,6 @@ mod tests {
             "downloadDataExport",
             "linkGoogleIdentity",
             "me",
-            "member",
-            "members",
             "myDataExport",
             "myIdentities",
             "requestDataExport",

@@ -40,26 +40,21 @@ use oxb_infra_events::Publisher;
 use oxb_infra_queue::Queue;
 use oxb_infra_signer::Signer;
 use oxb_kernel_core::enums::{PermissionKey, WithdrawalStatus};
-use oxb_kernel_core::{AppError, Clock, codes};
+use oxb_kernel_core::{AppError, Clock};
 use oxb_kernel_db::{Conn, Db, DbError, Tx};
 use oxb_kernel_http::{AdminPrincipal, GuardState, Guards};
 use oxb_kernel_money::Amount;
 use oxb_mod_ledger_port::NewHold;
 use uuid::Uuid;
 
-use crate::domain::{AssetNetwork, DepositKeys, WhitelistAddress, WithdrawSettings, Withdrawal};
+use crate::domain::{
+    DepositKeys, Registry, RegistryAsset, WhitelistAddress, WithdrawSettings, Withdrawal,
+    invalid_member_id, permission_required,
+};
 
-/// The tables of the module (`wallet_*`) and the asset registry it reads (WAL-2). `conn` is the
-/// pool or the open transaction.
+/// The tables of the module (`wallet_*`). `conn` is the pool or the open transaction.
 #[async_trait]
 pub trait Repository: Send + Sync {
-    /// The asset by code and its network on `chain_id`, with the asset's limits (WAL-28).
-    async fn asset_network(
-        &self,
-        conn: Conn<'_>,
-        asset_code: &str,
-        chain_id: i64,
-    ) -> Result<Option<AssetNetwork>, DbError>;
     /// The member's settings, the default when there is no row.
     async fn settings(&self, conn: Conn<'_>, user_id: Uuid) -> Result<WithdrawSettings, DbError>;
     /// Creates the member's settings row when missing and locks it `FOR UPDATE`: a member's
@@ -100,8 +95,6 @@ pub trait Repository: Send + Sync {
         address: &str,
         now: DateTime<Utc>,
     ) -> Result<bool, DbError>;
-    /// Whether a network of the registry runs on `chain_id` (WAL-2).
-    async fn chain_known(&self, conn: Conn<'_>, chain_id: i64) -> Result<bool, DbError>;
     /// How many addresses the member has.
     async fn whitelist_count(&self, conn: Conn<'_>, user_id: Uuid) -> Result<i64, DbError>;
     /// Adds an address; `false` when the member already has it on that chain.
@@ -198,7 +191,7 @@ pub trait Funds: Send + Sync {
 #[async_trait]
 pub trait StepUp: Send + Sync {
     /// Whether the member verified a step-up code within the last 5 minutes.
-    async fn is_fresh(&self, user_id: &str) -> Result<bool, AppError>;
+    async fn is_fresh(&self, user_id: &str, session_id: &str) -> Result<bool, AppError>;
 }
 
 /// What the module asks of the users module: the account age risk flag (WAL-26).
@@ -226,8 +219,17 @@ pub trait Staff: Send + Sync {
     fn grants(&self, role: &str, permission: PermissionKey) -> bool;
 }
 
+/// What the module asks of the assets module: the asset registry with its networks (WAL-2), in
+/// the wallet's words (ENG-567, ENG-583). The wallet never queries `assets` or `asset_networks`.
+#[async_trait]
+pub trait AssetRegistry: Send + Sync {
+    /// Every asset with its networks, assets by code, networks by chain then id.
+    async fn assets(&self) -> Result<Vec<RegistryAsset>, AppError>;
+}
+
 /// The adapters of the other modules, built by `oxb_app` (ENG-583).
 pub struct Providers {
+    pub assets: Arc<dyn AssetRegistry>,
     pub funds: Arc<dyn Funds>,
     pub step_up: Arc<dyn StepUp>,
     pub members: Arc<dyn Members>,
@@ -315,6 +317,7 @@ pub struct UseCases {
     members: Arc<dyn Members>,
     trades: Arc<dyn Trades>,
     staff: Arc<dyn Staff>,
+    assets: Arc<dyn AssetRegistry>,
 }
 
 impl UseCases {
@@ -345,7 +348,13 @@ impl UseCases {
             members: c.providers.members,
             trades: c.providers.trades,
             staff: c.providers.staff,
+            assets: c.providers.assets,
         }
+    }
+
+    /// The asset registry, read once for the caller's run (WAL-2).
+    pub(crate) async fn registry(&self) -> Result<Registry, AppError> {
+        Ok(Registry(self.assets.assets().await?))
     }
 
     /// Refuses with 403 `PERMISSION_REQUIRED` unless the staff role grants `permission`.
@@ -357,14 +366,19 @@ impl UseCases {
         if self.staff.grants(&admin.role, permission) {
             Ok(())
         } else {
-            Err(AppError::forbidden(codes::PERMISSION_REQUIRED, ""))
+            Err(permission_required())
         }
     }
 
-    /// Refuses with 403 `STEP_UP_REQUIRED` unless the member stepped up in the last 5 minutes
-    /// (SEC-9).
-    pub(crate) async fn require_step_up(&self, user_id: &str) -> Result<(), AppError> {
-        if self.step_up.is_fresh(user_id).await? {
+    /// Refuses with 403 `STEP_UP_REQUIRED` unless this session of the member stepped up in the
+    /// last 5 minutes (SEC-9: the proof is per session, so another session of the member, a
+    /// hijacked one included, does not pass on it).
+    pub(crate) async fn require_step_up(
+        &self,
+        user_id: &str,
+        session_id: &str,
+    ) -> Result<(), AppError> {
+        if self.step_up.is_fresh(user_id, session_id).await? {
             Ok(())
         } else {
             Err(crate::domain::step_up_required())
@@ -374,7 +388,7 @@ impl UseCases {
 
 /// A member id of a principal as a uuid; a principal that does not parse is not a member.
 pub(crate) fn member_uuid(user_id: &str) -> Result<Uuid, AppError> {
-    Uuid::parse_str(user_id).map_err(|_| AppError::unauthenticated("invalid member id"))
+    Uuid::parse_str(user_id).map_err(|_| invalid_member_id())
 }
 
 /// Gives the `AdminAuth` and `MemberAuth` extractors the guards of `Deps`.

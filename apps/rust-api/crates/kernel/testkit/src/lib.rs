@@ -8,12 +8,23 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod doubles;
+mod queue;
 
 pub use doubles::{CaptureMailer, FakePush, MemoryStore};
+pub use oxb_kernel_core::FixedClock;
+pub use queue::{Enqueued, QueueFail, RecordingQueue};
 
-use chrono::{DateTime, Duration, Utc};
+use std::sync::Arc;
+
+use chrono::{DateTime, Duration, TimeZone, Utc};
 use oxb_kernel_core::ids;
 use oxb_kernel_db::{ConstraintKind, Db, DbError, DbOptions};
+
+/// A [`FixedClock`] stopped at noon UTC of 2026-11-08 (ENG-445).
+pub fn clock_at_noon() -> Arc<FixedClock> {
+    let noon = Utc.with_ymd_and_hms(2026, 11, 8, 12, 0, 0).unwrap();
+    Arc::new(FixedClock::new(noon))
+}
 
 /// The pool of `TEST_DATABASE_URL`, or `None` (the suite prints that it is skipped).
 pub fn db() -> Option<Db> {
@@ -50,6 +61,7 @@ pub struct IsolatedDb {
     db: Db,
     admin: Db,
     name: String,
+    url: String,
 }
 
 impl std::ops::Deref for IsolatedDb {
@@ -61,6 +73,11 @@ impl std::ops::Deref for IsolatedDb {
 }
 
 impl IsolatedDb {
+    /// The connection string, for a suite that boots a runtime on this database.
+    pub fn url(&self) -> &str {
+        &self.url
+    }
+
     /// Closes the pool and drops the database.
     pub async fn drop_database(self) {
         self.db.pool().close().await;
@@ -99,14 +116,19 @@ pub async fn isolated_db() -> Option<IsolatedDb> {
         &base[..cut],
         if query.is_empty() { "" } else { "?" }
     );
-    let mut opts = DbOptions::new(own);
+    let mut opts = DbOptions::new(own.clone());
     opts.min_connections = 0;
     opts.max_connections = 5;
     let db = Db::connect_lazy(&opts).expect("isolated database url");
     oxb_kernel_db::migrate_up(&db)
         .await
         .expect("migrate the isolated database");
-    Some(IsolatedDb { db, admin, name })
+    Some(IsolatedDb {
+        db,
+        admin,
+        name,
+        url: own,
+    })
 }
 
 /// A unique-constraint failure as Postgres reports it, for in-memory repositories that fake a
@@ -214,6 +236,23 @@ pub async fn seed_user_with(db: &Db, email: &str, status: &str) -> String {
     .await
     .expect("seed user");
     id
+}
+
+/// Accepted Terms and Privacy at version `1` for `user_id` (ACC-27): what a member needs to pass
+/// `MemberAuth` in a test app whose legal versions are the defaults.
+pub async fn seed_consent(db: &Db, user_id: &str) {
+    for doc in ["TERMS", "PRIVACY"] {
+        sqlx::query(
+            "INSERT INTO consents (id, user_id, document, version) \
+             VALUES ($1::uuid, $2::uuid, $3, '1')",
+        )
+        .bind(ids::new_string())
+        .bind(user_id)
+        .bind(doc)
+        .execute(db.pool())
+        .await
+        .expect("seed consent");
+    }
 }
 
 /// A live session row of `user_id` on `device_id`; returns its id.

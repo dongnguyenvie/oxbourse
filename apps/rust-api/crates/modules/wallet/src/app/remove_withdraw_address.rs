@@ -2,15 +2,21 @@ use oxb_kernel_core::AppError;
 use uuid::Uuid;
 
 use super::{UseCases, member_uuid};
+use crate::domain::address_not_found;
 
 impl UseCases {
     /// Removes an address from the member's whitelist (WAL-29) after a fresh step-up (SEC-9);
     /// the change flags the member's withdrawals `SECURITY_CHANGE` for 24 h (WAL-26).
-    pub async fn remove_withdraw_address(&self, user_id: &str, id: &str) -> Result<(), AppError> {
+    pub async fn remove_withdraw_address(
+        &self,
+        user_id: &str,
+        session_id: &str,
+        id: &str,
+    ) -> Result<(), AppError> {
         let member = member_uuid(user_id)?;
-        let not_found = || AppError::not_found("address not found");
+        let not_found = || address_not_found();
         let id = Uuid::parse_str(id).map_err(|_| not_found())?;
-        self.require_step_up(user_id).await?;
+        self.require_step_up(user_id, session_id).await?;
         let now = self.clock.now();
         let mut tx = self.db.begin().await?;
         self.repo.lock_settings(tx.conn(), member, now).await?;

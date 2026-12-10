@@ -61,9 +61,8 @@ mod tests {
             "oldest first, not the one under an hour"
         );
         assert!(
-            jobs.iter()
-                .all(|j| j.name == "users.purge-account"
-                    && j.delay == Some(std::time::Duration::ZERO))
+            jobs.iter().all(|j| j.name == "users.purge-account"
+                && j.opts.delay == Some(std::time::Duration::ZERO))
         );
     }
 }

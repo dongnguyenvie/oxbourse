@@ -6,10 +6,12 @@ use std::time::Duration;
 use oxb_infra_ratelimit::Rule;
 use oxb_infra_security::{equal_hex, hmac_sha256_hex};
 use oxb_kernel_core::enums::ApiKeyScope;
+use oxb_kernel_core::span::record_member;
 use oxb_kernel_core::{AppError, codes};
 use oxb_mod_apikeys_port::{ApiPrincipal, KeyRequest, RateClass, SignedRequest};
 
 use super::{UseCases, cache, crypto, scopes_of};
+use crate::domain::errors::{self, unauthenticated};
 use crate::domain::{self, LAST_USED_EVERY};
 use crate::infra::{self, KeyRow};
 
@@ -41,10 +43,6 @@ pub fn grants(scopes: &[ApiKeyScope], need: ApiKeyScope) -> bool {
         ApiKeyScope::Trade => scopes.contains(&ApiKeyScope::Trade),
         ApiKeyScope::Read => !scopes.is_empty(),
     }
-}
-
-fn unauthenticated(code: &'static str, message: &str) -> AppError {
-    AppError::new(401, code, message)
 }
 
 impl UseCases {
@@ -107,18 +105,48 @@ impl UseCases {
             .await
     }
 
-    /// The unrevoked key `api_key`, its allow-list checked against `client_ip`.
+    /// The unrevoked key `api_key` of a member in good standing, its allow-list checked against `client_ip`.
     async fn key_row(&self, api_key: &str, client_ip: &str) -> Result<KeyRow, AppError> {
         let row = infra::by_api_key(self.db.conn(), api_key.trim())
             .await?
             .ok_or_else(|| unauthenticated(codes::API_KEY_INVALID, "unknown or revoked API key"))?;
-        if !domain::ip_allowed(&row.ip_allowlist, client_ip) {
-            return Err(AppError::forbidden(
-                codes::IP_NOT_ALLOWED,
-                "this IP is not on the key's allow-list",
+        // ACC-72, XAP-7: a key of a banned, suspended or deleted member is as good as revoked.
+        let status = self.members.status(self.db.conn(), row.member_id).await?;
+        if status.is_none_or(|s| domain::member_refused(&s)) {
+            return Err(unauthenticated(
+                codes::API_KEY_INVALID,
+                "the key's member may not trade",
             ));
         }
+        if !domain::ip_allowed(&row.ip_allowlist, client_ip) {
+            return Err(errors::ip_not_allowed());
+        }
         Ok(row)
+    }
+
+    /// Counts one request of `class` against the member's limit (every key of the member and the
+    /// member's bearer calls together) and the IP's (XAP-4).
+    ///
+    /// # Errors
+    /// 429 `RATE_LIMITED` with `Retry-After`, or a cache error.
+    pub async fn limit(
+        &self,
+        member_id: uuid::Uuid,
+        client_ip: &str,
+        class: RateClass,
+    ) -> Result<(), AppError> {
+        let rule = rule(class);
+        let class = class_name(class);
+        for key in [
+            format!("apikeys:{class}:member:{member_id}"),
+            format!("apikeys:{class}:ip:{client_ip}"),
+        ] {
+            let out = self.limiter.allow(&key, rule).await.map_err(cache)?;
+            if !out.allowed {
+                return Err(AppError::rate_limited_for(out.retry_after));
+            }
+        }
+        Ok(())
     }
 
     /// The last checks of an authenticated key: the rate limits of `class` per member and per IP,
@@ -131,24 +159,13 @@ impl UseCases {
         scope: ApiKeyScope,
         now: chrono::DateTime<chrono::Utc>,
     ) -> Result<ApiPrincipal, AppError> {
-        let rule = rule(class);
-        let class = class_name(class);
-        for key in [
-            format!("apikeys:{class}:member:{}", row.member_id),
-            format!("apikeys:{class}:ip:{client_ip}"),
-        ] {
-            let out = self.limiter.allow(&key, rule).await.map_err(cache)?;
-            if !out.allowed {
-                return Err(AppError::rate_limited_for(out.retry_after));
-            }
-        }
+        // OBS-1: the request is this member's from here on, a rate-limit refusal included.
+        record_member(row.member_id);
+        self.limit(row.member_id, client_ip, class).await?;
 
         let scopes = scopes_of(&row.scopes);
         if !grants(&scopes, scope) {
-            return Err(AppError::forbidden(
-                codes::SCOPE_REQUIRED,
-                "the API key lacks the scope of this operation",
-            ));
+            return Err(errors::scope_required());
         }
 
         self.mark_used(row.id, now).await;

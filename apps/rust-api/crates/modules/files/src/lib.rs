@@ -1,5 +1,5 @@
 //! `oxb_mod_files`: presigned uploads, their confirmation, orphan cleanup and the files provider
-//! other modules consume (ENG-342).
+//! other modules consume (ENG-606).
 //!
 //! Layout every module follows (RB-1 Design):
 //! - [`domain`]: entities and rules, no IO.
@@ -9,6 +9,10 @@
 //!
 //! `FilesModule::new` only wires structs: no query, no dial (the offline build of
 //! `oxb_bin_cli openapi` calls it).
+
+// the test harness (`tests/harness`) names the crate as the integration tests do
+#[cfg(test)]
+extern crate self as oxb_mod_files;
 
 pub mod app;
 pub mod domain;
@@ -103,7 +107,12 @@ mod tests {
         let mut ops = Vec::new();
         for (path, item) in v["paths"].as_object().unwrap() {
             for (method, op) in item.as_object().unwrap() {
-                assert_eq!(op["tags"], serde_json::json!(["files"]), "{path}");
+                let tag = if path.starts_with("/v1/admin/") {
+                    "admin-files"
+                } else {
+                    "files"
+                };
+                assert_eq!(op["tags"], serde_json::json!([tag]), "{path}");
                 ops.push((
                     method.clone(),
                     path.clone(),
@@ -113,6 +122,7 @@ mod tests {
         }
         ops.sort();
         let mut expected: Vec<(String, String, String)> = [
+            ("post", "/v1/admin/files/{id}/confirm", "adminConfirmUpload"),
             ("post", "/v1/files/uploads", "createPresignedUpload"),
             ("post", "/v1/files/{id}/confirm", "confirmFileUpload"),
         ]

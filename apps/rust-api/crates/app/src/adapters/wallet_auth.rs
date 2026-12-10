@@ -24,7 +24,7 @@ impl WalletAuth {
 
 #[async_trait]
 impl StepUp for WalletAuth {
-    async fn is_fresh(&self, user_id: &str) -> Result<bool, AppError> {
-        self.step_up.is_fresh(user_id).await
+    async fn is_fresh(&self, user_id: &str, session_id: &str) -> Result<bool, AppError> {
+        self.step_up.is_fresh(user_id, session_id).await
     }
 }
