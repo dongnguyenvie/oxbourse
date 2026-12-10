@@ -232,3 +232,18 @@ pub async fn closing_fills(conn: Conn<'_>, member: Uuid) -> Result<i64, DbError>
     .await
     .map_err(DbError::from_sqlx)
 }
+
+/// Σ position margin per member and settle asset, where not zero (FUT-25): what the positions keep
+/// in the members' futures `locked`, read on `conn` (the ledger reconciliation's snapshot).
+pub async fn position_margins(conn: Conn<'_>) -> Result<Vec<(Uuid, Uuid, String)>, DbError> {
+    let mut guard = conn.acquire().await?;
+    sqlx::query_as(
+        "SELECT p.member_id, m.settle_asset_id, SUM(p.margin)::text \
+         FROM futures_positions p JOIN futures_markets m ON m.symbol = p.symbol \
+         GROUP BY p.member_id, m.settle_asset_id HAVING SUM(p.margin) <> 0 \
+         ORDER BY p.member_id, m.settle_asset_id",
+    )
+    .fetch_all(&mut *guard)
+    .await
+    .map_err(DbError::from_sqlx)
+}

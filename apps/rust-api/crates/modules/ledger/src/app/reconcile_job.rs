@@ -91,13 +91,18 @@ impl UseCases {
         Ok(())
     }
 
-    /// Every check of LED-53 in one read-only snapshot of the ledger.
-    async fn checks(&self) -> Result<Vec<Drift>, DbError> {
+    /// Every check of LED-53 in one read-only snapshot of the ledger, the lock sources (LED-10)
+    /// read in the same snapshot.
+    async fn checks(&self) -> Result<Vec<Drift>, AppError> {
         let mut tx = self.db.begin().await?;
         store::snapshot(&mut tx).await?;
+        let mut sources = Vec::new();
+        for source in &self.locks {
+            sources.extend(source.locks(&mut tx).await?);
+        }
         let mut out = Vec::new();
         for c in Check::ALL {
-            out.extend(store::check(&mut tx, c).await?);
+            out.extend(store::check(&mut tx, c, &sources).await?);
         }
         tx.rollback().await?;
         Ok(out)

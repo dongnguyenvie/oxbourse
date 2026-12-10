@@ -20,7 +20,7 @@ use std::sync::Arc;
 use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, QueueError};
 
 pub use crate::app::{Accounts, Ledger, NewTransfer};
-use crate::app::{Audit, UseCases};
+use crate::app::{Audit, LockSource, UseCases};
 use crate::domain::jobs::{
     PARTITION_MAINTENANCE, PARTITION_MAINTENANCE_CRON, PARTITION_MAINTENANCE_SCHEDULE, RECONCILE,
     RECONCILE_CRON, RECONCILE_SCHEDULE, ReconcilePayload,
@@ -40,19 +40,32 @@ pub struct LedgerModule {
 
 impl LedgerModule {
     /// Wires the use cases on the shared components; `audit` records the staff actions (the
-    /// adapter of the admin module's `AuditProvider`).
+    /// adapter of the admin module's `AuditProvider`). Its reconciliation knows no lock source
+    /// but holds; the module the API runs is built by [`Self::with_lock_sources`].
     pub fn new(deps: &Deps, audit: Arc<dyn Audit>) -> Self {
+        Self::with_lock_sources(deps, audit, Vec::new())
+    }
+
+    /// [`Self::new`] whose reconciliation counts `locks` next to holds (LED-10, LED-53).
+    pub fn with_lock_sources(
+        deps: &Deps,
+        audit: Arc<dyn Audit>,
+        locks: Vec<Arc<dyn LockSource>>,
+    ) -> Self {
         let ledger = Arc::new(Ledger::new(deps.clock.clone()));
         Self {
-            cases: Arc::new(UseCases::new(
-                deps.db.clone(),
-                deps.clock.clone(),
-                deps.jobs.clone(),
-                deps.events.clone(),
-                ledger.clone(),
-                deps.guards.clone(),
-                audit,
-            )),
+            cases: Arc::new(
+                UseCases::new(
+                    deps.db.clone(),
+                    deps.clock.clone(),
+                    deps.jobs.clone(),
+                    deps.events.clone(),
+                    ledger.clone(),
+                    deps.guards.clone(),
+                    audit,
+                )
+                .with_lock_sources(locks),
+            ),
             ledger,
         }
     }

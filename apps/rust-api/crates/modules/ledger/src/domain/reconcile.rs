@@ -2,7 +2,7 @@
 //! and the status it ends with. A run reads; it never corrects a balance.
 
 use chrono::{DateTime, Utc};
-use oxb_mod_ledger_port::{Book, Uuid};
+use oxb_mod_ledger_port::{Book, Uuid, WalletType};
 
 /// One ledger-internal check of a run (LED-53). The on-chain check (WAL-27) and the engine holds
 /// check are added by their owners with their own labels.
@@ -12,7 +12,7 @@ pub enum Check {
     BookNet,
     /// Each cached `ledger_balances` row = the signed sum of its account's postings (LED-5).
     BalanceCache,
-    /// Each member `locked` account's balance = Σ its open holds (LED-10).
+    /// Each member `locked` account's balance = Σ its open holds + its lock sources (LED-10).
     LockedHolds,
 }
 
@@ -34,6 +34,19 @@ impl Check {
     pub fn parse(s: &str) -> Option<Check> {
         Check::ALL.into_iter().find(|c| c.label() == s)
     }
+}
+
+/// What a lock source other than holds keeps in one member `locked` account (LED-10, LED-53):
+/// the futures position margin (FUT-25) is one. The account is the member's `locked` of
+/// `asset_id`, `book` and `wallet_type`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SourceLock {
+    pub member: Uuid,
+    pub asset_id: Uuid,
+    pub book: Book,
+    pub wallet_type: WalletType,
+    /// Minor units.
+    pub amount: i128,
 }
 
 /// Who started a run.
