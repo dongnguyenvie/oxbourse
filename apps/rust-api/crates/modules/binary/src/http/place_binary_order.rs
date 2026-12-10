@@ -5,7 +5,7 @@ use std::sync::Arc;
 use axum::extract::State;
 use chrono::{DateTime, Utc};
 use oxb_kernel_core::AppError;
-use oxb_kernel_http::{HttpResult, Json, MemberAuth};
+use oxb_kernel_http::{HttpResult, Json, MemberAuth, OrderMemberAuth};
 use oxb_mod_ledger_port::Book;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
@@ -149,11 +149,11 @@ fn parse(member_id: &str, body: PlaceBinaryOrderRequest) -> Result<PlaceBinaryOr
     summary = "Place an Up/Down stake on an open round",
     security(("memberBearer" = [])),
     request_body = PlaceBinaryOrderRequest,
-    responses((status = 200, description = "OK", body = PlaceBinaryOrderResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
+    responses((status = 200, description = "OK", body = PlaceBinaryOrderResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::RateLimited)
 )]
 pub(super) async fn place_binary_order(
     State(cases): State<Arc<UseCases>>,
-    MemberAuth(m): MemberAuth,
+    OrderMemberAuth(MemberAuth(m)): OrderMemberAuth,
     Json(body): Json<PlaceBinaryOrderRequest>,
 ) -> HttpResult<Json<PlaceBinaryOrderResponse>> {
     let out = cases.place_binary_order(parse(&m.user_id, body)?).await?;

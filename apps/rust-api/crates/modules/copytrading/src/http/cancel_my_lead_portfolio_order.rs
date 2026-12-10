@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use axum::extract::State;
 use axum::http::StatusCode;
-use oxb_kernel_http::{HttpResult, Json, MemberAuth, Path};
+use oxb_kernel_http::{HttpResult, Json, OrderMemberAuth, Path};
 use serde::Deserialize;
 use utoipa::IntoParams;
 
@@ -32,12 +32,13 @@ pub struct CancelMyLeadPortfolioOrderPath {
     params(CancelMyLeadPortfolioOrderPath),
     responses(
         (status = 200, description = "The order as it stands", body = OrderBody),
-        (status = 202, description = "The cancel is on the log, not answered yet (XAP-5)", body = OrderBody)
+        (status = 202, description = "The cancel is on the log, not answered yet (XAP-5)", body = OrderBody),
+        oxb_kernel_http::openapi::RateLimited
     )
 )]
 pub(super) async fn cancel_my_lead_portfolio_order(
     State(cases): State<Arc<UseCases>>,
-    auth: MemberAuth,
+    OrderMemberAuth(auth): OrderMemberAuth,
     Path(path): Path<CancelMyLeadPortfolioOrderPath>,
 ) -> HttpResult<(StatusCode, Json<OrderBody>)> {
     let order_id = path
