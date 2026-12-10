@@ -112,7 +112,7 @@ Tests: `cargo test --workspace` on a freshly migrated `TEST_DATABASE_URL`: 980 p
    an order (and a fired trigger) when the position it was held against changes.
 2. **ENG-582 (OXB-15.28)**: keep "use cases reach the database through a repository trait" (then
    about 80 files in four modules move) or allow infra free functions inside a use case transaction.
-3. **PAP-2 / PAP-4 (OXB-15.29)**: withdraw the paper shards and `DEMO_MODE` rules in favour of the
+3. **PAP-2 / PAP-4 (OXB-15.29, withdrawn)**: withdraw the paper shards and `DEMO_MODE` rules in favour of the
    faucet design, or plan them.
 4. **Faucet credits after the faucet (OXB-15.11)**: keep faucet-granted balances non-withdrawable
    forever, or accept that switching the flag off makes them withdrawable.

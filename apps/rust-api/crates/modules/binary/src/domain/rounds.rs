@@ -4,7 +4,8 @@
 use chrono::{DateTime, Duration, TimeZone, Utc};
 use oxb_kernel_money::Decimal;
 
-/// `BIN_PRICE_WINDOW_MS` (BIN-3): a lock or settle tick is at most this late after its boundary.
+/// `PRICE_WINDOW_MS` (BIN-3): a lock or settle tick is at most this late after its boundary. A fixed
+/// constant, not a deploy setting.
 pub const PRICE_WINDOW_MS: i64 = 2_000;
 
 /// How long past the window the scheduler waits for a tick that may still reach the index log
