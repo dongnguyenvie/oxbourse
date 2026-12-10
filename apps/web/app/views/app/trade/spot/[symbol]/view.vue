@@ -5,7 +5,7 @@ import { toDisplay } from '@repo/core';
 import { useRealtimeEvent } from '~/core/api/realtime';
 import { useErrorMessage } from '~/core/api/composables/use-error-message';
 import { CandleChart } from '~/features/chart';
-import { OrderBookPanel, RecentTradesPanel, useTicker } from '~/features/spot-market';
+import { OrderBookPanel, RecentTradesPanel, useIndexPrice, useTicker } from '~/features/spot-market';
 import {
   DIRECTION_CLASS,
   MarketPicker,
@@ -40,14 +40,17 @@ const markets = useSpotMarkets();
 const wallet = useWallet();
 const orders = useSpotOrders(() => props.symbol);
 const side = ref<OrderSide>('BUY');
-// The header price follows `ticker.<symbol>` (MKD-25); the REST price shows until the first frame.
-
 const market = computed(() => markets.market(props.symbol));
 const scale = computed(() => ({
   tickSize: market.value?.tickSize ?? '1',
   lotSize: market.value?.stepSize ?? '1',
 }));
 const ticker = useTicker(toRef(props, 'symbol'), scale);
+const indexPrice = useIndexPrice(toRef(props, 'symbol'), scale);
+// XUI-4: the header follows `ticker.<symbol>` (MKD-25), the REST price until its first frame, and
+// the index price while the market has not traded.
+const lastPrice = computed(() => ticker.last.value ?? market.value?.lastPrice ?? null);
+const showsIndex = computed(() => lastPrice.value === null && indexPrice.value !== null);
 const change = computed(() => formatChangePct(ticker.change24hPct.value));
 /** The panel the mobile tabs show (under 760px); wider screens show all three. */
 const PANELS = ['chart', 'book', 'trades'] as const;
@@ -120,9 +123,11 @@ function jumpToForm(next: OrderSide) {
             class="num text-xl leading-tight font-bold"
             :class="change ? DIRECTION_CLASS[change.direction] : ''"
             data-testid="spot-last-price"
-            >{{ ticker.last.value ?? market.lastPrice ?? '—' }}</span
+            >{{ lastPrice ?? indexPrice ?? '—' }}</span
           >
-          <span class="text-2xs text-muted-foreground">{{ $t('spotTrade.lastPrice') }}</span>
+          <span class="text-2xs text-muted-foreground">{{
+            showsIndex ? $t('spotTrade.indexPrice') : $t('spotTrade.lastPrice')
+          }}</span>
         </div>
         <div class="flex flex-col">
           <span

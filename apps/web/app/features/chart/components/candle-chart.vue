@@ -47,7 +47,7 @@ let volumeSeries: ISeriesApi<'Histogram'> | null = null;
 let colors: ChartColors | null = null;
 let strikeLine: IPriceLine | null = null;
 /** Held until the library is loaded, so history that arrives first is not lost. */
-let pending: ChartCandle[] | null = null;
+let pending: { candles: ChartCandle[]; kind: CandleKind } | null = null;
 /** No candle yet on this symbol and interval: the chart shows its empty state, never a blank pane. */
 const empty = ref(false);
 
@@ -65,25 +65,25 @@ const toVolume = (c: ChartCandle): HistogramData => ({
   color: `${c.close >= c.open ? colors?.up : colors?.down}`,
 });
 
-function showHistory(candles: ChartCandle[]) {
+function showHistory(candles: ChartCandle[], kind: CandleKind) {
   empty.value = candles.length === 0;
   if (!candleSeries || !volumeSeries) {
-    pending = candles;
+    pending = { candles, kind };
     return;
   }
   candleSeries.setData(candles.map(toCandle));
   // Index candles carry no volume (MKD-11): the volume bars show for market candles only.
-  volumeSeries.setData(props.kind === 'market' ? candles.map(toVolume) : []);
+  volumeSeries.setData(kind === 'market' ? candles.map(toVolume) : []);
   chart?.timeScale().fitContent();
 }
 
-function showCandle(candle: ChartCandle) {
+function showCandle(candle: ChartCandle, kind: CandleKind) {
   empty.value = false;
   candleSeries?.update(toCandle(candle));
-  if (props.kind === 'market') volumeSeries?.update(toVolume(candle));
+  if (kind === 'market') volumeSeries?.update(toVolume(candle));
 }
 
-const { loading, failure, refresh } = useCandleFeed(
+const { loading, failure, refresh, shownKind } = useCandleFeed(
   { symbol: () => props.symbol, interval: () => interval.value, kind: () => props.kind },
   { onHistory: showHistory, onCandle: showCandle },
 );
@@ -142,7 +142,7 @@ onMounted(async () => {
   applyColors();
   applyStrike();
   if (pending) {
-    showHistory(pending);
+    showHistory(pending.candles, pending.kind);
     pending = null;
   }
 });
@@ -201,5 +201,8 @@ onBeforeUnmount(() => {
         <p class="text-13 text-muted-foreground">{{ $t('chart.emptyHint') }}</p>
       </div>
     </div>
+    <p v-if="!loading && shownKind !== kind" class="px-3 py-1 text-xs text-muted-foreground">
+      {{ $t('chart.indexUntilFirstTrade') }}
+    </p>
   </div>
 </template>
