@@ -14,10 +14,12 @@ apps/rust-api/
   Cargo.toml            members, [workspace.lints], [workspace.dependencies] (exact pins, ENG-597)
   rust-toolchain.toml   stable + rustfmt + clippy
   package.json          the pnpm scripts (dev, format, lint, typecheck, openapi, check:*)
-  tools/                Node checks: check_structure, check_contract, check_enums, check_schema_names
+  tools/                Node checks: check_structure, check_enums, check_schema_names,
+                        check_migrations, check_user_data, check_lint_profile
   crates/
-    bins/{api,worker,cli}      oxb_bin_*      processes
-    kernel/{core,config,db,http,platform,testkit}   oxb_kernel_*   shared vocabulary
+    bins/<process>             oxb_bin_*      processes (ENG-580, ENG-584)
+    kernel/{core,config,db,http,money,platform,testkit}   oxb_kernel_*   shared vocabulary
+    engines/<e>                oxb_engine_*   pure engines, no IO (ENG-581)
     infra/<component>          oxb_infra_*    one crate per component, drivers behind features
     modules/<m>                oxb_mod_<m>    one crate per domain module
     modules/<m>_port           oxb_mod_<m>_port   only when another module uses <m>
@@ -30,12 +32,14 @@ apps/rust-api/
 | `oxb_kernel_config` | `Config`, read once from env (ENG-591) |
 | `oxb_kernel_db` | `Db` pool, `Tx`, `Conn`, `in_tx` (ENG-586) |
 | `oxb_kernel_http` | axum helpers, extractors, middleware, OpenAPI assembly, `ModuleRouter` |
+| `oxb_kernel_money` | `Money`, the fixed-point amount of one asset with checked arithmetic (LED-1..3) |
 | `oxb_kernel_platform` | `Deps` and the `Module` trait |
 | `oxb_kernel_testkit` | test boot, builders, fakes (a `[dev-dependencies]` entry only) |
 
 ## Dependency rules (ENG-581)
 
-`bins/*` → `app` → `modules/<m>` → `modules/<other>_port`, `infra/*`, `kernel/*`. A module never
+`bins/*` → `app` → `modules/<m>` → `modules/<other>_port`, `infra/*`, `kernel/*`; a module also
+uses the `engines/*` whose rules it owns. A module never
 depends on another module's crate; `kernel/*` and `infra/*` never depend on `modules/*`.
 `kernel/platform` is the one kernel crate that also depends on `infra/*` (`Deps` holds their
 traits). Cargo refuses a cycle; `pnpm --filter rust-api check:structure` reads `cargo metadata` and
@@ -62,8 +66,10 @@ modules/<m>/src/
 - A consumer declares the trait it needs in its own `app/` file, in its own types. A module others
   use has a `<m>_port` crate: DTOs, event topics and payloads, no traits, no logic (check:structure
   enforces it).
-- `oxb_app` adapts provider to consumer in `crates/app/src/modules/<consumer>.rs` (`adapters/` holds only adapters of a component, such as `spot_signer`), and a
-  provider not ported yet is a no-op adapter with `// TODO(<task id>)` (ENG-583).
+- `oxb_app` adapts provider to consumer in `crates/app/src/adapters/<consumer>_<provider>.rs`
+  (`<consumer>_<provider>_<what>.rs` when a pair has several), type mapping and forwarding only;
+  `crates/app/src/modules/<consumer>.rs` builds the module and hands it those adapters. A provider
+  not ported yet is a no-op adapter with `// TODO(<task id>)` (ENG-583).
 - The consumer's `Providers` struct has one non-optional `Arc<dyn Trait>` per trait, so a forgotten
   provider is a compile error.
 - `oxb_kernel_platform::Deps` is what a module receives: `config`, `db`, `clock` and one
