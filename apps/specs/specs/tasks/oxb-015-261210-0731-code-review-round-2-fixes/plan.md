@@ -32,7 +32,7 @@ Wave 1 (no blockers): 15.1, 15.6, 15.8, 15.10, 15.13, 15.14, 15.17, 15.29. The d
 ## Decisions
 
 - Owner decisions from round 1 hold and are not re-ticketed: list operations keep `listFoo`; money tables TEXT + CHECK from `packages/core`; `oxb_app` wiring only; one OpenAPI tag per module, staff operations `admin-<owning module>`; step-up proof per session; push send side removed.
-- Open, for the owner (see [review](./review) *Decisions for the owner*): margin at fill (15.4), ENG-582 (15.28), PAP-2/PAP-4 (15.29), faucet credits after the faucet is switched off (15.11), copy suspension semantics (15.7).
+- Open, for the owner (see [review](./review) *Decisions for the owner*): margin at fill (15.4), ENG-582 (15.28), PAP-2/PAP-4 (15.29, withdrawn by the owner's decision), faucet credits after the faucet is switched off (15.11), copy suspension semantics (15.7).
 
 ## Phases
 

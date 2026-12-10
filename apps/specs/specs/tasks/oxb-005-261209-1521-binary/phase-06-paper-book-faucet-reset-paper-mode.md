@@ -11,7 +11,7 @@ priority: P0
 owner: Dong Nguyen
 branch: task/oxb-5-6
 blocked_by: [OXB-3.3]
-specs: [PAP-1, PAP-2, EXC-5]
+specs: [PAP-1, PAP-7, EXC-5]
 created: 2026-12-09
 updated: "2026-12-09"
 order: 6
@@ -30,7 +30,7 @@ Members claim and reset paper funds; binary runs on the paper book.
 
 ## Spec
 
-PAP-1, PAP-2, EXC-5; rules not yet specified are written into the spec in the same commit (ENG-531).
+PAP-1, PAP-7, EXC-5; rules not yet specified are written into the spec in the same commit (ENG-531).
 
 ## Files owned
 
@@ -48,7 +48,7 @@ PAP-1, PAP-2, EXC-5; rules not yet specified are written into the spec in the sa
 ## Acceptance
 
 - [x] `claimPaperFunds` credits 10 000 USDT (paper) once per 24 h; `resetPaperAccount` returns the book to that amount; `paperAccount` reads it (PAP-1, PAP-5, PAP-6).
-- [x] Paper entries use book `paper` only (EXC-5, PAP-2).
+- [x] Paper entries use book `paper` only (EXC-5, PAP-7).
 - [ ] Binary stake on the paper book: left to the binary module (OXB-5.3), see Notes.
 
 ## Gates
