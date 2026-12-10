@@ -157,6 +157,7 @@ fn index_config(
         weights: market.index_weights.clone(),
         max_jump_bps: market.index_max_jump_bps,
         breaker_reset_ms: market.index_breaker_reset_ms,
+        max_skew_ms: market.index_max_skew_ms,
     };
     if feeds.iter().all(|f| cfg.weight(f) == 0) {
         return Err("INDEX_WEIGHTS: the total weight of the feeds is zero".into());

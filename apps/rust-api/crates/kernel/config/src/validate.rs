@@ -157,6 +157,7 @@ impl Config {
             ("INDEX_QUORUM", m.index_quorum > 0),
             ("INDEX_MAX_JUMP_BPS", m.index_max_jump_bps > 0),
             ("INDEX_BREAKER_RESET_MS", m.index_breaker_reset_ms > 0),
+            ("INDEX_MAX_SKEW_MS", m.index_max_skew_ms > 0),
         ] {
             if !ok {
                 errs.push(ConfigError::Refused {

@@ -113,6 +113,7 @@ mod tests {
             index_quorum: 1,
             index_max_jump_bps: 500,
             index_breaker_reset_ms: 60_000,
+            index_max_skew_ms: 5_000,
             feed: oxb_kernel_config::MarketFeed::Replay,
             replay_file: String::new(),
             replay_speed: 0,

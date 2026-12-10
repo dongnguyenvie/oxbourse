@@ -73,7 +73,8 @@ impl PriceFeed for ReplayFeed {
             return Ok(None);
         };
         if let (Pace::Recorded(factor), Some(prev)) = (self.pace, self.last_ts) {
-            let gap = u64::try_from(tick.ts_ms - prev).unwrap_or(0) / u64::from(factor.max(1));
+            let since = tick.ts_ms.checked_sub(prev).unwrap_or(0);
+            let gap = u64::try_from(since).unwrap_or(0) / u64::from(factor.max(1));
             tokio::time::sleep(Duration::from_millis(gap)).await;
         }
         self.last_ts = Some(tick.ts_ms);

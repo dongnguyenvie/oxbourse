@@ -62,10 +62,10 @@ impl Aggregator {
     }
 
     /// Records `tick` as its source's latest price of its symbol. A tick older than the one
-    /// already held for that source, or with a price that is not positive, is ignored; returns
-    /// whether it was kept.
+    /// already held for that source, or with a price that is not positive or too large to compute
+    /// with (MKD-27), is ignored; returns whether it was kept.
     pub fn apply(&mut self, tick: &Tick) -> bool {
-        if tick.price <= Decimal::ZERO {
+        if tick.price <= Decimal::ZERO || tick.price.checked_mul(BPS).is_none() {
             return false;
         }
         let book = self.books.entry(tick.symbol.clone()).or_default();
@@ -173,9 +173,13 @@ impl Aggregator {
     }
 }
 
+/// Basis points in one.
+const BPS: Decimal = Decimal::from_parts(10_000, 0, 0, false, 0);
+
 /// The weighted median of `(price, weight)` pairs (MKD-8): sorted by price, the price where the
 /// cumulative weight first reaches half the total; exactly half takes the mean of that price and
-/// the next. Equal weights give the plain median. `None` when empty or weightless.
+/// the next. Equal weights give the plain median. `None` when empty or weightless, or when that
+/// mean is out of the decimal range (MKD-27).
 fn weighted_median(mut values: Vec<(Decimal, u32)>) -> Option<Decimal> {
     values.sort_unstable();
     let total: u64 = values.iter().map(|(_, w)| u64::from(*w)).sum();
@@ -189,7 +193,7 @@ fn weighted_median(mut values: Vec<(Decimal, u32)>) -> Option<Decimal> {
             if cumulative * 2 == total
                 && let Some((next, _)) = values.get(i + 1)
             {
-                return Some((price + next) / Decimal::TWO);
+                return price.checked_add(*next)?.checked_div(Decimal::TWO);
             }
             return Some(*price);
         }
@@ -202,7 +206,16 @@ fn is_outlier(price: Decimal, reference: Decimal, bps: u32) -> bool {
     if reference <= Decimal::ZERO {
         return true;
     }
-    (price - reference).abs() * Decimal::from(10_000u32) > Decimal::from(bps) * reference
+    let Some(distance) = price
+        .checked_sub(reference)
+        .and_then(|d| d.abs().checked_mul(BPS))
+    else {
+        return true;
+    };
+    // A limit out of the decimal range is above every distance.
+    Decimal::from(bps)
+        .checked_mul(reference)
+        .is_some_and(|limit| distance > limit)
 }
 
 /// The state of one symbol's breaker.
@@ -513,6 +526,32 @@ mod tests {
         assert!(!a.apply(&tick("a", "-1", 3000)));
         assert!(a.apply(&tick("a", "101", 2000)), "same timestamp replaces");
         assert_eq!(a.compute("BTCUSDT", 2000).tick.unwrap().price, d("101"));
+    }
+
+    /// MKD-27: a price the index cannot compute with is refused, never a panic.
+    #[test]
+    fn huge_prices_are_refused_without_a_panic() {
+        let mut a = Aggregator::default();
+        for source in ["a", "b", "c"] {
+            assert!(!a.apply(&tick(source, "8000000000000000000000000", 1000)));
+            let mut max = tick(source, "1", 1000);
+            max.price = Decimal::MAX;
+            assert!(!a.apply(&max));
+        }
+        assert!(a.compute("BTCUSDT", 1000).tick.is_none());
+        // The largest accepted prices still compute, with the outlier check and the mean.
+        assert!(a.apply(&tick("a", "7000000000000000000000000", 1000)));
+        assert!(a.apply(&tick("b", "7000000000000000000000000", 1000)));
+        assert!(a.apply(&tick("c", "1", 1000)));
+        let c = a.compute("BTCUSDT", 1000);
+        assert!(c.outliers.contains(&"c".to_owned()));
+        // The helpers themselves do not panic either.
+        assert_eq!(
+            weighted_median(vec![(Decimal::MAX, 1), (Decimal::MAX, 1)]),
+            None
+        );
+        assert!(is_outlier(Decimal::MAX, Decimal::ONE, 100));
+        assert!(!is_outlier(Decimal::MAX, Decimal::MAX, u32::MAX));
     }
 
     #[test]
