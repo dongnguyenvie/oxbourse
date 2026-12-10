@@ -56,7 +56,7 @@ BIN-10, BIN-11, BIN-15; rules not yet specified are written into the spec in the
 ## Notes
 
 - Side and book are inline enums in the contract (`BinarySide` UP/DOWN, `BinaryBook`), not core enums; OXB-5.7 may promote them (ENG-320).
-- Paper (PAP-7): `book: paper` posts to the paper `binary_pool`; PAP-4 demo-mode gating is not enforced here.
+- Paper (PAP-7): `book: paper` posts to the paper `binary_pool`; demo-mode gating (PAP-4, withdrawn) is not enforced here.
 - Potential payout and exposure semantics are BIN-22; no realtime `binary.order` event yet (OXB-5.5).
 
 ## Log
