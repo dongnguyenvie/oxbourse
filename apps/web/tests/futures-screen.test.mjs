@@ -18,12 +18,16 @@ test('the chart draws the index candles of the underlying (MKD-30)', async () =>
   );
 });
 
-test('an index chart drops the spot market frames of the same stream', async () => {
-  const { isFrameOfKind } = await import('../app/features/chart/chart-types.ts');
-  assert.equal(isFrameOfKind({ volume: 0 }, 'index'), true);
-  assert.equal(isFrameOfKind({ volume: 0.5 }, 'index'), false);
-  assert.equal(isFrameOfKind({ volume: 0.5 }, 'market'), true);
-  assert.equal(isFrameOfKind({ volume: 0 }, 'market'), false);
+test('index and trade candles have their own streams (MKD-25)', async () => {
+  const { candleStreamName } = await import('../app/features/chart/chart-types.ts');
+  assert.equal(candleStreamName('BTCUSDT', '1m', 'index'), 'candles.index.BTCUSDT.1m');
+  assert.equal(candleStreamName('BTCUSDT', '1m', 'market'), 'candles.BTCUSDT.1m');
+  assert.match(
+    read('app/features/chart/composables/use-candle-feed.ts'),
+    /candleStreamName\(symbol, interval, kind\)/,
+  );
+  assert.match(read('app/views/app/trade/binary/[symbol]/view.vue'), /<CandleChart[^>]*kind="index"/);
+  assert.match(read('app/views/app/trade/spot/[symbol]/view.vue'), /<CandleChart :symbol="symbol" \/>/);
 });
 
 test('the open orders are listed and can be cancelled, untriggered ones included', async () => {

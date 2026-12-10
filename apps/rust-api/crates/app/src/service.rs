@@ -392,6 +392,16 @@ mod tests {
         .unwrap();
         let rt = Runtime::build(cfg.clone()).await.unwrap();
         let from = now_ms() - 60_000;
+        // the public streams as an `api` replica hears them (MKD-20)
+        let heard = async |stream: &str| {
+            rt.deps
+                .pubsub
+                .subscribe(&format!("realtime:stream:{stream}"))
+                .await
+                .unwrap()
+        };
+        let mut index_frames = heard("candles.index.BTCUSDT.1m").await;
+        let mut trade_frames = heard("candles.BTCUSDT.1m").await;
         let metrics = oxb_infra_observability::Metrics::new("marketdata").unwrap();
         engine(
             Service::Marketdata,
@@ -414,5 +424,11 @@ mod tests {
             .await
             .unwrap();
         assert!(!out.candles.is_empty(), "the replayed index made candles");
+        // MKD-25: index candles go out on their own stream, never on the one of trade candles
+        let soon = Duration::from_millis(500);
+        let frame = tokio::time::timeout(soon, index_frames.recv()).await;
+        assert!(matches!(frame, Ok(Some(_))), "an index candle frame");
+        let none = tokio::time::timeout(soon, trade_frames.recv()).await;
+        assert!(none.is_err(), "no index candle on the trade stream");
     }
 }

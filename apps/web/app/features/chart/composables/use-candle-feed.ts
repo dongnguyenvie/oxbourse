@@ -2,8 +2,8 @@ import { onScopeDispose, ref, watch } from 'vue';
 import { useRealtimeStream } from '~/core/api/realtime';
 import { errorFailure } from '~/core/api/api-errors';
 import type { ApiFailure } from '~/core/api/api-errors';
-import { candleStreamName, fetchCandleHistory, toChartCandle } from '../chart-api';
-import { isFrameOfKind } from '../chart-types';
+import { fetchCandleHistory, toChartCandle } from '../chart-api';
+import { candleStreamName } from '../chart-types';
 import type { CandleInterval, CandleKind, ChartCandle } from '../chart-types';
 
 interface CandleFeedSource {
@@ -68,13 +68,13 @@ export function useCandleFeed(source: CandleFeedSource, handlers: CandleFeedHand
 
   watch(
     () => [source.symbol(), source.interval(), source.kind()] as const,
-    ([symbol, interval]) => {
+    ([symbol, interval, kind]) => {
       stopStream?.();
       stopStream = useRealtimeStream(
-        candleStreamName(symbol, interval),
+        candleStreamName(symbol, interval, kind),
         (data) => {
           const candle = toChartCandle(data);
-          if (!candle || !isFrameOfKind(candle, source.kind())) return;
+          if (!candle) return;
           if (held) held.push(candle);
           else apply(candle);
         },
