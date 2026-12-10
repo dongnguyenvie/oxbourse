@@ -509,6 +509,13 @@ mod tests {
         assert!(cfg(&[("PASSWORD_HASH_CONCURRENCY", "-1")]).is_err());
         let c = cfg(&[("PASSWORD_HASH_CONCURRENCY", "3")]).unwrap();
         assert_eq!(c.limits.password_hash_concurrency, 3);
+        assert!(cfg(&[("API_RATE_ORDER_LIMIT", "0")]).is_err());
+        assert!(cfg(&[("API_RATE_OTHER_LIMIT", "0")]).is_err());
+        let c = cfg(&[]).unwrap();
+        assert_eq!(
+            (c.limits.api_rate_order_limit, c.limits.api_rate_other_limit),
+            (100, 20)
+        );
         assert_eq!(
             c.limits.password_hash_max_wait,
             std::time::Duration::from_secs(2)

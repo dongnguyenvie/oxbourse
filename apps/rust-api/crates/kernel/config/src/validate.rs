@@ -250,6 +250,16 @@ impl Config {
             self.realtime.max_sockets_per_member > 0,
         );
         positive(errs, "WS_CLIENT_QUEUE", self.realtime.client_queue > 0);
+        positive(
+            errs,
+            "API_RATE_ORDER_LIMIT",
+            self.limits.api_rate_order_limit > 0,
+        );
+        positive(
+            errs,
+            "API_RATE_OTHER_LIMIT",
+            self.limits.api_rate_other_limit > 0,
+        );
         positive(errs, "WS_SLOW_MS", !self.realtime.slow_after.is_zero());
         positive(
             errs,

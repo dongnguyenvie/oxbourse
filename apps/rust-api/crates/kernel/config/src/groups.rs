@@ -461,6 +461,11 @@ pub struct Limits {
     pub password_hash_concurrency: usize,
     /// `PASSWORD_HASH_MAX_WAIT_MS`: wait for a hashing slot before 503 (ENG-602).
     pub password_hash_max_wait: Duration,
+    /// `API_RATE_ORDER_LIMIT`: order calls per member and per IP in one 2 s window (XAP-4).
+    pub api_rate_order_limit: u32,
+    /// `API_RATE_OTHER_LIMIT`: other API-key calls per member and per IP in one 1 s window
+    /// (XAP-4).
+    pub api_rate_other_limit: u32,
 }
 
 impl App {
@@ -875,6 +880,8 @@ impl Limits {
             shutdown_drain: r.millis("SHUTDOWN_DRAIN_MS", 5_000),
             password_hash_concurrency: r.parse("PASSWORD_HASH_CONCURRENCY", "0"),
             password_hash_max_wait: r.millis("PASSWORD_HASH_MAX_WAIT_MS", 2_000),
+            api_rate_order_limit: r.parse("API_RATE_ORDER_LIMIT", "100"),
+            api_rate_other_limit: r.parse("API_RATE_OTHER_LIMIT", "20"),
         }
     }
 }

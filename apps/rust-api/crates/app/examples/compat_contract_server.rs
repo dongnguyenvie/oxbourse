@@ -68,6 +68,9 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         ("EVENTLOG_DRIVER", "memory"),
         ("ENGINE_SHARDS", "BTCUSDT=0,ETHUSDT=0"),
         ("PORT", port_s.as_str()),
+        // the suite calls faster than the XAP-4 defaults allow
+        ("API_RATE_ORDER_LIMIT", "10000"),
+        ("API_RATE_OTHER_LIMIT", "10000"),
         ("LOG_LEVEL", "warn"),
     ];
     let cfg = Config::from_vars(&Vars::from_pairs(pairs))?;
