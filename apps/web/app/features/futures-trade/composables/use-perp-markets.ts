@@ -11,7 +11,7 @@ export function usePerpMarkets() {
 
   async function refresh() {
     try {
-      markets.value = (await listFuturesMarkets()).data ?? [];
+      markets.value = (await listFuturesMarkets()).markets;
       loaded.value = true;
       failure.value = null;
     } catch (e) {

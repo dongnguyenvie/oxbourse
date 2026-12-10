@@ -427,6 +427,19 @@ impl From<FuturesOrder> for FuturesOrderBody {
     }
 }
 
+// A single order answer (ENG-60, FUT-23): `{ order }`.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct FuturesOrderResponse {
+    pub order: FuturesOrderBody,
+}
+
+impl From<FuturesOrder> for FuturesOrderResponse {
+    fn from(o: FuturesOrder) -> Self {
+        Self { order: o.into() }
+    }
+}
+
 // One perp fill of the member, from its side (FUT-13).
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -563,6 +576,19 @@ impl From<FuturesPosition> for FuturesPositionBody {
             position_side: p.position_side.into(),
             adl_quintile: p.adl_quintile,
         }
+    }
+}
+
+// A single position answer (ENG-60, FUT-23): `{ position }`.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct FuturesPositionResponse {
+    pub position: FuturesPositionBody,
+}
+
+impl From<FuturesPosition> for FuturesPositionResponse {
+    fn from(p: FuturesPosition) -> Self {
+        Self { position: p.into() }
     }
 }
 

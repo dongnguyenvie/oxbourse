@@ -25,7 +25,7 @@ export function useRiskFunding() {
       nextFundingTime.value = null;
       return;
     }
-    rows.value = result.data.data ?? [];
+    rows.value = result.data.rates;
     nextFundingTime.value = result.data.nextFundingTime;
   }
 

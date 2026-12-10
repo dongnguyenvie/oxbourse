@@ -41,8 +41,10 @@ pub struct CancelAllFuturesOrdersResponse {
         (status = 200, description = "Every market answered", body = CancelAllFuturesOrdersResponse),
         (status = 202, description = "Durable on the log, a market not answered yet: list the open orders (XAP-5)", body = CancelAllFuturesOrdersResponse),
         oxb_kernel_http::openapi::Unauthorized,
+        (status = 404, description = "No such perp market: UNKNOWN_SYMBOL", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
         oxb_kernel_http::openapi::ValidationFailed,
-        oxb_kernel_http::openapi::RateLimited
+        oxb_kernel_http::openapi::RateLimited,
+        (status = 503, description = "The matching engine is not reachable: ENGINE_UNAVAILABLE", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema)
     )
 )]
 pub(super) async fn cancel_all_futures_orders(

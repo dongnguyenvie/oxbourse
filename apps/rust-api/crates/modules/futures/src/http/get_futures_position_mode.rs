@@ -10,15 +10,15 @@ use utoipa::ToSchema;
 use super::schemas::member_id;
 use crate::app::{GetFuturesPositionMode, UseCases};
 
-// The member's position mode (RSK-53).
+// The member's position mode (RSK-53), answered by the get and the set (FUT-23).
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct FuturesPositionModeBody {
+pub struct FuturesPositionModeResponse {
     /// True in hedge mode (a long and a short position per symbol), false in one-way mode
     dual_side_position: bool,
 }
 
-impl From<GetFuturesPositionMode> for FuturesPositionModeBody {
+impl From<GetFuturesPositionMode> for FuturesPositionModeResponse {
     fn from(m: GetFuturesPositionMode) -> Self {
         Self {
             dual_side_position: m.dual_side_position,
@@ -33,12 +33,15 @@ impl From<GetFuturesPositionMode> for FuturesPositionModeBody {
     tag = "futures",
     summary = "The member's futures position mode: one-way or hedge",
     security(("memberBearer" = [])),
-    responses((status = 200, description = "OK", body = FuturesPositionModeBody))
+    responses(
+        (status = 200, description = "OK", body = FuturesPositionModeResponse),
+        oxb_kernel_http::openapi::Unauthorized
+    )
 )]
 pub(super) async fn get_futures_position_mode(
     State(cases): State<Arc<UseCases>>,
     auth: MemberAuth,
-) -> HttpResult<Json<FuturesPositionModeBody>> {
+) -> HttpResult<Json<FuturesPositionModeResponse>> {
     let out = cases.get_futures_position_mode(member_id(&auth)?).await?;
     Ok(Json(out.into()))
 }

@@ -38,7 +38,12 @@ pub struct GetFuturesMarginTypeResponse {
     summary = "The member's margin type on a perp market: isolated (the default) or cross",
     security(("memberBearer" = [])),
     params(GetFuturesMarginTypeQuery),
-    responses((status = 200, description = "OK", body = GetFuturesMarginTypeResponse))
+    responses(
+        (status = 200, description = "OK", body = GetFuturesMarginTypeResponse),
+        oxb_kernel_http::openapi::Unauthorized,
+        (status = 404, description = "No such perp market: UNKNOWN_SYMBOL", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::ValidationFailed
+    )
 )]
 pub(super) async fn get_futures_margin_type(
     State(cases): State<Arc<UseCases>>,

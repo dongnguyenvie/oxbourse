@@ -7,7 +7,7 @@ use oxb_kernel_http::{HttpResult, Json, MemberAuth};
 use serde::Deserialize;
 use utoipa::ToSchema;
 
-use super::get_futures_position_mode::FuturesPositionModeBody;
+use super::get_futures_position_mode::FuturesPositionModeResponse;
 use super::schemas::member_id;
 use crate::app::{SetFuturesPositionModeInput, UseCases};
 
@@ -27,13 +27,17 @@ pub struct SetFuturesPositionModeRequest {
     summary = "Set the member's futures position mode; a change needs no open position or order",
     security(("memberBearer" = [])),
     request_body = SetFuturesPositionModeRequest,
-    responses((status = 200, description = "The mode now", body = FuturesPositionModeBody))
+    responses(
+        (status = 200, description = "The mode now", body = FuturesPositionModeResponse),
+        oxb_kernel_http::openapi::Unauthorized,
+        oxb_kernel_http::openapi::ValidationFailed
+    )
 )]
 pub(super) async fn set_futures_position_mode(
     State(cases): State<Arc<UseCases>>,
     auth: MemberAuth,
     Json(body): Json<SetFuturesPositionModeRequest>,
-) -> HttpResult<Json<FuturesPositionModeBody>> {
+) -> HttpResult<Json<FuturesPositionModeResponse>> {
     let out = cases
         .set_futures_position_mode(SetFuturesPositionModeInput {
             member_id: member_id(&auth)?,
