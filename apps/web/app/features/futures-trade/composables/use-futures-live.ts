@@ -1,6 +1,7 @@
-import { computed, onScopeDispose, ref, watch, type Ref } from 'vue';
+import { computed, onScopeDispose, watch, type Ref } from 'vue';
 import { useRealtimeEvent, useRealtimeStream } from '~/core/api/realtime';
 import { decimalsOf, formatScaled, parseScaled } from '~/features/spot-trade';
+import { useThrottledRef } from '~/shared/composables/use-throttled-ref';
 
 /** The part of a `mark.<symbol>` frame the screen reads: the mark in ticks of the perp (MKD-23). */
 interface MarkFrame {
@@ -14,7 +15,7 @@ interface MarkFrame {
  * wallet changed (a close, a margin change, a fill, a cancel), and after a reconnect.
  */
 export function useFuturesLive(symbol: Ref<string>, tickSize: Ref<string>, onAccountChange: () => void) {
-  const markTicks = ref<string | null>(null);
+  const { value: markTicks, set, reset } = useThrottledRef<string | null>(null);
   let stop: (() => void) | null = null;
 
   const markPrice = computed(() => {
@@ -28,9 +29,9 @@ export function useFuturesLive(symbol: Ref<string>, tickSize: Ref<string>, onAcc
     symbol,
     (next) => {
       stop?.();
-      markTicks.value = null;
+      reset(null);
       stop = useRealtimeStream<MarkFrame>(`mark.${next}`, (frame) => {
-        markTicks.value = frame.markPrice ?? markTicks.value;
+        if (frame.markPrice) set(frame.markPrice);
       });
     },
     { immediate: true },
