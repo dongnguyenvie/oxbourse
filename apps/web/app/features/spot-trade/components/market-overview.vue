@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useErrorMessage } from '~/core/api/composables/use-error-message';
 import SharedEmptyState from '~/shared/components/empty-state.vue';
 import SharedLoadError from '~/shared/components/load-error.vue';
@@ -10,7 +10,7 @@ import MarketRow from './market-row.vue';
 /**
  * The market overview of the Home pages (web-shell *Home*): tabs Hot / Gainers / Losers / New
  * over the spot markets, each row with pair, last price and 24h change. Hot is the listing order,
- * New the newest listing first, Gainers and Losers sort by the live 24h change. The caller owns
+ * New the newest listing first, Gainers and Losers sort by the 24h change. The caller owns
  * the markets list (`useSpotMarkets`) and loads it, so a page shares one list with its tape.
  */
 const props = withDefaults(defineProps<{ markets: SpotMarketsState; limit?: number }>(), { limit: 8 });
@@ -20,17 +20,15 @@ type Tab = (typeof TABS)[number];
 
 const errorMessage = useErrorMessage('spotTrade');
 const tab = ref<Tab>('hot');
-const changes = reactive(new Map<string, number | null>());
 
 const rows = computed(() => {
   const list = [...props.markets.markets.value];
-  const pct = (symbol: string) => changes.get(symbol) ?? null;
   if (tab.value === 'new') list.reverse();
   if (tab.value === 'gainers' || tab.value === 'losers') {
     const sign = tab.value === 'gainers' ? -1 : 1;
     list.sort((a, b) => {
-      const x = pct(a.symbol);
-      const y = pct(b.symbol);
+      const x = a.stats24h ? Number(a.stats24h.priceChangePct) : null;
+      const y = b.stats24h ? Number(b.stats24h.priceChangePct) : null;
       if (x === null) return y === null ? 0 : 1;
       if (y === null) return -1;
       return sign * (x - y);
@@ -38,10 +36,6 @@ const rows = computed(() => {
   }
   return list.slice(0, props.limit);
 });
-
-function onChange(symbol: string, pct: number | null) {
-  changes.set(symbol, pct);
-}
 </script>
 
 <template>
@@ -92,7 +86,7 @@ function onChange(symbol: string, pct: number | null) {
         :title="$t('spotTrade.overview.empty')"
         :description="$t('spotTrade.overview.emptyHint')"
       />
-      <MarketRow v-for="m in rows" v-else :key="m.symbol" :market="m" @change="onChange" />
+      <MarketRow v-for="m in rows" v-else :key="m.symbol" :market="m" />
     </div>
   </section>
 </template>

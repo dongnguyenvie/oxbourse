@@ -48,8 +48,8 @@ export function Layout({
   children,
   footNote,
   manageNotificationsUrl,
-  brand = 'Boilerplate',
-  footerReason = 'You are receiving this because you have a Boilerplate account.',
+  brand = 'Oxbourse',
+  footerReason = 'You are receiving this because you have an Oxbourse account.',
   lang = 'en',
   manageNotificationsLabel = 'Manage notifications',
 }: LayoutProps) {
@@ -83,7 +83,7 @@ export function Layout({
                 fontSize: 13,
                 letterSpacing: '0.08em',
                 textTransform: 'uppercase',
-                color: theme.color.brand,
+                color: theme.color.brandDeep,
                 fontWeight: 700,
               }}
             >

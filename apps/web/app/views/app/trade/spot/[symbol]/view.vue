@@ -7,12 +7,11 @@ import { useErrorMessage } from '~/core/api/composables/use-error-message';
 import { CandleChart } from '~/features/chart';
 import { OrderBookPanel, RecentTradesPanel, useIndexPrice, useTicker } from '~/features/spot-market';
 import {
-  DIRECTION_CLASS,
   MarketPicker,
   SpotOrderForm,
   SpotOrdersTabs,
   fetchDepthSnapshot,
-  formatChangePct,
+  splitSymbol,
   useSpotMarkets,
   useSpotOrders,
   type AssetFunds,
@@ -22,9 +21,11 @@ import {
 import { useWallet } from '~/features/wallet';
 import EmptyState from '~/shared/components/empty-state.vue';
 import LoadError from '~/shared/components/load-error.vue';
+import MarketStats24h from '~/shared/components/market-stats-24h.vue';
 import { Badge } from '~/shared/ui/badge';
 import { Button } from '~/shared/ui/button';
 import { Skeleton } from '~/shared/ui/skeleton';
+import { DIRECTION_CLASS, formatChangePct } from '~/shared/utils/change-pct';
 
 /**
  * XUI-4: the spot screen. Trade grid `[chart 1fr | book 288 | form 304]` with the order tabs
@@ -51,7 +52,7 @@ const indexPrice = useIndexPrice(toRef(props, 'symbol'), scale);
 // the index price while the market has not traded.
 const lastPrice = computed(() => ticker.last.value ?? market.value?.lastPrice ?? null);
 const showsIndex = computed(() => lastPrice.value === null && indexPrice.value !== null);
-const change = computed(() => formatChangePct(ticker.change24hPct.value));
+const change = computed(() => formatChangePct(market.value?.stats24h?.priceChangePct ?? null));
 /** The panel the mobile tabs show (under 760px); wider screens show all three. */
 const PANELS = ['chart', 'book', 'trades'] as const;
 const panel = ref<(typeof PANELS)[number]>('chart');
@@ -129,14 +130,7 @@ function jumpToForm(next: OrderSide) {
             showsIndex ? $t('spotTrade.indexPrice') : $t('spotTrade.lastPrice')
           }}</span>
         </div>
-        <div class="flex flex-col">
-          <span
-            class="num text-13 font-medium"
-            :class="change ? DIRECTION_CLASS[change.direction] : 'text-muted-foreground'"
-            >{{ change?.label ?? '—' }}</span
-          >
-          <span class="text-2xs text-muted-foreground">{{ $t('spotTrade.overview.change') }}</span>
-        </div>
+        <MarketStats24h :stats="market.stats24h" :base="splitSymbol(symbol).base" />
         <Badge v-if="market.status === 'HALTED'" variant="destructive">{{ $t('spotTrade.halted') }}</Badge>
       </template>
     </header>

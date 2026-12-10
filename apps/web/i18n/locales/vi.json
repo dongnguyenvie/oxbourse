@@ -8,7 +8,13 @@
     "loading": "Đang tải",
     "searchPlaceholder": "Tìm kiếm…",
     "dismiss": "Đóng",
-    "urlPlaceholder": "https://"
+    "urlPlaceholder": "https://",
+    "stats24h": {
+      "change": "Thay đổi 24h",
+      "high": "Cao nhất 24h",
+      "low": "Thấp nhất 24h",
+      "volume": "Khối lượng 24h"
+    }
   },
   "errors": {
     "NETWORK": "Không có kết nối. Kiểm tra mạng rồi thử lại.",
@@ -2116,6 +2122,10 @@
         "EXPIRED": "Hết hiệu lực",
         "REJECTED": "Bị từ chối"
       }
+    },
+    "picker": {
+      "contract": "Hợp đồng",
+      "empty": "Chưa có thị trường nào"
     }
   },
   "futuresPositions": {

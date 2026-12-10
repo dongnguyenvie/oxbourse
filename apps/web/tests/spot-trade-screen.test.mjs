@@ -10,16 +10,13 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf
 const view = (screen) => read(`app/views/app/trade/${screen}/[symbol]/view.vue`);
 const candle = (time) => ({ time, open: 1, high: 1, low: 1, close: 1, volume: 0 });
 
-test('the market selector renders one list, so loading the markets keeps its label', async () => {
-  const { withSelected } = await import('../app/shared/utils/with-selected.ts');
-  assert.deepEqual(withSelected([], 'BTCUSDT'), ['BTCUSDT']);
-  assert.deepEqual(withSelected(['BTCUSDT', 'ETHUSDT'], 'ETHUSDT'), ['BTCUSDT', 'ETHUSDT']);
-  assert.deepEqual(withSelected(['BTCUSDT'], 'NOPE'), ['NOPE', 'BTCUSDT']);
-  // reka-ui unregisters an option by value: a second item for the selected value blanks the trigger.
-  assert.equal(view('futures').match(/<SelectItem /g)?.length, 1, 'futures');
-  // OXB-15.40: the spot screen's `MarketPicker` labels its trigger from the symbol, not the list.
+test('each market selector takes its label from the route, so it is never blank', () => {
   assert.match(view('spot'), /<MarketPicker :symbol="symbol"/);
-  assert.match(read('app/features/spot-trade/components/market-picker.vue'), /splitSymbol\(props\.symbol\)/);
+  assert.match(view('futures'), /<PerpMarketPicker :symbol="symbol"/);
+  assert.match(
+    read('app/features/futures-trade/components/perp-market-picker.vue'),
+    /<span>\{\{ symbol \}\}<\/span>/,
+  );
 });
 
 test('a market with no trades charts the index candles (XUI-2)', async () => {
