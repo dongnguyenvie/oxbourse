@@ -1,8 +1,8 @@
-import { toDisplay } from '@repo/core';
 import { listAssets } from '~/core/api/__generated__/member/assets/assets';
 import { listBalances } from '~/core/api/__generated__/member/ledger/ledger';
 import { errorFailure, type ApiFailure } from '~/core/api/api-errors';
 import { computed, ref } from 'vue';
+import { formatAssetAmount } from '~/shared/utils/format-amount';
 import { createLatest } from '../wallet-rules';
 import { WALLET_TYPES, type WalletAsset, type WalletBalanceRow, type WalletType } from '../wallet-types';
 
@@ -14,7 +14,8 @@ function isWalletType(value: string): value is WalletType {
 
 /**
  * XUI-6 / XUI-7: the member's balances per wallet type. Amounts arrive as minor-unit digit
- * strings and are formatted with the asset's scale through `bigint`, never `Number` (EXC-12).
+ * strings and are formatted at the asset's display decimals through `bigint`, never `Number`
+ * (EXC-12, XUI-30).
  * `refresh()` reloads the asset registry and every balance page (real book).
  */
 export function useWallet() {
@@ -40,14 +41,16 @@ export function useWallet() {
           const asset = byId.get(b.assetId);
           if (!asset || !isWalletType(b.walletType)) continue;
           const available = BigInt(b.available);
+          const locked = BigInt(b.locked);
           next.push({
             assetId: asset.id,
             code: asset.code,
             scale: asset.scale,
             walletType: b.walletType,
             availableMinor: available.toString(),
-            available: toDisplay(available, asset.scale),
-            locked: toDisplay(BigInt(b.locked), asset.scale),
+            lockedMinor: locked.toString(),
+            available: formatAssetAmount(available, asset.scale, asset.code),
+            locked: formatAssetAmount(locked, asset.scale, asset.code),
             empty: available === 0n,
           });
         }
