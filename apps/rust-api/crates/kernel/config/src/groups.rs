@@ -751,7 +751,7 @@ impl Engine {
                 EventLogDriver::Memory
             }
         };
-        let raw = r.string("ENGINE_SHARDS", "BTCUSDT=0,ETHUSDT=0");
+        let raw = r.string("ENGINE_SHARDS", "BTCUSDT=0,ETHUSDT=0,BTCUSDTPERP=0,ETHUSDTPERP=0");
         let mut shards = std::collections::BTreeMap::new();
         for entry in raw.split(',').map(str::trim).filter(|e| !e.is_empty()) {
             let parsed = entry.split_once('=').and_then(|(name, shard)| {

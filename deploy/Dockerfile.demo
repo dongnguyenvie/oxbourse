@@ -27,5 +27,7 @@ FROM debian:trixie-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl && rm -rf /var/lib/apt/lists/*
 COPY --from=builder /app/target/release/oxb_bin_single /usr/local/bin/single
 COPY --from=builder /app/target/release/oxb_bin_cli /usr/local/bin/cli
+# The spot and perp markets on one engine shard, so futures has a book on a fresh deploy.
+ENV ENGINE_SHARDS=BTCUSDT=0,ETHUSDT=0,BTCUSDTPERP=0,ETHUSDTPERP=0
 EXPOSE 7001
 ENTRYPOINT ["/usr/local/bin/single"]
