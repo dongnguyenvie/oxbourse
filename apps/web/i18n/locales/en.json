@@ -1411,7 +1411,33 @@
   "app": {
     "home": {
       "title": "Home",
-      "welcome": "Welcome to Oxbourse. Pick up where you left off."
+      "welcome": "Welcome to Oxbourse. Pick up where you left off.",
+      "links": {
+        "spot": {
+          "title": "Spot trading",
+          "body": "Buy and sell BTC on the order book."
+        },
+        "futures": {
+          "title": "Futures",
+          "body": "Trade USDT perpetuals with leverage."
+        },
+        "binary": {
+          "title": "Binary options",
+          "body": "Call Up or Down on 1 and 5 minute rounds."
+        },
+        "copy": {
+          "title": "Copy trading",
+          "body": "Follow a lead trader automatically."
+        },
+        "wallet": {
+          "title": "Wallet",
+          "body": "Balances, transfers, deposits and withdrawals."
+        },
+        "faucet": {
+          "title": "Demo faucet",
+          "body": "Top up your wallet with free demo funds."
+        }
+      }
     },
     "wallet": {
       "title": "Wallet"

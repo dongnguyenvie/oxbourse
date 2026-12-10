@@ -21,6 +21,7 @@ use oxb_app::adapters::{BinaryLedgerAdapter, IndexLogTicks, LedgerAdmin};
 use oxb_infra_eventlog::memory::MemoryEventLog;
 use oxb_infra_index::eventlog::EventLogIndex;
 use oxb_infra_index::{IndexLog, IndexTick as LogTick, normalize_symbol};
+use oxb_infra_realtime::StreamSender;
 use oxb_kernel_config::{Config, Vars};
 use oxb_kernel_core::{AppError, FixedClock, codes};
 use oxb_kernel_db::{Conn, Tx};
@@ -77,6 +78,25 @@ impl BinaryLedger for FaultyLedger {
         if self.fail.lock().unwrap().remove(&payout.reference) {
             return Err(AppError::internal("injected crash"));
         }
+        Ok(())
+    }
+}
+
+/// Keeps every public stream frame, as `(stream, data)`.
+#[derive(Default)]
+struct Frames(Mutex<Vec<(String, serde_json::Value)>>);
+
+#[async_trait]
+impl StreamSender for Frames {
+    async fn send_to_stream(
+        &self,
+        stream: &str,
+        data: &serde_json::Value,
+    ) -> oxb_infra_realtime::Result<()> {
+        self.0
+            .lock()
+            .unwrap()
+            .push((stream.to_owned(), data.clone()));
         Ok(())
     }
 }
@@ -193,6 +213,10 @@ async fn index_from(
 impl H {
     /// The use cases on the real repositories, `index` and the (fault-injecting) real ledger.
     fn cases(&self, index: Arc<EventLogIndex>) -> UseCases {
+        self.cases_on(index, self.deps.hub.clone())
+    }
+
+    fn cases_on(&self, index: Arc<EventLogIndex>, streams: Arc<dyn StreamSender>) -> UseCases {
         let d = &self.deps;
         UseCases::new(
             d.db.clone(),
@@ -207,7 +231,7 @@ impl H {
             Arc::new(PgSettlementRepository),
             Arc::new(PgViewRepository),
             d.realtime.clone(),
-            d.hub.clone(),
+            streams,
             Arc::new(PgAdminRepository),
             d.audit.clone(),
         )
@@ -1232,4 +1256,56 @@ async fn place_binary_order_rules() {
     assert_eq!(h.round_row(round).await.0, "void");
     assert_eq!(h.balance(m, Book::Real).await, before);
     assert_eq!(h.balance(m, Book::Paper).await, paper + 50);
+}
+
+/// BIN-25, XUI-8 (OXB-15.22): every accepted stake sends its round, so the totals are live while
+/// the round takes bets; a replayed stake sends nothing.
+#[tokio::test]
+async fn a_stake_publishes_the_round_totals() {
+    let _serial = SERIAL.lock().await;
+    let h = harness!();
+    let (sym, code) = h.symbol(10, 1_000_000, 2_000_000, true).await;
+    let frames = Arc::new(Frames::default());
+    let cases = h.cases_on(index_from(&h.index_symbol, h.t0, &[]).await, frames.clone());
+    let m = h.member().await;
+    h.run_at(&cases, 0).await;
+    let round = h.round(sym, 0).await;
+    h.clock.set(h.at(10));
+    let stream = format!("binary.round.{}", code.replace('-', ""));
+    let sent = || -> Vec<(String, String)> {
+        frames
+            .0
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(s, d)| *s == stream && d["id"] == round.to_string().as_str())
+            .map(|(_, d)| {
+                (
+                    d["upStake"].as_str().unwrap().to_owned(),
+                    d["downStake"].as_str().unwrap().to_owned(),
+                )
+            })
+            .collect()
+    };
+    let before = sent().len();
+
+    let stake = PlaceBinaryOrder {
+        member_id: m,
+        symbol: code.clone(),
+        round_id: round,
+        side: Side::Up,
+        stake: 100,
+        book: Book::Real,
+        idempotency_key: format!("k-{}", Uuid::now_v7()),
+    };
+    cases.place_binary_order(stake.clone()).await.unwrap();
+    assert_eq!(sent()[before..], [("100".to_owned(), "0".to_owned())]);
+
+    assert!(cases.place_binary_order(stake).await.unwrap().replayed);
+    assert_eq!(sent().len(), before + 1);
+
+    h.place(&cases, m, &code, round, Side::Down, 40, Book::Real)
+        .await
+        .unwrap();
+    assert_eq!(sent().last(), Some(&("100".to_owned(), "40".to_owned())));
 }
