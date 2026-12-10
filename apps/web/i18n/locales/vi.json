@@ -2182,8 +2182,10 @@
       "noShares": "Chưa nhận lợi nhuận nào.",
       "applied": "Đăng ký ngày {date}",
       "reason": "Ghi chú của nhân viên:",
-      "none": "Bạn chưa là Lead.",
-      "noneHint": "Đăng ký làm Lead để mở một danh mục."
+      "sideType": "Phía và loại",
+      "filled": "Đã khớp / khối lượng",
+      "entry": "Giá vào",
+      "actions": "Thao tác"
     },
     "errors": {
       "COPY_OWN_PORTFOLIO": "Bạn không thể sao chép danh mục của chính mình.",
@@ -2205,6 +2207,32 @@
       "VALIDATION_FAILED": "Hãy kiểm tra các giá trị: số tiền, phần trăm và lưu ý rủi ro.",
       "IDEMPOTENCY_CONFLICT": "Yêu cầu này đã được gửi với giá trị khác. Hãy tải lại và thử lại.",
       "NOT_FOUND": "Không có gì để hiển thị."
+    },
+    "apply": {
+      "title": "Đăng ký làm Lead",
+      "requirements": "Bạn cần tài khoản tạo từ ít nhất {days} ngày, tối thiểu {balance} USDT trong ví futures và {trades} giao dịch futures đã đóng. Nhân viên sẽ xét duyệt từng đơn.",
+      "nickname": "Biệt danh",
+      "nicknameHint": "Từ {min} đến {max} ký tự. Thành viên khác nhìn thấy biệt danh này.",
+      "bio": "Giới thiệu (không bắt buộc)",
+      "submit": "Gửi đơn đăng ký",
+      "done": "Đã gửi đơn đăng ký."
+    },
+    "orderType": {
+      "LIMIT": "Giới hạn",
+      "MARKET": "Thị trường",
+      "STOP_MARKET": "Dừng thị trường",
+      "STOP_LIMIT": "Dừng giới hạn",
+      "TAKE_PROFIT": "Chốt lời",
+      "STOP_LOSS": "Cắt lỗ"
+    },
+    "positionDirection": {
+      "LONG": "Mua (long)",
+      "SHORT": "Bán (short)",
+      "FLAT": "Không có vị thế"
+    },
+    "stopReason": {
+      "max_loss": "Đã chạm ngưỡng dừng lỗ tối đa",
+      "unknown": "Việc sao chép đã bị dừng"
     }
   },
   "copyLeaderboard": {
