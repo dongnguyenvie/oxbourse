@@ -1,17 +1,21 @@
 <script setup lang="ts">
+import { BinaryOrderStatus } from '@repo/core';
 import { useFormat } from '~/shared/composables/use-format';
+import LoadError from '~/shared/components/load-error.vue';
+import { Skeleton } from '~/shared/ui/skeleton';
 import { Badge } from '~/shared/ui/badge';
 import { formatPrice, formatStake } from '../binary-format';
 import type { BinaryOrderRow } from '../binary-types';
 
-/** XUI-3: my stakes and their results, newest first (BIN-24). */
-defineProps<{ orders: BinaryOrderRow[] }>();
+/** XUI-3: my stakes and their results, newest first (BIN-24), with the read's states (XUI-26). */
+defineProps<{ orders: BinaryOrderRow[]; loading: boolean; failure: string }>();
+defineEmits<{ retry: [] }>();
 const fmt = useFormat();
 
 function tone(status: string) {
-  if (status === 'won') return 'success';
-  if (status === 'lost') return 'danger';
-  if (status === 'open') return 'plum';
+  if (status === BinaryOrderStatus.WON) return 'success';
+  if (status === BinaryOrderStatus.LOST) return 'danger';
+  if (status === BinaryOrderStatus.OPEN) return 'plum';
   return 'muted';
 }
 </script>
@@ -19,8 +23,10 @@ function tone(status: string) {
 <template>
   <section class="flex flex-col gap-2 rounded-xl border border-border bg-card p-4">
     <h2 class="text-sm font-semibold">{{ $t('binary.orders.title') }}</h2>
-    <p v-if="!orders.length" class="text-sm text-muted-foreground">{{ $t('binary.orders.empty') }}</p>
-    <div v-else class="overflow-x-auto">
+    <LoadError v-if="failure" :message="failure" @retry="$emit('retry')" />
+    <Skeleton v-else-if="loading && !orders.length" class="h-16" />
+    <p v-else-if="!orders.length" class="text-sm text-muted-foreground">{{ $t('binary.orders.empty') }}</p>
+    <div v-if="orders.length" class="overflow-x-auto">
       <table class="w-full text-xs" data-testid="orders">
         <thead class="text-left text-muted-foreground">
           <tr>

@@ -1,6 +1,6 @@
-//! The realtime side of the module (BIN-16, XAP-20, XAP-21, MKD-20): `binary.round.<SYMBOL>`, a
-//! public stream with every change of a round's status and prices, and `binary.order`, the private
-//! event of a member's order when it is placed and when it is settled. Sent after the commit; a
+//! The realtime side of the module (BIN-16, BIN-25, XAP-20, XAP-21, MKD-20): `binary.round.<SYMBOL>`,
+//! a public stream with every change of a round's status, prices and stake totals, and
+//! `binary.order`, the private event of a member's order when it is placed and when it is settled. Sent after the commit; a
 //! failed send is logged, never an error of the use case: a client refetches over REST.
 
 use serde_json::{Value, json};

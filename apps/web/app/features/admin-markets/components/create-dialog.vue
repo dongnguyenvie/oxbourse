@@ -145,11 +145,12 @@ async function submit() {
           <Label for="admin-market-symbol">{{ $t('admin.markets.fields.symbol') }}</Label>
           <Input
             id="admin-market-symbol"
-            v-model="symbol"
+            :model-value="symbol"
             class="font-mono uppercase"
             maxlength="20"
             autocomplete="off"
             required
+            @update:model-value="symbol = String($event).trim().toUpperCase()"
           />
         </div>
         <div class="grid grid-cols-3 gap-3">

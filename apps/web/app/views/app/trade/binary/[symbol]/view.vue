@@ -97,7 +97,12 @@ useHead({ title: () => t('app.trade.binary.detail.title', { symbol: base.value ?
 
       <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div class="flex flex-col gap-4">
-          <BinaryOrderList :orders="orders.orders.value" />
+          <BinaryOrderList
+            :orders="orders.orders.value"
+            :loading="orders.loading.value"
+            :failure="orders.failure.value ? binaryError(orders.failure.value) : ''"
+            @retry="orders.refresh"
+          />
           <BinaryRoundHistory :rounds="rounds.history.value" />
         </div>
         <BinaryOrderForm
