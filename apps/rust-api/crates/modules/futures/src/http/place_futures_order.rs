@@ -157,9 +157,6 @@ pub(super) async fn place_futures_order(
     Ok((answered_status(out.answered), Json(out.order.into())))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: OXB-15.37: http: POST /v1/futures/orders answers its contract and the problem codes"]
-    fn place_futures_order_http() {}
-}
+// Tested through the router with a running matching shard in
+// `crates/app/tests/engine_ops_http.rs`
+// (`futures_orders_are_placed_cancelled_and_their_margin_adjusted`, OXB-15.37, ENG-444).

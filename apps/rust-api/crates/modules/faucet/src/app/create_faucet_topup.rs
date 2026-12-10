@@ -99,9 +99,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: OXB-15.37: unit: createFaucetTopup flag, pause, replay, asset, rate limit and caps"]
-    fn create_faucet_topup_rules() {}
-}
+// Tested in `crates/app/tests/faucet_ops_http.rs` (OXB-15.37, ENG-442, ENG-444).

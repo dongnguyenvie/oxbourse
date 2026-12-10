@@ -135,9 +135,5 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: OXB-15.37: unit: the kill switch is audited once per change (XAD-22)"]
-    fn admin_mm_bot_rules() {}
-}
+// Tested through the router in `crates/app/tests/operations_http.rs`
+// (`staff_switch_the_market_maker_and_the_faucet`, OXB-15.37, XAD-22, ENG-444).

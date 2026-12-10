@@ -311,6 +311,7 @@ mod tests {
         fills: Mutex<Vec<MmFill>>,
         pages_read: Mutex<usize>,
         stuck: Mutex<bool>,
+        cancels: Mutex<usize>,
     }
 
     impl FakeSpot {
@@ -343,6 +344,7 @@ mod tests {
         }
 
         async fn cancel_all(&self, _: Uuid, _: &str) -> Result<(), AppError> {
+            *self.cancels.lock().unwrap() += 1;
             Ok(())
         }
 
@@ -381,19 +383,36 @@ mod tests {
     }
 
     fn bot(orders: Arc<FakeSpot>) -> Bot {
-        let mm = MmConfig::from_lookup(
+        Bot::new(config("1000"), orders, Arc::new(FakeIndex))
+    }
+
+    fn config(orders_per_sec: &str) -> MmConfig {
+        MmConfig::from_lookup(
             |k| match k {
                 "MM_ENABLED" => Some("true".into()),
                 "MM_MEMBER_ID" => Some(Uuid::from_u128(1).to_string()),
                 "MM_SYMBOLS" => Some("BTCUSDT".into()),
                 "MM_KILL_FILE" => Some("/nonexistent/mm.kill".into()),
-                "MM_MAX_ORDERS_PER_SEC" => Some("1000".into()),
+                "MM_MAX_ORDERS_PER_SEC" => Some(orders_per_sec.into()),
                 _ => None,
             },
             "test",
         )
-        .unwrap();
-        Bot::new(mm, orders, Arc::new(FakeIndex))
+        .unwrap()
+    }
+
+    /// An index the test sets: (degraded, age in ms), `None` for no tick.
+    struct ScriptedIndex(Mutex<Option<(bool, i64)>>);
+
+    #[async_trait]
+    impl MmIndex for ScriptedIndex {
+        async fn latest(&self, _: &str) -> Result<Option<MmTick>, AppError> {
+            Ok(self.0.lock().unwrap().map(|(degraded, age)| MmTick {
+                price: Decimal::from(100),
+                at_ms: chrono::Utc::now().timestamp_millis() - age,
+                degraded,
+            }))
+        }
     }
 
     #[tokio::test]
@@ -442,7 +461,61 @@ mod tests {
         assert!(!spot.keys.lock().unwrap().is_empty());
     }
 
-    #[test]
-    #[ignore = "test ticket: OXB-15.37: unit: mm-bot cycle (kill switch, degraded index, rate limit; PAP-10, PAP-11)"]
-    fn cycle_rules() {}
+    /// PAP-11, MKD-2: a degraded, stale or missing index withdraws the ladder and places none.
+    #[tokio::test]
+    async fn no_ladder_on_a_degraded_stale_or_missing_index() {
+        for unusable in [Some((true, 0)), Some((false, 60_000)), None] {
+            let spot = Arc::new(FakeSpot::default());
+            let index = Arc::new(ScriptedIndex(Mutex::new(Some((false, 0)))));
+            let mut bot = Bot::new(config("1000"), spot.clone(), index.clone());
+            bot.cycle().await;
+            let (placed, cancels) = (
+                spot.keys.lock().unwrap().len(),
+                *spot.cancels.lock().unwrap(),
+            );
+            assert!(placed > 0);
+            *index.0.lock().unwrap() = unusable;
+            bot.cycle().await;
+            bot.cycle().await;
+            assert_eq!(spot.keys.lock().unwrap().len(), placed, "{unusable:?}");
+            assert_eq!(
+                *spot.cancels.lock().unwrap(),
+                cancels + 1,
+                "withdrawn once: {unusable:?}"
+            );
+        }
+    }
+
+    /// PAP-11, PAP-12: while the kill file exists the ladder is withdrawn and nothing is placed.
+    #[tokio::test]
+    async fn the_kill_file_withdraws_the_ladder() {
+        let spot = Arc::new(FakeSpot::default());
+        let mut mm = config("1000");
+        mm.kill_file = std::env::temp_dir().join(format!("mm-kill-{}", Uuid::new_v4()));
+        let kill = mm.kill_file.clone();
+        let mut bot = Bot::new(mm, spot.clone(), Arc::new(FakeIndex));
+        bot.cycle().await;
+        let placed = spot.keys.lock().unwrap().len();
+        std::fs::write(&kill, "").unwrap();
+        bot.cycle().await;
+        assert_eq!(spot.keys.lock().unwrap().len(), placed);
+        assert_eq!(*spot.cancels.lock().unwrap(), 2);
+        std::fs::remove_file(&kill).unwrap();
+        bot.cycle().await;
+        assert!(spot.keys.lock().unwrap().len() > placed, "back after it");
+    }
+
+    /// PAP-11: the order rate cuts a ladder short; a resting ladder is left alone while the
+    /// index holds.
+    #[tokio::test]
+    async fn the_order_rate_cuts_the_ladder_short() {
+        let spot = Arc::new(FakeSpot::default());
+        let mut bot = Bot::new(config("3"), spot.clone(), Arc::new(FakeIndex));
+        bot.cycle().await;
+        // one slot for the replacement, two for orders
+        assert_eq!(spot.keys.lock().unwrap().len(), 2);
+        bot.cycle().await;
+        assert_eq!(spot.keys.lock().unwrap().len(), 2);
+        assert_eq!(*spot.cancels.lock().unwrap(), 1);
+    }
 }

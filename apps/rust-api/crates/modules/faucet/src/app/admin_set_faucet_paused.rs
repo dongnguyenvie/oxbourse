@@ -68,9 +68,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: OXB-15.37: unit: adminSetFaucetPaused audits a change, a repeat changes nothing"]
-    fn admin_set_faucet_paused_rules() {}
-}
+// Tested in `crates/app/tests/faucet_ops_http.rs` (OXB-15.37, ENG-442, ENG-444).
