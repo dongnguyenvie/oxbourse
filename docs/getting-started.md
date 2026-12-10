@@ -8,7 +8,7 @@ deployment. What it is and how it works: the [README](../README.md).
 - Node.js >= 24 (see `.nvmrc`: v24.22.1)
 - pnpm 10 (`packageManager` in `package.json`, 10.34.8); run `corepack enable` once so `pnpm` is that version
 - Rust 1.99.1 via rustup (`apps/rust-api/rust-toolchain.toml`); it is the MSRV, the same value as `rust-version` in `apps/rust-api/Cargo.toml` (OSS-8). `cargo install cargo-deny --locked` for the dependency gate (SEC-10)
-- Docker (for Postgres, Redis, MinIO and Mailpit in dev)
+- Docker (for Postgres, Redis, NATS, MinIO and Mailpit in dev)
 
 ## Run the demo
 
@@ -22,8 +22,11 @@ scripts/demo-api.sh                                              # API on :7001
 ```
 
 [`scripts/demo-api.sh`](../scripts/demo-api.sh) creates `apps/rust-api/.env` if it is missing, turns
-on the faucet, the bot and the replay feed, applies the migrations, seeds the database and starts
-`oxb_bin_single --mm-bot`. In a second terminal:
+on the faucet, the bot and the replay feed, keeps the engines' log on the local NATS JetStream (so
+you can stop it and run it again), applies the migrations, seeds the database and starts
+`oxb_bin_single --mm-bot`. If a database was used with the in-memory log (`EVENTLOG_DRIVER=memory`,
+what `pnpm dev` runs) and its orders no longer fill, reset the dev data:
+`docker compose -f docker-compose.dev.yml down -v`. In a second terminal:
 
 ```bash
 NUXT_PUBLIC_API_ENDPOINT=localhost:7001 pnpm --filter web dev    # :3001
@@ -79,6 +82,7 @@ Dev services:
 | -------- | ----------------------- | ------------------------------- |
 | Postgres | `localhost:5432`        | `user` / `password`, db `oxbourse` |
 | Redis    | `localhost:6379`        | none                            |
+| NATS JetStream | `localhost:4222`  | none                            |
 | Mailpit  | SMTP `localhost:1025`, inbox `localhost:8025` | none                  |
 
 Redis serves the Redis drivers: the cache, pub/sub and queue of the API run in memory unless
@@ -122,25 +126,55 @@ Which other gate a change needs (i18n, spec, docs, generators): [`workflow.md`](
 
 Two modes, compared in the [README](../README.md#deploy-and-scale).
 
-- **Single process** (`DEPLOY_MODE=single`): `oxb_bin_single`, built by
-  [`deploy/Dockerfile.demo`](../deploy/Dockerfile.demo). Run exactly one replica.
-- **Cluster** (`DEPLOY_MODE=cluster`): `CACHE_DRIVER`, `PUBSUB_DRIVER` and `QUEUE_DRIVER` must be
-  `redis` with `REDIS_URL` set, and `EVENTLOG_DRIVER` must be `jetstream` with `NATS_URL`; the
-  process refuses to start otherwise (EXC-21, EXC-26). The matching service also needs `S3_BUCKET`,
-  `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` for its snapshots (EXC-24). Run any number of
-  `oxb_bin_api --worker=false` and `oxb_bin_worker`, plus `oxb_bin_matching`,
-  `oxb_bin_ledger_writer`, `oxb_bin_risk` and `oxb_bin_marketdata`; `oxb_bin_mm_bot` is optional.
-  Binary rounds and the wallet's chain jobs run in the worker.
+### Single process
 
-[`apps/rust-api/Dockerfile`](../apps/rust-api/Dockerfile) builds the API, worker and CLI binaries,
-and [`deploy/Dockerfile.web`](../deploy/Dockerfile.web) the web app (set
-`NUXT_PUBLIC_API_ENDPOINT`, and `NUXT_PUBLIC_USE_SSL=true` behind TLS).
+`DEPLOY_MODE=single`: `oxb_bin_single`, built by
+[`deploy/Dockerfile.demo`](../deploy/Dockerfile.demo). Run exactly one replica.
 
-[`docker-compose.full-dev-deploy.yaml`](../docker-compose.full-dev-deploy.yaml) with
-`.env.deploy.example` runs that API image as `api` and `worker` (a `migrate` service applies the
-sqlx migrations first) with Postgres and Redis, e.g. as a Portainer stack. It does not yet set up
-JetStream or the engine processes, so as it stands it does not meet the cluster requirements above:
-add them before using it. The production hosting decision belongs to the launch milestone.
+### Cluster
+
+`DEPLOY_MODE=cluster`: one process per service, on one Redis, one NATS JetStream, one S3-compatible
+store and one Postgres.
+[`docker-compose.full-dev-deploy.yaml`](../docker-compose.full-dev-deploy.yaml) runs all of it from
+the image of [`apps/rust-api/Dockerfile`](../apps/rust-api/Dockerfile):
+
+```bash
+cp .env.deploy.example .env.deploy
+docker compose -f docker-compose.full-dev-deploy.yaml --env-file .env.deploy up -d --build
+curl http://localhost:7001/readyz
+```
+
+The first build compiles every binary in release mode. If the Docker VM runs out of memory doing
+that (10 GB shared with other containers is not enough), set `CARGO_BUILD_JOBS=3` in `.env.deploy`.
+
+| Service | Binary | What it does |
+| --- | --- | --- |
+| `migrate`, `seed` | `oxb_bin_cli` | One-shot: migrations, then markets, legal documents and the first admin |
+| `api` | `oxb_bin_api --worker=false` | HTTP and WebSocket |
+| `worker` | `oxb_bin_worker` | Queue jobs, schedules, projections, binary rounds, copy trading, the wallet's chain jobs |
+| `matching-0`, `matching-1` | `oxb_bin_matching` | Order books, one process per shard group (`MATCHING_0_SHARDS`, `MATCHING_1_SHARDS`) |
+| `ledger-writer` | `oxb_bin_ledger_writer` | Spot settlement |
+| `risk` | `oxb_bin_risk` | Mark price, funding, liquidation |
+| `marketdata` | `oxb_bin_marketdata` | Price feeds into the index |
+| `mm-bot` | `oxb_bin_mm_bot` | Optional market maker (`COMPOSE_PROFILES=mm`, `MM_ENABLED=true`) |
+
+`oxb_bin_binary` and `oxb_bin_wallet` are not in the image or the compose file: they only idle, and
+their work runs in the worker.
+
+[`.env.deploy.example`](../.env.deploy.example) documents every variable. As copied it is a
+production setup, which will not start until you give it secrets and a remote signer. To try the
+cluster on your own machine, set `APP_ENV=staging` and `SIGNER=mock`, uncomment the demo block at the
+end (faucet, replayed prices, market-maker bot) and fill in the secrets; then sign up through the API
+or a web app pointed at it.
+
+A process refuses to start in cluster mode unless `CACHE_DRIVER`, `PUBSUB_DRIVER` and `QUEUE_DRIVER`
+are `redis` with `REDIS_URL` set and `EVENTLOG_DRIVER` is `jetstream` with `NATS_URL` (EXC-21,
+EXC-26); matching also needs `S3_BUCKET`, `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` for its
+snapshots (EXC-24). The compose file sets these.
+
+The web app is a separate image, [`deploy/Dockerfile.web`](../deploy/Dockerfile.web) (set
+`NUXT_PUBLIC_API_ENDPOINT`, and `NUXT_PUBLIC_USE_SSL=true` behind TLS). The production hosting
+decision belongs to the launch milestone.
 
 Before running for anyone else: use your own secrets, a remote signer (`SIGNER=remote`; production
 refuses the mock) and read the disclaimer in the [README](../README.md).

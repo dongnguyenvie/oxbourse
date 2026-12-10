@@ -1,4 +1,4 @@
-# Local dev services: Postgres, Redis and Mailpit. The API runs on memory drivers by default
+# Local dev services: Postgres, Redis, NATS JetStream, MinIO and Mailpit. The API runs on memory drivers by default
 # (DEPLOY_MODE=single); Redis is read when CACHE_DRIVER, PUBSUB_DRIVER or QUEUE_DRIVER is redis
 # (REDIS_URL=redis://localhost:6379/0). DEPLOY_MODE=cluster needs all three on redis and runs
 # `oxb_bin_api --worker=false` beside `oxb_bin_worker` (apps/rust-api/README.md, ENG-488).
@@ -37,6 +37,18 @@ services:
       - '6379:6379'
     volumes:
       - redis_data:/data
+
+  # The engines' event log when EVENTLOG_DRIVER=jetstream (scripts/demo-api.sh): a log that
+  # survives a restart, like the orders in Postgres.
+  nats:
+    image: nats:2.10-alpine
+    container_name: oxbourse-nats
+    restart: unless-stopped
+    command: ['-js', '-sd', '/data']
+    ports:
+      - '4222:4222'
+    volumes:
+      - nats_data:/data
 
   minio:
     image: pgsty/minio:latest
@@ -78,4 +90,5 @@ services:
 volumes:
   postgres_data:
   redis_data:
+  nats_data:
   minio_data:
