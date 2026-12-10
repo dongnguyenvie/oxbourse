@@ -38,6 +38,7 @@ filter = """
     | binary(wallet_risk_alerts)
     | binary(wallet_withdrawal_gas)))
   | (package(oxb_mod_ledger) & (binary(ledger_properties) | binary(ledger_reconcile)))
+  | (kind(lib) & (package(oxb_infra_queue) | package(oxb_infra_events)) & test(/postgres/))
 """
 test-group = "own-db"
 
@@ -45,6 +46,5 @@ test-group = "own-db"
 filter = """
   (kind(test) & (package(oxb_app) | package(/^oxb_mod_/) | package(oxb_infra_audit)))
   | (kind(lib) & (package(oxb_app) | package(oxb_mod_appconfig)))
-  | (kind(lib) & (package(oxb_infra_queue) | package(oxb_infra_events)) & test(/postgres/))
 """
 test-group = "shared-db"
