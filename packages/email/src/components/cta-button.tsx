@@ -23,7 +23,7 @@ export function CtaButton({ href, children, variant = 'primary' }: CtaButtonProp
           fontFamily: theme.font.body,
           textDecoration: 'none',
           backgroundColor: primary ? theme.color.brand : 'transparent',
-          color: primary ? '#ffffff' : theme.color.ink,
+          color: primary ? theme.color.onBrand : theme.color.ink,
           border: `1px solid ${primary ? theme.color.brand : theme.color.lineStrong}`,
         }}
       >

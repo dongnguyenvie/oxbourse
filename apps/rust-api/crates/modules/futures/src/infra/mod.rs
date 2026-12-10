@@ -51,6 +51,35 @@ const MARKET_COLUMNS: &str = "symbol, base_code, settle_asset_id, settle_code, s
      'maxLeverage', b.max_leverage, 'mmrBps', b.mmr_bps) ORDER BY b.bracket), '[]'::json)::text \
      FROM futures_market_brackets b WHERE b.symbol = futures_markets.symbol) AS brackets";
 
+/// One symbol's last 24 hours.
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct Stats24hRow {
+    pub symbol: String,
+    pub price_change_pct: String,
+    pub high: String,
+    pub low: String,
+    pub volume: String,
+    pub quote_volume: String,
+}
+
+/// The last 24 hours of each symbol that traded in them, as of `now`.
+pub async fn stats_24h(conn: Conn<'_>, now: DateTime<Utc>) -> Result<Vec<Stats24hRow>, DbError> {
+    let mut guard = conn.acquire().await?;
+    sqlx::query_as(
+        "SELECT symbol, \
+         round(((array_agg(price ORDER BY id DESC))[1] / (array_agg(price ORDER BY id))[1] - 1) \
+             * 100, 2)::text AS price_change_pct, \
+         trim_scale(MAX(price))::text AS high, trim_scale(MIN(price))::text AS low, \
+         trim_scale(SUM(quantity))::text AS volume, \
+         trim_scale(SUM(quote_quantity))::text AS quote_volume \
+         FROM futures_trades WHERE created_at > $1 - interval '24 hours' AND adl_key IS NULL GROUP BY symbol",
+    )
+    .bind(now)
+    .fetch_all(&mut *guard)
+    .await
+    .map_err(DbError::from_sqlx)
+}
+
 /// Every market, by symbol.
 pub async fn markets(conn: Conn<'_>) -> Result<Vec<MarketRow>, DbError> {
     let mut guard = conn.acquire().await?;

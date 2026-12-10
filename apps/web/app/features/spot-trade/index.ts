@@ -19,4 +19,4 @@ export { default as MarketOverview } from './components/market-overview.vue';
 export { default as MarketPicker } from './components/market-picker.vue';
 export { default as MarketRow } from './components/market-row.vue';
 export { default as MarketTape } from './components/market-tape.vue';
-export { DIRECTION_CLASS, formatChangePct, splitSymbol } from './market-display';
+export { splitSymbol } from './market-display';
