@@ -40,7 +40,7 @@ impl UseCases {
         if interval.is_none() {
             bad.push(FieldError::new(
                 "query.interval",
-                "one of 1m, 5m, 15m, 1h, 4h, 1d",
+                "one of 15s, 1m, 5m, 15m, 1h, 4h, 1d",
             ));
         }
         let kind = input

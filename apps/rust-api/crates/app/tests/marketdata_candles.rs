@@ -39,7 +39,7 @@ async fn an_index_tick_returns_its_candle_of_every_interval() {
         .record_index_tick(&sample(base, "100.5"))
         .await
         .unwrap();
-    assert_eq!(first.len(), 6, "one candle per interval");
+    assert_eq!(first.len(), 7, "one candle per interval");
     let again = writer
         .record_index_tick(&sample(base + 1_000, "102"))
         .await

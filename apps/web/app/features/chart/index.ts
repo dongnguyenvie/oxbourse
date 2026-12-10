@@ -5,4 +5,4 @@
  */
 export { default as CandleChart } from './components/candle-chart.vue';
 export { CANDLE_INTERVALS } from './chart-types';
-export type { CandleInterval, CandleKind, ChartCandle } from './chart-types';
+export type { CandleInterval, CandleKind, ChartCandle, ChartMarker } from './chart-types';

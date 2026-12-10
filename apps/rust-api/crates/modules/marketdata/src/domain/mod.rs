@@ -36,6 +36,7 @@ impl Kind {
 /// A candle interval (MKD-10); every bucket starts at a multiple of its length on the UTC epoch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Interval {
+    S15,
     M1,
     M5,
     M15,
@@ -46,12 +47,21 @@ pub enum Interval {
 
 impl Interval {
     /// Every interval, shortest first.
-    pub const ALL: [Interval; 6] = [Self::M1, Self::M5, Self::M15, Self::H1, Self::H4, Self::D1];
+    pub const ALL: [Interval; 7] = [
+        Self::S15,
+        Self::M1,
+        Self::M5,
+        Self::M15,
+        Self::H1,
+        Self::H4,
+        Self::D1,
+    ];
 
-    /// The stored and wire name (`1m` … `1d`).
+    /// The stored and wire name (`15s` … `1d`).
     #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
+            Self::S15 => "15s",
             Self::M1 => "1m",
             Self::M5 => "5m",
             Self::M15 => "15m",
@@ -71,6 +81,7 @@ impl Interval {
     #[must_use]
     pub fn millis(self) -> i64 {
         match self {
+            Self::S15 => 15_000,
             Self::M1 => 60_000,
             Self::M5 => 300_000,
             Self::M15 => 900_000,
@@ -159,6 +170,7 @@ mod tests {
             assert_eq!(b % i.millis(), 0, "{}", i.as_str());
             assert!(b <= ts && ts < b + i.millis(), "{}", i.as_str());
         }
+        assert_eq!(Interval::S15.bucket(29_999), 15_000);
         assert_eq!(Interval::M1.bucket(60_000), 60_000);
         assert_eq!(Interval::M1.bucket(119_999), 60_000);
         assert_eq!(Interval::D1.bucket(86_399_999), 0);

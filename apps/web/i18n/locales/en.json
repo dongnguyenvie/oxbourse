@@ -1954,7 +1954,11 @@
       "INVALID_REQUEST": "Enter a stake with at most 6 decimals.",
       "RATE_LIMITED": "Paper funds can be claimed once every 24 hours."
     },
-    "asset": "USDT"
+    "asset": "USDT",
+    "chart": {
+      "lock": "Lock",
+      "settle": "Settle"
+    }
   },
   "faucet": {
     "banner": "Demo mode: test funds. Balances come from the faucet and have no value; withdrawals are off.",

@@ -45,6 +45,18 @@ const strike = computed(() => {
   return price ? Number(price) : null;
 });
 
+// XUI-3: candles short enough to watch a round move: 15s for 1m rounds, 1m for 5m rounds.
+const chartInterval = computed(() => (length.value === 1 ? '15s' : '1m'));
+
+const chartMarkers = computed(() => {
+  const round = rounds.liveRound.value;
+  if (!round) return [];
+  return [
+    { time: Date.parse(round.locksAt) / 1000, label: t('binary.chart.lock') },
+    { time: Date.parse(round.settlesAt) / 1000, label: t('binary.chart.settle') },
+  ];
+});
+
 async function onPlaced(order: Parameters<typeof orders.upsert>[0]) {
   orders.upsert(order);
   await account.refresh();
@@ -85,6 +97,9 @@ useHead({ title: () => t('app.trade.binary.detail.title', { symbol: base.value ?
         :symbol="symbol"
         kind="index"
         :intervals="[]"
+        :interval="chartInterval"
+        recent
+        :markers="chartMarkers"
         :strike="strike"
         :strike-title="$t('binary.round.strike')"
       />

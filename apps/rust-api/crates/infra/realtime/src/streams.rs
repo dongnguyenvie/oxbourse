@@ -30,7 +30,7 @@ pub const MAX_STREAMS_PER_SOCKET: usize = 64;
 const MAX_SYMBOL: usize = 32;
 
 /// Candle intervals of `candles.<symbol>.<interval>` and its index twin (MKD-10).
-pub const CANDLE_INTERVALS: [&str; 6] = ["1m", "5m", "15m", "1h", "4h", "1d"];
+pub const CANDLE_INTERVALS: [&str; 7] = ["15s", "1m", "5m", "15m", "1h", "4h", "1d"];
 
 /// How a stream behaves on a full client queue (MKD-21).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

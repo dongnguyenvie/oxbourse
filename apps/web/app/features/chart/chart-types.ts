@@ -1,8 +1,10 @@
 /** Candle intervals of MKD-10 (`candles` and the candle streams). */
 export const CANDLE_INTERVALS = ['1m', '5m', '15m', '1h', '4h', '1d'] as const;
-export type CandleInterval = (typeof CANDLE_INTERVALS)[number];
+/** `15s` is not in the switcher: only the binary chart asks for it (XUI-3). */
+export type CandleInterval = '15s' | (typeof CANDLE_INTERVALS)[number];
 
 export const CANDLE_INTERVAL_MS: Record<CandleInterval, number> = {
+  '15s': 15_000,
   '1m': 60_000,
   '5m': 300_000,
   '15m': 900_000,
@@ -22,6 +24,12 @@ export interface ChartCandle {
   low: number;
   close: number;
   volume: number;
+}
+
+/** A vertical line at a moment of time (UTC seconds), such as a round's settle time (XUI-3). */
+export interface ChartMarker {
+  time: number;
+  label: string;
 }
 
 /** History loaded per view, under the 1500 candles a `candles` window may hold (MKD-11). */
