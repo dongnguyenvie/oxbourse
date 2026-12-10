@@ -7,6 +7,7 @@
  * registration, anything that touches `process.server`): import those by path
  * where they are needed, so the barrel stays cheap and cycle-free.
  */
+export { default as WalletAddressBook } from './components/wallet-address-book.vue';
 export { default as WalletBalances } from './components/wallet-balances.vue';
 export { default as WalletDepositDialog } from './components/wallet-deposit-dialog.vue';
 export { default as WalletWithdrawDialog } from './components/wallet-withdraw-dialog.vue';

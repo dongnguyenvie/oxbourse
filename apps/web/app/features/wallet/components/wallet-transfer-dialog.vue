@@ -91,9 +91,9 @@ async function submit() {
 
       <form class="flex flex-col gap-4" @submit.prevent="submit">
         <div class="flex flex-col gap-2">
-          <Label>{{ $t('wallet.asset') }}</Label>
+          <Label for="wallet-transfer-asset">{{ $t('wallet.asset') }}</Label>
           <Select v-model="assetId">
-            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectTrigger id="wallet-transfer-asset"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem v-for="a in wallet.assets.value" :key="a.id" :value="a.id">
                 {{ a.code }}
@@ -104,9 +104,9 @@ async function submit() {
 
         <div class="grid grid-cols-2 gap-3">
           <div class="flex flex-col gap-2">
-            <Label>{{ $t('wallet.transfer.from') }}</Label>
+            <Label for="wallet-transfer-from">{{ $t('wallet.transfer.from') }}</Label>
             <Select :model-value="from" @update:model-value="(v: unknown) => pickFrom(v)">
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger id="wallet-transfer-from"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem v-for="type in WALLET_TYPES" :key="type" :value="type">
                   {{ $t(`wallet.types.${type}`) }}
@@ -115,9 +115,9 @@ async function submit() {
             </Select>
           </div>
           <div class="flex flex-col gap-2">
-            <Label>{{ $t('wallet.transfer.to') }}</Label>
+            <Label for="wallet-transfer-to">{{ $t('wallet.transfer.to') }}</Label>
             <Select :model-value="to" @update:model-value="(v: unknown) => pickTo(v)">
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger id="wallet-transfer-to"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem v-for="type in WALLET_TYPES" :key="type" :value="type">
                   {{ $t(`wallet.types.${type}`) }}

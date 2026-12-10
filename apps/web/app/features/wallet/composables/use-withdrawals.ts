@@ -3,12 +3,11 @@ import { createWithdrawal, myWithdrawals } from '~/core/api/__generated__/member
 import type { Withdrawal } from '~/core/api/__generated__/member/models';
 import { apiFailure, errorFailure, type ApiFailure } from '~/core/api/api-errors';
 import { ref } from 'vue';
+import { isWalletAddress } from '../wallet-rules';
 import type { WalletAsset } from '../wallet-types';
 
 const AMOUNT = /^\d+(\.\d+)?$/;
 const PAGE_SIZE = 20;
-/** WAL-20: a withdrawal address is `0x` and 40 hex digits (the API checks the checksum). */
-const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 
 export interface WithdrawInput {
   asset: WalletAsset;
@@ -31,6 +30,8 @@ export function useWithdrawals() {
   const loaded = ref(false);
   const submitting = ref(false);
   const failure = ref<ApiFailure | null>(null);
+  /** XUI-25: a failed read of the history, apart from a refused request of the form. */
+  const loadFailure = ref<ApiFailure | null>(null);
   let cursor: string | undefined;
   let key = crypto.randomUUID();
 
@@ -41,7 +42,7 @@ export function useWithdrawals() {
 
   async function page(after?: string) {
     loading.value = true;
-    failure.value = null;
+    loadFailure.value = null;
     try {
       const out = await myWithdrawals({ first: PAGE_SIZE, after });
       items.value = after ? [...items.value, ...out.data] : out.data;
@@ -49,7 +50,7 @@ export function useWithdrawals() {
       cursor = out.pageInfo.endCursor ?? undefined;
       loaded.value = true;
     } catch (e) {
-      failure.value = errorFailure(e);
+      loadFailure.value = errorFailure(e);
     } finally {
       loading.value = false;
     }
@@ -62,7 +63,7 @@ export function useWithdrawals() {
     failure.value = null;
     const text = input.amount.trim();
     const decimals = text.split('.')[1]?.length ?? 0;
-    if (!ADDRESS.test(input.address.trim())) {
+    if (!isWalletAddress(input.address)) {
       failure.value = apiFailure(ErrorCode.INVALID_ADDRESS);
       return false;
     }
@@ -98,5 +99,17 @@ export function useWithdrawals() {
     }
   }
 
-  return { items, hasMore, loading, loaded, submitting, failure, reset, refresh, loadMore, submit };
+  return {
+    items,
+    hasMore,
+    loading,
+    loaded,
+    submitting,
+    failure,
+    loadFailure,
+    reset,
+    refresh,
+    loadMore,
+    submit,
+  };
 }
