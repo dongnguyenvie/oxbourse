@@ -1565,6 +1565,21 @@
       },
       "signIn": "Sign in to trade.",
       "placed": "Order sent.",
+      "rejected": "The order was rejected: {reason}",
+      "rejectReasons": {
+        "duplicate_order": "An order with this client id is already open.",
+        "zero_size": "The quantity is too small.",
+        "zero_price": "The price must be above zero.",
+        "overflow": "The order is too large to place.",
+        "post_only_would_take": "A post-only order would take liquidity at this price.",
+        "fok_unfillable": "A fill-or-kill order could not be filled in full.",
+        "no_liquidity": "There is no liquidity for a market order.",
+        "deadline_passed": "The order arrived after its deadline.",
+        "unknown_symbol": "This market is not available.",
+        "malformed": "The order could not be read.",
+        "engine_unavailable": "The market is unavailable right now. Try again.",
+        "unknown": "The order was rejected."
+      },
       "issues": {
         "PRICE_REQUIRED": "Enter a price.",
         "QUANTITY_REQUIRED": "Enter a quantity.",
