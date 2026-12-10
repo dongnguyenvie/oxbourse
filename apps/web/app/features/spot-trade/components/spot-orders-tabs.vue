@@ -12,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/shared/ui/tabs';
 import type { SpotOrdersState } from '../composables/use-spot-orders';
 import type { TradeBalanceRow } from '../spot-trade-types';
+import MobileCardList from '~/shared/components/mobile-card-list.vue';
 
 /**
  * XUI-4: the tabs under the chart (mockup): open orders with cancel, order history, trade history
@@ -84,31 +85,31 @@ async function cancelAll() {
             v-if="orders.loaded.value && !orders.open.value.rows.length"
             :title="$t('spotTrade.orders.emptyOpen')"
           />
-          <ul v-else class="flex flex-col sm:hidden" data-testid="open-cards">
-            <li
-              v-for="o in orders.open.value.rows"
-              :key="o.orderId"
-              class="flex items-center justify-between gap-3 border-t border-border py-2 text-xs first:border-t-0"
-            >
-              <div class="flex min-w-0 flex-col gap-0.5">
-                <p>
-                  <span class="font-semibold" :class="sideClass(o.side)">{{
-                    $t(`spotTrade.form.side.${o.side}`)
-                  }}</span>
-                  {{ $t(`spotTrade.form.kind.${o.type}`) }}
-                  <span class="text-muted-foreground"
-                    >· {{ $t(`spotTrade.orders.statuses.${o.status}`) }}</span
-                  >
-                </p>
-                <p class="num">
-                  {{ o.quantity ?? o.quoteQuantity ?? '—' }} <span class="text-muted-foreground">@</span>
-                  {{ o.price ?? '—' }}
-                  <span class="text-muted-foreground"
-                    >({{ $t('spotTrade.orders.filled') }} {{ o.executedQuantity }})</span
-                  >
-                </p>
-                <p class="text-muted-foreground">{{ fmt.dateTime(o.createdAt) }}</p>
-              </div>
+          <MobileCardList
+            class="text-xs"
+            v-else
+            :items="orders.open.value.rows"
+            :item-key="(o) => o.orderId"
+            data-testid="open-cards"
+          >
+            <template #default="{ item: o }">
+              <p>
+                <span class="font-semibold" :class="sideClass(o.side)">{{
+                  $t(`spotTrade.form.side.${o.side}`)
+                }}</span>
+                {{ $t(`spotTrade.form.kind.${o.type}`) }}
+                <span class="text-muted-foreground">· {{ $t(`spotTrade.orders.statuses.${o.status}`) }}</span>
+              </p>
+              <p class="num">
+                {{ o.quantity ?? o.quoteQuantity ?? '—' }} <span class="text-muted-foreground">@</span>
+                {{ o.price ?? '—' }}
+                <span class="text-muted-foreground"
+                  >({{ $t('spotTrade.orders.filled') }} {{ o.executedQuantity }})</span
+                >
+              </p>
+              <p class="text-muted-foreground">{{ fmt.dateTime(o.createdAt) }}</p>
+            </template>
+            <template #action="{ item: o }">
               <Button
                 v-if="cancellable(o.status)"
                 type="button"
@@ -127,8 +128,8 @@ async function cancelAll() {
               >
                 {{ $t('spotTrade.orders.cancel') }}
               </Button>
-            </li>
-          </ul>
+            </template>
+          </MobileCardList>
           <div
             v-if="orders.loaded.value ? orders.open.value.rows.length : true"
             class="hidden overflow-x-auto sm:block"
@@ -200,33 +201,31 @@ async function cancelAll() {
             v-if="orders.loaded.value && !orders.history.value.rows.length"
             :title="$t('spotTrade.orders.emptyHistory')"
           />
-          <ul v-else class="flex flex-col sm:hidden" data-testid="history-cards">
-            <li
-              v-for="o in orders.history.value.rows"
-              :key="o.orderId"
-              class="flex items-center justify-between gap-3 border-t border-border py-2 text-xs first:border-t-0"
-            >
-              <div class="flex min-w-0 flex-col gap-0.5">
-                <p>
-                  <span class="font-semibold" :class="sideClass(o.side)">{{
-                    $t(`spotTrade.form.side.${o.side}`)
-                  }}</span>
-                  {{ $t(`spotTrade.form.kind.${o.type}`) }}
-                  <span class="text-muted-foreground"
-                    >· {{ $t(`spotTrade.orders.statuses.${o.status}`) }}</span
-                  >
-                </p>
-                <p class="num">
-                  {{ o.quantity ?? o.quoteQuantity ?? '—' }} <span class="text-muted-foreground">@</span>
-                  {{ o.price ?? '—' }}
-                  <span class="text-muted-foreground"
-                    >({{ $t('spotTrade.orders.filled') }} {{ o.executedQuantity }})</span
-                  >
-                </p>
-                <p class="text-muted-foreground">{{ fmt.dateTime(o.createdAt) }}</p>
-              </div>
-            </li>
-          </ul>
+          <MobileCardList
+            class="text-xs"
+            v-else
+            :items="orders.history.value.rows"
+            :item-key="(o) => o.orderId"
+            data-testid="history-cards"
+          >
+            <template #default="{ item: o }">
+              <p>
+                <span class="font-semibold" :class="sideClass(o.side)">{{
+                  $t(`spotTrade.form.side.${o.side}`)
+                }}</span>
+                {{ $t(`spotTrade.form.kind.${o.type}`) }}
+                <span class="text-muted-foreground">· {{ $t(`spotTrade.orders.statuses.${o.status}`) }}</span>
+              </p>
+              <p class="num">
+                {{ o.quantity ?? o.quoteQuantity ?? '—' }} <span class="text-muted-foreground">@</span>
+                {{ o.price ?? '—' }}
+                <span class="text-muted-foreground"
+                  >({{ $t('spotTrade.orders.filled') }} {{ o.executedQuantity }})</span
+                >
+              </p>
+              <p class="text-muted-foreground">{{ fmt.dateTime(o.createdAt) }}</p>
+            </template>
+          </MobileCardList>
           <div
             v-if="orders.loaded.value ? orders.history.value.rows.length : true"
             class="hidden overflow-x-auto sm:block"
@@ -276,12 +275,14 @@ async function cancelAll() {
             v-if="orders.loaded.value && !orders.trades.value.rows.length"
             :title="$t('spotTrade.orders.emptyTrades')"
           />
-          <ul v-else class="flex flex-col sm:hidden" data-testid="trade-cards">
-            <li
-              v-for="tr in orders.trades.value.rows"
-              :key="tr.id"
-              class="flex flex-col gap-0.5 border-t border-border py-2 text-xs first:border-t-0"
-            >
+          <MobileCardList
+            class="text-xs"
+            v-else
+            :items="orders.trades.value.rows"
+            :item-key="(tr) => tr.id"
+            data-testid="trade-cards"
+          >
+            <template #default="{ item: tr }">
               <p class="flex justify-between gap-2">
                 <span>
                   <span class="font-semibold" :class="sideClass(tr.side)">{{
@@ -302,8 +303,8 @@ async function cancelAll() {
                   {{ `${tr.fee} ${assetCodes[tr.feeAssetId] ?? ''}`.trim() }}</span
                 >
               </p>
-            </li>
-          </ul>
+            </template>
+          </MobileCardList>
           <div
             v-if="orders.loaded.value ? orders.trades.value.rows.length : true"
             class="hidden overflow-x-auto sm:block"

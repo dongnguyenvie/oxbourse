@@ -171,7 +171,8 @@ async function submit() {
     </div>
 
     <form class="flex flex-col gap-3" novalidate @submit.prevent="submit">
-      <div class="grid grid-cols-2 gap-2">
+      <!-- XUI-30: side by side only while each select still fits its longest label. -->
+      <div class="grid grid-cols-[repeat(auto-fit,minmax(12rem,1fr))] gap-2">
         <div class="flex flex-col gap-1">
           <Label for="spot-kind">{{ $t('spotTrade.form.type') }}</Label>
           <Select :model-value="draft.kind" @update:model-value="onKind">
