@@ -12,9 +12,7 @@ const repo = resolve(here, '../../..');
 // fixture carries the repo's copies, so the enum and code cases run against a tree that has them.
 const LIMIT_FILES = (() => {
   const src = readFileSync(join(here, 'check_enums', 'check-enums.mjs'), 'utf8');
-  const files = new Set(
-    [...src.matchAll(/'((?:packages|apps)\/[\w./-]+\.(?:ts|rs))'/g)].map((m) => m[1]),
-  );
+  const files = new Set([...src.matchAll(/'((?:packages|apps)\/[\w./-]+\.(?:ts|rs))'/g)].map((m) => m[1]));
   for (const [, f] of src.matchAll(/\[\s*'\w+',\s*'(domain\/[\w./-]+\.rs)'/g)) {
     files.add(`apps/rust-api/crates/modules/copytrading/src/${f}`);
   }
