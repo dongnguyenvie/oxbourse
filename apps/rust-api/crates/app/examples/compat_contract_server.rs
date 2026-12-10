@@ -106,6 +106,8 @@ async fn serve() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let mut accounts = Vec::new();
     for _ in 0..2 {
         let member = oxb_kernel_testkit::seed_user(&db, &oxb_kernel_testkit::email("compat")).await;
+        // a key works only for a member holding the current consent (ACC-27)
+        oxb_kernel_testkit::seed_consent(&db, &member).await;
         let member = Uuid::parse_str(&member)?;
         fund(&db, &ledger, member).await?;
         let key = |scopes: Vec<ApiKeyScope>| oxb_mod_apikeys::app::CreateApiKeyInput {

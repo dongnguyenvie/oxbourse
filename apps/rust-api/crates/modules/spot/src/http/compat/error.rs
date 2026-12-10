@@ -46,7 +46,10 @@ impl Fail {
 /// The documented code table (XAP-30): the native code → the compat code.
 pub fn compat_code(code: &str) -> i32 {
     match code {
-        codes::API_KEY_INVALID | codes::IP_NOT_ALLOWED | codes::SCOPE_REQUIRED => -2015,
+        codes::API_KEY_INVALID
+        | codes::IP_NOT_ALLOWED
+        | codes::SCOPE_REQUIRED
+        | codes::CONSENT_REQUIRED => -2015,
         codes::TIMESTAMP_OUT_OF_WINDOW => -1021,
         codes::SIGNATURE_INVALID | codes::SIGNATURE_REPLAY => -1022,
         codes::RATE_LIMITED => -1003,
@@ -78,6 +81,9 @@ fn compat_msg(code: &str, native: &str) -> String {
             "Account has insufficient balance for requested action.".into()
         }
         codes::SCOPE_REQUIRED => "You are not authorized to execute this request.".into(),
+        codes::CONSENT_REQUIRED => {
+            "Consent required: accept the current Terms and Privacy to use this API key.".into()
+        }
         codes::API_KEY_INVALID | codes::IP_NOT_ALLOWED => {
             "Invalid API-key, IP, or permissions for action.".into()
         }
