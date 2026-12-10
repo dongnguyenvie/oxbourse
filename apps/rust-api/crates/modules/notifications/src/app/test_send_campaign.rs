@@ -62,7 +62,7 @@ impl UseCases {
             json!({ "locale": locale }),
             &meta,
         )
-        .await;
+        .await?;
         Ok(())
     }
 }

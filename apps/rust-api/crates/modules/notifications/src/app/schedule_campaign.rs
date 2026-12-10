@@ -95,7 +95,7 @@ impl UseCases {
             }),
             &meta,
         )
-        .await;
+        .await?;
         self.campaign_view(id).await
     }
 }
