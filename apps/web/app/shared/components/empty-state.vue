@@ -11,7 +11,7 @@ withDefaults(defineProps<{ title: string; description?: string; icon?: Component
 
 <template>
   <div class="flex flex-col items-center px-6 py-16 text-center">
-    <span class="flex size-16 items-center justify-center rounded-full bg-primary/10 text-primary">
+    <span class="flex size-16 items-center justify-center rounded-full bg-primary/10 text-link">
       <component :is="icon" class="size-7" />
     </span>
     <p class="mt-4 text-base font-semibold text-foreground">{{ title }}</p>

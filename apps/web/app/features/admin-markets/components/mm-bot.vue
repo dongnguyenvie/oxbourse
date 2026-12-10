@@ -73,7 +73,7 @@ async function start() {
         <dt class="text-muted-foreground">{{ $t('admin.markets.mmBot.symbols') }}</dt>
         <dd class="font-mono">{{ bot.symbols.join(', ') || '—' }}</dd>
         <dt class="text-muted-foreground">{{ $t('admin.markets.mmBot.inventory') }}</dt>
-        <dd class="font-mono tabular-nums">
+        <dd class="num">
           <span v-if="!bot.inventory.length" class="font-sans text-muted-foreground">{{
             $t('admin.markets.mmBot.noInventory')
           }}</span>

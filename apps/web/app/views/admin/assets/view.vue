@@ -141,26 +141,22 @@ const shortAddress = (a?: string | null) => (a ? `${a.slice(0, 8)}…${a.slice(-
         <TableBody>
           <TableRow v-for="n in asset.networks" :key="n.id">
             <TableCell>
-              <div class="font-mono tabular-nums">{{ n.chainId }}</div>
+              <div class="num">{{ n.chainId }}</div>
               <div class="text-xs text-muted-foreground">{{ $t(`admin.assets.kind.${n.kind}`) }}</div>
             </TableCell>
             <TableCell class="hidden font-mono text-xs md:table-cell" :title="n.contractAddress ?? ''">{{
               shortAddress(n.contractAddress)
             }}</TableCell>
-            <TableCell class="text-right font-mono tabular-nums">{{ n.decimals }}</TableCell>
-            <TableCell class="text-right font-mono tabular-nums">{{
-              formatUnits(n.minDeposit, n.decimals)
-            }}</TableCell>
-            <TableCell class="hidden text-right font-mono tabular-nums lg:table-cell">{{
+            <TableCell class="text-right num">{{ n.decimals }}</TableCell>
+            <TableCell class="text-right num">{{ formatUnits(n.minDeposit, n.decimals) }}</TableCell>
+            <TableCell class="hidden text-right num lg:table-cell">{{
               formatUnits(n.minWithdraw, n.decimals)
             }}</TableCell>
-            <TableCell class="hidden text-right font-mono tabular-nums lg:table-cell">{{
+            <TableCell class="hidden text-right num lg:table-cell">{{
               n.maxWithdraw ? formatUnits(n.maxWithdraw, n.decimals) : '—'
             }}</TableCell>
-            <TableCell class="text-right font-mono tabular-nums">{{
-              formatUnits(n.withdrawFee, n.decimals)
-            }}</TableCell>
-            <TableCell class="text-right font-mono tabular-nums">{{ n.confirmations }}</TableCell>
+            <TableCell class="text-right num">{{ formatUnits(n.withdrawFee, n.decimals) }}</TableCell>
+            <TableCell class="text-right num">{{ n.confirmations }}</TableCell>
             <TableCell>
               <Switch
                 :model-value="n.depositEnabled"

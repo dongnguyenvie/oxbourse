@@ -84,8 +84,8 @@ export default defineNuxtConfig({
   // localStorage ('nuxt-color-mode'). Tokens in app/assets/css/main.css react to it.
   colorMode: {
     classSuffix: '',
-    preference: 'light',
-    fallback: 'light',
+    preference: 'dark',
+    fallback: 'dark',
   },
 
   // EN and VI from day one, EN by default. Public pages use `/` for English

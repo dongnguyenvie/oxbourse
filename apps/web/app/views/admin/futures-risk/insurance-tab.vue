@@ -67,7 +67,7 @@ onMounted(insurance.refresh);
           <TableCell class="whitespace-nowrap">{{ formatDateTime(r.createdAt) }}</TableCell>
           <TableCell>{{ formatEnum('admin.futuresRisk.enums.kind', r.kind) }}</TableCell>
           <TableCell class="font-mono text-xs">{{ r.reference ?? r.entryId }}</TableCell>
-          <TableCell class="text-right font-mono tabular-nums">{{ groupDigits(r.fundDelta) }}</TableCell>
+          <TableCell class="text-right num">{{ groupDigits(r.fundDelta) }}</TableCell>
         </TableRow>
       </TableBody>
     </Table>

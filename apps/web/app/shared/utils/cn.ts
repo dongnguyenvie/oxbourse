@@ -7,7 +7,7 @@ import { extendTailwindMerge } from 'tailwind-merge';
 const twMerge = extendTailwindMerge({
   extend: {
     theme: { text: ['4xs', '3xs', '2xs', '13', '15', '26', '28'] },
-    classGroups: { 'bg-image': ['bg-brand', 'bg-plum', 'bg-image-scrim', 'bg-like-gradient'] },
+    classGroups: { 'bg-image': ['bg-image-scrim'] },
   },
 });
 

@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, toRef, watch } from 'vue';
-import { navigateTo, useHead, useI18n } from '#imports';
+import { useHead, useI18n } from '#imports';
 import { toDisplay } from '@repo/core';
 import { useRealtimeEvent } from '~/core/api/realtime';
 import { useErrorMessage } from '~/core/api/composables/use-error-message';
-import { ROUTES } from '~/core/navigation/routes';
 import { CandleChart } from '~/features/chart';
 import { OrderBookPanel, RecentTradesPanel, useTicker } from '~/features/spot-market';
 import {
+  DIRECTION_CLASS,
+  MarketPicker,
   SpotOrderForm,
   SpotOrdersTabs,
   fetchDepthSnapshot,
+  formatChangePct,
   useSpotMarkets,
   useSpotOrders,
   type AssetFunds,
@@ -22,13 +24,13 @@ import EmptyState from '~/shared/components/empty-state.vue';
 import LoadError from '~/shared/components/load-error.vue';
 import { Badge } from '~/shared/ui/badge';
 import { Button } from '~/shared/ui/button';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~/shared/ui/select';
 import { Skeleton } from '~/shared/ui/skeleton';
 
 /**
  * XUI-4: the spot screen. Trade grid `[chart 1fr | book 288 | form 304]` with the order tabs
- * under the chart (mockup README); at 1100px the book and the form share a row under the chart,
- * under 760px it is one column with a sticky buy / sell bar that jumps to the form.
+ * under the chart and the market trades under the form; at 1100px the book and the form share a
+ * row under the chart, under 760px it is one column where tabs pick the chart, the book or the
+ * trades, with a sticky buy / sell bar that jumps to the form (web-shell *Trade screen*).
  */
 const props = defineProps<{ symbol: string }>();
 
@@ -46,6 +48,10 @@ const scale = computed(() => ({
   lotSize: market.value?.stepSize ?? '1',
 }));
 const ticker = useTicker(toRef(props, 'symbol'), scale);
+const change = computed(() => formatChangePct(ticker.change24hPct.value));
+/** The panel the mobile tabs show (under 760px); wider screens show all three. */
+const PANELS = ['chart', 'book', 'trades'] as const;
+const panel = ref<(typeof PANELS)[number]>('chart');
 
 function fundsOf(assetId: string | undefined): AssetFunds | null {
   const asset = wallet.assets.value.find((a) => a.id === assetId);
@@ -98,11 +104,6 @@ function onPlaced() {
   void orders.refresh();
   void wallet.refresh();
 }
-function pickMarket(value: unknown) {
-  if (typeof value === 'string' && value !== props.symbol) {
-    void navigateTo(ROUTES.app.tradeSpotDetail(value));
-  }
-}
 function jumpToForm(next: OrderSide) {
   side.value = next;
   document.getElementById('spot-order-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -110,48 +111,78 @@ function jumpToForm(next: OrderSide) {
 </script>
 
 <template>
-  <section class="trade-grid px-2 py-2 md:px-4">
-    <header
-      class="area-tk flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card px-3 py-2"
-    >
-      <Select :model-value="symbol" @update:model-value="pickMarket">
-        <SelectTrigger class="h-8 w-40 font-mono font-semibold" :aria-label="$t('spotTrade.market')">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem v-for="s in markets.symbols.value" :key="s" :value="s">{{ s }}</SelectItem>
-          <SelectItem v-if="!markets.symbols.value.includes(symbol)" :value="symbol">{{ symbol }}</SelectItem>
-        </SelectContent>
-      </Select>
+  <section class="trade-grid px-1 py-1 md:px-2">
+    <header class="area-tk flex flex-wrap items-center gap-x-6 gap-y-1 rounded-lg bg-card px-2 py-1.5">
+      <MarketPicker :symbol="symbol" :markets="markets.markets.value" />
       <template v-if="market">
-        <span class="font-mono text-lg font-semibold tabular-nums">{{
-          ticker.last.value ?? market.lastPrice ?? '—'
-        }}</span>
-        <span class="text-xs text-muted-foreground">{{ $t('spotTrade.lastPrice') }}</span>
+        <div class="flex flex-col">
+          <span
+            class="num text-xl leading-tight font-bold"
+            :class="change ? DIRECTION_CLASS[change.direction] : ''"
+            data-testid="spot-last-price"
+            >{{ ticker.last.value ?? market.lastPrice ?? '—' }}</span
+          >
+          <span class="text-2xs text-muted-foreground">{{ $t('spotTrade.lastPrice') }}</span>
+        </div>
+        <div class="flex flex-col">
+          <span
+            class="num text-13 font-medium"
+            :class="change ? DIRECTION_CLASS[change.direction] : 'text-muted-foreground'"
+            >{{ change?.label ?? '—' }}</span
+          >
+          <span class="text-2xs text-muted-foreground">{{ $t('spotTrade.overview.change') }}</span>
+        </div>
         <Badge v-if="market.status === 'HALTED'" variant="destructive">{{ $t('spotTrade.halted') }}</Badge>
       </template>
     </header>
 
+    <div
+      class="area-tb mobile-tabs border-b border-border bg-card px-3"
+      role="tablist"
+      :aria-label="$t('spotTrade.panels.label')"
+    >
+      <button
+        v-for="item in PANELS"
+        :key="item"
+        type="button"
+        role="tab"
+        class="-mb-px min-h-11 border-b-2 px-1 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        :class="
+          panel === item ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground'
+        "
+        :aria-selected="panel === item"
+        @click="panel = item"
+      >
+        {{ $t(`spotTrade.panels.${item}`) }}
+      </button>
+    </div>
+
     <LoadError
       v-if="markets.failure.value && !markets.loaded.value"
-      class="area-ch"
+      class="area-ch rounded-lg bg-card"
       :message="marketsError(markets.failure.value)"
       @retry="markets.refresh"
     />
     <EmptyState
       v-else-if="markets.loaded.value && !market"
-      class="area-ch"
+      class="area-ch rounded-lg bg-card"
       :title="$t('spotTrade.unknown')"
       :description="$t('spotTrade.unknownHint', { symbol })"
     />
     <Skeleton v-else-if="!market" class="area-ch h-96 rounded-lg" />
 
     <template v-else>
-      <div class="area-ch min-w-0">
+      <div class="area-ch min-w-0" :class="{ 'mobile-off': panel !== 'chart' }">
         <CandleChart :symbol="symbol" />
       </div>
-      <OrderBookPanel class="area-bk" :symbol="symbol" :scale="scale" :load-snapshot="fetchDepthSnapshot" />
-      <div class="area-fm flex min-w-0 flex-col gap-2">
+      <OrderBookPanel
+        class="area-bk"
+        :class="{ 'mobile-off': panel !== 'book' }"
+        :symbol="symbol"
+        :scale="scale"
+        :load-snapshot="fetchDepthSnapshot"
+      />
+      <div class="area-fm flex min-w-0 flex-col">
         <SpotOrderForm
           v-model:side="side"
           :market="tradeMarket ?? market"
@@ -160,8 +191,13 @@ function jumpToForm(next: OrderSide) {
           :signed-in="true"
           @placed="onPlaced"
         />
-        <RecentTradesPanel :symbol="symbol" :scale="scale" />
       </div>
+      <RecentTradesPanel
+        class="area-tr"
+        :class="{ 'mobile-off': panel !== 'trades' }"
+        :symbol="symbol"
+        :scale="scale"
+      />
       <SpotOrdersTabs
         class="area-bt"
         :orders="orders"
@@ -171,19 +207,11 @@ function jumpToForm(next: OrderSide) {
       />
     </template>
 
-    <div class="mobile-bar" role="group" :aria-label="$t('spotTrade.form.title')">
-      <Button
-        type="button"
-        class="h-10 bg-success text-success-foreground hover:bg-success/90"
-        @click="jumpToForm('BUY')"
-      >
+    <div class="area-mb mobile-bar" role="group" :aria-label="$t('spotTrade.form.title')">
+      <Button type="button" variant="buy" @click="jumpToForm('BUY')">
         {{ $t('spotTrade.form.side.BUY') }}
       </Button>
-      <Button
-        type="button"
-        class="h-10 bg-destructive text-destructive-foreground hover:bg-destructive/90"
-        @click="jumpToForm('SELL')"
-      >
+      <Button type="button" variant="sell" @click="jumpToForm('SELL')">
         {{ $t('spotTrade.form.side.SELL') }}
       </Button>
     </div>
@@ -193,13 +221,16 @@ function jumpToForm(next: OrderSide) {
 <style scoped>
 .trade-grid {
   display: grid;
-  gap: 6px;
+  gap: 4px;
   grid-template-columns: minmax(0, 1fr) 288px 304px;
-  grid-template-areas: 'tk tk tk' 'ch bk fm' 'bt bt fm';
+  grid-template-areas: 'tk tk tk' 'ch bk fm' 'bt bt tr';
   align-items: start;
 }
 .area-tk {
   grid-area: tk;
+}
+.area-tb {
+  grid-area: tb;
 }
 .area-ch {
   grid-area: ch;
@@ -210,31 +241,46 @@ function jumpToForm(next: OrderSide) {
 .area-fm {
   grid-area: fm;
 }
+.area-tr {
+  grid-area: tr;
+}
 .area-bt {
   grid-area: bt;
 }
+.area-mb {
+  grid-area: mb;
+}
+.mobile-tabs,
 .mobile-bar {
   display: none;
 }
 @media (max-width: 1100px) {
   .trade-grid {
     grid-template-columns: minmax(0, 1fr) 304px;
-    grid-template-areas: 'tk tk' 'ch ch' 'bk fm' 'bt bt';
+    grid-template-areas: 'tk tk' 'ch ch' 'bk fm' 'bt tr';
   }
 }
 @media (max-width: 760px) {
   .trade-grid {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'tk' 'ch' 'bk' 'fm' 'bt';
+    grid-template-areas: 'tk' 'tb' 'ch' 'bk' 'tr' 'fm' 'bt' 'mb';
+  }
+  .mobile-tabs {
+    display: flex;
+    gap: 20px;
+  }
+  .mobile-off {
+    display: none;
   }
   .mobile-bar {
     display: grid;
     position: sticky;
-    bottom: 0;
+    /* above the member app's bottom tab bar (h-16 plus the home-indicator inset) */
+    bottom: calc(4rem + env(safe-area-inset-bottom, 0px));
     z-index: 10;
     grid-template-columns: 1fr 1fr;
     gap: 8px;
-    padding: 8px 0 calc(8px + env(safe-area-inset-bottom, 0px));
+    padding: 8px 0;
     background: var(--background);
   }
 }

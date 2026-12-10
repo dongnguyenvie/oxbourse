@@ -14,9 +14,9 @@ onMounted(() => {
   <div
     v-if="faucet.enabled"
     role="status"
-    class="flex items-center justify-center gap-2 border-b border-border bg-muted px-4 py-2 text-center text-sm text-foreground"
+    class="flex items-center justify-center gap-2 border-b border-primary/25 bg-primary/10 px-4 py-2 text-center text-13 text-foreground"
   >
-    <FlaskConical class="size-4 shrink-0" aria-hidden="true" />
+    <FlaskConical class="size-4 shrink-0 text-link" aria-hidden="true" />
     <span>{{ $t('faucet.banner') }}</span>
   </div>
 </template>

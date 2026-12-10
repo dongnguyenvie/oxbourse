@@ -107,7 +107,7 @@ const signed = (minor: string) => (/^[1-9]/.test(minor) ? `+${formatMinor(minor)
 const pnlClass = (minor: string) =>
   minor.startsWith('-') ? 'text-destructive' : /^[1-9]/.test(minor) ? 'text-success' : '';
 const statusTone = (status: string) =>
-  status === 'open' ? 'plum' : status === 'settled' ? 'success' : status === 'void' ? 'danger' : 'muted';
+  status === 'open' ? 'accent' : status === 'settled' ? 'success' : status === 'void' ? 'danger' : 'muted';
 </script>
 
 <template>

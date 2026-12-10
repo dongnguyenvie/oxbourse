@@ -17,9 +17,8 @@ import {
  */
 
 /**
- * Admin theme on the Ember & Plum tokens (mockup section 06): header on
- * surface 2 with small extra-bold muted labels, plum-50 hover and selection,
- * plum accent, no outer border (the card around the grid draws it). Gridlines
+ * Admin theme on the oxbourse tokens: header on surface 2 with small bold
+ * muted labels, accent-surface hover and selection, gold accent, no outer border (the card around the grid draws it). Gridlines
  * stay on both axes: our cells are dense data, and without the lattice wide
  * tables lose their rows at a glance. Every value is a CSS variable, so dark
  * mode follows on its own.
@@ -31,7 +30,7 @@ export const adminGridTheme = themeQuartz.withParams({
   textColor: 'var(--foreground)',
   headerBackgroundColor: 'var(--secondary)',
   headerTextColor: 'var(--muted-foreground)',
-  headerFontWeight: 800,
+  headerFontWeight: 600,
   borderColor: 'var(--border)',
   wrapperBorder: false,
   wrapperBorderRadius: 0,

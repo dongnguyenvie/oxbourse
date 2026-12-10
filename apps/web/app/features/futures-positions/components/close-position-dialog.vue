@@ -53,11 +53,11 @@ async function confirm() {
         <dt class="text-muted-foreground">{{ $t('futuresPositions.col.side') }}</dt>
         <dd class="text-right">{{ $t(`futuresPositions.direction.${position.direction}`) }}</dd>
         <dt class="text-muted-foreground">{{ $t('futuresPositions.col.size') }}</dt>
-        <dd class="text-right font-mono tabular-nums">{{ position.quantity }}</dd>
+        <dd class="text-right num">{{ position.quantity }}</dd>
         <dt class="text-muted-foreground">{{ $t('futuresPositions.col.mark') }}</dt>
-        <dd class="text-right font-mono tabular-nums">{{ position.markPrice ?? '—' }}</dd>
+        <dd class="text-right num">{{ position.markPrice ?? '—' }}</dd>
         <dt class="text-muted-foreground">{{ $t('futuresPositions.col.pnl') }}</dt>
-        <dd class="text-right font-mono tabular-nums">{{ position.unrealizedPnl ?? '—' }}</dd>
+        <dd class="text-right num">{{ position.unrealizedPnl ?? '—' }}</dd>
       </dl>
       <SharedFormError :message="futuresError(actions.failure.value)" />
       <DialogFooter class="gap-2">
