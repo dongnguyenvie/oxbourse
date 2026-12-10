@@ -372,7 +372,7 @@ mod tests {
 
     impl Rig {
         async fn new(driver: &'static str) -> Option<Self> {
-            let mut rig = Self {
+            let rig = Self {
                 driver,
                 redis_prefix: format!("rbtest:{}:", uuid::Uuid::now_v7()),
                 pg_url: String::new(),
