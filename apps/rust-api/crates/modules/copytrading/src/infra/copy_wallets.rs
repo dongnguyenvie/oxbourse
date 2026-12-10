@@ -77,6 +77,22 @@ pub async fn count_open_of_copier(conn: Conn<'_>, copier_id: Uuid) -> Result<i64
     .map_err(DbError::from_sqlx)
 }
 
+/// The active wallets of the portfolio with their asset, by id (CPY-4 AUM and copiers).
+pub async fn active_of_portfolio(
+    conn: Conn<'_>,
+    portfolio_id: Uuid,
+) -> Result<Vec<(Uuid, Uuid)>, DbError> {
+    let mut guard = conn.acquire().await?;
+    sqlx::query_as(
+        "SELECT id, asset_id FROM copy_wallets WHERE portfolio_id = $1 AND status = 'active' \
+         ORDER BY id",
+    )
+    .bind(portfolio_id)
+    .fetch_all(&mut *guard)
+    .await
+    .map_err(DbError::from_sqlx)
+}
+
 /// How many wallets of the portfolio are not closed (CPY-3 `maxCopiers`).
 pub async fn count_open_of_portfolio(conn: Conn<'_>, portfolio_id: Uuid) -> Result<i64, DbError> {
     let mut guard = conn.acquire().await?;

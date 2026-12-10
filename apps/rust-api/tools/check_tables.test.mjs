@@ -53,6 +53,45 @@ test('check:structure reports a table no module owns', () => {
   assert.match(r.out, /table mystery has no owner/);
 });
 
+// crates/app is wiring only (OXB-15.26): an adapter that runs SQL on a module table, or reaches a
+// module's `infra`, fails; one that forwards to a module's `app` passes.
+const appCrate = (src) => ({
+  'crates/app/Cargo.toml': '[package]\nname = "oxb_app"\nversion = "0.0.0"\nedition = "2021"\n',
+  'crates/app/src/lib.rs': 'pub mod adapters;\n',
+  'crates/app/src/adapters.rs': src,
+});
+
+test('check:structure reports an oxb_app adapter that queries a module table', () => {
+  const r = run('check_structure', 'check-structure.mjs', {
+    'Cargo.toml': workspace(['app']),
+    'migrations/20261201000000_baseline.sql': BASELINE,
+    ...appCrate('const Q: &str = "SELECT created_at FROM users WHERE id = $1";\n'),
+  });
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, /crates\/app\/src\/adapters\.rs:1 queries table users, owned by users/);
+});
+
+test("check:structure reports an oxb_app adapter that reaches a module's infra", () => {
+  const r = run('check_structure', 'check-structure.mjs', {
+    'Cargo.toml': workspace(['app']),
+    'migrations/20261201000000_baseline.sql': BASELINE,
+    ...appCrate('use oxb_mod_ledger::infra::history::{self, BalanceFilter};\n'),
+  });
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, /adapters\.rs:1 {2}oxb_mod_ledger::infra/);
+});
+
+test('check:structure passes an oxb_app adapter that forwards to a module app layer', () => {
+  const r = run('check_structure', 'check-structure.mjs', {
+    'Cargo.toml': workspace(['app']),
+    'migrations/20261201000000_baseline.sql': BASELINE,
+    ...appCrate(
+      '// reads `users` through the users module\nuse oxb_mod_futures::app::accounts;\nuse oxb_infra_db::Db;\n',
+    ),
+  });
+  assert.equal(r.status, 0, r.out);
+});
+
 const userData = (cols) =>
   run('check_user_data', 'check-user-data.mjs', {
     'migrations/20261201000000_baseline.sql': `CREATE TABLE "spot_orders" (\n  "id" UUID,\n  ${cols}\n);\n`,
