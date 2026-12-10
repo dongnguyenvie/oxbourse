@@ -2,13 +2,12 @@
 //! inventory and kill switch.
 
 use oxb_kernel_core::AppError;
-use oxb_kernel_core::paging::PageInput;
 use rust_decimal::Decimal;
 use serde_json::json;
 use uuid::Uuid;
 
 use super::{Meta, MmSettings, UseCases};
-use crate::domain::Side;
+use crate::infra;
 
 /// The audit entity of the bot.
 pub const AUDIT_ENTITY_MM_BOT: &str = "MmBot";
@@ -40,15 +39,10 @@ impl UseCases {
     /// A database error.
     pub async fn admin_get_mm_bot(&self) -> Result<AdminMmBot, AppError> {
         let settings = self.mm.settings();
-        let mut inventory = Vec::new();
-        if let Some(member) = settings.member_id {
-            for symbol in &settings.symbols {
-                inventory.push(MmInventory {
-                    symbol: symbol.clone(),
-                    net_base: self.mm_net(member, symbol).await?.normalize().to_string(),
-                });
-            }
-        }
+        let inventory = match settings.member_id {
+            Some(member) => self.mm_inventory(member, &settings.symbols).await?,
+            None => Vec::new(),
+        };
         Ok(AdminMmBot {
             settings,
             inventory,
@@ -115,29 +109,29 @@ impl UseCases {
         self.admin_get_mm_bot().await
     }
 
-    async fn mm_net(&self, member: Uuid, symbol: &str) -> Result<Decimal, AppError> {
-        let mut net = Decimal::ZERO;
-        let mut input = PageInput {
-            first: 100,
-            after: None,
-        };
-        loop {
-            let page = self
-                .list_spot_my_trades(member, Some(symbol), &input)
-                .await?;
-            for t in &page.data {
-                let q: Decimal = t.quantity.parse().unwrap_or_default();
-                if t.side == Side::Buy.as_str() {
-                    net += q;
-                } else {
-                    net -= q;
-                }
-            }
-            if !page.page_info.has_next_page {
-                return Ok(net);
-            }
-            input.after = page.page_info.end_cursor;
-        }
+    /// The net position of `member` on each of `symbols`, in their order, from one aggregate
+    /// query; a market without a fill is 0, and a sum that is not a decimal is an error, never 0.
+    async fn mm_inventory(
+        &self,
+        member: Uuid,
+        symbols: &[String],
+    ) -> Result<Vec<MmInventory>, AppError> {
+        let sums = infra::net_base(self.db.conn(), member, symbols).await?;
+        symbols
+            .iter()
+            .map(|symbol| {
+                let net = match sums.iter().find(|(s, _)| s == symbol) {
+                    Some((_, text)) => Decimal::from_str_exact(text).map_err(|e| {
+                        AppError::internal(format!("mm bot inventory of {symbol}: {text}: {e}"))
+                    })?,
+                    None => Decimal::ZERO,
+                };
+                Ok(MmInventory {
+                    symbol: symbol.clone(),
+                    net_base: net.normalize().to_string(),
+                })
+            })
+            .collect()
     }
 }
 

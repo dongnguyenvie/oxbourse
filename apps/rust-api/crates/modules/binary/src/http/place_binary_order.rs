@@ -149,7 +149,15 @@ fn parse(member_id: &str, body: PlaceBinaryOrderRequest) -> Result<PlaceBinaryOr
     summary = "Place an Up/Down stake on an open round",
     security(("memberBearer" = [])),
     request_body = PlaceBinaryOrderRequest,
-    responses((status = 200, description = "OK", body = PlaceBinaryOrderResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed, oxb_kernel_http::openapi::RateLimited)
+    responses(
+        (status = 200, description = "OK", body = PlaceBinaryOrderResponse),
+        oxb_kernel_http::openapi::Unauthorized,
+        (status = 403, description = "CONSENT_REQUIRED", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        (status = 404, description = "No such round of the symbol: NOT_FOUND", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        (status = 409, description = "ROUND_NOT_OPEN, IDEMPOTENCY_CONFLICT (the key was used for another order)", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        (status = 422, description = "VALIDATION_FAILED, STAKE_OUT_OF_LIMITS (min and max in extra), BINARY_EXPOSURE_LIMIT, INSUFFICIENT_FUNDS", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::RateLimited
+    )
 )]
 pub(super) async fn place_binary_order(
     State(cases): State<Arc<UseCases>>,

@@ -30,7 +30,7 @@ export function useMmBot() {
     busy.value = false;
     actionFailure.value = result.failure;
     if (result.failure) return false;
-    bot.value = result.data;
+    bot.value = result.data.mmBot;
     return true;
   }
 

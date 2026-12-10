@@ -2,7 +2,7 @@ import {
   addWithdrawAddress,
   removeWithdrawAddress,
   setWithdrawWhitelist,
-  withdrawAddresses,
+  listWithdrawAddresses,
 } from '~/core/api/__generated__/member/wallet/wallet';
 import type { AddWithdrawAddressRequest, WithdrawAddress } from '~/core/api/__generated__/member/models';
 import { errorFailure, type ApiFailure } from '~/core/api/api-errors';
@@ -25,7 +25,7 @@ export function useWithdrawAddresses() {
     loading.value = true;
     loadFailure.value = null;
     try {
-      const out = await withdrawAddresses();
+      const out = await listWithdrawAddresses();
       enabled.value = out.whitelistEnabled;
       addresses.value = out.addresses;
       loaded.value = true;

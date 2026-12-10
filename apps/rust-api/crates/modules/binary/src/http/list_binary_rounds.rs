@@ -1,4 +1,4 @@
-//! `binaryRounds`: `GET /v1/binary/rounds` (BIN-16).
+//! `listBinaryRounds`: `GET /v1/binary/rounds` (BIN-16).
 
 use std::sync::Arc;
 
@@ -40,10 +40,10 @@ impl RoundStatusChoice {
     }
 }
 
-// The query of `binaryRounds`; an empty string is no filter.
+// The query of `listBinaryRounds`; an empty string is no filter.
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
-pub struct BinaryRoundsQuery {
+pub struct ListBinaryRoundsQuery {
     /// Page size
     #[serde(default = "default_first")]
     #[param(minimum = 1, maximum = 100, default = 20)]
@@ -119,7 +119,7 @@ impl From<RoundView> for BinaryRoundBody {
     }
 }
 
-// The response of `binaryRounds`: a page (ENG-61).
+// The response of `listBinaryRounds`: a page (ENG-61).
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[schema(as = PageBinaryRound)]
@@ -145,15 +145,15 @@ fn given(s: Option<String>) -> Option<String> {
 #[utoipa::path(
     get,
     path = "/binary/rounds",
-    operation_id = "binaryRounds",
+    operation_id = "listBinaryRounds",
     tag = "binary",
     summary = "Binary rounds, newest first: the next, the open one, then the history",
-    params(BinaryRoundsQuery),
+    params(ListBinaryRoundsQuery),
     responses((status = 200, description = "OK", body = PageBinaryRoundBody), oxb_kernel_http::openapi::ValidationFailed)
 )]
-pub(super) async fn binary_rounds(
+pub(super) async fn list_binary_rounds(
     State(cases): State<Arc<UseCases>>,
-    Query(q): Query<BinaryRoundsQuery>,
+    Query(q): Query<ListBinaryRoundsQuery>,
 ) -> HttpResult<Json<PageBinaryRoundBody>> {
     if !(1..=FIRST_MAX).contains(&q.first) {
         return Err(AppError::validation([FieldError::new(

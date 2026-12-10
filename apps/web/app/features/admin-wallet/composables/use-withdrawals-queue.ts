@@ -1,7 +1,7 @@
 import {
   adminApproveWithdrawal,
   adminRejectWithdrawal,
-  adminWithdrawals,
+  adminListWithdrawals,
 } from '~/core/api/__generated__/admin/admin-wallet/admin-wallet';
 import type { ApiFailure } from '~/core/api/api-errors';
 import { adminCall, useCursorPages } from '~/features/admin';
@@ -27,7 +27,7 @@ export function useWithdrawalsQueue() {
   async function load() {
     busy.value = true;
     const result = await adminCall(() =>
-      adminWithdrawals({
+      adminListWithdrawals({
         first: PAGE_SIZE,
         after: pages.after.value ?? undefined,
         status: status.value ?? undefined,

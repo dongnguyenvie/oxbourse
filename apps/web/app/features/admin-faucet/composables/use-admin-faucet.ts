@@ -35,7 +35,7 @@ export function useAdminFaucet() {
     loading.value = false;
     statsFailure.value = s.failure;
     assetsFailure.value = a.failure;
-    if (!s.failure) stats.value = s.data;
+    if (!s.failure) stats.value = s.data.stats;
     if (!a.failure) scales.value = Object.fromEntries(a.data.assets.map((x) => [x.code, x.scale]));
   }
 
@@ -44,7 +44,7 @@ export function useAdminFaucet() {
     const result = await adminCall(() => adminSetFaucetPaused({ paused }));
     busy.value = false;
     if (result.failure) return result.failure;
-    stats.value = result.data;
+    stats.value = result.data.stats;
     return null;
   }
 

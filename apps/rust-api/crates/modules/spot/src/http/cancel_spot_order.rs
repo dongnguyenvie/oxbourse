@@ -32,9 +32,14 @@ pub struct CancelSpotOrderPath {
     responses(
         (status = 200, description = "Cancelled", body = SpotOrderResponse),
         (status = 202, description = "Durable on the log, not answered yet: poll getSpotOrder (XAP-5)", body = SpotOrderResponse),
-        oxb_kernel_http::openapi::Unauthorized,
+        (status = 400, description = "A malformed signed request: BAD_REQUEST", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        (status = 401, description = "UNAUTHENTICATED, SESSION_REVOKED; a signed request: API_KEY_INVALID, TIMESTAMP_OUT_OF_WINDOW, SIGNATURE_INVALID, SIGNATURE_REPLAY", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        (status = 403, description = "CONSENT_REQUIRED; a signed request: IP_NOT_ALLOWED, SCOPE_REQUIRED", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::NotFound,
+        (status = 409, description = "The order is filled, cancelled or unknown: ORDER_NOT_OPEN", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
         oxb_kernel_http::openapi::ValidationFailed,
-        oxb_kernel_http::openapi::NotFound
+        oxb_kernel_http::openapi::RateLimited,
+        (status = 503, description = "ENGINE_UNAVAILABLE", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema)
     )
 )]
 pub(super) async fn cancel_spot_order(

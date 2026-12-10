@@ -6,7 +6,7 @@ import type {
 } from '~/core/api/__generated__/admin/models';
 import {
   adminBinaryPool,
-  adminBinaryRounds,
+  adminListBinaryRounds,
   adminBinarySymbols,
   adminUpdateBinarySymbol,
 } from '~/core/api/__generated__/admin/admin-binary/admin-binary';
@@ -69,7 +69,7 @@ export function useBinaryAdmin() {
   async function loadRounds() {
     roundsBusy.value = true;
     const result = await adminCall(() =>
-      adminBinaryRounds({
+      adminListBinaryRounds({
         first: PAGE_SIZE,
         after: roundPages.after.value ?? undefined,
         symbol: roundFilters.symbol ?? undefined,

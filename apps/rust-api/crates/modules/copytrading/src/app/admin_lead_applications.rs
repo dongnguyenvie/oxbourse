@@ -27,7 +27,7 @@ impl From<AdminApplicationRow> for AdminLeadApplication {
     }
 }
 
-/// What `adminLeadApplications` returns.
+/// What `adminListLeadApplications` returns.
 pub type AdminLeadApplications = Page<AdminLeadApplication>;
 
 pub(crate) fn position(cursor: &str) -> Result<Position, AppError> {
@@ -49,7 +49,7 @@ impl UseCases {
         self.require(
             admin,
             meta,
-            "adminLeadApplications",
+            "adminListLeadApplications",
             PermissionKey::ExchangeCopyWrite,
         )
         .await?;

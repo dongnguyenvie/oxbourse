@@ -1,4 +1,4 @@
-//! `adminWithdrawals`: `GET /v1/admin/wallet/withdrawals` (XAD-30).
+//! `adminListWithdrawals`: `GET /v1/admin/wallet/withdrawals` (XAD-30).
 
 use std::sync::Arc;
 
@@ -12,10 +12,10 @@ use super::WITHDRAW_APPROVE;
 use super::schemas::{AdminWithdrawal, WithdrawalStatusChoice, invalid};
 use crate::app::{AdminWithdrawalsInput, UseCases};
 
-// The query of `adminWithdrawals`.
+// The query of `adminListWithdrawals`.
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
-pub struct AdminWithdrawalsQuery {
+pub struct AdminListWithdrawalsQuery {
     /// Page size
     #[serde(default = "default_first")]
     #[param(minimum = 1, maximum = 100, default = 20)]
@@ -33,10 +33,10 @@ fn default_first() -> i64 {
     20
 }
 
-// The response of `adminWithdrawals`: a page (ENG-61).
+// The response of `adminListWithdrawals`: a page (ENG-61).
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct AdminWithdrawalsResponse {
+pub struct AdminListWithdrawalsResponse {
     data: Vec<AdminWithdrawal>,
     page_info: PageInfoBody,
 }
@@ -44,21 +44,21 @@ pub struct AdminWithdrawalsResponse {
 #[utoipa::path(
     get,
     path = "/admin/wallet/withdrawals",
-    operation_id = "adminWithdrawals",
+    operation_id = "adminListWithdrawals",
     tag = "admin-wallet",
     summary = "Withdrawals queue, oldest first",
     security(("adminBearer" = [])),
-    params(AdminWithdrawalsQuery),
-    responses((status = 200, description = "OK", body = AdminWithdrawalsResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed)
+    params(AdminListWithdrawalsQuery),
+    responses((status = 200, description = "OK", body = AdminListWithdrawalsResponse), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed)
 )]
-pub(super) async fn admin_withdrawals(
+pub(super) async fn admin_list_withdrawals(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
-    Query(q): Query<AdminWithdrawalsQuery>,
-) -> HttpResult<Json<AdminWithdrawalsResponse>> {
+    Query(q): Query<AdminListWithdrawalsQuery>,
+) -> HttpResult<Json<AdminListWithdrawalsResponse>> {
     cases
-        .require(&admin, &ctx, "adminWithdrawals", WITHDRAW_APPROVE)
+        .require(&admin, &ctx, "adminListWithdrawals", WITHDRAW_APPROVE)
         .await?;
     if !(1..=100).contains(&q.first) {
         return Err(invalid("query.first", "expected number between 1 and 100").into());
@@ -72,7 +72,7 @@ pub(super) async fn admin_withdrawals(
             },
         })
         .await?;
-    Ok(Json(AdminWithdrawalsResponse {
+    Ok(Json(AdminListWithdrawalsResponse {
         data: page.data.into_iter().map(Into::into).collect(),
         page_info: page.page_info.into(),
     }))
