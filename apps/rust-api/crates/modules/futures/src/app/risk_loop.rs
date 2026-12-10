@@ -185,12 +185,20 @@ impl UseCases {
             .await?;
         let mut shortfall = 0_i128;
         let mut outbox = Outbox::default();
-        let mut payments = event.payments.clone();
-        // lock the positions in member order
-        payments.sort_by_key(|p| p.member);
-        for p in &payments {
-            // a hedge member is paid on the side of the payment's direction (RSK-53)
+        // a hedge member is paid on the side of the payment's direction (RSK-53); the positions
+        // are locked by (member, side), the lock order of FUT-21
+        let mut payments = Vec::with_capacity(event.payments.len());
+        for p in &event.payments {
             let side = super::hedge::side_of_direction(&mut tx, p.member, p.long).await?;
+            payments.push((side, p));
+        }
+        payments.sort_by_key(|(side, p)| (p.member, *side));
+        let sides: super::hedge::SideLocks = payments
+            .iter()
+            .map(|(side, p)| ((p.member, *side), leverage))
+            .collect();
+        super::hedge::lock_sides(&mut tx, &market, &sides).await?;
+        for &(side, p) in &payments {
             let row = super::hedge::lock_side(&mut tx, p.member, &market, side, leverage).await?;
             let mut position = position_of(&row)?;
             let key = if side.is_hedge() {

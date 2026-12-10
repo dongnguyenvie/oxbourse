@@ -3,7 +3,7 @@ use uuid::Uuid;
 
 use super::gateway::position_of;
 use super::{FuturesPosition, UseCases};
-use crate::domain::MarginType;
+use crate::domain::{MarginType, PositionSide};
 use crate::infra;
 
 /// What `setFuturesMarginType` returns: the member's position on the symbol under its margin type.
@@ -19,11 +19,13 @@ pub struct SetFuturesMarginTypeInput {
 
 impl UseCases {
     /// Sets the member's margin type on a symbol (RSK-51): isolated (the default) or cross, for
-    /// every side of the symbol in hedge mode (RSK-53). Under the row locks of the member's
-    /// positions, which order placement takes too: refused with `MARGIN_TYPE_LOCKED` while the
-    /// member holds a position on any side or an open order (conditional ones included) on the
-    /// symbol. Setting the type the member already has changes nothing, so a
-    /// repeat answers the same (XAP-2: it moves no money).
+    /// every side of the symbol in hedge mode (RSK-53). Under the row locks of every side row of
+    /// the member's position on the symbol (`both`, or in hedge mode `long` and `short`, created
+    /// flat the first time), which an order placement takes too, so a hedge order on a flat side
+    /// and the change serialize: refused with `MARGIN_TYPE_LOCKED` while the member holds a
+    /// position on any side or an open order (conditional ones included) on the symbol. Setting
+    /// the type the member already has changes nothing, so a repeat answers the same (XAP-2: it
+    /// moves no money). The position returned is the one-way one, or in hedge mode the long side.
     ///
     /// # Errors
     /// `UNKNOWN_SYMBOL`, `MARGIN_TYPE_LOCKED`, a database error.
@@ -33,10 +35,28 @@ impl UseCases {
     ) -> Result<SetFuturesMarginType, AppError> {
         let market = self.market(&input.symbol).await?;
         let mut tx = self.db.begin().await?;
+        // every side row of the member and symbol (RSK-51): the sides of the member's mode, which
+        // an order placement locks too (created flat the first time), the mode row share-locked
+        // as placement does, then any other stored side, all by side (FUT-21)
+        let sides: &[PositionSide] =
+            if infra::hedge::share_dual_side(&mut tx, input.member_id).await? {
+                &[PositionSide::Long, PositionSide::Short]
+            } else {
+                &[PositionSide::Both]
+            };
         let default_leverage =
             i32::try_from(market.default_leverage()).map_err(AppError::internal)?;
-        let row = infra::lock_position(&mut tx, input.member_id, &market.symbol, default_leverage)
-            .await?;
+        let mut rows = Vec::with_capacity(sides.len());
+        for &side in sides {
+            rows.push(
+                super::hedge::lock_side(&mut tx, input.member_id, &market, side, default_leverage)
+                    .await?,
+            );
+        }
+        let row = rows
+            .into_iter()
+            .next()
+            .ok_or_else(|| AppError::internal("no position side locked"))?;
         let position = position_of(&row)?;
         let current = MarginType::of(
             infra::margin_type::is_cross(&mut tx, input.member_id, &market.symbol).await?,
@@ -67,6 +87,7 @@ impl UseCases {
         Ok(self
             .position_view(&market, &position, row.updated_at)
             .await?
+            .on_side(sides[0])
             .with_margin_type(input.margin_type))
     }
 }

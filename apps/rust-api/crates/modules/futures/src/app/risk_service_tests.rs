@@ -690,7 +690,9 @@ async fn an_unknown_close_of_a_closed_position_is_not_appended_again() {
     );
     let state = std::sync::Arc::new(tokio::sync::Mutex::new(liq));
 
-    // still open as stored: appended again (cancel and close)
+    // still open as stored: the close is appended again, never its CancelAll (OXB-15.5): the
+    // cancel was stored before the close, and a copy past the log's duplicate window would cancel
+    // the orders the member placed since
     super::risk_service::resend_unsent(
         &log,
         &state,
@@ -700,7 +702,16 @@ async fn an_unknown_close_of_a_closed_position_is_not_appended_again() {
     )
     .await
     .unwrap();
-    assert_eq!(log.last_seq(&cmd).await.unwrap(), 2);
+    assert_eq!(log.last_seq(&cmd).await.unwrap(), 1, "the close alone");
+    let mut reader = log.read(&cmd, 1).await.unwrap();
+    let stored = reader.next().await.unwrap().unwrap();
+    match oxb_engine_matching::codec::decode_command(&stored.payload, 1).unwrap() {
+        oxb_engine_matching::ShardCommand::Book {
+            command: oxb_engine_matching::Command::Place(order),
+            ..
+        } => assert_eq!(order.id, full[0].order_id),
+        other => panic!("not the close: {other:?}"),
+    }
     assert!(state.lock().await.symbols[AAA].unsent().is_empty());
 
     // the same close unknown again, its position now flat as stored: ended, nothing appended
@@ -720,7 +731,7 @@ async fn an_unknown_close_of_a_closed_position_is_not_appended_again() {
     )
     .await
     .unwrap();
-    assert_eq!(log.last_seq(&cmd).await.unwrap(), 2);
+    assert_eq!(log.last_seq(&cmd).await.unwrap(), 1);
     assert!(
         state.lock().await.symbols[AAA].sent.is_empty(),
         "the member is freed"
@@ -744,7 +755,7 @@ async fn an_unknown_close_of_a_closed_position_is_not_appended_again() {
     )
     .await
     .unwrap();
-    assert_eq!(log.last_seq(&cmd).await.unwrap(), 2);
+    assert_eq!(log.last_seq(&cmd).await.unwrap(), 1);
     let liq = state.lock().await;
     assert!(liq.symbols[AAA].sent.is_empty(), "the member is freed");
 }
