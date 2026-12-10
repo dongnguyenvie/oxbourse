@@ -6,7 +6,8 @@ use oxb_kernel_platform::{Deps, Module};
 use oxb_mod_wallet::{Providers, WalletModule};
 
 use crate::adapters::{
-    WalletAdmin, WalletAssets, WalletAuth, WalletLedger, WalletLedgerTrades, WalletUsers,
+    WalletAdmin, WalletAssets, WalletAuth, WalletFaucet, WalletLedger, WalletLedgerTrades,
+    WalletUsers,
 };
 
 pub(super) fn module(deps: &Deps) -> Box<dyn Module> {
@@ -19,6 +20,7 @@ pub(super) fn module(deps: &Deps) -> Box<dyn Module> {
             members: Arc::new(WalletUsers::new(deps)),
             trades: Arc::new(WalletLedgerTrades::new(deps)),
             staff: Arc::new(WalletAdmin),
+            faucet: Arc::new(WalletFaucet::new(deps)),
         },
     ))
 }

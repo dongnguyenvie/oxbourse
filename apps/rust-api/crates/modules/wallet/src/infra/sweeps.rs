@@ -168,7 +168,7 @@ impl SweepStore for PgStore {
             "INSERT INTO wallet_sweeps (id, kind, status, chain_id, network_id, asset_id, \
              deposit_index, deposit_address, from_address, to_address, value, balance_block, \
              nonce, gas_limit, max_fee_per_gas, tx_hash, signed_tx, created_at, updated_at) \
-             VALUES ($1, $2::wallet_sweep_kind, $3::wallet_sweep_status, $4, $5, $6, $7, \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, \
              lower($8), lower($9), lower($10), $11::numeric, $12, $13, $14, $15::numeric, $16, \
              $17, $18, $18)",
         )
@@ -209,7 +209,7 @@ impl SweepStore for PgStore {
              last_broadcast_error = $3, \
              broadcast_at = CASE WHEN $3::text IS NULL THEN $2 ELSE broadcast_at END, \
              status = CASE WHEN $3::text IS NULL AND status = 'signed' \
-                 THEN 'broadcast'::wallet_sweep_status ELSE status END, \
+                 THEN 'broadcast' ELSE status END, \
              updated_at = $2 WHERE id = $1",
         )
         .bind(id)
@@ -243,7 +243,7 @@ impl SweepStore for PgStore {
     ) -> Result<(), DbError> {
         let mut c = conn.acquire().await?;
         sqlx::query(
-            "UPDATE wallet_sweeps SET status = $2::wallet_sweep_status, gas_fee = $3::numeric, \
+            "UPDATE wallet_sweeps SET status = $2, gas_fee = $3::numeric, \
              gas_entry_id = $4, closed_at = $5, updated_at = $5 WHERE id = $1",
         )
         .bind(id)

@@ -4,12 +4,12 @@
 
 use oxb_infra_audit::AuditEvent;
 use oxb_kernel_core::enums::FaucetGrantSource;
-use oxb_kernel_core::{AppError, ids};
+use oxb_kernel_core::{AppError, day_start, ids};
 use oxb_kernel_money::Amount;
 use uuid::Uuid;
 
 use super::{GrantPosting, UseCases};
-use crate::domain::{Asset, Caps, Grant, check_caps, day_start, idempotency_conflict};
+use crate::domain::{Asset, Caps, Grant, check_caps, idempotency_conflict};
 
 /// A grant and whether it is the first result of a repeated key.
 #[derive(Debug, Clone, PartialEq, Eq)]
