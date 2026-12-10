@@ -4,7 +4,7 @@
 //! index of `INDEX_SYMBOLS` on the 250 ms grid and appends each tick to the index log on the
 //! process's event log ([`Deps::eventlog`], read back by binary rounds, BIN-20), records the index
 //! metrics, and fans each tick out to the candle writer of `oxb_mod_marketdata` (MKD-10) and the
-//! public streams `index.<symbol>` and `candles.<symbol>.<interval>` (MKD-25).
+//! public streams `index.<symbol>` and `candles.index.<symbol>.<interval>` (MKD-25).
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -193,7 +193,7 @@ async fn fan_out(
                 // MKD-25: the candle being built, as an item of the REST `candles` answer.
                 for (interval, c) in candles {
                     let frame = c.to_json();
-                    let stream = format!("candles.{}.{}", tick.symbol, interval.as_str());
+                    let stream = format!("candles.index.{}.{}", tick.symbol, interval.as_str());
                     if let Err(e) = streams.send_to_stream(&stream, &frame).await {
                         tracing::debug!(%stream, error = %e, "marketdata: candle frame not sent");
                     }

@@ -1,5 +1,5 @@
 //! `record_index_tick` of `oxb_mod_marketdata` returns the candle of each interval as it is after
-//! the tick (MKD-11), which the `marketdata` service sends on `candles.<symbol>.<interval>`
+//! the tick (MKD-11), which the `marketdata` service sends on `candles.index.<symbol>.<interval>`
 //! (MKD-25). Needs `TEST_DATABASE_URL` (migrated); skipped when unset.
 
 #![allow(clippy::unwrap_used)]
