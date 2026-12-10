@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue';
 import { useI18n } from '#imports';
 import { useErrorMessage } from '~/core/api/composables/use-error-message';
 import type { CopyWalletView } from '~/core/api/__generated__/member/models';
-import { errorFailure, type ApiFailure } from '~/core/api/api-errors';
+import type { ApiFailure } from '~/core/api/api-errors';
 import { pushAlert } from '~/core/shell/alerts-store';
 import SharedFormError from '~/shared/components/form-error.vue';
 import { Button } from '~/shared/ui/button';
@@ -20,7 +20,10 @@ import {
  * XUI-20: unfollow (`unfollowLeadTrader`, CPY-14, CPY-18): positions close at market or stay as the
  * member's own; any profit share due is settled first.
  */
-const props = defineProps<{ wallet: CopyWalletView; unfollow: (closePositions: boolean) => Promise<void> }>();
+const props = defineProps<{
+  wallet: CopyWalletView;
+  unfollow: (closePositions: boolean) => Promise<ApiFailure | null>;
+}>();
 const open = defineModel<boolean>('open', { required: true });
 
 const { t } = useI18n();
@@ -38,18 +41,11 @@ watch(open, (isOpen) => {
 
 async function submit() {
   saving.value = true;
-  failure.value = null;
-  try {
-    await props.unfollow(closePositions.value);
-    open.value = false;
-    pushAlert(t('copyDesk.unfollow.done', { nickname: props.wallet.portfolioNickname }), {
-      status: 'success',
-    });
-  } catch (e) {
-    failure.value = errorFailure(e);
-  } finally {
-    saving.value = false;
-  }
+  failure.value = await props.unfollow(closePositions.value);
+  saving.value = false;
+  if (failure.value) return;
+  open.value = false;
+  pushAlert(t('copyDesk.unfollow.done', { nickname: props.wallet.portfolioNickname }), { status: 'success' });
 }
 </script>
 

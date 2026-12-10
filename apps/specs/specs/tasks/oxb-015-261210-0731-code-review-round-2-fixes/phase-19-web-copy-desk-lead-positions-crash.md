@@ -3,18 +3,21 @@ title: "OXB-15.19 Web copy desk: lead positions crash, apply as lead, uncaught a
 id: OXB-15.19
 kind: phase
 plan: OXB-15
-status: todo
+status: done
 area: web
 model: sonnet
 brainstorm: no
 priority: P1
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-15-19
 blocked_by: [OXB-15.18]
 specs: [XUI-7, XUI-21, ENG-302, ENG-531]
 created: 2026-12-10
 updated: "2026-12-10"
 order: 19
+started: "2026-12-10"
+finished: "2026-12-10"
+minutes: 8
 ---
 
 # OXB-15.19 Web copy desk: lead positions crash, apply as lead, uncaught actions
@@ -66,3 +69,7 @@ Decimal display for decimal fields as `futures-positions-table.vue` does; an app
 
 ## Notes
 
+## Log
+
+- 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 8m: Lead positions show the decimal PnL; apply form on the lead desk (XUI-21 written); copy actions return ApiFailure|null; copy enums and limits in packages/core (Rust enum mirror, limits in check:enums); labels and table headers; earned total over every page. apps/web/tests/copy-desk.test.mjs 5/5 (fails before). gates:rust, gates:web, check:api:web, lint:spec pass; cargo test oxb_kernel_core 11 passed, no DB suite in the touched crate.
