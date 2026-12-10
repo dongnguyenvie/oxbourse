@@ -211,6 +211,11 @@ impl Config {
             "SPOT_PLACE_TTL_S",
             !self.engine.spot_place_ttl.is_zero(),
         );
+        positive(
+            errs,
+            "FUTURES_PLACE_TTL_S",
+            !self.engine.futures_place_ttl.is_zero(),
+        );
         for (var, bps) in [
             ("LIQ_FEE_BPS", self.engine.liq_fee_bps),
             ("LIQ_PARTIAL_BPS", self.engine.liq_partial_bps),
