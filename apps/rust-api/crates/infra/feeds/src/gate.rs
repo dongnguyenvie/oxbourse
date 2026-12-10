@@ -100,7 +100,9 @@ pub fn decode(text: &str) -> Result<Vec<Tick>> {
             .next()
             .and_then(|i| i.parse::<i64>().ok())
             .ok_or_else(|| FeedError::Protocol(format!("gate time {ms}")))?,
-        (None, Some(s)) => s * 1000,
+        (None, Some(s)) => s
+            .checked_mul(1000)
+            .ok_or_else(|| FeedError::Protocol(format!("gate time {s}")))?,
         (None, None) => return Err(FeedError::Protocol("gate: trade without time".into())),
     };
     Ok(vec![Tick {
@@ -221,6 +223,16 @@ mod tests {
             tick("ETHUSDT", "3200.55", 1_700_000_002_001),
             tick("ETHUSDT", "3200.60", 1_700_000_003_500),
         ]
+    }
+
+    /// MKD-27: a time in seconds too large for milliseconds is refused, not a panic.
+    #[test]
+    fn overflowing_time_is_refused() {
+        let msg = format!(
+            r#"{{"channel":"spot.trades","event":"update","result":{{"create_time":{},"currency_pair":"BTC_USDT","price":"1"}}}}"#,
+            i64::MAX
+        );
+        assert!(matches!(decode(&msg), Err(FeedError::Protocol(_))));
     }
 
     #[test]
