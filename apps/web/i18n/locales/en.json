@@ -1832,7 +1832,11 @@
     "mode": {
       "label": "Trading mode",
       "paper": "Paper",
-      "real": "Live"
+      "real": "Live",
+      "switchTo": {
+        "paper": "Switch to Paper",
+        "real": "Switch to Live"
+      }
     },
     "balance": {
       "binary": "Binary wallet",
