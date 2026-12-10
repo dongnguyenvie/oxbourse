@@ -7,15 +7,19 @@ import { CandleChart } from '~/features/chart';
 import { FuturesPositionsTable, useFuturesPositions } from '~/features/futures-positions';
 import {
   FuturesModeControls,
+  FuturesOpenOrders,
   FuturesOrderForm,
   MarketBrackets,
   fetchPerpDepth,
+  indexSymbolOf,
+  useFuturesLive,
   useFuturesModes,
+  useFuturesOpenOrders,
   usePerpMarkets,
   type PerpSide,
   type SettleFunds,
 } from '~/features/futures-trade';
-import { OrderBookPanel } from '~/features/spot-market';
+import { OrderBookPanel, useTicker } from '~/features/spot-market';
 import { useWallet } from '~/features/wallet';
 import EmptyState from '~/shared/components/empty-state.vue';
 import LoadError from '~/shared/components/load-error.vue';
@@ -23,13 +27,16 @@ import { Badge } from '~/shared/ui/badge';
 import { Button } from '~/shared/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~/shared/ui/select';
 import { Skeleton } from '~/shared/ui/skeleton';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/shared/ui/tabs';
 
 /**
  * XUI-5 / XUI-15: the futures screen at `/app/trade/futures/:symbol`. Spot's grid
  * `[chart 1fr | book 288 | form 304]` with the positions tab under the chart; the book is the spot
  * panel fed by `getFuturesDepth` and `depth.<symbol>` (FUT-20); under 760px one column with a
  * sticky long / short bar that jumps to the form. XUI-22: the margin type and position mode
- * controls above the form, the market's risk-limit tiers under it.
+ * controls above the form, the market's risk-limit tiers under it. XUI-23: the chart draws the
+ * underlying's index candles, the bottom tabs hold positions and open orders, and mark price, last
+ * price and the futures wallet update live.
  */
 const props = defineProps<{ symbol: string }>();
 
@@ -39,18 +46,40 @@ const markets = usePerpMarkets();
 const wallet = useWallet();
 const positions = useFuturesPositions();
 const modes = useFuturesModes(computed(() => props.symbol));
+const orders = useFuturesOpenOrders(() => props.symbol);
 const side = ref<PerpSide>('BUY');
+const tab = ref('positions');
 
-const market = computed(() => markets.market(props.symbol));
+const listed = computed(() => markets.market(props.symbol));
 const scale = computed(() => ({
-  tickSize: market.value?.tickSize ?? '1',
-  lotSize: market.value?.stepSize ?? '1',
+  tickSize: listed.value?.tickSize ?? '1',
+  lotSize: listed.value?.stepSize ?? '1',
 }));
+const symbolRef = computed(() => props.symbol);
+const ticker = useTicker(symbolRef, scale);
+const live = useFuturesLive(
+  symbolRef,
+  computed(() => scale.value.tickSize),
+  () => void wallet.refresh(),
+);
+/** The REST market with the newest mark and last price of the streams over it (XUI-8). */
+const market = computed(() =>
+  listed.value
+    ? {
+        ...listed.value,
+        markPrice: live.markPrice.value ?? listed.value.markPrice,
+        lastPrice: ticker.last.value ?? listed.value.lastPrice,
+      }
+    : null,
+);
 const funds = computed<SettleFunds | null>(() => {
   const asset = wallet.assets.value.find((a) => a.id === market.value?.settleAssetId);
   if (!asset) return null;
   return { code: asset.code, scale: asset.scale, availableMinor: wallet.availableMinor(asset.id, 'futures') };
 });
+const indexSymbol = computed(() =>
+  indexSymbolOf(props.symbol, market.value?.baseCode ?? '', funds.value?.code ?? null),
+);
 const positionLeverage = computed(
   () => positions.positions.value.find((p) => p.symbol === props.symbol)?.leverage ?? null,
 );
@@ -67,6 +96,7 @@ function onModesChanged() {
 }
 function onPlaced() {
   void positions.refresh();
+  void orders.refresh();
   void markets.refresh();
   void wallet.refresh();
 }
@@ -122,7 +152,8 @@ function jumpToForm(next: PerpSide) {
 
     <template v-else>
       <div class="area-ch min-w-0">
-        <CandleChart :symbol="symbol" />
+        <!-- MKD-30: a perp has no candles of its own; its chart is the underlying's index. -->
+        <CandleChart :symbol="indexSymbol" kind="index" />
       </div>
       <OrderBookPanel class="area-bk" :symbol="symbol" :scale="scale" :load-snapshot="fetchPerpDepth" />
       <div class="area-fm flex min-w-0 flex-col gap-2">
@@ -138,15 +169,26 @@ function jumpToForm(next: PerpSide) {
         />
         <MarketBrackets :market="market" :settle-code="funds?.code ?? ''" />
       </div>
-      <section class="area-bt min-w-0" :aria-label="$t('futuresTrade.positions')">
-        <FuturesPositionsTable
-          :state="positions"
-          :symbol="symbol"
-          :settle-code="funds?.code ?? ''"
-          :settle-scale="funds?.scale ?? 0"
-          :available-minor="funds?.availableMinor ?? 0n"
-          :signed-in="true"
-        />
+      <section class="area-bt min-w-0">
+        <Tabs v-model="tab">
+          <TabsList>
+            <TabsTrigger value="positions">{{ $t('futuresTrade.positions') }}</TabsTrigger>
+            <TabsTrigger value="orders">{{ $t('futuresTrade.orders.title') }}</TabsTrigger>
+          </TabsList>
+          <TabsContent value="positions">
+            <FuturesPositionsTable
+              :state="positions"
+              :symbol="symbol"
+              :settle-code="funds?.code ?? ''"
+              :settle-scale="funds?.scale ?? 0"
+              :available-minor="funds?.availableMinor ?? 0n"
+              :signed-in="true"
+            />
+          </TabsContent>
+          <TabsContent value="orders">
+            <FuturesOpenOrders :orders="orders" />
+          </TabsContent>
+        </Tabs>
       </section>
     </template>
 

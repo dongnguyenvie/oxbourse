@@ -39,13 +39,13 @@ const wallet = useWallet();
 const orders = useSpotOrders(() => props.symbol);
 const side = ref<OrderSide>('BUY');
 // The header price follows `ticker.<symbol>` (MKD-25); the REST price shows until the first frame.
-const ticker = useTicker(toRef(props, 'symbol'));
 
 const market = computed(() => markets.market(props.symbol));
 const scale = computed(() => ({
   tickSize: market.value?.tickSize ?? '1',
   lotSize: market.value?.stepSize ?? '1',
 }));
+const ticker = useTicker(toRef(props, 'symbol'), scale);
 
 function fundsOf(assetId: string | undefined): AssetFunds | null {
   const asset = wallet.assets.value.find((a) => a.id === assetId);

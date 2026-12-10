@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { LeaderboardPeriod } from '@repo/core';
 import type { LeadTrader } from '~/core/api/__generated__/member/models';
 import { useFormat } from '~/shared/composables/use-format';
 import { Card } from '~/shared/ui/card';
-import { LEADERBOARD_PERIODS, percent, trend, usdt } from '../copy-format';
+import { percent, trend, usdt } from '../copy-format';
 
 /**
  * XUI-18 (CPY-43): profile, stats per computed period, trading days, copiers, AUM and the
@@ -13,9 +14,9 @@ const props = defineProps<{ trader: LeadTrader }>();
 const fmt = useFormat();
 
 const stats = computed(() =>
-  LEADERBOARD_PERIODS.map((p) => props.trader.stats.find((s) => s.period === p)).filter(
-    (s): s is NonNullable<typeof s> => !!s,
-  ),
+  Object.values(LeaderboardPeriod)
+    .map((p) => props.trader.stats.find((s) => s.period === p))
+    .filter((s): s is NonNullable<typeof s> => !!s),
 );
 
 const W = 600;

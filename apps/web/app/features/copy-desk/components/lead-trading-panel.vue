@@ -7,7 +7,7 @@ import { Card } from '~/shared/ui/card';
 import { Input } from '~/shared/ui/input';
 import { Label } from '~/shared/ui/label';
 import { Checkbox } from '~/shared/ui/checkbox';
-import { trend, usdt } from '../copy-desk-format';
+import { decimalTrend } from '../lead-rules';
 import type { LeadDeskState, OrderForm } from '../composables/use-lead-desk';
 
 /**
@@ -27,9 +27,11 @@ const form = ref<OrderForm>({
 const message = computed(() => deskError(props.state.actionFailure.value));
 
 async function submit() {
-  if (await props.state.placeOrder({ ...form.value, reduceOnly: form.value.reduceOnly || props.suspended })) {
-    form.value.quantity = '';
-  }
+  const refused = await props.state.placeOrder({
+    ...form.value,
+    reduceOnly: form.value.reduceOnly || props.suspended,
+  });
+  if (!refused) form.value.quantity = '';
 }
 </script>
 
@@ -101,10 +103,23 @@ async function submit() {
       </p>
       <div v-else class="overflow-x-auto">
         <table class="w-full text-left text-sm">
+          <thead class="text-xs text-muted-foreground">
+            <tr>
+              <th class="py-1 pr-3">{{ $t('copyDesk.mirror.symbol') }}</th>
+              <th class="py-1 pr-3">{{ $t('copyDesk.lead.sideType') }}</th>
+              <th class="py-1 pr-3">{{ $t('copyDesk.lead.filled') }}</th>
+              <th class="py-1 pr-3">{{ $t('copyDesk.lead.price') }}</th>
+              <th class="py-1">
+                <span class="sr-only">{{ $t('copyDesk.lead.actions') }}</span>
+              </th>
+            </tr>
+          </thead>
           <tbody>
             <tr v-for="o in state.orders.value" :key="o.orderId" class="border-t">
               <td class="py-1 pr-3 font-mono">{{ o.symbol }}</td>
-              <td class="py-1 pr-3">{{ $t(`copyDesk.side.${o.side.toLowerCase()}`) }} {{ o.type }}</td>
+              <td class="py-1 pr-3">
+                {{ $t(`copyDesk.side.${o.side.toLowerCase()}`) }} · {{ $t(`copyDesk.orderType.${o.type}`) }}
+              </td>
               <td class="py-1 pr-3 font-mono tabular-nums">{{ o.executedQuantity }} / {{ o.quantity }}</td>
               <td class="py-1 pr-3 font-mono tabular-nums">{{ o.price ?? '-' }}</td>
               <td class="py-1 text-right">
@@ -129,20 +144,34 @@ async function submit() {
       </p>
       <div v-else class="overflow-x-auto">
         <table class="w-full text-left text-sm">
+          <thead class="text-xs text-muted-foreground">
+            <tr>
+              <th class="py-1 pr-3">{{ $t('copyDesk.mirror.symbol') }}</th>
+              <th class="py-1 pr-3">{{ $t('copyDesk.lead.direction') }}</th>
+              <th class="py-1 pr-3">{{ $t('copyDesk.mirror.quantity') }}</th>
+              <th class="py-1 pr-3">{{ $t('copyDesk.lead.entry') }}</th>
+              <th class="py-1 pr-3">{{ $t('copyDesk.lead.unrealized') }}</th>
+              <th class="py-1">
+                <span class="sr-only">{{ $t('copyDesk.lead.actions') }}</span>
+              </th>
+            </tr>
+          </thead>
           <tbody>
             <tr v-for="p in state.positions.value" :key="p.symbol" class="border-t">
               <td class="py-1 pr-3 font-mono">{{ p.symbol }}</td>
-              <td class="py-1 pr-3">{{ p.direction }} {{ p.leverage }}x</td>
+              <td class="py-1 pr-3">
+                {{ $t(`copyDesk.positionDirection.${p.direction}`) }} {{ p.leverage }}x
+              </td>
               <td class="py-1 pr-3 font-mono tabular-nums">{{ p.quantity }}</td>
               <td class="py-1 pr-3 font-mono tabular-nums">{{ p.entryPrice ?? '-' }}</td>
               <td
                 class="py-1 pr-3 font-mono tabular-nums"
                 :class="{
-                  'text-success': p.unrealizedPnl && trend(p.unrealizedPnl) === 'up',
-                  'text-destructive': p.unrealizedPnl && trend(p.unrealizedPnl) === 'down',
+                  'text-success': decimalTrend(p.unrealizedPnl) === 'up',
+                  'text-destructive': decimalTrend(p.unrealizedPnl) === 'down',
                 }"
               >
-                {{ p.unrealizedPnl ? usdt(p.unrealizedPnl) : '-' }}
+                {{ p.unrealizedPnl ?? '-' }}
               </td>
               <td class="py-1 text-right">
                 <Button
