@@ -56,7 +56,7 @@ impl From<Issued> for CreateFaucetTopupResponse {
         oxb_kernel_http::openapi::Unauthorized,
         (status = 403, description = "FAUCET_DISABLED, FAUCET_PAUSED, CONSENT_REQUIRED", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
         (status = 409, description = "IDEMPOTENCY_CONFLICT (the key was used for another grant)", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
-        (status = 422, description = "VALIDATION_FAILED, FAUCET_ASSET_UNAVAILABLE, FAUCET_LIMIT_EXCEEDED (limit and remaining in extra)", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        (status = 422, description = "VALIDATION_FAILED, FAUCET_ASSET_UNAVAILABLE, FAUCET_LIMIT_EXCEEDED (limitType perRequest or daily, limit and remaining today in extra)", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
         oxb_kernel_http::openapi::RateLimited
     )
 )]

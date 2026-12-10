@@ -24,7 +24,7 @@ test('index and trade candles have their own streams (MKD-25)', async () => {
   assert.equal(candleStreamName('BTCUSDT', '1m', 'market'), 'candles.BTCUSDT.1m');
   assert.match(
     read('app/features/chart/composables/use-candle-feed.ts'),
-    /candleStreamName\(symbol, interval, kind\)/,
+    /candleStreamName\(source\.symbol\(\), source\.interval\(\), kind\)/,
   );
   assert.match(read('app/views/app/trade/binary/[symbol]/view.vue'), /<CandleChart[^>]*kind="index"/);
   assert.match(read('app/views/app/trade/spot/[symbol]/view.vue'), /<CandleChart :symbol="symbol" \/>/);

@@ -19,7 +19,7 @@ use oxb_infra_realtime::{RealtimeError, StreamSender};
 use serde_json::json;
 
 use super::candle_fold::CandleFold;
-use super::view::{DepthSnapshot, MarketView, Ticker, Update};
+use super::view::{DepthSnapshot, MarketView, PublicTrade, Ticker, Update};
 
 /// Levels per side of a depth snapshot (MKD-10).
 pub const DEPTH_LEVELS: usize = 20;
@@ -63,6 +63,13 @@ impl MarketBoard {
     pub fn depth_snapshot(&self, symbol: &Symbol) -> Option<DepthSnapshot> {
         let views = self.views.lock().unwrap_or_else(PoisonError::into_inner);
         views.get(symbol).map(|v| v.snapshot(DEPTH_LEVELS))
+    }
+
+    /// The recent trades of `symbol`, oldest first (MKD-31); `None` for a symbol not seen yet.
+    #[must_use]
+    pub fn recent_trades(&self, symbol: &Symbol) -> Option<Vec<PublicTrade>> {
+        let views = self.views.lock().unwrap_or_else(PoisonError::into_inner);
+        views.get(symbol).map(MarketView::recent_trades)
     }
 
     /// The ticker of `symbol`.

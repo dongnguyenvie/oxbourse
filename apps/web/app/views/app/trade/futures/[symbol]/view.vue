@@ -19,7 +19,7 @@ import {
   type PerpSide,
   type SettleFunds,
 } from '~/features/futures-trade';
-import { OrderBookPanel, useTicker } from '~/features/spot-market';
+import { OrderBookPanel, RecentTradesPanel, useTicker } from '~/features/spot-market';
 import { useWallet } from '~/features/wallet';
 import EmptyState from '~/shared/components/empty-state.vue';
 import LoadError from '~/shared/components/load-error.vue';
@@ -163,6 +163,7 @@ function jumpToForm(next: PerpSide) {
         />
         <MarketBrackets :market="market" :settle-code="funds?.code ?? ''" />
       </div>
+      <RecentTradesPanel class="area-tr" :symbol="symbol" :scale="scale" />
       <section class="area-bt min-w-0">
         <Tabs v-model="tab">
           <TabsList>
@@ -210,7 +211,7 @@ function jumpToForm(next: PerpSide) {
   display: grid;
   gap: 6px;
   grid-template-columns: minmax(0, 1fr) 288px 304px;
-  grid-template-areas: 'tk tk tk' 'ch bk fm' 'bt bt fm';
+  grid-template-areas: 'tk tk tk' 'ch bk fm' 'bt tr fm';
   align-items: start;
 }
 .area-bk {
@@ -228,19 +229,22 @@ function jumpToForm(next: PerpSide) {
 .area-bt {
   grid-area: bt;
 }
+.area-tr {
+  grid-area: tr;
+}
 .mobile-bar {
   display: none;
 }
 @media (max-width: 1100px) {
   .trade-grid {
     grid-template-columns: minmax(0, 1fr) 304px;
-    grid-template-areas: 'tk tk' 'ch ch' 'bk fm' 'bt bt';
+    grid-template-areas: 'tk tk' 'ch ch' 'bk fm' 'tr fm' 'bt bt';
   }
 }
 @media (max-width: 760px) {
   .trade-grid {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'tk' 'ch' 'bk' 'fm' 'bt';
+    grid-template-areas: 'tk' 'ch' 'bk' 'tr' 'fm' 'bt';
   }
 }
 @media (max-width: 760px) {

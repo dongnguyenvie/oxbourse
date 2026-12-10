@@ -17,6 +17,7 @@ use oxb_mod_marketdata_port::{Book, DepthReader, DepthSnapshot};
 use super::UseCases;
 use super::candle_fold::{CandleFold, UnitsSource};
 use super::feed::{MarketBoard, Sinks, run_feed};
+use super::view::PublicTrade;
 
 /// The engine name of the spot event subjects (`evt.spot.<shard>`).
 const SPOT_ENGINE: &str = "spot";
@@ -76,6 +77,19 @@ impl Books {
             }
         }
         tasks
+    }
+
+    /// The recent trades of a spot or perp symbol, oldest first (MKD-31); empty while no feed
+    /// has seen the symbol. Spot and perp symbols never share a name, so one read serves both.
+    #[must_use]
+    pub fn recent_trades(&self, symbol: &Symbol) -> Vec<PublicTrade> {
+        [&self.spot, &self.perp]
+            .into_iter()
+            .find_map(|boards| {
+                let boards = boards.lock().unwrap_or_else(PoisonError::into_inner);
+                boards.values().find_map(|b| b.recent_trades(symbol))
+            })
+            .unwrap_or_default()
     }
 }
 

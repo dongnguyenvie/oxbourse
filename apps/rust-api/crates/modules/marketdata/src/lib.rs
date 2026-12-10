@@ -71,7 +71,7 @@ impl Module for MarketdataModule {
     }
 
     fn router(&self) -> ModuleRouter {
-        http::router(self.cases.clone())
+        http::router(self.cases.clone(), self.books.clone())
     }
 
     /// One feed per shard and engine (MKD-13, MKD-20, FUT-20).

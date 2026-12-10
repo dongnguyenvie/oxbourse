@@ -5,6 +5,8 @@ use std::time::Duration;
 use oxb_kernel_core::{AppError, codes};
 use oxb_kernel_money::Amount;
 
+use super::LimitType;
+
 /// 403 `FAUCET_DISABLED`: `DEMO_FAUCET_ENABLED` is off (FCT-1).
 pub fn faucet_disabled() -> AppError {
     AppError::forbidden(codes::FAUCET_DISABLED, "the demo faucet is off")
@@ -24,15 +26,17 @@ pub fn asset_unavailable() -> AppError {
     )
 }
 
-/// 422 `FAUCET_LIMIT_EXCEEDED` with the cap hit and what is left of it, as digit strings (FCT-10).
-pub fn limit_exceeded(limit: Amount, remaining: Amount) -> AppError {
-    AppError::new(
-        422,
-        codes::FAUCET_LIMIT_EXCEEDED,
-        "the amount is above the faucet limit",
-    )
-    .with_extra("limit", limit.to_string())
-    .with_extra("remaining", remaining.to_string())
+/// 422 `FAUCET_LIMIT_EXCEEDED` (FCT-10): `limitType` the cap hit (`perRequest` or `daily`),
+/// `limit` that cap and `remaining` what may still be issued today, as digit strings.
+pub fn limit_exceeded(hit: LimitType, limit: Amount, remaining: Amount) -> AppError {
+    let message = match hit {
+        LimitType::PerRequest => "the amount is above the faucet limit per top-up",
+        LimitType::Daily => "the amount is above what is left of the faucet daily limit",
+    };
+    AppError::new(422, codes::FAUCET_LIMIT_EXCEEDED, message)
+        .with_extra("limitType", hit.as_str())
+        .with_extra("limit", limit.to_string())
+        .with_extra("remaining", remaining.to_string())
 }
 
 /// 409 `IDEMPOTENCY_CONFLICT`: the key was used for another grant (LED-20).

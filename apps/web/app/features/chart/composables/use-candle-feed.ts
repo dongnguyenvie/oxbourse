@@ -15,47 +15,44 @@ interface CandleFeedSource {
 
 interface CandleFeedHandlers {
   /** The whole history of the current view, oldest first; replaces what the chart shows. */
-  onHistory: (candles: ChartCandle[], kind: CandleKind) => void;
+  onHistory: (candles: ChartCandle[]) => void;
   /** A live candle: the open one updated, or the next one (the chart's `update`). */
-  onCandle: (candle: ChartCandle, kind: CandleKind) => void;
+  onCandle: (candle: ChartCandle) => void;
 }
 
 /**
  * History plus live candles of one symbol and interval (XUI-2, XUI-8). A change of symbol,
- * interval or kind loads that history again and moves the stream subscription; a reconnect
+ * interval or kind loads that history again and moves the stream subscriptions; a reconnect
  * refetches the history, since the stream does not replay what it missed (MKD-21 conflates).
  * Frames that arrive while history loads are held and applied after it, so none is lost.
- * A market view with no trades yet follows the index candles instead (`shownKind`), and loads
- * its own again on the first trade candle.
+ * A market view follows the index stream too: its candle stands for a time without trades.
  */
 export function useCandleFeed(source: CandleFeedSource, handlers: CandleFeedHandlers) {
   const loading = ref(false);
   const failure = ref<ApiFailure | null>(null);
-  /** The kind on the chart: the one asked for, or `index` while a market has no trades. */
-  const shownKind = ref<CandleKind>(source.kind());
+  /** Some candles on a market chart come from the index (the chart says so). */
+  const indexFilled = ref(false);
   let generation = 0;
-  let stopStream: (() => void) | null = null;
-  let stopIndexStream: (() => void) | null = null;
+  let stopStreams: (() => void)[] = [];
   let held: { kind: CandleKind; candle: ChartCandle }[] | null = null;
+  let traded = new Set<number>();
   let lastTime = 0;
 
   function apply(kind: CandleKind, candle: ChartCandle) {
-    if (kind !== shownKind.value) {
-      // The first trade of a market that showed the index: load its own candles.
-      if (kind === 'market' && source.kind() === 'market') void refresh();
-      return;
-    }
+    const fill = source.kind() === 'market' && kind === 'index';
+    // A time the market traded in keeps its own candle (XUI-2).
+    if (fill && traded.has(candle.time)) return;
     // The chart rejects a candle older than its last one; a stale frame is dropped.
     if (candle.time < lastTime) return;
     lastTime = candle.time;
-    handlers.onCandle(candle, kind);
+    if (kind === 'market') traded.add(candle.time);
+    if (fill) indexFilled.value = true;
+    handlers.onCandle(candle);
   }
 
   function subscribe(kind: CandleKind, onReconnect?: () => void) {
-    const symbol = source.symbol();
-    const interval = source.interval();
     return useRealtimeStream(
-      candleStreamName(symbol, interval, kind),
+      candleStreamName(source.symbol(), source.interval(), kind),
       (data) => {
         const candle = toChartCandle(data);
         if (!candle) return;
@@ -66,37 +63,25 @@ export function useCandleFeed(source: CandleFeedSource, handlers: CandleFeedHand
     );
   }
 
-  function stopStreams() {
-    stopStream?.();
-    stopIndexStream?.();
-    stopStream = null;
-    stopIndexStream = null;
-  }
-
-  /** The index stream runs beside the market one only while the index stands in for it. */
-  function followIndex(follow: boolean) {
-    if (follow) stopIndexStream ??= subscribe('index');
-    else {
-      stopIndexStream?.();
-      stopIndexStream = null;
-    }
+  function unsubscribe() {
+    stopStreams.forEach((stop) => stop());
+    stopStreams = [];
   }
 
   async function refresh() {
     const mine = ++generation;
     const symbol = source.symbol();
     const interval = source.interval();
-    const kind = source.kind();
     loading.value = true;
     failure.value = null;
     held = [];
     try {
-      const history = await loadCandleHistory(kind, (k) => fetchCandleHistory(symbol, interval, k));
+      const history = await loadCandleHistory(source.kind(), (k) => fetchCandleHistory(symbol, interval, k));
       if (mine !== generation) return;
-      shownKind.value = history.kind;
-      followIndex(history.kind !== kind);
-      lastTime = history.candles.length ? history.candles[history.candles.length - 1]!.time : 0;
-      handlers.onHistory(history.candles, history.kind);
+      traded = history.traded;
+      indexFilled.value = history.indexFilled;
+      lastTime = history.candles.at(-1)?.time ?? 0;
+      handlers.onHistory(history.candles);
     } catch (error) {
       if (mine !== generation) return;
       failure.value = errorFailure(error);
@@ -105,8 +90,7 @@ export function useCandleFeed(source: CandleFeedSource, handlers: CandleFeedHand
         const queued = held ?? [];
         held = null;
         loading.value = false;
-        // A held trade candle the loaded history missed is picked up by the next trade frame.
-        queued.filter((f) => f.kind === shownKind.value).forEach((f) => apply(f.kind, f.candle));
+        queued.forEach((f) => apply(f.kind, f.candle));
       }
     }
   }
@@ -114,9 +98,12 @@ export function useCandleFeed(source: CandleFeedSource, handlers: CandleFeedHand
   watch(
     () => [source.symbol(), source.interval(), source.kind()] as const,
     ([, , kind]) => {
-      stopStreams();
-      shownKind.value = kind;
-      stopStream = subscribe(kind, () => void refresh());
+      unsubscribe();
+      traded = new Set();
+      lastTime = 0;
+      indexFilled.value = false;
+      stopStreams = [subscribe(kind, () => void refresh())];
+      if (kind === 'market') stopStreams.push(subscribe('index'));
       void refresh();
     },
     { immediate: true },
@@ -124,8 +111,8 @@ export function useCandleFeed(source: CandleFeedSource, handlers: CandleFeedHand
 
   onScopeDispose(() => {
     generation += 1;
-    stopStreams();
+    unsubscribe();
   });
 
-  return { loading, failure, refresh, shownKind };
+  return { loading, failure, refresh, indexFilled };
 }

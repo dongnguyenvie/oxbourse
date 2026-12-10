@@ -3,17 +3,23 @@
 //! under `/v1`.
 
 mod candles;
+mod list_recent_trades;
 
 use std::sync::Arc;
 
 use oxb_kernel_http::{ModuleRouter, OpenApiRouter, routes};
 
-use crate::app::UseCases;
+use crate::app::{Books, UseCases};
 
-/// The module's routes and their contract, the use cases applied as state.
-pub fn router(cases: Arc<UseCases>) -> ModuleRouter {
+/// The module's routes and their contract, the use cases and the books applied as state.
+pub fn router(cases: Arc<UseCases>, books: Arc<Books>) -> ModuleRouter {
     OpenApiRouter::new()
         .routes(routes!(candles::candles))
         // gen:operations
         .with_state(cases)
+        .merge(
+            OpenApiRouter::new()
+                .routes(routes!(list_recent_trades::list_recent_trades))
+                .with_state(books),
+        )
 }

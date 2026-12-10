@@ -1685,7 +1685,7 @@
     "interval": "Khung thời gian",
     "label": "Biểu đồ nến {symbol}",
     "retry": "Thử lại",
-    "indexUntilFirstTrade": "Chưa có giao dịch. Biểu đồ đang hiển thị giá chỉ số.",
+    "indexFill": "Khoảng thời gian không có giao dịch hiển thị giá chỉ số.",
     "intervals": {
       "1m": "1p",
       "5m": "5p",

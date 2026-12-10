@@ -1685,7 +1685,7 @@
     "interval": "Interval",
     "label": "{symbol} candlestick chart",
     "retry": "Retry",
-    "indexUntilFirstTrade": "No trades yet. The chart shows the index price.",
+    "indexFill": "Times without trades show the index price.",
     "intervals": {
       "1m": "1m",
       "5m": "5m",
