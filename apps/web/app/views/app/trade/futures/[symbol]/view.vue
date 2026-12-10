@@ -24,6 +24,7 @@ import { useWallet } from '~/features/wallet';
 import EmptyState from '~/shared/components/empty-state.vue';
 import LoadError from '~/shared/components/load-error.vue';
 import MarketStats24h from '~/shared/components/market-stats-24h.vue';
+import TradeOrderSheet from '~/shared/components/trade-order-sheet.vue';
 import { Badge } from '~/shared/ui/badge';
 import { Button } from '~/shared/ui/button';
 import { Skeleton } from '~/shared/ui/skeleton';
@@ -33,8 +34,8 @@ import { formatDecimal } from '~/shared/utils/format-amount';
 /**
  * XUI-5 / XUI-15: the futures screen at `/app/trade/futures/:symbol`. Spot's grid
  * `[chart 1fr | book 288 | form 304]` with the positions tab under the chart; the book is the spot
- * panel fed by `getFuturesDepth` and `depth.<symbol>` (FUT-20); under 760px one column with a
- * sticky long / short bar that jumps to the form. XUI-22: the margin type and position mode
+ * panel fed by `getFuturesDepth` and `depth.<symbol>` (FUT-20); under 760px one column, and the
+ * order form opens in a bottom sheet from a sticky long / short bar. XUI-22: the margin type and position mode
  * controls above the form, the market's risk-limit tiers under it. XUI-23: the chart draws the
  * underlying's index candles, the bottom tabs hold positions and open orders, and mark price, last
  * price and the futures wallet update live.
@@ -49,6 +50,8 @@ const positions = useFuturesPositions();
 const modes = useFuturesModes(computed(() => props.symbol));
 const orders = useFuturesOpenOrders(() => props.symbol);
 const side = ref<PerpSide>('BUY');
+/** The phone's order sheet. */
+const ordering = ref(false);
 const tab = ref('positions');
 
 const listed = computed(() => markets.market(props.symbol));
@@ -101,14 +104,15 @@ function onModesChanged() {
   void positions.refresh();
 }
 function onPlaced() {
+  ordering.value = false;
   void positions.refresh();
   void orders.refresh();
   void markets.refresh();
   void wallet.refresh();
 }
-function jumpToForm(next: PerpSide) {
+function openOrder(next: PerpSide) {
   side.value = next;
-  document.getElementById('futures-order-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  ordering.value = true;
 }
 </script>
 
@@ -152,15 +156,17 @@ function jumpToForm(next: PerpSide) {
       <OrderBookPanel class="area-bk" :symbol="symbol" :scale="scale" :load-snapshot="fetchPerpDepth" />
       <div class="area-fm flex min-w-0 flex-col gap-2">
         <FuturesModeControls :modes="modes" @changed="onModesChanged" />
-        <FuturesOrderForm
-          v-model:side="side"
-          :market="market"
-          :funds="funds"
-          :position-leverage="positionLeverage"
-          :signed-in="true"
-          :hedge="modes.hedge.value === true"
-          @placed="onPlaced"
-        />
+        <TradeOrderSheet v-model:open="ordering" :title="$t('futuresTrade.form.title')">
+          <FuturesOrderForm
+            v-model:side="side"
+            :market="market"
+            :funds="funds"
+            :position-leverage="positionLeverage"
+            :signed-in="true"
+            :hedge="modes.hedge.value === true"
+            @placed="onPlaced"
+          />
+        </TradeOrderSheet>
         <MarketBrackets :market="market" :settle-code="funds?.code ?? ''" />
       </div>
       <RecentTradesPanel class="area-tr" :symbol="symbol" :scale="scale" />
@@ -187,18 +193,20 @@ function jumpToForm(next: PerpSide) {
       </section>
     </template>
 
-    <div class="mobile-bar" role="group" :aria-label="$t('futuresTrade.form.title')">
+    <div v-if="market" class="mobile-bar" role="group" :aria-label="$t('futuresTrade.form.title')">
       <Button
         type="button"
         class="h-10 bg-success text-success-foreground hover:bg-success/90"
-        @click="jumpToForm('BUY')"
+        aria-haspopup="dialog"
+        @click="openOrder('BUY')"
       >
         {{ $t('futuresTrade.form.side.BUY') }}
       </Button>
       <Button
         type="button"
         class="h-10 bg-destructive text-destructive-foreground hover:bg-destructive/90"
-        @click="jumpToForm('SELL')"
+        aria-haspopup="dialog"
+        @click="openOrder('SELL')"
       >
         {{ $t('futuresTrade.form.side.SELL') }}
       </Button>

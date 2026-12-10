@@ -164,16 +164,23 @@ transactions on chain. The chain is used for:
 | | Single process | Cluster |
 | --- | --- | --- |
 | For | Demo, development, small install | Production |
-| Processes | `oxb_bin_single`: API, workers and engines together (`--mm-bot` adds the bot) | `oxb_bin_api --worker=false`, `oxb_bin_worker`, `oxb_bin_matching`, `oxb_bin_ledger_writer`, `oxb_bin_risk`, `oxb_bin_marketdata` |
+| Processes | `oxb_bin_single`: API, workers and engines together (`--mm-bot` adds the bot) | `oxb_bin_api --worker=false`, `oxb_bin_worker`, `oxb_bin_matching`, `oxb_bin_ledger_writer`, `oxb_bin_risk`, `oxb_bin_marketdata`, optionally `oxb_bin_mm_bot` |
 | Event log | In memory (default) or JetStream | JetStream (required) |
 | Cache, queue, pub/sub | In memory (default) or Redis | Redis (required) |
 | Engine snapshots | In memory, or S3 with JetStream | S3-compatible storage |
+
+The whole cluster runs from one compose file:
+
+```bash
+cp .env.deploy.example .env.deploy    # fill it in; its last block is a demo setup
+docker compose -f docker-compose.full-dev-deploy.yaml --env-file .env.deploy up -d --build
+```
 
 ```mermaid
 flowchart TB
     lb["Load balancer"] --> a1["API"] & a2["API"] & a3["API ..."]
     a1 & a2 & a3 --> bus[("Redis + NATS JetStream")]
-    bus --> w["Workers (one or more)"]
+    bus --> w["Worker"]
     bus --> m["Matching<br/>shard 0, shard 1, ..."]
     bus --> one["Ledger writer, risk,<br/>market data"]
     a1 & a2 & a3 & w & one --> pg[("Postgres<br/>system of record")]
@@ -181,16 +188,18 @@ flowchart TB
 
 **Scales horizontally**
 
-- **API**: stateless; add replicas behind a load balancer. Each one fans market streams out to its
-  own WebSocket clients.
-- **Workers**: add processes; they share one queue, and a scheduled job runs once per tick.
+- **API**: stateless; add replicas behind a load balancer. Each one keeps its own copy of the order
+  books for reads and fans market streams out to its own WebSocket clients.
+- **Matching**: one process per shard group (the compose file runs two, BTC and ETH).
 
 **Does not**
 
 - **One symbol's order book** has a single writer, which is what keeps matching deterministic.
   `ENGINE_SHARDS` (for example `BTCUSDT=0,ETHUSDT=1`) assigns symbols to shards and each book runs
   on its own thread; change the map only with the engine stopped.
-- **Ledger writer, risk and market data** are run as one process each.
+- **Worker, ledger writer, risk and market data** are run as one process each. The worker's queue
+  jobs can be shared by several processes, but it also publishes the market streams, which a second
+  one would send twice.
 - **Postgres** is a single system of record; scale it as you would any Postgres.
 
 When the engine falls behind, the API refuses new orders (`ENGINE_BUSY`) instead of queueing without
@@ -202,9 +211,9 @@ limit.
 | --- | --- |
 | [`docker-compose.yml`](docker-compose.yml) | `docker compose up --build`: the exchange API in one process with replayed prices and the bot, plus Postgres, Redis, NATS, MinIO, Mailpit, Prometheus and Grafana (no web app) |
 | [`docker-compose.dev.yml`](docker-compose.dev.yml) | Backing services for local development |
-| [`docker-compose.full-dev-deploy.yaml`](docker-compose.full-dev-deploy.yaml) | A starting point for a split API and worker deploy; it does not yet include JetStream or the engine processes that cluster mode needs |
+| [`docker-compose.full-dev-deploy.yaml`](docker-compose.full-dev-deploy.yaml) | The cluster: one container per service, with Postgres, Redis, NATS JetStream and MinIO (no web app) |
 | [`deploy/Dockerfile.demo`](deploy/Dockerfile.demo) | Single-process image |
-| [`apps/rust-api/Dockerfile`](apps/rust-api/Dockerfile) | API, worker and CLI image (engine binaries are not in it yet) |
+| [`apps/rust-api/Dockerfile`](apps/rust-api/Dockerfile) | Cluster image: API, worker, engines, market-maker bot and CLI |
 | [`deploy/Dockerfile.web`](deploy/Dockerfile.web) | Web app image |
 
 ## Repository layout
