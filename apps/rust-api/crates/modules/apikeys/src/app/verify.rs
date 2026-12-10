@@ -224,9 +224,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: OXB-15.37: unit: signed request checks in XAP-7 order, replay, limits, scope"]
-    fn verify_signed_rules() {}
-}
+// Tested in `crates/app/tests/apikeys_verify.rs` (OXB-15.37, XAP-7, ENG-442).

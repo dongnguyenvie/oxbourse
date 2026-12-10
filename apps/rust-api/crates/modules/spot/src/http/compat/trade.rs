@@ -254,9 +254,6 @@ pub async fn account(State(c): State<Arc<Compat>>, ctx: RequestContext, req: Req
     })))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: OXB-15.37: compat signed endpoints answer the widespread shapes (XAP-30)"]
-    fn signed_endpoints() {}
-}
+// Tested through the router with a running matching shard in
+// `crates/app/tests/engine_ops_http.rs`
+// (`the_spot_compat_signed_endpoints_answer_their_shapes`, OXB-15.37, XAP-30).

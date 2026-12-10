@@ -297,7 +297,112 @@ impl Market {
 
 #[cfg(test)]
 mod tests {
+    use std::str::FromStr;
+
+    use super::*;
+
+    fn d(s: &str) -> Decimal {
+        Decimal::from_str(s).unwrap()
+    }
+
+    /// A USDT perp with 6 decimals, tick 0.1, step 0.001, a 10 % band and 5 % slippage.
+    fn market() -> Market {
+        Market {
+            symbol: "BTCUSDTPERP".into(),
+            base_code: "BTC".into(),
+            settle_asset_id: Uuid::nil(),
+            settle_code: "USDT".into(),
+            settle_scale: 6,
+            tick_size: d("0.1"),
+            step_size: d("0.001"),
+            min_notional: d("5"),
+            price_band_bps: 1_000,
+            maker_fee_bps: 2,
+            taker_fee_bps: 5,
+            market_max_slippage_bps: 500,
+            brackets: Vec::new(),
+            status: MarketStatus::Trading,
+            last_price: None,
+        }
+    }
+
     #[test]
-    #[ignore = "test ticket: OXB-15.37: unit: perp market units, band and market caps (FUT-1, FUT-11, FUT-12)"]
-    fn market_units_and_caps() {}
+    fn market_units_band_and_market_caps() {
+        let m = market();
+        // FUT-1: a lot at one tick is 0.0001 USDT = 100 minor units
+        assert_eq!(m.spec().unwrap().quote_per_tick_lot, 100);
+        let mut coarse = market();
+        coarse.settle_scale = 3;
+        assert_eq!(coarse.spec(), Err(UnitError::NotWhole));
+        assert_eq!(m.ticks(d("100.3")), Some(1_003));
+        assert_eq!(m.ticks(d("100.35")), None);
+        assert_eq!(m.lots(d("0.002")), Some(2));
+        assert_eq!(m.lots(d("0.0025")), None);
+        assert_eq!(m.price(1_003), d("100.3"));
+        assert_eq!(m.quantity(2), d("0.002"));
+        assert_eq!(m.amount(-1_500_000), d("-1.5"));
+        assert_eq!(m.minor(d("1.5")), Some(1_500_000));
+        for bad in ["0", "-1", "0.0000001"] {
+            assert_eq!(m.minor(d(bad)), None, "{bad}");
+        }
+        // FUT-11: within 10 % of the reference; anything without one
+        assert!(m.in_band(d("90"), Some(d("100"))));
+        assert!(m.in_band(d("110"), Some(d("100"))));
+        assert!(!m.in_band(d("110.1"), Some(d("100"))));
+        assert!(!m.in_band(d("89.9"), Some(d("100"))));
+        assert!(m.in_band(d("1"), None));
+        // FUT-12: a buy caps at 100 x 1.10 x 1.05 = 115.5, a sell at 100 x 0.90 x 0.95 = 85.5
+        assert_eq!(m.market_cap(Side::Buy, d("100")), Some(1_155));
+        assert_eq!(m.market_cap(Side::Sell, d("100")), Some(855));
+        // rounded against the order: 101 gives 116.655 up and 86.355 down
+        assert_eq!(m.market_cap(Side::Buy, d("101")), Some(1_167));
+        assert_eq!(m.market_cap(Side::Sell, d("101")), Some(863));
+        assert_eq!(
+            m.market_cap(Side::Sell, d("0.1")),
+            Some(1),
+            "at least a tick"
+        );
+        for s in [
+            MarketStatus::Trading,
+            MarketStatus::ReduceOnly,
+            MarketStatus::Halted,
+        ] {
+            assert_eq!(MarketStatus::parse(s.as_str()), s);
+        }
+        assert_eq!(MarketStatus::parse("?"), MarketStatus::Halted);
+    }
+
+    #[test]
+    fn the_tier_table_sets_leverage_and_maintenance() {
+        // RSK-6: no stored brackets reads as the default one
+        let plain = market();
+        assert_eq!(plain.brackets(), [MarketBracket::DEFAULT]);
+        assert_eq!((plain.max_leverage(), plain.mmr_bps()), (20, 50));
+        assert_eq!(plain.default_leverage(), 10);
+        assert_eq!(plain.max_notional(20), None, "unbounded");
+        assert_eq!(plain.max_notional(21), Some(0), "no bracket allows it");
+        // RSK-50: floors and maintenance amounts keep the margin continuous at an edge
+        let mut m = market();
+        let bracket = |notional_cap, max_leverage, mmr_bps| MarketBracket {
+            notional_cap,
+            max_leverage,
+            mmr_bps,
+        };
+        m.brackets = vec![
+            bracket(Some(1_000_000), 5, 100),
+            bracket(Some(5_000_000), 3, 250),
+            bracket(None, 2, 500),
+        ];
+        let tiers = m.tiers();
+        let floors: Vec<i128> = tiers.iter().map(|t| t.notional_floor).collect();
+        assert_eq!(floors, [0, 1_000_000, 5_000_000]);
+        let amounts: Vec<i128> = tiers.iter().map(|t| t.maintenance_amount_bps).collect();
+        assert_eq!(amounts, [0, 150_000_000, 1_400_000_000]);
+        assert_eq!(tiers[2].number, 3);
+        assert_eq!(m.maintenance_amount(150_000_000), d("0.015"));
+        assert_eq!(m.max_notional(5), Some(1_000_000));
+        assert_eq!(m.max_notional(3), Some(5_000_000));
+        assert_eq!(m.max_notional(2), None);
+        assert_eq!(m.default_leverage(), 5);
+    }
 }

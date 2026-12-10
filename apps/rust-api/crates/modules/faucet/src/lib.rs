@@ -112,9 +112,5 @@ impl Module for FaucetModule {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: OXB-15.37: router exposes the operations of the module under tag faucet"]
-    fn router_operations() {}
-}
+// The operations and their tags are checked in `crates/app/tests/module_router_tags.rs`
+// (OXB-15.37, ENG-585).

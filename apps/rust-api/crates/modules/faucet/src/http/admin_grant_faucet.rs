@@ -100,9 +100,4 @@ pub(super) async fn admin_grant_faucet(
     Ok((StatusCode::CREATED, Json(out.into())))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: OXB-15.37: http: POST /v1/admin/faucet/grants answers its contract and the problem codes"]
-    fn admin_grant_faucet_http() {}
-}
+// Tested in `crates/app/tests/faucet_ops_http.rs` (OXB-15.37, ENG-442, ENG-444).

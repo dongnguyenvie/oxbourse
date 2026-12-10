@@ -1,5 +1,5 @@
 //! OXB-15.32 (ENG-441, ENG-444): the staff and member operations that had only a generated
-//! `test ticket` stub answer their contract through the real router: the success shape, 401 with
+//! placeholder answer their contract through the real router: the success shape, 401 with
 //! no token, 403 `PERMISSION_REQUIRED` for a staff role without the permission, and the refusals
 //! the contract lists (ENG-58, ENG-60, ENG-64, ENG-585).
 //!
@@ -333,6 +333,22 @@ async fn staff_switch_the_market_maker_and_the_faucet() {
             .await;
         assert_eq!(r.body["mmBot"]["killed"], killed, "{path}: {:?}", r.body);
         assert!(r.body["mmBot"]["enabled"].is_boolean() && r.body["mmBot"]["symbols"].is_array());
+        // a repeat is a no-op
+        let r = a.call("POST", path, Some(&admin.token), None).await;
+        assert_eq!(r.status, 200, "{path} twice: {:?}", r.body);
+    }
+    // the kill switch is audited once per change, never for a repeat (XAD-22)
+    for action in ["mm_bot.stop", "mm_bot.start"] {
+        let rows: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM admin_audit_events WHERE action = $1 AND entity_type = 'MmBot' \
+             AND actor_id::text = $2",
+        )
+        .bind(action)
+        .bind(admin.id.to_string())
+        .fetch_one(a.pool())
+        .await
+        .unwrap();
+        assert_eq!(rows, 1, "{action}");
     }
     // the faucet pause (FCT-4, FCT-5): the stats and the member status follow it
     let (_, member_token) = member(&a).await;

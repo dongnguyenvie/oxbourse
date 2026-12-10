@@ -475,7 +475,217 @@ pub fn place_result(id: u64, events: &[EngineEvent]) -> PlaceResult {
 
 #[cfg(test)]
 mod tests {
+    use std::str::FromStr;
+
+    use super::*;
+    use crate::domain::engine::Fill;
+    use crate::domain::market::MarketStatus;
+    use uuid::Uuid;
+
+    fn d(s: &str) -> Decimal {
+        Decimal::from_str(s).unwrap()
+    }
+
+    /// Tick 0.1, step 0.001, minimum 5, a 10 % band, 5 % slippage.
+    fn market() -> Market {
+        Market {
+            symbol: "BTCUSDTPERP".into(),
+            base_code: "BTC".into(),
+            settle_asset_id: Uuid::nil(),
+            settle_code: "USDT".into(),
+            settle_scale: 6,
+            tick_size: d("0.1"),
+            step_size: d("0.001"),
+            min_notional: d("5"),
+            price_band_bps: 1_000,
+            maker_fee_bps: 2,
+            taker_fee_bps: 5,
+            market_max_slippage_bps: 500,
+            brackets: Vec::new(),
+            status: MarketStatus::Trading,
+            last_price: None,
+        }
+    }
+
+    fn base(side: Side, order_type: OrderType) -> OrderRequest {
+        OrderRequest {
+            side,
+            order_type,
+            time_in_force: None,
+            price: None,
+            quantity: Some(d("1")),
+            reduce_only: false,
+            stop_price: None,
+            working_type: None,
+            close_position: false,
+            take_profit_price: None,
+            stop_loss_price: None,
+        }
+    }
+
+    fn limit(price: &str, quantity: &str) -> OrderRequest {
+        OrderRequest {
+            price: Some(d(price)),
+            quantity: Some(d(quantity)),
+            ..base(Side::Buy, OrderType::Limit)
+        }
+    }
+
+    fn check(r: &OrderRequest) -> Result<Checked, &'static str> {
+        r.check(&market(), Some(d("100"))).map_err(|e| e.code())
+    }
+
     #[test]
-    #[ignore = "test ticket: OXB-15.37: unit: perp order filters and place results (FUT-11, FUT-12, SPT-12)"]
-    fn order_rules() {}
+    fn a_limit_order_passes_the_filters() {
+        let ok = check(&limit("100", "1")).unwrap();
+        assert_eq!(
+            (ok.ticks, ok.lots, ok.tif, ok.stop_ticks),
+            (1_000, 1_000, TimeInForce::Gtc, None)
+        );
+        // FUT-11
+        for (price, quantity, code) in [
+            ("100.05", "1", codes::INVALID_TICK),
+            ("100", "0.0001", codes::INVALID_LOT),
+            ("100", "0.049", codes::MIN_NOTIONAL),
+            ("110.1", "1", codes::PRICE_BAND),
+        ] {
+            assert_eq!(check(&limit(price, quantity)), Err(code), "{price}");
+        }
+        let mut r = limit("100", "1");
+        r.price = None;
+        assert_eq!(check(&r), Err(codes::VALIDATION_FAILED));
+        let mut r = limit("100", "1");
+        r.quantity = None;
+        assert_eq!(check(&r), Err(codes::VALIDATION_FAILED));
+        let mut r = limit("100", "1");
+        r.stop_price = Some(d("100"));
+        assert_eq!(check(&r), Err(codes::VALIDATION_FAILED));
+        let mut r = limit("100", "1");
+        r.take_profit_price = Some(d("120"));
+        r.stop_loss_price = Some(d("80"));
+        let ok = check(&r).unwrap();
+        assert_eq!(
+            (ok.take_profit_ticks, ok.stop_loss_ticks),
+            (Some(1_200), Some(800))
+        );
+    }
+
+    #[test]
+    fn a_market_order_is_an_ioc_limit_at_its_cap() {
+        // FUT-12
+        let buy = check(&base(Side::Buy, OrderType::Market)).unwrap();
+        assert_eq!((buy.ticks, buy.tif), (1_155, TimeInForce::Ioc));
+        let sell = check(&base(Side::Sell, OrderType::Market)).unwrap();
+        assert_eq!(sell.ticks, 855);
+        let no_mark = base(Side::Buy, OrderType::Market).check(&market(), None);
+        assert_eq!(no_mark.unwrap_err().code(), codes::NO_MARK_PRICE);
+        let mut r = base(Side::Buy, OrderType::Market);
+        r.price = Some(d("100"));
+        assert_eq!(check(&r), Err(codes::VALIDATION_FAILED));
+        let mut r = base(Side::Buy, OrderType::Market);
+        r.quantity = Some(d("0.049"));
+        assert_eq!(check(&r), Err(codes::MIN_NOTIONAL));
+    }
+
+    #[test]
+    fn a_conditional_order_is_checked_at_its_stop_price() {
+        // FUT-18: the cap and the notional come from the stop price, not the mark
+        let stop = |order_type| OrderRequest {
+            stop_price: Some(d("200")),
+            ..base(Side::Buy, order_type)
+        };
+        let ok = check(&stop(OrderType::StopMarket)).unwrap();
+        assert_eq!((ok.stop_ticks, ok.ticks), (Some(2_000), 2_310));
+        let mut r = stop(OrderType::StopLimit);
+        r.price = Some(d("205"));
+        assert_eq!(check(&r).unwrap().ticks, 2_050);
+        r.price = Some(d("230"));
+        assert_eq!(check(&r), Err(codes::PRICE_BAND));
+        assert_eq!(
+            check(&base(Side::Buy, OrderType::StopMarket)),
+            Err(codes::VALIDATION_FAILED),
+            "no stop price"
+        );
+        // FUT-8: closePosition takes no quantity; TP/SL and it are reduce-only
+        let mut close = stop(OrderType::StopLoss);
+        close.close_position = true;
+        assert_eq!(check(&close), Err(codes::VALIDATION_FAILED));
+        close.quantity = None;
+        assert_eq!(check(&close).unwrap().lots, 0);
+        assert!(close.is_reduce_only());
+        assert!(stop(OrderType::TakeProfit).is_reduce_only());
+        assert!(!stop(OrderType::StopMarket).is_reduce_only());
+        let mut r = stop(OrderType::StopLimit);
+        r.close_position = true;
+        assert_eq!(check(&r), Err(codes::VALIDATION_FAILED));
+        let mut r = stop(OrderType::TakeProfit);
+        r.stop_loss_price = Some(d("80"));
+        assert_eq!(check(&r), Err(codes::VALIDATION_FAILED));
+        assert_eq!(
+            stop(OrderType::StopMarket).watching(),
+            Some(WorkingType::Mark)
+        );
+        assert_eq!(base(Side::Buy, OrderType::Limit).watching(), None);
+    }
+
+    #[test]
+    fn conditional_orders_fire_on_their_side_of_the_stop() {
+        // FUT-7
+        use OrderType::{Limit, StopLoss, StopMarket, TakeProfit};
+        for (kind, side, above, below) in [
+            (StopMarket, Side::Buy, true, false),
+            (StopLoss, Side::Sell, false, true),
+            (TakeProfit, Side::Sell, true, false),
+            (TakeProfit, Side::Buy, false, true),
+            (Limit, Side::Buy, false, false),
+        ] {
+            assert_eq!(kind.fires(side, 101, 100), above, "{kind:?} {side:?}");
+            assert_eq!(kind.fires(side, 99, 100), below, "{kind:?} {side:?}");
+        }
+        assert!(StopMarket.fires(Side::Buy, 100, 100), "at the stop");
+    }
+
+    #[test]
+    fn the_place_result_follows_the_events_of_its_order() {
+        // SPT-7, SPT-12
+        let accepted = EngineEvent::Accepted { order: 7 };
+        let fill = EngineEvent::Fill(Fill {
+            maker_order: 1,
+            maker_member: Uuid::nil(),
+            taker_order: 7,
+            taker_member: Uuid::nil(),
+            taker_side: Side::Buy,
+            ticks: 100,
+            lots: 2,
+            quote: 200,
+        });
+        let status = |events: &[EngineEvent]| place_result(7, events).status;
+        assert_eq!(status(&[]), OrderStatus::Pending);
+        assert_eq!(status(&[accepted]), OrderStatus::New);
+        let rested = EngineEvent::Rested { order: 7 };
+        let part = place_result(7, &[accepted, fill, rested]);
+        assert_eq!(part.status, OrderStatus::PartiallyFilled);
+        assert_eq!((part.filled, part.quote), (2, 200));
+        assert_eq!(
+            status(&[accepted, fill, EngineEvent::Done { order: 7 }]),
+            OrderStatus::Filled
+        );
+        let cancelled = EngineEvent::Cancelled {
+            order: 7,
+            member: Uuid::nil(),
+            status: OrderStatus::Expired,
+        };
+        assert_eq!(status(&[accepted, cancelled]), OrderStatus::Expired);
+        let rejected = place_result(
+            7,
+            &[EngineEvent::Rejected {
+                order: 7,
+                reason: "expired",
+            }],
+        );
+        assert_eq!(
+            (rejected.status, rejected.reject_reason),
+            (OrderStatus::Rejected, Some("expired"))
+        );
+    }
 }

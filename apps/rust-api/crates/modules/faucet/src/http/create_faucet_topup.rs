@@ -82,9 +82,4 @@ pub(super) async fn create_faucet_topup(
     Ok((StatusCode::CREATED, Json(out.into())))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: OXB-15.37: http: POST /v1/faucet/topups answers its contract and the problem codes"]
-    fn create_faucet_topup_http() {}
-}
+// Tested in `crates/app/tests/faucet_ops_http.rs` (OXB-15.37, ENG-442, ENG-444).

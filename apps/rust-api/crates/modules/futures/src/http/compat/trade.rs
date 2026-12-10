@@ -530,9 +530,6 @@ pub async fn leverage_bracket(
     Ok(Json(Value::Array(out)))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: OXB-15.37: compat signed endpoints answer the widespread shapes (XAP-30)"]
-    fn signed_endpoints() {}
-}
+// Tested through the router with a running matching shard in
+// `crates/app/tests/engine_ops_http.rs`
+// (`the_futures_compat_signed_endpoints_and_user_stream`, OXB-15.37, XAP-30).
