@@ -66,8 +66,10 @@ A reload restores it through that cookie.
 |---|---|
 | WSH-30 | **default** — public header (logo, nav, language switcher, Sign in) and footer with the legal and support links. |
 | WSH-31 | **auth** — logo and language switcher over a centered card. |
-| WSH-32 | **app** — a bottom tab bar below `md` of five cells at most, four screens and `More` (a sheet with the other screens, support, language and colour mode; XUI-30); from `md` up every screen is in a left rail and content stays in a phone-width column. |
+| WSH-32 | **app** — a bottom tab bar below `md` of five cells at most, four screens and `More` (a sheet with the other screens, support, language and colour mode; XUI-30); from `md` up every screen is in a left rail and there is no tab bar. On a phone the page ends with room for the tab bar and the iOS safe-area inset (`viewport-fit=cover`), so nothing sits under the bar. |
 | WSH-33 | **admin** — collapsible sidebar with the screens the admin's permissions allow (from `adminMe`), and a header with language switcher, colour mode and the profile menu (email, role, Account, Sign out). |
+| WSH-34 | One page container (`page-container`): the full width of its parent, 16 px side gutters (32 px from `md`), at most 1600 px, centred. The app and admin layouts wrap every page in it and the public pages, header and footer use it, so the content width never changes between pages; no page sets a narrower width of its own (prose and forms inside it may keep a reading width; the centred sign-in cards are the exception). Wide screens use more columns: wallet balances, settings, copy-trading lists. |
+| WSH-35 | No page transition: the old page stays until the next one renders. A page or data panel that is loading shows a skeleton as wide as its content, never a blank or an empty table. |
 
 ## Language
 

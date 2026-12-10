@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Skeleton } from '~/shared/ui/skeleton';
 import { computed, ref } from 'vue';
 import { useI18n } from '#imports';
 import { useErrorMessage } from '~/core/api/composables/use-error-message';
@@ -42,8 +43,9 @@ async function cancelAll() {
 <template>
   <section class="flex min-w-0 flex-col gap-2" :aria-label="$t('futuresTrade.orders.title')">
     <SharedFormError :message="cancelError ?? loadError" />
+    <Skeleton v-if="!orders.loaded.value && !loadError" class="h-40 w-full" />
     <EmptyState
-      v-if="orders.loaded.value && !orders.rows.value.length"
+      v-else-if="orders.loaded.value && !orders.rows.value.length"
       :title="$t('futuresTrade.orders.empty')"
     />
     <template v-else>

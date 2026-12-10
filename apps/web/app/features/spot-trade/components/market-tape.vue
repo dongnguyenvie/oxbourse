@@ -13,7 +13,7 @@ defineProps<{ markets: SpotMarketsState }>();
     role="region"
     :aria-label="$t('spotTrade.overview.tape')"
   >
-    <div class="mx-auto flex max-w-7xl gap-8 overflow-x-auto px-4 py-3 [scrollbar-width:none] sm:px-6">
+    <div class="page-container flex gap-8 overflow-x-auto py-3 [scrollbar-width:none]">
       <MarketRow v-for="m in markets.markets.value" :key="m.symbol" :market="m" variant="tape" />
     </div>
   </div>

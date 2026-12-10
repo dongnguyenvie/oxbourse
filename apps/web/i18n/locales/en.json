@@ -1013,7 +1013,6 @@
       "pausedBy": "Paused by {by} at {at}",
       "disabledNote": "The faucet is off on this deploy (the flag changes with a restart). Totals stay readable; grants are refused.",
       "empty": "No grants yet.",
-      "loading": "Loading…",
       "granted": "Granted. The audit entry faucet.grant was written.",
       "columns": {
         "asset": "Asset",
