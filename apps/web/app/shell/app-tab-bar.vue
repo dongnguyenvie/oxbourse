@@ -26,7 +26,7 @@ function isActive(path: string) {
     class="fixed inset-x-0 bottom-0 z-(--z-sticky) border-t border-border bg-card pb-[env(safe-area-inset-bottom)]"
     :aria-label="$t('nav.app.label')"
   >
-    <ul class="grid h-16 grid-cols-4">
+    <ul class="grid h-16 auto-cols-fr grid-flow-col">
       <li v-for="item in APP_NAV" :key="item.to">
         <NuxtLink
           :to="item.to"
