@@ -1011,7 +1011,7 @@ pub enum LeaderboardPeriod {
     #[serde(rename = "90d")]
     D90,
     #[serde(rename = "all")]
-    AllTime,
+    All,
 }
 
 impl LeaderboardPeriod {
@@ -1020,7 +1020,7 @@ impl LeaderboardPeriod {
         LeaderboardPeriod::D7,
         LeaderboardPeriod::D30,
         LeaderboardPeriod::D90,
-        LeaderboardPeriod::AllTime,
+        LeaderboardPeriod::All,
     ];
 
     /// The persisted string.
@@ -1029,7 +1029,7 @@ impl LeaderboardPeriod {
             LeaderboardPeriod::D7 => "7d",
             LeaderboardPeriod::D30 => "30d",
             LeaderboardPeriod::D90 => "90d",
-            LeaderboardPeriod::AllTime => "all",
+            LeaderboardPeriod::All => "all",
         }
     }
 }
