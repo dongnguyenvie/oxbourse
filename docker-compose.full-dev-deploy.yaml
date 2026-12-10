@@ -116,7 +116,7 @@ services:
       context: .
       dockerfile: apps/rust-api/Dockerfile
       args:
-        # Set to 2 when the build runs out of memory.
+        # Set to 3 when the build runs out of memory.
         CARGO_BUILD_JOBS: ${CARGO_BUILD_JOBS:-default}
     restart: 'no'
     depends_on:

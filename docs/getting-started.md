@@ -144,6 +144,9 @@ docker compose -f docker-compose.full-dev-deploy.yaml --env-file .env.deploy up 
 curl http://localhost:7001/readyz
 ```
 
+The first build compiles every binary in release mode. If the Docker VM runs out of memory doing
+that (10 GB shared with other containers is not enough), set `CARGO_BUILD_JOBS=3` in `.env.deploy`.
+
 | Service | Binary | What it does |
 | --- | --- | --- |
 | `migrate`, `seed` | `oxb_bin_cli` | One-shot: migrations, then markets, legal documents and the first admin |

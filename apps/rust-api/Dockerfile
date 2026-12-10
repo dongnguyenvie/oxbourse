@@ -31,7 +31,7 @@ RUN cargo chef prepare --recipe-path recipe.json
 
 FROM chef AS builder
 # Compile jobs at once (default: every core). The release build of all binaries can exhaust the
-# memory of a small Docker VM: `--build-arg CARGO_BUILD_JOBS=2`.
+# memory of a small Docker VM: `--build-arg CARGO_BUILD_JOBS=3`.
 ARG CARGO_BUILD_JOBS=default
 RUN apt-get update && apt-get install -y --no-install-recommends pkg-config cmake && rm -rf /var/lib/apt/lists/*
 COPY --from=planner /app/recipe.json recipe.json
