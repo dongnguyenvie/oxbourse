@@ -21,6 +21,11 @@
 //! - FUT-10: a position change cancels the resting reduce-only orders it leaves too large.
 //! - FUT-20, MKD-12: the depth snapshot follows the book, best first, 20 levels a side.
 //! - FUT-9, FUT-12, FUT-18: a conditional order is held `untriggered` with its margin, or refused.
+//! - RSK-28, RSK-25: a liquidation close stored twice settles once, neither side of the copy.
+//! - RSK-7, FUT-13, FUT-19: an order whose position changed is cancelled when its hold no longer
+//!   covers its opening lots; a fired order is sized to what its hold covers.
+//! - FUT-10, RSK-53: a fired reduce-only order counts the working ones; FUT-8: an OCO sibling
+//!   expires only when its partner fired; XAP-2: a repeat compares TP/SL and the position side.
 //!
 //! Integer money only: amounts are settle minor units (scale 6), 1 USDT = 1 000 000.
 
@@ -51,7 +56,8 @@ use oxb_mod_futures::app::{
 };
 use oxb_mod_futures::domain::{
     AdlExecution, AdlLeg, EngineOrder, FundingApplication, FundingPayment, MarginType, OrderKind,
-    OrderRequest, OrderType, PositionSide, Side, TimeInForce, pnl_account,
+    OrderRequest, OrderType, PositionSide, Side, TimeInForce, TriggerDecision, TriggerExpiry,
+    TriggerTick, WorkingType, pnl_account,
 };
 use oxb_mod_futures::{FuturesModule, Providers};
 use oxb_mod_ledger::Ledger;
@@ -317,6 +323,31 @@ impl H {
                     },
                     deadline_ms: None,
                 },
+            )
+            .await
+            .unwrap();
+        self.settle().await;
+    }
+
+    /// [`Self::liquidate`] stored again under another message id: the copy an append retried
+    /// past the log's duplicate window adds (EXC-21, RSK-28).
+    async fn liquidate_copy(&self, seq: u64, member: Uuid, side: Side, price_usdt: u64, lots: u64) {
+        self.matching
+            .place_as(
+                self.shard,
+                &self.symbol,
+                &EngineOrder {
+                    id: LIQ_BIT | seq,
+                    member,
+                    side,
+                    kind: OrderKind::Limit {
+                        ticks: price_usdt * 10,
+                        lots,
+                        tif: TimeInForce::Ioc,
+                    },
+                    deadline_ms: None,
+                },
+                &format!("test:liq-copy:{seq}"),
             )
             .await
             .unwrap();
@@ -775,41 +806,78 @@ async fn liquidation_partial_then_full_settles_into_the_fund() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_second_liquidation_close_of_a_closed_position_is_refused() {
-    // RSK-25, RSK-28: a close appended again past the log's duplicate window runs a second time
-    // in the engine; its liquidation side settles as reduce-only: nothing on a closed position
+async fn a_liquidation_close_stored_twice_settles_once() {
+    // RSK-28, RSK-25: the same close stored twice (an append retried past the log's duplicate
+    // window) runs twice in the engine; the projector applies a liquidation order once
+    // (`futures_liquidation_orders`), so the copy settles neither its liquidation side nor the
+    // maker it met, even once the member holds a new position: positions and ledger balance
     let Some(mut h) = harness().await else { return };
-    let (a, b, c) = (
+    let (a, b, c, d) = (
+        h.member(100_000).await,
         h.member(100_000).await,
         h.member(100_000).await,
         h.member(100_000).await,
     );
     h.open_pair(a, b).await;
-    let a_available = h.available(a).await;
     h.set_mark(46_000);
     h.place(c, Side::Buy, "46000", "1", TimeInForce::Gtc, false)
         .await
         .unwrap();
     h.liquidate(1, a, Side::Sell, 45_000, 1_000).await;
-    let closed = h.position(a).await;
-    assert_eq!(closed.0, 0);
-    let fund = h.fund().await;
+    assert_eq!(h.position(a).await.0, 0);
+    assert_eq!(h.position(c).await.0, 1_000);
     let key = format!("liquidation:{}:{}:%", h.symbol, h.shard);
     assert_eq!(h.entries("liquidation", &key).await, 1);
-
-    // the same close again (same order id) meets another bid
-    h.place(c, Side::Buy, "46000", "1", TimeInForce::Gtc, false)
+    // A opens a new long against D
+    h.place(d, Side::Sell, "46000", "0.5", TimeInForce::Gtc, false)
         .await
         .unwrap();
-    h.liquidate(1, a, Side::Sell, 45_000, 1_000).await;
+    h.place(a, Side::Buy, "46000", "0.5", TimeInForce::Gtc, false)
+        .await
+        .unwrap();
+    let a_open = h.position(a).await;
+    assert_eq!(a_open.0, 500);
+    let c_before = h.position(c).await;
+    let fund = h.fund().await;
+    let trades = |h: &H| {
+        let db = h.db.clone();
+        let symbol = h.symbol.clone();
+        async move {
+            fetch_i64(
+                &db,
+                "SELECT COUNT(*)::bigint FROM futures_trades WHERE symbol = $1",
+                &[Arg::from(&symbol)],
+            )
+            .await
+        }
+    };
+    let trades_before = trades(&h).await;
+
+    // the same close stored again (same order id) meets C's new bid in the engine
+    let bid = h
+        .place(c, Side::Buy, "46000", "1", TimeInForce::Gtc, false)
+        .await
+        .unwrap();
+    h.liquidate_copy(1, a, Side::Sell, 45_000, 1_000).await;
+    assert_eq!(h.order(bid).await.0, "filled", "the engine ran the copy");
     assert_eq!(
         h.position(a).await,
-        closed,
-        "a closed position is not reopened"
+        a_open,
+        "A's new position is not closed"
     );
+    assert_eq!(h.position(c).await, c_before, "C is not booked alone");
+    assert_eq!(trades(&h).await, trades_before);
     assert_eq!(h.entries("liquidation", &key).await, 1);
-    assert_eq!(h.available(a).await, a_available);
-    assert_eq!((h.locked(a).await, h.fund().await), (0, fund));
+    assert_eq!(h.fund().await, fund);
+    let mut net = 0;
+    for m in [a, b, c, d] {
+        net += h.position(m).await.0;
+    }
+    assert_eq!(net, 0, "every position has its counterparty");
+    assert_eq!(
+        h.members_total().await + h.fees().await + h.fund().await + h.pnl().await,
+        h.deposited
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -2053,4 +2121,333 @@ async fn the_compat_api_speaks_futures_v2() {
     assert_eq!(last["positionSide"], "BOTH");
     assert_eq!(dec(last["realizedPnl"].as_str().unwrap()), dec("5000"));
     assert_eq!(dec(last["commission"].as_str().unwrap()), Decimal::ZERO);
+}
+
+/// A conditional order of `member` (FUT-3, FUT-18): `quantity` (None: `closePosition`), stop
+/// price, limit price (a `STOP_LIMIT`), reduce-only, the price it watches, its key.
+#[allow(clippy::too_many_arguments)]
+fn conditional(
+    h: &H,
+    member: Uuid,
+    (order_type, side): (OrderType, Side),
+    quantity: Option<&str>,
+    stop: &str,
+    limit: Option<&str>,
+    reduce_only: bool,
+    working: WorkingType,
+) -> PlaceFuturesOrderInput {
+    PlaceFuturesOrderInput {
+        member_id: member,
+        symbol: h.symbol.clone(),
+        request: OrderRequest {
+            side,
+            order_type,
+            time_in_force: limit.map(|_| TimeInForce::Gtc),
+            price: limit.map(dec),
+            quantity: quantity.map(dec),
+            reduce_only,
+            stop_price: Some(dec(stop)),
+            working_type: Some(working),
+            close_position: quantity.is_none(),
+            take_profit_price: None,
+            stop_loss_price: None,
+        },
+        client_order_id: None,
+        idempotency_key: Uuid::new_v4().to_string(),
+    }
+}
+
+/// (status, reject reason, quantity) of order `id`.
+async fn order_detail(h: &H, id: i64) -> (String, String, Decimal) {
+    let row = fetch_string(
+        &h.db,
+        "SELECT status || ' ' || COALESCE(reject_reason, '-') || ' ' || quantity::text \
+         FROM futures_orders WHERE id = $1::bigint",
+        &[Arg::from(&id.to_string())],
+    )
+    .await;
+    let v: Vec<&str> = row.split(' ').collect();
+    (v[0].to_owned(), v[1].to_owned(), dec(v[2]))
+}
+
+fn tick(working_type: WorkingType, usdt: u64, seq: u64) -> TriggerTick {
+    TriggerTick {
+        working_type,
+        ticks: usdt * 10,
+        seq,
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_order_whose_position_closed_is_cancelled_past_its_hold() {
+    // RSK-7, FUT-13: A's buy of 1.5 against its short of 1 holds the margin of 0.5; once the
+    // short is closed by another order it would open 1.5 on that hold: it is cancelled
+    let Some(mut h) = harness().await else { return };
+    let (a, b, c) = (
+        h.member(100_000).await,
+        h.member(100_000).await,
+        h.member(100_000).await,
+    );
+    h.open_pair(b, a).await;
+    let resting = h
+        .place(a, Side::Buy, "49000", "1.5", TimeInForce::Gtc, false)
+        .await
+        .unwrap();
+    assert_eq!(h.order(resting).await.0, "new");
+    h.place(c, Side::Sell, "50000", "1", TimeInForce::Gtc, false)
+        .await
+        .unwrap();
+    h.place(a, Side::Buy, "50000", "1", TimeInForce::Gtc, false)
+        .await
+        .unwrap();
+    h.settle().await;
+    assert_eq!(h.position(a).await.0, 0);
+    assert_eq!(h.order(resting).await.0, "canceled");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_fired_order_is_sized_to_what_its_hold_covers() {
+    // RSK-7, FUT-19: A's stop buy of 1.5 against its short of 1 holds the margin of 0.5; the
+    // short closed before it fires, so it fires at the lots its hold covers, not 1.5
+    let Some(mut h) = harness().await else { return };
+    let (a, b, c) = (
+        h.member(100_000).await,
+        h.member(100_000).await,
+        h.member(100_000).await,
+    );
+    h.open_pair(b, a).await;
+    let stop = h
+        .cases
+        .place_futures_order(conditional(
+            &h,
+            a,
+            (OrderType::StopMarket, Side::Buy),
+            Some("1.5"),
+            "51000",
+            None,
+            false,
+            WorkingType::Mark,
+        ))
+        .await
+        .unwrap()
+        .order
+        .id;
+    h.place(c, Side::Sell, "50000", "1", TimeInForce::Gtc, false)
+        .await
+        .unwrap();
+    h.place(a, Side::Buy, "50000", "1", TimeInForce::Gtc, false)
+        .await
+        .unwrap();
+    assert_eq!(h.position(a).await.0, 0);
+    h.cases
+        .apply_triggers(
+            &h.symbol,
+            tick(WorkingType::Mark, 51_000, 1),
+            &[TriggerDecision::Fire {
+                id: u64::try_from(stop).unwrap(),
+                lots: 1_500,
+            }],
+        )
+        .await
+        .unwrap();
+    h.settle().await;
+    let (_, _, quantity) = order_detail(&h, stop).await;
+    assert!(
+        quantity >= dec("0.5") && quantity < dec("0.51"),
+        "fired at {quantity}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_second_reduce_only_fire_counts_the_first() {
+    // FUT-10, RSK-53: A's long of 1 has a mark stop-limit and a last-price stop of 1 each; the
+    // mark one fires and rests; the last-price one, fired on another pass, finds the position
+    // taken by it and expires instead of flipping the position
+    let Some(mut h) = harness().await else { return };
+    let (a, b) = (h.member(100_000).await, h.member(100_000).await);
+    h.open_pair(a, b).await;
+    let place = |input| {
+        let cases = Arc::clone(&h.cases);
+        async move {
+            cases
+                .place_futures_order(input)
+                .await
+                .map_err(|e| e.code().to_owned())
+                .unwrap()
+                .order
+                .id
+        }
+    };
+    let mark = place(conditional(
+        &h,
+        a,
+        (OrderType::StopLimit, Side::Sell),
+        Some("1"),
+        "49000",
+        Some("50500"),
+        true,
+        WorkingType::Mark,
+    ))
+    .await;
+    let last = place(conditional(
+        &h,
+        a,
+        (OrderType::StopMarket, Side::Sell),
+        Some("1"),
+        "49000",
+        None,
+        true,
+        WorkingType::Last,
+    ))
+    .await;
+    let fire = |id: i64| TriggerDecision::Fire {
+        id: u64::try_from(id).unwrap(),
+        lots: 1_000,
+    };
+    h.cases
+        .apply_triggers(&h.symbol, tick(WorkingType::Mark, 49_000, 1), &[fire(mark)])
+        .await
+        .unwrap();
+    h.settle().await;
+    assert_eq!(order_detail(&h, mark).await.0, "new", "it rests at 50 500");
+    h.cases
+        .apply_triggers(&h.symbol, tick(WorkingType::Last, 49_000, 2), &[fire(last)])
+        .await
+        .unwrap();
+    h.settle().await;
+    let (status, reason, _) = order_detail(&h, last).await;
+    assert_eq!(
+        (status.as_str(), reason.as_str()),
+        ("expired", "reduce_only")
+    );
+    assert_eq!(h.position(a).await.0, 1_000);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_oco_sibling_stays_when_its_partner_did_not_fire() {
+    // FUT-8: the member cancelled the take-profit just before a tick fired it; the fire is
+    // skipped and the stop-loss of the group stays
+    let Some(mut h) = harness().await else { return };
+    let (a, b) = (h.member(100_000).await, h.member(100_000).await);
+    h.open_pair(a, b).await;
+    let mut ids = Vec::new();
+    for (order_type, stop) in [
+        (OrderType::TakeProfit, "55000"),
+        (OrderType::StopLoss, "45000"),
+    ] {
+        let input = conditional(
+            &h,
+            a,
+            (order_type, Side::Sell),
+            None,
+            stop,
+            None,
+            false,
+            WorkingType::Mark,
+        );
+        ids.push(h.cases.place_futures_order(input).await.unwrap().order.id);
+    }
+    let (tp, sl) = (ids[0], ids[1]);
+    h.cases.cancel_futures_order(a, tp).await.unwrap();
+    h.cases
+        .apply_triggers(
+            &h.symbol,
+            tick(WorkingType::Mark, 55_000, 1),
+            &[
+                TriggerDecision::Fire {
+                    id: u64::try_from(tp).unwrap(),
+                    lots: 1_000,
+                },
+                TriggerDecision::Expire {
+                    id: u64::try_from(sl).unwrap(),
+                    reason: TriggerExpiry::Oco,
+                },
+            ],
+        )
+        .await
+        .unwrap();
+    assert_eq!(order_detail(&h, tp).await.0, "canceled");
+    assert_eq!(order_detail(&h, sl).await.0, "untriggered");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_repeat_with_other_tp_sl_or_position_side_conflicts() {
+    // XAP-2: a repeated key with another take-profit or another position side is
+    // IDEMPOTENCY_CONFLICT, not the first result
+    let Some(mut h) = harness().await else { return };
+    let (a, b) = (h.member(100_000).await, h.member(100_000).await);
+    h.set_mark(50_000);
+    let mut input = PlaceFuturesOrderInput {
+        member_id: a,
+        symbol: h.symbol.clone(),
+        request: OrderRequest {
+            side: Side::Buy,
+            order_type: OrderType::Limit,
+            time_in_force: Some(TimeInForce::Gtc),
+            price: Some(dec("49000")),
+            quantity: Some(dec("1")),
+            reduce_only: false,
+            stop_price: None,
+            working_type: None,
+            close_position: false,
+            take_profit_price: Some(dec("55000")),
+            stop_loss_price: Some(dec("45000")),
+        },
+        client_order_id: None,
+        idempotency_key: Uuid::new_v4().to_string(),
+    };
+    let first = h.cases.place_futures_order(input.clone()).await.unwrap();
+    let again = h.cases.place_futures_order(input.clone()).await.unwrap();
+    assert_eq!(again.order.id, first.order.id);
+    input.request.take_profit_price = Some(dec("56000"));
+    assert_eq!(
+        h.cases
+            .place_futures_order(input.clone())
+            .await
+            .unwrap_err()
+            .code(),
+        "IDEMPOTENCY_CONFLICT"
+    );
+    input.request.take_profit_price = None;
+    assert_eq!(
+        h.cases.place_futures_order(input).await.unwrap_err().code(),
+        "IDEMPOTENCY_CONFLICT"
+    );
+
+    // a margin change repeated on the other side of a hedge member
+    let e = h.member(100_000).await;
+    h.set_hedge(e, true).await.unwrap();
+    h.place(b, Side::Sell, "50000", "1", TimeInForce::Gtc, false)
+        .await
+        .unwrap();
+    h.place_on(e, Side::Buy, "50000", "1", Some(PositionSide::Long))
+        .await
+        .unwrap();
+    h.place(b, Side::Buy, "50000", "1", TimeInForce::Gtc, false)
+        .await
+        .unwrap();
+    h.place_on(e, Side::Sell, "50000", "1", Some(PositionSide::Short))
+        .await
+        .unwrap();
+    h.settle().await;
+    let change = |side| AdjustFuturesMarginInput {
+        member_id: e,
+        symbol: h.symbol.clone(),
+        change: MarginChange::Add,
+        amount: dec("10"),
+        idempotency_key: "margin-repeat".to_owned(),
+        position_side: Some(side),
+    };
+    h.cases
+        .adjust_futures_margin(change(PositionSide::Long))
+        .await
+        .unwrap();
+    assert_eq!(
+        h.cases
+            .adjust_futures_margin(change(PositionSide::Short))
+            .await
+            .unwrap_err()
+            .code(),
+        "IDEMPOTENCY_CONFLICT"
+    );
 }
