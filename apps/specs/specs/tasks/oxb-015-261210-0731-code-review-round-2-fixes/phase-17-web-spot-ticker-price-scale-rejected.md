@@ -3,18 +3,21 @@ title: "OXB-15.17 Web spot: ticker price scale, rejected orders"
 id: OXB-15.17
 kind: phase
 plan: OXB-15
-status: todo
+status: done
 area: web
 model: haiku
 brainstorm: no
 priority: P1
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-15-17
 blocked_by: []
 specs: [XUI-4, XUI-7, MKD-25]
 created: 2026-12-10
-updated: 2026-12-10
+updated: "2026-12-10"
 order: 17
+started: "2026-12-10"
+finished: "2026-12-10"
+minutes: 2
 ---
 
 # OXB-15.17 Web spot: ticker price scale, rejected orders
@@ -62,3 +65,7 @@ Scale `last` by the market's tick size; show `rejectReason` copy (EN and VI) for
 
 ## Notes
 
+## Log
+
+- 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 2m: Ticker last scaled by tickSize (XUI-7, MKD-25); REJECTED spot answers show rejectReason copy (XUI-10, SPT-12); EN/VI keys added; no web test runner exists, so the regression is checked by the pure scaleCount run and check-types
