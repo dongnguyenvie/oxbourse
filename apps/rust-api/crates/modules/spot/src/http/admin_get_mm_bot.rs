@@ -1,5 +1,5 @@
-//! `adminGetMmBot`: `GET /v1/admin/spot/mm-bot` (XAD-22); its `MmBot` body is also the answer of
-//! the start and stop operations.
+//! `adminGetMmBot`: `GET /v1/admin/spot/mm-bot` (XAD-22); its `{ mmBot }` answer is also that of
+//! the start and stop operations (ENG-60).
 
 use std::sync::Arc;
 
@@ -27,7 +27,7 @@ pub(super) struct MmInventoryBody {
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[schema(as = MmBot)]
-pub(super) struct MmBotBody {
+struct MmBotBody {
     /// `MM_ENABLED`
     enabled: bool,
     /// The kill switch is raised: the bot has cancelled everything and stays out

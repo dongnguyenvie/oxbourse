@@ -1,4 +1,4 @@
-//! `adminFuturesPositions` (XAD-32): open positions by margin ratio, the nearest to liquidation
+//! `adminListFuturesPositions` (XAD-32): open positions by margin ratio, the nearest to liquidation
 //! first (RSK-3, RSK-20), each under its margin type (RSK-51).
 
 use std::collections::BTreeMap;
@@ -108,6 +108,6 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: unit: adminFuturesPositions rules (XAD-32)"]
+    #[ignore = "test ticket: unit: adminListFuturesPositions rules (XAD-32)"]
     fn admin_futures_positions_rules() {}
 }

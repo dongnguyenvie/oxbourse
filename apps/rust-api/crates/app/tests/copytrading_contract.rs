@@ -230,7 +230,7 @@ const REFUSALS: &[(&str, &[Refusal])] = &[
     ("getLeadTrader", &[AUTH, MISSING, INVALID]),
     ("listMyCopyMirrors", &[CURSOR, AUTH, INVALID]),
     ("listMyCopyProfitShares", &[CURSOR, AUTH, INVALID]),
-    ("adminLeadApplications", &[CURSOR, AUTH, STAFF, INVALID]),
+    ("adminListLeadApplications", &[CURSOR, AUTH, STAFF, INVALID]),
     (
         "adminApproveLeadApplication",
         &[

@@ -9,7 +9,8 @@ use oxb_kernel_money::Amount;
 use serde::Serialize;
 use utoipa::ToSchema;
 
-use crate::app::{AdminGetFaucetStats, Issued, StatsAsset};
+use crate::app::{AdminGetFaucetStats, StatsAsset};
+use crate::domain::Grant;
 
 /// The idempotency header (XAP-2).
 pub const IDEMPOTENCY_KEY: &str = "Idempotency-Key";
@@ -99,30 +100,17 @@ pub struct FaucetGrant {
     created_at: DateTime<Utc>,
 }
 
-// A grant and whether the `Idempotency-Key` was used before (LED-20).
-#[derive(Debug, Serialize, ToSchema)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct FaucetGrantOutput {
-    grant: FaucetGrant,
-    /// True when the key was used before: this is the first result
-    replayed: bool,
-}
-
-impl From<Issued> for FaucetGrantOutput {
-    fn from(i: Issued) -> Self {
-        let g = i.grant;
+impl From<Grant> for FaucetGrant {
+    fn from(g: Grant) -> Self {
         Self {
-            grant: FaucetGrant {
-                id: g.id.to_string(),
-                member_id: g.user_id.to_string(),
-                asset: g.asset_code,
-                asset_id: g.asset_id.to_string(),
-                amount: g.amount.to_string(),
-                source: g.source.into(),
-                entry_id: g.entry_id.to_string(),
-                created_at: g.created_at,
-            },
-            replayed: i.replayed,
+            id: g.id.to_string(),
+            member_id: g.user_id.to_string(),
+            asset: g.asset_code,
+            asset_id: g.asset_id.to_string(),
+            amount: g.amount.to_string(),
+            source: g.source.into(),
+            entry_id: g.entry_id.to_string(),
+            created_at: g.created_at,
         }
     }
 }

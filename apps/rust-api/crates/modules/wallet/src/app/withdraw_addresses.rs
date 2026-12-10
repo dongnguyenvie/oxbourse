@@ -19,6 +19,6 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: unit: withdrawAddresses lists only the member's addresses"]
+    #[ignore = "test ticket: unit: listWithdrawAddresses lists only the member's addresses"]
     fn withdraw_addresses_rules() {}
 }

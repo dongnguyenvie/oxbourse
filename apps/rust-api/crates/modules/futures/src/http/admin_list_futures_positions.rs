@@ -1,4 +1,4 @@
-//! `adminFuturesPositions`: `GET /v1/admin/futures/positions` (XAD-32).
+//! `adminListFuturesPositions`: `GET /v1/admin/futures/positions` (XAD-32).
 
 use std::sync::Arc;
 
@@ -12,10 +12,10 @@ use utoipa::{IntoParams, ToSchema};
 use super::schemas::{FuturesPositionBody, default_first, first, meta, symbol};
 use crate::app::UseCases;
 
-// The query of `adminFuturesPositions`; an empty string is no filter.
+// The query of `adminListFuturesPositions`; an empty string is no filter.
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
-pub struct AdminFuturesPositionsQuery {
+pub struct AdminListFuturesPositionsQuery {
     /// Page size
     #[serde(default = "default_first")]
     #[param(minimum = 1, maximum = 100, default = 20)]
@@ -52,24 +52,24 @@ pub struct PageAdminFuturesPositionBody {
 #[utoipa::path(
     get,
     path = "/admin/futures/positions",
-    operation_id = "adminFuturesPositions",
+    operation_id = "adminListFuturesPositions",
     tag = "admin-futures",
     summary = "Open positions at the mark, nearest to liquidation first",
     security(("adminBearer" = [])),
-    params(AdminFuturesPositionsQuery),
+    params(AdminListFuturesPositionsQuery),
     responses((status = 200, description = "OK", body = PageAdminFuturesPositionBody), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::PermissionRequired, oxb_kernel_http::openapi::ValidationFailed)
 )]
-pub(super) async fn admin_futures_positions(
+pub(super) async fn admin_list_futures_positions(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
     ctx: RequestContext,
-    Query(q): Query<AdminFuturesPositionsQuery>,
+    Query(q): Query<AdminListFuturesPositionsQuery>,
 ) -> HttpResult<Json<PageAdminFuturesPositionBody>> {
     cases
         .require(
             &admin,
             &meta(ctx),
-            "adminFuturesPositions",
+            "adminListFuturesPositions",
             PermissionKey::ExchangeRiskRead,
         )
         .await?;
