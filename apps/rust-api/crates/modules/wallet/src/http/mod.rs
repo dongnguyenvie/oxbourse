@@ -4,7 +4,9 @@
 
 mod add_withdraw_address;
 mod admin_approve_withdrawal;
+mod admin_fail_withdrawal;
 mod admin_reject_withdrawal;
+mod admin_replace_withdrawal;
 mod admin_withdrawals;
 mod create_withdrawal;
 mod deposit_address;
@@ -37,6 +39,8 @@ pub fn router(cases: Arc<UseCases>) -> ModuleRouter {
         .routes(routes!(admin_approve_withdrawal::admin_approve_withdrawal))
         .routes(routes!(admin_reject_withdrawal::admin_reject_withdrawal))
         .routes(routes!(deposit_address::deposit_address))
+        .routes(routes!(admin_replace_withdrawal::admin_replace_withdrawal))
+        .routes(routes!(admin_fail_withdrawal::admin_fail_withdrawal))
         // gen:operations
         .with_state(cases)
 }
