@@ -6,11 +6,11 @@ use std::sync::Arc;
 use axum::extract::{RawQuery, State};
 use oxb_kernel_core::AppError;
 use oxb_kernel_core::enums::{AdminMetric, DevicePlatform, PermissionKey};
-use oxb_kernel_http::{AdminAuth, HttpResult, Json};
-use oxb_mod_admin_port::require_permissions;
+use oxb_kernel_http::{AdminAuth, HttpResult, Json, RequestContext};
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 
+use super::schemas::caller;
 use crate::app::{Metrics, MetricsQuery, MetricsReport};
 
 // `AdminMetric` on the wire.
@@ -250,11 +250,14 @@ fn parse_query(raw: Option<&str>) -> Result<MetricsQuery, AppError> {
 pub(super) async fn admin_metrics(
     State(cases): State<Arc<Metrics>>,
     AdminAuth(admin): AdminAuth,
+    ctx: RequestContext,
     RawQuery(raw): RawQuery,
 ) -> HttpResult<Json<MetricsReportBody>> {
-    require_permissions(&admin.role, "adminMetrics", &[PermissionKey::MetricsRead])
-        .map_err(|d| d.error())?;
+    let caller = caller(&ctx);
+    cases
+        .require(&admin, &caller, "adminMetrics", PermissionKey::MetricsRead)
+        .await?;
     let q = parse_query(raw.as_deref())?;
-    let report = cases.report_metrics(&admin.role, q).await?;
+    let report = cases.report_metrics(&admin, &caller, q).await?;
     Ok(Json(report.into()))
 }

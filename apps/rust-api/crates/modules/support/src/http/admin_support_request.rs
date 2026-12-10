@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use axum::extract::State;
 use oxb_kernel_core::enums::PermissionKey;
-use oxb_kernel_http::{AdminAuth, HttpResult, Json, Path};
+use oxb_kernel_http::{AdminAuth, HttpResult, Json, Path, RequestContext};
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 
@@ -39,9 +39,17 @@ pub struct AdminSupportRequestResponse {
 pub(super) async fn admin_support_request(
     State(cases): State<Arc<UseCases>>,
     AdminAuth(admin): AdminAuth,
+    ctx: RequestContext,
     Path(path): Path<AdminSupportRequestPath>,
 ) -> HttpResult<Json<AdminSupportRequestResponse>> {
-    cases.require(&admin, PermissionKey::SupportRead)?;
+    cases
+        .require(
+            &admin,
+            &ctx,
+            "adminSupportRequest",
+            PermissionKey::SupportRead,
+        )
+        .await?;
     let row = cases.admin_support_request(&path.id).await?;
     Ok(Json(AdminSupportRequestResponse {
         request: row.into(),

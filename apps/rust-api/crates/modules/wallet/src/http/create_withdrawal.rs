@@ -64,8 +64,7 @@ pub(super) async fn create_withdrawal(
     }
     let w = cases
         .create_withdrawal(
-            &member.user_id,
-            &member.session_id,
+            &member,
             CreateWithdrawalInput {
                 asset: body.asset,
                 chain_id: body.chain_id,

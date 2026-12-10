@@ -53,7 +53,9 @@ pub(super) async fn admin_reject_withdrawal(
     Path(path): Path<AdminRejectWithdrawalPath>,
     Json(body): Json<AdminRejectWithdrawalRequest>,
 ) -> HttpResult<Json<AdminRejectWithdrawalResponse>> {
-    cases.require(&admin, WITHDRAW_APPROVE)?;
+    cases
+        .require(&admin, &ctx, "adminRejectWithdrawal", WITHDRAW_APPROVE)
+        .await?;
     let w = cases
         .admin_reject_withdrawal(
             &admin.admin_id,

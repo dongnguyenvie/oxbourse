@@ -45,7 +45,9 @@ pub(super) async fn admin_grant_faucet(
     headers: HeaderMap,
     Json(body): Json<AdminGrantFaucetRequest>,
 ) -> HttpResult<(StatusCode, Json<FaucetGrantOutput>)> {
-    cases.require(&admin, FAUCET_GRANT)?;
+    cases
+        .require(&admin, &ctx, "adminGrantFaucet", FAUCET_GRANT)
+        .await?;
     let key = idempotency_key(&headers)?;
     let member_id = body
         .member_id

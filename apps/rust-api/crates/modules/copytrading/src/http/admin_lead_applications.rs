@@ -4,7 +4,6 @@ use std::sync::Arc;
 
 use axum::extract::State;
 use oxb_kernel_core::PageInput;
-use oxb_kernel_core::enums::PermissionKey;
 use oxb_kernel_http::{AdminAuth, HttpResult, Json, Query, RequestContext};
 use serde::Deserialize;
 use utoipa::IntoParams;
@@ -47,16 +46,10 @@ pub(super) async fn admin_lead_applications(
     ctx: RequestContext,
     Query(q): Query<AdminLeadApplicationsQuery>,
 ) -> HttpResult<Json<PageAdminLeadApplicationBody>> {
-    cases
-        .require(
-            &admin,
-            &meta(ctx),
-            "adminLeadApplications",
-            PermissionKey::ExchangeCopyWrite,
-        )
-        .await?;
     let page = cases
         .admin_lead_applications(
+            &admin,
+            &meta(ctx),
             q.status.map(ApplicationStatus::as_str),
             &PageInput {
                 first: first(q.first)?,

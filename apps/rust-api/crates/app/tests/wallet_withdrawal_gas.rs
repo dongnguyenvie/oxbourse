@@ -18,8 +18,9 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use chrono::{DateTime, TimeDelta, Utc};
-use oxb_app::adapters::{NoTrades, WalletAdmin, WalletAssets, WalletLedger};
+use oxb_app::adapters::{WalletAssets, WalletLedger, WalletLedgerTrades};
 use oxb_kernel_core::AppError;
+use oxb_kernel_http::{Guards, MemberPrincipal, StepUpChecker, ValidateFuture};
 use oxb_kernel_testkit::{Arg, exec, fetch_i64, fetch_string};
 use oxb_mod_wallet::app::{
     ChainReader, ChainWriter, Components, CreateWithdrawalInput, Meta, ReconSettings, SendOutcome,
@@ -28,7 +29,7 @@ use oxb_mod_wallet::app::{
 use oxb_mod_wallet::domain::{ChainBlock, ChainTransfer};
 use oxb_mod_wallet::infra::PgStore;
 use oxb_mod_wallet::ledger_port::Amount;
-use oxb_mod_wallet::{DepositCredit, Funds, Members, Providers, StepUp};
+use oxb_mod_wallet::{DepositCredit, Funds, Members, Providers};
 use uuid::Uuid;
 
 const CHAIN_ID: u64 = 11_155_111;
@@ -125,11 +126,16 @@ impl ChainReader for NoChain {
 /// Every session stepped up (SEC-9 is not under test here).
 struct Fresh;
 
-#[async_trait]
-impl StepUp for Fresh {
-    async fn is_fresh(&self, _user_id: &str, _session_id: &str) -> Result<bool, AppError> {
-        Ok(true)
+impl StepUpChecker for Fresh {
+    fn require_step_up<'a>(&'a self, _member: &'a MemberPrincipal) -> ValidateFuture<'a, ()> {
+        Box::pin(async { Ok(()) })
     }
+}
+
+fn stepped_up() -> Arc<Guards> {
+    let guards = Guards::new();
+    guards.bind_step_up(Arc::new(Fresh)).unwrap();
+    Arc::new(guards)
 }
 
 /// Members old enough for no `NEW_ACCOUNT` flag (WAL-26).
@@ -169,14 +175,12 @@ fn cases(app: &admin_common::App, node: Arc<FakeNode>) -> UseCases {
         jobs: deps.jobs.clone(),
         events: deps.events.clone(),
         audit: deps.audit.clone(),
-        guards: deps.guards.clone(),
+        guards: stepped_up(),
         providers: Providers {
             assets: Arc::new(WalletAssets::new(deps)),
             funds: Arc::new(WalletLedger::new(deps)),
-            step_up: Arc::new(Fresh),
             members: Arc::new(OldMembers),
-            trades: Arc::new(NoTrades),
-            staff: Arc::new(WalletAdmin),
+            trades: Arc::new(WalletLedgerTrades::new(deps)),
         },
     })
 }
@@ -185,8 +189,11 @@ fn cases(app: &admin_common::App, node: Arc<FakeNode>) -> UseCases {
 async fn withdraw(wallet: &UseCases, member: Uuid, key: &str) -> Uuid {
     let w = wallet
         .create_withdrawal(
-            &member.to_string(),
-            "session",
+            &MemberPrincipal {
+                user_id: member.to_string(),
+                session_id: "session".into(),
+                status: "ACTIVE".into(),
+            },
             CreateWithdrawalInput {
                 asset: "ETH".into(),
                 chain_id: i64::try_from(CHAIN_ID).unwrap(),
