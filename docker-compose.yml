@@ -82,17 +82,25 @@ services:
     build: { context: ., dockerfile: deploy/Dockerfile.demo }
     image: oxbourse-demo:local
     entrypoint: ['/usr/local/bin/cli']
-    command: ['migrate']
+    command: ['migrate', 'up']
     environment: &app-env
       DATABASE_URL: postgresql://user:password@postgres:5432/oxbourse?sslmode=disable
       REDIS_URL: redis://redis:6379/0
       NATS_URL: nats://nats:4222
+      # Durable engine log (snapshots in MinIO), so books and orders survive a restart.
+      EVENTLOG_DRIVER: jetstream
       DEPLOY_MODE: single
       CACHE_DRIVER: redis
       PUBSUB_DRIVER: redis
       QUEUE_DRIVER: redis
       PORT: '7001'
       TRADING_MODE: paper
+      # Spot and perp symbols of the engines (EXC-23).
+      ENGINE_SHARDS: BTCUSDT=0,ETHUSDT=0,BTCUSDTPERP=0,ETHUSDTPERP=0
+      # The market-maker bot (PAP-12) quotes the spot books; `seed` funds this demo member.
+      MM_ENABLED: 'true'
+      MM_MEMBER_ID: 0192a000-0000-7000-8000-0000000000aa
+      MM_SYMBOLS: BTCUSDT,ETHUSDT
       MARKET_FEED: replay
       MARKET_REPLAY_FILE: /replay/ticks.jsonl
       S3_BUCKET: oxbourse-files

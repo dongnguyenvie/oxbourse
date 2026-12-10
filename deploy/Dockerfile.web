@@ -1,0 +1,36 @@
+# syntax=docker/dockerfile:1
+# Web image (apps/web, Nuxt server). Build context: the repository root
+# (`docker build -f deploy/Dockerfile.web .`). `apps/rust-api/openapi.yaml` is generated, never
+# committed (ENG-545): the `contract` stage writes it with the cli (no database or network,
+# ENG-572), so a fresh checkout builds with no `pnpm generate` first.
+# Runtime: NUXT_PUBLIC_API_ENDPOINT=<api host:port>, NUXT_PUBLIC_USE_SSL=true behind TLS.
+
+FROM rust:1.99.1-slim-trixie AS contract
+RUN apt-get update && apt-get install -y --no-install-recommends pkg-config cmake && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY apps/rust-api .
+# A debug build: the cli only writes the document here.
+RUN CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 cargo run -q -p oxb_bin_cli -- openapi > /openapi.yaml
+
+FROM node:24.22.1-slim AS builder
+RUN corepack enable && corepack prepare pnpm@10.34.8 --activate
+WORKDIR /repo
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc tsconfig.json ./
+# The root `prepare` script runs on every install; without .git it does nothing.
+COPY scripts/install-hooks.mjs scripts/
+COPY packages/typescript-config packages/typescript-config
+COPY packages/eslint-config packages/eslint-config
+COPY packages/core packages/core
+COPY apps/web/package.json apps/web/
+RUN pnpm install --frozen-lockfile --filter "web..."
+COPY apps/web apps/web
+COPY --from=contract /openapi.yaml apps/rust-api/openapi.yaml
+RUN pnpm --filter @repo/core build && pnpm --filter web build
+
+FROM node:24.22.1-slim
+WORKDIR /app
+COPY --from=builder /repo/apps/web/.output ./
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000
+USER node
+EXPOSE 3000
+CMD ["node", "server/index.mjs"]
