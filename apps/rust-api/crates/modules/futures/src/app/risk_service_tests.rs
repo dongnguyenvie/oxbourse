@@ -5,7 +5,7 @@
 //! Units: tick 0.1, step 0.001, USDT scale 6 (one lot at one tick = 100 minor units), so
 //! 1 BTC = 1 000 lots and 50 000 USDT = 500 000 ticks.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::CrossHolder;
 use crate::domain::{
@@ -691,9 +691,15 @@ async fn an_unknown_close_of_a_closed_position_is_not_appended_again() {
     let state = std::sync::Arc::new(tokio::sync::Mutex::new(liq));
 
     // still open as stored: appended again (cancel and close)
-    super::risk_service::resend_unsent(&log, &state, AAA, (&positions, &HedgePositions::default()))
-        .await
-        .unwrap();
+    super::risk_service::resend_unsent(
+        &log,
+        &state,
+        AAA,
+        (&positions, &HedgePositions::default()),
+        &BTreeSet::new(),
+    )
+    .await
+    .unwrap();
     assert_eq!(log.last_seq(&cmd).await.unwrap(), 2);
     assert!(state.lock().await.symbols[AAA].unsent().is_empty());
 
@@ -710,6 +716,31 @@ async fn an_unknown_close_of_a_closed_position_is_not_appended_again() {
         &state,
         AAA,
         (&BTreeMap::new(), &HedgePositions::default()),
+        &BTreeSet::new(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(log.last_seq(&cmd).await.unwrap(), 2);
+    assert!(
+        state.lock().await.symbols[AAA].sent.is_empty(),
+        "the member is freed"
+    );
+
+    // unknown again on a position still open as stored, but the projector recorded the order as
+    // applied (its first copy was stored): ended, nothing appended (RSK-28)
+    state
+        .lock()
+        .await
+        .symbols
+        .get_mut(AAA)
+        .unwrap()
+        .started(PositionSide::Both, &full[0]);
+    super::risk_service::resend_unsent(
+        &log,
+        &state,
+        AAA,
+        (&positions, &HedgePositions::default()),
+        &BTreeSet::from([full[0].order_id.0]),
     )
     .await
     .unwrap();

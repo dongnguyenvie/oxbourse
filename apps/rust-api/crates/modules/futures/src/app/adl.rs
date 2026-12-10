@@ -11,7 +11,7 @@ use uuid::Uuid;
 
 use super::gateway::{position_of, risk_spec};
 use super::projector::insurance_shortfall;
-use super::risk_loop::{pair, reduce_only_excess_on};
+use super::risk_loop::{excess_on, pair};
 use super::streams::{Outbox, TradeUpdate};
 use super::triggers::expire_armed_tp_sl;
 use super::{EntryKind, FundsAccount, FundsEntry, FuturesPosition, UseCases};
@@ -187,7 +187,7 @@ impl UseCases {
             };
             self.write_adl_side(&mut tx, &mut outbox, &market, key, &after, cross)
                 .await?;
-            for id in reduce_only_excess_on(
+            for id in excess_on(
                 &mut tx,
                 self.risk.as_ref(),
                 &market,
