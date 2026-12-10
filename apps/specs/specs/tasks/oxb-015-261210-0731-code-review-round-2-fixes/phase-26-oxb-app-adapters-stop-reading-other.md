@@ -3,18 +3,21 @@ title: "OXB-15.26 oxb_app adapters stop reading other modules' tables; check:str
 id: OXB-15.26
 kind: phase
 plan: OXB-15
-status: todo
+status: done
 area: rust
 model: opus
 brainstorm: yes
 priority: P2
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-15-26
 blocked_by: [OXB-15.6, OXB-15.7, OXB-15.23, OXB-15.24, OXB-15.13, OXB-15.15]
 specs: [ENG-567, ENG-580, ENG-583]
 created: 2026-12-10
-updated: 2026-12-10
+updated: "2026-12-10"
 order: 26
+started: "2026-12-10"
+finished: "2026-12-10"
+minutes: 30
 ---
 
 # OXB-15.26 oxb_app adapters stop reading other modules' tables; check:structure scans crates/app
@@ -31,7 +34,26 @@ ENG-567, ENG-580, ENG-583; behaviour the spec does not describe is written into 
 
 ## Brainstorm
 
-<!-- Before any code: 2–3 options with trade-offs, the one chosen and why. -->
+1. **New `futures_port` / `binary_port` crates and consumer traits per read.** Strict, but no
+   module crate depends on futures or binary (only `oxb_app` does), so a port adds a crate of DTOs
+   that nothing but the adapter reads, and every read grows a trait, a DTO and a mapping.
+2. **The provider exposes the read in its own `app` layer, the adapter forwards (chosen).** The
+   pattern futures and spot already use for the compat API (`app::data`): futures gets
+   `app::accounts` (fills after stream cursors, ADL fills by keyset, the market, leverage,
+   unrealized PnL in minor units, position sizes, open counts, flat members, daily results,
+   closing fills) and the use case `close_account` (the close loop); the ledger gets
+   `Ledger::transfer_many` (the `transfer` posting rule); binary gets `OpenPaperStakes`; spot gets
+   `app::SpotMarketSizes`; the users module's `AuthMembersProvider` answers the account age. The
+   rules that were copytrading's move into copytrading: the funds account name
+   (`domain::copy_wallet::funds_account`), the close key prefix, the sweep after copies and the
+   sweep before a payout (`pay_out`), the AUM over its own `copy_wallets`, and the filter of
+   applied ADL fills on its own `copy_mirror_adl_fills`. No crate is added.
+3. **Move the copytrading reads into copytrading over events.** Copytrading would project the
+   futures fills and positions itself; it removes every cross read but duplicates the futures
+   projection and is far beyond a review fix.
+
+The gate scans `crates/app/src` for any migrated table name in SQL position and for an
+`oxb_mod_<m>::infra` path (ENG-567, ENG-583).
 
 ## Findings
 
@@ -65,3 +87,7 @@ Brainstorm the ports: futures (positions, orders, trades, brackets), ledger (bal
 
 ## Notes
 
+## Log
+
+- 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 30m: oxb_app adapters map and forward only: futures app::accounts (fills, ADL keyset, market, leverage, unrealized minor, sizes, open/flat, daily results, closing fills) and close_account; Ledger::transfer_many owns the transfer posting rule; binary OpenPaperStakes; spot SpotMarketSizes; users AuthMembersProvider for account age; copytrading owns its funds account name, close key prefix, sweep after copies, sweep-before-payout (pay_out), AUM over copy_wallets and the applied-ADL filter. Parse/overflow errors surface. check:structure fails on any migrated table or oxb_mod_*::infra path in crates/app/src (ENG-567, ENG-583 amended); 3 node tests (2 fail on the old gate); the old tree gives 16 violations. DB suites: oxb_app 171 integration + 21 unit, ledger 17, all pass.

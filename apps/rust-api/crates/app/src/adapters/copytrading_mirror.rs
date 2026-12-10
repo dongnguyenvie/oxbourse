@@ -1,33 +1,31 @@
-//! The futures side of the copytrading mirroring engine (CPY-20..CPY-28, ENG-583): the lead
-//! portfolio's fills from `futures_trades` (projected from `evt.perp.<shard>` in stream order,
-//! FUT-13), the symbols, the futures accounts of lead portfolios and copy wallets, the ledger moves
-//! between a copy wallet's funds account `copy:<walletId>` and its futures account, and the normal
-//! futures order path (`placeFuturesOrder`) for the mirrored orders.
+//! The futures side of the copytrading mirroring engine (CPY-20..CPY-28, ENG-583): it maps the
+//! engine's types to the futures module's account reads and order path
+//! (`oxb_mod_futures::app::accounts`, `placeFuturesOrder`) and to the ledger's balances and
+//! transfers between a copy wallet's funds account and its futures account. It forwards only:
+//! the futures tables, the PnL maths and the close loop are the futures module's, the `transfer`
+//! posting rule the ledger's, the sweep and payout rules the copytrading module's (ENG-580).
 
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use chrono::{DateTime, Utc};
 use oxb_kernel_core::AppError;
-use std::collections::HashMap;
 
-use oxb_kernel_db::{Conn, Db, DbError, Tx};
+use oxb_kernel_db::{Conn, Db, Tx};
 use oxb_kernel_platform::Deps;
 use oxb_mod_copytrading::app::{
-    CopyOrder, CopyPlaced, FillSource, Funding, MirrorVenue, MoneyQuery, Sweep, Tier, VenueFill,
-    VenueMarket, WalletMoney,
+    CopyOrder, CopyPlaced, FillSource, Funding, MirrorVenue, MoneyQuery, StreamCursor, Tier,
+    VenueFill, VenueMarket, WalletMoney,
 };
+use oxb_mod_copytrading::domain::copy_wallet::funds_account;
 use oxb_mod_copytrading::domain::mirror::{MarketRules, Side};
-use oxb_mod_copytrading::infra::mirrors::CursorRow;
+use oxb_mod_futures::app::accounts::{self, FillOrigin, MemberFill, StreamAfter};
 use oxb_mod_futures::app::{
-    CancelAllFuturesOrdersInput, Engine, PlaceFuturesOrderInput, SetFuturesLeverageInput,
-    UseCases as FuturesCases,
+    Engine, PlaceFuturesOrderInput, SetFuturesLeverageInput, UseCases as FuturesCases,
 };
 use oxb_mod_futures::domain::{OrderRequest, OrderType, Side as FuturesSide, TimeInForce};
-use oxb_mod_ledger::Ledger;
-use oxb_mod_ledger_port::{
-    AccountKey, Amount, Book, EntryKind, NewEntry, NewPosting, Owner, Side as LedgerSide,
-    SubBalance, WalletType,
-};
+use oxb_mod_ledger::{Ledger, NewTransfer};
+use oxb_mod_ledger_port::{AccountKey, Book, Owner, SubBalance, WalletType};
 use oxb_mod_marketdata::MarketdataModule;
 use rust_decimal::Decimal;
 use uuid::Uuid;
@@ -60,21 +58,14 @@ fn futures_cases(deps: &Deps) -> Arc<FuturesCases> {
     ))
 }
 
-/// A copy wallet's money and positions: its funds account `copy:<walletId>` and its futures
-/// account keyed by the wallet id (CPY-16). Shared by [`CopytradingMirror`] and
-/// [`super::CopytradingAccounts`].
+/// The ledger and the futures use cases a copy wallet's money and positions go through (CPY-16):
+/// its funds account `copy:<walletId>` and its futures account keyed by the wallet id. Shared by
+/// [`CopytradingMirror`], [`super::CopytradingAccounts`], [`super::CopytradingDesk`] and
+/// [`super::CopytradingStats`]; it holds handles and maps keys only.
 pub(crate) struct CopyBook {
     pub(crate) db: Db,
     ledger: Ledger,
     pub(crate) futures: Arc<FuturesCases>,
-}
-
-fn db_err(e: sqlx::Error) -> AppError {
-    DbError::from_sqlx(e).into()
-}
-
-fn dec(s: &str) -> Result<Decimal, AppError> {
-    s.parse::<Decimal>().map_err(AppError::internal)
 }
 
 impl CopyBook {
@@ -87,7 +78,8 @@ impl CopyBook {
         }
     }
 
-    fn key(owner: Owner, asset_id: Uuid, sub_balance: SubBalance) -> AccountKey {
+    /// The real-book futures account of `owner` in `asset_id`.
+    pub(crate) fn key(owner: Owner, asset_id: Uuid, sub_balance: SubBalance) -> AccountKey {
         AccountKey {
             owner,
             asset_id,
@@ -97,49 +89,9 @@ impl CopyBook {
         }
     }
 
-    /// The funds account of a copy wallet.
+    /// The funds account of a copy wallet, as the copytrading module names it.
     pub(crate) fn funds_owner(wallet: Uuid) -> Owner {
-        Owner::System(format!("copy:{wallet}"))
-    }
-
-    /// The balance of `owner`'s `sub_balance` account, minor units.
-    pub(crate) async fn balance(
-        &self,
-        tx: &mut Tx<'_>,
-        owner: Owner,
-        asset: Uuid,
-        sub_balance: SubBalance,
-    ) -> Result<i128, AppError> {
-        let account = self
-            .ledger
-            .account(tx, &Self::key(owner, asset, sub_balance))
-            .await?;
-        let balances = self.ledger.balances(tx.conn(), &[account]).await?;
-        Ok(balances.first().map_or(0, |b| b.balance.minor()))
-    }
-
-    /// One `transfer` entry of `amount` between two `available` accounts, keyed `key` (LED-20).
-    pub(crate) async fn transfer(
-        &self,
-        tx: &mut Tx<'_>,
-        from: Owner,
-        to: Owner,
-        asset: Uuid,
-        amount: i128,
-        key: &str,
-    ) -> Result<(), AppError> {
-        let from = self
-            .ledger
-            .account(tx, &Self::key(from, asset, SubBalance::Available))
-            .await?;
-        let to = self
-            .ledger
-            .account(tx, &Self::key(to, asset, SubBalance::Available))
-            .await?;
-        self.ledger
-            .post(tx, &transfer_entry(from, to, amount, key))
-            .await?;
-        Ok(())
+        Owner::System(funds_account(wallet))
     }
 
     /// The cached balances of `keys`, in order, in one statement (LED-5); 0 for an account not
@@ -152,145 +104,46 @@ impl CopyBook {
         self.ledger.balances_of(conn, keys).await
     }
 
-    /// The `transfer` entries of `moves` on one transaction (LED-20, LED-21): their accounts are
-    /// found in one statement and the entries posted at once ([`Ledger::post_many`]).
+    /// The `transfer` entries of `moves` between `available` accounts on one transaction
+    /// ([`Ledger::transfer_many`]).
     pub(crate) async fn transfer_many(
         &self,
         tx: &mut Tx<'_>,
         moves: &[Move],
     ) -> Result<(), AppError> {
-        let keys: Vec<AccountKey> = moves
+        let transfers: Vec<NewTransfer> = moves
             .iter()
-            .flat_map(|m| {
-                [
-                    Self::key(m.from.clone(), m.asset, SubBalance::Available),
-                    Self::key(m.to.clone(), m.asset, SubBalance::Available),
-                ]
+            .map(|m| NewTransfer {
+                from: Self::key(m.from.clone(), m.asset, SubBalance::Available),
+                to: Self::key(m.to.clone(), m.asset, SubBalance::Available),
+                amount: m.amount,
+                key: m.key.clone(),
             })
             .collect();
-        let accounts = self.ledger.accounts_of(tx, &keys).await?;
-        let entries: Vec<NewEntry> = moves
-            .iter()
-            .zip(accounts.as_chunks::<2>().0)
-            .map(|(m, [from, to])| transfer_entry(*from, *to, m.amount, &m.key))
-            .collect();
-        self.ledger.post_many(tx, &entries).await?;
-        Ok(())
+        self.ledger.transfer_many(tx, &transfers).await
     }
 
-    /// Moves the free funds of the wallet's futures account back to its funds account, keyed
-    /// `<key>:<amount>` so a repeat with another amount is its own entry.
-    pub(crate) async fn sweep_free(
+    /// One `transfer` of `amount` between the `available` accounts of two owners, keyed `key`.
+    pub(crate) async fn transfer(
         &self,
         tx: &mut Tx<'_>,
-        wallet: Uuid,
+        from: Owner,
+        to: Owner,
         asset: Uuid,
+        amount: i128,
         key: &str,
     ) -> Result<(), AppError> {
-        let free = self
-            .balance(tx, Owner::Member(wallet), asset, SubBalance::Available)
-            .await?;
-        if free > 0 {
-            self.transfer(
-                tx,
-                Owner::Member(wallet),
-                Self::funds_owner(wallet),
+        self.transfer_many(
+            tx,
+            &[Move {
+                from,
+                to,
                 asset,
-                free,
-                &format!("{key}:{free}"),
-            )
-            .await?;
-        }
-        Ok(())
-    }
-
-    /// Positions and live orders of a futures account.
-    pub(crate) async fn open_count(conn: Conn<'_>, account: Uuid) -> Result<i64, AppError> {
-        let mut guard = conn.acquire().await?;
-        sqlx::query_scalar(
-            "SELECT (SELECT count(*) FROM futures_positions WHERE member_id = $1 \
-             AND size_lots <> 0) + (SELECT count(*) FROM futures_orders WHERE member_id = $1 \
-             AND status IN ('pending', 'new', 'partially_filled'))",
+                amount,
+                key: key.to_owned(),
+            }],
         )
-        .bind(account)
-        .fetch_one(&mut *guard)
         .await
-        .map_err(db_err)
-    }
-
-    /// Cancels the account's orders and closes each of its positions with a reduce-only market
-    /// order (CPY-13, CPY-14). A position that does not close stays open; the error is logged.
-    /// The engine's housekeeping calls it again while a position is left (CPY-28): a close is
-    /// keyed `copy-close:<account>:<symbol>:<size>:<attempt>`, the attempt the number of the
-    /// account's ended close orders on the symbol, so a close cancelled on a thin book is sent
-    /// again under a new key, while one still live is left to work (a lost answer meets its
-    /// own key, XAP-2).
-    pub(crate) async fn close_all(&self, account: Uuid) -> Result<(), AppError> {
-        if let Err(e) = self
-            .futures
-            .cancel_all_futures_orders(CancelAllFuturesOrdersInput {
-                member_id: account,
-                symbol: None,
-            })
-            .await
-        {
-            tracing::warn!(account = %account, error = %e, "copy wallet: cancel failed");
-        }
-        // each position with its close orders: ended ones and live ones
-        let positions: Vec<(String, i64, String, i64, i64)> = {
-            let mut guard = self.db.conn().acquire().await?;
-            sqlx::query_as(
-                "SELECT p.symbol, p.size_lots, (abs(p.size_lots)::numeric * m.step_size)::text, \
-                 count(o.id) FILTER (WHERE o.status NOT IN ('pending', 'new', \
-                 'partially_filled')), \
-                 count(o.id) FILTER (WHERE o.status IN ('pending', 'new', 'partially_filled')) \
-                 FROM futures_positions p JOIN futures_markets m ON m.symbol = p.symbol \
-                 LEFT JOIN futures_orders o ON o.member_id = p.member_id \
-                 AND o.symbol = p.symbol AND o.idempotency_key LIKE 'copy-close:%' \
-                 WHERE p.member_id = $1 AND p.size_lots <> 0 \
-                 GROUP BY p.symbol, p.size_lots, m.step_size ORDER BY p.symbol",
-            )
-            .bind(account)
-            .fetch_all(&mut *guard)
-            .await
-            .map_err(db_err)?
-        };
-        for (symbol, size, quantity, ended, live) in positions {
-            if live > 0 {
-                continue;
-            }
-            let request = OrderRequest {
-                side: if size > 0 {
-                    FuturesSide::Sell
-                } else {
-                    FuturesSide::Buy
-                },
-                order_type: OrderType::Market,
-                time_in_force: None,
-                price: None,
-                quantity: Some(dec(&quantity)?),
-                reduce_only: true,
-                stop_price: None,
-                working_type: None,
-                close_position: false,
-                take_profit_price: None,
-                stop_loss_price: None,
-            };
-            let placed = self
-                .futures
-                .place_futures_order(PlaceFuturesOrderInput {
-                    member_id: account,
-                    symbol: symbol.clone(),
-                    request,
-                    client_order_id: None,
-                    idempotency_key: format!("copy-close:{account}:{symbol}:{size}:{ended}"),
-                })
-                .await;
-            if let Err(e) = placed {
-                tracing::warn!(account = %account, symbol, error = %e, "copy wallet: close failed");
-            }
-        }
-        Ok(())
     }
 }
 
@@ -302,29 +155,6 @@ pub(crate) struct Move {
     pub(crate) asset: Uuid,
     pub(crate) amount: i128,
     pub(crate) key: String,
-}
-
-/// One `transfer` entry of `amount` from account `from` to account `to`, keyed `key` (LED-20).
-fn transfer_entry(from: Uuid, to: Uuid, amount: i128, key: &str) -> NewEntry {
-    let amount = Amount::from_minor(amount);
-    NewEntry {
-        idempotency_key: key.to_owned(),
-        kind: EntryKind::Transfer,
-        reference: Some(key.to_owned()),
-        reverses_entry_id: None,
-        postings: vec![
-            NewPosting {
-                account_id: from,
-                side: LedgerSide::Debit,
-                amount,
-            },
-            NewPosting {
-                account_id: to,
-                side: LedgerSide::Credit,
-                amount,
-            },
-        ],
-    }
 }
 
 /// The futures module and the ledger as the copytrading module's [`MirrorVenue`].
@@ -366,38 +196,31 @@ impl CopytradingMirror {
     }
 }
 
-#[derive(sqlx::FromRow)]
-struct AdlRow {
-    adl_key: String,
-    maker: bool,
-    symbol: String,
-    side: String,
-    quantity: String,
-    price: String,
-    created_at: chrono::DateTime<chrono::Utc>,
-}
-
-#[derive(sqlx::FromRow)]
-struct FillRow {
-    shard: i32,
-    seq: i64,
-    event_index: i32,
-    maker: bool,
-    symbol: String,
-    side: String,
-    quantity: String,
-    price: String,
-    created_at: chrono::DateTime<chrono::Utc>,
-}
-
-#[derive(sqlx::FromRow)]
-struct MarketRow {
-    tick_size: String,
-    step_size: String,
-    min_notional: String,
-    taker_fee_bps: i32,
-    settle_scale: i16,
-    settle_asset_id: Uuid,
+/// A futures fill as the engine's fill.
+fn venue_fill(f: MemberFill) -> VenueFill {
+    VenueFill {
+        source: match f.origin {
+            FillOrigin::Stream {
+                shard,
+                seq,
+                event_index,
+            } => FillSource::Stream {
+                shard,
+                seq,
+                event_index,
+            },
+            FillOrigin::Adl { adl_key } => FillSource::Adl { adl_key },
+        },
+        maker: f.maker,
+        symbol: f.symbol,
+        side: match f.side {
+            FuturesSide::Buy => Side::Buy,
+            FuturesSide::Sell => Side::Sell,
+        },
+        quantity: f.quantity,
+        price: f.price,
+        at: f.at,
+    }
 }
 
 #[async_trait]
@@ -405,158 +228,72 @@ impl MirrorVenue for CopytradingMirror {
     async fn lead_fills(
         &self,
         account: Uuid,
-        cursors: &[CursorRow],
+        cursors: &[StreamCursor],
         limit: i64,
     ) -> Result<Vec<VenueFill>, AppError> {
-        let shards: Vec<i32> = cursors.iter().map(|c| c.shard).collect();
-        let seqs: Vec<i64> = cursors.iter().map(|c| c.last_seq).collect();
-        let indexes: Vec<i32> = cursors.iter().map(|c| c.last_event_index).collect();
-        let rows: Vec<FillRow> = {
-            let mut guard = self.book.db.conn().acquire().await?;
-            // a fill of the account with itself moves nothing and is left out; an ADL row has no
-            // engine event and is read by `lead_adl_fills` (CPY-26)
-            sqlx::query_as(
-                "WITH c (shard, seq, idx) AS (SELECT * FROM unnest($2::int[], $3::bigint[], \
-                 $4::int[])) \
-                 SELECT t.shard, t.seq, t.event_index, (t.maker_member_id = $1) AS maker, \
-                 t.symbol, CASE WHEN t.taker_member_id = $1 THEN t.taker_side \
-                 WHEN t.taker_side = 'buy' THEN 'sell' ELSE 'buy' END AS side, \
-                 t.quantity::text AS quantity, t.price::text AS price, t.created_at \
-                 FROM futures_trades t LEFT JOIN c ON c.shard = t.shard \
-                 WHERE (t.maker_member_id = $1 OR t.taker_member_id = $1) \
-                 AND t.maker_member_id <> t.taker_member_id AND t.adl_key IS NULL \
-                 AND (c.shard IS NULL OR (t.seq, t.event_index) > (c.seq, c.idx)) \
-                 ORDER BY t.shard, t.seq, t.event_index LIMIT $5",
-            )
-            .bind(account)
-            .bind(&shards)
-            .bind(&seqs)
-            .bind(&indexes)
-            .bind(limit)
-            .fetch_all(&mut *guard)
-            .await
-            .map_err(db_err)?
-        };
-        rows.into_iter()
-            .map(|r| {
-                Ok(VenueFill {
-                    source: FillSource::Stream {
-                        shard: r.shard,
-                        seq: r.seq,
-                        event_index: r.event_index,
-                    },
-                    maker: r.maker,
-                    symbol: r.symbol,
-                    side: Side::parse(&r.side).ok_or_else(|| AppError::internal("fill side"))?,
-                    quantity: dec(&r.quantity)?,
-                    price: dec(&r.price)?,
-                    at: r.created_at,
-                })
+        let after: Vec<StreamAfter> = cursors
+            .iter()
+            .map(|c| StreamAfter {
+                shard: c.shard,
+                seq: c.last_seq,
+                event_index: c.last_event_index,
             })
-            .collect()
+            .collect();
+        Ok(
+            accounts::stream_fills(&self.book.futures, account, &after, limit)
+                .await?
+                .into_iter()
+                .map(venue_fill)
+                .collect(),
+        )
     }
 
-    async fn lead_adl_fills(&self, account: Uuid, limit: i64) -> Result<Vec<VenueFill>, AppError> {
-        let rows: Vec<AdlRow> = {
-            let mut guard = self.book.db.conn().acquire().await?;
-            // the ADL rows of the account (RSK-52) not yet applied to its portfolio's lead
-            // position (`copy_mirror_adl_fills`, CPY-26), oldest first
-            sqlx::query_as(
-                "SELECT t.adl_key, (t.maker_member_id = $1) AS maker, t.symbol, \
-                 CASE WHEN t.taker_member_id = $1 THEN t.taker_side \
-                 WHEN t.taker_side = 'buy' THEN 'sell' ELSE 'buy' END AS side, \
-                 t.quantity::text AS quantity, t.price::text AS price, t.created_at \
-                 FROM futures_trades t \
-                 WHERE (t.maker_member_id = $1 OR t.taker_member_id = $1) \
-                 AND t.maker_member_id <> t.taker_member_id AND t.adl_key IS NOT NULL \
-                 AND NOT EXISTS (SELECT 1 FROM copy_mirror_adl_fills a \
-                 WHERE a.portfolio_id = $1 AND a.adl_key = t.adl_key) \
-                 ORDER BY t.created_at, t.id LIMIT $2",
-            )
-            .bind(account)
-            .bind(limit)
-            .fetch_all(&mut *guard)
-            .await
-            .map_err(db_err)?
-        };
-        rows.into_iter()
-            .map(|r| {
-                Ok(VenueFill {
-                    source: FillSource::Adl { adl_key: r.adl_key },
-                    maker: r.maker,
-                    symbol: r.symbol,
-                    side: Side::parse(&r.side).ok_or_else(|| AppError::internal("fill side"))?,
-                    quantity: dec(&r.quantity)?,
-                    price: dec(&r.price)?,
-                    at: r.created_at,
-                })
-            })
-            .collect()
+    async fn lead_adl_fills(
+        &self,
+        account: Uuid,
+        after: Option<(DateTime<Utc>, String)>,
+        limit: i64,
+    ) -> Result<Vec<VenueFill>, AppError> {
+        let after = after.as_ref().map(|(at, key)| (*at, key.as_str()));
+        Ok(
+            accounts::adl_fills(&self.book.futures, account, after, limit)
+                .await?
+                .into_iter()
+                .map(venue_fill)
+                .collect(),
+        )
     }
 
     async fn market(&self, symbol: &str) -> Result<Option<VenueMarket>, AppError> {
-        let (row, brackets): (Option<MarketRow>, Vec<(Option<String>, i32)>) = {
-            let mut guard = self.book.db.conn().acquire().await?;
-            let row = sqlx::query_as(
-                "SELECT tick_size::text AS tick_size, step_size::text AS step_size, \
-                 min_notional::text AS min_notional, taker_fee_bps, settle_scale, \
-                 settle_asset_id FROM futures_markets WHERE symbol = $1",
-            )
-            .bind(symbol)
-            .fetch_optional(&mut *guard)
-            .await
-            .map_err(db_err)?;
-            // the brackets, bracket 1 (the lowest notional, the highest leverage) first (RSK-50)
-            let brackets = sqlx::query_as(
-                "SELECT notional_cap::text, max_leverage FROM futures_market_brackets \
-                 WHERE symbol = $1 ORDER BY bracket",
-            )
-            .bind(symbol)
-            .fetch_all(&mut *guard)
-            .await
-            .map_err(db_err)?;
-            (row, brackets)
-        };
-        let tiers = brackets
-            .into_iter()
-            .map(|(cap, max_leverage)| {
-                Ok(Tier {
-                    cap: cap
-                        .map(|c| c.parse::<i128>().map_err(AppError::internal))
-                        .transpose()?,
-                    max_leverage: u32::try_from(max_leverage).unwrap_or(1).max(1),
-                })
-            })
-            .collect::<Result<Vec<Tier>, AppError>>()?;
-        let max_leverage = tiers.first().map_or(1, |t| t.max_leverage);
-        row.map(|r| {
-            Ok(VenueMarket {
-                rules: MarketRules {
-                    tick_size: dec(&r.tick_size)?,
-                    step_size: dec(&r.step_size)?,
-                    min_notional: dec(&r.min_notional)?,
-                    max_leverage,
-                    taker_fee_bps: u32::try_from(r.taker_fee_bps).unwrap_or(0),
-                    settle_scale: u32::try_from(r.settle_scale).unwrap_or(0),
-                },
-                settle_asset_id: r.settle_asset_id,
-                tiers,
-            })
-        })
-        .transpose()
+        Ok(accounts::find_market(&self.book.futures, symbol)
+            .await?
+            .map(|m| {
+                // the brackets, bracket 1 (the lowest notional, the highest leverage) first
+                let tiers: Vec<Tier> = m
+                    .brackets
+                    .iter()
+                    .map(|b| Tier {
+                        cap: b.notional_cap,
+                        max_leverage: b.max_leverage.max(1),
+                    })
+                    .collect();
+                VenueMarket {
+                    rules: MarketRules {
+                        tick_size: m.tick_size,
+                        step_size: m.step_size,
+                        min_notional: m.min_notional,
+                        max_leverage: tiers.first().map_or(1, |t| t.max_leverage),
+                        taker_fee_bps: m.taker_fee_bps,
+                        settle_scale: m.settle_scale,
+                    },
+                    settle_asset_id: m.settle_asset_id,
+                    tiers,
+                }
+            }))
     }
 
     async fn leverage(&self, account: Uuid, symbol: &str) -> Result<Option<u32>, AppError> {
-        let mut guard = self.book.db.conn().acquire().await?;
-        let found: Option<i32> = sqlx::query_scalar(
-            "SELECT leverage FROM futures_positions WHERE member_id = $1 AND symbol = $2",
-        )
-        .bind(account)
-        .bind(symbol)
-        .fetch_optional(&mut *guard)
-        .await
-        .map_err(db_err)?;
-        Ok(found.and_then(|l| u32::try_from(l).ok()))
+        accounts::leverage(&self.book.futures, account, symbol).await
     }
 
     async fn balance(&self, account: Uuid, asset: Uuid) -> Result<i128, AppError> {
@@ -574,25 +311,7 @@ impl MirrorVenue for CopytradingMirror {
     }
 
     async fn unrealized(&self, account: Uuid) -> Result<i128, AppError> {
-        let positions = self
-            .book
-            .futures
-            .list_futures_positions(account, None)
-            .await?;
-        let mut total: i128 = 0;
-        for p in positions {
-            let (Some(pnl), Some(market)) = (p.unrealized_pnl, self.market(&p.symbol).await?)
-            else {
-                continue;
-            };
-            let scale = Decimal::from(10_i64.pow(market.rules.settle_scale));
-            let minor = dec(&pnl)?
-                .checked_mul(scale)
-                .and_then(|d| rust_decimal::prelude::ToPrimitive::to_i128(&d.trunc()))
-                .unwrap_or(0);
-            total += minor;
-        }
-        Ok(total)
+        accounts::unrealized_minor(&self.book.futures, account).await
     }
 
     async fn money(
@@ -616,29 +335,11 @@ impl MirrorVenue for CopytradingMirror {
             })
             .collect();
         let balances = self.book.balances_of(tx.conn(), &keys).await?;
-        let (ids, symbols): (Vec<Uuid>, Vec<String>) = wallets
+        let pairs: Vec<(Uuid, String)> = wallets
             .iter()
             .filter_map(|q| q.symbol.map(|s| (q.wallet, s.to_owned())))
-            .unzip();
-        let positions: HashMap<(Uuid, String), Decimal> = if ids.is_empty() {
-            HashMap::new()
-        } else {
-            let mut guard = tx.conn().acquire().await?;
-            let rows: Vec<(Uuid, String, String)> = sqlx::query_as(
-                "SELECT p.member_id, p.symbol, (p.size_lots::numeric * m.step_size)::text \
-                 FROM futures_positions p JOIN futures_markets m ON m.symbol = p.symbol \
-                 WHERE (p.member_id, p.symbol) IN \
-                 (SELECT * FROM unnest($1::uuid[], $2::text[]))",
-            )
-            .bind(&ids)
-            .bind(&symbols)
-            .fetch_all(&mut *guard)
-            .await
-            .map_err(db_err)?;
-            rows.into_iter()
-                .map(|(w, s, size)| Ok(((w, s), dec(&size)?)))
-                .collect::<Result<_, AppError>>()?
-        };
+            .collect();
+        let positions = accounts::position_sizes(tx.conn(), &pairs).await?;
         Ok(wallets
             .iter()
             .zip(balances.as_chunks::<3>().0)
@@ -668,47 +369,22 @@ impl MirrorVenue for CopytradingMirror {
         self.book.transfer_many(tx, &moves).await
     }
 
-    async fn sweep(&self, sweeps: &[Sweep]) -> Result<(), AppError> {
-        if sweeps.is_empty() {
-            return Ok(());
-        }
-        let mut tx = self.book.db.begin().await?;
-        let wallets: Vec<Uuid> = sweeps.iter().map(|s| s.wallet).collect();
-        // the wallets that hold no position and no live order
-        let flat: Vec<Uuid> = {
-            let mut guard = tx.conn().acquire().await?;
-            sqlx::query_scalar(
-                "SELECT w FROM unnest($1::uuid[]) AS t(w) \
-                 WHERE NOT EXISTS (SELECT 1 FROM futures_positions p WHERE p.member_id = w \
-                 AND p.size_lots <> 0) AND NOT EXISTS (SELECT 1 FROM futures_orders o \
-                 WHERE o.member_id = w AND o.status IN ('pending', 'new', 'partially_filled'))",
-            )
-            .bind(&wallets)
-            .fetch_all(&mut *guard)
-            .await
-            .map_err(db_err)?
-        };
-        let flat: Vec<&Sweep> = sweeps.iter().filter(|s| flat.contains(&s.wallet)).collect();
-        let keys: Vec<AccountKey> = flat
+    async fn flat(&self, tx: &mut Tx<'_>, wallets: &[Uuid]) -> Result<Vec<Uuid>, AppError> {
+        accounts::flat_members(tx.conn(), wallets).await
+    }
+
+    async fn unfund(&self, tx: &mut Tx<'_>, moves: &[Funding]) -> Result<(), AppError> {
+        let moves: Vec<Move> = moves
             .iter()
-            .map(|s| CopyBook::key(Owner::Member(s.wallet), s.asset, SubBalance::Available))
-            .collect();
-        let free = self.book.balances_of(tx.conn(), &keys).await?;
-        let moves: Vec<Move> = flat
-            .iter()
-            .zip(free)
-            .filter(|(_, free)| *free > 0)
-            .map(|(s, free)| Move {
-                from: Owner::Member(s.wallet),
-                to: CopyBook::funds_owner(s.wallet),
-                asset: s.asset,
-                amount: free,
-                key: format!("{}:{free}", s.key),
+            .map(|f| Move {
+                from: Owner::Member(f.wallet),
+                to: CopyBook::funds_owner(f.wallet),
+                asset: f.asset,
+                amount: f.amount,
+                key: f.key.clone(),
             })
             .collect();
-        self.book.transfer_many(&mut tx, &moves).await?;
-        tx.commit().await?;
-        Ok(())
+        self.book.transfer_many(tx, &moves).await
     }
 
     async fn set_leverage(
@@ -765,7 +441,11 @@ impl MirrorVenue for CopytradingMirror {
             order_id: placed.order.id,
             answered: placed.answered,
             status: placed.order.status.as_str().to_owned(),
-            executed: dec(&placed.order.executed_quantity).unwrap_or(Decimal::ZERO),
+            executed: placed
+                .order
+                .executed_quantity
+                .parse::<Decimal>()
+                .map_err(|e| AppError::internal(format!("futures executed quantity: {e}")))?,
         })
     }
 }

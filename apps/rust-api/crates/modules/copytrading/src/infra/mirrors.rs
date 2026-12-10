@@ -136,6 +136,28 @@ pub async fn mark_adl_fill(
     Ok(())
 }
 
+/// The keys of `adl_keys` already applied to the portfolio's lead position (CPY-26).
+pub async fn applied_adl_fills(
+    conn: Conn<'_>,
+    portfolio_id: Uuid,
+    adl_keys: &[String],
+) -> Result<std::collections::HashSet<String>, DbError> {
+    if adl_keys.is_empty() {
+        return Ok(std::collections::HashSet::new());
+    }
+    let mut guard = conn.acquire().await?;
+    let found: Vec<String> = sqlx::query_scalar(
+        "SELECT adl_key FROM copy_mirror_adl_fills \
+         WHERE portfolio_id = $1 AND adl_key = ANY($2::text[])",
+    )
+    .bind(portfolio_id)
+    .bind(adl_keys)
+    .fetch_all(&mut *guard)
+    .await
+    .map_err(DbError::from_sqlx)?;
+    Ok(found.into_iter().collect())
+}
+
 /// The lead position the stream built on `symbol`, as text; `"0"` before its first fill.
 pub async fn lead_position(
     conn: Conn<'_>,
