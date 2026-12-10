@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use axum::extract::State;
 use axum::http::StatusCode;
-use oxb_kernel_http::{HttpResult, Json, MemberAuth};
+use oxb_kernel_http::{HttpResult, Json, OrderMemberAuth};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -41,12 +41,13 @@ pub struct CancelAllFuturesOrdersResponse {
         (status = 200, description = "Every market answered", body = CancelAllFuturesOrdersResponse),
         (status = 202, description = "Durable on the log, a market not answered yet: list the open orders (XAP-5)", body = CancelAllFuturesOrdersResponse),
         oxb_kernel_http::openapi::Unauthorized,
-        oxb_kernel_http::openapi::ValidationFailed
+        oxb_kernel_http::openapi::ValidationFailed,
+        oxb_kernel_http::openapi::RateLimited
     )
 )]
 pub(super) async fn cancel_all_futures_orders(
     State(cases): State<Arc<UseCases>>,
-    auth: MemberAuth,
+    OrderMemberAuth(auth): OrderMemberAuth,
     Json(body): Json<CancelAllFuturesOrdersRequest>,
 ) -> HttpResult<(StatusCode, Json<CancelAllFuturesOrdersResponse>)> {
     let out = cases
