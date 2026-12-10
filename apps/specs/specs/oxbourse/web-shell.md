@@ -80,87 +80,99 @@ A reload restores it through that cookie.
 
 ## Design tokens
 
-"Ember & Plum" (reference: `mockups/boilerplate-redesign.html`, sections 01 and
-07), defined once in `apps/web/app/assets/css/main.css`:
+The oxbourse palette: dark first, a near-black canvas, one gold accent with dark text on it, green
+for buy / up and red for sell / down, defined once in `apps/web/app/assets/css/main.css`. Reference:
+the OXB-15.40 mockup canvas (Home, Sign-in, spot Trade, both themes, desktop and mobile). The
+colour mode defaults to dark (APP-3a).
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `primary` | plum 600 `#6A35F0` | plum 300 `#B69CFF` | links, selected state, flat buttons, focus |
-| `bg-brand` | `#F43F73 → #FF5A5F → #FF8A3D` (135°) | same | the ONE primary action per screen |
-| `bg-plum` | `#6A35F0 → #9B5CFF` | same | secondary emphasis, own chat bubbles |
-| `background` | warm canvas `#FBF8F6` | `#110D19` | page |
-| `card` | `#FFFFFF` | `#1A1424` | surfaces |
-| `secondary` / `muted` | `#F6F1EE` | `#221A2F` | surface 2, chips |
-| `foreground` | ink `#1B1530` | `#F4F0FA` | body text |
-| `soft-foreground` | `#4B4360` | `#CFC6DE` | secondary copy (leads, card subtitles) |
-| `muted-foreground` | `#7A718B` (AA on canvas) | `#9A90AD` | hints, captions |
-| `border` / `input` | `#ECE4DF` | `#2E2540` | hairlines, 1.5px input borders |
-| `ring` | plum 500 `#7C4DFF` | plum 300 | focus ring |
-| `ink` | `#1B1530` | `#FFFFFF` | store buttons, Apple sign-in |
-| `success` / `danger` / `info` / `accent` / `warning` | `#10B981` / `#F43F5E` / `#3B82F6` / `#A855F7` / `#F5B83D` | same | status and action accents |
-| `plum-50 … plum-900` | `#F5F0FF … #26124F` | 50/100 darkened | chips, badges |
-| `spotify` / `facebook` | `#1DB954` / `#1877F2` | same | Spotify card button, Facebook sign-in |
-| `bg-image-scrim` | transparent → `rgb(10 6 20 / 85%)` | same | scrim under text on image cards and tiles |
+| `background` | `#FFFFFF` | `#0B0E11` | page |
+| `popover` | `#FFFFFF` | `#181A20` | headers, the rail, menus, bands |
+| `card` | `#FFFFFF` | `#1E2329` | panels and cards |
+| `secondary` / `muted` / `accent` | `#F5F5F5` | `#2B3139` | surface 2, inputs on dark, hover and selected rows |
+| `border` / `input` | `#EAECEF` | `#2B3139` | hairlines, 1px input borders |
+| `foreground` | `#1E2329` | `#EAECEF` | body text |
+| `soft-foreground` | `#474D57` | `#B7BDC6` | secondary copy |
+| `muted-foreground` | `#5E6673` | `#848E9C` | hints, captions, column heads (AA on its surface) |
+| `primary` / `primary-hover` | `#F0B90B` / `#FCD535` | same | the accent fill: the one primary action, the logo tile (`bg-brand`), selected tabs; text on it is `primary-foreground` `#181A20` |
+| `link` | `#8C6500` | `#F0B90B` | text and icons in the accent hue (links, the active nav item) |
+| `ring` | `#F0B90B` | same | 2px focus ring on every control |
+| `up` / `success` | `#02865A` | `#0ECB81` | buy, price up, positive P&L |
+| `down` / `destructive` | `#CF304A` | `#F6465D` | sell, price down, errors |
+| `warning` / `info` | `#A35A00` / `#1D5FD1` | `#FFB547` / `#6EA8FE` | status |
+| `ink` | `#181A20` | `#FFFFFF` | store buttons, Apple sign-in |
+| `sidebar*` | `#181A20` rail, gold selection | same | admin sidebar |
+| `spotify` / `facebook` | `#1DB954` / `#1877F2` | same | provider buttons |
+| `bg-image-scrim` | transparent → `rgb(11 14 17 / 85%)` | same | scrim under text on image tiles |
+
+Numbers (prices, sizes, balances, timers) use the `num` utility: tabular figures, no wrap. A price
+or change that has a direction takes `text-up` / `text-down`; the colour-blind switch of the book
+and trades swaps them for `info` / `warning`.
 
 Font sizes are Tailwind's steps plus `text-4xs` 9px, `text-3xs` 10px,
 `text-2xs` 11px, `text-13`, `text-15` (member body copy and inputs), `text-26`
 (card and page titles) and `text-28` (profile name, large counters); rules in
 engineering.md ENG-140..142.
 
-Radius 1rem (cards `rounded-xl` = 24px, inputs 14px, buttons pill) in the
-member scope, 0.625rem in the admin console. One mapping for the whole web app
-(member scope; admin scales every step down from its 0.625rem base):
+Radius 0.5rem in the member scope, 0.375rem in the admin console; dense and sharp, no pills except
+avatars and status dots. One mapping for the whole web app (admin scales every step down):
 
 | Utility | Member | Used for |
 |---|---|---|
-| `rounded-full` | pill | buttons, chips, badges, avatars, round icon buttons |
-| `rounded-[calc(var(--radius)-2px)]` | 14px | inputs, textareas, selects, native form fields |
-| `rounded-sm` / `rounded-md` | 10 / 12px | menu items, small tiles inside a card, thumbnails |
-| `rounded-lg` | 16px | nested surfaces inside a card (sections, list frames, notes) |
-| `rounded-xl` | 24px | `Card` (default), dialogs (default), standalone surfaces, FAQ list |
-| `rounded-[1.625rem]` | 26px | cards, the full profile and their skeletons |
-| `rounded-2xl` | 32px | the sign-in card, the landing hero visual and welcome dialogs only |
+| `rounded-full` | round | avatars, status dots, the slider thumb |
+| `rounded-sm` | 4px | badges, skeleton bars, small toggles |
+| `rounded-md` | 6px | buttons, inputs, selects, chips, menu items, nav items |
+| `rounded-lg` | 8px | `Card` (default), trade panels, the sign-in card, dialogs |
+| `rounded-xl` | 12px | standalone surfaces that predate the palette |
 
-A `Card` is inset `py-6` with `px-6` on its header, content and footer;
-cards that hold a table or an empty state pass `py-0`. Fonts: Plus Jakarta Sans Variable
-for UI, Fraunces Variable (`font-display`) for display headings, both from
-`@fontsource-variable/*`; the admin console uses the same fonts. Accent colours
-are icon / fill colours, never text colours: text that carries meaning uses
-`success` / `destructive` / `info`, AA-contrast shades of the same hues.
-
-Two scopes: `.theme-app` (public + member app) and `.theme-admin` (admin
-console, denser); `.dark` flips both. Control heights come from scope tokens
-(`--control-h-sm` / `--control-h` / `--control-h-lg`): 38 / 48 / 52px in the
-member scope, 32 / 36 / 40px in admin. A `theme-admin:` Tailwind variant tunes
-shared components for the console.
+A `Card` is inset `py-5` with `px-5` on its header, content and footer; cards that hold a table or
+an empty state pass `py-0`. Font: Inter Variable (`@fontsource-variable/inter`) for the whole web
+app, admin console included; headings are the same family, bold. Control heights come from scope
+tokens (`--control-h-sm` / `--control-h` / `--control-h-lg`): 36 / 44 / 48px in the member scope
+(44px touch targets), 32 / 36 / 40px in admin. A `theme-admin:` Tailwind variant tunes shared
+components for the console. Two scopes: `.theme-app` (public + member app) and `.theme-admin`
+(admin console, denser); `.dark` flips both.
 
 ### Base components (`apps/web/app/shared/ui`)
 
-- **Button** variants: `primary` (brand gradient, one per screen), `plum`
-  (plum gradient), `outline` (the mockup's "ghost": card fill, 1.5px border,
-  plum border on hover), `ghost` (borderless, icon buttons), `store` (ink tile
-  for App Store / Google Play, with `size="store"`, 52px), `default` (flat
-  plum, dense UI), `secondary`, `destructive`, `link`. All are pills with a
-  3px plum focus ring. Sizes `sm` 38px, `default` 48px, `lg` 52px.
-- **Input / Textarea / Select**: 52px inputs (48px selects), 1.5px border,
-  14px radius, plum border and 4px soft plum ring on focus.
-- **PinInput**: separate 48×58px boxes, 10px gap, large digits.
-- **Chip**: 30px pill; `selected` switches to plum 50 / plum 700.
-- **Badge** `variant="soft"` with `tone` = `danger` / `warning` / `success` /
-  `plum` / `muted`: tinted fill with the AA text shade of the same hue, 11px
-  extra-bold; status pills in admin tables and detail pages. Lookup tables
-  type their entries as `SoftBadge` and spread them onto `<Badge>` or a grid
-  `badgeCell`.
+- **Button** variants: `primary` and `default` (gold fill, dark text; one primary per screen;
+  disabled turns surface 2 with muted text), `buy` / `sell` (up / down fills for order buttons),
+  `outline` (card fill, 1px border, gold border on hover), `ghost` (borderless, icon buttons),
+  `store` (ink tile for App Store / Google Play, `size="store"`), `secondary`, `destructive`,
+  `link` (`text-link`). All are `rounded-md` with a 2px gold focus ring. Sizes `sm` 36px,
+  `default` 44px, `lg` 48px.
+- **Input / Textarea / Select**: control height, 1px border, `rounded-md`, gold border and soft
+  gold ring on focus.
+- **PinInput**: six equal boxes across the field's width, 56px tall, large tabular digits.
+- **Chip**: 32px, `rounded-md`; `selected` is a gold tint with `text-link`.
+- **Badge** `variant="soft"` with `tone` = `danger` / `warning` / `success` / `accent` / `muted`:
+  tinted fill with the text shade of the same hue, 11px extra-bold, `rounded-sm`; status pills in
+  admin tables and detail pages. Lookup tables type their entries as `SoftBadge` and spread them
+  onto `<Badge>` or a grid `badgeCell`.
+- **TabsList** scrolls sideways when its tabs are wider than the screen.
 - **Admin data grid** (`apps/web/app/features/admin/ag-grid.ts`): AG Grid Quartz on the tokens:
-  header on `secondary` with 11px extra-bold muted labels, plum-50 hover and
-  selection, no outer border (the card draws it), gridlines on both axes.
-  `row-class` needs `RowStyleModule`, registered with the other modules.
+  header on `secondary` with 11px semibold muted labels, accent-surface hover and selection, no
+  outer border (the card draws it), gridlines on both axes. `row-class` needs `RowStyleModule`,
+  registered with the other modules.
 
+### Home (`/`)
+
+The header (logo, public nav, language, colour mode, Sign in and Get started), then a hero: the
+title, one line, Get started (to sign-in) and Trade now, three proof points; beside it (under it on
+a phone) the market overview: tabs Hot / Gainers / Losers / New over the spot markets, each row the
+pair, last price and 24h change, a skeleton while loading and an error with a retry. Under the hero
+a ticker strip of every spot market, the five products (spot, USDT-M futures, binary options, copy
+trading, demo faucet) as cards, and a call to action to the faucet. The 24h change and the live last
+price come from the `ticker.<symbol>` stream once it has spoken; the REST `lastPrice` shows meanwhile
+and `—` when there is none.
 
 ### Sign-in card (`/sign-in/**`)
 
-One centred card (420px max, 32–36px padding) with a gradient brand tile and a
-Fraunces title. Social buttons appear only for providers whose client id is
-configured; the "or" divider appears only when both social buttons and the
-email / phone form are shown. A text link switches between phone and email.
-The code step uses six large OTP boxes. Consent and restore use the same card.
+From `lg` up the card (420px max, 32px padding, title on the left) sits beside a short pitch: one
+title, one line on the emailed 6-digit code and the four products. On a phone the card drops its
+frame and fills the width. The email field takes focus on arrival. Social buttons appear only for
+providers whose client id is configured; the "or" divider appears only when both social buttons
+and the email form are shown. The code step: six boxes, the first focused, a pasted or typed code
+submits itself once all six digits are in, a "new code in m:ss" timer before the resend link.
+Consent and restore use the same card.

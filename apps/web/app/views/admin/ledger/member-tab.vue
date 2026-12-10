@@ -74,8 +74,8 @@ onMounted(() => {
           <TableRow v-for="b in balances" :key="`${b.assetId}-${b.walletType}`">
             <TableCell class="font-mono text-xs">{{ b.assetId }}</TableCell>
             <TableCell>{{ formatEnum('admin.ledger.enums.wallet', b.walletType) }}</TableCell>
-            <TableCell class="text-right font-mono tabular-nums">{{ groupDigits(b.available) }}</TableCell>
-            <TableCell class="text-right font-mono tabular-nums">{{ groupDigits(b.locked) }}</TableCell>
+            <TableCell class="text-right num">{{ groupDigits(b.available) }}</TableCell>
+            <TableCell class="text-right num">{{ groupDigits(b.locked) }}</TableCell>
           </TableRow>
         </TableBody>
       </Table>
@@ -107,7 +107,7 @@ onMounted(() => {
               {{ formatEnum('admin.ledger.enums.subBalance', e.subBalance) }}</TableCell
             >
             <TableCell>{{ formatEnum('admin.ledger.enums.side', e.side) }}</TableCell>
-            <TableCell class="text-right font-mono tabular-nums">{{ groupDigits(e.amount) }}</TableCell>
+            <TableCell class="text-right num">{{ groupDigits(e.amount) }}</TableCell>
             <TableCell class="font-mono text-xs text-muted-foreground">{{ e.entryId }}</TableCell>
           </TableRow>
         </TableBody>

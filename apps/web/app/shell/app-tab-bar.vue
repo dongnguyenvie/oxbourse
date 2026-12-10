@@ -31,7 +31,7 @@ function isActive(path: string) {
         <NuxtLink
           :to="item.to"
           class="flex h-full flex-col items-center justify-center gap-0.5 text-2xs font-bold transition-colors"
-          :class="isActive(navPath(item)) ? 'text-primary' : 'text-muted-foreground hover:text-foreground'"
+          :class="isActive(navPath(item)) ? 'text-link' : 'text-muted-foreground hover:text-foreground'"
           :aria-current="isActive(navPath(item)) ? 'page' : undefined"
         >
           <span class="relative">

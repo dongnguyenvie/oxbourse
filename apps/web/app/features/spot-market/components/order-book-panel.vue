@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, toRef } from 'vue';
 import { Card } from '~/shared/ui/card';
+import { Skeleton } from '~/shared/ui/skeleton';
 import { Switch } from '~/shared/ui/switch';
 import { useDepthBook } from '../composables/use-depth-book';
 import { useSpotMarketStore } from '../spot-market-store';
@@ -46,7 +47,7 @@ const bidBar = computed(() => (store.colorBlind ? 'bg-info/15' : 'bg-success/15'
 </script>
 
 <template>
-  <Card class="flex w-full flex-col gap-2 p-3 lg:w-72" :aria-label="$t('spotMarket.book.title')">
+  <Card class="flex w-full flex-col gap-2 p-3" :aria-label="$t('spotMarket.book.title')">
     <header class="flex items-center justify-between gap-2">
       <h2 class="text-sm font-semibold">{{ $t('spotMarket.book.title') }}</h2>
       <label class="flex items-center gap-2 text-xs text-muted-foreground">
@@ -60,7 +61,7 @@ const bidBar = computed(() => (store.colorBlind ? 'bg-info/15' : 'bg-success/15'
         v-for="step in GROUPS"
         :key="step"
         type="button"
-        class="rounded-md px-2 py-0.5 font-mono tabular-nums"
+        class="num rounded-sm px-2 py-0.5 outline-none focus-visible:ring-2 focus-visible:ring-ring"
         :aria-pressed="groupTicks === step"
         :class="groupTicks === step ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'"
         @click="groupTicks = step"
@@ -77,13 +78,23 @@ const bidBar = computed(() => (store.colorBlind ? 'bg-info/15' : 'bg-success/15'
       {{ $t('spotMarket.book.failed') }}
       <button type="button" class="underline" @click="resync()">{{ $t('spotMarket.retry') }}</button>
     </p>
-    <p v-else-if="!ready" class="text-xs text-muted-foreground">{{ $t('spotMarket.book.loading') }}</p>
+    <div
+      v-else-if="!ready"
+      class="flex flex-col gap-1"
+      role="status"
+      :aria-label="$t('spotMarket.book.loading')"
+    >
+      <Skeleton v-for="n in 12" :key="n" class="h-4" />
+    </div>
+    <p v-else-if="!askRows.length && !bids.length" class="py-8 text-center text-13 text-muted-foreground">
+      {{ $t('spotMarket.book.empty') }}
+    </p>
     <template v-else>
       <ol class="flex flex-col" :aria-label="$t('spotMarket.book.asks')">
         <li
           v-for="row in askRows"
           :key="row.price"
-          class="relative grid h-5 grid-cols-3 items-center font-mono text-xs tabular-nums"
+          class="relative grid h-5 grid-cols-3 items-center num text-xs"
         >
           <span
             class="absolute inset-y-0 right-0"
@@ -95,9 +106,7 @@ const bidBar = computed(() => (store.colorBlind ? 'bg-info/15' : 'bg-success/15'
           <span class="relative text-right text-muted-foreground">{{ row.total }}</span>
         </li>
       </ol>
-      <div
-        class="border-y border-border py-1 text-center font-mono text-xs tabular-nums text-muted-foreground"
-      >
+      <div class="border-y border-border py-1 text-center num text-xs text-muted-foreground">
         <template v-if="spread !== null">{{ $t('spotMarket.book.spread') }} {{ spread }}</template>
         <template v-else>—</template>
       </div>
@@ -105,7 +114,7 @@ const bidBar = computed(() => (store.colorBlind ? 'bg-info/15' : 'bg-success/15'
         <li
           v-for="row in bids"
           :key="row.price"
-          class="relative grid h-5 grid-cols-3 items-center font-mono text-xs tabular-nums"
+          class="relative grid h-5 grid-cols-3 items-center num text-xs"
         >
           <span
             class="absolute inset-y-0 right-0"

@@ -129,7 +129,7 @@ const mine = (row: AdminLedgerAdjustment) => row.requestedBy === session.admin?.
             {{ formatEnum('admin.ledger.enums.wallet', a.walletType) }}</TableCell
           >
           <TableCell>{{ formatEnum('admin.ledger.enums.adjustmentSide', a.side) }}</TableCell>
-          <TableCell class="text-right font-mono tabular-nums">{{ groupDigits(a.amount) }}</TableCell>
+          <TableCell class="text-right num">{{ groupDigits(a.amount) }}</TableCell>
           <TableCell class="max-w-64 truncate" :title="a.reason">{{ a.reason }}</TableCell>
           <TableCell>{{ formatEnum('admin.ledger.enums.adjustmentStatus', a.status) }}</TableCell>
           <TableCell class="whitespace-nowrap text-right">
@@ -170,7 +170,7 @@ const mine = (row: AdminLedgerAdjustment) => row.requestedBy === session.admin?.
           }}</DialogTitle>
           <DialogDescription>
             {{ formatEnum('admin.ledger.enums.adjustmentSide', deciding.row.side) }}
-            <span class="font-mono tabular-nums">{{ groupDigits(deciding.row.amount) }}</span>
+            <span class="num">{{ groupDigits(deciding.row.amount) }}</span>
             · {{ deciding.row.reason }}
           </DialogDescription>
         </DialogHeader>

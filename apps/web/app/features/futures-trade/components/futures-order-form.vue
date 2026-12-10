@@ -210,7 +210,7 @@ async function submit() {
         <div class="flex flex-col gap-1">
           <Label for="perp-kind">{{ $t('futuresTrade.form.type') }}</Label>
           <Select :model-value="draft.kind" @update:model-value="onKind">
-            <SelectTrigger id="perp-kind" class="h-8"><SelectValue /></SelectTrigger>
+            <SelectTrigger id="perp-kind" size="sm" class="w-full"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="LIMIT">{{ $t('futuresTrade.form.kind.LIMIT') }}</SelectItem>
               <SelectItem value="MARKET">{{ $t('futuresTrade.form.kind.MARKET') }}</SelectItem>
@@ -222,7 +222,7 @@ async function submit() {
         <div v-if="isLimit" class="flex flex-col gap-1">
           <Label for="perp-tif">{{ $t('futuresTrade.form.tif') }}</Label>
           <Select :model-value="draft.tif" @update:model-value="draft.tif = $event as PerpTif">
-            <SelectTrigger id="perp-tif" class="h-8"><SelectValue /></SelectTrigger>
+            <SelectTrigger id="perp-tif" size="sm" class="w-full"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem v-for="tif in ['GTC', 'IOC', 'FOK', 'POST_ONLY']" :key="tif" :value="tif">
                 {{ $t(`futuresTrade.form.tifs.${tif}`) }}
@@ -254,7 +254,7 @@ async function submit() {
 
       <div class="flex justify-between text-xs text-muted-foreground">
         <span>{{ $t('futuresTrade.form.available') }}</span>
-        <span class="font-mono tabular-nums">{{ available }}</span>
+        <span class="num">{{ available }}</span>
       </div>
 
       <div v-if="isStopKind" class="grid grid-cols-2 gap-2">
@@ -265,7 +265,7 @@ async function submit() {
             v-model="draft.stopPrice"
             inputmode="decimal"
             autocomplete="off"
-            class="h-9 font-mono tabular-nums"
+            class="h-9 num"
             :placeholder="market.tickSize"
           />
         </div>
@@ -275,7 +275,7 @@ async function submit() {
             :model-value="draft.workingType"
             @update:model-value="draft.workingType = $event as PerpWorking"
           >
-            <SelectTrigger id="perp-working" class="h-9"><SelectValue /></SelectTrigger>
+            <SelectTrigger id="perp-working" size="sm" class="w-full"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem v-for="w in ['MARK', 'LAST']" :key="w" :value="w">
                 {{ $t(`futuresTrade.form.workings.${w}`) }}
@@ -292,7 +292,7 @@ async function submit() {
           v-model="draft.price"
           inputmode="decimal"
           autocomplete="off"
-          class="h-9 font-mono tabular-nums"
+          class="h-9 num"
           :placeholder="market.tickSize"
         />
       </div>
@@ -304,7 +304,7 @@ async function submit() {
           v-model="draft.quantity"
           inputmode="decimal"
           autocomplete="off"
-          class="h-9 font-mono tabular-nums"
+          class="h-9 num"
           :placeholder="market.stepSize"
         />
       </div>
@@ -360,7 +360,7 @@ async function submit() {
             v-model="draft.takeProfit"
             inputmode="decimal"
             autocomplete="off"
-            class="h-8 font-mono tabular-nums"
+            class="h-8 num"
             :placeholder="market.tickSize"
           />
         </div>
@@ -371,7 +371,7 @@ async function submit() {
             v-model="draft.stopLoss"
             inputmode="decimal"
             autocomplete="off"
-            class="h-8 font-mono tabular-nums"
+            class="h-8 num"
             :placeholder="market.tickSize"
           />
         </div>
@@ -381,15 +381,15 @@ async function submit() {
       <dl class="flex flex-col gap-1 text-xs text-muted-foreground">
         <div class="flex justify-between">
           <dt>{{ $t('futuresTrade.form.marginNeeded') }}</dt>
-          <dd class="font-mono tabular-nums">{{ closing ? '0' : needText }}</dd>
+          <dd class="num">{{ closing ? '0' : needText }}</dd>
         </div>
         <div class="flex justify-between">
           <dt>{{ $t('futuresTrade.form.minNotional') }}</dt>
-          <dd class="font-mono tabular-nums">{{ market.minNotional }} {{ funds?.code }}</dd>
+          <dd class="num">{{ market.minNotional }} {{ funds?.code }}</dd>
         </div>
         <div class="flex justify-between">
           <dt>{{ $t('futuresTrade.form.fees') }}</dt>
-          <dd class="font-mono tabular-nums">
+          <dd class="num">
             {{
               $t('futuresTrade.form.feesValue', {
                 maker: market.makerFeeBps / 100,

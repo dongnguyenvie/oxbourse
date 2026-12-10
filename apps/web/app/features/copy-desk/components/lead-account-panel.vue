@@ -93,7 +93,7 @@ async function submit() {
           inputmode="decimal"
           autocomplete="off"
           placeholder="0.00"
-          class="w-40 font-mono tabular-nums"
+          class="w-40 num"
         />
       </div>
       <Button type="submit" :disabled="state.busy.value || amount.trim() === ''">{{
@@ -115,7 +115,7 @@ async function submit() {
           <tr v-for="tr in transfers" :key="tr.id" class="border-t">
             <td class="py-1 pr-3">{{ fmt.dateTime(tr.createdAt) }}</td>
             <td class="py-1 pr-3">{{ $t(`copyDesk.lead.${tr.direction}`) }}</td>
-            <td class="py-1 font-mono tabular-nums">{{ usdt(tr.amount) }}</td>
+            <td class="py-1 num">{{ usdt(tr.amount) }}</td>
           </tr>
         </tbody>
       </table>

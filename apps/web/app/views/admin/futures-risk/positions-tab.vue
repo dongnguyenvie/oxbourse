@@ -81,14 +81,12 @@ onMounted(() => {
             formatEnum('admin.futuresRisk.enums.direction', r.position.direction.toUpperCase())
           }}</TableCell>
           <TableCell>{{ formatEnum('admin.futuresRisk.enums.marginType', r.position.marginType) }}</TableCell>
-          <TableCell class="text-right font-mono tabular-nums">{{ r.position.quantity }}</TableCell>
-          <TableCell class="text-right font-mono tabular-nums">{{ r.position.entryPrice ?? '—' }}</TableCell>
-          <TableCell class="text-right font-mono tabular-nums">{{ r.position.markPrice ?? '—' }}</TableCell>
-          <TableCell class="text-right font-mono tabular-nums">{{
-            r.position.liquidationPrice ?? '—'
-          }}</TableCell>
-          <TableCell class="text-right font-mono tabular-nums">{{ r.position.margin }}</TableCell>
-          <TableCell class="text-right font-mono tabular-nums">{{ r.position.leverage }}×</TableCell>
+          <TableCell class="text-right num">{{ r.position.quantity }}</TableCell>
+          <TableCell class="text-right num">{{ r.position.entryPrice ?? '—' }}</TableCell>
+          <TableCell class="text-right num">{{ r.position.markPrice ?? '—' }}</TableCell>
+          <TableCell class="text-right num">{{ r.position.liquidationPrice ?? '—' }}</TableCell>
+          <TableCell class="text-right num">{{ r.position.margin }}</TableCell>
+          <TableCell class="text-right num">{{ r.position.leverage }}×</TableCell>
           <TableCell class="text-right">
             <Badge variant="soft" :tone="ratioTone(r.position.marginRatio)">{{
               r.position.marginRatio ?? '—'
