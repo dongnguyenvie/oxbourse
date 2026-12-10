@@ -12,7 +12,7 @@ defineProps<{ groups: { walletType: WalletType; rows: WalletBalanceRow[] }[] }>(
 </script>
 
 <template>
-  <div class="grid gap-4 md:grid-cols-2">
+  <div class="grid items-start gap-4 md:grid-cols-2 2xl:grid-cols-4">
     <Card v-for="group in groups" :key="group.walletType" class="flex min-w-0 flex-col gap-3 p-4">
       <h2 class="text-base font-semibold">{{ $t(`wallet.types.${group.walletType}`) }}</h2>
       <p v-if="!group.rows.length" class="text-sm text-muted-foreground">{{ $t('wallet.noBalances') }}</p>

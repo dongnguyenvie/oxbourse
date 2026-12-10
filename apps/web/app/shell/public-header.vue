@@ -22,7 +22,7 @@ const signedIn = computed(() => mounted.value && session.status === 'signedIn');
 
 <template>
   <header class="sticky top-0 z-(--z-sticky) border-b border-border bg-popover">
-    <div class="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4 sm:px-6">
+    <div class="page-container flex h-16 items-center gap-4">
       <SharedAppLogo :to="localePath({ path: ROUTES.public.home })" />
 
       <nav class="ml-4 hidden items-center gap-1 md:flex" :aria-label="$t('nav.public.label')">

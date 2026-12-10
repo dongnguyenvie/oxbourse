@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Skeleton } from '~/shared/ui/skeleton';
 import { computed, ref } from 'vue';
 import { useErrorMessage } from '~/core/api/composables/use-error-message';
 import type { FuturesPosition } from '~/core/api/__generated__/member/models';
@@ -83,7 +84,8 @@ function askMargin(p: FuturesPosition) {
         {{ $t('futuresPositions.accountRatio') }}
         <span class="font-mono font-semibold tabular-nums" :class="ratioClass">{{ ratioBps / 100 }}%</span>
       </p>
-      <EmptyState v-if="state.loaded.value && !rows.length" :title="$t('futuresPositions.empty')" />
+      <Skeleton v-if="!state.loaded.value && !state.failure.value" class="h-40 w-full" />
+      <EmptyState v-else-if="state.loaded.value && !rows.length" :title="$t('futuresPositions.empty')" />
       <MobileCardList v-else :items="rows" :item-key="(p) => rowKey(p)" boxed data-testid="position-cards">
         <template #default="{ item: p }">
           <div class="flex items-start justify-between gap-2">
@@ -147,7 +149,7 @@ function askMargin(p: FuturesPosition) {
           </div>
         </template>
       </MobileCardList>
-      <div v-if="!(state.loaded.value && !rows.length)" class="hidden overflow-x-auto sm:block">
+      <div v-if="rows.length" class="hidden overflow-x-auto sm:block">
         <Table>
           <TableHeader>
             <TableRow>

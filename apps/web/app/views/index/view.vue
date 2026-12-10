@@ -33,7 +33,7 @@ const FEATURES = [
 <template>
   <div class="flex flex-col">
     <section
-      class="mx-auto grid w-full max-w-7xl items-center gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-16 lg:py-20"
+      class="page-container grid items-center gap-10 py-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-16 lg:py-20"
     >
       <div class="flex flex-col gap-5">
         <h1
@@ -65,7 +65,7 @@ const FEATURES = [
     <MarketTape :markets="markets" />
 
     <section class="border-b border-border bg-popover">
-      <div class="mx-auto w-full max-w-7xl px-4 py-12 sm:px-6 lg:py-16">
+      <div class="page-container py-12 lg:py-16">
         <h2 class="text-2xl font-bold tracking-tight sm:text-3xl">{{ $t('marketing.products.title') }}</h2>
         <p class="mt-1.5 text-muted-foreground">{{ $t('marketing.products.subtitle') }}</p>
         <ul class="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
@@ -86,7 +86,7 @@ const FEATURES = [
       </div>
     </section>
 
-    <section class="mx-auto w-full max-w-7xl px-4 py-12 sm:px-6 lg:py-16">
+    <section class="page-container py-12 lg:py-16">
       <div
         class="flex flex-col items-start justify-between gap-5 rounded-lg border border-border bg-card p-6 sm:p-8 md:flex-row md:items-center"
       >

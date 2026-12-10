@@ -59,8 +59,10 @@ onKeyStroke('Escape', () => (mobileOpen.value = false));
         :sidebar-collapsed="desktop ? appStore.sidebarCollapsed : !mobileOpen"
         @toggle-sidebar="toggleSidebar"
       />
-      <main class="flex-1 overflow-auto bg-background px-4 py-6 md:px-7">
-        <slot />
+      <main class="flex-1 overflow-auto bg-background">
+        <div class="page-container pt-6 pb-[calc(2rem+env(safe-area-inset-bottom))]">
+          <slot />
+        </div>
       </main>
     </div>
   </div>

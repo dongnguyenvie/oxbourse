@@ -180,7 +180,10 @@ function remove(id: string) {
         </li>
       </ul>
 
-      <form class="grid gap-3 md:grid-cols-[10rem_1fr_12rem_auto] md:items-end" @submit.prevent="add">
+      <form
+        class="grid gap-3 lg:grid-cols-[10rem_minmax(0,1fr)_12rem_auto] lg:items-end"
+        @submit.prevent="add"
+      >
         <div class="flex flex-col gap-2">
           <Label for="wallet-whitelist-network">{{ $t('wallet.withdraw.network') }}</Label>
           <Select v-model="chainId">

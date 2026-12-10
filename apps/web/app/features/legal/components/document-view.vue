@@ -55,7 +55,7 @@ usePublicSeo(() => ({
 </script>
 
 <template>
-  <article class="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6 sm:py-14">
+  <article class="page-container py-10 *:max-w-3xl sm:py-14">
     <header class="border-b border-border pb-6">
       <h1 class="text-3xl font-bold text-foreground sm:text-4xl">
         {{ $t(`legal.${pageKey}.title`) }}

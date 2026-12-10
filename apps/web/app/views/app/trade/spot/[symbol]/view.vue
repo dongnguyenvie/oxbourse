@@ -115,7 +115,7 @@ function jumpToForm(next: OrderSide) {
 </script>
 
 <template>
-  <section class="trade-grid px-1 py-1 md:px-2">
+  <section class="trade-grid">
     <header class="area-tk flex flex-wrap items-center gap-x-6 gap-y-1 rounded-lg bg-card px-2 py-1.5">
       <MarketPicker :symbol="symbol" :markets="markets.markets.value" />
       <template v-if="market">
