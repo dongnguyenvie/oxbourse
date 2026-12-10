@@ -78,9 +78,4 @@ pub(super) async fn add_withdraw_address(
     ))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: OXB-15.37: http: POST /v1/wallet/withdraw-addresses answers its contract and the problem codes"]
-    fn add_withdraw_address_http() {}
-}
+// Tested in `crates/app/tests/wallet_ops_flows.rs` (OXB-15.37, ENG-442, ENG-444).

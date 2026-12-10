@@ -794,9 +794,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: OXB-15.37: unit: a native sweep keeps its gas, an ERC-20 sweep waits for its confirmed top-up, gas is posted once, one open transaction per address, one hot limit alert per excursion"]
-    fn sweep_path_rules() {}
-}
+// Tested in `crates/app/tests/wallet_ops_flows.rs` (OXB-15.37, ENG-442, ENG-444).

@@ -81,9 +81,4 @@ pub(super) async fn admin_reject_withdrawal(
     }))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: OXB-15.37: http: POST /v1/admin/wallet/withdrawals/{id}/reject answers its contract and the problem codes"]
-    fn admin_reject_withdrawal_http() {}
-}
+// Tested in `crates/app/tests/wallet_ops_flows.rs` (OXB-15.37, ENG-442, ENG-444).

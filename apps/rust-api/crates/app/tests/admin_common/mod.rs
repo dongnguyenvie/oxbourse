@@ -62,6 +62,16 @@ pub async fn app() -> Option<App> {
 
 /// The app on explicit config pairs (additive: RB-7.9).
 pub async fn app_with(pairs: &[(&str, &str)]) -> Option<App> {
+    Some(app_with_background(pairs, &[]).await?.0)
+}
+
+/// [`app_with`] that also spawns the background tasks of the modules named in `spawn`, from the
+/// build the router serves (the guards bind once); the handles are the caller's to abort
+/// (OXB-15.37).
+pub async fn app_with_background(
+    pairs: &[(&str, &str)],
+    spawn: &[&str],
+) -> Option<(App, Vec<tokio::task::JoinHandle<()>>)> {
     let _ = tracing_subscriber::fmt()
         .with_test_writer()
         .with_env_filter("warn")
@@ -80,8 +90,14 @@ pub async fn app_with(pairs: &[(&str, &str)]) -> Option<App> {
     let extra = mods.iter().filter_map(|m| m.extra_router()).collect();
     let (router, _) =
         oxb_kernel_http::build_with(&settings, routers, extra, &Readiness::new(vec![]));
+    let tasks = mods
+        .iter()
+        .filter(|m| spawn.contains(&m.name()))
+        .flat_map(|m| m.background())
+        .map(tokio::spawn)
+        .collect();
     std::mem::forget(mods);
-    Some(App { router, rt })
+    Some((App { router, rt }, tasks))
 }
 
 /// The app on `pairs` with the mailer replaced by a [`CaptureMailer`] (templates rendered), and

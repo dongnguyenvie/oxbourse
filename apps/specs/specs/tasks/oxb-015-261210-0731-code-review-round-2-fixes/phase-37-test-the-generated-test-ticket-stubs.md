@@ -3,18 +3,21 @@ title: "OXB-15.37 Test: the generated test-ticket stubs left after OXB-15.32"
 id: OXB-15.37
 kind: phase
 plan: OXB-15
-status: todo
+status: done
 area: test
 model: sonnet
 brainstorm: no
 priority: P2
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-15-37
 blocked_by: [OXB-15.32]
 specs: [ENG-441, ENG-442, ENG-444]
 created: 2026-12-10
-updated: 2026-12-10
+updated: "2026-12-10"
 order: 37
+started: "2026-12-10"
+finished: "2026-12-10"
+minutes: 48
 ---
 
 # OXB-15.37 Test: the generated test-ticket stubs left after OXB-15.32
@@ -80,3 +83,6 @@ the domain unit tests of wallet, spot, apikeys and `oxb_kernel_core::signing`) a
 ## Notes
 
 ## Log
+
+- 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 48m: All 63 test-ticket stubs replaced by tests or a pointer to the covering suite. New suites in crates/app/tests: engine_ops_http (real matching shards), wallet_ops_flows, faucet_ops_http, apikeys_verify, candles_http, module_router_tags. cargo test --workspace on a freshly migrated database: 1122 passed, 0 failed, 18 ignored (NATS, live network, load, doctests). No product code behaviour changed. The futures compat surface is covered through the router; the ccxt contract suite (XAP-32) still covers spot only.

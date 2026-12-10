@@ -106,7 +106,44 @@ impl Params {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[test]
-    #[ignore = "test ticket: OXB-15.37: unit: compat params decode and typed reads (XAP-30)"]
-    fn params() {}
+    fn params_decode_and_are_read_by_type() {
+        // XAP-30: query then form body, percent-decoded, a later value wins
+        let p = Params::parse(
+            "symbol=BTCUSDT&note=a+b%20c%2Fd&bad=%zz%4&empty=&flag&limit=5",
+            "limit=7&price=1.50",
+        );
+        assert_eq!(p.get("symbol"), Some("BTCUSDT"));
+        assert_eq!(p.get("note"), Some("a b c/d"));
+        assert_eq!(p.get("bad"), Some("%zz%4"), "not an escape: kept");
+        assert_eq!(p.get("empty"), None);
+        assert_eq!(p.get("flag"), None);
+        assert_eq!(p.req("symbol").unwrap(), "BTCUSDT");
+        assert_eq!(p.req("empty").unwrap_err().code, -1102);
+        assert_eq!(p.int("limit").unwrap(), Some(7));
+        assert_eq!(p.int("absent").unwrap(), None);
+        assert_eq!(p.int("symbol").unwrap_err().code, -1100);
+        assert_eq!(p.decimal("price").unwrap(), Some(Decimal::new(150, 2)));
+        for bad in ["price=0", "price=-1", "price=x"] {
+            assert_eq!(
+                Params::parse(bad, "").decimal("price").unwrap_err().code,
+                -1100,
+                "{bad}"
+            );
+        }
+        let t = Params::parse("t=1500", "").time("t").unwrap().unwrap();
+        assert_eq!(t.timestamp_millis(), 1500);
+        assert_eq!(p.limit(100, 1000).unwrap(), 7);
+        assert_eq!(p.limit(100, 3).unwrap(), 3, "capped");
+        assert_eq!(Params::default().limit(100, 1000).unwrap(), 100);
+        assert_eq!(
+            Params::parse("limit=0", "")
+                .limit(100, 1000)
+                .unwrap_err()
+                .code,
+            -1100
+        );
+    }
 }
