@@ -40,7 +40,7 @@ One docs phase (scripts plus media), after every other plan's last phase.
 
 | Phase | Title | Area | Model | Brainstorm | Blocked by |
 |---|---|---|---|---|---|
-| [OXB-13.1](./phase-01-screenshots-to-a-subtitled-demo-video) | Screenshots to a subtitled demo video in the README | docs | sonnet | no | OXB-5.10, OXB-6.11, OXB-7.14, OXB-8.12, OXB-9.11, OXB-10.6, OXB-12.7 |
+| [OXB-13.1](./phase-01-screenshots-to-a-subtitled-demo-video) | Screenshots to a subtitled demo video in the README | docs | sonnet | no | OXB-5.10, OXB-6.11, OXB-7.14, OXB-8.12, OXB-9.11, OXB-10.6, OXB-15.32 |
 <!-- phases:end -->
 
 ## Success criteria

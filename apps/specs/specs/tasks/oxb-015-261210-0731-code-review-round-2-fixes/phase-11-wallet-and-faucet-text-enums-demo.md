@@ -25,6 +25,10 @@ Plan: [OXB-15](./plan)
 
 Wallet tables use `text` + CHECK like the ledger, the spec decides what happens to faucet credits when the faucet is switched off, and wallet/faucet dead code and duplicates are gone.
 
+## Owner decision (2026-12-10)
+
+Faucet-granted balances stay non-withdrawable forever, also after DEMO_FAUCET_ENABLED is switched off.
+
 ## Spec
 
 ENG-104, ENG-402, FCT-12; behaviour the spec does not describe is written into it in the same commit (ENG-531).

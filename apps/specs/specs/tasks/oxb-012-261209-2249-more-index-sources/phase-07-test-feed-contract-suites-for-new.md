@@ -3,7 +3,7 @@ title: "OXB-12.7 Test: feed contract suites for new drivers, quorum and breaker"
 id: OXB-12.7
 kind: phase
 plan: OXB-12
-status: blocked
+status: done
 area: test
 model: opus
 brainstorm: no
@@ -13,11 +13,12 @@ branch: task/oxb-12-7
 blocked_by: [OXB-12.1, OXB-12.2, OXB-12.3, OXB-12.4, OXB-12.5, OXB-12.6, OXB-12.8]
 specs: [MKD-1, MKD-2, MKD-3, MKD-5, MKD-7, MKD-8, MKD-9, MKD-14]
 created: 2026-12-09
-updated: "2026-12-09"
+updated: "2026-12-10"
 order: 7
 started: "2026-12-09"
 rerun: yes
 minutes: 7
+finished: "2026-12-10"
 ---
 
 # OXB-12.7 Test: feed contract suites for new drivers, quorum and breaker
@@ -79,3 +80,4 @@ MKD-3, MKD-5 (unchanged with defaults).
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
 - 2026-12-09 in-progress → blocked (Dong Nguyen): waiting for OXB-12.8
+- 2026-12-10 blocked → done (Dong Nguyen): Work landed since (plans 2-14 on master); closed by OXB-15 triage.
