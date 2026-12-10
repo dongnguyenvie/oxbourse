@@ -16,7 +16,7 @@ the commands. Where code goes in each app: [`rust-api-architecture.md`](rust-api
 - Files are LF on every OS (`.gitattributes`, ENG-556); on Windows keep `core.autocrlf` as it is,
   the attribute wins.
 - A fresh machine: `pnpm run setup` (env files, dev containers, install, `pnpm generate`, sqlx
-  migrations, seed; see the root `README.md`).
+  migrations, seed; see [`getting-started.md`](getting-started.md)).
 - After every pull, rebase or branch switch:
 
   ```sh

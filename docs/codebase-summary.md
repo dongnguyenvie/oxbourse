@@ -2,7 +2,7 @@
 
 Entry point for finding your way around the Boilerplate monorepo. Product scope is in
 [`SUMMARY.md`](../SUMMARY.md); the agent entry point is [`CLAUDE.md`](../CLAUDE.md); setup and
-dev commands are in [`README.md`](../README.md).
+dev commands are in [`getting-started.md`](getting-started.md).
 
 ## Layout
 
