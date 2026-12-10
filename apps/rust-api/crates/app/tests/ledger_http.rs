@@ -413,7 +413,23 @@ async fn staff_ledger_reads_need_the_ledger_permissions() {
 
 #[tokio::test]
 async fn four_eyes_adjustments() {
-    let a = app!();
+    // a database of its own (ENG-610): it reads the newest adjustment of the whole table, which
+    // another suite on the shared database could have written last
+    let Some(own) = oxb_kernel_testkit::isolated_db().await else {
+        eprintln!("skipped: set TEST_DATABASE_URL (after `oxb_bin_cli migrate`)");
+        return;
+    };
+    let a = app_with(&[
+        ("DATABASE_URL", own.url()),
+        ("AUTH_OTP_SECRET", "otp-secret-otp-secret-otp-secret"),
+        ("SMTP_HOST", ""),
+        (
+            "APP_ENCRYPTION_KEY",
+            "MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=",
+        ),
+    ])
+    .await
+    .unwrap();
     let (maker, checker) = (a.staff("admin").await, a.staff("admin").await);
     let (mid, tok) = member(&a).await;
     let asset = asset(&a, "USDC").await;
@@ -634,6 +650,8 @@ async fn four_eyes_adjustments() {
     ] {
         assert!(actions.iter().any(|x| x == want), "{want}: {actions:?}");
     }
+    drop(a);
+    own.drop_database().await;
 }
 
 async fn audit_of(a: &App, admin: &Staff, query: &str) -> Value {
