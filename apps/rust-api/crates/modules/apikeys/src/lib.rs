@@ -30,6 +30,7 @@ use oxb_kernel_platform::{Deps, EventRouter, JobRegistry, Module, ModuleRouter, 
 use oxb_mod_apikeys_port::{ApiPrincipal, KeyRequest, RateClass, SignedRequest};
 use oxb_mod_users_port::{DELETED, Deleted, PURGED, Purged};
 
+use crate::app::verify::RateLimits;
 use crate::app::{Members, UseCases};
 
 /// The module name: the tag of its operations and its job lane.
@@ -45,6 +46,10 @@ fn cases(deps: &Deps, members: Arc<dyn Members>) -> UseCases {
         deps.guards.clone(),
         members,
     )
+    .with_rate_limits(RateLimits {
+        order: deps.config.limits.api_rate_order_limit,
+        other: deps.config.limits.api_rate_other_limit,
+    })
 }
 
 /// The apikeys module, built once at boot by `oxb_app::modules::apikeys`.

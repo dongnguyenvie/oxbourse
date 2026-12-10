@@ -16,18 +16,37 @@ use crate::domain::errors::{self, unauthenticated};
 use crate::domain::{self, LAST_USED_EVERY};
 use crate::infra::{self, KeyRow};
 
-/// The fixed-window rule of a class (XAP-4): orders 100 per 2 s (50/s, burst 100), others 20 per
-/// 1 s.
-pub fn rule(class: RateClass) -> Rule {
-    match class {
-        RateClass::Order => Rule {
-            limit: 100,
-            window: Duration::from_secs(2),
-        },
-        RateClass::Other => Rule {
-            limit: 20,
-            window: Duration::from_secs(1),
-        },
+/// The calls a member, and an IP, may make in one window of each class (XAP-4): `order` per 2 s,
+/// `other` per 1 s. The module takes them from `API_RATE_ORDER_LIMIT` / `API_RATE_OTHER_LIMIT`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RateLimits {
+    pub order: u32,
+    pub other: u32,
+}
+
+impl Default for RateLimits {
+    /// Orders 100 per 2 s (50/s, burst 100), others 20 per 1 s.
+    fn default() -> Self {
+        Self {
+            order: 100,
+            other: 20,
+        }
+    }
+}
+
+impl RateLimits {
+    /// The fixed-window rule of a class.
+    pub fn rule(self, class: RateClass) -> Rule {
+        match class {
+            RateClass::Order => Rule {
+                limit: self.order,
+                window: Duration::from_secs(2),
+            },
+            RateClass::Other => Rule {
+                limit: self.other,
+                window: Duration::from_secs(1),
+            },
+        }
     }
 }
 
@@ -137,7 +156,7 @@ impl UseCases {
         client_ip: &str,
         class: RateClass,
     ) -> Result<(), AppError> {
-        let rule = rule(class);
+        let rule = self.rate_limits.rule(class);
         let class = class_name(class);
         for key in [
             format!("apikeys:{class}:member:{member_id}"),
