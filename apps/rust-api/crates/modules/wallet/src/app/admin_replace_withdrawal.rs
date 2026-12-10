@@ -146,7 +146,7 @@ impl UseCases {
         w.tx_hash = Some(record.tx_hash.clone());
         w.updated_at = now;
         self.repo.update_withdrawal(tx.conn(), &w).await?;
-        let mut event = audit_event(AUDIT_REPLACE, admin_id, &before, &w, meta);
+        let mut event = audit_event(AUDIT_REPLACE, admin_id, &before, &w, meta)?;
         if let Some(obj) = event.after_state.as_mut().and_then(|v| v.as_object_mut()) {
             obj.insert("nonce".into(), json!(s.nonce));
             obj.insert("replacedTxHash".into(), json!(s.tx_hash));

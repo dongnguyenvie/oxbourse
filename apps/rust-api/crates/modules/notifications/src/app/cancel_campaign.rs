@@ -56,7 +56,7 @@ impl UseCases {
             json!({ "status": next.as_str() }),
             &meta,
         )
-        .await;
+        .await?;
         self.campaign_view(id).await
     }
 }
