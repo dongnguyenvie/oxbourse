@@ -31,6 +31,10 @@ export const theme = {
     warnSoft: '#fdf1e0',
     loss: '#cf304a',
     lossSoft: '#fdecee',
+
+    /** The logo band and mark (WSH-52). */
+    logoTile: '#0b0e11',
+    logoMark: '#f0b90b',
   },
 
   font: {

@@ -109,7 +109,7 @@ const finish = () => router.replace(destination());
     <Card class="w-full max-w-sm">
       <CardHeader class="items-center text-center">
         <span
-          class="mx-auto flex size-10 items-center justify-center rounded-lg bg-primary p-2 text-primary-foreground"
+          class="mx-auto flex size-10 items-center justify-center rounded-lg bg-logo-tile p-1.5 text-logo-mark"
         >
           <SharedBrandMark class="size-full" />
         </span>
