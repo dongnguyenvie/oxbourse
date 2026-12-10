@@ -3,18 +3,21 @@ title: "OXB-15.29 Spec: paper demo rules, API tag list, binary price window sett
 id: OXB-15.29
 kind: phase
 plan: OXB-15
-status: todo
+status: done
 area: spec
 model: haiku
 brainstorm: no
 priority: P2
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-15-29
 blocked_by: []
-specs: [PAP-2, PAP-4, XAP-1, BIN-3, BIN-20]
+specs: [XAP-1, BIN-3, BIN-20]
 created: 2026-12-10
-updated: 2026-12-10
+updated: "2026-12-10"
 order: 29
+started: "2026-12-10"
+finished: "2026-12-10"
+minutes: 2
 ---
 
 # OXB-15.29 Spec: paper demo rules, API tag list, binary price window settings
@@ -27,17 +30,17 @@ The spec describes the demo as built (faucet), lists every tag, and says where t
 
 ## Owner decision (2026-12-10)
 
-Withdraw PAP-2 and PAP-4 (paper shards, DEMO_MODE); the faucet is the demo design.
+Decision: withdraw PAP-2 and PAP-4 (paper shards, DEMO_MODE); the faucet is the demo design, so both are withdrawn.
 
 ## Spec
 
-PAP-2, PAP-4, XAP-1, BIN-3, BIN-20; behaviour the spec does not describe is written into it in the same commit (ENG-531).
+PAP-2 and PAP-4 (withdrawn), XAP-1, BIN-3, BIN-20; behaviour the spec does not describe is written into it in the same commit (ENG-531).
 
 ## Findings
 
 From the round 2 review ([review](./review)), each checked in the code:
 
-- **P2** PAP-2 (`apps/specs/specs/oxbourse/paper.md:14`, `*-PAPER` shards and symbols) and PAP-4 (`:16`, `DEMO_MODE=true` paper-only deploy) have no code; the demo deploy uses `DEMO_FAUCET_ENABLED` (FCT). Withdraw them or plan them.
+- **P2** PAP-2 (`apps/specs/specs/oxbourse/paper.md:14`, `*-PAPER` shards and symbols) and PAP-4 (`:16`, `DEMO_MODE=true` paper-only deploy) have no code; the demo deploy uses `DEMO_FAUCET_ENABLED` (FCT). Withdraw them or plan them (withdrawn by the owner decision).
 - **P3** XAP-1's tag list leaves out `faucet` and `copytrading`.
 - **P3** BIN-3/BIN-20 describe `BIN_PRICE_WINDOW_MS` and `BIN_PRICE_GRACE_MS` as settings with defaults, but `apps/rust-api/crates/modules/binary/src/domain/rounds.rs` uses constants.
 
@@ -68,3 +71,7 @@ PAP-2/PAP-4 withdrawn (or rewritten to the faucet design) with citations updated
 
 ## Notes
 
+## Log
+
+- 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 2m: Withdrew PAP-2 and PAP-4 (stubs citing FCT-12 and PAP-7), listed faucet and copytrading in XAP-1, and made BIN-3/BIN-20 name the fixed PRICE_WINDOW_MS and PRICE_GRACE_MS constants. lint:spec reports 0 duplicates, 0 undefined and 0 withdrawn citations; check:docs and format:check pass; cargo check of oxb_mod_binary passes after a doc-comment edit.
