@@ -208,7 +208,7 @@ async function submit() {
     </div>
 
     <form class="flex flex-col gap-3" novalidate @submit.prevent="submit">
-      <div class="grid grid-cols-2 gap-2">
+      <div class="grid grid-cols-[repeat(auto-fit,minmax(12rem,1fr))] gap-2">
         <div class="flex flex-col gap-1">
           <Label for="perp-kind">{{ $t('futuresTrade.form.type') }}</Label>
           <Select :model-value="draft.kind" @update:model-value="onKind">

@@ -12,24 +12,9 @@ console. On-chain deposits and withdrawals run on the **EVM Sepolia testnet** on
 
 ## Demo
 
-[![Watch the Oxbourse demo video](docs/media/oxbourse-demo-poster.jpg)](docs/media/oxbourse-demo.mp4)
-
-**[Watch the 2-minute video](docs/media/oxbourse-demo.mp4)**: sign-up, faucet, spot, futures, binary
-options, copy trading, wallet and admin. English captions are on screen; subtitles are also in
-[English](docs/media/oxbourse-demo.vtt) and [Vietnamese](docs/media/oxbourse-demo.vi.vtt). There is a
-short [phone-sized clip](docs/media/oxbourse-demo-mobile.mp4) too. Everything in it is test data.
-
 ![Spot trading preview](docs/media/oxbourse-demo.gif)
 
-| Home | Spot |
-| --- | --- |
-| ![Landing page with live markets](docs/media/screenshots/home.jpg) | ![Spot chart, order book and order form](docs/media/screenshots/spot.jpg) |
-| **Futures** | **Binary options** |
-| ![Open futures position with mark price and PnL](docs/media/screenshots/futures.jpg) | ![Binary round with a stake placed](docs/media/screenshots/binary.jpg) |
-| **Copy trading** | **Wallet** |
-| ![Lead trader leaderboard](docs/media/screenshots/copy-trading.jpg) | ![Balances per wallet](docs/media/screenshots/wallet.jpg) |
-| **Admin ledger** | **On a phone** |
-| ![A member's balances and ledger entries in the admin console](docs/media/screenshots/admin-ledger.jpg) | <img src="docs/media/screenshots/mobile-spot.jpg" alt="Spot trading on a phone" width="240"> |
+[Video, subtitles and screenshots](docs/demo.md)
 
 ## Features at a glance
 
@@ -78,9 +63,13 @@ WebSocket, with no API key.
 - The optional **market-maker bot** quotes the spot and perpetual books around the index, so a fresh
   install has liquidity. It is meant for paper and demo use.
 
-The sources are listed in the
-[feed adapter table](apps/specs/specs/oxbourse/market-data.md#feed-adapters-feed-adapter-documentation);
-review each one's API terms before you enable it. Tuning (`INDEX_FEEDS`, `INDEX_WEIGHTS`,
+The feeds compiled in read the public trade streams of Binance, Bybit, OKX, Kraken, KuCoin, Gate,
+HTX and Crypto.com; none needs an API key, and `INDEX_FEEDS` chooses which ones the index uses.
+Oxbourse is not affiliated with these exchanges and only reads their public market data. The
+[feed adapter table](apps/specs/specs/oxbourse/market-data.md#feed-adapters-feed-adapter-documentation)
+lists each source; review its API terms before you enable it.
+
+Tuning (`INDEX_FEEDS`, `INDEX_WEIGHTS`,
 `INDEX_QUORUM`, `INDEX_STALE_MS`, `INDEX_OUTLIER_BPS`, `INDEX_MAX_JUMP_BPS`, `MARKET_FEED`) is
 documented in [`apps/rust-api/.env.example`](apps/rust-api/.env.example).
 
