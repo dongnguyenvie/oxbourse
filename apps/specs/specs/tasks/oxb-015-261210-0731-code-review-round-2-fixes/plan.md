@@ -72,6 +72,7 @@ Wave 1 (no blockers): 15.1, 15.6, 15.8, 15.10, 15.13, 15.14, 15.17, 15.29. The d
 | [OXB-15.30](./phase-30-docs-missing-paths-architecture-doc-adapter) | Docs: missing paths, architecture doc, adapter names, brand names in task files | docs | haiku | no | OXB-15.26 |
 | [OXB-15.31](./phase-31-style-lint-allows-dead-fields-duplicate) | Style: lint allows, dead fields, duplicate enums, log fields, stale docs | rust | haiku | no | OXB-15.2, OXB-15.4, OXB-15.5, OXB-15.7, OXB-15.10, OXB-15.11, OXB-15.13, OXB-15.26, OXB-15.27 |
 | [OXB-15.32](./phase-32-test-regressions-for-the-p0-and) | Test: regressions for the P0 and P1 fixes; workspace tests green | test | opus | no | OXB-15.1, OXB-15.2, OXB-15.3, OXB-15.4, OXB-15.5, OXB-15.6, OXB-15.7, OXB-15.8, OXB-15.9, OXB-15.10, OXB-15.11, OXB-15.12, OXB-15.13, OXB-15.14, OXB-15.15, OXB-15.16, OXB-15.17, OXB-15.18, OXB-15.19, OXB-15.20, OXB-15.21, OXB-15.22, OXB-15.23, OXB-15.24, OXB-15.25, OXB-15.26, OXB-15.27, OXB-15.28, OXB-15.29, OXB-15.30, OXB-15.31 |
+| [OXB-15.33](./phase-33-candles-split-index-and-spot-streams) | Candles: separate index and spot-trade candle streams on the server; web drops the volume filter | rust | sonnet | no | — |
 <!-- phases:end -->
 
 ## Success criteria
