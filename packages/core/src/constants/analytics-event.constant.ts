@@ -17,11 +17,11 @@ export type AnalyticsEventName = (typeof AnalyticsEvent)[keyof typeof AnalyticsE
 /** Properties each client event may carry; never free text, email or names (ENG-10). */
 export interface AnalyticsEventProperties {
   [AnalyticsEvent.APP_OPENED]: Record<string, never>;
-  [AnalyticsEvent.SIGN_IN_STARTED]: { method: 'email' | 'google' };
+  [AnalyticsEvent.SIGN_IN_STARTED]: { method: 'email' | 'google' | 'password' };
   [AnalyticsEvent.ONBOARDING_STEP_VIEWED]: { step: string };
   [AnalyticsEvent.PUSH_PERMISSION_RESULT]: { result: 'granted' | 'denied' | 'skipped' };
   [AnalyticsEvent.SUPPORT_SUBMITTED]: { category: string };
-  [AnalyticsEvent.SIGNED_UP]: { method: 'email' | 'google' };
+  [AnalyticsEvent.SIGNED_UP]: { method: 'email' | 'google' | 'password' };
   [AnalyticsEvent.ONBOARDING_COMPLETED]: { seconds_since_sign_up: number };
   [AnalyticsEvent.ACCOUNT_DELETED]: Record<string, never>;
 }

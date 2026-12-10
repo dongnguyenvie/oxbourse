@@ -144,7 +144,12 @@
       "ACCOUNT_BANNED": "Tài khoản này đã bị cấm vì vi phạm Nguyên tắc cộng đồng.",
       "ACCOUNT_PENDING_DELETION": "Tài khoản này sẽ bị xóa vào {purgeAt}.",
       "PROVIDER_UNAVAILABLE": "Cách đăng nhập này hiện không khả dụng. Hãy thử bằng email.",
-      "RESTORE_UNAVAILABLE": "Không thể khôi phục tài khoản này nữa. Hãy đăng nhập lại để nhận liên kết mới."
+      "RESTORE_UNAVAILABLE": "Không thể khôi phục tài khoản này nữa. Hãy đăng nhập lại để nhận liên kết mới.",
+      "INVALID_CREDENTIALS": "Email và mật khẩu không khớp với tài khoản nào.",
+      "EMAIL_IN_USE": "Email này đã có tài khoản. Hãy đăng nhập.",
+      "WEAK_PASSWORD": "Mật khẩu cần từ 8 đến 128 ký tự.",
+      "AUTH_METHOD_DISABLED": "Cách đăng nhập này đang tắt. Hãy dùng cách khác.",
+      "PASSWORD_NOT_SET": "Hãy đặt mật khẩu trong Cài đặt trước."
     },
     "restore": {
       "title": "Khôi phục tài khoản?",
@@ -158,7 +163,8 @@
       "title": "Xác nhận đó là bạn",
       "description": "Chúng tôi đã gửi mã 6 chữ số tới email của bạn. Nhập mã để tiếp tục.",
       "confirm": "Xác nhận",
-      "cancel": "Hủy"
+      "cancel": "Hủy",
+      "passwordDescription": "Nhập mật khẩu của bạn để tiếp tục."
     },
     "aside": {
       "title": "Một lần đăng nhập cho giao ngay, hợp đồng tương lai, quyền chọn nhị phân và sao chép giao dịch",
@@ -168,7 +174,21 @@
         "futures": "Hợp đồng vĩnh cửu ký quỹ USDT",
         "binary": "Quyền chọn nhị phân với khoản trả thưởng biết trước",
         "copy": "Sao chép giao dịch từ nhà giao dịch dẫn đầu"
-      }
+      },
+      "bodyPassword": "Tạo tài khoản bằng email và mật khẩu, rồi giao dịch mọi sản phẩm từ một số dư."
+    },
+    "password": {
+      "signInTab": "Đăng nhập",
+      "signUpTab": "Tạo tài khoản",
+      "label": "Mật khẩu",
+      "show": "Hiện mật khẩu",
+      "hide": "Ẩn mật khẩu",
+      "hint": "Tối thiểu {min} ký tự.",
+      "signIn": "Đăng nhập",
+      "signUp": "Tạo tài khoản",
+      "working": "Vui lòng chờ…",
+      "useCode": "Gửi mã qua email thay thế",
+      "usePassword": "Dùng mật khẩu thay thế"
     }
   },
   "footer": {
@@ -1391,7 +1411,12 @@
       "EXPORT_RATE_LIMITED": "Bạn chỉ có thể yêu cầu dữ liệu mỗi 24 giờ một lần. Hãy thử lại sau.",
       "EXPORT_EXPIRED": "Lượt tải này đã hết hạn. Hãy yêu cầu lại.",
       "EXPORT_NOT_READY": "Tệp của bạn chưa sẵn sàng.",
-      "STEP_UP_REQUIRED": "Hãy xác nhận bằng mã trong email của bạn trước."
+      "STEP_UP_REQUIRED": "Hãy xác nhận bằng mã trong email của bạn trước.",
+      "INVALID_CREDENTIALS": "Mật khẩu không đúng.",
+      "WEAK_PASSWORD": "Mật khẩu cần từ 8 đến 128 ký tự.",
+      "PASSWORD_ALREADY_SET": "Bạn đã có mật khẩu. Hãy đổi mật khẩu.",
+      "PASSWORD_NOT_SET": "Hãy đặt mật khẩu trước.",
+      "AUTH_METHOD_DISABLED": "Tùy chọn này đang tắt trên máy chủ này."
     },
     "analytics": {
       "title": "Quyền riêng tư",
@@ -1413,6 +1438,22 @@
       "title": "Email",
       "label": "Mẹo, tin tức và ưu đãi qua email",
       "consent": "Thỉnh thoảng nhận email từ Oxbourse với mẹo, tin tức và ưu đãi. Tối đa một email mỗi tuần; hủy đăng ký bất cứ lúc nào. Email về tài khoản và an toàn luôn được gửi."
+    },
+    "password": {
+      "title": "Mật khẩu",
+      "isSet": "Đã đặt",
+      "notSet": "Chưa đặt",
+      "set": "Đặt mật khẩu",
+      "change": "Đổi mật khẩu",
+      "setTitle": "Đặt mật khẩu",
+      "setBody": "Từ giờ bạn có thể đăng nhập bằng email và mật khẩu này.",
+      "changeTitle": "Đổi mật khẩu",
+      "changeBody": "Nhập mật khẩu hiện tại rồi mật khẩu mới. Các thiết bị khác của bạn sẽ bị đăng xuất.",
+      "current": "Mật khẩu hiện tại",
+      "new": "Mật khẩu mới",
+      "save": "Lưu",
+      "cancel": "Hủy",
+      "saved": "Đã lưu mật khẩu."
     }
   },
   "marketing": {

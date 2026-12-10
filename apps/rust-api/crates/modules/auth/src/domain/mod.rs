@@ -29,6 +29,10 @@ pub const DELETION_GRACE_DAYS: i64 = 30;
 pub const PUBLIC_REFRESH_RATE_LIMIT: u32 = 100;
 /// The window of the public rate limits.
 pub const PUBLIC_RATE_WINDOW: Duration = Duration::from_secs(10 * 60);
+/// ACC-198: the shortest member password, in characters.
+pub const MEMBER_PASSWORD_MIN_LENGTH: usize = 8;
+/// ACC-198: the longest member password, in characters (bounds the hashing input).
+pub const MEMBER_PASSWORD_MAX_LENGTH: usize = 128;
 /// The stored user agent is truncated to this many characters.
 pub const USER_AGENT_MAX: usize = 300;
 

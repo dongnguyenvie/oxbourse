@@ -10,8 +10,10 @@ export { default as SettingsDeleteAccountDialog } from './components/delete-acco
 export { default as SettingsEmailChangeDialog } from './components/email-change-dialog.vue';
 export { default as SettingsLanguageSetting } from './components/language-setting.vue';
 export { default as SettingsMarketingEmailSetting } from './components/marketing-email-setting.vue';
+export { default as SettingsPasswordDialog } from './components/password-dialog.vue';
 export { default as SettingsSessionsList } from './components/sessions-list.vue';
 export { default as SettingsSignInMethods } from './components/sign-in-methods.vue';
 export { default as SettingsSignOutEverywhereDialog } from './components/sign-out-everywhere-dialog.vue';
 export { useAccountSettings } from './composables/use-account-settings';
 export { useMarketingEmail } from './composables/use-marketing-email';
+export { usePasswordSettings } from './composables/use-password-settings';

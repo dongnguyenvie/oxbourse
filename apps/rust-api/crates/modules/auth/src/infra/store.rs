@@ -576,12 +576,79 @@ impl Repository for PgStore {
         .map_err(DbError::from_sqlx)
     }
 
+    async fn mark_identity_verified(
+        &self,
+        conn: Conn<'_>,
+        id: &str,
+        now: DateTime<Utc>,
+    ) -> Result<(), DbError> {
+        let mut g = conn.acquire().await?;
+        sqlx::query(
+            "UPDATE identities SET email_verified = true, updated_at = $2 WHERE id = $1::uuid",
+        )
+        .bind(id)
+        .bind(now)
+        .execute(&mut *g)
+        .await
+        .map_err(DbError::from_sqlx)?;
+        Ok(())
+    }
+
+    async fn find_password_hash(
+        &self,
+        conn: Conn<'_>,
+        user_id: &str,
+    ) -> Result<Option<String>, DbError> {
+        if !ids::valid(user_id) {
+            return Ok(None);
+        }
+        let mut g = conn.acquire().await?;
+        sqlx::query_scalar("SELECT password_hash FROM member_passwords WHERE user_id = $1::uuid")
+            .bind(user_id)
+            .fetch_optional(&mut *g)
+            .await
+            .map_err(DbError::from_sqlx)
+    }
+
+    async fn set_password_hash(
+        &self,
+        conn: Conn<'_>,
+        user_id: &str,
+        hash: &str,
+        now: DateTime<Utc>,
+    ) -> Result<(), DbError> {
+        let mut g = conn.acquire().await?;
+        sqlx::query(
+            "INSERT INTO member_passwords (user_id, password_hash, created_at, updated_at) \
+             VALUES ($1::uuid, $2, $3, $3) ON CONFLICT (user_id) DO UPDATE \
+             SET password_hash = EXCLUDED.password_hash, updated_at = EXCLUDED.updated_at",
+        )
+        .bind(user_id)
+        .bind(hash)
+        .bind(now)
+        .execute(&mut *g)
+        .await
+        .map_err(DbError::from_sqlx)?;
+        Ok(())
+    }
+
+    async fn delete_password_hash(&self, conn: Conn<'_>, user_id: &str) -> Result<bool, DbError> {
+        let mut g = conn.acquire().await?;
+        let r = sqlx::query("DELETE FROM member_passwords WHERE user_id = $1::uuid")
+            .bind(user_id)
+            .execute(&mut *g)
+            .await
+            .map_err(DbError::from_sqlx)?;
+        Ok(r.rows_affected() > 0)
+    }
+
     async fn purge_member(&self, conn: Conn<'_>, user_id: &str) -> Result<(), DbError> {
         let mut g = conn.acquire().await?;
         for sql in [
             "DELETE FROM sessions WHERE user_id = $1::uuid",
             "DELETE FROM identities WHERE user_id = $1::uuid",
             "DELETE FROM consents WHERE user_id = $1::uuid",
+            "DELETE FROM member_passwords WHERE user_id = $1::uuid",
         ] {
             sqlx::query(sql)
                 .bind(user_id)

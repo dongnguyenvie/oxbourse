@@ -325,7 +325,7 @@ impl UseCases {
     }
 
     /// Counts one hit of `l`; a limiter error lets the request through (fail open).
-    async fn consume_limit(&self, l: &OtpLimit) -> Result<(), AppError> {
+    pub(crate) async fn consume_limit(&self, l: &OtpLimit) -> Result<(), AppError> {
         let res = match self.limiter.allow(&l.key, l.rule).await {
             Ok(res) => res,
             Err(e) => {

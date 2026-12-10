@@ -84,6 +84,7 @@ Wave 1 (no blockers): 15.1, 15.6, 15.8, 15.10, 15.13, 15.14, 15.17, 15.29. The d
 | [OXB-15.41](./phase-41-deploy-fixes) | Deploy fixes | infra | sonnet | no | — |
 | [OXB-15.42](./phase-42-redesign-follow-ups) | Redesign follow-ups | web | sonnet | no | OXB-15.40 |
 | [OXB-15.43](./phase-43-demo-market-data-for-every-market) | Demo market data for every market | infra | sonnet | no | — |
+| [OXB-15.45](./phase-45-email-password-sign-in-for-demo) | Email + password sign-in for demo | rust | opus | no | — |
 <!-- phases:end -->
 
 ## Success criteria
