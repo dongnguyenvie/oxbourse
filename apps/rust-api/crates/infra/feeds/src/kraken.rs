@@ -97,7 +97,14 @@ fn parse_ts_ms(ts: &str) -> Option<i64> {
         t.next()?.parse().ok()?,
         t.next()?.parse().ok()?,
     );
-    if !(1..=12).contains(&m) || !(1..=31).contains(&day) || h > 23 || mi > 59 || s > 60 {
+    // Every field bounded, so the arithmetic below cannot overflow (MKD-27).
+    if !(0..=9999).contains(&y)
+        || !(1..=12).contains(&m)
+        || !(1..=31).contains(&day)
+        || !(0..=23).contains(&h)
+        || !(0..=59).contains(&mi)
+        || !(0..=60).contains(&s)
+    {
         return None;
     }
     if !frac.bytes().all(|b| b.is_ascii_digit()) {
@@ -240,6 +247,21 @@ mod tests {
             t("ETHUSDT", "3200.55", 1020),
             t("ETHUSDT", "3200.60", 1021),
         ]
+    }
+
+    /// MKD-27: date fields of any size are refused, not a panic.
+    #[test]
+    fn overflowing_date_fields_are_refused() {
+        for ts in [
+            "9223372036854775807-01-01T00:00:00Z",
+            "-9223372036854775808-01-01T00:00:00Z",
+            "2025-01-01T-9223372036854775808:00:00Z",
+            "2025-01-01T00:-9223372036854775808:00Z",
+            "2025-01-01T00:00:-9223372036854775808Z",
+        ] {
+            assert_eq!(parse_ts_ms(ts), None, "{ts}");
+        }
+        assert_eq!(parse_ts_ms("1970-01-01T00:00:01Z"), Some(1000));
     }
 
     #[test]

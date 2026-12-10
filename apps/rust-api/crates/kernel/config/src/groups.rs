@@ -411,6 +411,9 @@ pub struct Market {
     pub index_max_jump_bps: u32,
     /// INDEX_BREAKER_RESET_MS: consecutive passing steps that reset the breaker, in ms (MKD-14).
     pub index_breaker_reset_ms: i64,
+    /// INDEX_MAX_SKEW_MS: a feed tick stamped further than this ahead of the clock is dropped,
+    /// in ms (MKD-5).
+    pub index_max_skew_ms: i64,
     /// MARKET_FEED: `live` (the public exchange feeds of `INDEX_FEEDS`) or `replay` (the recorded
     /// ticks of `MARKET_REPLAY_FILE`, the offline demo, MKD-1, OSS-10).
     pub feed: MarketFeed,
@@ -829,6 +832,7 @@ impl Market {
             index_quorum: r.parse("INDEX_QUORUM", "2"),
             index_max_jump_bps: r.parse("INDEX_MAX_JUMP_BPS", "500"),
             index_breaker_reset_ms: r.parse("INDEX_BREAKER_RESET_MS", "5000"),
+            index_max_skew_ms: r.parse("INDEX_MAX_SKEW_MS", "5000"),
             feed: r.parse("MARKET_FEED", "live"),
             replay_file: r.string("MARKET_REPLAY_FILE", ""),
             replay_speed: r.parse("MARKET_REPLAY_SPEED", "1"),

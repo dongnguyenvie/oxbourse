@@ -3,18 +3,21 @@ title: "OXB-15.14 Index and feeds: future-dated ticks, overflow on feed input, c
 id: OXB-15.14
 kind: phase
 plan: OXB-15
-status: todo
+status: done
 area: rust
 model: sonnet
 brainstorm: no
 priority: P1
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-15-14
 blocked_by: []
 specs: [MKD-2, MKD-5, MKD-27]
 created: 2026-12-10
-updated: 2026-12-10
+updated: "2026-12-10"
 order: 14
+started: "2026-12-10"
+finished: "2026-12-10"
+minutes: 17
 ---
 
 # OXB-15.14 Index and feeds: future-dated ticks, overflow on feed input, candle range
@@ -53,15 +56,19 @@ Drop (and log) ticks more than a small skew (e.g. 5 s, a setting) ahead of the s
 
 ## Acceptance
 
-- [ ] Finding 1 no longer holds (re-check its file:line).
-- [ ] Finding 2 no longer holds (re-check its file:line).
-- [ ] Finding 3 no longer holds (re-check its file:line).
-- [ ] Finding 4 no longer holds (re-check its file:line).
+- [x] Finding 1 no longer holds (re-check its file:line).
+- [x] Finding 2 no longer holds (re-check its file:line).
+- [x] Finding 3 no longer holds (re-check its file:line).
+- [x] Finding 4 no longer holds (re-check its file:line).
 
 ## Gates
 
-- [ ] `pnpm gates:rust`
-- [ ] `pnpm format:check`
+- [x] `pnpm gates:rust`
+- [x] `pnpm format:check`
 
 ## Notes
 
+## Log
+
+- 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 17m: Live index drops ticks more than INDEX_MAX_SKEW_MS (5000) ahead; feed and aggregate arithmetic cannot panic; candle bounds are 422; feed table current. DB suites 30/30.
