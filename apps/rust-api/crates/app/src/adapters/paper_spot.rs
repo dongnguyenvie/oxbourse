@@ -78,12 +78,13 @@ impl MmOrders for PaperSpotOrders {
             .collect())
     }
 
-    async fn place_post_only(&self, o: MmOrder) -> Result<(), AppError> {
+    async fn place_post_only(&self, o: MmOrder) -> Result<i64, AppError> {
         let side = match o.side {
             QuoteSide::Buy => Side::Buy,
             QuoteSide::Sell => Side::Sell,
         };
-        self.cases
+        let placed = self
+            .cases
             .place_spot_order(PlaceSpotOrderInput {
                 member_id: o.member_id,
                 symbol: o.symbol,
@@ -99,7 +100,16 @@ impl MmOrders for PaperSpotOrders {
                 idempotency_key: o.idempotency_key,
             })
             .await?;
-        Ok(())
+        Ok(placed.order.id)
+    }
+
+    async fn cancel(&self, member_id: Uuid, _: &str, order_id: i64) -> Result<(), AppError> {
+        match self.cases.cancel_spot_order(member_id, order_id).await {
+            Ok(_) => Ok(()),
+            // filled, cancelled or unknown: nothing left to cancel
+            Err(e) if e.code() == oxb_kernel_core::codes::ORDER_NOT_OPEN => Ok(()),
+            Err(e) => Err(e),
+        }
     }
 
     async fn cancel_all(&self, member_id: Uuid, symbol: &str) -> Result<(), AppError> {

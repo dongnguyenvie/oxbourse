@@ -7,9 +7,11 @@
 //! `MM_ALLOW_PRODUCTION=true` as well ([`MmConfig`]). Hard limits (PAP-11): inventory per asset,
 //! order rate, the kill switch file, and no quoting on a missing, stale or degraded index
 //! (MKD-2). The ladder never crosses itself: bids round down, asks round up, every order is
-//! post-only, and the old ladder is cancelled before a new one is placed (SPT-5). The position the
-//! limit is checked against is read after that cancel, and order keys never repeat across restarts
-//! (PAP-13).
+//! post-only (SPT-5). A ladder of this run is replaced new-first: the new orders are placed, sized
+//! inside the room the old ones leave, then the old ones of each side the new ladder covers are
+//! cancelled, so a side of the book is never empty while the bot requotes. Orders the run does
+//! not know (an earlier run's) are all cancelled and closed before its first ladder, whose
+//! position is read after that cancel; order keys never repeat across restarts (PAP-13).
 
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -21,7 +23,7 @@ use uuid::Uuid;
 
 pub use super::mm_bot_config::{ConfigError, DEFAULT_KILL_FILE, MmConfig};
 pub use super::mm_bot_ports::{MmFill, MmFillPage, MmIndex, MmMarket, MmOrder, MmOrders, MmTick};
-pub use super::mm_bot_quote::{Filters, Params, Quote, QuoteSide, ladder, moved};
+pub use super::mm_bot_quote::{Filters, Params, Quote, QuoteSide, ladder, ladder_within, moved};
 
 /// How often, and how long apart, the bot looks for its cancelled orders to be closed.
 const SETTLE_CHECKS: u32 = 20;
@@ -36,6 +38,16 @@ struct Book {
     position: Position,
     /// Ladder number, in the idempotency keys.
     round: u64,
+    /// The orders of this run resting on the market, until cancelled.
+    resting: Vec<Resting>,
+}
+
+/// One order of the bot's ladder: what a replacement cancels and the room it holds.
+#[derive(Clone, Copy)]
+struct Resting {
+    id: i64,
+    side: QuoteSide,
+    quantity: Decimal,
 }
 
 /// The net base position (bought minus sold) up to the newest fill counted.
@@ -185,18 +197,36 @@ impl Bot {
         if !self.rate.take() {
             return Ok(());
         }
-        self.withdraw(&symbol).await?;
-        if !self.closed(&symbol).await? {
-            tracing::debug!(%symbol, "mm-bot: orders still open, no new ladder yet");
-            return Ok(());
+        let old = std::mem::take(&mut self.books.entry(symbol.clone()).or_default().resting);
+        if old.is_empty() {
+            // no ladder of this run: whatever rests (an earlier run's) goes, and closes, first
+            self.withdraw(&symbol).await?;
+            if !self.closed(&symbol).await? {
+                tracing::debug!(%symbol, "mm-bot: orders still open, no new ladder yet");
+                return Ok(());
+            }
         }
         let inventory = self.position(&symbol).await?;
-        let quotes = ladder(index, inventory, &self.mm.params, &market.filters);
+        let held = |side: QuoteSide| -> Decimal {
+            old.iter()
+                .filter(|o| o.side == side)
+                .map(|o| o.quantity)
+                .sum()
+        };
+        let quotes = ladder_within(
+            index,
+            inventory,
+            &self.mm.params,
+            &market.filters,
+            held(QuoteSide::Buy),
+            held(QuoteSide::Sell),
+        );
         let run = self.run.simple();
         let book = self.books.entry(symbol.clone()).or_default();
         book.round += 1;
         let round = book.round;
         let mut placed = 0usize;
+        let mut fresh = Vec::new();
         for q in &quotes {
             if !self.rate.take() {
                 tracing::warn!(%symbol, "mm-bot: order rate limit reached, ladder cut short");
@@ -218,12 +248,35 @@ impl Bot {
                 })
                 .await;
             match res {
-                Ok(_) => placed += 1,
+                Ok(id) => {
+                    placed += 1;
+                    fresh.push(Resting {
+                        id,
+                        side: q.side,
+                        quantity: q.quantity,
+                    });
+                }
                 // funds or filters: the next cycle tries again, the bot goes on
                 Err(e) => tracing::warn!(%symbol, level = q.level, error = %e, "mm-bot: place"),
             }
         }
-        self.books.entry(symbol.clone()).or_default().quoted_at = Some((index, Instant::now()));
+        // the old orders of a side the new ladder covers go; a side it left empty keeps them
+        let mut kept = Vec::new();
+        for o in old {
+            if !fresh.iter().any(|n| n.side == o.side) {
+                kept.push(o);
+                continue;
+            }
+            if let Err(e) = self.orders.cancel(self.mm.member_id, &symbol, o.id).await {
+                // still holding room until a later replacement cancels it
+                tracing::warn!(%symbol, order = o.id, error = %e, "mm-bot: cancel");
+                kept.push(o);
+            }
+        }
+        fresh.extend(kept);
+        let book = self.books.entry(symbol.clone()).or_default();
+        book.resting = fresh;
+        book.quoted_at = Some((index, Instant::now()));
         tracing::debug!(%symbol, %index, %inventory, placed, "mm-bot: ladder");
         Ok(())
     }
@@ -281,6 +334,7 @@ impl Bot {
         self.orders.cancel_all(self.mm.member_id, symbol).await?;
         if let Some(b) = self.books.get_mut(symbol) {
             b.quoted_at = None;
+            b.resting.clear();
         }
         Ok(())
     }
@@ -312,6 +366,16 @@ mod tests {
         pages_read: Mutex<usize>,
         stuck: Mutex<bool>,
         cancels: Mutex<usize>,
+        /// The resting orders (id, side), and the (bids, asks) count after every place or cancel.
+        book: Mutex<Vec<(i64, QuoteSide)>>,
+        sides: Mutex<Vec<(usize, usize)>>,
+    }
+
+    impl FakeSpot {
+        fn snapshot(&self, book: &[(i64, QuoteSide)]) {
+            let bids = book.iter().filter(|(_, s)| *s == QuoteSide::Buy).count();
+            self.sides.lock().unwrap().push((bids, book.len() - bids));
+        }
     }
 
     impl FakeSpot {
@@ -339,13 +403,26 @@ mod tests {
             }])
         }
 
-        async fn place_post_only(&self, o: MmOrder) -> Result<(), AppError> {
-            self.keys.lock().unwrap().push(o.idempotency_key);
+        async fn place_post_only(&self, o: MmOrder) -> Result<i64, AppError> {
+            let mut keys = self.keys.lock().unwrap();
+            keys.push(o.idempotency_key);
+            let id = i64::try_from(keys.len()).unwrap();
+            let mut book = self.book.lock().unwrap();
+            book.push((id, o.side));
+            self.snapshot(&book);
+            Ok(id)
+        }
+
+        async fn cancel(&self, _: Uuid, _: &str, order_id: i64) -> Result<(), AppError> {
+            let mut book = self.book.lock().unwrap();
+            book.retain(|(id, _)| *id != order_id);
+            self.snapshot(&book);
             Ok(())
         }
 
         async fn cancel_all(&self, _: Uuid, _: &str) -> Result<(), AppError> {
             *self.cancels.lock().unwrap() += 1;
+            self.book.lock().unwrap().clear();
             Ok(())
         }
 
@@ -400,6 +477,90 @@ mod tests {
             "test",
         )
         .unwrap()
+    }
+
+    /// An index at a price the test moves.
+    struct MovingIndex(Mutex<Decimal>);
+
+    #[async_trait]
+    impl MmIndex for MovingIndex {
+        async fn latest(&self, _: &str) -> Result<Option<MmTick>, AppError> {
+            Ok(Some(MmTick {
+                price: *self.0.lock().unwrap(),
+                at_ms: chrono::Utc::now().timestamp_millis(),
+                degraded: false,
+            }))
+        }
+    }
+
+    /// PAP-13: a requote places the new ladder before it cancels the old one, so neither side of
+    /// the book is ever empty, and only the new ladder rests after it.
+    #[tokio::test]
+    async fn a_requote_never_leaves_a_side_empty() {
+        let spot = Arc::new(FakeSpot::default());
+        let index = Arc::new(MovingIndex(Mutex::new(Decimal::from(1000))));
+        let mut bot = Bot::new(config("1000"), spot.clone(), index.clone());
+        bot.cycle().await;
+        let ladder = spot.book.lock().unwrap().len();
+        let bids = spot
+            .book
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(_, s)| *s == QuoteSide::Buy)
+            .count();
+        assert!(bids > 0 && bids < ladder, "a two-sided ladder");
+        let first = spot.sides.lock().unwrap().len();
+        for price in [1010, 1030, 990] {
+            *index.0.lock().unwrap() = Decimal::from(price);
+            bot.cycle().await;
+        }
+        let sides = spot.sides.lock().unwrap();
+        assert!(sides.len() > first, "the bot requoted");
+        assert!(
+            sides[first..]
+                .iter()
+                .all(|&(bids, asks)| bids > 0 && asks > 0),
+            "a side went empty: {sides:?}"
+        );
+        assert_eq!(
+            spot.book.lock().unwrap().len(),
+            ladder,
+            "the old ladder is gone"
+        );
+        assert_eq!(
+            *spot.cancels.lock().unwrap(),
+            1,
+            "cancel-all only before the first ladder"
+        );
+    }
+
+    /// PAP-13: the replacement is sized inside the room the old ladder still holds.
+    #[test]
+    fn a_replacement_ladder_leaves_room_for_the_old_one() {
+        let p = Params {
+            spread_bps: 10,
+            level_step_bps: 5,
+            levels: 5,
+            size: Decimal::ONE,
+            max_inventory: Decimal::from(5),
+            skew_bps: 0,
+        };
+        let f = Filters {
+            tick_size: Decimal::new(1, 2),
+            step_size: Decimal::new(1, 4),
+            min_notional: Decimal::ONE,
+        };
+        let held = Decimal::from(3);
+        let q = ladder_within(Decimal::from(100), Decimal::ZERO, &p, &f, held, held);
+        for side in [QuoteSide::Buy, QuoteSide::Sell] {
+            let sum: Decimal = q
+                .iter()
+                .filter(|x| x.side == side)
+                .map(|x| x.quantity)
+                .sum();
+            assert_eq!(sum, Decimal::from(2), "{side:?}");
+        }
     }
 
     /// An index the test sets: (degraded, age in ms), `None` for no tick.

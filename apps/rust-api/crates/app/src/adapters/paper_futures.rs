@@ -73,12 +73,13 @@ impl MmOrders for PaperFuturesOrders {
             .collect()
     }
 
-    async fn place_post_only(&self, o: MmOrder) -> Result<(), AppError> {
+    async fn place_post_only(&self, o: MmOrder) -> Result<i64, AppError> {
         let side = match o.side {
             QuoteSide::Buy => Side::Buy,
             QuoteSide::Sell => Side::Sell,
         };
-        self.cases
+        let placed = self
+            .cases
             .place_futures_order(PlaceFuturesOrderInput {
                 member_id: o.member_id,
                 symbol: o.symbol,
@@ -99,7 +100,16 @@ impl MmOrders for PaperFuturesOrders {
                 idempotency_key: o.idempotency_key,
             })
             .await?;
-        Ok(())
+        Ok(placed.order.id)
+    }
+
+    async fn cancel(&self, member_id: Uuid, _: &str, order_id: i64) -> Result<(), AppError> {
+        match self.cases.cancel_futures_order(member_id, order_id).await {
+            Ok(_) => Ok(()),
+            // filled, cancelled or unknown: nothing left to cancel
+            Err(e) if e.code() == oxb_kernel_core::codes::ORDER_NOT_OPEN => Ok(()),
+            Err(e) => Err(e),
+        }
     }
 
     async fn cancel_all(&self, member_id: Uuid, symbol: &str) -> Result<(), AppError> {
@@ -190,8 +200,12 @@ impl MmOrders for PaperOrders {
         Ok(markets)
     }
 
-    async fn place_post_only(&self, order: MmOrder) -> Result<(), AppError> {
+    async fn place_post_only(&self, order: MmOrder) -> Result<i64, AppError> {
         self.of(&order.symbol).place_post_only(order).await
+    }
+
+    async fn cancel(&self, member_id: Uuid, symbol: &str, order_id: i64) -> Result<(), AppError> {
+        self.of(symbol).cancel(member_id, symbol, order_id).await
     }
 
     async fn cancel_all(&self, member_id: Uuid, symbol: &str) -> Result<(), AppError> {

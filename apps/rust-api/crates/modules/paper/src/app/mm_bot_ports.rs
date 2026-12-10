@@ -64,8 +64,12 @@ pub trait MmOrders: Send + Sync {
     /// The markets the engine serves.
     async fn served_markets(&self) -> Result<Vec<MmMarket>, AppError>;
 
-    /// Places a post-only limit order.
-    async fn place_post_only(&self, order: MmOrder) -> Result<(), AppError>;
+    /// Places a post-only limit order; answers its order id.
+    async fn place_post_only(&self, order: MmOrder) -> Result<i64, AppError>;
+
+    /// Cancels one order of the member on `symbol`. An order that is no longer open (filled,
+    /// cancelled, unknown) is done, not an error.
+    async fn cancel(&self, member_id: Uuid, symbol: &str, order_id: i64) -> Result<(), AppError>;
 
     /// Cancels every open order of the member on `symbol`.
     async fn cancel_all(&self, member_id: Uuid, symbol: &str) -> Result<(), AppError>;
