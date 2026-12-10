@@ -75,6 +75,7 @@ impl UseCases {
             .chain(&adl.reductions)
             .map(|l| (l.member, l.side))
             .collect();
+        // the lock order of FUT-21: by (member, side), before any order row
         keys.sort();
         keys.dedup();
         let mut positions = BTreeMap::new();
@@ -82,6 +83,14 @@ impl UseCases {
             let row = super::hedge::lock_side(&mut tx, member, &market, side, leverage).await?;
             positions.insert((member, side), position_of(&row)?);
         }
+        // then their orders on the symbol by id, before any entry (FUT-21)
+        let members: Vec<Uuid> = positions
+            .keys()
+            .map(|&(member, _)| member)
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+            .collect();
+        infra::lock_orders(&mut tx, &[], (&members, &market.symbol)).await?;
         let bankrupt_key = (adl.bankrupt.member, adl.bankrupt.side);
         let bankrupt = positions
             .get(&bankrupt_key)

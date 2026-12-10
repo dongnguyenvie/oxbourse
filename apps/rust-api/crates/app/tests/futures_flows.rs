@@ -22,6 +22,8 @@
 //! - FUT-20, MKD-12: the depth snapshot follows the book, best first, 20 levels a side.
 //! - FUT-9, FUT-12, FUT-18: a conditional order is held `untriggered` with its margin, or refused.
 //! - RSK-28, RSK-25: a liquidation close stored twice settles once, neither side of the copy.
+//! - FUT-21: the projector locks positions before orders; a margin type change waits for a hedge
+//!   order on a flat side. FUT-22: a maker met by a replayed close keeps the size the book took.
 //! - RSK-7, FUT-13, FUT-19: an order whose position changed is cancelled when its hold no longer
 //!   covers its opening lots; a fired order is sized to what its hold covers.
 //! - FUT-10, RSK-53: a fired reduce-only order counts the working ones; FUT-8: an OCO sibling
@@ -2423,5 +2425,198 @@ async fn a_repeat_with_other_tp_sl_or_position_side_conflicts() {
             .unwrap_err()
             .code(),
         "IDEMPOTENCY_CONFLICT"
+    );
+}
+
+/// Holds the row lock of `member`'s position row of `side` on the test's market (created flat the
+/// first time) in a transaction of its own, as a concurrent use case mid-way would.
+async fn hold_position_row(h: &H, member: Uuid, side: &str) -> oxb_kernel_db::Tx<'static> {
+    let mut tx = h.db.begin().await.unwrap();
+    sqlx::query(
+        "INSERT INTO futures_positions (member_id, symbol, position_side, leverage) \
+         VALUES ($1, $2, $3, 20) ON CONFLICT (member_id, symbol, position_side) DO NOTHING",
+    )
+    .bind(member)
+    .bind(&h.symbol)
+    .bind(side)
+    .execute(tx.executor())
+    .await
+    .unwrap();
+    sqlx::query(
+        "SELECT 1 FROM futures_positions WHERE member_id = $1 AND symbol = $2 \
+         AND position_side = $3 FOR UPDATE",
+    )
+    .bind(member)
+    .bind(&h.symbol)
+    .bind(side)
+    .fetch_one(tx.executor())
+    .await
+    .unwrap();
+    tx
+}
+
+/// True when the order row `id` can be locked now (no other transaction holds it).
+async fn order_row_free(h: &H, id: i64) -> bool {
+    let mut tx = h.db.begin().await.unwrap();
+    let free = sqlx::query("SELECT id FROM futures_orders WHERE id = $1 FOR UPDATE NOWAIT")
+        .bind(id)
+        .fetch_optional(tx.executor())
+        .await
+        .is_ok();
+    tx.rollback().await.unwrap();
+    free
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_projector_locks_positions_before_orders() {
+    // FUT-21 (OXB-15.5): a leverage change holds the member's position row, then locks its
+    // orders; the projector settling a fill of the same member must wait for the position before
+    // it takes any order row, else the two deadlock. While A's position row is held, a fill
+    // against A's resting bid leaves the bid's row free; once released, the fill settles.
+    let Some(mut h) = harness().await else { return };
+    let (a, b) = (h.member(100_000).await, h.member(100_000).await);
+    h.set_mark(50_000);
+    let bid = h
+        .place(a, Side::Buy, "50000", "1", TimeInForce::Gtc, false)
+        .await
+        .unwrap();
+    let held = hold_position_row(&h, a, "both").await;
+    let cases = Arc::clone(&h.cases);
+    let symbol = h.symbol.clone();
+    let sell = tokio::spawn(async move {
+        cases
+            .place_futures_order(PlaceFuturesOrderInput {
+                member_id: b,
+                symbol,
+                request: OrderRequest {
+                    side: Side::Sell,
+                    order_type: OrderType::Limit,
+                    time_in_force: Some(TimeInForce::Gtc),
+                    price: Some(dec("50000")),
+                    quantity: Some(dec("1")),
+                    reduce_only: false,
+                    stop_price: None,
+                    working_type: None,
+                    close_position: false,
+                    take_profit_price: None,
+                    stop_loss_price: None,
+                },
+                client_order_id: None,
+                idempotency_key: Uuid::new_v4().to_string(),
+            })
+            .await
+            .unwrap()
+    });
+    // the engine matched it; the projector is at the record, waiting on A's position
+    tokio::time::sleep(Duration::from_millis(1_500)).await;
+    assert!(
+        order_row_free(&h, bid).await,
+        "the projector holds no order row while it waits on a position"
+    );
+    held.rollback().await.unwrap();
+    sell.await.unwrap();
+    h.settle().await;
+    assert_eq!(h.position(a).await.0, 1_000);
+    assert_eq!(h.position(b).await.0, -1_000);
+    assert_eq!(h.order(bid).await.0, "filled");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_margin_type_change_waits_for_a_hedge_order_on_a_flat_side() {
+    // RSK-51, FUT-21 (OXB-15.5): a hedge order locks its side's row, flat or not; the margin type
+    // change locks every side row of the member and symbol, so it waits for the order's
+    // transaction (and then finds its order) instead of flipping the type under it
+    let Some(mut h) = harness().await else { return };
+    let a = h.member(100_000).await;
+    h.set_mark(50_000);
+    h.set_hedge(a, true).await.unwrap();
+    // a placement of a LONG order mid-way: it holds the flat long row
+    let held = hold_position_row(&h, a, "long").await;
+    let blocked = tokio::time::timeout(
+        Duration::from_millis(1_500),
+        h.set_margin_type(a, MarginType::Cross),
+    )
+    .await;
+    assert!(
+        blocked.is_err(),
+        "the change waits on the long row the placement holds"
+    );
+    held.rollback().await.unwrap();
+    // the order is placed: the change is refused while it is open
+    h.place_on(a, Side::Buy, "49000", "1", Some(PositionSide::Long))
+        .await
+        .unwrap();
+    assert_eq!(
+        h.set_margin_type(a, MarginType::Cross)
+            .await
+            .unwrap_err()
+            .code(),
+        "MARGIN_TYPE_LOCKED"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_maker_met_by_a_replayed_close_keeps_the_size_the_book_took() {
+    // FUT-22 (OXB-15.5): the copy of a liquidation close (stored again past the log's duplicate
+    // window) settles neither side, but the engine took 1 BTC of C's resting 2 BTC bid: the bid's
+    // row records that size (nothing taken from its hold), so it ends filled when the book's
+    // last 1 BTC trades, and C holds only the position it was booked
+    let Some(mut h) = harness().await else { return };
+    let (a, b, c, d) = (
+        h.member(100_000).await,
+        h.member(100_000).await,
+        h.member(100_000).await,
+        h.member(100_000).await,
+    );
+    h.open_pair(a, b).await;
+    h.set_mark(46_000);
+    h.place(c, Side::Buy, "46000", "1", TimeInForce::Gtc, false)
+        .await
+        .unwrap();
+    h.liquidate(1, a, Side::Sell, 45_000, 1_000).await;
+    assert_eq!(h.position(a).await.0, 0);
+    assert_eq!(h.position(c).await.0, 1_000);
+
+    let bid = h
+        .place(c, Side::Buy, "46000", "2", TimeInForce::Gtc, false)
+        .await
+        .unwrap();
+    let (_, hold, leverage) = h.order(bid).await;
+    h.liquidate_copy(1, a, Side::Sell, 45_000, 1_000).await;
+    let executed = |h: &H| {
+        let db = h.db.clone();
+        async move {
+            fetch_string(
+                &db,
+                "SELECT executed_quantity::text FROM futures_orders WHERE id = $1::bigint",
+                &[Arg::from(&bid.to_string())],
+            )
+            .await
+        }
+    };
+    assert_eq!(
+        h.order(bid).await,
+        ("partially_filled".into(), hold, leverage),
+        "nothing taken from the hold"
+    );
+    assert_eq!(dec(&executed(&h).await), dec("1"), "the size the book took");
+    assert_eq!(h.position(c).await.0, 1_000, "C is not booked alone");
+
+    // the book has 1 BTC of the bid left: D's sell of 1 fills it
+    h.place(d, Side::Sell, "46000", "1", TimeInForce::Gtc, false)
+        .await
+        .unwrap();
+    assert_eq!(h.order(bid).await.0, "filled");
+    assert_eq!(dec(&executed(&h).await), dec("2"));
+    assert_eq!(h.position(c).await.0, 2_000);
+    assert_eq!(h.position(d).await.0, -1_000);
+    let mut net = 0;
+    for m in [a, b, c, d] {
+        net += h.position(m).await.0;
+    }
+    assert_eq!(net, 0, "every position has its counterparty");
+    assert_eq!(
+        h.members_total().await + h.fees().await + h.fund().await + h.pnl().await,
+        h.deposited
     );
 }
