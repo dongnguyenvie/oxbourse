@@ -69,12 +69,13 @@ function addDep(plan, rel, line, after = null) {
     if (text.split('\n').some((l) => l.startsWith(`${name} =`) || l.startsWith(`${name}.`))) return text;
     const section = text.indexOf('[dependencies]');
     if (section === -1) throw new GenError(`${rel} has no [dependencies]`);
-    if (after) {
-      const next = afterLast(text, after, line, () => null);
-      if (next) return next;
-    }
     const end = text.indexOf('\n[', section + 1);
     const cut = end === -1 ? text.length : end + 1;
+    if (after) {
+      // only within [dependencies]: a matching line under [dev-dependencies] is no anchor
+      const next = afterLast(text.slice(0, cut), after, line, () => null);
+      if (next) return `${next}${text.slice(cut)}`;
+    }
     return `${text.slice(0, cut).replace(/\s*$/, '')}\n${line}\n${text.slice(cut)}`;
   });
 }
