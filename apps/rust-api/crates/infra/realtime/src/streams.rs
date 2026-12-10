@@ -81,8 +81,10 @@ pub fn stream_class(stream: &str) -> Option<StreamClass> {
 }
 
 /// What a market-data service uses to publish public stream frames (MKD-20).
-// async_trait on a `Result`-returning trait trips this lint (false positive).
-#[allow(clippy::double_must_use)]
+#[allow(
+    clippy::double_must_use,
+    reason = "false positive of async_trait on a method that returns a Result"
+)]
 #[async_trait]
 pub trait StreamSender: Send + Sync {
     /// Delivers `{ "type": stream, "data" }` to every socket subscribed to `stream`, on every

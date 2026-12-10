@@ -40,7 +40,7 @@ impl UseCases {
             self.send_email_changed_notice(user_id, &previous, locale_of(&locale))
                 .await;
         }
-        tracing::info!(member_id = %user_id, "email_changed");
+        tracing::info!(member_id = %user_id, "users: email changed");
         Ok(email)
     }
 
@@ -75,7 +75,7 @@ impl UseCases {
         let mut data = BTreeMap::new();
         data.insert("locale".into(), json!(locale.as_str()));
         if let Err(e) = self.mail.send("email-changed-notice", to, &data).await {
-            tracing::warn!(member_id = %user_id, error = %e, "email change notice failed");
+            tracing::warn!(member_id = %user_id, error = %e, "users: email change notice failed");
         }
     }
 }

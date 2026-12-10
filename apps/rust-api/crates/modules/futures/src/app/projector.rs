@@ -134,7 +134,10 @@ struct Leg {
 
 impl Projector {
     /// The projector of `shard`.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "a constructor takes each shared component and port by name"
+    )]
     pub fn new(
         db: Db,
         clock: Arc<dyn Clock>,
@@ -566,7 +569,10 @@ impl Projector {
     }
 
     /// Records a fill and settles both of its sides (FUT-13).
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "one fill, its place in the log and the outputs the record collects"
+    )]
     async fn fill(
         &self,
         tx: &mut Tx<'_>,
@@ -710,7 +716,10 @@ impl Projector {
 
     /// Settles one side of a fill: a liquidation order's by RSK-25, a member order's by FUT-13
     /// followed by the FUT-10 check of the member's resting reduce-only orders.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "one fill side, its place in the log and the outputs the record collects"
+    )]
     async fn settle_any(
         &self,
         tx: &mut Tx<'_>,
@@ -791,7 +800,10 @@ impl Projector {
     /// Settles one fill side of a liquidation order (RSK-25): the position and one `liquidation`
     /// entry; a shortfall of the fund alerts staff (RSK-22). The member's working orders the new
     /// position leaves too large are cancelled once the record is committed (FUT-10, RSK-7).
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "one fill side, its place in the log and the outputs the record collects"
+    )]
     async fn settle_liquidation(
         &self,
         tx: &mut Tx<'_>,
@@ -950,7 +962,10 @@ impl Projector {
     /// fill is never larger than the position unless two closing orders raced; then the fill
     /// closes the position and the rest opens the other side (the fill's own direction, never a
     /// flip of a hedge position), the fee on the first leg.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "one fill side, its place in the log and the outputs the record collects"
+    )]
     async fn settle_side(
         &self,
         tx: &mut Tx<'_>,
@@ -1034,7 +1049,10 @@ impl Projector {
     /// One leg of a fill side on the position of `leg.position_side` (FUT-13, RSK-53): the
     /// position, the order's fill and hold, and the ledger entry. Returns the realized `PnL` and
     /// what was taken from the hold.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "one leg of a fill side and the transaction it settles in"
+    )]
     async fn settle_leg(
         &self,
         tx: &mut Tx<'_>,

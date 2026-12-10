@@ -38,7 +38,11 @@ pub fn is_known(name: &str) -> bool {
 /// ticks to `out`: it reconnects with backoff when its connection fails ([`run`]) and stops when
 /// `out` closes or its input is unusable. Returns false, starting nothing, for a name that is not
 /// compiled in ([`is_known`]).
-#[allow(unused_variables, unreachable_code)]
+#[allow(
+    unused_variables,
+    unreachable_code,
+    reason = "with no feed feature compiled in, every arm but the last is gone"
+)]
 pub fn spawn(
     name: &str,
     symbols: &[&str],
@@ -85,7 +89,7 @@ pub fn spawn(
 
 /// One feed until it ends or the receiver is gone; a connection failure is retried inside
 /// [`run`], a bad input stops the feed.
-#[allow(dead_code)]
+#[allow(dead_code, reason = "unused when no feed feature is compiled in")]
 async fn drive<F: PriceFeed>(mut feed: F, out: mpsc::Sender<Tick>) {
     let mut backoff = Backoff::new(BACKOFF_BASE, BACKOFF_MAX);
     if let Err(e) = run(&mut feed, &out, HEARTBEAT_TIMEOUT, &mut backoff).await {

@@ -665,7 +665,7 @@ impl MirrorEngine {
                         Ok(true) => worked(&[wallet]),
                         Ok(false) => break,
                         Err(e) => {
-                            tracing::warn!(wallet = %wallet, error = %e, "copy mirroring: copier failed");
+                            tracing::warn!(member_id = %wallet, error = %e, "copy mirroring: copier failed");
                             break;
                         }
                     }
@@ -725,7 +725,7 @@ impl MirrorEngine {
                         Ok(true) => worked(&[wallet]),
                         Ok(false) => {}
                         Err(e) => {
-                            tracing::warn!(wallet = %wallet, error = %e, "copy mirroring: copier failed");
+                            tracing::warn!(member_id = %wallet, error = %e, "copy mirroring: copier failed");
                         }
                     }
                     (Vec::new(), vec![wallet])
@@ -1096,12 +1096,12 @@ impl MirrorEngine {
             .collect();
         if let Err(e) = self.sweep(&sweeps).await {
             if sweeps.len() == 1 {
-                tracing::warn!(wallet = %sweeps[0].wallet, error = %e, "copy mirroring: sweep failed");
+                tracing::warn!(member_id = %sweeps[0].wallet, error = %e, "copy mirroring: sweep failed");
             } else {
                 tracing::debug!(error = %e, "copy mirroring: batch sweep failed, one by one");
                 for one in &sweeps {
                     if let Err(e) = self.sweep(std::slice::from_ref(one)).await {
-                        tracing::warn!(wallet = %one.wallet, error = %e, "copy mirroring: sweep failed");
+                        tracing::warn!(member_id = %one.wallet, error = %e, "copy mirroring: sweep failed");
                     }
                 }
             }
@@ -1109,7 +1109,7 @@ impl MirrorEngine {
         futures_util::stream::iter(copies.iter().filter(|(s, _)| s.max_loss_bps != 0))
             .for_each_concurrent(AFTER_COPY_CONCURRENCY, |(state, _)| async move {
                 if let Err(e) = self.check_max_loss(state).await {
-                    tracing::warn!(wallet = %state.id, error = %e, "copy mirroring: max loss check failed");
+                    tracing::warn!(member_id = %state.id, error = %e, "copy mirroring: max loss check failed");
                 }
             })
             .await;
@@ -1158,18 +1158,18 @@ impl MirrorEngine {
     pub async fn housekeep(&self) -> Result<(), AppError> {
         for state in self.page(WalletStatus::Active, true).await? {
             if let Err(e) = self.check_max_loss(&state).await {
-                tracing::warn!(wallet = %state.id, error = %e, "copy mirroring: max loss check failed");
+                tracing::warn!(member_id = %state.id, error = %e, "copy mirroring: max loss check failed");
             }
         }
         for state in self.page(WalletStatus::Stopped, false).await? {
             if let Err(e) = self.close_left(&state).await {
-                tracing::warn!(wallet = %state.id, error = %e, "copy mirroring: close failed");
+                tracing::warn!(member_id = %state.id, error = %e, "copy mirroring: close failed");
             }
         }
         for status in [WalletStatus::Unfollowing, WalletStatus::Detached] {
             for state in self.page(status, false).await? {
                 if let Err(e) = self.close_when_flat(&state, status).await {
-                    tracing::warn!(wallet = %state.id, error = %e, "copy mirroring: close failed");
+                    tracing::warn!(member_id = %state.id, error = %e, "copy mirroring: close failed");
                 }
             }
         }

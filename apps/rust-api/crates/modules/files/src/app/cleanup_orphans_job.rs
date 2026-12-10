@@ -33,7 +33,7 @@ impl UseCases {
                 continue; // an owner claimed it meanwhile; leave its object intact
             }
             if let Err(e) = self.storage.delete(&f.storage_key).await {
-                tracing::warn!(file = %f.id, error = %e, "orphan object not deleted");
+                tracing::warn!(file = %f.id, error = %e, "files: orphan object not deleted");
                 continue;
             }
             self.repo.delete_retired(self.db.conn(), &f.id).await?;

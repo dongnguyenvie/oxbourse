@@ -332,7 +332,8 @@ pub mod sql {
     clippy::expect_used,
     clippy::panic,
     clippy::too_many_lines,
-    clippy::many_single_char_names
+    clippy::many_single_char_names,
+    reason = "a test module: it panics on a failed expectation"
 )]
 mod tests {
     use std::collections::HashMap;

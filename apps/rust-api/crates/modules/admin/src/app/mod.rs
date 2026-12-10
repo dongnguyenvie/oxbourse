@@ -133,7 +133,10 @@ pub trait Repository: Send + Sync {
         hash: &str,
     ) -> Result<Option<Session>, DbError>;
     /// Swaps `old_hash` for `new_hash` while the session is unrevoked; false if it moved.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "the columns the update compares and writes"
+    )]
     async fn rotate_session(
         &self,
         conn: Conn<'_>,

@@ -242,7 +242,7 @@ impl UseCases {
             };
             if let Err(e) = step {
                 t.errors += 1;
-                tracing::error!(sweep_id = %s.id, error = %e, "wallet_sweep_step_failed");
+                tracing::error!(sweep_id = %s.id, error = %e, "wallet: sweep step failed");
             }
         }
 
@@ -250,7 +250,7 @@ impl UseCases {
             Ok(n) => t.alerts += n,
             Err(e) => {
                 t.errors += 1;
-                tracing::error!(chain_id, error = %e, "wallet_hot_limit_check_failed");
+                tracing::error!(chain_id, error = %e, "wallet: hot wallet limit check failed");
             }
         }
 
@@ -287,7 +287,7 @@ impl UseCases {
                             Ok(sent) => t.sent += u32::from(sent),
                             Err(e) => {
                                 t.errors += 1;
-                                tracing::error!(sweep_id = %id, error = %e, "wallet_sweep_step_failed");
+                                tracing::error!(sweep_id = %id, error = %e, "wallet: sweep step failed");
                             }
                         }
                     }
@@ -297,7 +297,7 @@ impl UseCases {
                             Ok(sent) => t.sent += u32::from(sent),
                             Err(e) => {
                                 t.errors += 1;
-                                tracing::error!(sweep_id = %id, error = %e, "wallet_sweep_step_failed");
+                                tracing::error!(sweep_id = %id, error = %e, "wallet: sweep step failed");
                             }
                         }
                     }
@@ -308,7 +308,7 @@ impl UseCases {
                             address = %c.deposit_address,
                             network_id = %c.network_id,
                             error = %e,
-                            "wallet_sweep_sign_failed"
+                            "wallet: sweep signing failed"
                         );
                     }
                 }
@@ -323,7 +323,7 @@ impl UseCases {
             failed = t.failed,
             alerts = t.alerts,
             errors = t.errors,
-            "wallet_sweep_ok"
+            "wallet: sweep ok"
         );
         Ok(())
     }
@@ -380,7 +380,7 @@ impl UseCases {
                 network_id = %c.network_id,
                 balance = %balance,
                 marked,
-                "wallet_sweep_balance_short"
+                "wallet: sweep balance short"
             );
             return Ok(Signed::Skipped);
         }
@@ -427,7 +427,7 @@ impl UseCases {
                     tracing::warn!(
                         chain_id,
                         network_id = %c.network_id,
-                        "wallet_sweep_no_gas_asset: the chain has no native network to pay gas"
+                        "wallet: sweep has no gas asset; the chain has no native network to pay gas"
                     );
                     return Ok(Signed::Skipped);
                 };
@@ -440,7 +440,7 @@ impl UseCases {
                     .estimate_gas(&c.deposit_address, contract, 0, &call.data)
                     .await?
                 else {
-                    tracing::warn!(chain_id, network_id = %c.network_id, "wallet_sweep_reverts: the token sweep reverts on estimate");
+                    tracing::warn!(chain_id, network_id = %c.network_id, "wallet: token sweep reverts on estimate");
                     return Ok(Signed::Skipped);
                 };
                 let gas = gas_limit(estimate).ok_or_else(|| {
@@ -645,7 +645,7 @@ impl UseCases {
         }
         tx.commit().await?;
         if let Some(e) = error {
-            tracing::warn!(sweep_id = %id, error = %e, "wallet_sweep_broadcast_refused");
+            tracing::warn!(sweep_id = %id, error = %e, "wallet: sweep broadcast refused");
         }
         Ok(outcome == SendOutcome::Sent)
     }
@@ -737,7 +737,7 @@ impl UseCases {
             .await?;
         tx.commit().await?;
         if status == SweepStatus::Failed {
-            tracing::error!(sweep_id = %id, tx_hash = %s.tx_hash, "wallet_sweep_reverted");
+            tracing::error!(sweep_id = %id, tx_hash = %s.tx_hash, "wallet: sweep reverted");
             return Ok(Tracked::Failed);
         }
         Ok(Tracked::Confirmed)

@@ -102,8 +102,6 @@ impl BinaryModule {
             cases: Arc::new(UseCases::new(
                 deps.db.clone(),
                 deps.clock.clone(),
-                deps.jobs.clone(),
-                deps.events.clone(),
                 deps.guards.clone(),
                 Arc::new(PgRoundRepository),
                 Arc::new(PgOrderRepository),

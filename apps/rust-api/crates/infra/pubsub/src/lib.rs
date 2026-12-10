@@ -157,8 +157,10 @@ impl Drop for Subscription {
 }
 
 /// The publish / subscribe component.
-// async_trait on a `Result`-returning trait trips this lint (false positive).
-#[allow(clippy::double_must_use)]
+#[allow(
+    clippy::double_must_use,
+    reason = "false positive of async_trait on a method that returns a Result"
+)]
 #[async_trait]
 pub trait PubSub: Send + Sync {
     /// Publishes a payload to a topic.

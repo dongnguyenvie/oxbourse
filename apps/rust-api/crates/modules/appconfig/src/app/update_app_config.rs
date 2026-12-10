@@ -50,7 +50,7 @@ impl UseCases {
         .await?;
         tx.commit().await.map_err(AppError::internal)?;
         if let Err(e) = self.cache.delete(&[SETTINGS_KEY]).await {
-            tracing::warn!(error = %e, "app config cache invalidation failed (ENG-80)");
+            tracing::warn!(error = %e, "appconfig: cache invalidation failed (ENG-80)");
         }
         Ok(after)
     }

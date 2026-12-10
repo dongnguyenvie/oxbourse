@@ -25,8 +25,6 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use oxb_infra_audit::AuditWriter;
-use oxb_infra_events::Publisher;
-use oxb_infra_queue::Queue;
 use oxb_infra_realtime::{Sender, StreamSender};
 use oxb_kernel_core::{AppError, Clock};
 use oxb_kernel_db::{Conn, Db, DbError, Tx};
@@ -37,7 +35,7 @@ use uuid::Uuid;
 
 use crate::domain::orders::Side;
 use crate::domain::rounds::{IndexTick, RoundTimes};
-use crate::domain::settlement::{OrderSide, OrderStatus};
+use crate::domain::settlement::OrderStatus;
 
 /// What the module needs of market data: the index ticks of a symbol (MKD-2, MKD-4).
 #[async_trait]
@@ -279,7 +277,7 @@ pub struct OpenOrder {
     pub id: Uuid,
     pub user_id: Uuid,
     pub book: Book,
-    pub side: OrderSide,
+    pub side: Side,
     pub stake: Amount,
     pub payout_rate: Decimal,
 }
@@ -438,13 +436,9 @@ pub trait ViewRepository: Send + Sync {
 }
 
 /// The use cases of the module on their shared components.
-// `jobs` and `events` are read by the use cases later phases add.
-#[allow(dead_code)]
 pub struct UseCases {
     pub(crate) db: Db,
     pub(crate) clock: Arc<dyn Clock>,
-    jobs: Arc<dyn Queue>,
-    events: Arc<dyn Publisher>,
     guards: Arc<Guards>,
     rounds: Arc<dyn RoundRepository>,
     pub(crate) orders: Arc<dyn OrderRepository>,
@@ -462,12 +456,13 @@ pub struct UseCases {
 
 impl UseCases {
     /// Binds the use cases to their components.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "a constructor takes each shared component and port by name"
+    )]
     pub fn new(
         db: Db,
         clock: Arc<dyn Clock>,
-        jobs: Arc<dyn Queue>,
-        events: Arc<dyn Publisher>,
         guards: Arc<Guards>,
         rounds: Arc<dyn RoundRepository>,
         orders: Arc<dyn OrderRepository>,
@@ -483,8 +478,6 @@ impl UseCases {
         Self {
             db,
             clock,
-            jobs,
-            events,
             guards,
             rounds,
             orders,

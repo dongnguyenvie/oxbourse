@@ -129,6 +129,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "test ticket: unit: candles rules (fill in with the use case)"]
+    #[ignore = "test ticket: OXB-4.6: unit: candles rules (fill in with the use case)"]
     fn candles_rules() {}
 }

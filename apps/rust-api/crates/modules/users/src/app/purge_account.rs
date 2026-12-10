@@ -81,7 +81,7 @@ impl UseCases {
             return Err(retry(e));
         }
         tx.commit().await.map_err(|e| retry(e.into()))?;
-        tracing::info!(member_id = %m.id, "account_purged");
+        tracing::info!(member_id = %m.id, "users: account purged");
         Ok(())
     }
 

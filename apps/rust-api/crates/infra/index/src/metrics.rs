@@ -100,7 +100,10 @@ impl IndexMetrics {
         if let (Some(gauge), Some(t)) = (&self.feed_staleness, &b.tick) {
             for s in &t.sources {
                 let age = t.at_ms.saturating_sub(s.ts_ms).max(0);
-                #[allow(clippy::cast_precision_loss)]
+                #[allow(
+                    clippy::cast_precision_loss,
+                    reason = "a gauge is an f64; an approximate value is enough"
+                )]
                 gauge
                     .with_label_values(&[s.source.as_str()])
                     .set(age as f64 / 1000.0);

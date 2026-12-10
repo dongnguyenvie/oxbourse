@@ -180,6 +180,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "test ticket: unit: ladder rounding, inventory limits and skew (PAP-10, PAP-11)"]
+    #[ignore = "test ticket: OXB-7.12: unit: ladder rounding, inventory limits and skew (PAP-10, PAP-11)"]
     fn ladder_rules() {}
 }

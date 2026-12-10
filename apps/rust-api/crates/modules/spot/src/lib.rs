@@ -71,8 +71,6 @@ impl SpotModule {
             UseCases::new(
                 deps.db.clone(),
                 deps.clock.clone(),
-                deps.jobs.clone(),
-                deps.events.clone(),
                 providers.funds,
                 providers.notify,
                 Engine {

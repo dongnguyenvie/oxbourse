@@ -733,7 +733,7 @@ async fn lifecycle_events_and_jobs(port: u16, db: &str, logs: &Logs, cfg: &Confi
         assert!(names.lines().any(|n| n == f), "{f} in {names}");
     }
     until("data-export-ready mail", || {
-        logs.text().contains("data_export_ready")
+        logs.text().contains("users: data export ready")
     })
     .await;
     let dl = call(

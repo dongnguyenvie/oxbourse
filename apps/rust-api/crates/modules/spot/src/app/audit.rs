@@ -42,7 +42,7 @@ impl UseCases {
     }
 
     /// Writes the audit row of a change inside the change's transaction.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(clippy::too_many_arguments, reason = "the columns of one audit row")]
     pub(super) async fn record(
         &self,
         tx: &mut Tx<'_>,

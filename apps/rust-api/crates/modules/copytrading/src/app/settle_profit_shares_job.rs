@@ -32,7 +32,7 @@ impl UseCases {
             for (wallet, copier) in page {
                 if let Err(e) = self.settle_daily(wallet, copier, &period).await {
                     failed += 1;
-                    tracing::warn!(%wallet, error = %e, "profit share settlement failed");
+                    tracing::warn!(member_id = %wallet, error = %e, "copytrading: profit share settlement failed");
                 }
             }
             after = Some(last);
