@@ -8,7 +8,9 @@ use oxb_kernel_http::{HttpResult, Json, MemberAuth};
 use serde::Deserialize;
 use utoipa::ToSchema;
 
-use super::schemas::{FuturesPositionBody, idempotency_key, invalid, member_id, required_symbol};
+use super::schemas::{
+    FuturesPositionResponse, idempotency_key, invalid, member_id, required_symbol,
+};
 use crate::app::{SetFuturesLeverageInput, UseCases};
 
 // The body of `setFuturesLeverage` (RSK-10).
@@ -32,14 +34,22 @@ pub struct SetFuturesLeverageRequest {
     security(("memberBearer" = [])),
     params(("Idempotency-Key" = String, Header, description = "1 to 128 printable ASCII characters; a repeat returns the position as it is now (XAP-2)")),
     request_body = SetFuturesLeverageRequest,
-    responses((status = 200, description = "The position at its new leverage", body = FuturesPositionBody), oxb_kernel_http::openapi::Unauthorized, oxb_kernel_http::openapi::ValidationFailed)
+    responses(
+        (status = 200, description = "The position at its new leverage", body = FuturesPositionResponse),
+        (status = 400, description = "Above the bracket or the free collateral: LEVERAGE_TOO_HIGH, INSUFFICIENT_MARGIN", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::Unauthorized,
+        (status = 404, description = "No such perp market: UNKNOWN_SYMBOL", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        (status = 409, description = "NO_MARK_PRICE, IDEMPOTENCY_CONFLICT (a repeated Idempotency-Key with another change)", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::ValidationFailed,
+        (status = 503, description = "The engine's or the risk service's logs are not reachable: ENGINE_UNAVAILABLE", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema)
+    )
 )]
 pub(super) async fn set_futures_leverage(
     State(cases): State<Arc<UseCases>>,
     auth: MemberAuth,
     headers: HeaderMap,
     Json(body): Json<SetFuturesLeverageRequest>,
-) -> HttpResult<Json<FuturesPositionBody>> {
+) -> HttpResult<Json<FuturesPositionResponse>> {
     let key = idempotency_key(&headers)?;
     if !(1..=125).contains(&body.leverage) {
         return Err(invalid("body.leverage", "expected number between 1 and 125").into());

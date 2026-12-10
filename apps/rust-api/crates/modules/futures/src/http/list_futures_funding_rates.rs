@@ -48,8 +48,8 @@ pub struct ListFuturesFundingRatesResponse {
     symbol: String,
     /// The next funding time, ms since the Unix epoch
     next_funding_time: i64,
-    #[schema(nullable = true)]
-    data: Vec<FundingRateBody>,
+    /// The newest `first` funding times, newest first; not a page (FUT-23)
+    rates: Vec<FundingRateBody>,
 }
 
 #[utoipa::path(
@@ -59,7 +59,12 @@ pub struct ListFuturesFundingRatesResponse {
     tag = "futures",
     summary = "The funding history of a perp market, newest first, and the next funding time",
     params(ListFuturesFundingRatesQuery),
-    responses((status = 200, description = "OK", body = ListFuturesFundingRatesResponse), oxb_kernel_http::openapi::ValidationFailed)
+    responses(
+        (status = 200, description = "OK", body = ListFuturesFundingRatesResponse),
+        (status = 404, description = "No such perp market: UNKNOWN_SYMBOL", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::ValidationFailed,
+        (status = 503, description = "The engine's or the risk service's logs are not reachable: ENGINE_UNAVAILABLE", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema)
+    )
 )]
 pub(super) async fn list_futures_funding_rates(
     State(cases): State<Arc<UseCases>>,
@@ -77,7 +82,7 @@ impl ListFuturesFundingRatesResponse {
         Self {
             symbol: out.symbol,
             next_funding_time: out.next_funding_time,
-            data: out
+            rates: out
                 .rates
                 .into_iter()
                 .map(|r| FundingRateBody {

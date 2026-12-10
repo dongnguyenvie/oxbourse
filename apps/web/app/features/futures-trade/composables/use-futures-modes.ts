@@ -56,7 +56,7 @@ export function useFuturesModes(symbol: Ref<string>) {
 
   const setMarginType = (next: PerpMarginType) =>
     save(async () => {
-      const position = await setFuturesMarginType({ symbol: symbol.value, marginType: next });
+      const { position } = await setFuturesMarginType({ symbol: symbol.value, marginType: next });
       marginType.value = position.marginType;
     });
 

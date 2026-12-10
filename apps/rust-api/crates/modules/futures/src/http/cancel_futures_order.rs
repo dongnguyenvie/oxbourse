@@ -8,7 +8,7 @@ use oxb_kernel_http::{HttpResult, Json, OrderMemberAuth, Path};
 use serde::Deserialize;
 use utoipa::IntoParams;
 
-use super::schemas::{FuturesOrderBody, answered_status, member_id, order_id};
+use super::schemas::{FuturesOrderResponse, answered_status, member_id, order_id};
 use crate::app::UseCases;
 
 // The path of `cancelFuturesOrder`.
@@ -29,19 +29,20 @@ pub struct CancelFuturesOrderPath {
     security(("memberBearer" = [])),
     params(CancelFuturesOrderPath),
     responses(
-        (status = 200, description = "Cancelled", body = FuturesOrderBody),
-        (status = 202, description = "Durable on the log, not answered yet: poll getFuturesOrder (XAP-5)", body = FuturesOrderBody),
+        (status = 200, description = "Cancelled", body = FuturesOrderResponse),
+        (status = 202, description = "Durable on the log, not answered yet: poll getFuturesOrder (XAP-5)", body = FuturesOrderResponse),
         oxb_kernel_http::openapi::Unauthorized,
+        (status = 409, description = "The order is filled, cancelled or unknown: ORDER_NOT_OPEN", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
         oxb_kernel_http::openapi::ValidationFailed,
         oxb_kernel_http::openapi::RateLimited,
-        oxb_kernel_http::openapi::NotFound
+        (status = 503, description = "The matching engine is not reachable: ENGINE_UNAVAILABLE", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema)
     )
 )]
 pub(super) async fn cancel_futures_order(
     State(cases): State<Arc<UseCases>>,
     OrderMemberAuth(auth): OrderMemberAuth,
     Path(path): Path<CancelFuturesOrderPath>,
-) -> HttpResult<(StatusCode, Json<FuturesOrderBody>)> {
+) -> HttpResult<(StatusCode, Json<FuturesOrderResponse>)> {
     let id = order_id("path.orderId", &path.order_id)?;
     let out = cases.cancel_futures_order(member_id(&auth)?, id).await?;
     Ok((answered_status(out.answered), Json(out.order.into())))
