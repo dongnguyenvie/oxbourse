@@ -95,13 +95,14 @@ colour mode defaults to dark (APP-3a).
 | `foreground` | `#1E2329` | `#EAECEF` | body text |
 | `soft-foreground` | `#474D57` | `#B7BDC6` | secondary copy |
 | `muted-foreground` | `#5E6673` | `#848E9C` | hints, captions, column heads (AA on its surface) |
-| `primary` / `primary-hover` | `#F0B90B` / `#FCD535` | same | the accent fill: the one primary action, the logo tile (`bg-brand`), selected tabs; text on it is `primary-foreground` `#181A20` |
+| `primary` / `primary-hover` | `#F0B90B` / `#FCD535` | same | the accent fill: the one primary action (`bg-brand`), selected tabs; text on it is `primary-foreground` `#181A20` |
 | `link` | `#8C6500` | `#F0B90B` | text and icons in the accent hue (links, the active nav item) |
 | `ring` | `#F0B90B` | same | 2px focus ring on every control |
 | `up` / `success` | `#02865A` | `#0ECB81` | buy, price up, positive P&L |
 | `down` / `destructive` | `#CF304A` | `#F6465D` | sell, price down, errors |
 | `warning` / `info` | `#A35A00` / `#1D5FD1` | `#FFB547` / `#6EA8FE` | status |
 | `ink` | `#181A20` | `#FFFFFF` | store buttons, Apple sign-in |
+| `logo-tile` / `logo-mark` | `#F0B90B` / `#0B0E11` | `#0B0E11` / `#F0B90B` | the logo (WSH-50) |
 | `sidebar*` | `#181A20` rail, gold selection | same | admin sidebar |
 | `spotify` / `facebook` | `#1DB954` / `#1877F2` | same | provider buttons |
 | `bg-image-scrim` | transparent → `rgb(11 14 17 / 85%)` | same | scrim under text on image tiles |
@@ -133,6 +134,18 @@ tokens (`--control-h-sm` / `--control-h` / `--control-h-lg`): 36 / 44 / 48px in 
 (44px touch targets), 32 / 36 / 40px in admin. A `theme-admin:` Tailwind variant tunes shared
 components for the console. Two scopes: `.theme-app` (public + member app) and `.theme-admin`
 (admin console, denser); `.dark` flips both.
+
+### Brand
+
+| ID | Rule |
+|---|---|
+| WSH-50 | The mark is "Rising ox": an ox head with an up arrow cut out of its face, in one colour. It is drawn once, in `shared/components/brand-mark.vue`, and sits on a rounded tile (`bg-logo-tile text-logo-mark`) beside the wordmark "Oxbourse" wherever the logo shows: public header and footer, sign-in, the member rail, the admin sidebar and the admin sign-in. |
+| WSH-51 | Icons in `apps/web/public`: `favicon.svg` and `favicon.ico` (16 / 32 / 48 px, gold on near-black), `apple-touch-icon.png` (180 px), `site.webmanifest` with 192, 512 and a maskable 512 px icon, and `og-image.png` (WEB-12b). `theme-color` is `#0B0E11`. |
+| WSH-52 | Mail masthead: the mark and "Oxbourse", gold on a near-black band. The mark is drawn with table cells, so it shows without loading images. |
+
+The mark and two alternatives live in `mockups/oxbourse/logo-oxb-15-46/`; its `build.mjs --apply <a|b|c>`
+rewrites `brand-mark.vue` and the web icons (the mail bitmap in
+`packages/email/src/components/brand-masthead.tsx` is redrawn by hand).
 
 ### Base components (`apps/web/app/shared/ui`)
 

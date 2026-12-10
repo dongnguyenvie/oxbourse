@@ -15,7 +15,14 @@ export default defineNuxtConfig({
 
     head: {
       title: 'Oxbourse',
-      link: [{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
+      // The Oxbourse icons (WSH-51), made by mockups/oxbourse/logo-oxb-15-46/build.mjs.
+      link: [
+        { rel: 'icon', href: '/favicon.ico', sizes: '48x48' },
+        { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
+        { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
+        { rel: 'manifest', href: '/site.webmanifest' },
+      ],
+      meta: [{ name: 'theme-color', content: '#0B0E11' }],
     },
   },
 

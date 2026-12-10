@@ -77,6 +77,8 @@
   --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
   --color-link: var(--link);
+  --color-logo-tile: var(--logo-tile);
+  --color-logo-mark: var(--logo-mark);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -115,7 +117,7 @@
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
-/* The brand fill: the gold accent (the logo tile, the one primary action). */
+/* The brand fill: the gold accent (the one primary action). */
 @utility bg-brand {
   background-color: var(--primary);
 }
@@ -213,6 +215,9 @@
   --primary-hover: var(--gold-300);
   --primary-foreground: var(--night-900);
   --link: var(--gold-800);
+  /* The logo tile (WSH-50): near-black on gold in light, gold on near-black in dark. */
+  --logo-tile: var(--gold-500);
+  --logo-mark: var(--night-950);
   --secondary: var(--grey-100);
   --secondary-foreground: var(--grey-900);
   --muted: var(--grey-100);
@@ -255,6 +260,8 @@
    TIER 2 — dark (both scopes)
    -------------------------------------------------------------------------- */
 .dark {
+  --logo-tile: var(--night-950);
+  --logo-mark: var(--gold-500);
   --background: var(--night-950);
   --foreground: var(--night-50);
   --soft-foreground: var(--night-300);

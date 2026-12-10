@@ -13,9 +13,7 @@ withDefaults(defineProps<{ to?: string; compact?: boolean; label?: string }>(), 
 
 <template>
   <NuxtLink :to="to" class="flex items-center gap-2">
-    <span
-      class="flex size-8 shrink-0 items-center justify-center rounded-md bg-brand p-1.5 text-primary-foreground"
-    >
+    <span class="flex size-8 shrink-0 items-center justify-center rounded-md bg-logo-tile p-1 text-logo-mark">
       <SharedBrandMark class="size-full" />
     </span>
     <span :class="compact ? 'sr-only' : 'text-lg font-extrabold tracking-tight text-foreground'">
