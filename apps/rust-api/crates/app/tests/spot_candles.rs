@@ -249,7 +249,7 @@ async fn fills_fold_into_candles_at_the_record_time_and_a_replay_adds_nothing() 
         .iter()
         .filter(|(s, _)| ours(s))
         .count();
-    assert_eq!(count, 4 * 6, "four fills, six intervals");
+    assert_eq!(count, 4 * 7, "four fills, seven intervals");
     assert!(sent >= count);
 
     // replay: a second feed over the same log from record 1 changes nothing and sends no

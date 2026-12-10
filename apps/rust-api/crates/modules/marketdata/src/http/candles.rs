@@ -15,7 +15,7 @@ use crate::app::{CandlesInput, UseCases};
 pub struct CandlesQuery {
     /// 1-32 of `A-Z0-9`, such as `BTCUSDT`.
     symbol: String,
-    /// `1m`, `5m`, `15m`, `1h`, `4h` or `1d`.
+    /// `15s`, `1m`, `5m`, `15m`, `1h`, `4h` or `1d`.
     interval: String,
     /// `index` (binary symbols) or `market` (default).
     kind: Option<String>,

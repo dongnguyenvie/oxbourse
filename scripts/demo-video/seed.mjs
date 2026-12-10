@@ -8,13 +8,13 @@ import { api, apiMember, psql, sleep, totp } from './lib.mjs';
 const USDT = '0192a000-0000-7000-8000-000000000002';
 const units = (n) => String(Math.round(n * 1e6));
 
-/** One day of 1 m candles ending at `last`, folded into every chart interval. */
+/** Days of 1 m candles ending at `last`, folded into every chart interval, and recent 15 s ones. */
 export function backfillCandles(db) {
   let seed = 42;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const minute = 60_000;
   const end = Math.floor(Date.now() / minute) * minute - minute;
-  const intervals = { '1m': 1, '5m': 5, '15m': 15, '1h': 60, '4h': 240, '1d': 1440 };
+  const intervals = { '15s': 0.25, '1m': 1, '5m': 5, '15m': 15, '1h': 60, '4h': 240, '1d': 1440 };
   for (const [symbol, last] of [
     ['BTCUSDT', 64000],
     ['ETHUSDT', 3204],
@@ -35,9 +35,27 @@ export function backfillCandles(db) {
         volume: 0.2 + random() * random() * 4,
       };
     });
+    // The binary chart's 15 s candles: the last two hours, each minute walked in four steps.
+    const quarters = bars.slice(-120).flatMap((b) => {
+      let open = b.open;
+      return [1, 2, 3, 4].map((n) => {
+        const jitter = n === 4 ? 0 : (random() - 0.5) * 0.0005;
+        const close = (b.open + ((b.close - b.open) * n) / 4) * (1 + jitter);
+        const quarter = {
+          t: b.t + ((n - 1) * minute) / 4,
+          open,
+          close,
+          high: Math.max(open, close) * (1 + random() * 0.0002),
+          low: Math.min(open, close) * (1 - random() * 0.0002),
+          volume: b.volume / 4,
+        };
+        open = close;
+        return quarter;
+      });
+    });
     for (const [interval, size] of Object.entries(intervals)) {
       const folded = new Map();
-      for (const b of bars) {
+      for (const b of size < 1 ? quarters : bars) {
         const t = Math.floor(b.t / (size * minute)) * size * minute;
         const f = folded.get(t);
         if (!f) folded.set(t, { ...b, t, first: b.t, last: b.t });

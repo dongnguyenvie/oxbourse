@@ -1954,7 +1954,11 @@
       "INVALID_REQUEST": "Nhập tiền cược có tối đa 6 chữ số thập phân.",
       "RATE_LIMITED": "Tiền giả lập chỉ nhận được một lần mỗi 24 giờ."
     },
-    "asset": "USDT"
+    "asset": "USDT",
+    "chart": {
+      "lock": "Khóa",
+      "settle": "Chốt"
+    }
   },
   "faucet": {
     "banner": "Chế độ demo: tiền thử. Số dư đến từ vòi thử, không có giá trị; tính năng rút đã tắt.",

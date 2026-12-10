@@ -17,8 +17,10 @@ import { useErrorMessage } from '~/core/api/composables/use-error-message';
 import SharedFormError from '~/shared/components/form-error.vue';
 import { Button } from '~/shared/ui/button';
 import { Skeleton } from '~/shared/ui/skeleton';
-import { CANDLE_INTERVALS } from '../chart-types';
-import type { CandleInterval, CandleKind, ChartCandle } from '../chart-types';
+import { CANDLE_INTERVALS, CANDLE_INTERVAL_MS } from '../chart-types';
+import type { CandleInterval, CandleKind, ChartCandle, ChartMarker } from '../chart-types';
+import { recentView } from '../chart-zoom';
+import { createTimeMarkers } from '../time-markers';
 import { useCandleFeed } from '../composables/use-candle-feed';
 import { readChartColors } from '../composables/use-chart-colors';
 import type { ChartColors } from '../composables/use-chart-colors';
@@ -33,8 +35,19 @@ const props = withDefaults(
     strike?: number | null;
     /** The strike line's label. */
     strikeTitle?: string;
+    /** A new view opens on the newest candles, wide enough to read, instead of all of history. */
+    recent?: boolean;
+    /** Vertical time lines (XUI-3). */
+    markers?: readonly ChartMarker[];
   }>(),
-  { kind: 'market', intervals: () => CANDLE_INTERVALS, strike: null, strikeTitle: '' },
+  {
+    kind: 'market',
+    intervals: () => CANDLE_INTERVALS,
+    strike: null,
+    strikeTitle: '',
+    recent: false,
+    markers: () => [],
+  },
 );
 const interval = defineModel<CandleInterval>('interval', { default: '1m' });
 
@@ -46,6 +59,13 @@ let candleSeries: ISeriesApi<'Candlestick'> | null = null;
 let volumeSeries: ISeriesApi<'Histogram'> | null = null;
 let colors: ChartColors | null = null;
 let strikeLine: IPriceLine | null = null;
+const timeMarkers = createTimeMarkers(() => ({
+  markers: props.markers,
+  stepSeconds: CANDLE_INTERVAL_MS[interval.value] / 1000,
+  color: colors?.text,
+}));
+/** A new view had no candle to zoom on yet: the first live one does it. */
+let unframed = false;
 /** Held until the library is loaded, so history that arrives first is not lost. */
 let pending: { candles: ChartCandle[]; newView: boolean } | null = null;
 /** No candle yet on this symbol and interval: the chart shows its empty state, never a blank pane. */
@@ -81,13 +101,29 @@ function showHistory(candles: ChartCandle[], newView = stale.value) {
   // Index candles carry no volume (MKD-11): an index view has no volume bars at all.
   volumeSeries.setData(props.kind === 'market' ? candles.map(toVolume) : []);
   // A refetch of the same view (a reconnect) keeps the member's zoom and scroll.
-  if (newView) chart?.timeScale().fitContent();
+  if (newView) frame(candles.length);
+}
+
+function frame(count: number) {
+  unframed = count === 0;
+  if (!chart || !host.value) return;
+  chart.applyOptions({ timeScale: { secondsVisible: interval.value.endsWith('s') } });
+  const timeScale = chart.timeScale();
+  if (!props.recent) {
+    timeScale.fitContent();
+    return;
+  }
+  const axis = chart.priceScale('right').width() || 64;
+  const view = recentView(host.value.clientWidth - axis);
+  timeScale.applyOptions(view);
+  timeScale.scrollToPosition(view.rightOffset, false);
 }
 
 function showCandle(candle: ChartCandle) {
   empty.value = false;
   candleSeries?.update(toCandle(candle));
   if (props.kind === 'market') volumeSeries?.update(toVolume(candle));
+  if (unframed && candleSeries) frame(1);
 }
 
 const { loading, failure, refresh, indexFilled } = useCandleFeed(
@@ -116,6 +152,10 @@ function applyStrike() {
 }
 
 watch(() => [props.strike, props.strikeTitle] as const, applyStrike);
+watch(
+  () => props.markers,
+  () => timeMarkers.redraw(),
+);
 
 function applyColors() {
   if (!host.value || !chart || !candleSeries) return;
@@ -153,6 +193,7 @@ onMounted(async () => {
     priceLineVisible: false,
   });
   chart.priceScale('volume').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
+  candleSeries.attachPrimitive(timeMarkers);
   applyColors();
   applyStrike();
   if (pending) {
