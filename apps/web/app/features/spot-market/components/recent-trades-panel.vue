@@ -21,11 +21,16 @@ const sellClass = computed(() => (store.colorBlind ? 'text-warning' : 'text-dest
       <span>{{ $t('spotMarket.book.price') }}</span>
       <span class="text-right">{{ $t('spotMarket.book.size') }}</span>
     </div>
-    <p v-if="!trades.length" class="py-6 text-center text-13 text-muted-foreground">
+    <!-- XUI-31: one height from the first trade to the fiftieth. -->
+    <p v-if="!trades.length" class="h-96 py-6 text-center text-13 text-muted-foreground">
       {{ $t('spotMarket.trades.empty') }}
     </p>
-    <ol v-else class="flex max-h-96 flex-col overflow-y-auto">
-      <li v-for="trade in trades" :key="trade.id" class="grid h-5 grid-cols-2 items-center num text-xs">
+    <ol v-else class="flex h-96 flex-col overflow-y-auto">
+      <li
+        v-for="trade in trades"
+        :key="trade.id"
+        class="grid h-5 shrink-0 grid-cols-2 items-center num text-xs"
+      >
         <span :class="trade.takerSide === 'buy' ? buyClass : sellClass">
           {{ trade.takerSide === 'buy' ? '▲' : '▼' }} {{ trade.price }}
         </span>

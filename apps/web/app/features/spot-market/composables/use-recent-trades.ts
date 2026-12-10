@@ -1,46 +1,49 @@
-import { onScopeDispose, ref, watch, type Ref } from 'vue';
+import { onScopeDispose, shallowRef, watch, type Ref } from 'vue';
 import { useRealtimeStream } from '~/core/api/realtime';
+import { createFrameThrottle } from '~/shared/utils/frame-throttle';
 import { scaleCount } from '../decimal';
 import type { MarketScale, TradeFrame, TradeRow } from '../spot-market-types';
-
-const MAX_TRADES = 50;
+import { MAX_TRADES, mergeTrades } from '../trade-list';
 
 /**
- * XUI-4 / XUI-8: recent trades of a symbol from `trades.<symbol>`, newest first. A `gap` frame
- * (MKD-21: trades dropped for a slow client) only means older rows may be missing.
+ * XUI-4 / XUI-8 / XUI-31: recent trades of a symbol from `trades.<symbol>`, newest first, added in
+ * batches at most once per throttle interval. A `gap` frame (MKD-21: trades dropped for a slow
+ * client) and a reconnect only mean some rows may be missing: the list stays on screen (there is no
+ * public recent-trades read to fill them in).
  */
 export function useRecentTrades(symbol: Ref<string>, scale: Ref<MarketScale>) {
-  const trades = ref<TradeRow[]>([]);
+  const trades = shallowRef<TradeRow[]>([]);
+  let arrived: TradeRow[] = [];
   let stopListening: (() => void) | null = null;
+  const throttle = createFrameThrottle(() => {
+    trades.value = mergeTrades(trades.value, arrived);
+    arrived = [];
+  });
 
   function start() {
     stopListening?.();
+    throttle.cancel();
+    arrived = [];
     trades.value = [];
-    stopListening = useRealtimeStream<TradeFrame>(
-      `trades.${symbol.value}`,
-      onFrame,
-      // XUI-8: after a reconnect the list may miss trades; restart it from the live stream
-      // (there is no public recent-trades read to seed it, so older rows are not restored).
-      () => {
-        trades.value = [];
-      },
-    );
+    stopListening = useRealtimeStream<TradeFrame>(`trades.${symbol.value}`, onFrame);
   }
 
   function onFrame(frame: TradeFrame) {
-    if (trades.value.some((t) => t.id === frame.id)) return;
-    const row: TradeRow = {
+    arrived.push({
       id: frame.id,
       price: scaleCount(frame.price, scale.value.tickSize),
       qty: scaleCount(frame.qty, scale.value.lotSize),
       takerSide: frame.side,
-    };
-    trades.value = [row, ...trades.value].slice(0, MAX_TRADES);
+    });
+    // A hidden tab draws no frames: keep only what the list can show.
+    if (arrived.length > MAX_TRADES * 2) arrived = arrived.slice(-MAX_TRADES);
+    throttle.schedule();
   }
 
   watch(symbol, start, { immediate: true });
   onScopeDispose(() => {
     stopListening?.();
+    throttle.cancel();
   });
 
   return { trades };

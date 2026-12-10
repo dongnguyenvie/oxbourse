@@ -52,6 +52,11 @@ const indexPrice = useIndexPrice(toRef(props, 'symbol'), scale);
 // the index price while the market has not traded.
 const lastPrice = computed(() => ticker.last.value ?? market.value?.lastPrice ?? null);
 const showsIndex = computed(() => lastPrice.value === null && indexPrice.value !== null);
+/** XUI-31: the header price keeps the tick's decimals, so a trailing zero never changes its width. */
+const headerPrice = computed(() => {
+  const places = scale.value.tickSize.split('.')[1]?.length ?? 0;
+  return formatDecimal(lastPrice.value ?? indexPrice.value, { decimals: places, minDecimals: places });
+});
 const change = computed(() => formatChangePct(market.value?.stats24h?.priceChangePct ?? null));
 /** The panel the mobile tabs show (under 760px); wider screens show all three. */
 const PANELS = ['chart', 'book', 'trades'] as const;
@@ -119,12 +124,12 @@ function jumpToForm(next: OrderSide) {
     <header class="area-tk flex flex-wrap items-center gap-x-6 gap-y-1 rounded-lg bg-card px-2 py-1.5">
       <MarketPicker :symbol="symbol" :markets="markets.markets.value" />
       <template v-if="market">
-        <div class="flex flex-col">
+        <div class="flex min-w-[10ch] flex-col text-xl">
           <span
             class="num text-xl leading-tight font-bold"
             :class="change ? DIRECTION_CLASS[change.direction] : ''"
             data-testid="spot-last-price"
-            >{{ formatDecimal(lastPrice ?? indexPrice) }}</span
+            >{{ headerPrice }}</span
           >
           <span class="text-2xs text-muted-foreground">{{
             showsIndex ? $t('spotTrade.indexPrice') : $t('spotTrade.lastPrice')
