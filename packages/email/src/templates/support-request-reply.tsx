@@ -24,18 +24,18 @@ interface ReplyCopy {
 
 export const supportRequestReplyCopy: Record<EmailLocale, ReplyCopy> = {
   en: {
-    subject: 'Boilerplate support replied to your message',
-    preview: 'You have a reply from Boilerplate support.',
-    heading: 'A reply from Boilerplate support',
+    subject: 'Oxbourse support replied to your message',
+    preview: 'You have a reply from Oxbourse support.',
+    heading: 'A reply from Oxbourse support',
     original: 'Your original message',
-    footerReason: 'You are receiving this because you contacted Boilerplate support.',
+    footerReason: 'You are receiving this because you contacted Oxbourse support.',
   },
   vi: {
-    subject: 'Bộ phận hỗ trợ Boilerplate đã trả lời bạn',
-    preview: 'Bạn có một phản hồi từ bộ phận hỗ trợ Boilerplate.',
-    heading: 'Phản hồi từ bộ phận hỗ trợ Boilerplate',
+    subject: 'Bộ phận hỗ trợ Oxbourse đã trả lời bạn',
+    preview: 'Bạn có một phản hồi từ bộ phận hỗ trợ Oxbourse.',
+    heading: 'Phản hồi từ bộ phận hỗ trợ Oxbourse',
     original: 'Tin nhắn ban đầu của bạn',
-    footerReason: 'Bạn nhận được email này vì bạn đã liên hệ bộ phận hỗ trợ Boilerplate.',
+    footerReason: 'Bạn nhận được email này vì bạn đã liên hệ bộ phận hỗ trợ Oxbourse.',
   },
 };
 

@@ -11,6 +11,7 @@ export { default as FuturesModeControls } from './components/futures-mode-contro
 export { default as FuturesOpenOrders } from './components/futures-open-orders.vue';
 export { default as FuturesOrderForm } from './components/futures-order-form.vue';
 export { default as MarketBrackets } from './components/market-brackets.vue';
+export { default as PerpMarketPicker } from './components/perp-market-picker.vue';
 export { useFuturesLive } from './composables/use-futures-live';
 export { useFuturesModes } from './composables/use-futures-modes';
 export { useFuturesOpenOrders } from './composables/use-futures-open-orders';

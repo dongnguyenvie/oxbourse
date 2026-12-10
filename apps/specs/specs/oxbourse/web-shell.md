@@ -176,9 +176,9 @@ title, one line, Get started (to sign-in) and Trade now, three proof points; bes
 a phone) the market overview: tabs Hot / Gainers / Losers / New over the spot markets, each row the
 pair, last price and 24h change, a skeleton while loading and an error with a retry. Under the hero
 a ticker strip of every spot market, the five products (spot, USDT-M futures, binary options, copy
-trading, demo faucet) as cards, and a call to action to the faucet. The 24h change and the live last
-price come from the `ticker.<symbol>` stream once it has spoken; the REST `lastPrice` shows meanwhile
-and `—` when there is none.
+trading, demo faucet) as cards, and a call to action to the faucet. The last price and the 24h change
+come from `listSpotMarkets` (SPT-31, XUI-29), no session needed; with one, the `ticker.<symbol>`
+stream moves the price once it has spoken. `—` shows when there is none.
 
 ### Sign-in card (`/sign-in/**`)
 
