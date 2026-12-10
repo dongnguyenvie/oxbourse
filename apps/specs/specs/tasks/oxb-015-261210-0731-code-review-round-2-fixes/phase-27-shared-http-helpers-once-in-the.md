@@ -3,7 +3,7 @@ title: "OXB-15.27 Shared HTTP helpers once in the kernel; module error lists; pa
 id: OXB-15.27
 kind: phase
 plan: OXB-15
-status: in-progress
+status: done
 area: rust
 model: sonnet
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-10
 updated: "2026-12-10"
 order: 27
 started: "2026-12-10"
-started_at: "2026-12-10T06:04:58.777Z"
+finished: "2026-12-10"
+minutes: 39
 ---
 
 # OXB-15.27 Shared HTTP helpers once in the kernel; module error lists; paging bounds
@@ -68,3 +69,4 @@ Helpers in `oxb_kernel_core` / `oxb_kernel_http`, call sites switched; `domain/e
 ## Log
 
 - 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 39m: Kernel helpers paging::first, idempotency_key, member_id; errors.rs for copytrading, futures, paper; adminListBinaryRounds answers 422 (ENG-61). Workspace tests with TEST_DATABASE_URL on Windows: 1053 passed, 4 failed (kill/uuidgen missing, clock precision, socket reset), 167 ignored.
