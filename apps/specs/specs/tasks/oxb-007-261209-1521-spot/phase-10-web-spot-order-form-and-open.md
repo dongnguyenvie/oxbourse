@@ -37,7 +37,7 @@ XUI-4, XUI-7; rules not yet specified are written into the spec in the same comm
 <!-- Only these change. Shared wiring: per-owner files (one registration file per module) rather than
      one list two phases append to; a shared root file (package.json scripts, lockfile) names its owner. -->
 
-- Create: `apps/web/app/features/spot-trade/` (order form, orders and trades tabs, composables, decimal checks), `apps/web/app/pages/app/trade/spot/[symbol].vue`, `apps/web/app/views/app/trade/spot/[symbol]/view.vue`, `apps/rust-api/crates/modules/spot/src/{app,http}/get_spot_depth.rs`, `apps/rust-api/crates/app/src/adapters/spot_depth.rs`
+- Create: `apps/web/app/features/spot-trade/` (order form, orders and trades tabs, composables, decimal checks), `apps/web/app/pages/app/trade/spot/[symbol].vue`, `apps/web/app/views/app/trade/spot/[symbol]/view.vue`, `apps/rust-api/crates/modules/spot/src/{app,http}/get_spot_depth.rs`, `apps/rust-api/crates/app/src/adapters/spot_marketdata_depth.rs`
 - Modify: spot `lib.rs`, `app/mod.rs`, `http/mod.rs`, `adapters/mod.rs`, `modules/spot.rs`, `apps/web/orval.config.ts` (tag `spot`), `routes.ts`, `nuxt.config.ts`, EN and VI locales, `spot.md` (SPT-28), `trading-web.md` (XUI-10)
 
 ## Steps

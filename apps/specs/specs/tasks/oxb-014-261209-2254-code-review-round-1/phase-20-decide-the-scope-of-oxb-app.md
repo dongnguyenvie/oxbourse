@@ -44,7 +44,7 @@ Chosen 2: ENG-580 says `app` holds no business or money rule and no service loop
 
 From the round 1 review ([review](./review)), each checked in the code:
 
-- **P2** `oxb_app` (wiring only, ENG-580) holds the shard runner (`apps/rust-api/crates/app/src/matching/shard.rs`, 477 lines), `marketdata/` (depth, ticker), `mm_bot/` and `apps/rust-api/crates/app/src/matching/ledger.rs:83` `pub fn trade_entry` (fee and posting rules); `apps/rust-api/crates/app/src/adapters/spot_depth.rs:80-85` starts feeds although ENG-583 limits an adapter to type mapping. Money rules in `app` bypass the module layer checks.
+- **P2** `oxb_app` (wiring only, ENG-580) holds the shard runner (`apps/rust-api/crates/app/src/matching/shard.rs`, 477 lines), `marketdata/` (depth, ticker), `mm_bot/` and `apps/rust-api/crates/app/src/matching/ledger.rs:83` `pub fn trade_entry` (fee and posting rules); `apps/rust-api/crates/app/src/adapters/spot_marketdata_depth.rs:80-85` starts feeds although ENG-583 limits an adapter to type mapping. Money rules in `app` bypass the module layer checks.
 
 ## Expected
 
@@ -61,7 +61,7 @@ Either amend ENG-580/583 (a `services` group, what an adapter may do) or open fo
 
 ## Acceptance
 
-- [x] Finding 1 no longer holds as a spec question: ENG-580/583/584 state the scope, and the code it names moves in OXB-14.40 (`matching/ledger.rs:83` `trade_entry`, `matching/shard.rs`), OXB-14.41 (`marketdata/`, `adapters/spot_depth.rs:80-85`) and OXB-14.42 (`mm_bot/`).
+- [x] Finding 1 no longer holds as a spec question: ENG-580/583/584 state the scope, and the code it names moves in OXB-14.40 (`matching/ledger.rs:83` `trade_entry`, `matching/shard.rs`), OXB-14.41 (`marketdata/`, `adapters/spot_marketdata_depth.rs:80-85`) and OXB-14.42 (`mm_bot/`).
 
 ## Gates
 

@@ -37,7 +37,7 @@ XAP-30, XAP-31; rules not yet specified are written into the spec in the same co
 <!-- Only these change. Shared wiring: per-owner files (one registration file per module) rather than
      one list two phases append to; a shared root file (package.json scripts, lockfile) names its owner. -->
 
-- Create: `crates/modules/futures/src/http/compat/` (`mod`, `error`, `params`, `shape`, `public`, `trade`, `stream`), `crates/modules/futures/src/app/data.rs`, `crates/modules/futures/src/infra/compat.rs`, `crates/app/src/adapters/futures_signer.rs`, `migrations/20261209180701_futures_listen_keys.sql`.
+- Create: `crates/modules/futures/src/http/compat/` (`mod`, `error`, `params`, `shape`, `public`, `trade`, `stream`), `crates/modules/futures/src/app/data.rs`, `crates/modules/futures/src/infra/compat.rs`, `crates/app/src/adapters/futures_apikeys.rs`, `migrations/20261209180701_futures_listen_keys.sql`.
 - Modify: `crates/modules/futures` (`lib.rs`, `Cargo.toml`, `app/mod.rs`, `infra/mod.rs`, `http/mod.rs`), `crates/app` (`adapters/mod.rs`, `modules/futures.rs`), `users/src/domain/registry.rs`, `oxbourse/trading-api.md` (XAP-36..38).
 
 ## Steps

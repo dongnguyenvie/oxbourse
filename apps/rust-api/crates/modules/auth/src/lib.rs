@@ -34,7 +34,7 @@ pub use crate::app::{
 use crate::app::{Components, Settings, UseCases};
 use crate::domain::jobs::{OTP_MAIL, OtpMailPayload};
 /// The session platform reads alone, without the members or the guards: what the admin dashboard
-/// consumes (`adapters/admin_metrics.rs`).
+/// consumes (`adapters/admin_users_metrics.rs`).
 pub fn platform_reads(deps: &Deps) -> Arc<PlatformReadsProvider> {
     Arc::new(PlatformReadsProvider::new(deps.db.clone()))
 }

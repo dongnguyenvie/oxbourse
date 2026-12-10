@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Every `[text](../../path/to/file.ts:123)` citation in the docs must point at a
- * line that exists.
+ * line that exists, and every repo path an agent doc names must exist (ENG-536,
+ * `doc-paths.mjs`).
  *
  * Docs that cite code by line number go stale on the first refactor that moves
  * the code. A line number is a claim about the code, and an unchecked claim rots;
@@ -27,13 +28,14 @@
  *   node scripts/check-doc-anchors.mjs docs/foo         # one directory or file
  *   node scripts/check-doc-anchors.mjs --since HEAD     # + what this diff disturbed
  *
- * Exits 1 when any anchor is unresolvable. `--since` never fails the run on its
+ * Exits 1 when any anchor is unresolvable or a named path is missing. `--since` never fails the run on its
  * own: it is a review prompt, not a verdict.
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { basename, dirname, join, normalize, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { agentDocs, missingPaths } from './doc-paths.mjs';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -185,10 +187,21 @@ function reportDisturbed() {
   }
 }
 
+// With no target, paths are checked in every agent doc, not only `docs/`.
+const missing = missingPaths(REPO_ROOT, targets.length ? files : agentDocs(REPO_ROOT));
+if (missing.length > 0) {
+  process.stdout.write(`${missing.length} paths named in docs do not exist:\n\n`);
+  for (const m of missing) process.stdout.write(`  ${short(m.file)}:${m.line}  ${m.path}\n`);
+  process.stdout.write(
+    '\nFix the path, or declare it in a `<!-- check:docs absent: <prefix> -->` comment ' +
+      'if the doc names it on purpose.\n\n',
+  );
+}
+
 if (failures.length === 0) {
   process.stdout.write(`${checked} doc anchors checked, all resolve.\n`);
   reportDisturbed();
-  process.exit(0);
+  process.exit(missing.length === 0 ? 0 : 1);
 }
 
 process.stdout.write(`${failures.length} of ${checked} doc anchors do not resolve:\n\n`);

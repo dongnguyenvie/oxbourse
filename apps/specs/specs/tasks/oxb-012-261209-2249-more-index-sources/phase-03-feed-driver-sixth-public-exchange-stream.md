@@ -1,5 +1,5 @@
 ---
-title: "OXB-12.3 Feed driver: KuCoin public trades"
+title: "OXB-12.3 Feed driver: sixth public exchange stream"
 id: OXB-12.3
 kind: phase
 plan: OXB-12
@@ -20,14 +20,14 @@ finished: "2026-12-09"
 minutes: 1
 ---
 
-# OXB-12.3 Feed driver: KuCoin public trades
+# OXB-12.3 Feed driver: sixth public exchange stream
 
 Plan: [OXB-12](./plan)
 
 ## Goal
 
-A `kucoin` driver streams `/market/match` of the configured USDT pairs as `Tick`s, behind feature
-`kucoin`; it takes the public connect token over REST on every connect (no API key).
+A `source6` driver streams `/market/match` of the configured USDT pairs as `Tick`s, behind feature
+`source6`; it takes the public connect token over REST on every connect (no API key).
 
 ## Spec
 
@@ -35,27 +35,27 @@ MKD-1, MKD-7, MKD-27; the source row of the feed-adapter table.
 
 ## Files owned
 
-- Create: `apps/rust-api/crates/infra/feeds/src/kucoin.rs`,
-  `apps/rust-api/crates/infra/feeds/fixtures/kucoin_trades.jsonl` (recorded messages for the contract
+- Create: `apps/rust-api/crates/infra/feeds/src/source6.rs`,
+  `apps/rust-api/crates/infra/feeds/fixtures/source6_trades.jsonl` (recorded messages for the contract
   tests of OXB-12.7).
 - Modify, its own entries only (OXB-12.1..12.5 each add theirs next to the others; on a merge
   conflict keep every entry):
-  - `apps/rust-api/crates/infra/feeds/src/lib.rs`: `#[cfg(feature = "kucoin")] pub mod kucoin;`
-  - `apps/rust-api/crates/infra/feeds/src/registry.rs`: one registry entry, the `"kucoin"` name in
-    `names()` and its `spawn` arm (`crate::kucoin::KucoinFeed::new(symbols)`), both under
-    `#[cfg(feature = "kucoin")]`
-  - `apps/rust-api/crates/infra/feeds/Cargo.toml`: one feature `kucoin = [...]` and `"kucoin"` added to
+  - `apps/rust-api/crates/infra/feeds/src/lib.rs`: `#[cfg(feature = "source6")] pub mod source6;`
+  - `apps/rust-api/crates/infra/feeds/src/registry.rs`: one registry entry, the `"source6"` name in
+    `names()` and its `spawn` arm (`crate::source6::Source6Feed::new(symbols)`), both under
+    `#[cfg(feature = "source6")]`
+  - `apps/rust-api/crates/infra/feeds/Cargo.toml`: one feature `source6 = [...]` and `"source6"` added to
     `all`
 
 ## Steps
 
 0. The plan branch is based on master after plan 5 (feeds registry `oxb_infra_feeds::registry`,
    feature `all`, `INDEX_FEEDS`); merge the plan branch into the phase branch first.
-1. Read `okx.rs` (closest shape: text ping, JSON trades) and `contract.rs`; copy the layout: `pub const URL`,
-   `pub const SOURCE: &str = "kucoin"`, a `KucoinFeed` with `new(symbols)` and `with_url(url, symbols)`,
+1. Read `source3.rs` (closest shape: text ping, JSON trades) and `contract.rs`; copy the layout: `pub const URL`,
+   `pub const SOURCE: &str = "source6"`, a `Source6Feed` with `new(symbols)` and `with_url(url, symbols)`,
    `PriceFeed` (`connect` subscribes, `next_tick` drains a `VecDeque<Tick>`), a pure
    `decode(text) -> Result<Vec<Tick>>` for the tests, no API key (MKD-1).
-2. `connect`: `POST https://api.kucoin.com/api/v1/bullet-public` (empty body, no key) answers
+2. `connect`: the URL of the source's row in the feed-adapter table (empty body, no key) answers
    `{code:"200000",data:{token,instanceServers:[{endpoint,pingInterval,pingTimeout,...}]}}`. Use the
    HTTP client already in the workspace (`reqwest`, rustls) only if it is there; otherwise do the
    one POST with `tokio` + `tokio-rustls` the WebSocket already pulls in, or ask the coordinator
@@ -72,7 +72,7 @@ MKD-1, MKD-7, MKD-27; the source row of the feed-adapter table.
 
 ## Acceptance
 
-- [ ] Behind its feature; `cargo build -p oxb_infra_feeds --features kucoin` passes; no new crate besides the
+- [ ] Behind its feature; `cargo build -p oxb_infra_feeds --features source6` passes; no new crate besides the
       ones named in the steps (exact pins, ENG-534, version already in the lockfile when possible).
 - [ ] Ticks carry the neutral symbol with its quote (`BTCUSDT`), prices parsed as `Decimal` from the
       text (never through `f64`), `ts_ms` from the exchange's trade time (MKD-7, MKD-27).
@@ -91,4 +91,4 @@ MKD-1, MKD-7, MKD-27; the source row of the feed-adapter table.
 ## Log
 
 - 2026-12-09 todo → in-progress (Dong Nguyen)
-- 2026-12-09 in-progress → done (Dong Nguyen) in 1m: kucoin driver, fixture and contract test; token via reqwest (workspace pin)
+- 2026-12-09 in-progress → done (Dong Nguyen) in 1m: source6 driver, fixture and contract test; token via reqwest (workspace pin)

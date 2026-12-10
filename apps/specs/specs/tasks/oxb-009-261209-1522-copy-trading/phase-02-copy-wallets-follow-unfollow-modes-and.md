@@ -37,7 +37,7 @@ CPY-10, CPY-11, CPY-12, CPY-13, CPY-14; rules not yet specified are written into
 <!-- Only these change. Shared wiring: per-owner files (one registration file per module) rather than
      one list two phases append to; a shared root file (package.json scripts, lockfile) names its owner. -->
 
-- Create: `apps/rust-api/migrations/20261210180200_copytrading_copy_wallets.sql`; in `crates/modules/copytrading`: `domain/copy_wallet.rs`, `infra/copy_wallets.rs`, `app/{copy_wallet,follow_lead_trader,unfollow_lead_trader,update_my_copy_wallet,list_my_copy_wallets}.rs`, `http/{copy_wallet_schemas,follow_lead_trader,unfollow_lead_trader,update_my_copy_wallet,list_my_copy_wallets}.rs`; `crates/app/src/adapters/copytrading_accounts.rs`
+- Create: `apps/rust-api/migrations/20261210180200_copytrading_copy_wallets.sql`; in `crates/modules/copytrading`: `domain/copy_wallet.rs`, `infra/copy_wallets.rs`, `app/{copy_wallet,follow_lead_trader,unfollow_lead_trader,update_my_copy_wallet,list_my_copy_wallets}.rs`, `http/{copy_wallet_schemas,follow_lead_trader,unfollow_lead_trader,update_my_copy_wallet,list_my_copy_wallets}.rs`; `crates/app/src/adapters/copytrading_ledger_accounts.rs`
 - Modify: the copytrading module's `lib.rs`, `app/mod.rs`, `domain/mod.rs`, `infra/mod.rs`, `http/mod.rs` (registration lines only); `crates/app/src/{adapters/mod.rs,modules/copytrading.rs}`; `crates/kernel/core/src/codes.rs` (COPY_* codes); `crates/modules/users/src/domain/registry.rs` (`copy_wallets`); `apps/specs/specs/oxbourse/copy-trading.md` (CPY-15..CPY-18)
 
 ## Steps
