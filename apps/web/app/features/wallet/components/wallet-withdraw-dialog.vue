@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { ErrorCode, OTP, toDisplay } from '@repo/core';
+import { ErrorCode, toDisplay } from '@repo/core';
 import { useI18n } from '#imports';
 import { useErrorMessage } from '~/core/api/composables/use-error-message';
 import { pushAlert } from '~/core/shell/alerts-store';
@@ -16,11 +16,11 @@ import {
 } from '~/shared/ui/dialog';
 import { Input } from '~/shared/ui/input';
 import { Label } from '~/shared/ui/label';
-import { PinInput, PinInputGroup, PinInputSlot } from '~/shared/ui/pin-input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~/shared/ui/select';
 import { useStepUp } from '../composables/use-step-up';
 import type { WalletState } from '../composables/use-wallet';
 import type { useWithdrawals } from '../composables/use-withdrawals';
+import WalletStepUpCode from './wallet-step-up-code.vue';
 
 /**
  * XUI-6, WAL-20, SEC-9: withdraw from the funding wallet. Two steps: the form, then the email
@@ -34,13 +34,11 @@ const { t, locale } = useI18n();
 const walletError = useErrorMessage('wallet');
 const stepUp = useStepUp();
 
-const CODE_LENGTH = OTP.codeLength;
 const stage = ref<'form' | 'code'>('form');
 const assetId = ref('');
 const chainId = ref<number | null>(null);
 const amount = ref('');
 const address = ref('');
-const digits = ref<number[]>([]);
 
 const withdrawAssets = computed(() => props.wallet.assets.value.filter((a) => a.withdrawChains.length > 0));
 const asset = computed(() => withdrawAssets.value.find((a) => a.id === assetId.value) ?? null);
@@ -63,7 +61,6 @@ watch(open, (isOpen) => {
   assetId.value = withdrawAssets.value[0]?.id ?? '';
   amount.value = '';
   address.value = '';
-  digits.value = [];
   stage.value = 'form';
   stepUp.reset();
   props.withdrawals.reset();
@@ -96,7 +93,6 @@ async function send(): Promise<boolean> {
 }
 
 async function askCode() {
-  digits.value = [];
   if (await stepUp.request(locale.value === 'vi' ? 'vi' : 'en')) stage.value = 'code';
 }
 
@@ -110,13 +106,8 @@ async function next() {
   await askCode();
 }
 
-async function confirm() {
-  const code = digits.value.join('');
-  if (code.length !== CODE_LENGTH || busy.value) return;
-  if (!(await stepUp.verify(code))) {
-    digits.value = [];
-    return;
-  }
+async function confirm(code: string) {
+  if (!(await stepUp.verify(code))) return;
   await send();
 }
 </script>
@@ -134,21 +125,21 @@ async function confirm() {
       <form v-if="stage === 'form'" class="flex flex-col gap-4" @submit.prevent="next">
         <div class="grid grid-cols-2 gap-3">
           <div class="flex flex-col gap-2">
-            <Label>{{ $t('wallet.asset') }}</Label>
+            <Label for="wallet-withdraw-asset">{{ $t('wallet.asset') }}</Label>
             <Select v-model="assetId">
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger id="wallet-withdraw-asset"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem v-for="a in withdrawAssets" :key="a.id" :value="a.id">{{ a.code }}</SelectItem>
               </SelectContent>
             </Select>
           </div>
           <div class="flex flex-col gap-2">
-            <Label>{{ $t('wallet.withdraw.network') }}</Label>
+            <Label for="wallet-withdraw-network">{{ $t('wallet.withdraw.network') }}</Label>
             <Select
               :model-value="chainId === null ? '' : String(chainId)"
               @update:model-value="(v: unknown) => (chainId = Number(v))"
             >
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger id="wallet-withdraw-network"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem v-for="c in asset?.withdrawChains ?? []" :key="c" :value="String(c)">
                   {{ $t('wallet.withdraw.chain', { chain: c }) }}
@@ -198,37 +189,14 @@ async function confirm() {
         </DialogFooter>
       </form>
 
-      <form v-else class="flex flex-col items-center gap-4" @submit.prevent="confirm">
-        <PinInput
-          v-model="digits"
-          otp
-          type="number"
-          :disabled="busy"
-          :aria-label="$t('wallet.withdraw.codeLabel')"
-          @complete="confirm"
-        >
-          <PinInputGroup>
-            <PinInputSlot
-              v-for="(_, index) in CODE_LENGTH"
-              :key="index"
-              :index="index"
-              :aria-invalid="!!message"
-              autocomplete="one-time-code"
-            />
-          </PinInputGroup>
-        </PinInput>
-
-        <SharedFormError center :message="message" />
-
-        <DialogFooter class="w-full">
-          <Button type="button" variant="outline" :disabled="busy" @click="stage = 'form'">{{
-            $t('wallet.withdraw.back')
-          }}</Button>
-          <Button type="submit" :disabled="busy || digits.join('').length !== CODE_LENGTH">
-            {{ $t('wallet.withdraw.submit') }}
-          </Button>
-        </DialogFooter>
-      </form>
+      <WalletStepUpCode
+        v-else
+        :busy="busy"
+        :message="message"
+        :submit-label="$t('wallet.withdraw.submit')"
+        @submit="confirm"
+        @back="stage = 'form'"
+      />
     </DialogContent>
   </Dialog>
 </template>

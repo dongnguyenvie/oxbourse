@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useErrorMessage } from '~/core/api/composables/use-error-message';
-import EmptyState from '~/shared/components/empty-state.vue';
 import LoadError from '~/shared/components/load-error.vue';
 import { useFormat } from '~/shared/composables/use-format';
 import { Badge } from '~/shared/ui/badge';
@@ -10,6 +9,7 @@ import { Skeleton } from '~/shared/ui/skeleton';
 import { percent, usdt } from '../copy-desk-format';
 import type { LeadDeskState } from '../composables/use-lead-desk';
 import LeadAccountPanel from './lead-account-panel.vue';
+import LeadApplyForm from './lead-apply-form.vue';
 import LeadTradingPanel from './lead-trading-panel.vue';
 
 /**
@@ -92,28 +92,34 @@ const earned = computed(() =>
       </div>
     </Card>
   </div>
-  <Card v-else-if="state.application.value" class="flex flex-col gap-2 p-4">
-    <div class="flex items-center gap-3">
-      <h2 class="text-lg font-bold">{{ state.application.value.nickname }}</h2>
-      <Badge
-        variant="soft"
-        :tone="
-          state.application.value.status === 'approved'
-            ? 'success'
-            : state.application.value.status === 'rejected'
-              ? 'danger'
-              : 'warning'
-        "
-        >{{ $t(`copyDesk.applicationStatus.${state.application.value.status}`) }}</Badge
-      >
-    </div>
-    <p class="text-xs text-muted-foreground">
-      {{ $t('copyDesk.lead.applied', { date: fmt.date(state.application.value.createdAt) }) }}
-    </p>
-    <p v-if="state.application.value.reason" class="rounded-lg border bg-muted/40 p-3 text-sm">
-      <span class="font-medium">{{ $t('copyDesk.lead.reason') }}</span>
-      {{ state.application.value.reason }}
-    </p>
-  </Card>
-  <EmptyState v-else :title="$t('copyDesk.lead.none')" :description="$t('copyDesk.lead.noneHint')" />
+  <div v-else class="flex flex-col gap-4">
+    <Card v-if="state.application.value" class="flex flex-col gap-2 p-4">
+      <div class="flex items-center gap-3">
+        <h2 class="text-lg font-bold">{{ state.application.value.nickname }}</h2>
+        <Badge
+          variant="soft"
+          :tone="
+            state.application.value.status === 'approved'
+              ? 'success'
+              : state.application.value.status === 'rejected'
+                ? 'danger'
+                : 'warning'
+          "
+          >{{ $t(`copyDesk.applicationStatus.${state.application.value.status}`) }}</Badge
+        >
+      </div>
+      <p class="text-xs text-muted-foreground">
+        {{ $t('copyDesk.lead.applied', { date: fmt.date(state.application.value.createdAt) }) }}
+      </p>
+      <p v-if="state.application.value.reason" class="rounded-lg border bg-muted/40 p-3 text-sm">
+        <span class="font-medium">{{ $t('copyDesk.lead.reason') }}</span>
+        {{ state.application.value.reason }}
+      </p>
+    </Card>
+    <!-- A member who never applied, or whose last application was rejected, can apply (CPY-6). -->
+    <LeadApplyForm
+      v-if="!state.application.value || state.application.value.status === 'rejected'"
+      @applied="state.refresh"
+    />
+  </div>
 </template>

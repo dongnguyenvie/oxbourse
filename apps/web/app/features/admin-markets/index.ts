@@ -8,5 +8,6 @@
  * where they are needed, so the barrel stays cheap and cycle-free.
  */
 export { default as AdminMarketsCreateDialog } from './components/create-dialog.vue';
+export { default as AdminMarketsMmBot } from './components/mm-bot.vue';
 export { useAdminMarkets } from './composables/use-admin-markets';
 export type { AdminMarketAsset, AdminMarketRow } from './composables/use-admin-markets';

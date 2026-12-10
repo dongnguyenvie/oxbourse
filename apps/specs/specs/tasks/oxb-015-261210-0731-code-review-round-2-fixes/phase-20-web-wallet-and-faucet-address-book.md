@@ -3,18 +3,21 @@ title: "OXB-15.20 Web wallet and faucet: address book, live balances, faucet lim
 id: OXB-15.20
 kind: phase
 plan: OXB-15
-status: todo
+status: done
 area: web
 model: sonnet
 brainstorm: no
 priority: P2
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-15-20
 blocked_by: [OXB-15.19]
 specs: [WAL-29, XUI-7, XUI-8, ENG-96, ENG-531]
 created: 2026-12-10
 updated: "2026-12-10"
 order: 20
+started: "2026-12-10"
+finished: "2026-12-10"
+minutes: 6
 ---
 
 # OXB-15.20 Web wallet and faucet: address book, live balances, faucet limits, states and labels
@@ -52,15 +55,19 @@ An address-book panel with step-up (XUI rule written); wallet refresh on the `ba
 
 ## Acceptance
 
-- [ ] Finding 1 no longer holds (re-check its file:line).
-- [ ] Finding 2 no longer holds (re-check its file:line).
-- [ ] Finding 3 no longer holds (re-check its file:line).
+- [x] Finding 1 no longer holds (re-check its file:line).
+- [x] Finding 2 no longer holds (re-check its file:line).
+- [x] Finding 3 no longer holds (re-check its file:line).
 
 ## Gates
 
-- [ ] `pnpm --filter web check-types`
-- [ ] `pnpm check:api:web`
-- [ ] `pnpm format:check`
+- [x] `pnpm --filter web check-types`
+- [x] `pnpm check:api:web`
+- [x] `pnpm format:check`
 
 ## Notes
 
+## Log
+
+- 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 6m: Address book panel with step-up (XUI-24); wallet reloads on the balances frame, faucet limits in coins and checked client-side, labels linked, history loading/error states (XUI-25). tests/wallet-screen.test.mjs: 7 tests, all fail before, pass after.

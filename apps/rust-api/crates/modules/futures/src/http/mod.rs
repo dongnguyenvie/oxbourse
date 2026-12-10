@@ -7,6 +7,7 @@ mod admin_futures_funding_rates;
 mod admin_futures_insurance_flows;
 mod admin_futures_insurance_fund;
 mod admin_futures_liquidations;
+mod admin_futures_markets;
 mod admin_futures_positions;
 mod cancel_all_futures_orders;
 mod cancel_futures_order;
@@ -77,6 +78,7 @@ pub fn router(cases: Arc<UseCases>) -> ModuleRouter {
             set_futures_position_mode::set_futures_position_mode
         ))
         .routes(routes!(get_futures_margin_type::get_futures_margin_type))
+        .routes(routes!(admin_futures_markets::admin_futures_markets))
         // gen:operations
         .with_state(cases)
 }

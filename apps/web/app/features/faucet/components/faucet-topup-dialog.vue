@@ -18,6 +18,7 @@ import { Input } from '~/shared/ui/input';
 import { Label } from '~/shared/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~/shared/ui/select';
 import { useFaucetTopup } from '../composables/use-faucet-topup';
+import { limitParams } from '../faucet-rules';
 import { useFaucetStore } from '../faucet-store';
 
 /**
@@ -45,7 +46,14 @@ const perRequest = computed(() =>
 const daily = computed(() =>
   asset.value && scale.value !== null ? toDisplay(BigInt(asset.value.dailyMax), scale.value) : '',
 );
-const message = computed(() => faucetError(topup.failure.value));
+// XUI-25: the limit extras arrive in minor units and read in coins.
+const message = computed(() => {
+  const failure = topup.failure.value;
+  if (!failure) return null;
+  const coins =
+    asset.value && scale.value !== null ? limitParams(failure.extras, scale.value, asset.value.asset) : {};
+  return faucetError(failure, coins);
+});
 const canSubmit = computed(
   () => !!asset.value && scale.value !== null && amount.value.trim() !== '' && !topup.submitting.value,
 );
@@ -56,10 +64,17 @@ watch(open, (isOpen) => {
   amount.value = '';
   topup.reset();
 });
+// A refusal speaks of one asset's caps.
+watch(code, () => (topup.failure.value = null));
 
 async function submit() {
   if (!asset.value || scale.value === null) return;
-  const ok = await topup.submit({ asset: asset.value.asset, scale: scale.value, amount: amount.value });
+  const ok = await topup.submit({
+    asset: asset.value.asset,
+    scale: scale.value,
+    perRequestMax: asset.value.perRequestMax,
+    amount: amount.value,
+  });
   if (!ok) return;
   open.value = false;
   pushAlert(t('faucet.topup.done'), { status: 'success' });
@@ -77,9 +92,9 @@ async function submit() {
 
       <form class="flex flex-col gap-4" @submit.prevent="submit">
         <div class="flex flex-col gap-2">
-          <Label>{{ $t('faucet.topup.asset') }}</Label>
+          <Label for="faucet-topup-asset">{{ $t('faucet.topup.asset') }}</Label>
           <Select v-model="code">
-            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectTrigger id="faucet-topup-asset"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem v-for="a in faucet.assets" :key="a.asset" :value="a.asset">{{
                 a.asset

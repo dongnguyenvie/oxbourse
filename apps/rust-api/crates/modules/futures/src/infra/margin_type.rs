@@ -2,6 +2,8 @@
 //! no row = isolated), the cross members of a symbol and their open cross positions on every
 //! symbol, for the account ratio of the risk service.
 
+use std::collections::BTreeSet;
+
 use chrono::{DateTime, Utc};
 use oxb_kernel_db::{Conn, DbError, Tx};
 use uuid::Uuid;
@@ -52,6 +54,23 @@ pub async fn cross_symbols(conn: Conn<'_>, member: Uuid) -> Result<Vec<String>, 
     .await
     .map_err(DbError::from_sqlx)?;
     Ok(rows.into_iter().map(|r| r.0).collect())
+}
+
+/// Every `(member, symbol)` on cross, optionally of one symbol, for the staff list (XAD-32).
+pub async fn cross_holders(
+    conn: Conn<'_>,
+    symbol: Option<&str>,
+) -> Result<BTreeSet<(Uuid, String)>, DbError> {
+    let mut guard = conn.acquire().await?;
+    let rows: Vec<(Uuid, String)> = sqlx::query_as(
+        "SELECT member_id, symbol FROM futures_margin_types WHERE margin_type = 'cross' \
+         AND ($1::text IS NULL OR symbol = $1)",
+    )
+    .bind(symbol)
+    .fetch_all(&mut *guard)
+    .await
+    .map_err(DbError::from_sqlx)?;
+    Ok(rows.into_iter().collect())
 }
 
 /// Sets the member's margin type on `symbol` (`isolated` or `cross`).

@@ -60,7 +60,8 @@
       "settings": "Settings",
       "wallet": "Wallet",
       "copy": "Copy trading",
-      "binary": "Binary"
+      "binary": "Binary",
+      "futures": "Futures"
     },
     "admin": {
       "label": "Admin",
@@ -225,7 +226,9 @@
       "FAUCET_PAUSED": "The faucet is paused.",
       "FAUCET_ASSET_UNAVAILABLE": "This asset is not available for the faucet.",
       "FAUCET_LIMIT_EXCEEDED": "Over the per-top-up maximum ({limit}, smallest units).",
-      "IDEMPOTENCY_CONFLICT": "This key was already used for a different grant. Change a field and try again."
+      "IDEMPOTENCY_CONFLICT": "This key was already used for a different grant. Change a field and try again.",
+      "VALIDATION_FAILED": "The server refused these values. Check that amounts are in range (a maximum is not below its minimum) and that the code, chain or contract is not already registered.",
+      "INVALID_REQUEST": "Check the form: a value is missing or not valid."
     },
     "roles": {
       "admin": "Admin",
@@ -834,6 +837,28 @@
       "resume": {
         "button": "Resume",
         "done": "{symbol} resumed."
+      },
+      "mmBot": {
+        "title": "Market-maker bot",
+        "running": "Quoting",
+        "stopped": "Stopped",
+        "disabled": "Not enabled",
+        "disabledNote": "The bot is off on this deploy (MM_ENABLED).",
+        "member": "Member",
+        "symbols": "Markets",
+        "inventory": "Net inventory",
+        "noInventory": "No fills yet.",
+        "stop": {
+          "button": "Stop bot",
+          "title": "Stop the market-maker bot?",
+          "body": "The bot cancels all its orders and stays out until you start it again.",
+          "confirm": "Stop bot",
+          "done": "The bot is stopped."
+        },
+        "start": {
+          "button": "Start bot",
+          "done": "The kill switch is off."
+        }
       }
     },
     "binary": {
@@ -961,6 +986,11 @@
         "amount": "Amount",
         "hint": "A grant is capped by the per-top-up maximum and not by the daily cap.",
         "submit": "Grant"
+      },
+      "pauseConfirm": {
+        "title": "Pause member top-ups?",
+        "body": "No member can top up until you resume. Staff grants still work.",
+        "confirm": "Pause top-ups"
       }
     },
     "futuresRisk": {
@@ -998,7 +1028,8 @@
         "maxLeverage": "Max leverage",
         "mmr": "Maintenance margin",
         "fees": "Maker / taker fee",
-        "last": "Last price"
+        "last": "Last price",
+        "marginType": "Margin type"
       },
       "positions": {
         "hint": "Open positions, the highest margin ratio first. A ratio of 1 or more is liquidated.",
@@ -1044,6 +1075,10 @@
           "TRADING": "Trading",
           "REDUCE_ONLY": "Reduce only",
           "HALTED": "Halted"
+        },
+        "marginType": {
+          "ISOLATED": "Isolated",
+          "CROSS": "Cross"
         }
       }
     },
@@ -1443,7 +1478,10 @@
       "ADDRESS_NOT_WHITELISTED": "This address is not on your whitelist, or it is not usable yet (24 hours after adding).",
       "DEPOSIT_DISABLED": "Deposits of this asset are off right now.",
       "DEPOSIT_UNAVAILABLE": "Deposit addresses are unavailable right now. Try again later.",
-      "WITHDRAWALS_DISABLED_DEMO": "Withdrawals are disabled while demo mode is on."
+      "WITHDRAWALS_DISABLED_DEMO": "Withdrawals are disabled while demo mode is on.",
+      "ADDRESS_EXISTS": "This address is already in your list.",
+      "WHITELIST_FULL": "Your list is full. Remove an address first.",
+      "ASSET_NOT_FOUND": "This network is not available."
     },
     "deposit": {
       "open": "Deposit",
@@ -1487,6 +1525,25 @@
         "REJECTED": "Rejected",
         "FAILED": "Failed"
       }
+    },
+    "addresses": {
+      "title": "Withdraw address book",
+      "description": "Save the addresses you withdraw to. A new address can be used 24 hours after you add it, and every change is confirmed with an email code.",
+      "onlyListed": "Withdraw only to addresses in this list",
+      "empty": "No saved addresses yet.",
+      "label": "Label (optional)",
+      "add": "Add address",
+      "remove": "Remove",
+      "removeLabel": "Remove address {address}",
+      "usable": "Usable",
+      "usableFrom": "Usable from {time}",
+      "confirmTitle": "Confirm the change",
+      "codeSent": "We emailed you a 6-digit code to confirm this change.",
+      "confirm": "Confirm",
+      "added": "Address added.",
+      "removed": "Address removed.",
+      "turnedOn": "Withdrawals now go only to listed addresses.",
+      "turnedOff": "Withdrawals can go to any address."
     }
   },
   "chart": {
@@ -1565,6 +1622,21 @@
       },
       "signIn": "Sign in to trade.",
       "placed": "Order sent.",
+      "rejected": "The order was rejected: {reason}",
+      "rejectReasons": {
+        "duplicate_order": "An order with this client id is already open.",
+        "zero_size": "The quantity is too small.",
+        "zero_price": "The price must be above zero.",
+        "overflow": "The order is too large to place.",
+        "post_only_would_take": "A post-only order would take liquidity at this price.",
+        "fok_unfillable": "A fill-or-kill order could not be filled in full.",
+        "no_liquidity": "There is no liquidity for a market order.",
+        "deadline_passed": "The order arrived after its deadline.",
+        "unknown_symbol": "This market is not available.",
+        "malformed": "The order could not be read.",
+        "engine_unavailable": "The market is unavailable right now. Try again.",
+        "unknown": "The order was rejected."
+      },
       "issues": {
         "PRICE_REQUIRED": "Enter a price.",
         "QUANTITY_REQUIRED": "Enter a quantity.",
@@ -1738,7 +1810,7 @@
       "FAUCET_DISABLED": "The demo faucet is not available on this deploy.",
       "FAUCET_PAUSED": "The faucet is paused by staff. Try again later.",
       "FAUCET_ASSET_UNAVAILABLE": "This asset cannot be topped up right now.",
-      "FAUCET_LIMIT_EXCEEDED": "Over the limit. The limit is {limit} and {remaining} is left today (smallest units).",
+      "FAUCET_LIMIT_EXCEEDED": "Over the limit. The limit is {limit} and you can add {remaining} now.",
       "RATE_LIMITED": "Too many top-ups. Try again in {seconds} seconds.",
       "IDEMPOTENCY_CONFLICT": "This request was already used with a different amount. Close the dialog and try again.",
       "INVALID_REQUEST": "Enter an amount above zero, within the asset's decimals."
@@ -1834,6 +1906,21 @@
           "LONG": "Close long {asset}",
           "SHORT": "Close short {asset}"
         }
+      },
+      "rejected": "Order rejected: {reason}",
+      "rejectReasons": {
+        "duplicate_order": "An order with this client id is already open.",
+        "zero_size": "The quantity is too small.",
+        "zero_price": "The price must be above zero.",
+        "overflow": "The order is too large to place.",
+        "post_only_would_take": "A post-only order would take liquidity at this price.",
+        "fok_unfillable": "A fill-or-kill order could not be filled in full.",
+        "no_liquidity": "There is no liquidity for a market order.",
+        "deadline_passed": "The order arrived after its deadline.",
+        "unknown_symbol": "This market is not available.",
+        "malformed": "The order could not be read.",
+        "engine_unavailable": "The market is unavailable right now. Try again.",
+        "unknown": "The order was rejected."
       }
     },
     "errors": {
@@ -1848,7 +1935,16 @@
       "ENGINE_UNAVAILABLE": "The market is not reachable. Try again in a moment.",
       "IDEMPOTENCY_CONFLICT": "This order key was already used for a different order. Try again.",
       "REDUCE_ONLY_REJECTED": "There is no position on this side to close or reduce.",
-      "MARGIN_TYPE_LOCKED": "Close your position and cancel your open orders on this market before changing the margin type."
+      "MARGIN_TYPE_LOCKED": "Close your position and cancel your open orders on this market before changing the margin type.",
+      "INSUFFICIENT_MARGIN": "Not enough margin for this order or change.",
+      "LEVERAGE_TOO_HIGH": "This leverage is above what a position of this size allows. Lower the leverage or the size.",
+      "NO_MARK_PRICE": "There is no mark price for this market right now. Try again in a moment.",
+      "WOULD_IMMEDIATELY_TRIGGER": "The stop price is already reached, so the order would trigger at once. Move the stop price.",
+      "MARKET_REDUCE_ONLY": "This market only accepts orders that reduce a position right now.",
+      "MARGIN_TYPE_CROSS": "A cross position has no margin of its own to add or remove.",
+      "NO_POSITION": "You have no position on this market.",
+      "ORDER_NOT_OPEN": "This order is already filled or cancelled.",
+      "VALIDATION_FAILED": "The order was refused. Check its type, prices and quantity."
     },
     "modes": {
       "title": "Margin and position mode",
@@ -1879,6 +1975,43 @@
       },
       "range": "{floor} – {cap}",
       "above": "Above {floor}"
+    },
+    "orders": {
+      "title": "Open orders",
+      "empty": "No open orders",
+      "time": "Time",
+      "side": "Side",
+      "type": "Type",
+      "price": "Price",
+      "stopPrice": "Stop price",
+      "quantity": "Quantity",
+      "filled": "Filled",
+      "status": "Status",
+      "wholePosition": "Whole position",
+      "cancel": "Cancel",
+      "cancelAll": "Cancel all",
+      "cancelOrder": "Cancel {side} order of {quantity} on {symbol}",
+      "cancelled": "Order cancelled.",
+      "cancelledAll": "All orders cancelled.",
+      "more": "Load more",
+      "types": {
+        "LIMIT": "Limit",
+        "MARKET": "Market",
+        "STOP_MARKET": "Stop market",
+        "STOP_LIMIT": "Stop limit",
+        "TAKE_PROFIT": "Take profit",
+        "STOP_LOSS": "Stop loss"
+      },
+      "statuses": {
+        "UNTRIGGERED": "Waiting for trigger",
+        "PENDING": "Pending",
+        "NEW": "Open",
+        "PARTIALLY_FILLED": "Partly filled",
+        "FILLED": "Filled",
+        "CANCELED": "Cancelled",
+        "EXPIRED": "Expired",
+        "REJECTED": "Rejected"
+      }
     }
   },
   "futuresPositions": {
@@ -2105,8 +2238,10 @@
       "noShares": "No profit share earned yet.",
       "applied": "Applied on {date}",
       "reason": "Staff note:",
-      "none": "You are not a lead trader.",
-      "noneHint": "Apply to become a lead trader to open a portfolio."
+      "sideType": "Side and type",
+      "filled": "Filled / quantity",
+      "entry": "Entry price",
+      "actions": "Actions"
     },
     "errors": {
       "LEAD_NOT_ELIGIBLE": "Your account does not meet the lead trader requirements yet.",
@@ -2128,6 +2263,32 @@
       "VALIDATION_FAILED": "Check the values: amounts, percents and the risk notice.",
       "IDEMPOTENCY_CONFLICT": "This request was already sent with other values. Reload and try again.",
       "NOT_FOUND": "Nothing to show here."
+    },
+    "apply": {
+      "title": "Apply to become a lead trader",
+      "requirements": "You need an account at least {days} days old, at least {balance} USDT in your futures wallet and {trades} closed futures trades. Staff review each application.",
+      "nickname": "Nickname",
+      "nicknameHint": "{min} to {max} characters. Other members see it.",
+      "bio": "About you (optional)",
+      "submit": "Send application",
+      "done": "Your application was sent."
+    },
+    "orderType": {
+      "LIMIT": "Limit",
+      "MARKET": "Market",
+      "STOP_MARKET": "Stop market",
+      "STOP_LIMIT": "Stop limit",
+      "TAKE_PROFIT": "Take profit",
+      "STOP_LOSS": "Stop loss"
+    },
+    "positionDirection": {
+      "LONG": "Long",
+      "SHORT": "Short",
+      "FLAT": "Flat"
+    },
+    "stopReason": {
+      "max_loss": "Max loss stop reached",
+      "unknown": "Copying was stopped"
     }
   },
   "copyLeaderboard": {

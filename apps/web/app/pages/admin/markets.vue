@@ -2,7 +2,7 @@
 import { definePageMeta } from '#imports';
 import View from '~/views/admin/markets/view.vue';
 
-/** Markets (TODO: spec reference). */
+/** Spot markets and the market-maker bot (XAD-21, XAD-22). */
 definePageMeta({ layout: 'admin' });
 </script>
 

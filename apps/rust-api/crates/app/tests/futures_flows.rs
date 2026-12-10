@@ -1617,6 +1617,32 @@ async fn the_margin_type_is_per_symbol_and_locked_by_positions_and_orders() {
     assert_eq!((quintile(a).await, quintile(b).await), (0, 5));
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_admin_positions_show_each_members_margin_type() {
+    // XAD-32, RSK-51: staff see a cross position as cross, with no liquidation price of its own
+    let Some(mut h) = harness().await else { return };
+    let (a, b) = (h.member(100_000).await, h.member(100_000).await);
+    h.set_margin_type(a, MarginType::Cross).await.unwrap();
+    h.open_pair(a, b).await;
+    let rows = h
+        .cases
+        .admin_futures_positions(
+            Some(&h.symbol),
+            &PageInput {
+                first: 10,
+                after: None,
+            },
+        )
+        .await
+        .unwrap()
+        .data;
+    let of = |m| &rows.iter().find(|r| r.member_id == m).unwrap().position;
+    assert_eq!(of(a).margin_type, "CROSS");
+    assert_eq!(of(a).liquidation_price, None);
+    assert_eq!(of(b).margin_type, "ISOLATED");
+    assert!(of(b).liquidation_price.is_some());
+}
+
 /// A conditional order of `member` closing `side` (FUT-3, FUT-8, RSK-53).
 fn take_profit(h: &H, member: Uuid, side: Side, stop: &str) -> PlaceFuturesOrderInput {
     PlaceFuturesOrderInput {

@@ -27,10 +27,9 @@ const amount = ref('');
 const message = computed(() => deskError(props.state.actionFailure.value));
 
 async function submit() {
-  if (await props.state.transfer(direction.value, amount.value)) {
-    amount.value = '';
-    pushAlert(t('copyDesk.lead.transferDone'), { status: 'success' });
-  }
+  if (await props.state.transfer(direction.value, amount.value)) return;
+  amount.value = '';
+  pushAlert(t('copyDesk.lead.transferDone'), { status: 'success' });
 }
 </script>
 
