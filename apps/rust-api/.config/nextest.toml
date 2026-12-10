@@ -18,6 +18,12 @@ shared-db = { max-threads = 1 }
 filter = "package(oxb_app) & binary(copytrading_latency)"
 threads-required = "num-test-threads"
 
+# The realtime fan-out tests count what readers receive in a fixed window (MKD-21): on a small
+# machine another test binary beside them starves the readers.
+[[profile.default.overrides]]
+filter = "package(oxb_infra_realtime) & binary(fanout_load)"
+threads-required = "num-test-threads"
+
 # The first override that matches a test sets its group. A suite that moves to a database of its
 # own (`oxb_kernel_testkit::isolated_db`) is added here.
 [[profile.default.overrides]]
