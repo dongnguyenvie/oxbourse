@@ -46,7 +46,10 @@ impl Fail {
 /// The documented code table (XAP-30): the native code → the compat code.
 pub fn compat_code(code: &str) -> i32 {
     match code {
-        codes::API_KEY_INVALID | codes::IP_NOT_ALLOWED | codes::SCOPE_REQUIRED => -2015,
+        codes::API_KEY_INVALID
+        | codes::IP_NOT_ALLOWED
+        | codes::SCOPE_REQUIRED
+        | codes::CONSENT_REQUIRED => -2015,
         codes::TIMESTAMP_OUT_OF_WINDOW => -1021,
         codes::SIGNATURE_INVALID | codes::SIGNATURE_REPLAY => -1022,
         codes::RATE_LIMITED => -1003,
@@ -88,6 +91,14 @@ impl From<AppError> for Fail {
             s @ (401 | 403 | 429 | 500..=599) => s,
             _ => 400,
         };
+        if e.code() == codes::CONSENT_REQUIRED {
+            // a 401 like the spot surface: the layout's 403 is its firewall (XAP-33)
+            return Self::new(
+                401,
+                compat_code(e.code()),
+                "Consent required: accept the current Terms and Privacy to use this API key.",
+            );
+        }
         Self::new(status, compat_code(e.code()), e.message())
     }
 }

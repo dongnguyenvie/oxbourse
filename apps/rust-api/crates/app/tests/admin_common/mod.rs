@@ -76,7 +76,10 @@ pub async fn app_with(pairs: &[(&str, &str)]) -> Option<App> {
     let mods = modules::build(&rt.deps).unwrap();
     let settings = HttpSettings::from_config(&rt.deps.config);
     let routers = mods.iter().map(|m| m.router()).collect();
-    let (router, _) = oxb_kernel_http::build(&settings, routers, &Readiness::new(vec![]));
+    // the routes outside the contract too (the compat API, XAP-30), as the server mounts them
+    let extra = mods.iter().filter_map(|m| m.extra_router()).collect();
+    let (router, _) =
+        oxb_kernel_http::build_with(&settings, routers, extra, &Readiness::new(vec![]));
     std::mem::forget(mods);
     Some(App { router, rt })
 }
