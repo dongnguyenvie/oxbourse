@@ -79,6 +79,20 @@ fn ceil_to(value: Decimal, step: Decimal) -> Decimal {
 /// limit, nearest level first, so a side filled whole never passes it (PAP-13). A level under the
 /// minimum notional or at zero quantity is left out.
 pub fn ladder(index: Decimal, inventory: Decimal, params: &Params, f: &Filters) -> Vec<Quote> {
+    ladder_within(index, inventory, params, f, Decimal::ZERO, Decimal::ZERO)
+}
+
+/// [`ladder`] with `held_buy` and `held_sell` base already resting on each side (the ladder it
+/// replaces, which may still fill until it is cancelled): each side's room is cut by them, so the
+/// two ladders together stay inside the limit (PAP-13).
+pub fn ladder_within(
+    index: Decimal,
+    inventory: Decimal,
+    params: &Params,
+    f: &Filters,
+    held_buy: Decimal,
+    held_sell: Decimal,
+) -> Vec<Quote> {
     let mut out = Vec::new();
     if index <= Decimal::ZERO || params.max_inventory <= Decimal::ZERO {
         return out;
@@ -89,8 +103,8 @@ pub fn ladder(index: Decimal, inventory: Decimal, params: &Params, f: &Filters) 
     if qty <= Decimal::ZERO {
         return out;
     }
-    let mut buy_room = (params.max_inventory - inventory).max(Decimal::ZERO);
-    let mut sell_room = (params.max_inventory + inventory).max(Decimal::ZERO);
+    let mut buy_room = (params.max_inventory - inventory - held_buy).max(Decimal::ZERO);
+    let mut sell_room = (params.max_inventory + inventory - held_sell).max(Decimal::ZERO);
     for level in 0..params.levels {
         let off = Decimal::from(params.spread_bps)
             + Decimal::from(level) * Decimal::from(params.level_step_bps);
