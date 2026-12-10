@@ -13,6 +13,9 @@
 //! - [`MemberAuth`] then checks the consent (ACC-27): 403 `CONSENT_REQUIRED`, 500 `INTERNAL` with no
 //!   checker bound; [`MemberAuthSkipConsent`] is the ACC-27 exception.
 //!
+//! An order operation takes [`OrderMemberAuth`] instead: [`MemberAuth`], then the call is counted
+//! by the bound [`OrderLimiter`] (XAP-4).
+//!
 //! The router state gives the extractor the `Guards` through [`GuardState`]: a module implements it
 //! on its own state (its use cases keep the `Arc<Guards>` of `Deps`). The realtime upgrade reads
 //! its token from the subprotocol and stays in `oxb_infra_realtime`.
@@ -39,6 +42,7 @@ use axum::http::request::Parts;
 use oxb_kernel_core::AppError;
 use oxb_kernel_core::span::record_member;
 
+use crate::context::RequestContext;
 use crate::error::HttpError;
 
 /// What a validator returns.
@@ -93,6 +97,17 @@ pub trait ConsentChecker: Send + Sync {
     fn require_consent<'a>(&'a self, member: &'a MemberPrincipal) -> ValidateFuture<'a, ()>;
 }
 
+/// Counts one order call of a bearer-session member against the member's and the IP's order-class
+/// limits (XAP-4; implemented by the apikeys module, whose signed requests share the counters).
+pub trait OrderLimiter: Send + Sync {
+    /// `Ok(())` when the call is within both limits, else 429 `RATE_LIMITED` with `Retry-After`.
+    fn count_order<'a>(
+        &'a self,
+        member: &'a MemberPrincipal,
+        client_ip: &'a str,
+    ) -> ValidateFuture<'a, ()>;
+}
+
 /// A second bind of the same validator: a boot error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AlreadyBound(pub &'static str);
@@ -113,6 +128,7 @@ pub struct Guards {
     admin: OnceLock<Arc<dyn AdminValidator>>,
     step_up: OnceLock<Arc<dyn StepUpChecker>>,
     consent: OnceLock<Arc<dyn ConsentChecker>>,
+    order_limiter: OnceLock<Arc<dyn OrderLimiter>>,
 }
 
 impl fmt::Debug for Guards {
@@ -122,6 +138,7 @@ impl fmt::Debug for Guards {
             .field("admin", &self.admin.get().is_some())
             .field("step_up", &self.step_up.get().is_some())
             .field("consent", &self.consent.get().is_some())
+            .field("order_limiter", &self.order_limiter.get().is_some())
             .finish()
     }
 }
@@ -150,6 +167,24 @@ impl Guards {
     /// Binds the consent checker (ACC-27, ACC-92); a second bind fails.
     pub fn bind_consent(&self, c: Arc<dyn ConsentChecker>) -> Result<(), AlreadyBound> {
         self.consent.set(c).map_err(|_| AlreadyBound("consent"))
+    }
+
+    /// Binds the order-class rate limiter (XAP-4); a second bind fails.
+    pub fn bind_order_limiter(&self, l: Arc<dyn OrderLimiter>) -> Result<(), AlreadyBound> {
+        self.order_limiter
+            .set(l)
+            .map_err(|_| AlreadyBound("order limiter"))
+    }
+
+    /// XAP-4: counts one order call of `member` from `client_ip`; no limiter bound is a 500
+    /// (never an unlimited door).
+    pub async fn count_order(
+        &self,
+        member: &MemberPrincipal,
+        client_ip: &str,
+    ) -> Result<(), AppError> {
+        let l = self.order_limiter.get().ok_or_else(unbound)?;
+        l.count_order(member, client_ip).await
     }
 
     /// ACC-27: refuses with 403 `CONSENT_REQUIRED` unless `member` holds the current consent; no
@@ -246,6 +281,28 @@ where
         let m = g.member(authorization(parts)).await?;
         g.require_consent(&m).await?;
         Ok(Self(m))
+    }
+}
+
+/// The [`MemberAuth`] of an order operation (place, cancel, cancel-all), counted in the order
+/// class per member and per IP as the request arrives, before its body is read (XAP-4).
+#[derive(Debug, Clone)]
+pub struct OrderMemberAuth(pub MemberAuth);
+
+impl<S> FromRequestParts<S> for OrderMemberAuth
+where
+    S: GuardState + Send + Sync,
+{
+    type Rejection = HttpError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
+        let auth = MemberAuth::from_request_parts(parts, state).await?;
+        let ip = parts
+            .extensions
+            .get::<RequestContext>()
+            .map_or("", |c| c.client.ip.as_str());
+        state.guards().count_order(&auth.0, ip).await?;
+        Ok(Self(auth))
     }
 }
 
