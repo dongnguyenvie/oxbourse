@@ -146,6 +146,7 @@ curl http://localhost:7001/readyz
 
 The first build compiles every binary in release mode. If the Docker VM runs out of memory doing
 that (10 GB shared with other containers is not enough), set `CARGO_BUILD_JOBS=3` in `.env.deploy`.
+The single-process image and the web image take the same arg (default `4`): `docker build --build-arg CARGO_BUILD_JOBS=3 -f deploy/Dockerfile.demo .`
 
 | Service | Binary | What it does |
 | --- | --- | --- |

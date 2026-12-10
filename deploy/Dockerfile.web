@@ -6,6 +6,9 @@
 # Runtime: NUXT_PUBLIC_API_ENDPOINT=<api host:port>, NUXT_PUBLIC_USE_SSL=true behind TLS.
 
 FROM rust:1.99.1-slim-trixie AS contract
+# Compile jobs at once (cargo reads CARGO_BUILD_JOBS from the environment).
+# `--build-arg CARGO_BUILD_JOBS=3` caps them on a small Docker VM.
+ARG CARGO_BUILD_JOBS=4
 RUN apt-get update && apt-get install -y --no-install-recommends pkg-config cmake && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY apps/rust-api .
