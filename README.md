@@ -63,9 +63,13 @@ WebSocket, with no API key.
 - The optional **market-maker bot** quotes the spot and perpetual books around the index, so a fresh
   install has liquidity. It is meant for paper and demo use.
 
-The sources are listed in the
-[feed adapter table](apps/specs/specs/oxbourse/market-data.md#feed-adapters-feed-adapter-documentation);
-review each one's API terms before you enable it. Tuning (`INDEX_FEEDS`, `INDEX_WEIGHTS`,
+The feeds compiled in read the public trade streams of Binance, Bybit, OKX, Kraken, KuCoin, Gate,
+HTX and Crypto.com; none needs an API key, and `INDEX_FEEDS` chooses which ones the index uses.
+Oxbourse is not affiliated with these exchanges and only reads their public market data. The
+[feed adapter table](apps/specs/specs/oxbourse/market-data.md#feed-adapters-feed-adapter-documentation)
+lists each source; review its API terms before you enable it.
+
+Tuning (`INDEX_FEEDS`, `INDEX_WEIGHTS`,
 `INDEX_QUORUM`, `INDEX_STALE_MS`, `INDEX_OUTLIER_BPS`, `INDEX_MAX_JUMP_BPS`, `MARKET_FEED`) is
 documented in [`apps/rust-api/.env.example`](apps/rust-api/.env.example).
 
