@@ -117,16 +117,12 @@ function askMargin(p: FuturesPosition) {
                   $t('futuresPositions.hedgeSide')
                 }}</span>
               </TableCell>
-              <TableCell class="text-right font-mono tabular-nums">{{ p.quantity }}</TableCell>
-              <TableCell class="text-right font-mono tabular-nums">{{ p.entryPrice ?? '—' }}</TableCell>
-              <TableCell class="max-[760px]:hidden text-right font-mono tabular-nums">{{
-                p.markPrice ?? '—'
-              }}</TableCell>
-              <TableCell class="text-right font-mono tabular-nums">{{ p.liquidationPrice ?? '—' }}</TableCell>
-              <TableCell class="max-[760px]:hidden text-right font-mono tabular-nums">{{
-                p.margin
-              }}</TableCell>
-              <TableCell class="text-right font-mono tabular-nums" :class="pnlClass(p.unrealizedPnl)">{{
+              <TableCell class="text-right num">{{ p.quantity }}</TableCell>
+              <TableCell class="text-right num">{{ p.entryPrice ?? '—' }}</TableCell>
+              <TableCell class="max-[760px]:hidden text-right num">{{ p.markPrice ?? '—' }}</TableCell>
+              <TableCell class="text-right num">{{ p.liquidationPrice ?? '—' }}</TableCell>
+              <TableCell class="max-[760px]:hidden text-right num">{{ p.margin }}</TableCell>
+              <TableCell class="text-right num" :class="pnlClass(p.unrealizedPnl)">{{
                 p.unrealizedPnl ?? '—'
               }}</TableCell>
               <TableCell class="text-center">

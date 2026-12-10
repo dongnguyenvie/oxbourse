@@ -172,7 +172,7 @@ const toggleMirrors = (w: CopyWalletView) =>
               <td class="py-1 pr-3">{{ fmt.dateTime(m.createdAt) }}</td>
               <td class="py-1 pr-3 font-mono">{{ m.symbol }}</td>
               <td class="py-1 pr-3">{{ $t(`copyDesk.side.${m.leadSide}`) }}</td>
-              <td class="py-1 pr-3 font-mono tabular-nums">
+              <td class="py-1 pr-3 num">
                 {{ m.openQuantity ?? m.reduceQuantity ?? '-' }}
               </td>
               <td class="py-1">{{ $t(`copyDesk.mirror.statuses.${m.status}`) }}</td>
@@ -211,9 +211,9 @@ const toggleMirrors = (w: CopyWalletView) =>
             <tr v-for="s in state.shares.value" :key="s.id" class="border-t">
               <td class="py-1 pr-3">{{ fmt.date(s.createdAt) }}</td>
               <td class="py-1 pr-3">{{ s.portfolioNickname }}</td>
-              <td class="py-1 pr-3 font-mono tabular-nums">{{ percent(s.rateBps) }}%</td>
-              <td class="py-1 pr-3 font-mono tabular-nums">{{ usdt(s.profit) }}</td>
-              <td class="py-1 font-mono tabular-nums">{{ usdt(s.share) }}</td>
+              <td class="py-1 pr-3 num">{{ percent(s.rateBps) }}%</td>
+              <td class="py-1 pr-3 num">{{ usdt(s.profit) }}</td>
+              <td class="py-1 num">{{ usdt(s.share) }}</td>
             </tr>
           </tbody>
         </table>

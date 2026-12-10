@@ -99,7 +99,7 @@ function go(page: number) {
             class="flex size-8 items-center justify-center rounded-md border text-sm tabular-nums disabled:cursor-not-allowed"
             :class="
               item === page
-                ? 'border-primary text-primary font-medium'
+                ? 'border-primary text-link font-medium'
                 : 'border-transparent hover:border-border hover:bg-muted'
             "
             :disabled="disabled"

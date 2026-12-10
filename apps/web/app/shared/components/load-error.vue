@@ -13,7 +13,7 @@ defineEmits<{ retry: [] }>();
 <template>
   <div class="flex flex-col items-center px-6 py-16 text-center" role="alert">
     <WifiOff class="size-8 text-muted-foreground" />
-    <p class="mt-3 font-semibold text-primary">{{ $t('loadError.title') }}</p>
+    <p class="mt-3 font-semibold text-link">{{ $t('loadError.title') }}</p>
     <p class="mt-1 max-w-sm text-sm text-muted-foreground">{{ message ?? $t('loadError.message') }}</p>
     <Button type="button" variant="outline" class="mt-5" @click="$emit('retry')">
       <RotateCw class="mr-2 size-4" />

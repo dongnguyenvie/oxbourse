@@ -4,7 +4,7 @@ import { MemberStatus } from '@repo/core';
 /** Pill per member status (ACC status table): sanctions read as danger, inactive states as muted. */
 export const MEMBER_STATUS_BADGE: Record<MemberStatus, SoftBadge> = {
   [MemberStatus.ACTIVE]: { variant: 'soft', tone: 'success' },
-  [MemberStatus.ONBOARDING]: { variant: 'soft', tone: 'plum' },
+  [MemberStatus.ONBOARDING]: { variant: 'soft', tone: 'accent' },
   [MemberStatus.PAUSED]: { variant: 'soft', tone: 'muted' },
   [MemberStatus.HIDDEN]: { variant: 'soft', tone: 'warning' },
   [MemberStatus.SUSPENDED]: { variant: 'soft', tone: 'warning' },

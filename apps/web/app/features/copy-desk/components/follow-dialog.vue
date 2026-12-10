@@ -115,7 +115,7 @@ async function submit() {
               inputmode="decimal"
               autocomplete="off"
               placeholder="0.00"
-              class="font-mono tabular-nums"
+              class="num"
             />
           </div>
           <div v-if="form.mode === 'fixed_amount'" class="flex flex-col gap-2">
@@ -126,7 +126,7 @@ async function submit() {
               inputmode="decimal"
               autocomplete="off"
               placeholder="0.00"
-              class="font-mono tabular-nums"
+              class="num"
             />
           </div>
           <div class="flex flex-col gap-2">
@@ -137,7 +137,7 @@ async function submit() {
               inputmode="numeric"
               autocomplete="off"
               :placeholder="$t('copyDesk.follow.leverageLead')"
-              class="font-mono tabular-nums"
+              class="num"
             />
           </div>
           <div class="flex flex-col gap-2">
@@ -148,7 +148,7 @@ async function submit() {
               inputmode="decimal"
               autocomplete="off"
               :placeholder="$t('copyDesk.follow.off')"
-              class="font-mono tabular-nums"
+              class="num"
             />
           </div>
           <div class="flex flex-col gap-2">
@@ -159,7 +159,7 @@ async function submit() {
               inputmode="decimal"
               autocomplete="off"
               :placeholder="$t('copyDesk.follow.off')"
-              class="font-mono tabular-nums"
+              class="num"
             />
           </div>
           <div class="flex flex-col gap-2">
@@ -170,7 +170,7 @@ async function submit() {
               inputmode="decimal"
               autocomplete="off"
               :placeholder="$t('copyDesk.follow.off')"
-              class="font-mono tabular-nums"
+              class="num"
             />
           </div>
         </div>

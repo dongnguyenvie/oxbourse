@@ -113,7 +113,8 @@
       "changeEmail": "Use another email",
       "resend": "Send a new code",
       "resendIn": "New code in {time}",
-      "demoInbox": "Demo: the SMS is not sent; read the code in the demo inbox under {address}."
+      "demoInbox": "Demo: the SMS is not sent; read the code in the demo inbox under {address}.",
+      "pasteHint": "Paste the code from your email: it signs you in as soon as all six digits are in."
     },
     "consent": {
       "title": "Updated terms",
@@ -152,6 +153,16 @@
       "description": "We sent a 6-digit code to your email. Enter it to continue.",
       "confirm": "Confirm",
       "cancel": "Cancel"
+    },
+    "aside": {
+      "title": "One sign-in for spot, futures, binary options and copy trading",
+      "body": "No password to remember: we email you a 6-digit code each time you sign in.",
+      "points": {
+        "spot": "Spot order book with live depth",
+        "futures": "USDT-margined perpetual futures",
+        "binary": "Binary options with a known payout",
+        "copy": "Copy trading from lead traders"
+      }
     }
   },
   "footer": {
@@ -1400,10 +1411,9 @@
   },
   "marketing": {
     "tagline": "Open-source crypto exchange",
-    "title": "An open-source crypto exchange you can host yourself",
-    "subtitle": "Binary options, spot and perpetuals on one ledger. EVM Sepolia testnet only.",
+    "title": "Trade crypto on an exchange you can run yourself",
+    "subtitle": "Spot, perpetual futures, binary options and copy trading on one double-entry ledger. Open source, on the Sepolia testnet with demo USDT.",
     "description": "Oxbourse is an open-source, self-hostable crypto exchange: binary options, spot, perpetuals and copy trading on one double-entry ledger.",
-    "signIn": "Sign in",
     "unsubscribe": {
       "intro": "Stop getting tips, news and offers from Oxbourse by email. Account and safety emails are not affected.",
       "confirm": "Unsubscribe",
@@ -1412,6 +1422,42 @@
       "invalid": "This unsubscribe link is not valid. Open the latest email again, or turn emails off in the app under Settings.",
       "home": "Go to Oxbourse",
       "title": "Unsubscribe"
+    },
+    "getStarted": "Get started",
+    "tradeNow": "Trade now",
+    "points": {
+      "openSource": "Open source, MIT",
+      "selfHosted": "Self-hostable",
+      "demo": "Demo USDT, no real money"
+    },
+    "products": {
+      "title": "Every product on one ledger",
+      "subtitle": "One account and one balance sheet; every trade is double-entry.",
+      "spot": {
+        "title": "Spot",
+        "body": "An order book with limit and market orders, live depth and trades."
+      },
+      "futures": {
+        "title": "USDT-M futures",
+        "body": "Perpetuals with cross or isolated margin, funding and liquidation."
+      },
+      "binary": {
+        "title": "Binary options",
+        "body": "Call or put on a short round; you know the payout before you buy."
+      },
+      "copy": {
+        "title": "Copy trading",
+        "body": "Follow a lead trader and mirror their positions in your own copy wallet."
+      },
+      "faucet": {
+        "title": "Demo faucet",
+        "body": "Top up test USDT whenever your demo balance runs low."
+      }
+    },
+    "cta": {
+      "title": "Get demo USDT and place your first trade",
+      "body": "Sign in with your email, top up from the faucet and trade with nothing at stake.",
+      "action": "Start trading"
     }
   },
   "app": {
@@ -1590,7 +1636,9 @@
       "1h": "1h",
       "4h": "4h",
       "1d": "1D"
-    }
+    },
+    "empty": "No trades yet",
+    "emptyHint": "Candles appear here as soon as this market trades."
   },
   "spotMarket": {
     "colorBlind": "Colour-blind colours",
@@ -1605,7 +1653,8 @@
       "asks": "Asks (sell orders)",
       "bids": "Bids (buy orders)",
       "loading": "Loading the order book…",
-      "failed": "The order book could not load."
+      "failed": "The order book could not load.",
+      "empty": "No orders on the book yet."
     },
     "trades": {
       "title": "Recent trades",
@@ -1735,6 +1784,27 @@
       "ENGINE_BUSY": "The market is busy. Try again in a moment.",
       "ENGINE_UNAVAILABLE": "The market is not reachable. Try again in a moment.",
       "IDEMPOTENCY_CONFLICT": "This order key was already used for a different order. Try again."
+    },
+    "overview": {
+      "title": "Markets",
+      "tape": "Market prices",
+      "tabs": {
+        "hot": "Hot",
+        "gainers": "Gainers",
+        "losers": "Losers",
+        "new": "New"
+      },
+      "pair": "Pair",
+      "last": "Last price",
+      "change": "24h change",
+      "empty": "No markets yet",
+      "emptyHint": "Markets show here once an operator lists them."
+    },
+    "panels": {
+      "label": "Market panels",
+      "chart": "Chart",
+      "book": "Order book",
+      "trades": "Trades"
     }
   },
   "binary": {

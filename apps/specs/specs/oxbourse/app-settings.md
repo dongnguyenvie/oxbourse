@@ -27,7 +27,7 @@ Phase: 🟢 MVP.
 
 | Rule | Value |
 |---|---|
-| APP-3a | Light, dark or "same as device". The default is light. Settings → Appearance on the member app (every width) sets it; the desktop rail, the admin header, the public header and the sign-in header have a light / dark toggle for the same preference. It is kept on the device only (`nuxt-color-mode` in localStorage) and applies to public, member and admin pages alike. |
+| APP-3a | Light, dark or "same as device". The default is dark (the exchange is dark first, web-shell *Design tokens*). Settings → Appearance on the member app (every width) sets it; the desktop rail, the admin header, the public header and the sign-in header have a light / dark toggle for the same preference. It is kept on the device only (`nuxt-color-mode` in localStorage) and applies to public, member and admin pages alike. |
 
 ## Legal pages
 

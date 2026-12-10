@@ -175,7 +175,7 @@ async function submit() {
         <div class="flex flex-col gap-1">
           <Label for="spot-kind">{{ $t('spotTrade.form.type') }}</Label>
           <Select :model-value="draft.kind" @update:model-value="onKind">
-            <SelectTrigger id="spot-kind" class="h-8">
+            <SelectTrigger id="spot-kind" size="sm" class="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -187,7 +187,7 @@ async function submit() {
         <div v-if="isLimit" class="flex flex-col gap-1">
           <Label for="spot-tif">{{ $t('spotTrade.form.tif') }}</Label>
           <Select :model-value="draft.tif" @update:model-value="draft.tif = $event as OrderTif">
-            <SelectTrigger id="spot-tif" class="h-8">
+            <SelectTrigger id="spot-tif" size="sm" class="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -203,7 +203,7 @@ async function submit() {
       <div class="flex flex-col gap-1">
         <div class="flex justify-between text-xs text-muted-foreground">
           <span>{{ $t('spotTrade.form.available') }}</span>
-          <span class="font-mono tabular-nums">{{ available }}</span>
+          <span class="num">{{ available }}</span>
         </div>
       </div>
 
@@ -214,7 +214,7 @@ async function submit() {
           v-model="draft.price"
           inputmode="decimal"
           autocomplete="off"
-          class="h-9 font-mono tabular-nums"
+          class="h-9 num"
           :placeholder="market.tickSize"
         />
       </div>
@@ -226,7 +226,7 @@ async function submit() {
           v-model="draft.quoteQuantity"
           inputmode="decimal"
           autocomplete="off"
-          class="h-9 font-mono tabular-nums"
+          class="h-9 num"
           :placeholder="market.minNotional"
         />
       </div>
@@ -237,7 +237,7 @@ async function submit() {
           v-model="draft.quantity"
           inputmode="decimal"
           autocomplete="off"
-          class="h-9 font-mono tabular-nums"
+          class="h-9 num"
           :placeholder="market.stepSize"
         />
       </div>
@@ -260,15 +260,15 @@ async function submit() {
       <dl class="flex flex-col gap-1 text-xs text-muted-foreground">
         <div v-if="isLimit" class="flex justify-between">
           <dt>{{ $t('spotTrade.form.total') }}</dt>
-          <dd class="font-mono tabular-nums">{{ total ?? '—' }} {{ quote?.code }}</dd>
+          <dd class="num">{{ total ?? '—' }} {{ quote?.code }}</dd>
         </div>
         <div class="flex justify-between">
           <dt>{{ $t('spotTrade.form.minNotional') }}</dt>
-          <dd class="font-mono tabular-nums">{{ market.minNotional }} {{ quote?.code }}</dd>
+          <dd class="num">{{ market.minNotional }} {{ quote?.code }}</dd>
         </div>
         <div class="flex justify-between">
           <dt>{{ $t('spotTrade.form.fees') }}</dt>
-          <dd class="font-mono tabular-nums">
+          <dd class="num">
             {{
               $t('spotTrade.form.feesValue', {
                 maker: market.makerFeeBps / 100,

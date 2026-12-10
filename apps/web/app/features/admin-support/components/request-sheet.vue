@@ -77,7 +77,7 @@ async function submit() {
             <dd>
               <Badge
                 variant="soft"
-                :tone="request.status === SupportRequestStatus.OPEN ? 'plum' : 'success'"
+                :tone="request.status === SupportRequestStatus.OPEN ? 'accent' : 'success'"
                 >{{ $t(`admin.support.status.${request.status}`) }}</Badge
               >
             </dd>
@@ -86,7 +86,7 @@ async function submit() {
               <NuxtLink
                 v-if="request.userId && can(PermissionKey.USER_READ)"
                 :to="ROUTES.admin.userDetail(request.userId)"
-                class="text-primary underline"
+                class="text-link underline"
               >
                 {{ request.memberFirstName ?? $t('admin.detail.noName') }}
               </NuxtLink>

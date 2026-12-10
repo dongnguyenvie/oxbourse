@@ -15,7 +15,7 @@ const fmt = useFormat();
 function tone(status: string) {
   if (status === BinaryOrderStatus.WON) return 'success';
   if (status === BinaryOrderStatus.LOST) return 'danger';
-  if (status === BinaryOrderStatus.OPEN) return 'plum';
+  if (status === BinaryOrderStatus.OPEN) return 'accent';
   return 'muted';
 }
 </script>
@@ -41,7 +41,7 @@ function tone(status: string) {
         </thead>
         <tbody>
           <tr v-for="order in orders" :key="order.id" class="border-t border-border">
-            <td class="py-1.5 pr-3 font-mono tabular-nums">{{ fmt.time(order.createdAt) }}</td>
+            <td class="py-1.5 pr-3 num">{{ fmt.time(order.createdAt) }}</td>
             <td class="py-1.5 pr-3 font-mono">{{ order.symbol }}</td>
             <td
               class="py-1.5 pr-3 font-semibold"
@@ -50,8 +50,8 @@ function tone(status: string) {
               {{ order.side === 'UP' ? '▲' : '▼' }}
               {{ $t(`binary.side.${order.side === 'UP' ? 'up' : 'down'}`) }}
             </td>
-            <td class="py-1.5 pr-3 text-right font-mono tabular-nums">{{ formatStake(order.stake) }}</td>
-            <td class="py-1.5 pr-3 text-right font-mono tabular-nums">
+            <td class="py-1.5 pr-3 text-right num">{{ formatStake(order.stake) }}</td>
+            <td class="py-1.5 pr-3 text-right num">
               {{ formatPrice(order.openPrice) }} → {{ formatPrice(order.closePrice) }}
             </td>
             <td class="py-1.5 pr-3">
@@ -59,7 +59,7 @@ function tone(status: string) {
                 $t(`binary.orders.statuses.${order.status}`)
               }}</Badge>
             </td>
-            <td class="py-1.5 text-right font-mono tabular-nums">
+            <td class="py-1.5 text-right num">
               {{ order.payout === null ? '–' : formatStake(order.payout) }}
             </td>
           </tr>

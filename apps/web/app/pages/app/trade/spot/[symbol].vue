@@ -3,7 +3,7 @@ import { definePageMeta, useRoute } from '#imports';
 import View from '~/views/app/trade/spot/[symbol]/view.vue';
 
 /** Spot trading (XUI-4, XUI-10). */
-definePageMeta({ layout: 'app' });
+definePageMeta({ layout: 'app', fill: true });
 const route = useRoute();
 </script>
 
