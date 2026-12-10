@@ -354,7 +354,7 @@ pub struct FundingRateRow {
     pub rate: Option<String>,
     /// The mark at the funding time, ticks.
     pub mark_ticks: Option<u64>,
-    /// Why nothing was paid (`noMark`, `noSamples`).
+    /// Why nothing was paid (`noMark`, `noSamples`, `late`).
     pub skipped: Option<String>,
 }
 
