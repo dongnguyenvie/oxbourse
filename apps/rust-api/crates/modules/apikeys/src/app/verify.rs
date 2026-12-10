@@ -227,6 +227,6 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: unit: signed request checks in XAP-7 order, replay, limits, scope"]
+    #[ignore = "test ticket: OXB-15.37: unit: signed request checks in XAP-7 order, replay, limits, scope"]
     fn verify_signed_rules() {}
 }

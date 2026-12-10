@@ -168,6 +168,6 @@ impl OrderLimiter for SignedRequests {
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: router exposes the operations of the module under tag apikeys"]
+    #[ignore = "test ticket: OXB-15.37: router exposes the operations of the module under tag apikeys"]
     fn router_operations() {}
 }

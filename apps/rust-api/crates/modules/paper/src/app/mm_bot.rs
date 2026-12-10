@@ -443,6 +443,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "test ticket: OXB-7.12: unit: mm-bot cycle (kill switch, degraded index, rate limit; PAP-10, PAP-11)"]
+    #[ignore = "test ticket: OXB-15.37: unit: mm-bot cycle (kill switch, degraded index, rate limit; PAP-10, PAP-11)"]
     fn cycle_rules() {}
 }

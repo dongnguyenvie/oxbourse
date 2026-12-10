@@ -192,6 +192,6 @@ impl Module for WalletModule {
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: router exposes the operations of the module under tag wallet"]
+    #[ignore = "test ticket: OXB-15.37: router exposes the operations of the module under tag wallet"]
     fn router_operations() {}
 }

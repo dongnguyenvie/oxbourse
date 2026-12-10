@@ -109,9 +109,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: adminHaltSpotMarket and adminResumeSpotMarket rules (SPT-9)"]
-    fn admin_set_status_rules() {}
-}
+// Tested through the router in `crates/app/tests/operations_http.rs` (OXB-15.32, ENG-444).

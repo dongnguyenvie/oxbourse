@@ -32,9 +32,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: verifyStepUpOtp marks the calling session for 5 minutes, refuses another member's code"]
-    fn verify_step_up_otp_rules() {}
-}
+// Tested through the router in `crates/app/tests/users_auth_http.rs` (OXB-15.32, ENG-444).

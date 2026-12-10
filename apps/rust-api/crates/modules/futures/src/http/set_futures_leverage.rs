@@ -65,9 +65,4 @@ pub(super) async fn set_futures_leverage(
     Ok(Json(out.into()))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: POST /v1/futures/leverage answers its contract and the problem codes"]
-    fn set_futures_leverage_http() {}
-}
+// Tested through the router in `crates/app/tests/operations_http.rs` (OXB-15.32, ENG-444).

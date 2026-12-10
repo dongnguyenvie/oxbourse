@@ -67,9 +67,4 @@ pub(super) async fn cancel_all_spot_orders(
     ))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: POST /v1/spot/orders/cancel-all answers its contract and the problem codes"]
-    fn cancel_all_spot_orders_http() {}
-}
+// Tested through the router in `crates/app/tests/operations_http.rs` (OXB-15.32, ENG-444).

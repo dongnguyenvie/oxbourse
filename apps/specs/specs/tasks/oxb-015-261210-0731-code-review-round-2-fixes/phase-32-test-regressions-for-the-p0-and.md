@@ -3,18 +3,21 @@ title: "OXB-15.32 Test: regressions for the P0 and P1 fixes; workspace tests gre
 id: OXB-15.32
 kind: phase
 plan: OXB-15
-status: todo
+status: done
 area: test
 model: opus
 brainstorm: no
 priority: P1
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-15-32
 blocked_by: [OXB-15.1, OXB-15.2, OXB-15.3, OXB-15.4, OXB-15.5, OXB-15.6, OXB-15.7, OXB-15.8, OXB-15.9, OXB-15.10, OXB-15.11, OXB-15.12, OXB-15.13, OXB-15.14, OXB-15.15, OXB-15.16, OXB-15.17, OXB-15.18, OXB-15.19, OXB-15.20, OXB-15.21, OXB-15.22, OXB-15.23, OXB-15.24, OXB-15.25, OXB-15.26, OXB-15.27, OXB-15.28, OXB-15.29, OXB-15.30, OXB-15.31]
 specs: [ENG-441]
 created: 2026-12-10
-updated: 2026-12-10
+updated: "2026-12-10"
 order: 32
+started: "2026-12-10"
+finished: "2026-12-10"
+minutes: 32
 ---
 
 # OXB-15.32 Test: regressions for the P0 and P1 fixes; workspace tests green
@@ -61,3 +64,7 @@ Tests in `crates/app/tests/` (DB) and module unit tests; each named in the phase
 
 ## Notes
 
+## Log
+
+- 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 32m: P0/P1 regressions: each fix phase's DB test checked present (15.1 futures_pending_flows, 15.2-15.4 futures_flows + risk_service_tests, 15.6/15.7 copytrading_flows, 15.8 wallet_chain_watch, 15.9 wallet_withdrawal_gas, 15.10 wallet_risk_alerts, 15.12 staff_access, 15.13 binary_flows, 15.14 marketdata unit, 15.15 spot_flows, 15.16 order_rate_limit_http, 15.19 copy-desk.test.mjs); added web spot-ticker.test.mjs for 15.17 (fails on the old ticker). Stubs: 86 of 149 written or deleted (crates/app/tests/operations_http.rs, 7 router tests on an isolated database; wallet, spot, apikeys and core signing domain unit tests), 63 tagged OXB-15.37 (new phase). Stale wallet-screen web test fixed (listWithdrawAddresses). Fresh TEST_DATABASE_URL: cargo test --workspace 1083 passed, 0 failed, 81 ignored (63 OXB-15.37 stubs, 18 others); tests/ suites 450 passed, 0 failed, 13 ignored; web 39/39. Found: cancelAllSpotOrders answers 404 UNKNOWN_SYMBOL for a market on no engine shard, a status its contract does not list.

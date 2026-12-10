@@ -38,9 +38,4 @@ pub(super) async fn admin_stop_mm_bot(
     ))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: POST /v1/admin/spot/mm-bot/stop answers its contract (XAD-22)"]
-    fn admin_stop_mm_bot_http() {}
-}
+// Tested through the router in `crates/app/tests/operations_http.rs` (OXB-15.32, ENG-444).

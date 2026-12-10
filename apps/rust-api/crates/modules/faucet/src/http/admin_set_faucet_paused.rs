@@ -64,9 +64,4 @@ pub(super) async fn admin_set_faucet_paused(
     Ok(Json(AdminSetFaucetPausedResponse { stats: out.into() }))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: PUT /v1/admin/faucet/paused answers its contract and the problem codes"]
-    fn admin_set_faucet_paused_http() {}
-}
+// Tested through the router in `crates/app/tests/operations_http.rs` (OXB-15.32, ENG-444).

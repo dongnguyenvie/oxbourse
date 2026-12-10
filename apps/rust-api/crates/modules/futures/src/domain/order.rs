@@ -476,6 +476,6 @@ pub fn place_result(id: u64, events: &[EngineEvent]) -> PlaceResult {
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: unit: perp order filters and place results (FUT-11, FUT-12, SPT-12)"]
+    #[ignore = "test ticket: OXB-15.37: unit: perp order filters and place results (FUT-11, FUT-12, SPT-12)"]
     fn order_rules() {}
 }

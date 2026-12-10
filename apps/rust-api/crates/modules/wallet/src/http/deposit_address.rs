@@ -104,6 +104,6 @@ pub(super) async fn deposit_address(
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: http: GET /v1/wallet/deposit-address answers its contract and the problem codes"]
+    #[ignore = "test ticket: OXB-15.37: http: GET /v1/wallet/deposit-address answers its contract and the problem codes"]
     fn deposit_address_http() {}
 }

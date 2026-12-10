@@ -108,9 +108,4 @@ pub(super) async fn admin_create_spot_market(
     ))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: POST /v1/admin/spot/markets answers its contract and the problem codes"]
-    fn admin_create_spot_market_http() {}
-}
+// Tested through the router in `crates/app/tests/operations_http.rs` (OXB-15.32, ENG-444).
