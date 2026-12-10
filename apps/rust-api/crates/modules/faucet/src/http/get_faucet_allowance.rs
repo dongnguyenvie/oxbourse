@@ -24,7 +24,6 @@ pub struct FaucetAllowanceAsset {
 // The response of `getFaucetAllowance`.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-#[schema(as = FaucetAllowance)]
 pub struct GetFaucetAllowanceResponse {
     /// The assets of `faucetStatus`, ordered by code; empty when the faucet is off
     assets: Vec<FaucetAllowanceAsset>,

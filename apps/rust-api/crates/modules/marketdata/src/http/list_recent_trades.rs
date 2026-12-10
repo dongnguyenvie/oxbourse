@@ -34,7 +34,6 @@ pub struct RecentTrade {
 // The response of `listRecentTrades`.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-#[schema(as = RecentTrades)]
 pub struct ListRecentTradesResponse {
     symbol: String,
     /// At most 50, oldest first.

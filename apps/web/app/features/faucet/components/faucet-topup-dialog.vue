@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { useI18n } from '#imports';
-import { ErrorCode } from '@repo/core';
+import { ErrorCode, toDisplay } from '@repo/core';
 import { useErrorMessage } from '~/core/api/composables/use-error-message';
 import { pushAlert } from '~/core/shell/alerts-store';
 import SharedFormError from '~/shared/components/form-error.vue';
@@ -18,14 +18,14 @@ import { Input } from '~/shared/ui/input';
 import { Label } from '~/shared/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~/shared/ui/select';
 import { useFaucetTopup } from '../composables/use-faucet-topup';
-import { limitKind, limitParams } from '../faucet-rules';
+import { limitKind, limitParams, maxTopup } from '../faucet-rules';
 import { formatAssetAmount } from '~/shared/utils/format-amount';
 import { useFaucetStore } from '../faucet-store';
 
 /**
  * FCT-10: top up the funding wallet from the demo faucet. The caps come from `faucetStatus`
- * (FCT-5); the server stays the judge of the daily total (`FAUCET_LIMIT_EXCEEDED` carries what
- * is left). `scaleOf` gives an asset's decimals from the wallet's asset list.
+ * (FCT-5) and what is left today from `getFaucetAllowance` (FCT-6); the server stays the judge
+ * of the daily total (FCT-25). `scaleOf` gives an asset's decimals from the wallet's asset list.
  */
 const props = defineProps<{ scaleOf: (assetId: string) => number | null }>();
 const emit = defineEmits<{ done: [] }>();
@@ -51,6 +51,23 @@ const daily = computed(() =>
     ? formatAssetAmount(BigInt(asset.value.dailyMax), scale.value, asset.value.asset)
     : '',
 );
+const left = computed(() => (asset.value ? (topup.leftToday.value[asset.value.asset] ?? null) : null));
+const leftLabel = computed(() =>
+  asset.value && scale.value !== null && left.value !== null
+    ? formatAssetAmount(BigInt(left.value), scale.value, asset.value.asset)
+    : null,
+);
+const max = computed(() =>
+  asset.value && left.value !== null ? maxTopup(asset.value.perRequestMax, left.value) : null,
+);
+function fillMax() {
+  if (max.value === null || scale.value === null) return;
+  // every decimal of the scale, less the trailing zeros: the field must hold the exact amount
+  amount.value = toDisplay(max.value, scale.value)
+    .replace(/(\.\d*?)0+$/, '$1')
+    .replace(/\.$/, '');
+  topup.failure.value = null;
+}
 // XUI-25: the limit extras arrive in minor units and read in coins.
 const message = computed(() => {
   const failure = topup.failure.value;
@@ -77,6 +94,7 @@ watch(open, (isOpen) => {
   code.value = faucet.assets[0]?.asset ?? '';
   amount.value = '';
   topup.reset();
+  void topup.loadAllowance();
 });
 // A refusal speaks of one asset's caps.
 watch(code, () => (topup.failure.value = null));
@@ -87,6 +105,8 @@ async function submit() {
     asset: asset.value.asset,
     scale: scale.value,
     perRequestMax: asset.value.perRequestMax,
+    dailyMax: asset.value.dailyMax,
+    leftToday: left.value,
     amount: amount.value,
   });
   if (!ok) return;
@@ -119,14 +139,19 @@ async function submit() {
 
         <div class="flex flex-col gap-2">
           <Label for="faucet-topup-amount">{{ $t('faucet.topup.amount') }}</Label>
-          <Input
-            id="faucet-topup-amount"
-            v-model="amount"
-            inputmode="decimal"
-            autocomplete="off"
-            class="num"
-            placeholder="0.00"
-          />
+          <div class="flex gap-2">
+            <Input
+              id="faucet-topup-amount"
+              v-model="amount"
+              inputmode="decimal"
+              autocomplete="off"
+              class="num"
+              placeholder="0.00"
+            />
+            <Button type="button" variant="outline" :disabled="!max || scale === null" @click="fillMax">{{
+              $t('faucet.topup.max')
+            }}</Button>
+          </div>
         </div>
 
         <dl v-if="asset" class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm text-muted-foreground">
@@ -134,6 +159,10 @@ async function submit() {
           <dd class="num">{{ perRequest }} {{ asset.asset }}</dd>
           <dt>{{ $t('faucet.topup.daily') }}</dt>
           <dd class="num">{{ daily }} {{ asset.asset }}</dd>
+          <template v-if="leftLabel !== null">
+            <dt>{{ $t('faucet.topup.leftToday') }}</dt>
+            <dd class="num">{{ leftLabel }} {{ asset.asset }}</dd>
+          </template>
           <dt>{{ $t('faucet.topup.to') }}</dt>
           <dd>{{ $t('wallet.types.funding') }}</dd>
         </dl>

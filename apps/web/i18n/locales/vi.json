@@ -1968,6 +1968,8 @@
       "amount": "Số lượng",
       "perRequest": "Tối đa mỗi lần nạp",
       "daily": "Tối đa mỗi ngày",
+      "leftToday": "Còn lại hôm nay",
+      "max": "Tối đa",
       "to": "Cộng vào",
       "submit": "Nạp thử",
       "cancel": "Hủy",

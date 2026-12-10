@@ -1968,6 +1968,8 @@
       "amount": "Amount",
       "perRequest": "Max per top-up",
       "daily": "Max per day",
+      "leftToday": "Left today",
+      "max": "Max",
       "to": "Credited to",
       "submit": "Top up",
       "cancel": "Cancel",
