@@ -91,6 +91,6 @@ pub(super) async fn candles(
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: OXB-4.6: http: GET /v1/candles answers its contract and the problem codes"]
+    #[ignore = "test ticket: OXB-15.37: http: GET /v1/candles answers its contract and the problem codes"]
     fn candles_http() {}
 }

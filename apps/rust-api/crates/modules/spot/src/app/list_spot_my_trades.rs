@@ -50,6 +50,6 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: unit: listSpotMyTrades rules (SPT-8)"]
+    #[ignore = "test ticket: OXB-15.37: unit: listSpotMyTrades rules (SPT-8)"]
     fn list_spot_my_trades_rules() {}
 }

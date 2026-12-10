@@ -219,8 +219,50 @@ mod tests {
     use super::*;
 
     #[test]
-    #[ignore = "test ticket: unit: deposit_key, ledger_amount truncation, initial_status, is_confirmed, scan_range, window_floor"]
-    fn chain_watch_rules() {}
+    fn chain_watch_rules() {
+        // WAL-11: the key names the position in the transaction, never the block's logIndex
+        assert_eq!(deposit_key(1, "0xt", None), "1:0xt:native");
+        assert_eq!(deposit_key(1, "0xt", Some(("0xaa", 2))), "1:0xt:0xaa:2");
+        // WAL-3: scaled up, or truncated when the token has more decimals than the ledger
+        assert_eq!(ledger_amount(5, 8, 6), Some(Amount::from_minor(500)));
+        assert_eq!(
+            ledger_amount(1_999_999_999_999, 6, 18),
+            Some(Amount::from_minor(1))
+        );
+        assert_eq!(ledger_amount(u128::MAX, 6, 6), None, "overflow");
+        // WAL-13: nothing or under the minimum is never credited
+        let min = Amount::from_minor(10);
+        assert_eq!(
+            initial_status(Amount::from_minor(0), Amount::from_minor(0)),
+            DepositStatus::BelowMinimum
+        );
+        assert_eq!(
+            initial_status(Amount::from_minor(9), min),
+            DepositStatus::BelowMinimum
+        );
+        assert_eq!(
+            initial_status(Amount::from_minor(10), min),
+            DepositStatus::Seen
+        );
+        // the block counts as the first confirmation; none asked still waits for one
+        assert!(is_confirmed(100, 111, 12));
+        assert!(!is_confirmed(100, 110, 12));
+        assert!(is_confirmed(100, 100, 0));
+        assert!(!is_confirmed(100, 99, 1));
+        // WAL-11: confirmations default to 12 and stop at the reorg window
+        assert_eq!(network_confirmations(0), DEFAULT_CONFIRMATIONS);
+        assert_eq!(network_confirmations(-3), DEFAULT_CONFIRMATIONS);
+        assert_eq!(network_confirmations(5), 5);
+        assert_eq!(network_confirmations(1_000), MAX_CONFIRMATIONS);
+        // one tick scans at most a batch, nothing past the head
+        assert_eq!(scan_range(10, 100, 20), Some((10, 29)));
+        assert_eq!(scan_range(10, 15, 20), Some((10, 15)));
+        assert_eq!(scan_range(16, 15, 20), None);
+        assert_eq!(scan_range(1, 15, 0), None);
+        // WAL-12: the window keeps the last 64 blocks
+        assert_eq!(window_floor(100), 37);
+        assert_eq!(window_floor(10), 0);
+    }
 
     fn log(tx: &str, index: u64) -> ChainTransfer {
         ChainTransfer {

@@ -60,6 +60,6 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: unit: faucetStatus lists enabled capped assets only when the flag is on"]
+    #[ignore = "test ticket: OXB-15.37: unit: faucetStatus lists enabled capped assets only when the flag is on"]
     fn faucet_status_rules() {}
 }

@@ -50,9 +50,4 @@ pub(super) async fn admin_halt_spot_market(
     Ok(Json(SpotMarketResponse::of(market, served)))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: POST /v1/admin/spot/markets/{symbol}/halt answers its contract and the problem codes"]
-    fn admin_halt_spot_market_http() {}
-}
+// Tested through the router in `crates/app/tests/operations_http.rs` (OXB-15.32, ENG-444).

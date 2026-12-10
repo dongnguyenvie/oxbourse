@@ -109,6 +109,6 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: unit: adminGetFaucetStats totals per asset, caps, paused by"]
+    #[ignore = "test ticket: OXB-15.37: unit: adminGetFaucetStats totals per asset, caps, paused by"]
     fn admin_get_faucet_stats_rules() {}
 }

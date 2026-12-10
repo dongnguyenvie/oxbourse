@@ -53,9 +53,4 @@ impl UseCases {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: unit: setFuturesPositionMode rules (fill in with the use case)"]
-    fn set_futures_position_mode_rules() {}
-}
+// Tested through the router in `crates/app/tests/operations_http.rs` (OXB-15.32, ENG-444).

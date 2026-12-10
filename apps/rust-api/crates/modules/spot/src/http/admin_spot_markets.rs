@@ -50,9 +50,4 @@ pub(super) async fn admin_spot_markets(
     }))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: GET /v1/admin/spot/markets needs exchange:markets_write"]
-    fn admin_spot_markets_http() {}
-}
+// Tested through the router in `crates/app/tests/operations_http.rs` (OXB-15.32, ENG-444).

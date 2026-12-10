@@ -390,6 +390,6 @@ fn margin_call(
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: listenKey lifecycle and stream events (XAP-31)"]
+    #[ignore = "test ticket: OXB-15.37: listenKey lifecycle and stream events (XAP-31)"]
     fn user_data_stream() {}
 }

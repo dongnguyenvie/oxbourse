@@ -107,6 +107,6 @@ impl Params {
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: unit: compat params decode and typed reads (XAP-30, XAP-36)"]
+    #[ignore = "test ticket: OXB-15.37: unit: compat params decode and typed reads (XAP-30, XAP-36)"]
     fn params() {}
 }

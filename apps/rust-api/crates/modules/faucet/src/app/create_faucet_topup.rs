@@ -102,6 +102,6 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: unit: createFaucetTopup flag, pause, replay, asset, rate limit and caps"]
+    #[ignore = "test ticket: OXB-15.37: unit: createFaucetTopup flag, pause, replay, asset, rate limit and caps"]
     fn create_faucet_topup_rules() {}
 }

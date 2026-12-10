@@ -115,6 +115,6 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: unit: adminApproveWithdrawal single and four-eyes approval, same approver refused"]
+    #[ignore = "test ticket: OXB-15.37: unit: adminApproveWithdrawal single and four-eyes approval, same approver refused"]
     fn admin_approve_withdrawal_rules() {}
 }

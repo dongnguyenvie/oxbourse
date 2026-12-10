@@ -71,9 +71,4 @@ pub(super) async fn create_api_key(
     ))
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    #[ignore = "test ticket: http: POST /v1/api-keys answers its contract and the problem codes"]
-    fn create_api_key_http() {}
-}
+// Tested through the router in `crates/app/tests/operations_http.rs` (OXB-15.32, ENG-444).

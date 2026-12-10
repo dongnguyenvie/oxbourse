@@ -23,6 +23,6 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: integration: publish_deposit_reorged writes one outbox row that rolls back with the transaction"]
+    #[ignore = "test ticket: OXB-15.37: integration: publish_deposit_reorged writes one outbox row that rolls back with the transaction"]
     fn publish_deposit_reorged_outbox() {}
 }

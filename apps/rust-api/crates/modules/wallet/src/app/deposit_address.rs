@@ -124,6 +124,6 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: unit: depositAddress allocates once per member, reuses the row, refuses a disabled asset and a changed xpub"]
+    #[ignore = "test ticket: OXB-15.37: unit: depositAddress allocates once per member, reuses the row, refuses a disabled asset and a changed xpub"]
     fn deposit_address_rules() {}
 }

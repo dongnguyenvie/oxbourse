@@ -71,6 +71,6 @@ impl UseCases {
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: unit: adminSetFaucetPaused audits a change, a repeat changes nothing"]
+    #[ignore = "test ticket: OXB-15.37: unit: adminSetFaucetPaused audits a change, a repeat changes nothing"]
     fn admin_set_faucet_paused_rules() {}
 }

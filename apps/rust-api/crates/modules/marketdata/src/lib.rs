@@ -83,6 +83,6 @@ impl Module for MarketdataModule {
 #[cfg(test)]
 mod tests {
     #[test]
-    #[ignore = "test ticket: router exposes the operations of the module under tag marketdata"]
+    #[ignore = "test ticket: OXB-15.37: router exposes the operations of the module under tag marketdata"]
     fn router_operations() {}
 }
