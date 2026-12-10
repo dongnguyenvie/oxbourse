@@ -35,7 +35,7 @@ pub use extract::{Json, Path, Query};
 pub use guard::{
     AdminAuth, AdminPrincipal, AdminValidator, AlreadyBound, ConsentChecker, GuardState, Guards,
     MemberAuth, MemberAuthSkipConsent, MemberPrincipal, MemberValidator, OrderLimiter,
-    OrderMemberAuth, StepUpChecker, ValidateFuture,
+    OrderMemberAuth, StaffAccessChecker, StaffCall, StepUpChecker, ValidateFuture,
 };
 pub use health::{CheckError, CheckFuture, NotReady, Readiness, ReadyCheck};
 pub use page_info::PageInfoBody;

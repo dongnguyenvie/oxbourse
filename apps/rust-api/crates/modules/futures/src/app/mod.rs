@@ -62,7 +62,6 @@ pub use list_futures_my_trades::ListFuturesMyTrades;
 pub use list_futures_open_orders::ListFuturesOpenOrders;
 pub use list_futures_order_history::ListFuturesOrderHistory;
 pub use list_futures_positions::ListFuturesPositions;
-pub use oxb_mod_admin_port::StaffAction;
 pub use place_futures_order::{PlaceFuturesOrder, PlaceFuturesOrderInput};
 pub use projector::Projector;
 pub use risk_engine::EngineRisk;
@@ -406,13 +405,6 @@ pub struct Engine {
     pub place_ttl: std::time::Duration,
 }
 
-/// The audit row of a staff action, written in the caller's transaction (ENG-583; `oxb_app`
-/// forwards to the admin `AuditProvider`).
-#[async_trait]
-pub trait Audit: Send + Sync {
-    async fn record(&self, tx: &mut Tx<'_>, action: StaffAction) -> Result<(), AppError>;
-}
-
 /// The settle asset of the perps and its insurance fund account (RSK-21).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FundAsset {
@@ -463,7 +455,6 @@ pub struct UseCases {
     engine: Engine,
     risk: Arc<dyn Risk>,
     feeds: Arc<dyn Feeds>,
-    audit: Arc<dyn Audit>,
     book: Arc<dyn Book>,
     depth: Arc<dyn Depth>,
     realtime: Arc<dyn Sender>,
@@ -482,7 +473,6 @@ impl UseCases {
         engine: Engine,
         risk: Arc<dyn Risk>,
         feeds: Arc<dyn Feeds>,
-        audit: Arc<dyn Audit>,
         book: Arc<dyn Book>,
         depth: Arc<dyn Depth>,
         realtime: Arc<dyn Sender>,
@@ -495,7 +485,6 @@ impl UseCases {
             engine,
             risk,
             feeds,
-            audit,
             book,
             depth,
             realtime,

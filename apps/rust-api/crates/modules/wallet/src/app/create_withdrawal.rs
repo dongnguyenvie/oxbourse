@@ -1,5 +1,6 @@
 use oxb_kernel_core::enums::WithdrawalStatus;
 use oxb_kernel_core::{AppError, ids};
+use oxb_kernel_http::MemberPrincipal;
 use oxb_mod_ledger_port::{Book, EntryKind, NewHold, WalletType};
 
 use super::{UseCases, member_uuid};
@@ -32,10 +33,10 @@ impl UseCases {
     /// `approved` at once.
     pub async fn create_withdrawal(
         &self,
-        user_id: &str,
-        session_id: &str,
+        principal: &MemberPrincipal,
         input: CreateWithdrawalInput,
     ) -> Result<Withdrawal, AppError> {
+        let user_id = principal.user_id.as_str();
         // FCT-12: a demo faucet deploy refuses every request first, so faucet money never leaves.
         if self.demo_faucet {
             return Err(withdrawals_disabled_demo());
@@ -61,7 +62,7 @@ impl UseCases {
                 Err(idempotency_conflict())
             };
         }
-        self.require_step_up(user_id, session_id).await?;
+        self.guards.require_step_up(principal).await?;
         if !net.asset_enabled || !net.withdraw_enabled {
             return Err(withdraw_disabled());
         }

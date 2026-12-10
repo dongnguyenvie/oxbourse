@@ -139,6 +139,19 @@ impl From<CopyWallet> for CopyWalletBody {
     }
 }
 
+// A single copy wallet answer (ENG-60, CPY-77): `{ wallet }`.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CopyWalletResponse {
+    pub wallet: CopyWalletBody,
+}
+
+impl From<CopyWallet> for CopyWalletResponse {
+    fn from(v: CopyWallet) -> Self {
+        Self { wallet: v.into() }
+    }
+}
+
 /// A minor-unit digit string as an `i64`; 422 on `location` when it is not one.
 pub fn minor(location: &str, s: &str) -> Result<i64, AppError> {
     s.parse::<i64>()

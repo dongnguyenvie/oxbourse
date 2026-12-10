@@ -1,4 +1,4 @@
-//! `AdminSetLeadPortfolioHidden`: `POST /v1/admin/copytrading/lead-portfolios/{id}/hidden` (CPY-50).
+//! `adminSetLeadPortfolioHidden`: `POST /v1/admin/copytrading/lead-portfolios/{id}/hidden` (CPY-50).
 
 use std::sync::Arc;
 
@@ -8,17 +8,17 @@ use serde::Deserialize;
 use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
 
-use super::admin_schemas::{AdminLeadPortfolioBody, meta};
+use super::admin_schemas::{AdminLeadPortfolioResponse, meta};
 use crate::app::{AdminSetLeadPortfolioHiddenInput, UseCases};
 
-// The path of `AdminSetLeadPortfolioHidden`.
+// The path of `adminSetLeadPortfolioHidden`.
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Path)]
 pub struct AdminSetLeadPortfolioHiddenPath {
     id: Uuid,
 }
 
-// The body of `AdminSetLeadPortfolioHidden`.
+// The body of `adminSetLeadPortfolioHidden`.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AdminSetLeadPortfolioHiddenRequest {
@@ -32,13 +32,19 @@ pub struct AdminSetLeadPortfolioHiddenRequest {
 #[utoipa::path(
     post,
     path = "/admin/copytrading/lead-portfolios/{id}/hidden",
-    operation_id = "AdminSetLeadPortfolioHidden",
+    operation_id = "adminSetLeadPortfolioHidden",
     tag = "admin-copytrading",
     summary = "Hide a portfolio from the leaderboard or show it again",
     security(("adminBearer" = [])),
     params(AdminSetLeadPortfolioHiddenPath),
     request_body = AdminSetLeadPortfolioHiddenRequest,
-    responses((status = 200, description = "OK", body = AdminLeadPortfolioBody))
+    responses(
+        (status = 200, description = "OK", body = AdminLeadPortfolioResponse),
+        oxb_kernel_http::openapi::Unauthorized,
+        oxb_kernel_http::openapi::PermissionRequired,
+        (status = 404, description = "No such lead portfolio: NOT_FOUND", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::ValidationFailed
+    )
 )]
 pub(super) async fn admin_set_lead_portfolio_hidden(
     State(cases): State<Arc<UseCases>>,
@@ -46,7 +52,7 @@ pub(super) async fn admin_set_lead_portfolio_hidden(
     ctx: RequestContext,
     Path(path): Path<AdminSetLeadPortfolioHiddenPath>,
     Json(body): Json<AdminSetLeadPortfolioHiddenRequest>,
-) -> HttpResult<Json<AdminLeadPortfolioBody>> {
+) -> HttpResult<Json<AdminLeadPortfolioResponse>> {
     let out = cases
         .admin_set_lead_portfolio_hidden(
             &admin,

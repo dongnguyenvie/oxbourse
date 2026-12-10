@@ -34,7 +34,7 @@ use oxb_infra_ratelimit::{Limiter, Rule};
 use oxb_kernel_core::enums::PermissionKey;
 use oxb_kernel_core::{AppError, Clock};
 use oxb_kernel_db::{Conn, Db, DbError};
-use oxb_kernel_http::{AdminPrincipal, GuardState, Guards};
+use oxb_kernel_http::{AdminPrincipal, GuardState, Guards, RequestContext, StaffCall};
 use oxb_mod_files_port::{FileRef, PresignRequest, UploadRef};
 use oxb_mod_users_port::support::SupportMember;
 
@@ -84,11 +84,6 @@ pub trait Members: Send + Sync {
     async fn members(&self, ids: &[String]) -> Result<HashMap<String, SupportMember>, AppError>;
 }
 
-/// What the staff operations ask of the admin side: whether a role grants a permission.
-pub trait Staff: Send + Sync {
-    fn grants(&self, role: &str, permission: PermissionKey) -> bool;
-}
-
 /// What [`UseCases::new`] binds the use cases to.
 pub struct Components {
     pub repo: Arc<dyn Repository>,
@@ -97,7 +92,6 @@ pub struct Components {
     pub jobs: Arc<dyn Queue>,
     pub files: Arc<dyn Files>,
     pub members: Arc<dyn Members>,
-    pub staff: Arc<dyn Staff>,
     pub audit: Arc<dyn AuditWriter>,
     pub mail: Arc<TemplatedMailer>,
     pub limiter: Arc<dyn Limiter>,
@@ -116,7 +110,6 @@ pub struct UseCases {
     jobs: Arc<dyn Queue>,
     files: Arc<dyn Files>,
     members: Arc<dyn Members>,
-    staff: Arc<dyn Staff>,
     audit: Arc<dyn AuditWriter>,
     mail: Arc<TemplatedMailer>,
     limiter: Arc<dyn Limiter>,
@@ -135,7 +128,6 @@ impl UseCases {
             jobs: c.jobs,
             files: c.files,
             members: c.members,
-            staff: c.staff,
             audit: c.audit,
             mail: c.mail,
             limiter: c.limiter,
@@ -181,17 +173,25 @@ impl UseCases {
         }
     }
 
-    /// Refuses with 403 `PERMISSION_REQUIRED` unless the staff role grants `permission`.
-    pub fn require(
+    /// Refuses with 403 `PERMISSION_REQUIRED`, audited, unless the staff role grants `permission`
+    /// (the one staff check, ADM-6, ENG-71).
+    pub async fn require(
         &self,
         admin: &AdminPrincipal,
+        ctx: &RequestContext,
+        operation: &str,
         permission: PermissionKey,
     ) -> Result<(), AppError> {
-        if self.staff.grants(&admin.role, permission) {
-            Ok(())
-        } else {
-            Err(crate::domain::errors::permission_required())
-        }
+        self.guards
+            .require_permission(StaffCall {
+                admin,
+                operation,
+                permission,
+                ip: &ctx.client.ip,
+                user_agent: &ctx.client.user_agent,
+                request_id: &ctx.request_id,
+            })
+            .await
     }
 }
 

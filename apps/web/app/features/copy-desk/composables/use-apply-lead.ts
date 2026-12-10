@@ -19,7 +19,7 @@ export function useApplyLead() {
     pending.value = true;
     try {
       return {
-        data: await applyLeadTrader({ nickname: name, ...(about ? { bio: about } : {}) }),
+        data: (await applyLeadTrader({ nickname: name, ...(about ? { bio: about } : {}) })).application,
         failure: null,
       };
     } catch (error) {

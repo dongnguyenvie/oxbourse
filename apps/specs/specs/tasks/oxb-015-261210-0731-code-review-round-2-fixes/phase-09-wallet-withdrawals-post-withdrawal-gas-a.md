@@ -3,18 +3,21 @@ title: "OXB-15.9 Wallet withdrawals: post withdrawal gas; a staff operation for 
 id: OXB-15.9
 kind: phase
 plan: OXB-15
-status: todo
+status: done
 area: rust
 model: opus
 brainstorm: no
 priority: P1
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-15-9
 blocked_by: [OXB-15.8]
 specs: [WAL-21, WAL-22, WAL-25, WAL-27, WAL-35, XAD-30, LED-50]
 created: 2026-12-10
-updated: 2026-12-10
+updated: "2026-12-10"
 order: 9
+started: "2026-12-10"
+finished: "2026-12-10"
+minutes: 77
 ---
 
 # OXB-15.9 Wallet withdrawals: post withdrawal gas; a staff operation for stuck withdrawals
@@ -54,14 +57,23 @@ Post withdrawal gas as a `fee` entry from `fees` to `hot_wallet:<coin>` (key `wi
 
 ## Acceptance
 
-- [ ] Finding 1 no longer holds (re-check its file:line).
-- [ ] Finding 2 no longer holds (re-check its file:line).
-- [ ] Finding 3 no longer holds (re-check its file:line).
+- [x] Finding 1 no longer holds (re-check its file:line).
+- [x] Finding 2 no longer holds (re-check its file:line).
+- [x] Finding 3 no longer holds (re-check its file:line).
 
 ## Gates
 
-- [ ] `pnpm gates:rust`
-- [ ] `pnpm format:check`
+- [x] `pnpm gates:rust`
+- [x] `pnpm format:check`
 
 ## Notes
 
+- Gas: a mined withdrawal (confirmed or reverted) posts `withdrawal:<id>:gas` through the shared `Funds::post_gas` (`ChainGas`, the former `SweepGas`); fee caps and gas limit are stored on the row (migration `20261210200900_wallet_withdrawal_gas_replace`), with `gas_fee` / `gas_entry_id`.
+- `adminReplaceWithdrawal` re-signs at the same nonce with tip and cap ≥ 9/8 of the stored ones; replaced hashes are kept and tracked, so whichever mines confirms. `adminFailWithdrawal` fails `approved` at once, and `signing` / `broadcast` only when the node answers nonce-too-low and none of its hashes has a receipt; otherwise `WITHDRAWAL_NOT_PENDING` (no new problem code, no web change). No step-up: staff sessions (WAL-25).
+- Pool-level locks removed: `track_withdrawal` reads the network from the signed row; sweeps read through a new non-locking `SweepStore::sweep`.
+- Test: `crates/app/tests/wallet_withdrawal_gas.rs` (DB, scripted node); fails without the gas posting.
+
+## Log
+
+- 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 1h 17m: withdrawal gas posted (withdrawal:<id>:gas) on confirm and revert; adminReplaceWithdrawal / adminFailWithdrawal (WAL-25, XAD-30); pool-level locks removed; migration 20261210200900; DB test wallet_withdrawal_gas

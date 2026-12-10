@@ -18,6 +18,7 @@ pub mod error;
 pub mod ids;
 pub mod paging;
 pub mod problem;
+pub mod signing;
 pub mod span;
 pub mod validate;
 

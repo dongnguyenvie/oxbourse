@@ -1,4 +1,4 @@
-//! `AdminSuspendLeadPortfolio`: `POST /v1/admin/copytrading/lead-portfolios/{id}/suspend` (CPY-50).
+//! `adminSuspendLeadPortfolio`: `POST /v1/admin/copytrading/lead-portfolios/{id}/suspend` (CPY-50).
 
 use std::sync::Arc;
 
@@ -8,17 +8,17 @@ use serde::Deserialize;
 use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
 
-use super::admin_schemas::{AdminLeadPortfolioBody, meta};
+use super::admin_schemas::{AdminLeadPortfolioResponse, meta};
 use crate::app::{AdminSuspendLeadPortfolioInput, UseCases};
 
-// The path of `AdminSuspendLeadPortfolio`.
+// The path of `adminSuspendLeadPortfolio`.
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Path)]
 pub struct AdminSuspendLeadPortfolioPath {
     id: Uuid,
 }
 
-// The body of `AdminSuspendLeadPortfolio`.
+// The body of `adminSuspendLeadPortfolio`.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AdminSuspendLeadPortfolioRequest {
@@ -30,13 +30,19 @@ pub struct AdminSuspendLeadPortfolioRequest {
 #[utoipa::path(
     post,
     path = "/admin/copytrading/lead-portfolios/{id}/suspend",
-    operation_id = "AdminSuspendLeadPortfolio",
+    operation_id = "adminSuspendLeadPortfolio",
     tag = "admin-copytrading",
     summary = "Suspend a lead trader: copying stops",
     security(("adminBearer" = [])),
     params(AdminSuspendLeadPortfolioPath),
     request_body = AdminSuspendLeadPortfolioRequest,
-    responses((status = 200, description = "OK", body = AdminLeadPortfolioBody))
+    responses(
+        (status = 200, description = "OK", body = AdminLeadPortfolioResponse),
+        oxb_kernel_http::openapi::Unauthorized,
+        oxb_kernel_http::openapi::PermissionRequired,
+        (status = 404, description = "No such lead portfolio: NOT_FOUND", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::ValidationFailed
+    )
 )]
 pub(super) async fn admin_suspend_lead_portfolio(
     State(cases): State<Arc<UseCases>>,
@@ -44,7 +50,7 @@ pub(super) async fn admin_suspend_lead_portfolio(
     ctx: RequestContext,
     Path(path): Path<AdminSuspendLeadPortfolioPath>,
     Json(body): Json<AdminSuspendLeadPortfolioRequest>,
-) -> HttpResult<Json<AdminLeadPortfolioBody>> {
+) -> HttpResult<Json<AdminLeadPortfolioResponse>> {
     let out = cases
         .admin_suspend_lead_portfolio(
             &admin,

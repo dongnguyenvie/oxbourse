@@ -4,7 +4,6 @@ use std::sync::Arc;
 
 use axum::extract::State;
 use oxb_kernel_core::PageInput;
-use oxb_kernel_core::enums::PermissionKey;
 use oxb_kernel_http::{AdminAuth, HttpResult, Json, Query, RequestContext};
 use serde::Deserialize;
 use utoipa::IntoParams;
@@ -39,7 +38,13 @@ pub struct AdminLeadApplicationsQuery {
     summary = "Lead trader applications, newest first",
     security(("adminBearer" = [])),
     params(AdminLeadApplicationsQuery),
-    responses((status = 200, description = "OK", body = PageAdminLeadApplicationBody))
+    responses(
+        (status = 200, description = "OK", body = PageAdminLeadApplicationBody),
+        (status = 400, description = "The cursor is malformed: INVALID_CURSOR", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::Unauthorized,
+        oxb_kernel_http::openapi::PermissionRequired,
+        oxb_kernel_http::openapi::ValidationFailed
+    )
 )]
 pub(super) async fn admin_lead_applications(
     State(cases): State<Arc<UseCases>>,
@@ -47,16 +52,10 @@ pub(super) async fn admin_lead_applications(
     ctx: RequestContext,
     Query(q): Query<AdminLeadApplicationsQuery>,
 ) -> HttpResult<Json<PageAdminLeadApplicationBody>> {
-    cases
-        .require(
-            &admin,
-            &meta(ctx),
-            "adminLeadApplications",
-            PermissionKey::ExchangeCopyWrite,
-        )
-        .await?;
     let page = cases
         .admin_lead_applications(
+            &admin,
+            &meta(ctx),
             q.status.map(ApplicationStatus::as_str),
             &PageInput {
                 first: first(q.first)?,

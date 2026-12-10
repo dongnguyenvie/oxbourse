@@ -8,7 +8,7 @@ use serde::Deserialize;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use super::copy_wallet_schemas::{CopyModeChoice, CopyWalletBody, minor};
+use super::copy_wallet_schemas::{CopyModeChoice, CopyWalletResponse, minor};
 use super::schemas::member_id;
 use crate::app::{UpdateMyCopyWalletInput, UseCases};
 
@@ -51,14 +51,21 @@ pub struct UpdateMyCopyWalletRequest {
     security(("memberBearer" = [])),
     params(("portfolioId" = Uuid, Path, description = "The lead portfolio")),
     request_body = UpdateMyCopyWalletRequest,
-    responses((status = 200, description = "OK", body = CopyWalletBody))
+    responses(
+        (status = 200, description = "OK", body = CopyWalletResponse),
+        oxb_kernel_http::openapi::Unauthorized,
+        (status = 404, description = "I have no open copy wallet on the portfolio: NOT_FOUND", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        (status = 409, description = "The wallet no longer copies: COPY_NOT_ACTIVE", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::ValidationFailed,
+        (status = 503, description = "The engine's or the risk service's logs cannot be reached: ENGINE_UNAVAILABLE", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema)
+    )
 )]
 pub(super) async fn update_my_copy_wallet(
     State(cases): State<Arc<UseCases>>,
     auth: MemberAuth,
     Path(portfolio_id): Path<Uuid>,
     Json(body): Json<UpdateMyCopyWalletRequest>,
-) -> HttpResult<Json<CopyWalletBody>> {
+) -> HttpResult<Json<CopyWalletResponse>> {
     let fixed_margin = body
         .fixed_margin
         .as_deref()

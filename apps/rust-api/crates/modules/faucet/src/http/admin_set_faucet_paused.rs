@@ -35,7 +35,9 @@ pub(super) async fn admin_set_faucet_paused(
     ctx: RequestContext,
     Json(body): Json<AdminSetFaucetPausedRequest>,
 ) -> HttpResult<Json<FaucetStats>> {
-    cases.require(&admin, FAUCET_GRANT)?;
+    cases
+        .require(&admin, &ctx, "adminSetFaucetPaused", FAUCET_GRANT)
+        .await?;
     let out = cases
         .admin_set_faucet_paused(
             &admin.admin_id,

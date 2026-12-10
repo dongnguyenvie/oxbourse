@@ -1,4 +1,4 @@
-//! `listMyLeadPortfolioTransfers`: `GET /v1/copy/lead-portfolio/me/transfers`.
+//! `listMyLeadPortfolioTransfers`: `GET /v1/copy/lead-portfolios/me/transfers`.
 
 use std::sync::Arc;
 
@@ -41,13 +41,19 @@ pub struct PageTransferBody {
 
 #[utoipa::path(
     get,
-    path = "/copy/lead-portfolio/me/transfers",
+    path = "/copy/lead-portfolios/me/transfers",
     operation_id = "listMyLeadPortfolioTransfers",
     tag = "copytrading",
     summary = "My transfers into and out of my lead portfolio, newest first",
     security(("memberBearer" = [])),
     params(ListMyLeadPortfolioTransfersQuery),
-    responses((status = 200, description = "OK", body = PageTransferBody))
+    responses(
+        (status = 200, description = "OK", body = PageTransferBody),
+        (status = 400, description = "The cursor is malformed: INVALID_CURSOR", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::Unauthorized,
+        (status = 404, description = "I have no lead portfolio: NOT_FOUND", content_type = "application/problem+json", body = oxb_kernel_http::openapi::ProblemSchema),
+        oxb_kernel_http::openapi::ValidationFailed
+    )
 )]
 pub(super) async fn list_my_lead_portfolio_transfers(
     State(cases): State<Arc<UseCases>>,

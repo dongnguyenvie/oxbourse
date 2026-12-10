@@ -54,7 +54,7 @@ Permissions are `resource:action`. An admin has exactly one role.
 |---|---|
 | ADM-4 | (withdrawn) |
 | ADM-5 | An admin cannot change their own role or be the target of a moderation action. |
-| ADM-6 | A denied attempt returns `FORBIDDEN` (`originalError.code` `PERMISSION_REQUIRED`, ENG-55) and is written to the audit log as `permission_denied`. |
+| ADM-6 | A denied attempt returns `FORBIDDEN` (`originalError.code` `PERMISSION_REQUIRED`, ENG-55) and is written to the audit log as `permission_denied` (entity the staff account, `after` = `{ operation, required }`). Every staff operation of every module, reads included, is checked by the one staff-access check of ENG-71, so no refusal goes unrecorded; a failed audit write never changes the answer. |
 | ADM-7 | The UI hides what a role can't do; the server check is authoritative. |
 | ADM-7a | Sidebar: Dashboard on top, then two groups, **Manage** (users, support, campaigns, metrics, audit log) and **Setup** (app config, legal, admins); a group with no screen the role can open is hidden. |
 | ADM-7b | Below `md` (768px) the sidebar is off-canvas: closed on every page so the content gets the full width, opened over it by the header toggle, closed by the backdrop, Escape or a navigation. From `md` up it sits beside the content and the toggle collapses it to a 60px rail. Admin pages share one layout: full width, title at the left gutter (no centred narrow containers); forms keep a readable max width but stay left-aligned. |

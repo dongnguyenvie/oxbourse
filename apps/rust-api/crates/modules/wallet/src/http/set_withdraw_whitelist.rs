@@ -41,9 +41,7 @@ pub(super) async fn set_withdraw_whitelist(
     MemberAuth(member): MemberAuth,
     Json(body): Json<SetWithdrawWhitelistRequest>,
 ) -> HttpResult<Json<SetWithdrawWhitelistResponse>> {
-    let s = cases
-        .set_withdraw_whitelist(&member.user_id, &member.session_id, body.enabled)
-        .await?;
+    let s = cases.set_withdraw_whitelist(&member, body.enabled).await?;
     Ok(Json(SetWithdrawWhitelistResponse {
         whitelist_enabled: s.whitelist_enabled,
         whitelist_changed_at: s.whitelist_changed_at,
