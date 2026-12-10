@@ -183,6 +183,7 @@ async fn harness_on(symbol: Option<String>) -> Option<H> {
             shards: BTreeMap::from([(symbol.clone(), shard)]),
             max_inflight: 1_000,
             liq_fee_bps: 50,
+            place_ttl: Duration::from_secs(30),
         },
         Arc::new(FuturesRisk),
         feeds.clone(),
@@ -314,6 +315,7 @@ impl H {
                         lots,
                         tif: TimeInForce::Ioc,
                     },
+                    deadline_ms: None,
                 },
             )
             .await
