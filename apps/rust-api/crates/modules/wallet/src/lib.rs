@@ -104,7 +104,21 @@ impl Module for WalletModule {
         http::router(self.cases.clone())
     }
 
-    fn jobs(&self, jobs: &mut JobRegistry, _outbox: &dyn EventRouter) -> Result<(), QueueError> {
+    fn jobs(&self, jobs: &mut JobRegistry, outbox: &dyn EventRouter) -> Result<(), QueueError> {
+        {
+            // WAL-26: a password change flags withdrawals `SECURITY_CHANGE` for 24 h
+            let cases = self.cases.clone();
+            oxb_infra_events::listen(
+                jobs,
+                outbox,
+                NAME,
+                oxb_mod_auth_port::PASSWORD_CHANGED,
+                move |e: oxb_mod_auth_port::PasswordChanged, d| {
+                    let cases = cases.clone();
+                    async move { cases.record_password_change(e, d).await }
+                },
+            )?;
+        }
         {
             let cases = self.cases.clone();
             jobs.register_typed(

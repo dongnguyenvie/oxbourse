@@ -105,6 +105,7 @@ impl UseCases {
             now,
             account_created_at,
             whitelist_changed_at: settings.whitelist_changed_at,
+            password_changed_at: settings.password_changed_at,
             untraded_deposit,
         });
         let dual = dual_required(&net, amounts.amount);

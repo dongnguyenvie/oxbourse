@@ -40,6 +40,7 @@ fn amount(text: &str) -> Result<Amount, DbError> {
 struct SettingsRow {
     whitelist_enabled: bool,
     whitelist_changed_at: Option<DateTime<Utc>>,
+    password_changed_at: Option<DateTime<Utc>>,
 }
 
 impl From<SettingsRow> for WithdrawSettings {
@@ -47,6 +48,7 @@ impl From<SettingsRow> for WithdrawSettings {
         Self {
             whitelist_enabled: r.whitelist_enabled,
             whitelist_changed_at: r.whitelist_changed_at,
+            password_changed_at: r.password_changed_at,
         }
     }
 }
@@ -163,7 +165,8 @@ impl Repository for PgStore {
     async fn settings(&self, conn: Conn<'_>, user_id: Uuid) -> Result<WithdrawSettings, DbError> {
         let mut c = conn.acquire().await?;
         let row: Option<SettingsRow> = sqlx::query_as(
-            "SELECT whitelist_enabled, whitelist_changed_at FROM wallet_withdraw_settings \
+            "SELECT whitelist_enabled, whitelist_changed_at, password_changed_at \
+             FROM wallet_withdraw_settings \
              WHERE user_id = $1",
         )
         .bind(user_id)
@@ -190,7 +193,8 @@ impl Repository for PgStore {
         .await
         .map_err(DbError::from_sqlx)?;
         let row: SettingsRow = sqlx::query_as(
-            "SELECT whitelist_enabled, whitelist_changed_at FROM wallet_withdraw_settings \
+            "SELECT whitelist_enabled, whitelist_changed_at, password_changed_at \
+             FROM wallet_withdraw_settings \
              WHERE user_id = $1 FOR UPDATE",
         )
         .bind(user_id)
@@ -198,6 +202,27 @@ impl Repository for PgStore {
         .await
         .map_err(DbError::from_sqlx)?;
         Ok(row.into())
+    }
+
+    async fn record_password_change(
+        &self,
+        conn: Conn<'_>,
+        user_id: Uuid,
+        at: DateTime<Utc>,
+    ) -> Result<(), DbError> {
+        let mut c = conn.acquire().await?;
+        sqlx::query(
+            "INSERT INTO wallet_withdraw_settings (user_id, password_changed_at, updated_at) \
+             VALUES ($1, $2, $2) ON CONFLICT (user_id) DO UPDATE SET \
+             password_changed_at = GREATEST(wallet_withdraw_settings.password_changed_at, $2), \
+             updated_at = GREATEST(wallet_withdraw_settings.updated_at, $2)",
+        )
+        .bind(user_id)
+        .bind(at)
+        .execute(&mut *c)
+        .await
+        .map_err(DbError::from_sqlx)?;
+        Ok(())
     }
 
     async fn set_whitelist(

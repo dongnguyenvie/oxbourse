@@ -492,3 +492,100 @@ async fn wallet_alert_events_mail_the_wallet_approvers() {
     app.pool().close().await;
     db.drop_database().await;
 }
+
+/// WAL-26, ACC-204: `auth.passwordChanged` (a first password, a change or a removal) flags the
+/// member's withdrawals `SECURITY_CHANGE` for 24 h, through the wallet's listener.
+#[tokio::test]
+async fn a_password_change_flags_withdrawals_as_a_security_change() {
+    let Some(db) = own_db().await else { return };
+    // one build of the modules serves both the routes and the jobs (the guards bind once)
+    let rt = Runtime::build(Config::from_vars(&Vars::from_pairs(pairs(db.url()))).unwrap())
+        .await
+        .unwrap();
+    let mods = modules::build(&rt.deps).unwrap();
+    let settings = oxb_kernel_http::HttpSettings::from_config(&rt.deps.config);
+    let (router, _) = oxb_kernel_http::build_with(
+        &settings,
+        mods.iter().map(|m| m.router()).collect(),
+        mods.iter().filter_map(|m| m.extra_router()).collect(),
+        &oxb_kernel_http::Readiness::new(vec![]),
+    );
+    let mut registry = oxb_infra_queue::JobRegistry::new();
+    for m in &mods {
+        m.jobs(&mut registry, &*rt.outbox).unwrap();
+    }
+    let app = App { router, rt };
+    let workers = app
+        .rt
+        .queue
+        .start(
+            registry,
+            oxb_infra_queue::WorkerConfig {
+                concurrency: 2,
+                shutdown_timeout: Duration::from_secs(2),
+            },
+        )
+        .unwrap();
+    let relay =
+        oxb_infra_events::Relay::new(Arc::clone(&app.rt.outbox), Duration::from_millis(100))
+            .start();
+    sqlx::query(
+        "UPDATE asset_networks SET withdraw_enabled = true, min_withdraw = 1, max_withdraw = NULL \
+         WHERE id = $1::uuid",
+    )
+    .bind(ETH_NETWORK)
+    .execute(app.pool())
+    .await
+    .unwrap();
+    let m = member(&app).await;
+    let ledger = Ledger::new(app.rt.deps.clock.clone());
+    let hot = account(
+        Owner::System("hot_wallet:ETH".to_owned()),
+        WalletType::Funding,
+        Book::Real,
+    );
+    let funding = account(
+        Owner::Member(m.id.parse().unwrap()),
+        WalletType::Funding,
+        Book::Real,
+    );
+    post(&app, &ledger, EntryKind::Deposit, hot, funding, ETH).await;
+    let security = "SECURITY_CHANGE".to_owned();
+    assert!(!withdrawal_flags(&app, &m).await.contains(&security));
+
+    let mut tx = app.rt.deps.db.begin().await.unwrap();
+    app.rt
+        .outbox
+        .publish_json(
+            &mut tx,
+            "auth.passwordChanged",
+            &json!({"userId": m.id, "change": "CHANGED"}),
+        )
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    let mut recorded = false;
+    for _ in 0..200 {
+        let at: Option<chrono::DateTime<chrono::Utc>> = sqlx::query_scalar(
+            "SELECT password_changed_at FROM wallet_withdraw_settings WHERE user_id = $1::uuid",
+        )
+        .bind(&m.id)
+        .fetch_optional(app.pool())
+        .await
+        .unwrap()
+        .flatten();
+        if at.is_some() {
+            recorded = true;
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    assert!(recorded, "the wallet recorded the password change");
+    assert!(withdrawal_flags(&app, &m).await.contains(&security));
+
+    relay.shutdown(Duration::from_secs(2)).await;
+    workers.shutdown().await;
+    drop(mods);
+    app.pool().close().await;
+    db.drop_database().await;
+}

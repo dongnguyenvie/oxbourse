@@ -30,6 +30,7 @@ impl UseCases {
         Ok(WithdrawSettings {
             whitelist_enabled: enabled,
             whitelist_changed_at: Some(now),
+            ..current
         })
     }
 }
