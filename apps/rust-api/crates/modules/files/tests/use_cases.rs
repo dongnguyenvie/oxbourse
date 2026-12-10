@@ -14,7 +14,9 @@ mod cleanup_orphans_job {
 
     #[tokio::test]
     async fn run_cleanup_orphans_idempotent() {
-        let Some(h) = Harness::with_db() else { return };
+        let Some(h) = Harness::with_db().await else {
+            return;
+        };
         let u = h.owner().await;
         let mk = |size| PresignInput {
             filename: "a.png".into(),
@@ -67,6 +69,7 @@ mod cleanup_orphans_job {
         h.cases.run_cleanup_orphans().await.unwrap();
         assert!(h.storage.contains(&claimed.storage_key));
         assert!(h.repo_find(&orphan.id).await.is_none());
+        h.done().await;
     }
 }
 
@@ -99,7 +102,9 @@ mod confirm_file_upload {
 
     #[tokio::test]
     async fn confirm_file_upload_rules() {
-        let Some(h) = Harness::with_db() else { return };
+        let Some(h) = Harness::with_db().await else {
+            return;
+        };
         let u = h.owner().await;
         let other = h.owner().await;
 
@@ -155,6 +160,7 @@ mod confirm_file_upload {
         h.repo_retire(&g.id).await;
         let e = h.cases.confirm_file_upload(&g.id, &u).await.unwrap_err();
         assert_eq!((e.status(), e.code()), (409, codes::FILE_UNAVAILABLE));
+        h.done().await;
     }
 }
 
@@ -182,7 +188,9 @@ mod create_presigned_upload {
 
     #[tokio::test]
     async fn create_presigned_upload_rules() {
-        let Some(h) = Harness::with_db() else { return };
+        let Some(h) = Harness::with_db().await else {
+            return;
+        };
         let u = h.owner().await;
         let c = &h.cases;
         let invalid = |e: oxb_kernel_core::AppError| {
@@ -274,11 +282,14 @@ mod create_presigned_upload {
             60,
             "a request ttl overrides the default"
         );
+        h.done().await;
     }
 
     #[tokio::test]
     async fn presigns_are_limited_per_member_per_hour() {
-        let Some(h) = Harness::with_db() else { return };
+        let Some(h) = Harness::with_db().await else {
+            return;
+        };
         let (me, other) = (h.owner().await, h.owner().await);
         let c = &h.cases;
         // the window is the wall-clock hour: a run across its edge proves nothing
@@ -317,5 +328,6 @@ mod create_presigned_upload {
         )
         .await
         .unwrap();
+        h.done().await;
     }
 }

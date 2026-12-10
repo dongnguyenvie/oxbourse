@@ -1,7 +1,8 @@
-//! The `UseCases` harness of the unit tests (RB-5.12): the real `PgFiles` over `TEST_DATABASE_URL`
-//! (the use cases run on the pool), the in-memory object store and a clock the test moves. Every
-//! test returns when the variable is unset. The clock starts in 2020 so a cleanup run in a test
-//! only ever sees the rows that test made (other suites share the database).
+//! The `UseCases` harness of the unit tests (RB-5.12): the real `PgFiles` on a database of the
+//! test's own (`isolated_db`, next to `TEST_DATABASE_URL`'s), the in-memory object store and a
+//! clock the test moves. Every test returns when the variable is unset. A cleanup run in one test
+//! would retire another's rows on a shared database (OXB-15.38), so each test has its own and
+//! drops it with [`Harness::done`].
 #![allow(dead_code)]
 
 use std::sync::Arc;
@@ -11,7 +12,7 @@ use chrono::{TimeZone, Utc};
 use oxb_kernel_core::Clock;
 use oxb_kernel_db::Db;
 use oxb_kernel_http::Guards;
-use oxb_kernel_testkit::{FixedClock, MemoryStore, db};
+use oxb_kernel_testkit::{FixedClock, IsolatedDb, MemoryStore, isolated_db};
 
 use oxb_mod_files::app::*;
 use oxb_mod_files::infra::PgFiles;
@@ -23,12 +24,23 @@ pub struct Harness {
     pub clock: Arc<FixedClock>,
     pub storage: Arc<MemoryStore>,
     pub repo: Arc<PgFiles>,
+    own: Option<IsolatedDb>,
 }
 
 impl Harness {
-    /// None when `TEST_DATABASE_URL` is unset.
-    pub fn with_db() -> Option<Self> {
-        Some(Self::build(db()?))
+    /// A fresh migrated database of the test's own; None when `TEST_DATABASE_URL` is unset.
+    pub async fn with_db() -> Option<Self> {
+        let own = isolated_db().await?;
+        let mut h = Self::build((*own).clone());
+        h.own = Some(own);
+        Some(h)
+    }
+
+    /// Drops the test's own database.
+    pub async fn done(self) {
+        if let Some(own) = self.own {
+            own.drop_database().await;
+        }
     }
 
     /// No database is reachable: only the paths that never touch it run.
@@ -64,6 +76,7 @@ impl Harness {
             clock,
             storage,
             repo,
+            own: None,
         }
     }
 
