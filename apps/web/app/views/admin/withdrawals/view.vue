@@ -31,7 +31,10 @@ import { Textarea } from '~/shared/ui/textarea';
  * `REQUESTED`; staff approve or reject it with a reason shown to the member. At or above the dual
  * threshold the first approval is recorded and a second, different staff member approves
  * (four-eyes): the first approver sees "awaiting second approver" instead of the buttons; the API
- * refuses the same approver again anyway. Amounts are integer base units shown at the asset scale.
+ * refuses the same approver again anyway. A stuck withdrawal is replaced with a higher fee while
+ * `SIGNING` or `BROADCAST`, or failed with a reason (also while `APPROVED`); the API refuses either
+ * when the transaction may already be mined (WAL-25). Every action asks for confirmation. Amounts
+ * are integer base units shown at the asset scale.
  */
 const { t } = useI18n();
 const errorMessage = useAdminErrorMessage();
@@ -56,7 +59,14 @@ const firstApprovedByMe = (row: AdminWithdrawalRow) =>
   row.dualRequired && !!row.firstApproverId && row.firstApproverId === session.admin?.id;
 const approvals = (row: AdminWithdrawalRow) => `${row.firstApproverId ? 1 : 0}/${row.dualRequired ? 2 : 1}`;
 
-const deciding = ref<{ row: AdminWithdrawalRow; approve: boolean } | null>(null);
+const canReplace = (row: AdminWithdrawalRow) => row.status === 'SIGNING' || row.status === 'BROADCAST';
+const canFail = (row: AdminWithdrawalRow) => row.status === 'APPROVED' || canReplace(row);
+
+type Action = 'approve' | 'reject' | 'replace' | 'fail';
+const needsReason = (action: Action) => action === 'reject' || action === 'fail';
+const destructive = (action: Action) => needsReason(action);
+
+const deciding = ref<{ row: AdminWithdrawalRow; action: Action } | null>(null);
 const reason = ref('');
 const decisionBusy = ref(false);
 const decisionFailure = ref<ApiFailure | null>(null);
@@ -66,20 +76,25 @@ const decisionOpen = computed({
     if (!value) deciding.value = null;
   },
 });
-function startDecision(row: AdminWithdrawalRow, approve: boolean) {
+function startDecision(row: AdminWithdrawalRow, action: Action) {
   reason.value = '';
   decisionFailure.value = null;
-  deciding.value = { row, approve };
+  deciding.value = { row, action };
 }
 const canConfirm = computed(
-  () => !!deciding.value && (deciding.value.approve || reason.value.trim().length > 0),
+  () => !!deciding.value && (!needsReason(deciding.value.action) || reason.value.trim().length > 0),
 );
 async function confirmDecision() {
   if (!deciding.value || !canConfirm.value) return;
+  const { row, action } = deciding.value;
+  const run: Record<Action, () => Promise<ApiFailure | null>> = {
+    approve: () => queue.approve(row.id),
+    reject: () => queue.reject(row.id, reason.value),
+    replace: () => queue.replace(row.id),
+    fail: () => queue.fail(row.id, reason.value),
+  };
   decisionBusy.value = true;
-  decisionFailure.value = deciding.value.approve
-    ? await queue.approve(deciding.value.row.id)
-    : await queue.reject(deciding.value.row.id, reason.value);
+  decisionFailure.value = await run[action]();
   decisionBusy.value = false;
   if (!decisionFailure.value) deciding.value = null;
 }
@@ -146,6 +161,13 @@ async function confirmDecision() {
             >
               {{ w.rejectReason }}
             </div>
+            <div
+              v-if="w.failureReason"
+              class="max-w-48 truncate text-xs text-muted-foreground"
+              :title="w.failureReason"
+            >
+              {{ w.failureReason }}
+            </div>
           </TableCell>
           <TableCell class="whitespace-nowrap text-right">
             <template v-if="w.status === 'REQUESTED'">
@@ -153,14 +175,25 @@ async function confirmDecision() {
                 $t('admin.withdrawals.awaitingSecond')
               }}</span>
               <template v-else>
-                <Button size="sm" variant="outline" class="mr-2" @click="startDecision(w, false)">{{
+                <Button size="sm" variant="outline" class="mr-2" @click="startDecision(w, 'reject')">{{
                   $t('admin.withdrawals.reject')
                 }}</Button>
-                <Button size="sm" @click="startDecision(w, true)">{{
+                <Button size="sm" @click="startDecision(w, 'approve')">{{
                   $t('admin.withdrawals.approve')
                 }}</Button>
               </template>
             </template>
+            <Button
+              v-if="canReplace(w)"
+              size="sm"
+              variant="outline"
+              class="mr-2"
+              @click="startDecision(w, 'replace')"
+              >{{ $t('admin.withdrawals.replace') }}</Button
+            >
+            <Button v-if="canFail(w)" size="sm" variant="destructive" @click="startDecision(w, 'fail')">{{
+              $t('admin.withdrawals.fail')
+            }}</Button>
           </TableCell>
         </TableRow>
       </TableBody>
@@ -176,18 +209,22 @@ async function confirmDecision() {
     <Dialog v-model:open="decisionOpen">
       <DialogContent class="max-w-md">
         <DialogHeader v-if="deciding">
-          <DialogTitle>{{
-            deciding.approve ? $t('admin.withdrawals.approveTitle') : $t('admin.withdrawals.rejectTitle')
-          }}</DialogTitle>
+          <DialogTitle>{{ $t(`admin.withdrawals.${deciding.action}Title`) }}</DialogTitle>
           <DialogDescription>
             <span class="font-mono tabular-nums">{{ amount(deciding.row) }}</span>
             · <span class="font-mono text-xs">{{ shortAddress(deciding.row.address) }}</span>
-            <template v-if="deciding.approve && deciding.row.dualRequired">
+            <template v-if="deciding.action === 'approve' && deciding.row.dualRequired">
               · {{ $t('admin.withdrawals.dualHint') }}</template
             >
+            <span v-if="deciding.action === 'replace'" class="mt-2 block">{{
+              $t('admin.withdrawals.replaceHint')
+            }}</span>
+            <span v-else-if="deciding.action === 'fail'" class="mt-2 block">{{
+              $t('admin.withdrawals.failHint')
+            }}</span>
           </DialogDescription>
         </DialogHeader>
-        <div v-if="deciding && !deciding.approve" class="grid gap-1">
+        <div v-if="deciding && needsReason(deciding.action)" class="grid gap-1">
           <Label for="withdrawal-reason" class="text-xs text-muted-foreground">{{
             $t('admin.withdrawals.reason')
           }}</Label>
@@ -199,12 +236,11 @@ async function confirmDecision() {
             $t('admin.actions.cancel')
           }}</Button>
           <Button
-            :variant="deciding?.approve ? 'default' : 'destructive'"
+            v-if="deciding"
+            :variant="destructive(deciding.action) ? 'destructive' : 'default'"
             :disabled="decisionBusy || !canConfirm"
             @click="confirmDecision"
-            >{{
-              deciding?.approve ? $t('admin.withdrawals.approve') : $t('admin.withdrawals.reject')
-            }}</Button
+            >{{ $t(`admin.withdrawals.${deciding.action}`) }}</Button
           >
         </DialogFooter>
       </DialogContent>
