@@ -13,7 +13,7 @@ impl UseCases {
     /// stored time only moves forward. An event without a valid member id changes nothing.
     pub async fn record_password_change(&self, e: PasswordChanged, d: Delivery) -> JobResult {
         let Ok(member) = Uuid::parse_str(&e.user_id) else {
-            tracing::warn!(user_id = %e.user_id, "wallet: passwordChanged without a member id");
+            tracing::warn!(member_id = %e.user_id, "wallet: passwordChanged without a member id");
             return Ok(());
         };
         self.repo
