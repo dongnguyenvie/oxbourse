@@ -55,6 +55,21 @@ impl Side {
     }
 }
 
+/// The part of a lead fill of `quantity` on `side` that reduces the lead position `before`
+/// (CPY-26): zero for an opening fill, the whole fill for a reducing one, the position for one
+/// that crosses zero. A suspended portfolio's fills are copied for this part only (CPY-50).
+pub fn reducing_part(before: Decimal, side: Side, quantity: Decimal) -> Decimal {
+    let against = match side {
+        Side::Buy => before.is_sign_negative() && !before.is_zero(),
+        Side::Sell => before.is_sign_positive() && !before.is_zero(),
+    };
+    if against {
+        quantity.min(before.abs())
+    } else {
+        Decimal::ZERO
+    }
+}
+
 /// The filters of a perp symbol the sizing needs (FUT-11).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MarketRules {
@@ -351,6 +366,18 @@ mod tests {
 
     fn d(s: &str) -> Decimal {
         s.parse().unwrap()
+    }
+
+    #[test]
+    fn reducing_part_of_a_fill() {
+        // opening: from flat and adding to the position
+        assert_eq!(reducing_part(d("0"), Side::Buy, d("2")), Decimal::ZERO);
+        assert_eq!(reducing_part(d("1"), Side::Buy, d("2")), Decimal::ZERO);
+        assert_eq!(reducing_part(d("-1"), Side::Sell, d("2")), Decimal::ZERO);
+        // reducing, closing and crossing zero
+        assert_eq!(reducing_part(d("3"), Side::Sell, d("2")), d("2"));
+        assert_eq!(reducing_part(d("-2"), Side::Buy, d("2")), d("2"));
+        assert_eq!(reducing_part(d("1.5"), Side::Sell, d("4")), d("1.5"));
     }
 
     fn rules() -> MarketRules {
