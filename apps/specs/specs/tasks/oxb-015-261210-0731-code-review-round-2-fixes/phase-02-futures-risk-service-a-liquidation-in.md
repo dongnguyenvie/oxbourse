@@ -3,18 +3,21 @@ title: "OXB-15.2 Futures risk service: a liquidation in flight is never stuck; n
 id: OXB-15.2
 kind: phase
 plan: OXB-15
-status: todo
+status: done
 area: rust
 model: opus
 brainstorm: no
 priority: P0
-owner:
-branch:
+owner: Dong Nguyen
+branch: task/oxb-15-2
 blocked_by: [OXB-15.1]
 specs: [RSK-24, RSK-28]
 created: 2026-12-10
 updated: "2026-12-10"
 order: 2
+started: "2026-12-10"
+finished: "2026-12-10"
+minutes: 0
 ---
 
 # OXB-15.2 Futures risk service: a liquidation in flight is never stuck; no lock across I/O
@@ -61,3 +64,7 @@ Commit episode state only after its commands are appended (or roll it back on er
 
 ## Notes
 
+## Log
+
+- 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 0m: follow_marks: episode undone when no command went out, unknown close appended again next tick; follow_ends: stored per-shard cursor, an order whose close record is read is freed; lock only around state mutation; RSK-28 Recovery
