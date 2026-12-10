@@ -3,7 +3,7 @@ title: OXB-15.42 Redesign follow-ups
 id: OXB-15.42
 kind: phase
 plan: OXB-15
-status: in-progress
+status: done
 area: web
 model: sonnet
 brainstorm: no
@@ -16,7 +16,8 @@ created: 2026-12-10
 updated: "2026-12-10"
 order: 42
 started: "2026-12-10"
-started_at: "2026-12-10T10:56:43.734Z"
+finished: "2026-12-10"
+minutes: 63
 ---
 
 # OXB-15.42 Redesign follow-ups
@@ -62,13 +63,15 @@ shows them), XUI-10, XUI-15, web-shell *Home*.
 ## Gates
 
 - [x] `pnpm gates:web`, `pnpm check:api:web`, `pnpm lint:spec`, `pnpm check:docs`, `pnpm --filter web test`.
-- [ ] `pnpm gates:rust`: every step passes except `check:deny` (see Notes).
+- [x] `pnpm gates:rust`.
+- [x] DB suites of `oxb_mod_spot`, `oxb_mod_futures`, `oxb_infra_mailer`, `oxb_infra_queue`, `oxb_app`.
 
 ## Notes
 
-`check:deny` fails on RUSTSEC-2026-0665..0669 against `lettre 0.11.25`, already in the lockfile
-before this phase; the upgrade is its own change.
+Merging the plan branch brought a clippy failure in the `oxb_infra_queue` test rig (an unused
+`mut`); fixed here in its own commit.
 
 ## Log
 
 - 2026-12-10 todo → in-progress (Dong Nguyen)
+- 2026-12-10 in-progress → done (Dong Nguyen) in 1h 3m: public 24h stats, trade header figures, futures picker, oxbourse mail
