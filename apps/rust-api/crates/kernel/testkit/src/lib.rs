@@ -81,13 +81,29 @@ impl IsolatedDb {
     /// Closes the pool and drops the database.
     pub async fn drop_database(self) {
         self.db.pool().close().await;
+        // A loaded machine can take longer than the pool's statement timeout to drop a database:
+        // the drop runs on one connection with no timeout, so teardown never fails a passed test.
+        let mut conn = self
+            .admin
+            .pool()
+            .acquire()
+            .await
+            .expect("a connection to drop the isolated database");
+        sqlx::query("SET statement_timeout = 0")
+            .execute(&mut *conn)
+            .await
+            .expect("lift the statement timeout");
         sqlx::query(&format!(
             "DROP DATABASE IF EXISTS {} WITH (FORCE)",
             self.name
         ))
-        .execute(self.admin.pool())
+        .execute(&mut *conn)
         .await
         .expect("drop the isolated database");
+        // the pooled connection goes back with the session setting: reset it
+        let _ = sqlx::query("RESET statement_timeout")
+            .execute(&mut *conn)
+            .await;
     }
 }
 
