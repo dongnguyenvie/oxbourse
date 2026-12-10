@@ -55,7 +55,7 @@ Wave 1 (no blockers): 15.1, 15.6, 15.8, 15.10, 15.13, 15.14, 15.17, 15.29. The d
 | [OXB-15.13](./phase-13-binary-exposure-per-book-one-failing) | Binary: exposure per book; one failing round does not stop settlement | rust | opus | no | — |
 | [OXB-15.14](./phase-14-index-and-feeds-future-dated-ticks) | Index and feeds: future-dated ticks, overflow on feed input, candle range | rust | sonnet | no | — |
 | [OXB-15.15](./phase-15-paper-market-maker-keys-unique-across) | Paper market-maker: keys unique across restarts, hard inventory limit, running position | rust | sonnet | no | OXB-15.13 |
-| [OXB-15.16](./phase-16-rate-limits-on-every-native-order) | Rate limits on every native order operation; compat rate classes | rust | sonnet | no | OXB-15.1, OXB-15.13 |
+| [OXB-15.16](./phase-16-rate-limits-on-every-native-order) | Rate limits on every native order operation; compat rate classes | rust | sonnet | no | OXB-15.1, OXB-15.13, OXB-15.35 |
 | [OXB-15.17](./phase-17-web-spot-ticker-price-scale-rejected) | Web spot: ticker price scale, rejected orders | web | haiku | no | — |
 | [OXB-15.18](./phase-18-web-futures-chart-open-orders-with) | Web futures: chart, open orders with cancel, nav link, live mark, order errors | web | sonnet | no | OXB-15.17 |
 | [OXB-15.19](./phase-19-web-copy-desk-lead-positions-crash) | Web copy desk: lead positions crash, apply as lead, uncaught actions | web | sonnet | no | OXB-15.18 |
@@ -74,6 +74,7 @@ Wave 1 (no blockers): 15.1, 15.6, 15.8, 15.10, 15.13, 15.14, 15.17, 15.29. The d
 | [OXB-15.32](./phase-32-test-regressions-for-the-p0-and) | Test: regressions for the P0 and P1 fixes; workspace tests green | test | opus | no | OXB-15.1, OXB-15.2, OXB-15.3, OXB-15.4, OXB-15.5, OXB-15.6, OXB-15.7, OXB-15.8, OXB-15.9, OXB-15.10, OXB-15.11, OXB-15.12, OXB-15.13, OXB-15.14, OXB-15.15, OXB-15.16, OXB-15.17, OXB-15.18, OXB-15.19, OXB-15.20, OXB-15.21, OXB-15.22, OXB-15.23, OXB-15.24, OXB-15.25, OXB-15.26, OXB-15.27, OXB-15.28, OXB-15.29, OXB-15.30, OXB-15.31 |
 | [OXB-15.33](./phase-33-candles-split-index-and-spot-streams) | Candles: separate index and spot-trade candle streams on the server; web drops the volume filter | rust | sonnet | no | — |
 | [OXB-15.34](./phase-34-fix-core-enum-generator) | Generators: fix the core:enum generator | core | sonnet | no | — |
+| [OXB-15.35](./phase-35-fix-spot-bearer-order-path-skips) | Fix: spot: bearer order path skips the consent check | rust | haiku | no | — |
 <!-- phases:end -->
 
 ## Success criteria
