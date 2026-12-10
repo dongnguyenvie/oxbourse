@@ -6,7 +6,7 @@ import { useRealtimeEvent } from '~/core/api/realtime';
 import { useErrorMessage } from '~/core/api/composables/use-error-message';
 import { ROUTES } from '~/core/navigation/routes';
 import { CandleChart } from '~/features/chart';
-import { OrderBookPanel, RecentTradesPanel, useTicker } from '~/features/spot-market';
+import { OrderBookPanel, RecentTradesPanel, useIndexPrice, useTicker } from '~/features/spot-market';
 import {
   SpotOrderForm,
   SpotOrdersTabs,
@@ -24,6 +24,7 @@ import { Badge } from '~/shared/ui/badge';
 import { Button } from '~/shared/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~/shared/ui/select';
 import { Skeleton } from '~/shared/ui/skeleton';
+import { withSelected } from '~/shared/utils/with-selected';
 
 /**
  * XUI-4: the spot screen. Trade grid `[chart 1fr | book 288 | form 304]` with the order tabs
@@ -38,14 +39,18 @@ const markets = useSpotMarkets();
 const wallet = useWallet();
 const orders = useSpotOrders(() => props.symbol);
 const side = ref<OrderSide>('BUY');
-// The header price follows `ticker.<symbol>` (MKD-25); the REST price shows until the first frame.
-
+const options = computed(() => withSelected(markets.symbols.value, props.symbol));
 const market = computed(() => markets.market(props.symbol));
 const scale = computed(() => ({
   tickSize: market.value?.tickSize ?? '1',
   lotSize: market.value?.stepSize ?? '1',
 }));
 const ticker = useTicker(toRef(props, 'symbol'), scale);
+const indexPrice = useIndexPrice(toRef(props, 'symbol'), scale);
+// XUI-4: the header follows `ticker.<symbol>` (MKD-25), the REST price until its first frame, and
+// the index price while the market has not traded.
+const lastPrice = computed(() => ticker.last.value ?? market.value?.lastPrice ?? null);
+const showsIndex = computed(() => lastPrice.value === null && indexPrice.value !== null);
 
 function fundsOf(assetId: string | undefined): AssetFunds | null {
   const asset = wallet.assets.value.find((a) => a.id === assetId);
@@ -119,15 +124,14 @@ function jumpToForm(next: OrderSide) {
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem v-for="s in markets.symbols.value" :key="s" :value="s">{{ s }}</SelectItem>
-          <SelectItem v-if="!markets.symbols.value.includes(symbol)" :value="symbol">{{ symbol }}</SelectItem>
+          <SelectItem v-for="s in options" :key="s" :value="s">{{ s }}</SelectItem>
         </SelectContent>
       </Select>
       <template v-if="market">
-        <span class="font-mono text-lg font-semibold tabular-nums">{{
-          ticker.last.value ?? market.lastPrice ?? '—'
+        <span class="font-mono text-lg font-semibold tabular-nums">{{ lastPrice ?? indexPrice ?? '—' }}</span>
+        <span class="text-xs text-muted-foreground">{{
+          showsIndex ? $t('spotTrade.indexPrice') : $t('spotTrade.lastPrice')
         }}</span>
-        <span class="text-xs text-muted-foreground">{{ $t('spotTrade.lastPrice') }}</span>
         <Badge v-if="market.status === 'HALTED'" variant="destructive">{{ $t('spotTrade.halted') }}</Badge>
       </template>
     </header>
