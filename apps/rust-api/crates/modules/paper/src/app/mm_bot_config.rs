@@ -51,8 +51,6 @@ impl MmConfig {
         get: impl Fn(&str) -> Option<String>,
         app_env: &str,
     ) -> Result<Self, ConfigError> {
-        // An empty value (`MM_MEMBER_ID=` as .env.example ships it) counts as unset.
-        let get = |k: &str| get(k).filter(|v| !v.trim().is_empty());
         let flag = |k: &str| get(k).is_some_and(|v| v.eq_ignore_ascii_case("true") || v == "1");
         let num = |k: &str, d: &str| -> Result<String, ConfigError> {
             Ok(get(k).unwrap_or_else(|| d.to_owned()))
