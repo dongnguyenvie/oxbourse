@@ -65,7 +65,7 @@ test('settings set or change the password; the email change needs codes (WEB-76)
   assert.match(settings, /withStepUp\(\(\) => setPassword\(\{ password \}\)\)/);
   assert.match(settings, /changePassword\(\{ currentPassword, newPassword \}\)/);
   const column = read('app/views/app/settings/index/account-column.vue');
-  assert.match(column, /<Button v-if="emailCode"/);
+  assert.match(column, /<Button\s+v-if="emailCode"/);
   assert.match(column, /emit\('editPassword'\)/);
 });
 
