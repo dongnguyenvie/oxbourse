@@ -38,6 +38,7 @@ const rounds = useBinaryRounds(() => code.value);
 const orders = useBinaryOrders(
   () => account.book.value,
   () => void account.refresh(),
+  () => rounds.rounds.value,
 );
 
 const strike = computed(() => {

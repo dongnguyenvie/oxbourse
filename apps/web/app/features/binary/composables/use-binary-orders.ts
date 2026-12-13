@@ -2,7 +2,8 @@ import { ref, watch } from 'vue';
 import { listMyBinaryOrders } from '~/core/api/__generated__/member/binary/binary';
 import { errorFailure, type ApiFailure } from '~/core/api/api-errors';
 import { useRealtimeEvent } from '~/core/api/realtime';
-import type { BinaryBook, BinaryOrderRow } from '../binary-types';
+import { followRound } from '../binary-merge';
+import type { BinaryBook, BinaryOrderRow, BinaryRoundRow } from '../binary-types';
 
 const PAGE = 20;
 
@@ -15,9 +16,15 @@ const byCreatedDesc = (a: BinaryOrderRow, b: BinaryOrderRow) =>
 /**
  * XUI-3: the member's binary orders of the active book, newest first. Placed and settled orders
  * arrive on `binary.order` (BIN-25); a gap in `seq` or a reconnect refetches (XAP-21). `onChange`
- * runs after every frame of this book, so the balance can follow the result.
+ * runs after every frame of this book, so the balance can follow the result. `rounds` are the
+ * screen's live rounds: their lock and settle frames fill the round status and prices of the
+ * orders, since no `binary.order` is sent at lock (BIN-25, XUI-26).
  */
-export function useBinaryOrders(book: () => BinaryBook, onChange?: () => void) {
+export function useBinaryOrders(
+  book: () => BinaryBook,
+  onChange?: () => void,
+  rounds?: () => BinaryRoundRow[],
+) {
   const orders = ref<BinaryOrderRow[]>([]);
   const loading = ref(false);
   const failure = ref<ApiFailure | null>(null);
@@ -31,7 +38,7 @@ export function useBinaryOrders(book: () => BinaryBook, onChange?: () => void) {
     try {
       const page = await listMyBinaryOrders({ book: book(), first: PAGE });
       if (mine !== generation) return;
-      orders.value = page.data ?? [];
+      orders.value = follow(page.data ?? []);
     } catch (e) {
       if (mine !== generation) return;
       failure.value = errorFailure(e);
@@ -40,11 +47,25 @@ export function useBinaryOrders(book: () => BinaryBook, onChange?: () => void) {
     }
   }
 
+  /** Brings the orders up to the live rounds; leaves the list as is when nothing moved. */
+  function follow(list: BinaryOrderRow[]): BinaryOrderRow[] {
+    const live = rounds?.() ?? [];
+    if (!live.length) return list;
+    let changed = false;
+    const next = list.map((order) => {
+      const round = live.find((r) => r.id === order.roundId);
+      const followed = round ? followRound(order, round) : order;
+      if (followed !== order) changed = true;
+      return followed;
+    });
+    return changed ? next : list;
+  }
+
   /** Puts a locally known order (the answer of `placeBinaryOrder`) into the list. */
   function upsert(order: BinaryOrderRow) {
     const next = orders.value.filter((o) => o.id !== order.id);
     next.push(order);
-    orders.value = next.sort(byCreatedDesc).slice(0, PAGE);
+    orders.value = follow(next.sort(byCreatedDesc).slice(0, PAGE));
   }
 
   useRealtimeEvent(
@@ -65,6 +86,11 @@ export function useBinaryOrders(book: () => BinaryBook, onChange?: () => void) {
   );
 
   watch(book, () => void refresh(), { immediate: true });
+  if (rounds) {
+    watch(rounds, () => {
+      orders.value = follow(orders.value);
+    });
+  }
 
   return { orders, loading, failure, refresh, upsert };
 }
