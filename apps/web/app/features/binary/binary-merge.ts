@@ -20,6 +20,40 @@ interface Mergeable {
 const larger = (a: string, b: string) => (BigInt(a) > BigInt(b) ? a : b);
 const rank = (status: string) => RANK[status as `${BinaryRoundStatus}`] ?? 0;
 
+interface RoundOfOrder {
+  roundId: string;
+  roundStatus?: string | null;
+  openPrice?: string | null;
+  closePrice?: string | null;
+}
+
+interface RoundFrame {
+  id: string;
+  status: string;
+  openPrice?: string | null;
+  closePrice?: string | null;
+}
+
+/**
+ * XUI-26: no `binary.order` is sent when a round locks (BIN-25), so an order takes its round's
+ * status and prices from the round frame. Returns the order unchanged (same object) when the
+ * frame is of another round or would move the round back (BIN-19).
+ */
+export function followRound<T extends RoundOfOrder>(order: T, round: RoundFrame): T {
+  if (order.roundId !== round.id) return order;
+  if (order.roundStatus && rank(round.status) < rank(order.roundStatus)) return order;
+  const openPrice = round.openPrice ?? order.openPrice ?? null;
+  const closePrice = round.closePrice ?? order.closePrice ?? null;
+  if (
+    order.roundStatus === round.status &&
+    order.openPrice === openPrice &&
+    order.closePrice === closePrice
+  ) {
+    return order;
+  }
+  return { ...order, roundStatus: round.status, openPrice, closePrice };
+}
+
 /**
  * BIN-25: frames of concurrent changes may arrive out of order. The round never moves back to an
  * earlier status, and its totals never drop (a stake cannot be cancelled, BIN-11).
