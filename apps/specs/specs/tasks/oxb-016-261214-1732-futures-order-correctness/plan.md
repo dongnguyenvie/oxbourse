@@ -21,6 +21,10 @@ with the gateway and ledger. Members must not be told that a rejected close succ
 from a valid reduction by an invented initial margin, or select 100% without reserving fees.
 Evidence and verification limits: [review](./review).
 
+The follow-up product research is recorded below and in [review](./review). Its recommendations
+do not add implementation work to these five phases: finish correctness before extending the
+futures screen's information and position-management features.
+
 ## Spec
 
 - [Futures and risk](/specs/oxbourse/futures): FUT-4, FUT-9, FUT-12, FUT-13, FUT-21;
@@ -105,6 +109,50 @@ promises. Existing generators and structure gates suffice; this introduces no st
   attempt after a timeout. A deliberate retry after a resolved terminal outcome is distinguished.
 - The snapshot migration is additive. Never edit an applied migration or invent historic input.
 - Future implementation is coordinated on `plan/oxb-16`; this planning change deploys no product.
+- Owner instruction after the initial planning commit: edit planning files only when requested;
+  do not create another commit, push, sync, start workers or deploy without an explicit request
+  for that action. Task workflow instructions do not override this instruction.
+
+## Research-backed follow-up priorities
+
+Research date: 2026-12-14. The assessment combines official exchange documentation with the local
+source, for Oxbourse's educational/self-hosted web scope. Feature presence on another venue is
+evidence of a workflow, not proof of Oxbourse user demand; no usage analytics, interviews or live
+deployment checks were collected. Detailed sources and counterexamples are in [review](./review).
+
+### Next delivery after OXB-16: history and price/funding context
+
+| Capability | Minimum useful scope | Existing support and remaining work |
+|---|---|---|
+| Order History and Trade History | Per-symbol member orders and fills, pagination, status/rejection reason, execution prices, fees and realized PnL; link a fill to its order | `listFuturesOrderHistory` and `listFuturesMyTrades` already exist. Primarily web integration; do not present per-fill realized PnL as a fully reconciled position result including funding. |
+| Price context | Last, mark and index clearly distinguished; identify the chart as index candles and identify the TP/SL trigger source; expose missing/stale/degraded data | `MarkTick::to_json` already emits indexPrice, atMs and degraded, while `useFuturesLive` only consumes markPrice. Add frontend consumption and states without changing price/risk formulas. |
+| Funding context | Next funding time/countdown, settled funding history, and a clearly labelled estimate only when its actual source is exposed | `listFuturesFundingRates` provides history and nextFundingTime. `FundingFeed::estimate` exists internally, but neither the current native history response nor the actual mark frame exposes that estimate. Reconcile spec/contract and add a supported source before displaying an estimated rate. |
+
+XUI-5 already calls for index/funding context. The actual mark payload and the broader MKD-25
+description differ, so follow-up specification must describe the implemented fields accurately.
+An old settled rate is never relabelled as the next estimated rate, and a missing rate is not zero.
+
+### Subsequent delivery: manage TP/SL on open positions
+
+Show existing protection and allow a member to add, remove or update TP/SL from a position row.
+Keep the current MARK/LAST triggers and reduce-only/hedge rules. The backend already supports
+standalone TP/SL order types and cancellation; a safe replacement/update flow still needs an exact
+contract. Do not describe cancel-then-create as atomic or leave failed replacement behavior undefined.
+Define position changes, partial fills, OCO sibling behavior and failed updates before implementation.
+
+### Deferred until user evidence justifies them
+
+| Capability | Decision and reason |
+|---|---|
+| Dedicated partial-close controls | Useful for active position management, but not a first-release requirement. OKX Simple X-Perps omits manual partial closes; that is a counterexample to universal necessity, not a contract model for Oxbourse. Validate demand for quantity/25/50/75/100% controls. |
+| PnL/ROI/target-price calculator | Optional planning tool. OXB-16's admission/cost preview has priority; a calculator must declare its fee/funding assumptions and is not a substitute for that preview. |
+| Chart overlays and dragging orders/TP/SL | Clear source/trigger labels come first. Read-only overlays may follow; chart-based mutations add synchronization/error cases. Switching to perp trade candles requires an explicit change to MKD-30/XUI-23 and the data path. |
+| Trailing stop, reverse position and advanced execution types | No current Oxbourse user evidence justifies adding these to this effort. Trailing stop is explicitly outside the existing futures spec. |
+
+The remaining validation is a small user-task study: can a member explain why an order ended,
+reconcile a fill's fee/PnL, identify which price triggers protection, find the next funding time,
+and add/change protection on an existing position? Observe failures and workarounds before promoting
+deferred conveniences into implementation. No user study or telemetry collection is started here.
 
 ## Phases
 
@@ -138,7 +186,10 @@ promises. Existing generators and structure gates suffice; this introduces no st
 
 ## Out of scope
 
-- Funding/index header/countdown, chart-source changes, redesign and new order types.
+- History tabs, funding/index header/countdown and position TP/SL management are follow-up work
+  as prioritized above; they are not added to OXB-16's five implementation/test phases.
+- Dedicated partial-close controls, calculator, chart overlays/dragging, chart-source changes,
+  redesign and new order types.
 - New engines, PnL/funding/liquidation formula changes and certification of the whole exchange.
 - Spot, binary, copy trading, chain/wallet features and OXB-2.16 shutdown work.
 - Production data operations, deployment, dependency upgrades and load/performance projects.
@@ -150,3 +201,5 @@ promises. Existing generators and structure gates suffice; this introduces no st
 - The initial review did not run database or crash/replay suites. Phase 5 records commands,
   environment, skips and results rather than treating task statuses as proof.
 - New defects become fix phases, not quiet expansion of a dispatched ticket.
+- Follow-up capability priorities are a research recommendation. Their DTOs, acceptance criteria,
+  task IDs and estimates are not yet an implementation plan; create scoped tasks after OXB-16.
