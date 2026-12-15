@@ -50,7 +50,6 @@ export type PerpIssue =
   | 'LOT_OFF'
   | 'BELOW_MINIMUM'
   | 'LEVERAGE_OFF'
-  | 'NOT_ENOUGH'
   | 'STOP_REQUIRED'
   | 'STOP_TICK_OFF'
   | 'TP_TICK_OFF'

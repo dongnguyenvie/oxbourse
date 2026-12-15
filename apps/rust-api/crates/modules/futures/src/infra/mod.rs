@@ -9,6 +9,7 @@ pub mod accounts;
 pub mod compat;
 pub mod hedge;
 pub mod margin_type;
+pub mod order_request;
 
 // ---- Markets (FUT-1, FUT-11).
 
@@ -184,6 +185,8 @@ pub struct NewOrderRow<'a> {
     /// The deadline a gateway order's place command carries (FUT-12); `None` for an order stored
     /// `untriggered` (FUT-18).
     pub place_deadline: Option<DateTime<Utc>>,
+    /// The canonical original request of a gateway order (XAP-40); `None` for an attached TP/SL.
+    pub original_request: Option<serde_json::Value>,
 }
 
 /// The next engine order id.
@@ -200,9 +203,9 @@ pub async fn insert_order(tx: &mut Tx<'_>, o: &NewOrderRow<'_>) -> Result<(), Db
         "INSERT INTO futures_orders (id, member_id, symbol, side, type, time_in_force, price, \
          quantity, reduce_only, leverage, margin_price_ticks, client_order_id, idempotency_key, \
          hold_amount, shard, created_at, updated_at, status, stop_price, working_type, \
-         close_position, parent_order_id, position_side, place_deadline) \
+         close_position, parent_order_id, position_side, place_deadline, original_request) \
          VALUES ($1, $2, $3, $4, $5, $6, $7::numeric, $8::numeric, $9, $10, $11, $12, $13, \
-         $14::numeric, $15, $16, $16, $17, $18::numeric, $19, $20, $21, $22, $23)",
+         $14::numeric, $15, $16, $16, $17, $18::numeric, $19, $20, $21, $22, $23, $24)",
     )
     .bind(o.id)
     .bind(o.member_id)
@@ -227,6 +230,7 @@ pub async fn insert_order(tx: &mut Tx<'_>, o: &NewOrderRow<'_>) -> Result<(), Db
     .bind(o.parent_order_id)
     .bind(o.position_side)
     .bind(o.place_deadline)
+    .bind(o.original_request.as_ref())
     .execute(tx.executor())
     .await
     .map(|_| ())
@@ -1371,6 +1375,17 @@ pub async fn untriggered_of_member(
     .fetch_all(tx.executor())
     .await
     .map_err(DbError::from_sqlx)
+}
+
+/// Makes the transaction one consistent snapshot (REPEATABLE READ): every read of it sees the
+/// state of its first read. It must be the transaction's first statement. The preview rolls the
+/// transaction back (FUT-28), so what a read creates on the way (a wallet row) is not kept.
+pub async fn read_snapshot(tx: &mut Tx<'_>) -> Result<(), DbError> {
+    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+        .execute(tx.executor())
+        .await
+        .map(|_| ())
+        .map_err(DbError::from_sqlx)
 }
 
 /// Whether the member holds an untriggered TP/SL of `order_type` on the position of a side

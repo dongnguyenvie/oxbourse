@@ -38,15 +38,30 @@ pub struct PlaceFuturesOrderInput {
     pub idempotency_key: String,
 }
 
+impl PlaceFuturesOrderInput {
+    /// The canonical original request (XAP-40) of this input; `asked_reduce_only` is the caller's
+    /// `reduceOnly` before hedge mode derives it.
+    fn original(&self, asked_reduce_only: bool, side: PositionSide) -> serde_json::Value {
+        infra::order_request::canonical(
+            &self.symbol,
+            &self.request,
+            asked_reduce_only,
+            side,
+            self.client_order_id.as_deref(),
+        )
+    }
+}
+
 fn text(d: Option<Decimal>) -> Option<String> {
     d.map(|d| d.normalize().to_string())
 }
 
-/// Whether a stored order is the same request as `input` on `side` (XAP-2, RSK-53), its attached
-/// TP/SL stop prices (`attached`: the stored take-profit and stop-loss, FUT-8) included. A
-/// reduce-only `limit` / `market` order may have been resized down (FUT-9), so its quantity is not
-/// compared.
-fn same_request(
+/// Whether a legacy order (stored before the canonical original request, XAP-40) is the same
+/// request as `input` on `side` (XAP-2, RSK-53), its attached TP/SL stop prices (`attached`: the
+/// stored take-profit and stop-loss, FUT-8) included. Its stored quantity is the admitted one, so
+/// an original that admission clipped does not compare equal: it conflicts and is never turned
+/// into a new attempt.
+fn same_legacy_request(
     row: &OrderRow,
     input: &PlaceFuturesOrderInput,
     side: PositionSide,
@@ -62,7 +77,6 @@ fn same_request(
         }
         _ => None,
     };
-    let resized = r.reduce_only && !r.order_type.is_conditional();
     let quantity = if r.close_position {
         Some(Decimal::ZERO)
     } else {
@@ -77,7 +91,7 @@ fn same_request(
         && row.working_type.as_deref() == r.watching().map(WorkingType::as_str)
         && row.close_position == r.close_position
         && row.reduce_only == r.is_reduce_only()
-        && (resized || row.quantity.parse::<Decimal>().ok() == quantity)
+        && row.quantity.parse::<Decimal>().ok() == quantity
         && row.client_order_id == input.client_order_id
         && row.position_side == side.as_str()
         && attached == (r.take_profit_price, r.stop_loss_price)
@@ -89,7 +103,7 @@ fn same_request(
 /// conditional order, `closePosition` and attached TP/SL work on the side's position (FUT-3,
 /// FUT-7, FUT-8): a TP/SL or `closePosition` order that does not close its side is refused by the
 /// admission like any reduce-only order on a flat or same-side position (`REDUCE_ONLY_REJECTED`).
-fn hedge_request(
+pub(super) fn hedge_request(
     request: &mut OrderRequest,
     dual_side: bool,
     asked: Option<PositionSide>,
@@ -151,9 +165,11 @@ impl UseCases {
         position_side: Option<PositionSide>,
     ) -> Result<PlaceFuturesOrder, AppError> {
         let dual_side = infra::hedge::dual_side(self.db.conn(), input.member_id).await?;
+        let asked_reduce_only = input.request.reduce_only;
         let side = hedge_request(&mut input.request, dual_side, position_side)?;
         let input = input;
-        if let Some(found) = self.repeat(&input, side).await? {
+        let original = input.original(asked_reduce_only, side);
+        if let Some(found) = self.repeat(&input, side, &original).await? {
             return Ok(found);
         }
         let market = self.market(&input.symbol).await?;
@@ -169,12 +185,19 @@ impl UseCases {
         }
         if r.order_type.is_conditional() {
             let (id, _) = match self
-                .insert_with_hold(&input, &market, shard, checked, (dual_side, side), None)
+                .insert_with_hold(
+                    &input,
+                    &market,
+                    shard,
+                    checked,
+                    (dual_side, side),
+                    (None, &original),
+                )
                 .await
             {
                 Ok(placed) => placed,
                 Err(Insert::Failed(e)) => return Err(e),
-                Err(Insert::Taken) => return self.on_taken(&input, side).await,
+                Err(Insert::Taken) => return self.on_taken(&input, side, &original).await,
             };
             let order: FuturesOrder = infra::order(self.db.conn(), input.member_id, id)
                 .await?
@@ -197,13 +220,13 @@ impl UseCases {
                 shard,
                 checked,
                 (dual_side, side),
-                Some(deadline),
+                (Some(deadline), &original),
             )
             .await
         {
             Ok(placed) => placed,
             Err(Insert::Failed(e)) => return Err(e),
-            Err(Insert::Taken) => return self.on_taken(&input, side).await,
+            Err(Insert::Taken) => return self.on_taken(&input, side, &original).await,
         };
         let order_id = u64::try_from(id).map_err(AppError::internal)?;
         let order = EngineOrder {
@@ -308,23 +331,32 @@ impl UseCases {
         &self,
         input: &PlaceFuturesOrderInput,
         side: PositionSide,
+        original: &serde_json::Value,
     ) -> Result<Option<PlaceFuturesOrder>, AppError> {
         let Some(row) =
             infra::order_by_key(self.db.conn(), input.member_id, &input.idempotency_key).await?
         else {
             return Ok(None);
         };
-        // the attached TP/SL are stored under the key with `:tp` / `:sl` (FUT-8)
-        let mut attached = [None, None];
-        for (slot, suffix) in attached.iter_mut().zip(["tp", "sl"]) {
-            let key = format!("{}:{suffix}", input.idempotency_key);
-            *slot = infra::order_by_key(self.db.conn(), input.member_id, &key)
-                .await?
-                .filter(|child| child.parent_order_id == Some(row.id))
-                .and_then(|child| child.stop_price)
-                .and_then(|p| p.parse::<Decimal>().ok());
-        }
-        if !same_request(&row, input, side, (attached[0], attached[1])) {
+        // XAP-40: a new order is compared with its canonical original request, a legacy one with
+        // its stored fields
+        let same =
+            if let Some(stored) = infra::order_request::stored(self.db.conn(), row.id).await? {
+                &stored == original
+            } else {
+                // the attached TP/SL are stored under the key with `:tp` / `:sl` (FUT-8)
+                let mut attached = [None, None];
+                for (slot, suffix) in attached.iter_mut().zip(["tp", "sl"]) {
+                    let key = format!("{}:{suffix}", input.idempotency_key);
+                    *slot = infra::order_by_key(self.db.conn(), input.member_id, &key)
+                        .await?
+                        .filter(|child| child.parent_order_id == Some(row.id))
+                        .and_then(|child| child.stop_price)
+                        .and_then(|p| p.parse::<Decimal>().ok());
+                }
+                same_legacy_request(&row, input, side, (attached[0], attached[1]))
+            };
+        if !same {
             return Err(errors::order_key_reused());
         }
         let order = FuturesOrder::from(row);
@@ -342,7 +374,7 @@ impl UseCases {
         shard: u32,
         checked: Checked,
         (dual_side, position_side): (bool, PositionSide),
-        place_deadline: Option<DateTime<Utc>>,
+        (place_deadline, original): (Option<DateTime<Utc>>, &serde_json::Value),
     ) -> Result<(i64, u64), Insert> {
         let spec = risk_spec(market)?;
         let mut tx = self.db.begin().await.map_err(AppError::from)?;
@@ -454,6 +486,7 @@ impl UseCases {
                 position_side: position_side.as_str(),
                 now: self.clock.now(),
                 place_deadline,
+                original_request: Some(original.clone()),
             },
         )
         .await
@@ -491,8 +524,9 @@ impl UseCases {
         &self,
         input: &PlaceFuturesOrderInput,
         side: PositionSide,
+        original: &serde_json::Value,
     ) -> Result<PlaceFuturesOrder, AppError> {
-        if let Some(found) = self.repeat(input, side).await? {
+        if let Some(found) = self.repeat(input, side, original).await? {
             return Ok(found);
         }
         Err(invalid(
@@ -638,6 +672,7 @@ impl UseCases {
                 position_side: position_side.as_str(),
                 now: self.clock.now(),
                 place_deadline: None,
+                original_request: None,
             },
         )
         .await?;

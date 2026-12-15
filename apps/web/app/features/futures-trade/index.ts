@@ -16,6 +16,6 @@ export { useFuturesLive } from './composables/use-futures-live';
 export { useFuturesModes } from './composables/use-futures-modes';
 export { useFuturesOpenOrders } from './composables/use-futures-open-orders';
 export { usePerpMarkets } from './composables/use-perp-markets';
-export { indexSymbolOf } from './futures-rules';
+export { indexSymbolOf, rejectReasonKey } from './futures-rules';
 export { fetchPerpDepth } from './futures-trade-api';
 export type { PerpMarket, PerpSide, SettleFunds } from './futures-trade-types';
