@@ -2802,3 +2802,348 @@ async fn position_margin_reconciles_with_zero_drift_through_its_life() {
     );
     assert_eq!(drift_of_asset(&h).await, none, "closed");
 }
+
+// ---- OXB-16: preview, fee-only closes and the original request of a retry --------------------
+
+fn limit_request(side: Side, price: &str, qty: &str, reduce_only: bool) -> OrderRequest {
+    OrderRequest {
+        side,
+        order_type: OrderType::Limit,
+        time_in_force: Some(TimeInForce::Gtc),
+        price: Some(dec(price)),
+        quantity: Some(dec(qty)),
+        reduce_only,
+        stop_price: None,
+        working_type: None,
+        close_position: false,
+        take_profit_price: None,
+        stop_loss_price: None,
+    }
+}
+
+impl H {
+    async fn preview(
+        &self,
+        member: Uuid,
+        request: OrderRequest,
+        percent: Option<u8>,
+        leverage: u32,
+    ) -> oxb_mod_futures::app::PreviewFuturesOrder {
+        self.cases
+            .preview_futures_order(oxb_mod_futures::app::PreviewFuturesOrderInput {
+                member_id: member,
+                symbol: self.symbol.clone(),
+                request,
+                quantity_percent: percent,
+                leverage,
+                position_side: None,
+            })
+            .await
+            .unwrap()
+    }
+
+    async fn place_request(
+        &self,
+        member: Uuid,
+        request: OrderRequest,
+        key: &str,
+    ) -> Result<oxb_mod_futures::app::FuturesOrder, AppError> {
+        let placed = self
+            .cases
+            .place_futures_order(PlaceFuturesOrderInput {
+                member_id: member,
+                symbol: self.symbol.clone(),
+                request,
+                client_order_id: None,
+                idempotency_key: key.to_owned(),
+            })
+            .await?;
+        Ok(placed.order)
+    }
+
+    /// Rows a member owns in the futures tables, to prove a read creates none.
+    async fn futures_rows(&self, member: Uuid) -> i64 {
+        let member = member.to_string();
+        let mut total = 0;
+        for table in [
+            "futures_orders",
+            "futures_positions",
+            "futures_position_modes",
+            "futures_leverage_settings",
+            "futures_margin_settings",
+        ] {
+            let exists = fetch_i64(
+                &self.db,
+                "SELECT COUNT(*)::bigint FROM information_schema.tables WHERE table_name = $1",
+                &[Arg::from(table)],
+            )
+            .await;
+            if exists == 0 {
+                continue;
+            }
+            total += fetch_i64(
+                &self.db,
+                &format!("SELECT COUNT(*)::bigint FROM {table} WHERE member_id = $1::uuid"),
+                &[Arg::from(&member)],
+            )
+            .await;
+        }
+        total
+    }
+
+    async fn ledger_entries_total(&self) -> i64 {
+        fetch_i64(
+            &self.db,
+            "SELECT COUNT(*)::bigint FROM ledger_postings WHERE asset_id = $1::uuid",
+            &[Arg::from(&self.asset.to_string())],
+        )
+        .await
+    }
+
+    async fn orders_of(&self, member: Uuid) -> i64 {
+        fetch_i64(
+            &self.db,
+            "SELECT COUNT(*)::bigint FROM futures_orders WHERE member_id = $1::uuid",
+            &[Arg::from(&member.to_string())],
+        )
+        .await
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_preview_matches_the_gateway_hold_and_changes_nothing() {
+    // FUT-27, FUT-28, RSK-7: one buy of 1 at 49 000, 10×: margin 4 900 + fee 24.5
+    let Some(mut h) = harness().await else { return };
+    let a = h.member(20_000).await;
+    h.set_mark(50_000);
+    let rows = h.futures_rows(a).await;
+    let entries = h.ledger_entries_total().await;
+    let free = h.available(a).await;
+    let ask = limit_request(Side::Buy, "49000", "1", false);
+
+    for _ in 0..3 {
+        let q = h.preview(a, ask.clone(), None, 10).await;
+        assert!(q.eligible, "{:?}", q.refusal_code);
+        assert_eq!(q.admitted_quantity, dec("1"));
+        assert_eq!(q.initial_margin, dec("4900"));
+        assert_eq!(q.fee_reserve, dec("24.5"));
+        assert_eq!(q.total_required, dec("4924.5"));
+    }
+    // a read: no order, hold, position, setting or ledger entry; a first-time member included
+    assert_eq!(h.futures_rows(a).await, rows);
+    assert_eq!(h.ledger_entries_total().await, entries);
+    assert_eq!(h.available(a).await, free);
+    assert_eq!(h.orders_of(a).await, 0);
+
+    // the gateway holds exactly what the preview said
+    let order = h
+        .place_request(a, ask, &Uuid::new_v4().to_string())
+        .await
+        .unwrap();
+    h.settle().await;
+    assert_eq!(h.order(order.id).await, ("new".into(), 4_924_500_000, 10));
+    assert_eq!(h.locked(a).await, 4_924_500_000);
+    assert_eq!(h.available(a).await, free - 4_924_500_000);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_percentage_is_the_largest_size_the_gateway_admits() {
+    // FUT-27: 100 % of 1 000 USDT at 10×: the next lot would not be admitted
+    let Some(mut h) = harness().await else { return };
+    let a = h.member(1_000).await;
+    h.set_mark(50_000);
+    let ask = limit_request(Side::Buy, "49000", "1", false);
+
+    let q = h.preview(a, ask.clone(), Some(100), 10).await;
+    assert!(q.eligible);
+    assert!(q.admitted_quantity > dec("0"));
+    assert!(q.total_required <= dec("1000"));
+    let step = dec("0.001");
+    // the gateway admits the quoted size
+    let fits = h
+        .place_request(
+            a,
+            limit_request(Side::Buy, "49000", &q.admitted_quantity.to_string(), false),
+            &Uuid::new_v4().to_string(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(fits.status.as_str(), "new");
+    // and refuses one lot more on a fresh member of the same funds
+    let b = h.member(1_000).await;
+    let more = (q.admitted_quantity + step).to_string();
+    let err = h
+        .place_request(
+            b,
+            limit_request(Side::Buy, "49000", &more, false),
+            &Uuid::new_v4().to_string(),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(err.code(), "INSUFFICIENT_MARGIN");
+
+    // 0 % and an empty wallet have no affordable size, and say so
+    let none = h.preview(a, ask.clone(), Some(0), 10).await;
+    assert!(!none.eligible);
+    assert_eq!(none.refusal_code.as_deref(), Some("NO_AFFORDABLE_SIZE"));
+    let broke = Uuid::new_v4(); // a first-time member with no wallet
+    let tiny = h.preview(broke, ask, Some(100), 10).await;
+    assert!(!tiny.eligible);
+    assert_eq!(tiny.admitted_quantity, dec("0"));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_reducing_order_needs_only_its_fee() {
+    // FUT-26, RSK-7: A holds 1 long at 50 000 with 5 000 margin and ~975 free; closing needs
+    // no initial margin, only the fee reserve
+    let Some(mut h) = harness().await else { return };
+    let a = h.member(6_000).await;
+    let b = h.member(100_000).await;
+    h.open_pair(a, b).await;
+    assert!(h.available(a).await < 5_000 * USDT);
+
+    let close = limit_request(Side::Sell, "50000", "1", true);
+    let q = h.preview(a, close.clone(), None, 10).await;
+    assert!(q.eligible, "{:?}", q.refusal_code);
+    assert_eq!(q.initial_margin, dec("0"));
+    assert!(q.fee_reserve > dec("0"));
+    assert_eq!(q.reducing_quantity, dec("1"));
+    assert_eq!(q.opening_quantity, dec("0"));
+
+    let order = h
+        .place_request(a, close, &Uuid::new_v4().to_string())
+        .await
+        .unwrap();
+    // the hold is the fee reserve alone
+    assert_eq!(
+        h.order(order.id).await.1,
+        (q.fee_reserve * Decimal::from(USDT)).trunc().mantissa()
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_repeat_is_compared_with_the_original_request_not_the_clipped_order() {
+    // XAP-40: a reduce-only order asked for 5 is clipped to the position of 1; the same key and
+    // the same request repeats the order, another original quantity conflicts
+    let Some(mut h) = harness().await else { return };
+    let (a, b) = (h.member(100_000).await, h.member(100_000).await);
+    h.open_pair(a, b).await;
+    let before = h.orders_of(a).await;
+    let key = Uuid::new_v4().to_string();
+    let asked = limit_request(Side::Sell, "52000", "5", true);
+
+    let first = h.place_request(a, asked.clone(), &key).await.unwrap();
+    assert_eq!(dec(&first.quantity), dec("1"), "clipped to the position");
+    let again = h.place_request(a, asked.clone(), &key).await.unwrap();
+    assert_eq!(again.id, first.id);
+    assert_eq!(h.orders_of(a).await, before + 1);
+
+    // the clipped quantity is not what was asked: sending it with the key is another request
+    let clipped = limit_request(Side::Sell, "52000", "1", true);
+    assert_eq!(
+        h.place_request(a, clipped, &key).await.unwrap_err().code(),
+        "IDEMPOTENCY_CONFLICT"
+    );
+    // so is any other field
+    let other = limit_request(Side::Sell, "52500", "5", true);
+    assert_eq!(
+        h.place_request(a, other, &key).await.unwrap_err().code(),
+        "IDEMPOTENCY_CONFLICT"
+    );
+
+    // the order ends (cancelled by the book filling it away or filled): the repeat still answers
+    let stored = fetch_string(
+        &h.db,
+        "SELECT original_request->>'v' FROM futures_orders WHERE id = $1::bigint",
+        &[Arg::from(&first.id.to_string())],
+    )
+    .await;
+    assert_eq!(stored, "1");
+    h.place(b, Side::Buy, "52000", "1", TimeInForce::Gtc, false)
+        .await
+        .unwrap();
+    h.settle().await;
+    let after = h.place_request(a, asked, &key).await.unwrap();
+    assert_eq!(after.id, first.id);
+    assert_eq!(h.orders_of(a).await, before + 1);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_legacy_order_without_a_snapshot_is_compared_field_by_field() {
+    // XAP-40: a null `original_request` falls back to the stored fields, quantity included
+    let Some(mut h) = harness().await else { return };
+    let a = h.member(100_000).await;
+    h.set_mark(50_000);
+    let key = Uuid::new_v4().to_string();
+    let ask = limit_request(Side::Buy, "49000", "1", false);
+    let first = h.place_request(a, ask.clone(), &key).await.unwrap();
+    exec(
+        &h.db,
+        "UPDATE futures_orders SET original_request = NULL WHERE id = $1::bigint",
+        &[Arg::from(&first.id.to_string())],
+    )
+    .await;
+
+    assert_eq!(
+        h.place_request(a, ask, &key).await.unwrap().id,
+        first.id,
+        "the same fields repeat"
+    );
+    let bigger = limit_request(Side::Buy, "49000", "2", false);
+    assert_eq!(
+        h.place_request(a, bigger, &key).await.unwrap_err().code(),
+        "IDEMPOTENCY_CONFLICT"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn concurrent_requests_with_one_key_book_one_order_and_one_hold() {
+    // XAP-2: two requests racing on a key have one winner, one hold
+    let Some(mut h) = harness().await else { return };
+    let a = h.member(20_000).await;
+    h.set_mark(50_000);
+    let key = Uuid::new_v4().to_string();
+    let ask = limit_request(Side::Buy, "49000", "1", false);
+
+    let (x, y) = tokio::join!(
+        h.place_request(a, ask.clone(), &key),
+        h.place_request(a, ask.clone(), &key)
+    );
+    let ids: Vec<i64> = [x, y]
+        .into_iter()
+        .filter_map(Result::ok)
+        .map(|o| o.id)
+        .collect();
+    assert!(!ids.is_empty());
+    assert!(ids.iter().all(|i| *i == ids[0]));
+    assert_eq!(h.orders_of(a).await, 1);
+    assert_eq!(h.locked(a).await, 4_924_500_000);
+    assert_eq!(h.available(a).await, 20_000 * USDT - 4_924_500_000);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_quote_does_not_bind_the_gateway() {
+    // FUT-28: the balance changes after the quote; admission revalidates, nothing goes negative
+    let Some(mut h) = harness().await else { return };
+    let a = h.member(5_000).await;
+    h.set_mark(50_000);
+    let ask = limit_request(Side::Buy, "49000", "1", false);
+    let q = h.preview(a, ask.clone(), None, 10).await;
+    assert!(q.eligible);
+    // another order takes the collateral
+    h.place_request(
+        a,
+        limit_request(Side::Buy, "49000", "0.5", false),
+        &Uuid::new_v4().to_string(),
+    )
+    .await
+    .unwrap();
+    let before = h.available(a).await;
+    let err = h
+        .place_request(a, ask, &Uuid::new_v4().to_string())
+        .await
+        .unwrap_err();
+    assert_eq!(err.code(), "INSUFFICIENT_MARGIN");
+    assert_eq!(h.available(a).await, before);
+    assert!(before >= 0);
+}
