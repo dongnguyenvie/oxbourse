@@ -13,14 +13,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~
 import { Slider } from '~/shared/ui/slider';
 import { usePlacePerpOrder } from '../composables/use-place-perp-order';
 import { rejectReasonKey } from '../futures-rules';
-import {
-  hasLimitPrice,
-  isStop,
-  marginNeeded,
-  positionSideOf,
-  reducesOnly,
-  sizeForPercent,
-} from '../order-validation';
+import { useOrderPreview } from '../composables/use-order-preview';
+import { hasLimitPrice, isStop, positionSideOf, reducesOnly } from '../order-validation';
+import { previewBody, refusalKey, type SizeIntent } from '../preview-request';
 import type {
   PerpDraft,
   PerpIntent,
@@ -37,8 +32,9 @@ import type {
  * short (sell), limit (GTC, IOC, FOK, post-only), market, stop-market and stop-limit orders (a
  * stop price on the mark or the last price, FUT-18), an attached take-profit and stop-loss (FUT-8),
  * reduce-only (FUT-4) or, in hedge mode, open / close of a position side (RSK-53, XUI-22), a
- * leverage slider up to the market's cap (RSK-10), the margin the order
- * takes and the available futures balance. Every number is a decimal string checked on scaled
+ * leverage slider up to the market's cap (RSK-10), the holds the order takes and the available futures
+ * balance, both from the quote of `previewFuturesOrder` (FUT-27, XUI-34): the form keeps syntax
+ * checks only and sends nothing without a quote of exactly its draft. Every number is a decimal string checked on scaled
  * integers (XUI-7).
  */
 const props = defineProps<{
@@ -73,6 +69,8 @@ const draft = reactive<PerpDraft>({
   stopLoss: '',
 });
 const percent = ref([0]);
+/** XUI-34: the size is a typed quantity or a share of the margin, never both. */
+const size = ref<SizeIntent>({ mode: 'quantity' });
 const leverageModel = computed(() => [draft.leverage]);
 const halted = computed(() => props.market.status === 'HALTED');
 const isLimit = computed(() => hasLimitPrice(draft));
@@ -82,14 +80,33 @@ const available = computed(() =>
     ? `${formatAssetAmount(props.funds.availableMinor, props.funds.scale, props.funds.code)} ${props.funds.code}`
     : '—',
 );
-const needMinor = computed(() => marginNeeded(draft, props.market, props.funds));
 const closing = computed(() => reducesOnly(draft, props.hedge ?? false));
 const sideLabel = computed(() => positionSideOf(draft, true));
-const needText = computed(() =>
-  needMinor.value !== null && props.funds
-    ? `${formatAssetAmount(needMinor.value, props.funds.scale, props.funds.code)} ${props.funds.code}`
-    : '—',
+
+const body = computed(() => previewBody(props.market.symbol, draft, props.hedge === true, size.value));
+// what a quote also depends on: the symbol, the mode, the balance and the open position
+const context = computed(
+  () =>
+    `${props.market.symbol}|${props.hedge === true}|${props.funds?.availableMinor ?? ''}|${props.positionLeverage ?? ''}`,
 );
+const preview = useOrderPreview(
+  body,
+  context,
+  computed(() => props.signedIn),
+);
+const quote = computed(() => preview.quote.value);
+const refusal = computed(() =>
+  quote.value && !quote.value.eligible
+    ? t(`futuresTrade.form.refusals.${refusalKey(quote.value.refusalCode)}`)
+    : null,
+);
+const code = computed(() => props.funds?.code ?? '');
+/** In percent mode the field shows the whole-lot size the quote selected. */
+const shownQuantity = computed(() => {
+  if (size.value.mode === 'quantity') return draft.quantity;
+  const q = quote.value?.admittedQuantity;
+  return q && /[1-9]/.test(q) ? q : '';
+});
 const message = computed(() => futuresError(place.failure.value));
 const issueText = computed(() =>
   place.issue.value
@@ -104,7 +121,6 @@ const issueText = computed(() =>
 
 watch(side, (value) => {
   draft.side = value;
-  percent.value = [0];
   place.reset();
 });
 watch(
@@ -117,6 +133,7 @@ watch(
     draft.stopLoss = '';
     draft.leverage = startLeverage();
     percent.value = [0];
+    size.value = { mode: 'quantity' };
     place.reset();
   },
 );
@@ -136,43 +153,62 @@ watch(
 
 function onKind(value: unknown) {
   draft.kind = value as PerpKind;
-  percent.value = [0];
   place.reset();
 }
 function onIntent(next: PerpIntent) {
   draft.intent = next;
-  percent.value = [0];
   place.reset();
 }
 function onLeverage(value: number[] | undefined) {
   draft.leverage = value?.[0] ?? 1;
   place.reset();
 }
+/** A share of the margin is the size the quote selects (FUT-28); 0 is a typed quantity again. */
 function onSlider(value: number[] | undefined) {
   percent.value = value ?? [0];
-  const size = sizeForPercent(draft, props.market, props.funds, percent.value[0] ?? 0);
-  if (size) draft.quantity = size;
+  const share = percent.value[0] ?? 0;
+  if (share === 0) {
+    size.value = { mode: 'quantity' };
+    draft.quantity = '';
+  } else {
+    size.value = { mode: 'percent', percent: share };
+  }
+}
+/** Typing a quantity ends the share: the two intents never mix (XUI-34). */
+function onQuantity(value: string | number) {
+  size.value = { mode: 'quantity' };
+  percent.value = [0];
+  draft.quantity = String(value);
 }
 
 async function submit() {
+  // no quote of exactly this draft, no order: the old local check is gone (XUI-34)
+  if (!preview.canSubmit.value || !quote.value) return;
+  const sized = size.value.mode === 'percent' ? quote.value.admittedQuantity : draft.quantity;
   const order = await place.submit(
     props.market.symbol,
-    { ...draft },
+    { ...draft, quantity: sized },
     props.market,
-    props.funds,
     props.positionLeverage,
     props.hedge ?? false,
   );
-  if (!order) return;
+  if (!order) {
+    // FUT-28: a leverage change that went through stays; the account shows where it stands
+    if (place.leverageChanged.value !== null) emit('placed');
+    return;
+  }
   place.reset();
   draft.quantity = '';
   draft.takeProfit = '';
   draft.stopLoss = '';
   percent.value = [0];
+  size.value = { mode: 'quantity' };
   // SPT-12: the engine answers 200 with `REJECTED` and a reason; that is not a sent order (XUI-23).
   if (order.status === 'REJECTED') {
     const reason = t(`futuresTrade.form.rejectReasons.${rejectReasonKey(order.rejectReason)}`);
     pushAlert(t('futuresTrade.form.rejected', { reason }), { status: 'error' });
+  } else if (order.status === 'PENDING') {
+    pushAlert(t('futuresTrade.form.pending'), { status: 'info' });
   } else {
     pushAlert(t('futuresTrade.form.placed'), { status: 'success' });
   }
@@ -303,11 +339,12 @@ async function submit() {
         <Label for="perp-qty">{{ $t('futuresTrade.form.quantity', { asset: market.baseCode }) }}</Label>
         <Input
           id="perp-qty"
-          v-model="draft.quantity"
+          :model-value="shownQuantity"
           inputmode="decimal"
           autocomplete="off"
           class="h-9 num"
           :placeholder="market.stepSize"
+          @update:model-value="onQuantity"
         />
       </div>
 
@@ -381,10 +418,61 @@ async function submit() {
       <p class="text-xs text-muted-foreground">{{ $t('futuresTrade.form.tpslHint') }}</p>
 
       <dl class="flex flex-col gap-1 text-xs text-muted-foreground">
-        <div class="flex justify-between">
-          <dt>{{ $t('futuresTrade.form.marginNeeded') }}</dt>
-          <dd class="num">{{ closing ? '0' : needText }}</dd>
-        </div>
+        <template v-if="quote">
+          <div class="flex justify-between" :class="{ 'opacity-60': preview.stale.value }">
+            <dt>{{ $t('futuresTrade.form.quote.initialMargin') }}</dt>
+            <dd class="num">{{ quote.initialMargin }} {{ code }}</dd>
+          </div>
+          <div class="flex justify-between" :class="{ 'opacity-60': preview.stale.value }">
+            <dt>{{ $t('futuresTrade.form.quote.feeReserve') }}</dt>
+            <dd class="num">{{ quote.feeReserve }} {{ code }}</dd>
+          </div>
+          <div
+            v-if="quote.attachedReserve !== '0' && Number(quote.attachedReserve) !== 0"
+            class="flex justify-between"
+            :class="{ 'opacity-60': preview.stale.value }"
+          >
+            <dt>{{ $t('futuresTrade.form.quote.attachedReserve') }}</dt>
+            <dd class="num">{{ quote.attachedReserve }} {{ code }}</dd>
+          </div>
+          <div
+            v-if="Number(quote.leverageTopUp) !== 0"
+            class="flex justify-between"
+            :class="{ 'opacity-60': preview.stale.value }"
+          >
+            <dt>{{ $t('futuresTrade.form.quote.leverageTopUp') }}</dt>
+            <dd class="num">{{ quote.leverageTopUp }} {{ code }}</dd>
+          </div>
+          <div
+            class="flex justify-between font-semibold text-foreground"
+            :class="{ 'opacity-60': preview.stale.value }"
+          >
+            <dt>{{ $t('futuresTrade.form.quote.total') }}</dt>
+            <dd class="num">{{ quote.totalRequired }} {{ code }}</dd>
+          </div>
+          <div class="flex justify-between" :class="{ 'opacity-60': preview.stale.value }">
+            <dt>{{ $t('futuresTrade.form.quote.availableAfter') }}</dt>
+            <dd class="num">{{ quote.availableAfter }} {{ code }}</dd>
+          </div>
+        </template>
+        <p v-if="!signedIn || preview.status.value === 'idle'" class="text-xs">
+          {{ closing ? $t('futuresTrade.form.quote.closeHint') : $t('futuresTrade.form.quote.idle') }}
+        </p>
+        <p v-else-if="preview.status.value === 'loading'" class="text-xs" role="status">
+          {{ $t('futuresTrade.form.quote.loading') }}
+        </p>
+        <p v-else-if="preview.status.value === 'failed'" class="text-xs text-destructive" role="alert">
+          {{ $t('futuresTrade.form.quote.failed') }}
+          <button type="button" class="underline" @click="preview.refresh()">
+            {{ $t('futuresTrade.form.quote.retry') }}
+          </button>
+        </p>
+        <p v-else-if="refusal" class="text-xs text-destructive" role="alert">{{ refusal }}</p>
+        <p v-else-if="quote" class="text-xs">{{ $t('futuresTrade.form.quote.estimate') }}</p>
+        <p v-if="preview.stale.value && preview.status.value !== 'failed'" class="text-xs" role="status">
+          {{ $t('futuresTrade.form.quote.stale') }}
+        </p>
+        <p v-if="closing" class="text-xs">{{ $t('futuresTrade.form.quote.closeFee') }}</p>
         <div class="flex justify-between">
           <dt>{{ $t('futuresTrade.form.minNotional') }}</dt>
           <dd class="num">{{ market.minNotional }} {{ funds?.code }}</dd>
@@ -403,6 +491,9 @@ async function submit() {
       </dl>
 
       <SharedFormError :message="issueText ?? message" />
+      <p v-if="place.leverageChanged.value !== null" class="text-xs text-warning" role="status">
+        {{ $t('futuresTrade.form.leverageKept', { leverage: place.leverageChanged.value }) }}
+      </p>
       <p v-if="halted" class="text-xs text-warning" role="status">{{ $t('futuresTrade.form.halted') }}</p>
 
       <Button
@@ -414,7 +505,7 @@ async function submit() {
             ? 'bg-success text-success-foreground hover:bg-success/90'
             : 'bg-destructive text-destructive-foreground hover:bg-destructive/90'
         "
-        :disabled="place.submitting.value || halted"
+        :disabled="place.submitting.value || halted || !preview.canSubmit.value"
       >
         {{
           place.submitting.value

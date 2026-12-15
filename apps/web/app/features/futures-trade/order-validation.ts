@@ -1,5 +1,5 @@
-import { decimalsOf, floorToStep, notionalOf, parseScaled, pow10 } from '~/features/spot-trade';
-import type { PerpDraft, PerpIssue, PerpMarket, PerpPositionSide, SettleFunds } from './futures-trade-types';
+import { decimalsOf, notionalOf, parseScaled } from '~/features/spot-trade';
+import type { PerpDraft, PerpIssue, PerpMarket, PerpPositionSide } from './futures-trade-types';
 
 /**
  * The `positionSide` an order carries (RSK-53): `BOTH` in one-way mode; in hedge mode a buy opens
@@ -55,32 +55,12 @@ function compare(a: string, b: string): number | null {
 }
 
 /**
- * The initial margin an order needs at its leverage (RSK-1), in minor units of the settle asset,
- * rounded up: `notional / leverage`. `null` when the price or the quantity cannot be read. Fees are
- * not included; the API checks the exact amount (FUT-5).
+ * XUI-5 / XUI-7 / XUI-16, FUT-3: the syntax checks the form makes before it sends, from the market's
+ * filters and the leverage cap. Collateral is not checked here: the quote of `previewFuturesOrder`
+ * holds every reserve (FUT-27, XUI-34). The API checks the same again; this only saves a round
+ * trip. All arithmetic is on scaled integers.
  */
-export function marginNeeded(draft: PerpDraft, market: PerpMarket, funds: SettleFunds | null): bigint | null {
-  const price = referencePrice(draft, market);
-  const notional = price ? notionalOf(price, draft.quantity) : null;
-  if (!notional || !funds || draft.leverage < 1) return null;
-  const ns = decimalsOf(notional);
-  const n = parseScaled(notional, ns)!;
-  const lev = BigInt(draft.leverage);
-  const den = pow10(ns) * lev;
-  return (n * pow10(funds.scale) + den - 1n) / den;
-}
-
-/**
- * XUI-5 / XUI-7 / XUI-16, FUT-3: the checks the form makes before it sends, from the market's filters, the
- * leverage cap and the futures wallet. The API checks the same again; this only saves a round trip.
- * All arithmetic is on scaled integers.
- */
-export function draftIssue(
-  draft: PerpDraft,
-  market: PerpMarket,
-  funds: SettleFunds | null,
-  hedge = false,
-): PerpIssue | null {
+export function draftIssue(draft: PerpDraft, market: PerpMarket): PerpIssue | null {
   if (!Number.isInteger(draft.leverage) || draft.leverage < 1 || draft.leverage > market.maxLeverage) {
     return 'LEVERAGE_OFF';
   }
@@ -114,33 +94,5 @@ export function draftIssue(
     const scale = Math.max(decimalsOf(notional), decimalsOf(market.minNotional));
     if (parseScaled(notional, scale)! < parseScaled(market.minNotional, scale)!) return 'BELOW_MINIMUM';
   }
-  // A reduce-only order (a close in hedge mode) never takes new margin (FUT-4, RSK-53).
-  if (!reducesOnly(draft, hedge)) {
-    const need = marginNeeded(draft, market, funds);
-    if (need !== null && funds && need > funds.availableMinor) return 'NOT_ENOUGH';
-  }
   return null;
-}
-
-/**
- * The size a "% of available" slider stop stands for (XUI-5): that share of the futures wallet,
- * times the leverage, over the reference price, rounded down to a whole lot. `null` when it cannot
- * be worked out (no price, no funds).
- */
-export function sizeForPercent(
-  draft: PerpDraft,
-  market: PerpMarket,
-  funds: SettleFunds | null,
-  percent: number,
-): string | null {
-  const price = referencePrice(draft, market);
-  if (!price || !funds) return null;
-  const ps = decimalsOf(price);
-  const p = parseScaled(price, ps);
-  if (p === null || p <= 0n) return null;
-  const pct = BigInt(Math.max(0, Math.min(100, Math.round(percent))));
-  const notionalMinor = ((funds.availableMinor * pct) / 100n) * BigInt(draft.leverage);
-  const stepScale = decimalsOf(market.stepSize);
-  const units = (notionalMinor * pow10(ps + stepScale)) / (p * pow10(funds.scale));
-  return floorToStep(units, stepScale, market.stepSize);
 }
