@@ -278,6 +278,50 @@ impl UseCases {
         Ok(true)
     }
 
+    /// What re-holding `order` at `leverage` needs (RSK-10): the hold its unfilled lots require
+    /// there and what it holds now, or `None` for an order that keeps its hold (reduce-only, or
+    /// already at that leverage). Pure: shared by the leverage change and the order preview.
+    pub(crate) fn rehold_need(
+        &self,
+        spec: &RiskSpec,
+        market: &Market,
+        order: &OrderRow,
+        position: &PositionState,
+        leverage: u32,
+    ) -> Result<Option<(i128, i128)>, AppError> {
+        let stored = i32::try_from(leverage).map_err(AppError::internal)?;
+        if order.reduce_only || order.leverage == stored {
+            return Ok(None);
+        }
+        let lots = remaining_lots(market, order)?;
+        let side = Side::parse(&order.side).ok_or_else(|| AppError::internal("bad side"))?;
+        // a non-reduce-only hedge order opens its own side in full (RSK-53)
+        let flat = PositionState::flat(leverage);
+        let against = if order.position_side == PositionSide::Both.as_str() {
+            position
+        } else {
+            &flat
+        };
+        let required = if lots == 0 {
+            0
+        } else {
+            self.risk.order_margin(
+                spec,
+                against,
+                &MarginOrder {
+                    side,
+                    ticks: u64::try_from(order.margin_price_ticks).map_err(AppError::internal)?,
+                    lots,
+                    reduce_only: false,
+                },
+                leverage,
+            )?
+        };
+        let left =
+            minor(&order.hold_amount, "hold_amount")? - minor(&order.hold_taken, "hold_taken")?;
+        Ok(Some((required, left)))
+    }
+
     /// Re-holds the member's open orders on the market at `leverage` (RSK-10), in the caller's
     /// transaction after the position changed: each non-reduce-only order's hold is released and
     /// placed again at the order margin of its unfilled lots at the new leverage, and the order
@@ -296,37 +340,12 @@ impl UseCases {
         let stored = i32::try_from(leverage).map_err(AppError::internal)?;
         let now = self.clock.now();
         for order in infra::open_orders_for_update(tx, member, &market.symbol).await? {
-            if order.reduce_only || order.leverage == stored {
+            let Some((required, left)) =
+                self.rehold_need(&spec, market, &order, position, leverage)?
+            else {
                 continue;
-            }
-            let lots = remaining_lots(market, &order)?;
-            let side = Side::parse(&order.side).ok_or_else(|| AppError::internal("bad side"))?;
+            };
             let id = u64::try_from(order.id).map_err(AppError::internal)?;
-            // a non-reduce-only hedge order opens its own side in full (RSK-53)
-            let flat = PositionState::flat(leverage);
-            let against = if order.position_side == PositionSide::Both.as_str() {
-                position
-            } else {
-                &flat
-            };
-            let required = if lots == 0 {
-                0
-            } else {
-                self.risk.order_margin(
-                    &spec,
-                    against,
-                    &MarginOrder {
-                        side,
-                        ticks: u64::try_from(order.margin_price_ticks)
-                            .map_err(AppError::internal)?,
-                        lots,
-                        reduce_only: false,
-                    },
-                    leverage,
-                )?
-            };
-            let left =
-                minor(&order.hold_amount, "hold_amount")? - minor(&order.hold_taken, "hold_taken")?;
             let mut hold_id = order.hold_id;
             if required != left {
                 if let Some(old) = order.hold_id {

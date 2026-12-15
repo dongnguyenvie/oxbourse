@@ -284,6 +284,38 @@ impl OrderRequest {
         Ok(())
     }
 
+    /// The price in ticks the order's margin is held at (the limit price, or the slippage cap of
+    /// a market execution around the reference or the stop price), independent of its size: what
+    /// [`OrderRequest::check`] puts in [`Checked::ticks`] (RSK-7).
+    ///
+    /// # Errors
+    /// `VALIDATION_FAILED`, `INVALID_TICK`, `NO_MARK_PRICE`, `INVALID_LOT` (a cap out of range).
+    pub fn margin_ticks(
+        &self,
+        market: &Market,
+        reference: Option<Decimal>,
+    ) -> Result<u64, AppError> {
+        match self.order_type {
+            OrderType::Limit | OrderType::StopLimit => {
+                let price = self
+                    .price
+                    .ok_or_else(|| invalid("body.price", "required for a limit order"))?;
+                tick_of(market, price)
+            }
+            _ => {
+                let reference = if self.order_type.is_conditional() {
+                    self.stop_price
+                } else {
+                    reference
+                };
+                let reference = reference.ok_or_else(errors::no_reference_price)?;
+                market
+                    .market_cap(self.side, reference)
+                    .ok_or_else(|| filter(codes::INVALID_LOT, "the order size is too large"))
+            }
+        }
+    }
+
     /// The filters of FUT-11 against `market` and the price `reference` (the mark, else the last
     /// trade): a limit order on the tick and step, at least the minimum notional, within the band;
     /// a market order becomes an IOC limit at its slippage cap (FUT-12); a conditional order by

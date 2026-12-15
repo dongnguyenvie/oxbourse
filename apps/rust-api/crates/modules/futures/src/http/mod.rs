@@ -23,6 +23,7 @@ mod list_futures_open_orders;
 mod list_futures_order_history;
 mod list_futures_positions;
 mod place_futures_order;
+mod preview_futures_order;
 mod schemas;
 mod set_futures_leverage;
 mod set_futures_margin_type;
@@ -81,6 +82,7 @@ pub fn router(cases: Arc<UseCases>) -> ModuleRouter {
         ))
         .routes(routes!(get_futures_margin_type::get_futures_margin_type))
         .routes(routes!(admin_futures_markets::admin_futures_markets))
+        .routes(routes!(preview_futures_order::preview_futures_order))
         // gen:operations
         .with_state(cases)
 }
