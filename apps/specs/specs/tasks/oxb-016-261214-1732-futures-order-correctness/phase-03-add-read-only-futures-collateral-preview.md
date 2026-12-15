@@ -3,18 +3,21 @@ title: OXB-16.3 Add read-only futures collateral preview and percentage sizing
 id: OXB-16.3
 kind: phase
 plan: OXB-16
-status: todo
+status: done
 area: rust
 model: opus
 brainstorm: no
 priority: P1
-owner:
-branch:
+owner: continuetostop
+branch: futures/order-correctness-and-close-outcomes
 blocked_by: [OXB-16.1]
 specs: [FUT-4, FUT-9, RSK-7, RSK-10, RSK-12, RSK-50, RSK-51, RSK-53, ENG-592]
 created: 2026-12-14
-updated: 2026-12-14
+updated: "2026-12-16"
 order: 3
+started: "2026-12-16"
+finished: "2026-12-16"
+minutes: 0
 ---
 
 # OXB-16.3 Add read-only futures collateral preview and percentage sizing
@@ -103,3 +106,6 @@ fee, leverage, cross/hedge and risk policies. The final test phase proves side-e
 unchanged-state agreement with the real gateway rather than trusting duplicated expected formulas.
 
 ## Log
+
+- 2026-12-16 todo → in-progress (continuetostop): implemented on futures/order-correctness-and-close-outcomes
+- 2026-12-16 in-progress → done (continuetostop) in 0m: gates: gates:rust, gates:web, gates:spec, typecheck:all, test:rust:full pass

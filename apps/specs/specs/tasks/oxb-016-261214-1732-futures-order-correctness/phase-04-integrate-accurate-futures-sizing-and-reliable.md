@@ -3,18 +3,21 @@ title: OXB-16.4 Integrate accurate futures sizing and reliable close feedback
 id: OXB-16.4
 kind: phase
 plan: OXB-16
-status: todo
+status: done
 area: web
 model: opus
 brainstorm: no
 priority: P1
-owner:
-branch:
+owner: continuetostop
+branch: futures/order-correctness-and-close-outcomes
 blocked_by: [OXB-16.2, OXB-16.3]
 specs: [XUI-7, XUI-14, XUI-16, XUI-22, XUI-23, XAP-2, XAP-5]
 created: 2026-12-14
-updated: 2026-12-14
+updated: "2026-12-16"
 order: 4
+started: "2026-12-16"
+finished: "2026-12-16"
+minutes: 0
 ---
 
 # OXB-16.4 Integrate accurate futures sizing and reliable close feedback
@@ -94,3 +97,6 @@ chart/index source and order-book/realtime behavior. Funding/index header additi
 Cross-feature reuse goes through barrels; any purely local component stays with its owning feature.
 
 ## Log
+
+- 2026-12-16 todo → in-progress (continuetostop): implemented on futures/order-correctness-and-close-outcomes
+- 2026-12-16 in-progress → done (continuetostop) in 0m: gates: gates:rust, gates:web, gates:spec, typecheck:all, test:rust:full pass

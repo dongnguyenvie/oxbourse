@@ -3,18 +3,21 @@ title: "OXB-16.1 Specify collateral previews, close outcomes and retry compatibi
 id: OXB-16.1
 kind: phase
 plan: OXB-16
-status: todo
+status: done
 area: spec
 model: opus
 brainstorm: no
 priority: P1
-owner:
-branch:
+owner: continuetostop
+branch: futures/order-correctness-and-close-outcomes
 blocked_by: []
 specs: [RSK-7, RSK-10, RSK-12, XAP-2, XAP-5, XUI-14, XUI-22, XUI-23]
 created: 2026-12-14
-updated: 2026-12-14
+updated: "2026-12-16"
 order: 1
+started: "2026-12-16"
+finished: "2026-12-16"
+minutes: 0
 ---
 
 # OXB-16.1 Specify collateral previews, close outcomes and retry compatibility
@@ -90,3 +93,6 @@ The user accepted the product scope; the plan already selected the technical des
 is `no`: write the concrete rules, and record any newly discovered product conflict before coding.
 
 ## Log
+
+- 2026-12-16 todo → in-progress (continuetostop): implemented on futures/order-correctness-and-close-outcomes
+- 2026-12-16 in-progress → done (continuetostop) in 0m: gates: gates:rust, gates:web, gates:spec, typecheck:all, test:rust:full pass

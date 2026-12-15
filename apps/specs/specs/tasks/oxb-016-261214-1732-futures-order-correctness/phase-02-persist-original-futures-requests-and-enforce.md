@@ -3,18 +3,21 @@ title: OXB-16.2 Persist original futures requests and enforce retry identity
 id: OXB-16.2
 kind: phase
 plan: OXB-16
-status: todo
+status: done
 area: rust
 model: opus
 brainstorm: no
 priority: P1
-owner:
-branch:
+owner: continuetostop
+branch: futures/order-correctness-and-close-outcomes
 blocked_by: [OXB-16.1]
 specs: [FUT-9, FUT-12, XAP-2, ENG-400, ENG-586]
 created: 2026-12-14
-updated: 2026-12-14
+updated: "2026-12-16"
 order: 2
+started: "2026-12-16"
+finished: "2026-12-16"
+minutes: 0
 ---
 
 # OXB-16.2 Persist original futures requests and enforce retry identity
@@ -86,3 +89,6 @@ by OXB-16.5. No cross-module table access or foreign keys are introduced. Any ne
 this ownership is agreed and recorded before editing, so the parallel preview phase stays disjoint.
 
 ## Log
+
+- 2026-12-16 todo → in-progress (continuetostop): implemented on futures/order-correctness-and-close-outcomes
+- 2026-12-16 in-progress → done (continuetostop) in 0m: gates: gates:rust, gates:web, gates:spec, typecheck:all, test:rust:full pass
