@@ -25,3 +25,17 @@ apps/rust-api/.env. Other knobs: `E2E_WEB_URL` (default `http://127.0.0.1:3000`)
 
 The REST flow (two members, directory, support) needs `E2E_API_URL` when the API is not
 on `PORT` / 7001.
+
+## Futures scenarios (`node scripts/e2e-web/futures.mjs`)
+
+OXB-16.5: the order form's quote breakdown, 100 % sizing, a market order and a market close, then
+the same screens against controlled answers (REJECTED, partial, expired and pending closes, a close
+without an answer retried under the same `Idempotency-Key`, a failed preview, a slow answer for an
+old draft, a leverage change followed by a refused order; the browser intercepts the order and
+preview calls), on a desktop and a phone viewport in EN and VI (the locale is the `hf_locale` cookie). It needs the stack
+above plus the demo features of `scripts/demo-api.sh`: `DEMO_FAUCET_ENABLED=true`, the replayed
+feed (`MARKET_FEED=replay`), the market-maker bot (`--mm-bot`, funded by the seed run with
+`MM_MEMBER_ID` set) so `BTCUSDTPERP` has a mark price and a book. It signs one member up with a
+password, funds it through the faucet and runs every scenario with it; set `E2E_WEB_URL` when the
+web is not on port 3000 and `E2E_SHOTS=<dir>` to keep a screenshot of each failure. Sign-ups are
+rate limited per address (429 `RATE_LIMITED`, wait the `retryAfterSeconds`).

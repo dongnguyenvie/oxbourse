@@ -106,3 +106,34 @@ Existing lifecycle suites should remain intact; broaden testing only for newly c
 failures. Record whether an apparent failure is implementation, fixture, infrastructure or a skip.
 
 ## Log
+
+2026-12-14 (partial, not done): disposable `postgres:17-alpine` in Docker on 127.0.0.1:55444,
+migrated with `oxb_bin_cli migrate up` (63 migrations, including `original_request`).
+
+- `cargo test -p oxb_app --test futures_flows --test futures_pending_flows --test futures_contract`:
+  37 + 4 + 2 pass, 7 of them new (preview equals the gateway hold, no rows or postings written by
+  a preview, 100 % is the largest admitted size and one lot more is refused, fee-only close,
+  retry against the original request after clipping and a fill, legacy null snapshot, concurrent
+  same key, quote not binding admission).
+- `pnpm --filter web test`: 92 pass, including `futures-order-correctness.test.mjs` (close
+  outcomes, preview body, stale quote cannot submit, refusal mapping).
+- `pnpm gates:rust`, `pnpm gates:web`, `pnpm gates:spec`, `pnpm task check`: pass.
+- `pnpm test:rust -p oxb_mod_futures -p oxb_app`: all pass except `users_auth_flows`, which needs a
+  `psql` binary on PATH (infrastructure; not installed here, unrelated to futures).
+- `pnpm --filter @repo/compat-contract test:contract` (compose Postgres): 12 pass. `pnpm typecheck:all`: pass.
+- Local stack from `docker-compose.dev.yml` (Postgres, Redis, Mailpit, NATS), API as `oxb_bin_single
+  --mm-bot` on the memory event log with the demo faucet and replayed feed, web on 3001 (VS Code held
+  3000), a `psql` shim over `docker exec`. New `scripts/e2e-web/futures.mjs`: quote breakdown, 100 %
+  sizing, a market order and a market close, desktop and phone, EN and VI: 16/16 pass.
+- The existing `pnpm e2e:web` smoke fails before this work: its member sign-in expects the email-code
+  step (`#sign-in-email`) but `/sign-in` opens on the password step (infrastructure/fixture, not
+  futures). Not fixed here.
+- `pnpm test:rust:full` (256 cases per property, compose Postgres, `psql` shim on PATH): 206 test binaries ok, 0 failed, including `users_auth_flows`. Phase stays `todo` (browser scenarios for rejected/partial closes still open).
+- Controlled-answer browser scenarios added to `scripts/e2e-web/futures.mjs` (request interception):
+  REJECTED / PARTIAL / expired / PENDING close answers, a close without an answer retried with the
+  same key and body (one close), a failed preview with retry, a slow old preview that never replaces
+  the newest quote, leverage change then refused order. 4 viewport/locale combinations: all pass.
+- Implementation defect found by the retry scenario, fixed in this working tree: the close dialog's
+  unresolved-attempt map in `use-position-actions.ts` was not reactive, so after a lost answer the
+  dialog kept saying "Close position" instead of "Check the close order". Now `reactive(new Map())`.
+  (Fixed inline because the defect was this plan's own 16.4 code and the tree is uncommitted.)
