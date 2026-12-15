@@ -3147,3 +3147,107 @@ async fn a_quote_does_not_bind_the_gateway() {
     assert_eq!(h.available(a).await, before);
     assert!(before >= 0);
 }
+
+fn stop_market(side: Side, stop: &str, qty: &str) -> OrderRequest {
+    OrderRequest {
+        order_type: OrderType::StopMarket,
+        time_in_force: None,
+        price: None,
+        stop_price: Some(dec(stop)),
+        ..limit_request(side, "50000", qty, false)
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_stop_that_would_trigger_at_once_is_refused_by_the_preview_as_by_the_gateway() {
+    // FUT-9, FUT-27: the preview answers what placement would
+    let Some(mut h) = harness().await else { return };
+    let a = h.member(20_000).await;
+    h.set_mark(50_000);
+    let now = stop_market(Side::Buy, "49000", "1");
+    let q = h.preview(a, now.clone(), None, 10).await;
+    assert!(!q.eligible);
+    assert_eq!(q.refusal_code.as_deref(), Some("WOULD_IMMEDIATELY_TRIGGER"));
+    assert_eq!(
+        q.available_before,
+        dec("20000"),
+        "a refusal keeps the funds"
+    );
+    let err = h
+        .place_request(a, now, &Uuid::new_v4().to_string())
+        .await
+        .unwrap_err();
+    assert_eq!(err.code(), "WOULD_IMMEDIATELY_TRIGGER");
+    // above the mark the stop is held, and the preview says so
+    let held = stop_market(Side::Buy, "51000", "1");
+    assert!(h.preview(a, held, None, 10).await.eligible);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_second_take_profit_on_one_side_is_refused_by_the_preview_as_by_the_gateway() {
+    // FUT-8, FUT-27: one take-profit per position side
+    let Some(mut h) = harness().await else { return };
+    let (a, b) = (h.member(100_000).await, h.member(100_000).await);
+    h.open_pair(a, b).await;
+    h.cases
+        .place_futures_order(take_profit(&h, a, Side::Sell, "52000"))
+        .await
+        .unwrap();
+    let second = OrderRequest {
+        order_type: OrderType::TakeProfit,
+        time_in_force: None,
+        price: None,
+        stop_price: Some(dec("53000")),
+        ..limit_request(Side::Sell, "50000", "1", true)
+    };
+    let q = h.preview(a, second.clone(), None, 10).await;
+    assert!(!q.eligible);
+    assert_eq!(q.refusal_code.as_deref(), Some("VALIDATION_FAILED"));
+    let err = h
+        .place_request(a, second, &Uuid::new_v4().to_string())
+        .await
+        .unwrap_err();
+    assert_eq!(err.code(), "VALIDATION_FAILED");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_leverage_shortfall_answers_with_the_funds() {
+    // FUT-27, RSK-10: a lower leverage needs a top-up the wallet lacks; the refusal carries the
+    // free collateral, not zeros
+    let Some(mut h) = harness().await else { return };
+    let (a, b) = (h.member(6_000).await, h.member(100_000).await);
+    h.open_pair(a, b).await;
+    let free = h.available(a).await;
+    let q = h
+        .preview(a, limit_request(Side::Buy, "49000", "0.1", false), None, 2)
+        .await;
+    assert!(!q.eligible);
+    assert_eq!(q.refusal_code.as_deref(), Some("INSUFFICIENT_MARGIN"));
+    assert!(q.available_before > dec("0"));
+    assert_eq!(
+        q.available_before * Decimal::from(USDT),
+        Decimal::from(free)
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_stop_already_reached_is_refused_before_a_size_is_found() {
+    // FUT-9, FUT-28: placement judges the stop before the margin, so a percentage with no
+    // affordable lot answers the stop, not NO_AFFORDABLE_SIZE
+    let Some(mut h) = harness().await else { return };
+    let a = h.member(1).await;
+    h.set_mark(50_000);
+    let q = h
+        .preview(a, stop_market(Side::Buy, "49000", "1"), Some(100), 10)
+        .await;
+    assert_eq!(q.refusal_code.as_deref(), Some("WOULD_IMMEDIATELY_TRIGGER"));
+    assert_eq!(
+        q.available_before,
+        dec("1"),
+        "the refusal carries the funds"
+    );
+    let q = h
+        .preview(a, stop_market(Side::Buy, "51000", "1"), Some(100), 10)
+        .await;
+    assert_eq!(q.refusal_code.as_deref(), Some("NO_AFFORDABLE_SIZE"));
+}

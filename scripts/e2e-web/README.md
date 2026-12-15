@@ -39,3 +39,8 @@ feed (`MARKET_FEED=replay`), the market-maker bot (`--mm-bot`, funded by the see
 password, funds it through the faucet and runs every scenario with it; set `E2E_WEB_URL` when the
 web is not on port 3000 and `E2E_SHOTS=<dir>` to keep a screenshot of each failure. Sign-ups are
 rate limited per address (429 `RATE_LIMITED`, wait the `retryAfterSeconds`).
+`E2E_ONLY=<text>` runs only the scenarios whose name contains the text and `E2E_REPEAT=<n>` repeats
+them n times in one session, to chase a flaky one. Sign-in is rate limited per address too (the
+limit is in memory: restart the API, on a fresh database, to reset it). The demo book is thin, so a
+market close can expire without a fill; the scenario of a close without an answer accepts either
+answer and checks that each is told truthfully.

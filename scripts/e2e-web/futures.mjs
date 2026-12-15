@@ -158,9 +158,20 @@ async function signIn(page, locale, email) {
 const failures = [];
 let currentPage = null;
 async function scenario(name, fn) {
+  // E2E_ONLY=<text> runs the scenarios whose name contains it (to repeat one)
+  if (env.E2E_ONLY && !name.includes(env.E2E_ONLY)) return;
+  // E2E_REPEAT=<n> repeats it n times in this session (it stops at the first failure)
+  const times = env.E2E_ONLY ? Number(env.E2E_REPEAT ?? 1) : 1;
   try {
-    await fn();
-    console.log(`  ✓ ${name}`);
+    for (let i = 1; i <= times; i += 1) {
+      try {
+        await fn();
+      } catch (error) {
+        if (times > 1) error.message = `run ${i} of ${times}: ${error.message}`;
+        throw error;
+      }
+    }
+    console.log(`  ✓ ${name}${times > 1 ? ` (x${times})` : ''}`);
   } catch (error) {
     failures.push(name);
     if (env.E2E_SHOTS)
@@ -339,7 +350,10 @@ try {
               seen.push({ key: request.headers()['idempotency-key'], body: request.postData() });
               // the first attempt gets no answer (the position stays open, so the retry is visible)
               if (seen.length === 1) return route.abort('connectionreset');
-              return route.continue();
+              const response = await route.fetch();
+              const answer = await response.text();
+              seen.at(-1).answer = answer;
+              return route.fulfill({ response, body: answer });
             });
             const dialog = await openDialog();
             await dialog.getByRole('button', { name: confirmName('confirm'), exact: true }).click();
@@ -350,14 +364,29 @@ try {
             const again = await openDialogNoReload();
             await again.getByText(confirmName('inProgress')).waitFor({ timeout: 10_000 });
             await again.getByRole('button', { name: confirmName('checkAgain'), exact: true }).click();
-            await again.waitFor({ state: 'hidden', timeout: 15_000 });
+            await until(
+              async () => seen.length >= 2 && seen[1].answer !== undefined,
+              'the retry was answered',
+            );
             if (seen.length !== 2) throw new Error(`expected 2 close requests, saw ${seen.length}`);
             if (seen[0].key !== seen[1].key) throw new Error('the retry used another Idempotency-Key');
             if (seen[0].body !== seen[1].body) throw new Error('the retry sent another body');
-            await until(
-              async () => (await openPositions(member.token)).length === 0,
-              'the position closed once',
-            );
+            // the demo book is thin: a market close may find no liquidity and expire. Either answer
+            // is told truthfully: filled closes the dialog and the position, expired keeps both
+            const status = JSON.parse(seen[1].answer).order?.status;
+            if (status === 'FILLED') {
+              await again.waitFor({ state: 'hidden', timeout: 15_000 });
+              await until(
+                async () => (await openPositions(member.token)).length === 0,
+                'the position closed once',
+              );
+            } else if (status === 'EXPIRED') {
+              await again.getByText(outcomeText('NOT_CLOSED')).waitFor({ timeout: 15_000 });
+              if ((await openPositions(member.token)).length !== 1)
+                throw new Error('an expired close changed the position');
+            } else {
+              throw new Error(`the retried close ended as ${status}`);
+            }
           } finally {
             await page.unroute(ORDERS);
             await flatten(member.token).catch(() => {});
