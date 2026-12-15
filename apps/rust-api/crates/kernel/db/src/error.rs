@@ -91,6 +91,24 @@ impl From<DbError> for oxb_kernel_core::AppError {
     }
 }
 
+/// Whether `err`, or a failure in its source chain, is a lost race a caller may repeat once:
+/// a serialization failure (`40001`), a deadlock (`40P01`) or a unique violation, which a
+/// transaction under `REPEATABLE READ` gets when a concurrent insert of the same row commits
+/// after its snapshot.
+pub fn is_lost_race(err: &(dyn std::error::Error + 'static)) -> bool {
+    let mut next = Some(err);
+    while let Some(e) = next {
+        if let Some(sqlx::Error::Database(db)) = e.downcast_ref::<sqlx::Error>() {
+            return matches!(db.code().as_deref(), Some("40001" | "40P01" | "23505"));
+        }
+        if let Some(DbError::Constraint { kind, .. }) = e.downcast_ref::<DbError>() {
+            return *kind == ConstraintKind::Unique;
+        }
+        next = e.source();
+    }
+    false
+}
+
 /// One line of a [`map_constraint`] table: a constraint name and the error it means.
 pub type ConstraintRule<E> = (&'static str, fn() -> E);
 

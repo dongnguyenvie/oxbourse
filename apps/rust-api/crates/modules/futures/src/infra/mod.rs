@@ -1377,6 +1377,17 @@ pub async fn untriggered_of_member(
     .map_err(DbError::from_sqlx)
 }
 
+/// Makes the transaction one consistent snapshot (REPEATABLE READ): every read of it sees the
+/// state of its first read. It must be the transaction's first statement. The preview rolls the
+/// transaction back (FUT-28), so what a read creates on the way (a wallet row) is not kept.
+pub async fn read_snapshot(tx: &mut Tx<'_>) -> Result<(), DbError> {
+    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+        .execute(tx.executor())
+        .await
+        .map(|_| ())
+        .map_err(DbError::from_sqlx)
+}
+
 /// Whether the member holds an untriggered TP/SL of `order_type` on the position of a side
 /// (attached to no order) on `symbol` (FUT-8: one of each per group, RSK-53).
 pub async fn has_position_tp_sl(

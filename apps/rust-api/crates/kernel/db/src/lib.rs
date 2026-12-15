@@ -76,7 +76,7 @@ mod pool;
 mod tx;
 
 pub use conn::{Conn, ConnGuard, first};
-pub use error::{ConstraintKind, ConstraintRule, DbError, map_constraint};
+pub use error::{ConstraintKind, ConstraintRule, DbError, is_lost_race, map_constraint};
 pub use ids::uuids;
 pub use migrate::{MIGRATOR, MigrationState, MigrationStatus, migrate_up, status};
 pub use pool::{Db, DbOptions};

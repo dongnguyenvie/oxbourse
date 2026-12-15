@@ -43,7 +43,7 @@ pub struct PreviewFuturesOrderRequest {
     /// change, a closing order takes that share of the reducible position (FUT-28)
     #[serde(default)]
     #[schema(nullable = false, minimum = 0, maximum = 100)]
-    quantity_percent: Option<u8>,
+    quantity_percent: Option<i64>,
     /// The leverage the submission sets before placing (RSK-10)
     #[schema(minimum = 1)]
     leverage: u32,
@@ -163,15 +163,17 @@ pub(super) async fn preview_futures_order(
 ) -> HttpResult<Json<PreviewFuturesOrderResponse>> {
     let symbol = required_symbol("body.symbol", body.symbol)?;
     if body.quantity.is_some() == body.quantity_percent.is_some() {
-        return Err(invalid(
-            "body.quantity",
-            "exactly one of quantity and quantityPercent",
-        )
-        .into());
+        return Err(invalid("body", "exactly one of quantity and quantityPercent").into());
     }
-    if body.quantity_percent.is_some_and(|p| p > 100) {
-        return Err(invalid("body.quantityPercent", "expected 0 to 100").into());
-    }
+    let quantity_percent = body
+        .quantity_percent
+        .map(|p| {
+            u8::try_from(p)
+                .ok()
+                .filter(|p| *p <= 100)
+                .ok_or_else(|| invalid("body.quantityPercent", "expected 0 to 100"))
+        })
+        .transpose()?;
     if body.leverage == 0 {
         return Err(invalid("body.leverage", "expected at least 1").into());
     }
@@ -205,7 +207,7 @@ pub(super) async fn preview_futures_order(
             member_id: member_id(&auth)?,
             symbol,
             request,
-            quantity_percent: body.quantity_percent,
+            quantity_percent,
             leverage: body.leverage,
             position_side: body.position_side.map(Into::into),
         })

@@ -12,7 +12,7 @@ use super::gateway::{position_of, risk_spec};
 use super::place_futures_order::hedge_request;
 use crate::domain::position::fee_on;
 use crate::domain::{
-    MarginOrder, Market, OrderRequest, PositionSide, PositionState, RiskSpec, errors,
+    MarginOrder, Market, OrderRequest, PositionSide, PositionState, RiskSpec, WorkingType, errors,
 };
 use crate::infra::{self, OrderScope};
 
@@ -100,7 +100,7 @@ fn refusal_code(e: &AppError) -> Option<&'static str> {
         codes::REDUCE_ONLY_REJECTED,
         codes::LEVERAGE_TOO_HIGH,
         codes::INSUFFICIENT_MARGIN,
-        "WOULD_IMMEDIATELY_TRIGGER",
+        codes::WOULD_IMMEDIATELY_TRIGGER,
     ];
     CODES.into_iter().find(|c| *c == e.code())
 }
@@ -173,10 +173,23 @@ impl UseCases {
         input: PreviewFuturesOrderInput,
     ) -> Result<PreviewFuturesOrder, AppError> {
         let market = self.market(&input.symbol).await?;
-        match self.quote(&input, &market).await {
+        // the funds a refusal answers with, set as soon as they are read (FUT-27)
+        let mut funds = None;
+        let mut answer = self.quote(&input, &market, &mut funds).await;
+        // the snapshot may lose a race with the creation of the member's wallet row (a
+        // serialization failure or a unique violation): a new attempt sees that row. Any other
+        // failure is not repeated.
+        for _ in 0..2 {
+            if !matches!(&answer, Err(e) if oxb_kernel_db::is_lost_race(e)) {
+                break;
+            }
+            funds = None;
+            answer = self.quote(&input, &market, &mut funds).await;
+        }
+        match answer {
             Ok(quote) => Ok(quote),
             Err(e) => match refusal_code(&e) {
-                Some(code) => Ok(self.empty_quote(&input, &market, code, None)),
+                Some(code) => Ok(self.empty_quote(&input, &market, code, funds)),
                 None => Err(e),
             },
         }
@@ -212,26 +225,66 @@ impl UseCases {
         }
     }
 
+    /// The refusal `placeFuturesOrder` gives a second take-profit or stop-loss on one position
+    /// side (`VALIDATION_FAILED` on `body.type`, FUT-8); placement checks it after the filters and
+    /// before the margin admission, and so does the preview.
+    fn duplicate_tp_sl(
+        &self,
+        input: &PreviewFuturesOrderInput,
+        market: &Market,
+        funds: (i128, i128),
+    ) -> PreviewFuturesOrder {
+        self.empty_quote(input, market, codes::VALIDATION_FAILED, Some(funds))
+    }
+
+    /// FUT-9: `WOULD_IMMEDIATELY_TRIGGER` when the stop of a conditional order is already
+    /// reached by the newest price of the one it watches. Placement refuses it after the filters
+    /// and before the margin admission, so the preview does too.
+    fn refuse_before_sizing(
+        &self,
+        request: &OrderRequest,
+        stop: Option<u64>,
+        (mark, last): (Option<u64>, Option<u64>),
+    ) -> Result<(), AppError> {
+        if let (Some(stop), Some(working)) = (stop, request.watching()) {
+            let price = match working {
+                WorkingType::Mark => mark,
+                WorkingType::Last => last,
+            };
+            if price.is_some_and(|p| request.order_type.fires(request.side, p, stop)) {
+                return Err(errors::would_immediately_trigger());
+            }
+        }
+        Ok(())
+    }
+
     async fn quote(
         &self,
         input: &PreviewFuturesOrderInput,
         market: &Market,
+        funds_out: &mut Option<(i128, i128)>,
     ) -> Result<PreviewFuturesOrder, AppError> {
         let spec = risk_spec(market)?;
         let mut request = input.request.clone();
-        let dual_side = infra::hedge::dual_side(self.db.conn(), input.member_id).await?;
-        let side = hedge_request(&mut request, dual_side, input.position_side)?;
-        request.require_stop_price()?;
-        Self::ensure_trading(market, request.is_reduce_only())?;
-        let reference = self.mark_ticks(market).await?.map(|t| market.price(t));
-
-        // one captured set of inputs: a read-only transaction that is rolled back
+        // one captured set of inputs (FUT-28): every database read below runs in one snapshot
+        // transaction, which is rolled back once the state is read
         let mut tx = self.db.begin().await?;
+        infra::read_snapshot(&mut tx).await?;
+        let dual_side = infra::hedge::dual_side_in(&mut tx, input.member_id).await?;
+        // the funds first, so every refusal below answers with them (FUT-27)
         let before = self
             .funds
             .available(&mut tx, input.member_id, market.settle_asset_id)
             .await?;
-        tx.rollback().await?;
+        *funds_out = Some((before, before));
+        let side = hedge_request(&mut request, dual_side, input.position_side)?;
+        request.require_stop_price()?;
+        Self::ensure_trading(market, request.is_reduce_only())?;
+        // the prices are read once, so the sizing, the margin and the trigger verdict agree
+        let mark = self.feeds.mark(&market.symbol).await?;
+        let last = market.last_price.and_then(|p| market.ticks(p));
+        let reference = mark.or(last).map(|t| market.price(t));
+
         let default_leverage = market.default_leverage();
         let sides: &[PositionSide] = if dual_side {
             &[PositionSide::Long, PositionSide::Short]
@@ -242,27 +295,24 @@ impl UseCases {
         let mut one_way = None;
         let mut top_up = 0_i128;
         for &s in sides {
-            let mut position = match infra::position_on(
-                self.db.conn(),
-                input.member_id,
-                &market.symbol,
-                s.as_str(),
-            )
-            .await?
-            {
-                Some(row) => position_of(&row)?,
-                None => PositionState::flat(default_leverage),
-            };
+            let mut position =
+                match infra::position_on(tx.conn(), input.member_id, &market.symbol, s.as_str())
+                    .await?
+                {
+                    Some(row) => position_of(&row)?,
+                    None => PositionState::flat(default_leverage),
+                };
             let mark = if position.size == 0 {
                 0
             } else {
-                self.require_mark(market).await?
+                mark.or(last).ok_or_else(errors::no_mark_price)?
             };
             // RSK-10: each side checked and topped up from what the previous sides left
             let added =
                 self.risk
                     .set_leverage(&spec, &position, mark, input.leverage, before - top_up)?;
             top_up += added;
+            *funds_out = Some((before, before - top_up));
             position.leverage = input.leverage;
             position.margin += added;
             if s == side {
@@ -274,7 +324,7 @@ impl UseCases {
         }
         // the open orders re-held at the new leverage, in id order, release then hold
         let mut open = infra::orders(
-            self.db.conn(),
+            tx.conn(),
             input.member_id,
             Some(&market.symbol),
             OrderScope::Open,
@@ -283,6 +333,17 @@ impl UseCases {
         )
         .await?;
         open.sort_by_key(|o| o.id);
+        // FUT-8: a second take-profit or stop-loss on one position side is refused on placement
+        let duplicate_tp_sl = request.order_type.is_tp_sl()
+            && infra::has_position_tp_sl(
+                &mut tx,
+                input.member_id,
+                &market.symbol,
+                request.order_type.as_str(),
+                side.as_str(),
+            )
+            .await?;
+        tx.rollback().await?;
         let rehold_against = one_way.unwrap_or_else(|| PositionState::flat(input.leverage));
         let mut running = before - top_up;
         let mut rehold = 0_i128;
@@ -295,6 +356,7 @@ impl UseCases {
             if required != left {
                 running += left;
                 if required > running {
+                    *funds_out = Some((before, before - top_up));
                     return Err(errors::open_orders_not_covered());
                 }
                 running -= required;
@@ -302,6 +364,7 @@ impl UseCases {
             }
         }
         let free = running;
+        *funds_out = Some((before, free));
         let funds = (before, free);
         let inputs = Inputs {
             market,
@@ -326,6 +389,16 @@ impl UseCases {
             Some(percent) => match self.percent_lots(&inputs, percent)? {
                 Some(lots) => lots,
                 None => {
+                    // no size fits, but a stop that is already reached or a second TP/SL is
+                    // refused first, as placement does: judge one lot
+                    let mut one = request.clone();
+                    one.quantity = Some(market.quantity(1));
+                    if let Ok(checked) = one.check(market, reference) {
+                        self.refuse_before_sizing(&one, checked.stop_ticks, (mark, last))?;
+                    }
+                    if duplicate_tp_sl {
+                        return Ok(self.duplicate_tp_sl(input, market, funds));
+                    }
                     return Ok(self.empty_quote(input, market, NO_AFFORDABLE_SIZE, Some(funds)));
                 }
             },
@@ -340,6 +413,10 @@ impl UseCases {
             return Ok(self.empty_quote(input, market, NO_AFFORDABLE_SIZE, Some(funds)));
         }
         let checked = checked?;
+        self.refuse_before_sizing(&sized, checked.stop_ticks, (mark, last))?;
+        if duplicate_tp_sl {
+            return Ok(self.duplicate_tp_sl(input, market, funds));
+        }
         // the funds are compared below, so a shortfall still answers with its figures
         let cost = inputs.cost(self.risk.as_ref(), checked.lots, i128::MAX / 4);
         let cost = match cost {
@@ -407,7 +484,11 @@ impl UseCases {
             lo = hi;
             hi = hi.saturating_mul(2);
         }
-        // lo fits, hi does not (or is the cap): the largest fitting size is in [lo, hi)
+        // at the cap the bound itself may still fit: it is then the largest size tried
+        if hi >= (1 << 62) && fits(hi) {
+            return Ok(Some(hi));
+        }
+        // lo fits, hi does not: the largest fitting size is in [lo, hi)
         while hi - lo > 1 {
             let mid = lo + (hi - lo) / 2;
             if fits(mid) {
