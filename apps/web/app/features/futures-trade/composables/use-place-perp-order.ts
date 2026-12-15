@@ -44,7 +44,6 @@ export function usePlacePerpOrder() {
     failure.value = null;
     leverageChanged.value = null;
     issue.value = null;
-    leverageChanged.value = null;
   }
 
   /**
@@ -59,6 +58,7 @@ export function usePlacePerpOrder() {
     hedge = false,
   ): Promise<FuturesOrder | null> {
     failure.value = null;
+    leverageChanged.value = null;
     issue.value = draftIssue(draft, market);
     if (issue.value) return null;
     const limit = hasLimitPrice(draft);

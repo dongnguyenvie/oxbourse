@@ -6,7 +6,8 @@ import type {
   FuturesPosition,
   PlaceFuturesOrderRequest,
 } from '~/core/api/__generated__/member/models';
-import { errorFailure, WebErrorCode, type ApiFailure } from '~/core/api/api-errors';
+import { errorFailure, type ApiFailure } from '~/core/api/api-errors';
+import { useSessionStore } from '~/core/session/session-store';
 import { closeOutcome, type CloseOutcome } from '../close-outcome';
 
 /** One close attempt that has no final answer yet: its body and `Idempotency-Key` (XAP-2). */
@@ -16,21 +17,40 @@ interface OpenClose {
 }
 
 /**
- * The close attempts without a final answer, by position (symbol and side). Module scope on
+ * The close attempts without a final answer, by member, symbol and side. Module scope on
  * purpose: closing and reopening the dialog, or a second click after a timeout, resends the same
- * body under the same key and so returns the first result instead of closing twice (XUI-34).
+ * body under the same key and so returns the first result instead of closing twice (XUI-34). The
+ * member is part of the key, so another account on the same tab never sees these attempts.
  * Reactive, so the dialog's "check again" state follows an attempt stored after a lost answer.
  */
 const unresolved = reactive(new Map<string, OpenClose>());
-const positionKey = (p: Pick<FuturesPosition, 'symbol' | 'positionSide'>) => `${p.symbol}:${p.positionSide}`;
 
-/** A failure that says the order was not created: a definite refusal, not a lost answer. */
+/** The problem codes of a definite business refusal: the order was not created. */
+const REFUSALS: readonly string[] = [
+  ErrorCode.INSUFFICIENT_MARGIN,
+  ErrorCode.REDUCE_ONLY_REJECTED,
+  ErrorCode.VALIDATION_FAILED,
+  ErrorCode.INVALID_TICK,
+  ErrorCode.INVALID_LOT,
+  ErrorCode.MIN_NOTIONAL,
+  ErrorCode.PRICE_BAND,
+  ErrorCode.MARKET_HALTED,
+  ErrorCode.MARKET_REDUCE_ONLY,
+  ErrorCode.NO_MARK_PRICE,
+  ErrorCode.LEVERAGE_TOO_HIGH,
+  ErrorCode.WOULD_IMMEDIATELY_TRIGGER,
+  ErrorCode.UNAUTHENTICATED,
+  // the stored body cannot be answered under its key any more: start a new attempt
+  ErrorCode.IDEMPOTENCY_CONFLICT,
+];
+
+/**
+ * A failure that says the order was not created. Only a known business refusal does; anything
+ * else (a timeout, a 5xx from the API or a proxy, an engine error, an unknown answer) may follow
+ * a stored order, so the attempt is kept.
+ */
 function refused(f: ApiFailure): boolean {
-  return (
-    f.code !== WebErrorCode.NETWORK &&
-    f.code !== WebErrorCode.UNKNOWN &&
-    f.code !== ErrorCode.ENGINE_UNAVAILABLE
-  );
+  return REFUSALS.includes(f.code);
 }
 
 /**
@@ -45,6 +65,7 @@ function refused(f: ApiFailure): boolean {
  * renewed after a success (XAP-2).
  */
 export function usePositionActions() {
+  const session = useSessionStore();
   const submitting = ref(false);
   const failure = ref<ApiFailure | null>(null);
   const outcome = ref<CloseOutcome | null>(null);
@@ -72,6 +93,9 @@ export function usePositionActions() {
       submitting.value = false;
     }
   }
+
+  const positionKey = (p: Pick<FuturesPosition, 'symbol' | 'positionSide'>) =>
+    `${session.userId ?? ''}:${p.symbol}:${p.positionSide}`;
 
   /** Whether a close of this position was sent and has no final answer yet. */
   const hasOpenClose = (p: Pick<FuturesPosition, 'symbol' | 'positionSide'>) =>
